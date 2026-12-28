@@ -140,13 +140,17 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   DML triggers are read from `CREATE`, `CREATE OR ALTER` and `ALTER TRIGGER`, every definition kept, since
   which applies depends on the order the scripts run. Triggers on the database and the server (`DdlTrigger`) are read the same way,
   with the events each fires for of those haruspex follows (`DdlEventTypes`); a package gives each event by its number, a group as the events in it. Foreign keys with an `ON DELETE` or `ON UPDATE` action are read from
-  `CREATE TABLE` and `ALTER TABLE … ADD`, as their actions fire the referencing table's triggers. A primary key or unique
+  `CREATE TABLE` and `ALTER TABLE … ADD`, as their actions fire the referencing table's triggers. One whose referenced table a package leaves out is read as a key to every table, and one whose own table it leaves out as a key from every table. A primary key or unique
   constraint `ALTER TABLE … ADD CONSTRAINT` adds, as AdventureWorks adds every key, is one of the table's keys
   (`AddedKey`), when the statement is a batch's and names the table with its schema: SQL Server enforces it as one the table
-  declares, and an unqualified name may mean another table. A CHECK it adds is not read, which only claims less. A procedure, function or view is the
+  declares, and an unqualified name may mean another table. One that its script may skip or roll back is none (`ScriptProgress.Keys`,
+  [decision 0217](../../docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). A CHECK it adds is not read, which only claims less. What may have the
+  server scan a table for a key is kept on the table (`Table.KeyScan`, `KeyScans`): a columnstore index, or a view with a unique clustered index that names it, wherever a script creates it and though another disables or drops it, but not one a
+  package stores as disabled. A view that names another table too may have it scanned for its clustered key as well (`Table.ClusteredKeyScan`). A security policy on it is kept too, and which of its keys is clustered. A procedure, function or view is the
   definition that stands once its script has run, read in batch order (`ScriptDefinitions`): a stub created and then altered is
   its `ALTER`, one dropped and created again its last `CREATE` (decision 0080); one that two scripts define or change records the
-  second as a `Redefinition`. A numbered procedure's number 1 is the procedure, and a definition of any other number is passed over with a
+  second as a `Redefinition`. One that a script makes in a transaction it may not commit is in doubt, as every other kind of object is (`ScriptProgress.Definitions`,
+  [decision 0264](../../docs/decisions/0264-a-definition-counts-only-where-it-is-surely-committed.md)). A numbered procedure's number 1 is the procedure, and a definition of any other number is passed over with a
   warning (`OtherNumber`, HAR1025, [decision 0213](../../docs/decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md)). A synonym keeps the name it stands for, read in batch order too: one dropped and created again is
   its last `CREATE`, and one two scripts create, or one created again after a drop that may not run, is HAR1002 (decision 0112); one that a `CREATE SYNONYM` under `IF`, in a block
   or a body, or in a deployment script may move to another target is HAR1002 too. Every
@@ -167,7 +171,11 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
 - **Every statement that weakens a claim is read, wherever it is.** A `NOCHECK`, a bulk load without `CHECK_CONSTRAINTS`, a key
   disabled or dropped, and a table altered, dropped or created again, under `IF`, in a block or in a body, in a folder's
   script, in a package's module text, and in a project's or a package's pre- and post-deployment scripts
-  (`WeakeningStatements`, `DeploymentScripts`). A package's module text is its DDL triggers' too. A procedure, function or view a deployment script creates, alters or drops is
+  (`WeakeningStatements`, `DeploymentScripts`). So is one in dynamic SQL written as literals (`LiteralDynamicSql`), and in a command
+  that `sp_MSforeachtable` or `sp_MSforeachdb` runs (`ForEachCommands`). One whose table is named through a SQLCMD variable that
+  nothing sets counts for every table the rest of the name allows (`WrittenName`),
+  in dynamic SQL with or without brackets round it. A check that a script validates again counts only where no procedure or trigger read may undo that
+  without an error (`ModuleTransactions`). A package's module text is its DDL triggers' too. A procedure, function or view a deployment script creates, alters or drops is
   `redefined`.
 - **A DACPAC reads as its project's folder does.** For every fixture that builds as a project (all but the three
   `DacpacEquivalenceTests` lists, each with the build error that keeps it out), and for WideWorldImporters, the
@@ -208,8 +216,16 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   its definition in another script (`ALTER PROCEDURE`, `DROP PROCEDURE`), or that changes a table anywhere (`ALTER TABLE …
   ALTER COLUMN`, `DROP TABLE`, a nested `CREATE TABLE`, a `SELECT … INTO`), is recorded as a `Redefinition`, not applied. Only a script's own procedures, functions and
   views are played in its order; an `ALTER PROCEDURE` or `ALTER VIEW` that no other script names stands
-  ([decision 0080](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0080-the-last-definition-in-a-script-stands.md)). Changes made only through code that would have to run, such as `EXEC sp_rename` or dynamic
-  SQL, are not seen.
+  ([decision 0080](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0080-the-last-definition-in-a-script-stands.md)).
+  A script's own `sp_rename`, `sp_changeobjectowner` or `ALTER SCHEMA … TRANSFER` is such a change too, of what it renames or moves and of
+  any object that has the new name, unless the script renames an object aside and then creates the one of its name. One whose
+  old name is in a variable may be of any object, so nothing the source defines is claimed. What a script's other dynamic SQL does to a
+  procedure, function or view is not followed, nor what a body renames by a name in a variable, so a claim that rests on that definition may be wrong.
+  Why: [decision 0255](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0255-what-a-script-renames-is-doubted-not-followed.md).
+  Either does count where it may make an object again by another spelling of its name
+  ([decision 0248](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)).
+  In a module's body, a query file or a deployment script such statements do count, dynamic SQL where its text is all literals
+  ([decision 0217](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
 - **No name resolution or typing.** What a reference in a body points to, and what type an expression has, are questions
   for a semantic layer over the model.
 

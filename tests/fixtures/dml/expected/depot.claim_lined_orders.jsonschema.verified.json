@@ -34,7 +34,7 @@
           "maxLength": 200
         },
         "qty": {
-          "description": "Not known (unsupported-statement): deleted.qty in the OUTPUT at procedures/claim_lined_orders.sql:9:1 is a column of another source of the join than depot.pick_order, the table written. deleted holds it as the join found it: null where an outer join extends it, even where SQL Server describes it as not null, which is not modelled. May be null: unknown (procedures/claim_lined_orders.sql:9:1). To change it: declare the results in the config file's \"results\". Why: haruspex explain depot.claim_lined_orders qty"
+          "description": "Not known (unsupported-statement): deleted.qty in the OUTPUT at procedures/claim_lined_orders.sql:9:1 is a column of another source of the join than depot.pick_order, the table written. deleted holds it as the join found it: null where an outer join extends it, even where SQL Server describes it as not null, which is not modelled. May be null: unknown (procedures/claim_lined_orders.sql:9:1). To change it: write it with what haruspex models, where that is as clear. Or override its type under \"paths\" in the config file, with \"type\" and \"import\". Why: haruspex explain depot.claim_lined_orders qty"
         }
       },
       "required": [

@@ -72,7 +72,7 @@ public static class IrJsonSchema
         ("description", $"An IR file of version {IrDocument.CurrentVersion}, {IrDocument.UserTypesVersion}, {IrDocument.OptionalSideVersion} or {IrDocument.ResetVersion}: the shapes haruspex inferred for a set of database objects, of one database or combining two, (0.47) a combined field's side that says optional, (0.48) the definitions of the xml schema collections, CLR types and assemblies its parameters take, and (0.49) a parameter's JSON inferred from what the body reads, a whole number, a number's step and a compatibility level declared in the config file. The format is described in src/Haruspex.Ir/README.md."),
         ("type", "object"),
         ("properties", Node(
-            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, a value may be null for a key it can't use (key-unusable) or in a row its table never checked (proposed-row), or a source's compatibility level is declared, else {IrDocument.UserTypesVersion} for one holding the definition of an xml schema collection, a CLR type or an assembly, else {IrDocument.OptionalSideVersion} for one in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.OptionalSideVersion, IrDocument.UserTypesVersion, IrDocument.CurrentVersion)))),
+            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, a value may be null for a key it can't use (key-unusable) or in a row its table never checked (proposed-row), a value or a result is unknown because the database refuses its SQL (refused), or a source's compatibility level is declared, else {IrDocument.UserTypesVersion} for one holding the definition of an xml schema collection, a CLR type or an assembly, else {IrDocument.OptionalSideVersion} for one in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.OptionalSideVersion, IrDocument.UserTypesVersion, IrDocument.CurrentVersion)))),
             ("source", Source(
                 "Where the shapes were inferred from.",
                 ("baseline", Source("For a document combining two databases (0.24), where the other, the baseline, was read from.")))),
@@ -117,14 +117,14 @@ public static class IrJsonSchema
         // A document of one database says nothing only a combined one says; one combining two names its baseline (Shapes).
         ("anyOf", new JsonArray(Shape(combined: false), Shape(combined: true))),
 
-        // Labelled by content: inferred parameter content, a whole number, a step, a table type's column of JSON text, a declared compatibility level or a reason
-        // of a null rule it added exactly in a document labelled 0.49, a definition of a user's type in every one labelled 0.48 and in none before, and a side that says optional in every
+        // Labelled by content: inferred parameter content, a whole number, a step, a table type's column of JSON text, a declared compatibility level, a reason
+        // of a null rule it added or an unknown that is refused exactly in a document labelled 0.49, a definition of a user's type in every one labelled 0.48 and in none before, and a side that says optional in every
         // one labelled 0.47 and in none labelled 0.46 (Labelled).
         ("allOf", new JsonArray(
-            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noNewNullRule"))))),
-            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noNewNullRule"))))),
-            Labelled(IrDocument.UserTypesVersion, Node(("allOf", new JsonArray(Node(("not", NoDefinitions())), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noNewNullRule"))))),
-            Labelled(IrDocument.CurrentVersion, Node(("not", Node(("allOf", new JsonArray(NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noNewNullRule"))))))))),
+            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoLevelOrCollation(), Ref("noNewNullRule"), Ref("noRefused"))))),
+            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoLevelOrCollation(), Ref("noNewNullRule"), Ref("noRefused"))))),
+            Labelled(IrDocument.UserTypesVersion, Node(("allOf", new JsonArray(Node(("not", NoDefinitions())), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoLevelOrCollation(), Ref("noNewNullRule"), Ref("noRefused"))))),
+            Labelled(IrDocument.CurrentVersion, Node(("not", Node(("allOf", new JsonArray(NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoLevelOrCollation(), Ref("noNewNullRule"), Ref("noRefused"))))))))),
         ("$defs", Definitions()));
 
     /// <summary>What a type node of the kind <paramref name="kind"/> must say of its property <paramref name="property"/>.</summary>
@@ -151,7 +151,7 @@ public static class IrJsonSchema
     {
         var parameter = Lacking("inferredContent", "contentNotInferred");
         var obj = Node(("type", "object"), ("properties", Node(("parameters", Node(("type", "array"), ("items", parameter))))));
-        var type = Node(("type", "object"), ("properties", Node(("fields", Node(("type", "array"), ("items", Lacking("mayBeRequired")))))));
+        var type = Node(("type", "object"), ("properties", Node(("fields", Node(("type", "array"), ("items", Lacking("mayBeRequired", "reads")))))));
         return Node(("type", "object"), ("properties", Node(("objects", Node(("type", "array"), ("items", obj))), ("types", Node(("type", "object"), ("additionalProperties", type))))));
     }
 
@@ -189,13 +189,14 @@ public static class IrJsonSchema
     }
 
     /// <summary>
-    /// A document whose source and baseline have no compatibility level declared: what a document labelled before 0.49 is
-    /// (docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md).
+    /// A document whose source and baseline have no compatibility level declared and give no collation: what a document labelled before 0.49 is
+    /// (docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md and
+    /// docs/decisions/0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md).
     /// </summary>
-    private static JsonObject NoDeclaredLevel()
+    private static JsonObject NoLevelOrCollation()
     {
-        var source = Lacking("compatibilityLevel");
-        source["properties"] = Node(("baseline", Lacking("compatibilityLevel")));
+        var source = Lacking("compatibilityLevel", "collation");
+        source["properties"] = Node(("baseline", Lacking("compatibilityLevel", "collation")));
         return Node(("type", "object"), ("properties", Node(("source", source))));
     }
 
@@ -277,6 +278,10 @@ public static class IrJsonSchema
                 ("type", "integer"),
                 ("minimum", 1),
                 ("maximum", int.MaxValue))),
+            ("collation", Node(
+                ("description", "The database's default collation, such as Latin1_General_100_CI_AS (0.49), whose code page decides which characters a char or varchar keeps. Given only where a parameter is one, or a key of a parameter's JSON is read as one without a collation of its own. In a document that has one, leaving it out says that it isn't known; in any other, that nothing needs it."),
+                ("type", "string"),
+                ("minLength", 1))),
             ("session", Node(
                 ("description", "The options the callers' sessions are declared to set, by the dialect's name for each: true for on, false for off. Left out when none is declared."),
                 ("type", "object"),
@@ -491,6 +496,11 @@ public static class IrJsonSchema
                 ("mayBeRequired", Node(("description", "For an optional key of a parameter's inferred JSON (0.49): a strict read would require it, where none is certain to run, so a value without it may fail. Left out when false."), ("const", true))),
                 ("nullable", Flag("Whether the value can be null.")),
                 ("nullableBecause", Ref("reasons")),
+                ("reads", Node(
+                    ("description", "For a key of a parameter's inferred JSON (0.49): each way the procedure reads its value as a scalar, no two alike, sorted by how, then by SQL type and then by collation. Left out for every other field and for a key read only as an object or an array. On a key that takes a scalar, a list left out means that the reads aren't given, never that there are none."),
+                    ("type", "array"),
+                    ("items", Ref("keyRead")),
+                    ("minItems", 1))),
                 ("from", Ref("from")),
                 ("sides", Sides())),
             "nullable",
@@ -500,6 +510,7 @@ public static class IrJsonSchema
             ("type", "array"),
             ("items", Ref("sourceColumn")),
             ("minItems", 1))),
+        ("keyRead", KeyRead()),
         ("sourceColumn", Closed(
             "A table column a value is read from (0.25).",
             ["column", "at"],
@@ -564,6 +575,18 @@ public static class IrJsonSchema
                 Node(
                     ("if", Node(("type", "array"))),
                     ("then", Node(("type", "array"), ("items", Ref("noNewNullRule"))))))))),
+        ("noRefused", Node(
+            ("description", "A value in which no unknown's reason is refused, nor in any value inside it: what a document labelled before 0.49 is (docs/decisions/0247-a-refusal-is-an-unknown-reason-of-its-own.md). Every property named reason in the IR is an unknown's reason, so this needs no path to one."),
+            ("allOf", new JsonArray(
+                Node(
+                    ("if", Node(("type", "object"))),
+                    ("then", Node(
+                        ("type", "object"),
+                        ("properties", Node(("reason", Node(("not", Node(("const", IrWireNames.Of(IrUnknownReason.Refused)))))))),
+                        ("additionalProperties", Ref("noRefused"))))),
+                Node(
+                    ("if", Node(("type", "array"))),
+                    ("then", Node(("type", "array"), ("items", Ref("noRefused"))))))))),
         ("noWholeOrStep", Node(
             ("description", "A type node in which no number is whole or has a step, nor in any node inside it: what each type node of a document labelled before 0.49 is."),
             ("type", "object"),
@@ -905,6 +928,27 @@ public static class IrJsonSchema
             ("unnamed", Lacking("name")),
             ("mayBeRequired", Node(("type", "object"), ("properties", Node(("presence", Node(("const", IrWireNames.Of(IrPresence.Optional))))))))));
         return field;
+    }
+
+    /// <summary>One read of a key of inferred content (0.49): <c>JSON_VALUE</c>'s always has a type, and one that keeps the object around the key never has.</summary>
+    private static JsonObject KeyRead()
+    {
+        var read = Closed(
+            "One way the procedure reads a key of a parameter's inferred JSON (0.49).",
+            ["by"],
+            ("by", Node(
+                ("description", "with-column: a column of OPENJSON … WITH. json-value: JSON_VALUE, whose text of over 4,000 characters is NULL and isn't cut. object: a read that keeps an object around the key whole, so the key's value is returned as it was sent, converted to no type."),
+                ("enum", new JsonArray([.. Enum.GetValues<IrKeyReadBy>().Select(v => (JsonNode)IrWireNames.Of(v))])))),
+            ("type", Node(
+                ("description", "The scalar it is read as. Left out for a with-column whose type isn't known, which may keep any value; and for every object, which isn't that: it has no type because it keeps the value whole."),
+                ("$ref", "#/$defs/scalar"))),
+            ("collation", Text("The collation a with-column writes for its column (COLLATE), whose code page decides which characters a char or varchar keeps. Left out where it writes none: its text is then in the database's own.")),
+            ("certain", Node(("description", "The read is certain to run in every call that sends the key. Left out when false."), ("const", true))));
+        read.Add("anyOf", new JsonArray(
+            Node(("type", "object"), ("properties", Node(("by", Node(("const", IrWireNames.Of(IrKeyReadBy.WithColumn)))))), ("required", Names("by"))),
+            Node(("type", "object"), ("properties", Node(("by", Node(("const", IrWireNames.Of(IrKeyReadBy.JsonValue)))), ("type", true))), ("required", Names("by", "type")), ("not", Having("collation"))),
+            Node(("type", "object"), ("properties", Node(("by", Node(("const", IrWireNames.Of(IrKeyReadBy.Object)))))), ("required", Names("by")), ("not", Node(("anyOf", new JsonArray(Having("type"), Having("collation"))))))));
+        return read;
     }
 
     /// <summary>An array whose <c>itemsMayBeNonNull</c>, which says of a nullable item that a read may fail on it, is only where one may be null.</summary>

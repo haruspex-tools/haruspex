@@ -25,13 +25,21 @@ internal sealed record KnownTable(LocalName Name, EquatableArray<TempColumn> Col
     /// </remarks>
     public EquatableArray<UniqueKey> Keys { get; init; } = [];
 
+    /// <summary>
+    /// How many rows it may hold here. A <c>DELETE</c> or <c>TRUNCATE</c> takes none off, since a <c>ROLLBACK</c> brings the rows
+    /// back (observed: Rows_a_rollback_brings_back_are_beside_the_ones_inserted_after_it). A claim rests on it, so a statement that may add a row has to
+    /// count it here or make the table unknown.
+    /// </summary>
+    public HeldRows Held { get; init; }
+
     /// <summary>The table with <paramref name="added"/> among its keys, unless it names a column the table lacks, which SQL Server refuses.</summary>
     public KnownTable WithKey(UniqueKey added) =>
         added.Columns.All(c => IndexOf(c) >= 0) ? this with { Keys = [.. Keys, added] } : this;
 
     /// <summary>
     /// The table after a statement drops the constraint or index named <paramref name="name"/>: the key of that name goes, and so
-    /// does every key whose name isn't known, which it may be (its name SQL Server's, or one of two).
+    /// does every key whose name isn't known, which it may be (its name SQL Server's, or one of two), or that the server's collation may
+    /// take for it (observed: NameClaimObservationTests).
     /// </summary>
     public KnownTable Dropped(string name) => this with { Keys = [.. Keys.Where(k => !MayBe(k, name))] };
 
@@ -44,11 +52,11 @@ internal sealed record KnownTable(LocalName Name, EquatableArray<TempColumn> Col
 
     /// <summary>
     /// The table after <c>ALTER INDEX … REBUILD</c> of <paramref name="name"/>, or of every index when it is null (<c>ALL</c>): it
-    /// enables a disabled index again, failing when rows written meanwhile break it, and a key whose name isn't known stays
+    /// enables a disabled index again, failing when rows written meanwhile break it, and a key whose name isn't surely that one stays
     /// disabled, since the index rebuilt may be another.
     /// </summary>
     public KnownTable Rebuilt(string? name) =>
-        this with { Keys = [.. Keys.Select(k => name is null || (k.Name is { } own && NameComparison.Folds(own, name)) ? k with { DisabledAt = null } : k)] };
+        this with { Keys = [.. Keys.Select(k => name is null || (k.Name is { } own && NameComparison.Server.Is(own, name)) ? k with { DisabledAt = null } : k)] };
 
     /// <summary>The table without the keys over <paramref name="column"/>, whose type or existence a statement changed.</summary>
     public KnownTable WithoutKeysOver(string column) =>
@@ -73,5 +81,5 @@ internal sealed record KnownTable(LocalName Name, EquatableArray<TempColumn> Col
     private static bool Same(UniqueKey k, UniqueKey l) =>
         k.Columns.Count == l.Columns.Count && k.Columns.All(c => l.Columns.Contains(c, NameComparison.Folded));
 
-    private static bool MayBe(UniqueKey key, string name) => key.Name is not { } own || NameComparison.Folds(own, name);
+    private static bool MayBe(UniqueKey key, string name) => key.Name is not { } own || NameComparison.Server.May(own, name);
 }

@@ -68,7 +68,7 @@ So **no session that writes shares a database with any other session**:
   run beside the others: they have no key and no ciphertext, and leave no failed decryption in the server's record.
 - **A test that loses its connection fails with the server's record of it** (`Server/ServerRecordAttribute.cs`): the
   connections the server ended in the last two minutes, and why. It isn't run again.
-- `No_test_opens_a_connection_of_its_own` fails if a file outside the fixture names `SqlConnection`,
+- `No_test_opens_a_connection_of_its_own`, in the unit project's architecture tests (`DifferentialConnectionTests`), fails if a file outside the fixture names `SqlConnection`,
   `SqlClientFactory` or `DbProviderFactories`. It is there to catch a mistake, not to stop someone set on
   going around it.
 - A test that holds as many write sessions as there are rooms and asks for another waits on itself; a wait over two
@@ -141,7 +141,9 @@ calls through `Server/ObservedCall.cs`.
 
 `DescribedTypeTests` checks what the validator cannot see in a value: that the SQL type the IR gives each column of every
 procedure's first rowset is the one SQL Server describes (`sys.dm_exec_describe_first_result_set_for_object`). A wrong
-precision or length passes the value checks as long as the data is short; the type is a claim of its own.
+precision or length passes the value checks as long as the data is short; the type is a claim of its own. A string cut by
+characters may be claimed longer where the fixture declares no collation, only if the claim is the server's type exactly once
+the test database's collation is declared (`UndeclaredWidths`); `CatalogueSweepGridTests` allows the same.
 
 A fixture may have a `haruspex.json` beside its `database/` folder: its IR is then inferred with it applied, so results it declares
 (the `calls` fixture's dynamic SQL) are checked against the server like everything inferred.
@@ -201,7 +203,8 @@ fields being null: the columns of a left join are null together, so they are nev
 The same holds inside what the constructors build: each position of a tuple, each record's values and each array
 whose items may be null must be seen null (when they can be) and with a value. Tuple positions are paths of their
 own (`v[0]`, `v[1]`), a record's values share `v{}`, and a union's variants share their path; a value counts as seen
-for every variant it satisfies.
+for every variant it satisfies. A case no run can show is excused in the fixture's `casesNotReached` with the reason, and an excuse
+that names no missing case fails.
 
 A facet is only tested by data at its edge: a maximum of 255 is not shown to hold by values of 7. So
 `The_seed_reaches_every_edge_its_types_alone_do_not_give` fails unless, across every deployed fixture's runs, the data

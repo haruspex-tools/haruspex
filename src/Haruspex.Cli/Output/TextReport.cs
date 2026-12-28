@@ -49,8 +49,12 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
             output.WriteLine(Summary(module, document));
 
         var unknownNotes = module.Unknowns.Select(u => u.Note).OfType<Diagnostic>().ToHashSet();
-        foreach (var diagnostic in module.Diagnostics.Where(d => !unknownNotes.Contains(d) && Shows(d)))
+        foreach (var diagnostic in (detail == OutputDetail.Verbose ? module.Diagnostics : module.Said).Where(d => !unknownNotes.Contains(d) && Shows(d)))
             error.WriteLine(Line(diagnostic));
+
+        // Only a run that made no module leaves warnings out without saying the same in another way (OneStatement.Failed).
+        if (detail == OutputDetail.Normal && module.Document is null && !module.Succeeded && module.Diagnostics.Count - module.Said.Count is > 0 and var leftOut)
+            error.WriteLine($"haruspex: {Counted(leftOut, "warning")} that results can only be declared left out, since this run failed (--verbose gives {(leftOut == 1 ? "it" : "them")}).");
 
         // An acknowledged warning is said only when asked for, with why it is lived with.
         if (detail == OutputDetail.Verbose)
@@ -71,8 +75,12 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
             error.WriteLine(closing);
     }
 
-    /// <summary>What a fit doesn't say of a parameter's JSON, wherever one is claimed and a procedure that reads some may have changed; empty otherwise.</summary>
-    private static string NotCompared(ModuleReport module)
+    /// <summary>What a fit doesn't say of what the application sends, where something it claims rests on it; empty otherwise.</summary>
+    private static string NotCompared(ModuleReport module) => JsonNotCompared(module)
+        + (module.CollationNotCompared ? " It says nothing of a changed collation, which neither gives: set \"collation\" to have it compared." : "");
+
+    /// <summary>What it doesn't say of a parameter's JSON, wherever one is claimed and a procedure that reads some may have changed; empty otherwise.</summary>
+    private static string JsonNotCompared(ModuleReport module)
     {
         const int Named = 3;
         var procedures = module.JsonNotCompared;
@@ -81,7 +89,10 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
         List<string> names = [.. procedures.Take(Named).Select(Visible.Of)];
         if (procedures.Count > Named)
             names.Add($"{procedures.Count - Named} more");
-        return $" That doesn't cover the type each key of a parameter's JSON is read into, and {EnglishList.Of(names)} may have changed one: see https://haruspex.tools/diagnostics/HAR6049.";
+        var what = module.Command == CommandName.Check
+            ? $"what a procedure does with a value of a parameter's JSON once it is read, and {EnglishList.Of(names)} may have changed that"
+            : $"the type each key of a parameter's JSON is read into, and {EnglishList.Of(names)} may have changed one";
+        return $" That doesn't cover {what}: see https://haruspex.tools/diagnostics/HAR6049.";
     }
 
     /// <summary>The line naming the files <c>generate</c> removed; null when it removed none.</summary>
@@ -136,8 +147,10 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
             };
             return $"haruspex: {OneLine(module, counted)}. {verdict}{NotCompared(module)}";
         }
-        if (module.Since is SinceLastRun.Compared { Nothing: true } && module.Removed.Count == 0)
-            return $"haruspex: nothing changed since the last run: {OneLine(module, counted)}.";
+        var unchanged = module.Since is SinceLastRun.Compared { Nothing: true } && module.Removed.Count == 0;
+        var refused = CheckFails(module, document, unchanged);
+        if (unchanged)
+            return string.Join('\n', [$"haruspex: nothing changed since the last run: {OneLine(module, counted)}.", .. refused]);
 
         var combined = module.Baseline is { } against ? $" Its types work against the baseline {Shown(against)} too.{NotCompared(module)}" : "";
         var lines = new List<string> { $"haruspex: {counted}. Wrote {WrittenFiles(module)}.{combined}" };
@@ -160,8 +173,39 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
 
         if (acknowledged.Length > 0)
             lines.Add(acknowledged.TrimStart());
+        lines.AddRange(refused);
         return string.Join('\n', lines);
     }
+
+    /// <summary>
+    /// What <c>generate</c> says of a module that <c>check</c> will fail on however often it is written and committed: the objects whose
+    /// results are unknown, and any unknown at all where the config file fails the check on them. A run that changed nothing doesn't
+    /// say again why each is unknown (<see cref="OneStatement"/>), so there the line says how to see it.
+    /// </summary>
+    private IEnumerable<string> CheckFails(ModuleReport module, IrDocument document, bool unchanged)
+    {
+        const int Named = 5;
+        if (Unlisted(document) is { Count: > 0 } unlisted)
+        {
+            var verbose = detail == OutputDetail.Verbose;
+            var names = unlisted.Count > Named && !verbose ? "" : $": {EnglishList.Of([.. unlisted.Select(o => Visible.Of(o.Id))])}";
+            var more = (verbose, names.Length == 0, unchanged) switch
+            {
+                (true, _, _) or (_, false, false) => "",
+                (_, true, false) => " (--verbose names them)",
+                (_, true, true) => " (--verbose names them and says why)",
+                (_, false, true) => " (--verbose says why)",
+            };
+            yield return $"haruspex check fails on {ObjectCount.Of(unlisted)}, whose results are {(unchanged ? "still " : "")}unknown{names}{more}.";
+        }
+
+        if (module.FailsOnUnknowns && document.Unknowns.Count > 0)
+            yield return $"haruspex check fails on {(document.Unknowns.Count == 1 ? "the unknown" : $"each of the {document.Unknowns.Count} unknowns")}, as \"check\": {{ \"unknowns\": \"fail\" }} asks.";
+    }
+
+    /// <summary>The objects of a module whose results are unknown, each of which fails <c>check</c> (HAR6016), in the order of their ids.</summary>
+    private static List<IrObject> Unlisted(IrDocument document) =>
+        [.. document.Objects.Where(o => o.Results is null).OrderBy(o => o.Id, StringComparer.Ordinal)];
 
     /// <summary>
     /// What a one-line summary counts: what the module types and its unknowns, then the warnings acknowledged, and one pointer
@@ -288,11 +332,12 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
         if (module.Command == CommandName.Check)
         {
             var changes = module.Diagnostics.Count(d => d.Code == CliCodes.ClaimChanged);
-            var refused = module.Diagnostics.Count(d => d.Code == CliCodes.BaselineRefused);
+            var refused = module.Diagnostics.Count(d => d.Code == CliCodes.BaselineRefused && !d.Message.Contains(BaselineCheck.NotShown, StringComparison.Ordinal));
             string?[] lines =
             [
-                changes == 0 ? null : $"haruspex: {Counted(changes, "change")} from the module in {Shown(module.Out ?? "")}. If they are meant, run haruspex generate and commit what it writes; if not, change back the SQL, or a file a declaration reads.",
+                changes == 0 ? null : $"haruspex: {Counted(changes, "change")} from the module in {Shown(module.Out ?? "")}. If {(changes == 1 ? "it is" : "they are")} meant, run haruspex generate and commit what it writes; if not, change back the SQL, or a file a declaration reads.",
                 refused == 0 ? null : $"haruspex: {Counted(refused, "change")} the application already running, built against {Shown(module.Baseline ?? "")}, would fail on. Ship each in two steps: first a change it can take, then the rest once it is redeployed.",
+                Unknown(module),
             ];
             return lines.Any(l => l is not null) ? string.Join('\n', lines.OfType<string>()) : null;
         }
@@ -304,6 +349,26 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
 
         var sql = module.Diagnostics.Count(d => d.IsError && d.At is SourceLocation);
         return sql == 0 ? null : $"haruspex: {Counted(sql, "error")}; nothing was written.";
+    }
+
+    /// <summary>
+    /// What closes a check that fails on what is unknown, last, since writing and committing the module, which a change may ask for,
+    /// leaves it as it was; null when nothing unknown fails the check.
+    /// </summary>
+    private static string? Unknown(ModuleReport module)
+    {
+        const string Stays = "and committing the module doesn't change that";
+        if (module.Document is not { } document)
+            return null;
+        var unlisted = module.Diagnostics.Any(d => d.Code == CliCodes.ResultsUnknown) ? Unlisted(document) : [];
+        string?[] lines =
+        [
+            unlisted.Count == 0 ? null : $"haruspex: the results of {ObjectCount.Of(unlisted)} are unknown, {Stays}: do what {(unlisted.Count == 1 ? "the" : "each")} error says, or leave {(unlisted.Count == 1 ? "it" : "them")} out of the selection.",
+            module.Diagnostics.Any(d => d.Code == CliCodes.UnknownsFail)
+                ? $"haruspex: {Counted(document.Unknowns.Count, "unknown")} in the module, {Stays}: do what haruspex explain says of {(document.Unknowns.Count == 1 ? "it" : "each")}, or set \"check\": {{ \"unknowns\": \"report\" }}."
+                : null,
+        ];
+        return lines.Any(l => l is not null) ? string.Join('\n', lines.OfType<string>()) : null;
     }
 
     /// <summary>A diagnostic as compilers write one, its file shown from the working directory, and its head coloured by severity.</summary>

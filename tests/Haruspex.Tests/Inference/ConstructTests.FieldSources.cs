@@ -22,7 +22,7 @@ public partial class ConstructTests
     [Fact]
     public void An_aggregate_over_an_outer_join_and_arithmetic_are_read_from_the_columns_inside_them_in_order()
     {
-        var doc = Procedure("SELECT max(u.name) AS last_name, t.code + u.t_id AS total FROM dbo.t AS t LEFT JOIN dbo.u AS u ON u.t_id = t.id GROUP BY t.id;");
+        var doc = Procedure("SELECT max(u.name) AS last_name, t.code + u.t_id AS total FROM dbo.t AS t LEFT JOIN dbo.u AS u ON u.t_id = t.id GROUP BY t.id, t.code, u.t_id;");
 
         Assert.Equal(["dbo.u.name"], From(doc, "last_name"));
         Assert.Equal(["dbo.t.code", "dbo.u.t_id"], From(doc, "total"));

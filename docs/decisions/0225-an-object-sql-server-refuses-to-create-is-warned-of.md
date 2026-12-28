@@ -11,7 +11,7 @@ object the database's collation only may refuse, which the server may create, ge
 columns' names, was already unknown to its readers (`BoundQuery.Listed`), as was one whose `WITH` names a CTE twice
 (`RepeatedCte`), but nothing said so at the object itself, and the readers' reason named no error. A project with such an object can't be
 deployed as written, and one that nothing reads said nothing at all. Observed on SQL Server 2025 at compatibility 160 and 170
-alike (`BindingObservationTests.RefusedObjects.cs`):
+alike (`RefusedObjectObservationTests.cs`):
 
 | Refusal | Error | What creates it |
 |---|---|---|
@@ -42,12 +42,13 @@ checks that statement's CTEs only when it runs: the server creates it, and it fa
 - A refusal stands only where the definition names nothing that may be missing (`Binder.NamesOnlyTheProject`): each table, view and
   function it reads is the project's, as is each type and sequence it names, and each column it names is one a source it reads
   has or a name it gives. A temporary table, another database, a synonym or a system object counts as missing. So does a view or
-  function the server doesn't surely create first (`CreatedModules`, observed: `BindingObservationTests.RefusedReads.cs`): one
+  function the server doesn't surely create first (`CreatedModules`, observed: `RefusedObjectObservationTests.Reads.cs`): one
   refused for any reason, its writes and its level included; one that itself names something that may be missing; and one that
   reaches the module that names it, since of two that name each other one is created before the other exists. So does a table whose computed column, `CHECK` or `DEFAULT` names
   such a function, or a sequence the project lacks, or holds an operator the server refuses
   ([decision 0233](0233-an-operator-the-server-refuses-refuses-its-module.md)): the server doesn't create it, and a procedure over it is created. A table counts as there
-  only where the server surely creates it, and so does a type or sequence ([decision 0236](0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md)). Where any name may be missing, the object gets no warning and its readers no error number.
+  only where the server surely creates it, and so does a type or sequence ([decision 0236](0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md)), and a view or inline function
+  ([decision 0260](0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)). Where any name may be missing, the object gets no warning and its readers no error number.
 - `RefusedObjects` (Inference) warns of each object, from the same binding its readers use. A view's and an inline function's
   readers take the warning's reason (`Typer.NotCreated`), and the 239 reason they had (`RepeatedCte.Detail`) is the same sentence.
 - A write to a table whose trigger the project defines but whose `WITH` names a CTE twice keeps what it had before: what the
@@ -59,6 +60,8 @@ checks that statement's CTEs only when it runs: the server creates it, and it fa
 - An object defined more than once is left to HAR1002. A view or function over a refused one is refused too (208), but only
   because the other doesn't exist, so it gets no warning of its own.
 - The warning can't be acknowledged in the config file: the fix is in the SQL.
+
+- A table, type or sequence of the project is warned of as well, from [decision 0260](0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md).
 
 **Known gaps**, each refused by the server at `CREATE` and not warned of yet:
 

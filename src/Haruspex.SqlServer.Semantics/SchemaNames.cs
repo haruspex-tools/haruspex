@@ -28,7 +28,8 @@ public static class SchemaNames
     /// A statement may affect the name when it names it in a schema the search may look in up to the one where it finds it: in a
     /// module's definition, the module's schema, and <c>dbo</c> too when the module's has none of that name; where the caller decides,
     /// any schema. One written without a schema may be in any. So the name means what the model says only until the statement runs,
-    /// or only after, and no claim rests on either (observed: NameChangeObservationTests).
+    /// or only after, and no claim rests on either (observed: NameChangeObservationTests). One that may take away any object affects only
+    /// a name that finds one.
     /// </remarks>
     public static SchemaNameResolution Resolve(IEnumerable<SchemaObject> objects, string name, SchemaSearch search, IEnumerable<NameChange> changes, NameComparison names)
     {
@@ -67,7 +68,10 @@ public static class SchemaNames
                 candidates = mine.Count > 0 ? mine : dbo;
         }
 
-        List<NameChange> affecting = [.. changes.Where(c => searched is null ? names.Compare(c.Name, name) != NameMatch.Different : searched.Any(s => c.MayName(s, name, names)))];
+        // An object of a schema that surely has the name is the one there: another of that schema that only may have it is another name's.
+        candidates = [.. candidates.Where(c => c.Match == NameMatch.Same || !candidates.Any(o => o.Match == NameMatch.Same && NameComparison.Folds(o.Named.Name.Schema, c.Named.Name.Schema)))];
+
+        List<NameChange> affecting = [.. changes.Where(c => (searched is null ? c.MayName(name, names) : searched.Any(s => c.MayName(s, name, names))) && !(c is { Name: null, Appears: false } && candidates.Count == 0))];
         if (affecting.Count > 0)
             return new ChangedName([.. affecting], [.. candidates.Select(c => c.Named)]);
 

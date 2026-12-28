@@ -37,19 +37,24 @@ internal sealed record FlowState
         Isolation = session.Isolation;
         Found = session.Found;
         RowLimit = session.RowLimit;
+        Scans = session.Scans;
+        Inserted = session.Inserted;
     }
 
     /// <summary>
     /// What the body's own transactions and isolation level are here, and the rows its existence guards found: the facts an
     /// existence guard's claim rests on (<see cref="FoundRow"/>). Kept as one part, since they change together; the row limit
-    /// <c>SET ROWCOUNT</c> sets is a fact of the session too, kept beside them.
+    /// <c>SET ROWCOUNT</c> sets is a fact of the session too, kept beside them, as is how many rows each table variable holds.
     /// </summary>
-    private sealed record SessionFacts(int Transactions, IsolationLevel? Isolation, EquatableArray<FoundRow> Found, int? RowLimit = null)
+    private sealed record SessionFacts(int Transactions, IsolationLevel? Isolation, EquatableArray<FoundRow> Found, int? RowLimit = null, bool Scans = false)
     {
         public static SessionFacts None { get; } = new(0, null, []);
+
+        /// <inheritdoc cref="FlowState.Inserted"/>
+        public EquatableMap<LocalName, HeldRows> Inserted { get; init; } = [];
     }
 
-    private SessionFacts Session => new(Transactions, Isolation, Found, RowLimit);
+    private SessionFacts Session => new(Transactions, Isolation, Found, RowLimit, Scans) { Inserted = Inserted };
 
     /// <summary>
     /// How many transactions the body has begun and not yet ended on every path here (<c>@@TRANCOUNT</c> less the caller's,
@@ -69,6 +74,9 @@ internal sealed record FlowState
     /// limit of 1 changes a claim (observed: Set_rowcount_caps_the_rows_of_a_query_and_lasts_until_the_procedure_returns).
     /// </summary>
     public int? RowLimit { get; }
+
+    /// <summary>Whether the statement being read has a hint that may have every table it reads scanned (<see cref="ScanHint.InStatement"/>); false between statements.</summary>
+    public bool Scans { get; }
 
     /// <summary>
     /// The variables the body declares that no path to here has assigned, so each certainly holds NULL: a must-fact, kept
@@ -132,6 +140,26 @@ internal sealed record FlowState
     /// <summary>This state with what the body's writes stored in a table variable's column.</summary>
     public FlowState WithStored(ColumnSlot column, Value stored) => new(Temps, Variables, Results, ReadUncommitted, Json, Stored.SetItem(column, stored), Unassigned, Possible, Session);
 
+    /// <summary>
+    /// How many rows each table variable that the body declares may hold. It never shrinks: a <c>DECLARE</c> that runs again, in
+    /// a loop or after a <c>GOTO</c>, empties nothing (observed: A_table_variable_s_declare_that_runs_again_empties_nothing).
+    /// </summary>
+    public EquatableMap<LocalName, HeldRows> Inserted { get; }
+
+    /// <summary>How many rows the table variable <paramref name="name"/> may hold: any number for one the body doesn't declare, as a table-valued parameter, which holds the caller's rows.</summary>
+    public HeldRows HeldBy(LocalName name) => Inserted.GetValueOrDefault(name);
+
+    /// <summary>This state with <paramref name="tables"/>, the table variables the body declares, each empty.</summary>
+    public FlowState WithEmpty(IEnumerable<LocalName> tables) =>
+        new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Inserted = [.. tables.Select(t => KeyValuePair.Create(t, HeldRows.None))] });
+
+    /// <summary>This state after a statement that inserts <paramref name="added"/> rows into the table variable <paramref name="name"/>.</summary>
+    public FlowState WithInserted(LocalName name, HeldRows added) =>
+        new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Inserted = Inserted.SetItem(name, HeldBy(name).Plus(added)) });
+
+    /// <summary>This state after a statement that may insert any number of rows into each temporary table: a trigger that the source doesn't have may.</summary>
+    public FlowState WithAnyRows() => WithTemps(Temps.ToEquatableMap(t => t.Key, t => t.Value is KnownTable known ? known with { Held = HeldRows.Many } : t.Value));
+
     public FlowState WithJson(JsonSlotKey place, JsonSlot slot) => new(Temps, Variables, Results, ReadUncommitted, Json.SetItem(place, slot), Stored, Unassigned, Possible, Session);
 
     /// <summary>
@@ -148,6 +176,10 @@ internal sealed record FlowState
     /// <summary>This state with the isolation level a <c>SET TRANSACTION ISOLATION LEVEL</c> in the body sets.</summary>
     public FlowState WithIsolation(IsolationLevel isolation) =>
         new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Isolation = isolation });
+
+    /// <summary>This state in a statement that <paramref name="scans"/> every table it reads, or doesn't (<see cref="Scans"/>).</summary>
+    public FlowState WithScans(bool scans) => scans == Scans ? this :
+        new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Scans = scans });
 
     /// <summary>This state after <c>SET ROWCOUNT</c>: the limit it sets, or null when that is not known.</summary>
     public FlowState WithRowLimit(int? limit) =>
@@ -198,6 +230,17 @@ internal sealed record FlowState
         ? this
         : new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Transactions = 0, Found = [.. Found.Select(f => f.Raced)] });
 
+    /// <summary>This state for a CTE whose name has a hint; itself where the hint changes nothing.</summary>
+    public FlowState Under(NameHint hint)
+    {
+        var state = WithScans(Scans || hint.Scans);
+        if (hint.Uncommitted && !ReadUncommitted)
+            state = state.WithReadUncommitted(true);
+        return !hint.Any || !Found.Any(f => f.Held)
+            ? state
+            : new(Temps, Variables, Results, state.ReadUncommitted, Json, Stored, Unassigned, Possible, state.Session with { Found = [.. Found.Select(f => f.Raced)] });
+    }
+
     /// <summary>This state with a row an existence guard found.</summary>
     public FlowState WithFound(FoundRow found) =>
         new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Found = [.. Found, found] });
@@ -240,6 +283,10 @@ internal sealed record FlowState
         foreach (var (column, value) in b.Stored)
             stored = stored.SetItem(column, Value.JoinStored(a.Stored.GetValueOrDefault(column), value, at, column.ToString()));
 
+        var inserted = a.Inserted;
+        foreach (var name in a.Inserted.Keys.Union(b.Inserted.Keys))
+            inserted = inserted.SetItem(name, a.HeldBy(name).Or(b.HeldBy(name)));
+
         // Uncommitted on either path may be uncommitted here. A variable is certainly NULL here only if it is on both paths, and
         // a SELECT's possible assignment and a guard's found row hold only if both paths hold them. A transaction is open only
         // as deep as the shallower path's, and an isolation level or a row limit is known only where both paths set the same.
@@ -252,7 +299,7 @@ internal sealed record FlowState
             stored,
             [.. a.Unassigned.Where(b.Unassigned.Contains)],
             [.. a.Possible.Where(b.Possible.Contains)],
-            new SessionFacts(Math.Min(a.Transactions, b.Transactions), a.Isolation == b.Isolation ? a.Isolation : null, FoundRows(a.Found, b.Found), a.RowLimit == b.RowLimit ? a.RowLimit : null));
+            new SessionFacts(Math.Min(a.Transactions, b.Transactions), a.Isolation == b.Isolation ? a.Isolation : null, FoundRows(a.Found, b.Found), a.RowLimit == b.RowLimit ? a.RowLimit : null) { Inserted = inserted });
     }
 
     /// <summary>
@@ -287,7 +334,7 @@ internal sealed record FlowState
             (_, UnknownTable) => b,
             (AbsentTable, AbsentTable) => a,
             (KnownTable x, KnownTable y) when x.Columns.Select(c => c.Name).SequenceEqual(y.Columns.Select(c => c.Name), NameComparison.Folded)
-                => new KnownTable(x.Name, [.. x.Columns.Zip(y.Columns, (c, d) => TempColumn.Join(c, d, at, $"{name}.{c.Name}"))]) { Keys = KnownTable.JoinKeys(x, y) },
+                => new KnownTable(x.Name, [.. x.Columns.Zip(y.Columns, (c, d) => TempColumn.Join(c, d, at, $"{name}.{c.Name}"))]) { Keys = KnownTable.JoinKeys(x, y), Held = x.Held.Or(y.Held) },
             (KnownTable, KnownTable) => new UnknownTable(new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{name} has different columns on different paths before {at}.", at)),
             _ => new UnknownTable(new UnknownShape(IrUnknownReason.UnresolvedTable, $"{name} is dropped on some paths before {at}, so it may not exist there.", at)),
         };

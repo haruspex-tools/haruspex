@@ -15,15 +15,15 @@ namespace Haruspex.SqlServer.Inference;
 internal sealed partial class Typer
 {
     /// <summary>
-    /// <c>JSON_VALUE</c> of a document the server refuses when the procedure is created: a value that isn't text (8116), or a
-    /// string literal that isn't a JSON object or array (13609); null for any other (observed:
+    /// <c>JSON_VALUE</c> of a document it can't read: a value that isn't text, which the server refuses when the procedure is created (8116), or a
+    /// string literal that isn't a JSON object or array (13609), refused then too where the path is a literal; null for any other (observed:
     /// Json_value_eomonth_string_agg_and_percentiles_refuse_arguments_they_cannot_read).
     /// </summary>
     private Value? RefusedJsonDocument(FunctionCall call, ReadScope scope)
     {
         var document = call.Parameters[0];
         if (Strip(document) is StringLiteral literal && !SqlcmdVariableReference.IsIn(literal))
-            return JsonLiterals.IsDocumentText(literal.Value) ? null : NotModelled(call, "SQL Server refuses it: its document is not a JSON object or array.");
+            return JsonLiterals.IsDocumentText(literal.Value) ? null : NotModelled(call, "its document is not a JSON object or array.");
         var value = Expression(document, scope);
         return !value.IsLiveJson && value.Shape is ScalarShape && TypeOf(value) is { IsString: false } type
             ? NotModelled(call, $"SQL Server refuses JSON_VALUE of {type.Text}.")
@@ -46,16 +46,22 @@ internal sealed partial class Typer
     private static ScalarType? StringOf(Value value) =>
         TypeOf(value) is { IsString: true } type ? type : null;
 
+    /// <summary>What <c>UPPER</c>, <c>LTRIM</c>, <c>LEFT</c> and the like take NULL for; <c>SUBSTRING</c> refuses it (observed:
+    /// <c>An_operator_and_a_function_of_null_have_the_types_the_server_gives</c>).</summary>
+    private static readonly ScalarType OfNull = ScalarType.CharacterString(national: false, varying: true, 1);
+
     /// <summary>
-    /// <c>LTRIM</c>, <c>RTRIM</c>, <c>TRIM</c>, <c>UPPER</c> and <c>LOWER</c>: the string's length, varying (char becomes
+    /// <c>LTRIM</c>, <c>RTRIM</c> and <c>TRIM</c>: the string's length, varying (char becomes
     /// varchar), max staying max; with characters to trim, nvarchar if either is. NULL when an argument is (observed:
     /// Trimming_and_case_keep_the_strings_length_and_make_a_fixed_length_string_varying). The values change, so no CHECK set holds.
     /// </summary>
     private Value Trim(FunctionCall call, ScalarExpression text, ScalarExpression? characters, ReadScope scope)
     {
-        var (values, unknown) = Arguments(characters is null ? [text] : [text, characters], scope);
+        var (values, unknown) = Arguments(characters is null ? [text] : [text, characters], Through(call, text, scope));
         if (unknown is not null)
             return unknown;
+        if (characters is null && IsNullLiteral(text))
+            return Typed(OfNull, values[0].NullableBecause, call);
         if (StringOf(values[0]) is not { } type || (characters is not null && StringOf(values[1]) is null))
             return NotModelled(call, "an argument that is not a string is not modelled.");
         var national = type.IsNational || (characters is not null && StringOf(values[1]) is { IsNational: true });
@@ -63,20 +69,40 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// <c>LEFT</c>, <c>RIGHT</c> and <c>SUBSTRING</c>: the string's type made varying, as long as an integer literal length when
-    /// that is shorter (at least 1), max staying max; NULL when an argument is; past the end it is <c>''</c> (observed:
+    /// <c>UPPER</c> and <c>LOWER</c>: the string made varying, NULL when it is. An <c>nvarchar</c> keeps its length; a
+    /// <c>varchar</c> is as long as that many of its collation's widest characters, up to 8000 bytes, since a letter may take
+    /// more bytes in its other case (observed: A_string_cut_by_characters_is_as_long_as_its_collation_s_widest_allow). The
+    /// values change, so no CHECK set holds.
+    /// </summary>
+    private Value Cased(FunctionCall call, ReadScope scope)
+    {
+        var text = call.Parameters[0];
+        var value = Expression(text, Through(call, text, scope));
+        if (value.Shape is UnknownShape)
+            return value;
+        if ((IsNullLiteral(text) ? OfNull : StringOf(value)) is not { } type)
+            return NotModelled(call, "an argument that is not a string is not modelled.");
+        return type.IsMax || type.IsNational
+            ? Typed(ScalarType.CharacterString(type.IsNational, varying: true, type.Length), value.NullableBecause, call)
+            : ByCharacters(call, text, WidthsOf(text, scope), national: false, w => Math.Min(type.Length * w, BuiltInType.MostBytes), value.NullableBecause, scope);
+    }
+
+    /// <summary>
+    /// <c>LEFT</c>, <c>RIGHT</c> and <c>SUBSTRING</c>: the string's type made varying, as long as an integer literal length,
+    /// counted in its collation's widest characters (<see cref="ByCharacters"/>), when that is shorter (at least 1), max
+    /// staying max; NULL when an argument is; past the end it is <c>''</c> (observed:
     /// Left_right_and_substring_are_as_long_as_a_literal_length_allows). A length the server never folds gives the string's
-    /// length, and one it may fold is not modelled (<see cref="MayBeFolded"/>). A start or a length wider than int may overflow. Of a
-    /// binary value, by the same rule, <c>SUBSTRING</c> is varbinary, and <c>LEFT</c> and <c>RIGHT</c>, which convert it to
-    /// varchar first, are varchar (observed:
+    /// length, and one it may fold is not modelled (<see cref="MayBeFolded"/>). A start or a length wider than int may
+    /// overflow. Of a binary value, by the same rule, <c>SUBSTRING</c> is varbinary, and <c>LEFT</c> and <c>RIGHT</c>, which
+    /// convert it to varchar first, are varchar (observed:
     /// Substring_of_a_binary_value_is_varbinary_and_left_and_right_varchar_as_long_as_a_literal_length_allows).
     /// </summary>
     private Value Part(TSqlFragment call, ScalarExpression text, IReadOnlyList<ScalarExpression> others, ScalarExpression length, ReadScope scope)
     {
-        var (values, unknown) = Arguments([text, .. others], scope);
+        var (values, unknown) = Arguments([text, .. others], Through(call, text, scope));
         if (unknown is not null)
             return unknown;
-        if ((StringOf(values[0]) ?? (TypeOf(values[0]) is { IsBinary: true } bytes ? bytes : null)) is not { } type)
+        if ((IsNullLiteral(text) && call is not FunctionCall ? OfNull : StringOf(values[0]) ?? (TypeOf(values[0]) is { IsBinary: true } bytes ? bytes : null)) is not { } type)
             return NotModelled(call, "a string function of a value that is not a string or binary is not modelled.");
 
         // SUBSTRING's start and length must be an integer or a decimal; LEFT's and RIGHT's length must convert to int implicitly.
@@ -85,10 +111,10 @@ internal sealed partial class Typer
         bool Read(ScalarType? t) => t is not null && (call is FunctionCall
             ? t.IsInteger || t.IsDecimal
             : ConversionChart.Of(t.Type, BuiltInType.Int) == ConversionKind.Implicit);
-        if (others.Select((e, i) => Strip(e) is NullLiteral || Read(TypeOf(values[i + 1]))).Any(ok => !ok))
+        if (others.Select((e, i) => IsNullLiteral(e) || Read(TypeOf(values[i + 1]))).Any(ok => !ok))
             return NotModelled(call, "SQL Server refuses a start or a length of this type.");
 
-        var n = type.Length;
+        long? literalLength = null;
         if (!type.IsMax)
         {
             if (LiteralOf(length) is ({ } literal and IntegerLiteral, var negative))
@@ -96,7 +122,7 @@ internal sealed partial class Typer
                 // A negative length is an error (536); 0 gives '' of length 1.
                 if (negative || !long.TryParse(literal.Value, out var given))
                     return NotModelled(call, "a negative length is an error.");
-                n = (int)Math.Clamp(given, 1, type.Length);
+                literalLength = given;
             }
             else if (MayBeFolded(call, length) is { } folded)
             {
@@ -106,8 +132,11 @@ internal sealed partial class Typer
 
         // A start or a length wider than int may overflow it (FitsInt).
         var overflows = others.Select((e, i) => !FitsInt(values[i + 1], e)).Any(o => o);
-        var part = type.IsBinary && call is FunctionCall ? ScalarType.ByteString(varying: true, n) : ScalarType.CharacterString(type.IsNational, varying: true, n);
-        return Typed(part, overflows ? NullReasons.Join(Reasons(values), Overflow(call)) : Reasons(values), call);
+        var because = overflows ? NullReasons.Join(Reasons(values), Overflow(call)) : Reasons(values);
+        int Of(int width) => literalLength is { } n ? (int)Math.Clamp(Math.Min(n, type.Length) * width, 1, type.Length) : type.Length;
+        return type.IsBinary && call is FunctionCall
+            ? Typed(ScalarType.ByteString(varying: true, Of(1)), because, call)
+            : ByCharacters(call, text, WidthsOf(text, scope), type.IsNational, Of, because, scope);
     }
 
     /// <summary>
@@ -135,15 +164,61 @@ internal sealed partial class Typer
     /// <c>LEN</c> of a string and <c>DATALENGTH</c> of any scalar: int, bigint over max (observed:
     /// Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces). NULL when its argument is.
     /// </summary>
+    /// <remarks>
+    /// <c>DATALENGTH</c> takes a type haruspex has no scalar model of as well: int, NULL only when its argument is, whatever that
+    /// holds, and with no range, since it counts the form the server stores (observed:
+    /// Datalength_is_an_int_over_every_type_without_a_scalar_model_and_null_only_when_its_argument_is). Its type is what its
+    /// value says or <see cref="OperandTypes"/> does, since JSON of the type json gives an int and JSON held as nvarchar(max) a bigint.
+    /// Both read a string of any length (<see cref="AnyLength"/>).
+    /// </remarks>
     private Value Length(FunctionCall call, ScalarExpression argument, ReadScope scope, bool bytes)
     {
-        var value = Expression(argument, scope);
+        var given = Selected(argument, scope.LengthMootAt(Strip(argument)));
+        if (bytes && Opaque(argument, given, scope) is not null)
+            return Typed(ScalarType.Of(BuiltInType.Int), given.NullableBecause, call);
+        var value = given.AsOperand();
         if (value.Shape is UnknownShape)
             return value;
         var type = value.IsLiveJson ? null : TypeOf(value);
         if (type is null || (!bytes && !type.IsString))
             return NotModelled(call, "a length of a value of this type is not modelled.");
         return Typed(ScalarType.Of(type.IsMax ? BuiltInType.BigInt : BuiltInType.Int), value.NullableBecause, call);
+    }
+
+    /// <summary>
+    /// The type of an argument haruspex has no scalar model of, where the server's own type of it is known exactly and so is when it may be
+    /// NULL; null for any other argument. A function whose result doesn't rest on what such a value holds is typed from it.
+    /// </summary>
+    private BuiltInType? Opaque(ScalarExpression argument, Value given, ReadScope scope) =>
+        (given.IsLiveJson || given.Shape is OpaqueShape)
+            && (OfTypeJson(given) is true ? BuiltInType.Json : summaries.OperandTypes.Of(argument, scope.Bound, binder)?.Type?.Type ?? DeclaredSystemType(argument, scope)) is { } type
+            && type.IsAnyOf(BuiltInType.Json, BuiltInType.Text, BuiltInType.NText, BuiltInType.HierarchyId, BuiltInType.SqlVariant, BuiltInType.Geography, BuiltInType.Geometry, BuiltInType.Vector)
+            ? type : null;
+
+    /// <summary>
+    /// The type a column of a table or a variable, read as it is, is declared with, where it is built in. <see cref="OperandTypes"/> knows no
+    /// type declared by a name that isn't a keyword, so none of <c>hierarchyid</c>, <c>geography</c> and <c>geometry</c>. No type of the
+    /// project's can have one of those names (219).
+    /// </summary>
+    private BuiltInType? DeclaredSystemType(ScalarExpression argument, ReadScope scope)
+    {
+        var declared = Strip(argument) switch
+        {
+            VariableReference variable => Binder.Resolve(variable, scope.Names) switch
+            {
+                LocalVariable local => local.Type,
+                ParameterVariable parameter => parameter.Parameter.Type,
+                _ => null,
+            },
+            ColumnReferenceExpression column => binder.Resolve(column, scope.Bound) switch
+            {
+                TableColumn { Column: var read } => read.Type,
+                RelationColumn { Relation: TableVariable variable, Ordinal: >= 0 and var ordinal } => variable.Declaration.Columns.ElementAtOrDefault(ordinal)?.Type,
+                _ => null,
+            },
+            _ => null,
+        };
+        return declared is null ? null : BuiltInType.Of(declared);
     }
 
     /// <summary>
@@ -306,8 +381,9 @@ internal sealed partial class Typer
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: STRING_SPLIT of a value that is not a string is not modelled.", at));
 
         var value = Typed(ScalarType.CharacterString(text.IsNational || separator.IsNational, varying: true, text.IsMax ? -1 : text.Length), [], reference);
+        var widths = WidthsOf(reference.Parameters[0], scope).Meet(WidthsOf(reference.Parameters[1], scope));
         return columns.Count == 1
-            ? new LocalRelationValues(columns, [value], null)
-            : new LocalRelationValues(columns, [value, Within(Typed(ScalarType.Of(BuiltInType.BigInt), [], reference), 1, long.MaxValue, "STRING_SPLIT")], null);
+            ? new LocalRelationValues(columns, [value], null) { Widths = [widths] }
+            : new LocalRelationValues(columns, [value, Within(Typed(ScalarType.Of(BuiltInType.BigInt), [], reference), 1, long.MaxValue, "STRING_SPLIT")], null) { Widths = [widths, CharacterWidths.Unknown] };
     }
 }

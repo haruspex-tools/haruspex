@@ -10,4 +10,8 @@ namespace Haruspex.SqlServer.Model;
 /// <param name="Parameters">Its parameters, in declaration order.</param>
 /// <param name="Query">The query, as ScriptDom parsed it.</param>
 public sealed record InlineFunction(ObjectName Name, SourceSpan Span, EquatableArray<Parameter> Parameters, SelectStatement Query)
-    : Function(Name, Span, Parameters);
+    : Function(Name, Span, Parameters)
+{
+    /// <summary>What it was created <c>WITH</c>.</summary>
+    public ModuleOptions Options { get; init; }
+}

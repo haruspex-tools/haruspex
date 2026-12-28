@@ -1,12 +1,14 @@
+using System.Globalization;
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Semantics;
 
 /// <summary>
-/// Why SQL Server surely refuses to create a view, function, procedure or trigger as the project writes it: the error it gives and
-/// what creates the object instead, each observed (<c>BindingObservationTests.RefusedObjects</c>). Such an object never exists, so
+/// Why SQL Server surely refuses to create a view, function, procedure, trigger, table, type or sequence as the project writes it: the error it gives and
+/// what creates the object instead, each observed (<c>RefusedObjectObservationTests</c>). Such an object never exists, so
 /// what reads it is unknown, and the project is warned of it (decision 0225).
 /// </summary>
 /// <remarks>
@@ -15,7 +17,7 @@ namespace Haruspex.SqlServer.Semantics;
 /// <c>Where_several_refusals_apply_the_server_reports_one_first</c>, <c>Where_several_derived_tables_are_refused_the_server_reports_one_first</c>):
 /// first a body's own, a CTE named twice (239) and a CTE, derived table or <c>VALUES</c> list whose columns are not each named once
 /// (<see cref="OfDerived"/>, <see cref="OfValues"/>), and a document whose names or <c>FROM</c> it refuses (<see cref="OfJson"/>,
-/// <see cref="AutoWithoutTable"/>), in the order <see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal})"/> takes them (decision
+/// <see cref="AutoWithoutTable"/>), in the order <see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal}, IReadOnlySet{TSqlFragment})"/> takes them (decision
 /// 0232); then a view's or inline function's columns (<see cref="OfColumns"/>). Another refusal is added as one more check in its
 /// place in that order.
 /// </para>
@@ -36,7 +38,7 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     public static bool ObservedAt(int? level) => level is null or (>= 100 and <= 170);
 
     /// <summary>
-    /// Where the statement the refusal is in starts, for a body's own refusal (<see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal})"/>): a module
+    /// Where the statement the refusal is in starts, for a body's own refusal (<see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal}, IReadOnlySet{TSqlFragment})"/>): a module
     /// the server creates all the same, because a name in it waits until it runs, fails when it reaches that statement. Null for
     /// any other refusal.
     /// </summary>
@@ -44,6 +46,19 @@ public sealed record ModuleRefusal(string Why, string Remedy)
 
     /// <summary>Whether it is a <c>WITH</c> that names a CTE twice (239), which a module created all the same fails at.</summary>
     public bool RepeatsCte { get; init; }
+
+    /// <summary>Whether SQL Server refuses the module for it whatever tables and views the module names, there or not: it gives the error before it resolves them.</summary>
+    public bool OverMissingNames { get; init; }
+
+    /// <summary>
+    /// Whether SQL Server refuses the module for it though a scalar function another statement calls is missing, which has only that statement wait (observed:
+    /// <c>A_refused_assignment_is_refused_whether_or_not_a_function_another_statement_calls_is_there</c>). False where its own statement calls one, or a table variable's declaration does,
+    /// or a CTE or a <c>MERGE</c> before it does, since one refused there for its arguments is the only error given (observed: <c>A_wrong_call_in_a_cte_or_a_merge_before_a_refused_assignment_is_the_only_error_given</c>).
+    /// </summary>
+    public bool OverMissingFunctions { get; init; }
+
+    /// <summary>What a reader of the module is told where the server may take its text as it doesn't read, so that nothing need be refused or fail; null for any other refusal.</summary>
+    public string? Doubt { get; init; }
 
     /// <summary>What a module the server creates all the same fails when it reaches: <c>its WITH</c>, or the statement.</summary>
     public string Reached => RepeatsCte ? "its WITH" : $"the statement at {Statement}";
@@ -63,7 +78,8 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// <param name="kind"><c>view</c>, <c>function</c>, <c>procedure</c>, or <c>file</c> for a query file.</param>
     /// <param name="resolvedAtCreate">Whether it is a view or inline function, whose names the server resolves at CREATE.</param>
     public string Either(string name, string kind, bool resolvedAtCreate) =>
-        resolvedAtCreate ? $"{name}: {Why}, if it doesn't first refuse a name the project doesn't create; either way the {kind} cannot be created; {Remedy}."
+        Doubt is { } doubt ? $"{name}: {doubt}; {Remedy}."
+        : resolvedAtCreate ? $"{name}: {Why}, if it doesn't first refuse a name the project doesn't create; either way the {kind} cannot be created; {Remedy}."
         : kind == "file" ? $"{name}: {Why}, but it also names something that may not exist, so SQL Server either refuses to run the file or fails when it reaches {Reached}; {Remedy}."
         : $"{name}: {Why}, but it also names something that may not exist when it is created, so SQL Server either refuses to create the {kind} or creates it and fails when it reaches {Reached}; {Remedy}.";
 
@@ -158,16 +174,26 @@ public sealed record ModuleRefusal(string Why, string Remedy)
         new($"{shown} is AUTO over no table, which SQL Server refuses (error {(xml ? 6800 : 13600)})", $"write it as {(xml ? "RAW or PATH" : "PATH")}, or read a table in its FROM");
 
     /// <summary>
-    /// What refuses a module, as SQL Server parses it, for a derived table or CTE whose query puts <c>FOR XML</c> or <c>FOR JSON</c>
-    /// after a set operation (1086).
+    /// What refuses a module, as SQL Server parses it, for <c>FOR XML</c> or <c>FOR JSON</c> on a query of a set operation (1086, <see cref="SetOperationFor"/>).
     /// </summary>
-    /// <param name="relation"><c>derived table</c> or <c>CTE</c>.</param>
-    /// <param name="name">Its name.</param>
+    /// <param name="place">What holds the set operation, such as <c>a subquery in it</c>.</param>
     /// <param name="clause"><c>FOR XML</c> or <c>FOR JSON</c>.</param>
-    public static ModuleRefusal AfterSetOperation(string relation, string name, string clause)
+    /// <param name="ends">Whether it ends the set operation, so that it was meant for the whole, or is on one query in parentheses, meant for that alone.</param>
+    public static ModuleRefusal InSetOperation(string place, string clause, bool ends)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        return new($"its {relation} {Shown(name)} has {clause} after a set operation, which SQL Server refuses (error 1086)", $"put the set operation in a derived table of its own, and {clause} on a query over it");
+        ArgumentNullException.ThrowIfNull(place);
+        return ends
+            ? new($"{place} has {clause} after a set operation, which SQL Server refuses (error 1086)", $"put the set operation in a derived table of its own, and {clause} on a query over it")
+            : new($"{place} has {clause} on one query of a set operation, which SQL Server refuses (error 1086)", $"select that query's document as a value instead, SELECT (SELECT … {clause} …) AS document");
+    }
+
+    /// <summary>What refuses a module, as SQL Server parses it, for a document where rows are taken (6819 for XML, 13602 for JSON, <see cref="Semantics.DocumentForRows"/>).</summary>
+    /// <param name="place">What has the clause, such as <c>a cursor's query</c>.</param>
+    /// <param name="xml">Whether it is <c>FOR XML</c>.</param>
+    public static ModuleRefusal DocumentForRows(string place, bool xml)
+    {
+        var clause = xml ? "FOR XML" : "FOR JSON";
+        return new($"it has {clause} on {place}, which SQL Server refuses (error {(xml ? 6819 : 13602)})", $"remove it, or select the document as a value instead, SELECT (SELECT … {clause} …) AS document");
     }
 
     /// <summary>What refuses a module, as SQL Server parses it, for a <c>WITH</c> on a <c>SELECT</c> of values alone (422, <see cref="ConstantSelect"/>).</summary>
@@ -183,10 +209,29 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// <param name="type">The literal's type.</param>
     public static ModuleRefusal SignedLiteral(string text, string type) => new($"{text} has an operand of {type}, which SQL Server refuses (error 403)", "convert it to a number, or write it as one");
 
+    /// <summary>What refuses a module, as SQL Server parses it, for a call by a name in brackets or quotes (<see cref="Semantics.BracketedCall"/>).</summary>
+    /// <param name="written">The name as it is written.</param>
+    /// <param name="name">The name.</param>
+    /// <param name="error">The error the server gives there; null where it may take the name for a column's, and the subquery after it for another statement.</param>
+    public static ModuleRefusal BracketedCall(string written, string name, int? error)
+    {
+        var what = $"it calls {written} by a name in brackets or quotes without a schema, which SQL Server refuses";
+        return new(error is { } number ? string.Create(CultureInfo.InvariantCulture, $"{what} (error {number})") : what, $"write {name} without them, or with its schema if it is a function of the project")
+        {
+            Doubt = error is null ? $"it has {written} before a subquery in parentheses, which SQL Server either refuses or takes for a column and another statement" : null,
+        };
+    }
+
     /// <summary>What refuses a module, as SQL Server parses it, for a <c>FOR BROWSE</c> (<see cref="BrowseClause"/>).</summary>
     /// <param name="place">What is wrong with where it stands, such as <c>closes a cursor's query</c>.</param>
     /// <param name="error">The error the server gives there.</param>
     public static ModuleRefusal Browse(string place, int error) => new($"its FOR BROWSE {place}, which SQL Server refuses (error {error})", "remove FOR BROWSE");
+
+    /// <summary>What refuses a module, as SQL Server parses it, for a subquery where none may be (<see cref="MisplacedSubquery"/>).</summary>
+    /// <param name="clause">What holds it, such as <c>PRINT</c>.</param>
+    /// <param name="error">The error the server gives there.</param>
+    /// <param name="remedy">What to write instead.</param>
+    public static ModuleRefusal Subquery(string clause, int error, string remedy) => new($"its {clause} has a subquery, which SQL Server refuses (error {error})", remedy);
 
     /// <summary>
     /// What refuses a module for a derived table or CTE, in the order SQL Server checks them (observed:
@@ -265,8 +310,10 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// A name as a message shows it: without the trailing spaces SQL Server ignores in it, as <see cref="CommonTables.Repeated"/>
     /// shows a CTE's, and in brackets where what is left starts or ends with white space, which would otherwise not be seen.
     /// </summary>
-    internal static string Shown(string name)
+    /// <param name="name">The name.</param>
+    public static string Shown(string name)
     {
+        ArgumentNullException.ThrowIfNull(name);
         var trimmed = name.TrimEnd(' ');
         return trimmed.Length > 0 && !char.IsWhiteSpace(trimmed[0]) && !char.IsWhiteSpace(trimmed[^1]) ? trimmed : $"[{trimmed.Replace("]", "]]", StringComparison.Ordinal)}]";
     }

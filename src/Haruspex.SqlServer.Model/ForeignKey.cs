@@ -1,4 +1,5 @@
 using Haruspex.Collections;
+using Haruspex.Diagnostics;
 
 namespace Haruspex.SqlServer.Model;
 
@@ -20,4 +21,7 @@ public sealed record ForeignKey(string? Name, EquatableArray<string> Columns, Ob
 
     /// <summary>What changing a referenced row's key does to this table's.</summary>
     public ForeignKeyAction OnUpdate { get; init; }
+
+    /// <summary>Where it is written; null in a package, which doesn't say.</summary>
+    public SourceLocation? At { get; init; }
 }

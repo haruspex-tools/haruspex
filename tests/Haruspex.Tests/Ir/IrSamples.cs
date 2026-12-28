@@ -688,11 +688,11 @@ internal static class IrSamples
     /// type with a required key and a nullable optional one that a read not certain to run may require, an array of them whose null item such a
     /// read may fail on, and a parameter the body reads as JSON whose JSON isn't inferred, with
     /// the use that stops it, and a parameter's declared JSON that is a whole number with a step (decisions 0190 and 0194), so that it holds every property
-    /// and value the format has, a declared compatibility level (decision 0200) among them. It is labelled 0.49.
+    /// and value the format has, a declared compatibility level (decision 0200) and the database's collation (decision 0254) among them. It is labelled 0.49.
     /// </summary>
     public static IrDocument Inferred { get; } = UserTypes with
     {
-        Source = UserTypes.Source with { CompatibilityLevel = 120 },
+        Source = UserTypes.Source with { CompatibilityLevel = 120, Collation = "Latin1_General_100_CI_AS" },
         Objects = [.. UserTypes.Objects.Select(o => o.Id != "sales.get_order" ? o : o with
         {
             Parameters =
@@ -725,11 +725,20 @@ internal static class IrSamples
         {
             ["GetOrderItemsJson"] = new IrObjectType(
             [
-                new IrField("sku", new IrScalar(IrScalarKind.String, null, "varchar(20)", new IrFacets(Length: new IrLength(20, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Type, "varchar(20)")))), IrPresence.Always, []),
+                new IrField("sku", new IrScalar(IrScalarKind.String, null, "varchar(20)", new IrFacets(Length: new IrLength(20, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Type, "varchar(20)")))), IrPresence.Always, [])
+                {
+                    Reads =
+                    [
+                        new IrKeyRead(IrKeyReadBy.WithColumn, new IrScalar(IrScalarKind.String, null, "varchar(20)", new IrFacets(Length: new IrLength(20, IsFixed: false, IrLengthUnit.Bytes, IrByteEncoding.Utf8, new IrFactSource(IrFactSourceKind.Type, "varchar(20)"))))) { Certain = true },
+                        new IrKeyRead(IrKeyReadBy.JsonValue, new IrScalar(IrScalarKind.String, null, "nvarchar(4000)", new IrFacets(Length: new IrLength(4000, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Engine, "JSON_VALUE"))))),
+                        new IrKeyRead(IrKeyReadBy.Object, null),
+                    ],
+                },
                 new IrField("qty", new IrUnion([new IrScalar(IrScalarKind.Number, IrFormat.Int16, "smallint"), new IrScalar(IrScalarKind.String, null, null)]), IrPresence.Optional,
                     [new IrNullReason(IrNullRule.Parameter, "procedures/get_order.sql:10:5") { Detail = "OPENJSON(@items) WITH (qty smallint '$.qty') reads JSON null as NULL." }])
                 {
                     MayBeRequired = true,
+                    Reads = [new IrKeyRead(IrKeyReadBy.WithColumn, new IrScalar(IrScalarKind.Number, IrFormat.Int16, "smallint")) { Collation = "Latin1_General_CI_AS" }],
                 },
             ]),
         },

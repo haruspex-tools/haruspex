@@ -146,11 +146,11 @@ public class PivotTests
     [Theory]
     [InlineData("SELECT * FROM shop.orders AS o JOIN shop.order_parts AS op ON op.order_id = o.order_id PIVOT (SUM(total) FOR yr IN ([2025])) AS p;", "two columns named order_id (8156)")]
     [InlineData($"SELECT * {Pivoted} PIVOT (SUM(total) FOR yr IN ([2025], [2025])) AS p;", "names 2025 twice (8156)")]
-    [InlineData("SELECT * FROM (SELECT region, label, qty FROM shop.orders) AS s PIVOT (SUM(qty) FOR label IN ([a], [A])) AS p;", "names A twice (8156)")]
+    [InlineData("SELECT * FROM (SELECT region, label, qty FROM shop.orders) AS s PIVOT (SUM(qty) FOR label IN ([a], [A])) AS p;", "two names of its IN list the names a and A, which SQL Server refuses if it takes them for one")]
     [InlineData("SELECT * FROM (SELECT region, label, qty FROM shop.orders) AS s PIVOT (SUM(qty) FOR label IN ([a], [a ])) AS p;", "twice (8156)")]
-    [InlineData($"SELECT * {Pivoted} PIVOT (SUM(total) FOR yr IN ([REGION])) AS p;", "a column of its input (265)")]
+    [InlineData($"SELECT * {Pivoted} PIVOT (SUM(total) FOR yr IN ([REGION])) AS p;", "a column of its input and a name of its IN list the names region and REGION")]
     [InlineData("SELECT * FROM (SELECT region, label, qty FROM shop.orders) AS s PIVOT (SUM(qty) FOR label IN ([label])) AS p;", "a column of its input (265)")]
-    [InlineData("SELECT * FROM (SELECT region, label, qty FROM shop.orders) AS s PIVOT (SUM(qty) FOR label IN ([QTY])) AS p;", "a column of its input (265)")]
+    [InlineData("SELECT * FROM (SELECT region, label, qty FROM shop.orders) AS s PIVOT (SUM(qty) FOR label IN ([QTY])) AS p;", "the names qty and QTY")]
     [InlineData($"SELECT * {Pivoted} PIVOT (SUM(total) FOR yr IN ([yr])) AS p;", "a column of its input (265)")]
     [InlineData($"SELECT * {Pivoted} PIVOT (CHECKSUM_AGG(qty) FOR yr IN ([2025])) AS p;", "not invariant to NULLs (406)")]
     [InlineData($"SELECT * {Pivoted} PIVOT (SUM(missing) FOR yr IN ([2025])) AS p;", "not a column of its input")]
@@ -164,7 +164,7 @@ public class PivotTests
     private static void Refused(IrDocument doc, string why)
     {
         Assert.NotEmpty(doc.Unknowns);
-        Assert.All(doc.Unknowns, u => Assert.Equal(IrUnknownReason.UnsupportedSource, u.Reason));
+        Assert.All(doc.Unknowns, u => Assert.Equal(IrUnknownReason.Refused, u.Reason));
         Assert.All(doc.Unknowns, u => Assert.Contains(why, u.Detail, StringComparison.Ordinal));
     }
 

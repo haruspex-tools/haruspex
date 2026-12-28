@@ -47,9 +47,12 @@ internal sealed partial class Walker
 
         // A call that reaches a variable set beside a column of a temporary table it can't hold fails at that statement, without
         // reaching CATCH (Walker.Receiving.cs).
-        if (FailsWhenRun(spec, target, state))
+        var fails = FailsWhenRun(spec, target, state);
+        Visited(at, fails, caught: false);
+        if (fails is not null)
             return Outcome.Ends;
-        var fired = followsCalls ? summaries.Triggers.Check(target, binder, events, at) : Fired.None;
+
+        var fired = followsCalls ? summaries.Triggers.Check(target, binder, events, at) : Fired.None with { Unseen = target.Objects.Count > 0 };
         if (fired.Why is not null)
         {
             blocker ??= fired.Why;
@@ -107,8 +110,11 @@ internal sealed partial class Walker
         // Observed: Merge_output_has_null_deleted_columns_for_inserted_rows_null_inserted_columns_for_deleted_rows_and_null_source_columns_when_not_matched_by_source.
         var because = new IrNullReason(IrNullRule.MissingForAction, at.ToString());
         var through = target is { Direct: null, Named: null } ? binder.WriteThrough(spec, from, with) : null;
+        var written = typer.Written(target, Reading(before));
+        var columns = through?.Columns ?? (target.Direct is null && written is Table table ? [.. table.Columns.Select(c => new WrittenColumn(c.Name, c))] : null);
         LocalRelationValues? Inserted(bool stored) =>
-            spec is DeleteSpecification ? null : typer.Pseudo(spec, target, through, "inserted", Reading(after), actions?.Contains("DELETE") == true ? because : null, at, stored);
+            spec is DeleteSpecification ? null : AsWritten(typer.Pseudo(spec, target, through, "inserted", Reading(after), actions?.Contains("DELETE") == true ? because : null, at, stored));
+        LocalRelationValues AsWritten(LocalRelationValues inserted) => columns is { } named ? GivenBack(inserted, spec, with, named, before, at) : inserted;
         var deleted = spec is InsertSpecification ? null : typer.Pseudo(spec, target, through, "deleted", Reading(before), actions?.Contains("INSERT") == true ? because : null, at, stored: true);
 
         // A write's own TOP (1) changes at most one row, and an UPDATE's or DELETE's through a source whose TOP (1) or FETCH
@@ -120,7 +126,6 @@ internal sealed partial class Walker
         if (spec is UpdateSpecification or DeleteSpecification && through is { Table: not null } limited)
             rows = limited.Queries.Aggregate(rows, (r, q) => Cardinality.Limited(Cardinality.Limited(r, q.TopRowFilter), q.OffsetClause));
 
-        var written = typer.Written(target, Reading(before));
         EquatableArray<string>? mergeActions = actions is null || actions.Contains(null) ? null : [.. actions.OfType<string>().Distinct().Order(StringComparer.Ordinal)];
 
         // Read in the state before the write: OUTPUT's own columns are inserted and deleted, which are given.
@@ -250,7 +255,7 @@ internal sealed partial class Walker
         {
             // In a function's body, which has no calls to follow, a call is not followed either (one of a procedure fails there,
             // 557, and an extended stored procedure's is not read): the row is not known.
-            if (!followsCalls || binder.BindCall(call) is not ProcedureCall { Procedure: var callee } || summaries.TempWrites(callee.Name).Overlaps(temps))
+            if (!followsCalls || binder.BindCall(call) is not ProcedureCall { Procedure: var callee } || summaries.TempWrites(callee.Name).Any(w => temps.Any(t => NameComparison.Server.May(w.Text, t.Text))))
                 return true;
         }
 

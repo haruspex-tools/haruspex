@@ -7,6 +7,11 @@ namespace Haruspex.Tests.Inference;
 // and a table variable's, from its declaration. Each is observed in RefinementObservationTests.TemporaryKeys.cs.
 public partial class RefinementTests
 {
+    /// <summary>
+    /// Fills <c>#t</c> with two rows. A table that nothing has filled, or one statement with one row, gives one row at most by its count alone, whatever keys it has (<see cref="OneRowTableTests"/>).
+    /// </summary>
+    private const string TwoRows = "INSERT #t (id, n) VALUES (1, 1), (2, 2);";
+
     /// <summary>The last result's cardinality: of a query that fixes <c>t.id</c>, or what <paramref name="query"/> reads.</summary>
     private static IrCardinality LastRows(string body, string query = "SELECT t.n FROM #t AS t WHERE t.id = @x;") =>
         Results(Procedure($"{body}\n{query}", "@x int, @y int, @c bit"))[^1].Cardinality;
@@ -29,7 +34,7 @@ public partial class RefinementTests
     public void A_temporary_table_s_declared_key_fixes_a_query_over_it(string columns, IrCardinality expected) =>
         // A_temporary_table_enforces_the_keys_its_create_table_declares, and a filtered or plain index, an identity or part of a
         // key fixes nothing (A_temporary_table_s_identity_is_no_key).
-        Assert.Equal(expected, LastRows($"CREATE TABLE #t ({columns});"));
+        Assert.Equal(expected, LastRows($"CREATE TABLE #t ({columns}); {(columns.Contains("IDENTITY", StringComparison.Ordinal) ? "INSERT #t (n) VALUES (1), (2);" : TwoRows)}"));
 
     [Theory]
     [InlineData("id int PRIMARY KEY, n int", IrCardinality.AtMostOne)]
@@ -42,7 +47,7 @@ public partial class RefinementTests
     [InlineData("id int, n int", IrCardinality.Many)]
     public void A_table_variable_s_declared_key_fixes_a_query_over_it(string columns, IrCardinality expected) =>
         // A_table_variable_enforces_the_keys_it_declares.
-        Assert.Equal(expected, LastRows($"DECLARE @t TABLE ({columns});", "SELECT t.n FROM @t AS t WHERE t.id = @x;"));
+        Assert.Equal(expected, LastRows($"DECLARE @t TABLE ({columns}); INSERT @t (id, n) VALUES (1, 1), (2, 2);", "SELECT t.n FROM @t AS t WHERE t.id = @x;"));
 
     [Theory]
     [InlineData("SELECT t.n FROM #t AS t WHERE t.id = @x AND t.n = @y;", IrCardinality.AtMostOne)]
@@ -50,11 +55,11 @@ public partial class RefinementTests
     [InlineData("SELECT t.id FROM #t AS t WHERE t.n IS NULL AND t.id = @x;", IrCardinality.AtMostOne)]
     [InlineData("SELECT t.id FROM #t AS t WHERE t.id = @x AND t.n IS NULL;", IrCardinality.AtMostOne)]
     [InlineData("SELECT u.label FROM dbo.u AS u JOIN #t AS t ON t.id = u.t_id AND t.n = 1 WHERE u.id = @x;", IrCardinality.AtMostOne)]
-    [InlineData("SELECT t.n FROM #t AS t WITH (NOLOCK) WHERE t.id = @x AND t.n = @y;", IrCardinality.Many)]
+    [InlineData("SELECT t.n FROM #t AS t WITH (NOLOCK) WHERE t.id = @x AND t.n = @y;", IrCardinality.AtMostOne)]
     public void A_temporary_table_s_key_is_fixed_by_the_rules_of_a_table_s(string query, IrCardinality expected) =>
-        // As a table's: every column of the key, by = or IS NULL (A_unique_constraint_allows_one_null_only), never under OR, and no
-        // key under NOLOCK (decision 0016).
-        Assert.Equal(expected, LastRows("CREATE TABLE #t (id int NOT NULL, n int NULL, UNIQUE (id, n));", query));
+        // As a table's: every column of the key, by = or IS NULL (A_unique_constraint_allows_one_null_only), never under OR. NOLOCK
+        // changes nothing, since no other session writes the table (decision 0016).
+        Assert.Equal(expected, LastRows($"CREATE TABLE #t (id int NOT NULL, n int NULL, UNIQUE (id, n)); {TwoRows}", query));
 
     [Theory]
     [InlineData("SELECT t.n FROM @v AS v JOIN #t AS t ON t.id = v.id WHERE v.id = @x;", IrCardinality.AtMostOne)]
@@ -79,6 +84,9 @@ public partial class RefinementTests
             DECLARE @v TABLE (id int PRIMARY KEY, n int);
             CREATE TABLE #t (id int PRIMARY KEY, n int, code varchar(10), ncode nvarchar(10));
             CREATE TABLE #u (code varchar(10) PRIMARY KEY, n int);
+            INSERT @v (id, n) VALUES (1, 1), (2, 2);
+            INSERT #t (id, n, code, ncode) VALUES (1, 1, 'a', N'a'), (2, 2, 'b', N'b');
+            INSERT #u (code, n) VALUES ('a', 1), ('b', 2);
             """, query));
 
     [Theory]
@@ -93,7 +101,7 @@ public partial class RefinementTests
         // key's equality, and one with a column of another collation is refused (468): observed in
         // A_temporary_table_s_string_key_compares_under_its_own_collation. A varchar key compared with nvarchar is converted
         // first, as for a table (A_varchar_key_under_a_sql_collation_compared_with_nvarchar_can_match_several_rows).
-        var doc = Procedure($"CREATE TABLE #t (code {type} PRIMARY KEY, n int);\nSELECT t.n FROM #t AS t WHERE t.code = @s;", parameter);
+        var doc = Procedure($"CREATE TABLE #t (code {type} PRIMARY KEY, n int);\nINSERT #t (code, n) VALUES ('a', 1), ('b', 2);\nSELECT t.n FROM #t AS t WHERE t.code = @s;", parameter);
         Assert.Equal(expected, Assert.Single(Results(doc)).Cardinality);
     }
 
@@ -128,6 +136,7 @@ public partial class RefinementTests
             [IrCardinality.Many, IrCardinality.AtMostOne],
             Results(Procedure("""
                 CREATE TABLE #t (id int NOT NULL, n int);
+                INSERT #t (id, n) VALUES (1, 1), (2, 2);
                 SELECT t.n FROM #t AS t WHERE t.id = @x;
                 ALTER TABLE #t ADD PRIMARY KEY (id);
                 SELECT t.n FROM #t AS t WHERE t.id = @x;
@@ -151,11 +160,11 @@ public partial class RefinementTests
     [InlineData("ALTER TABLE #t DROP COLUMN n;", IrCardinality.AtMostOne)]
     [InlineData("ALTER TABLE #t ALTER COLUMN id bigint NOT NULL;", IrCardinality.Many)]
     [InlineData("TRUNCATE TABLE #t; DELETE FROM #t;", IrCardinality.AtMostOne)]
-    [InlineData("DROP TABLE #t; CREATE TABLE #t (id int NOT NULL, n int);", IrCardinality.Many)]
+    [InlineData($"DROP TABLE #t; CREATE TABLE #t (id int NOT NULL, n int); {TwoRows}", IrCardinality.Many)]
     public void A_unique_index_on_a_temporary_table_holds_until_a_statement_drops_or_disables_it(string change, IrCardinality expected) =>
         // A_temporary_table_s_key_holds_until_it_is_dropped_or_disabled: a disabled index is enabled again by REBUILD, of its
         // name or ALL, and an index of another name changes nothing. A dropped table's keys go with it.
-        Assert.Equal(expected, LastRows($"CREATE TABLE #t (id int NOT NULL, n int, INDEX ux_t UNIQUE (id), INDEX ix_other (n));\n{change}"));
+        Assert.Equal(expected, LastRows($"CREATE TABLE #t (id int NOT NULL, n int, INDEX ux_t UNIQUE (id), INDEX ix_other (n));\n{TwoRows}\n{change}"));
 
     [Theory]
     [InlineData("pk_t", "ALTER TABLE #t DROP CONSTRAINT pk_t;", IrCardinality.Many)]
@@ -174,7 +183,7 @@ public partial class RefinementTests
         // An unnamed key is named by SQL Server, so a constraint or index of a name the body doesn't know may be it. (DROP INDEX
         // can't drop the index of a constraint, 3723, but a key isn't told apart from an index by what it came from.)
         var key = name is null ? "PRIMARY KEY (id)" : $"CONSTRAINT {name} PRIMARY KEY (id)";
-        Assert.Equal(expected, LastRows($"CREATE TABLE #t (id int NOT NULL, n int CONSTRAINT ck_other CHECK (n > 0), {key});\n{change}"));
+        Assert.Equal(expected, LastRows($"CREATE TABLE #t (id int NOT NULL, n int CONSTRAINT ck_other CHECK (n > 0), {key});\n{TwoRows}\n{change}"));
     }
 
     [Theory]
@@ -188,7 +197,7 @@ public partial class RefinementTests
     public void A_key_on_a_temporary_table_holds_after_paths_meet_only_when_every_path_has_it(string paths, IrCardinality expected) =>
         // As for the columns: the join of the paths. An error inside TRY reaches CATCH from the state before the ALTER, so a key
         // that failed to be added isn't there (A_key_that_fails_to_be_added_fails_the_call_or_reaches_catch_without_it).
-        Assert.Equal(expected, LastRows($"CREATE TABLE #t (id int NOT NULL, n int);\n{paths}"));
+        Assert.Equal(expected, LastRows($"CREATE TABLE #t (id int NOT NULL, n int);\n{TwoRows}\n{paths}"));
 
     [Theory]
     [InlineData("INSERT INTO #t (id, n) EXEC dbo.rows;")]
@@ -216,7 +225,7 @@ public partial class RefinementTests
         var doc = Infer(
             ("tables.sql", Tables),
             ("callee.sql", $"CREATE PROCEDURE dbo.callee @x int AS\n{inCallee}\nSELECT t.n FROM #t AS t WHERE t.id = @x;"),
-            ("p.sql", $"CREATE PROCEDURE dbo.p @x int AS\n{created}\nEXEC dbo.callee @x = @x;\nSELECT t.n AS m FROM #t AS t WHERE t.id = @x;"));
+            ("p.sql", $"CREATE PROCEDURE dbo.p @x int AS\n{created}\n{TwoRows}\nEXEC dbo.callee @x = @x;\nSELECT t.n AS m FROM #t AS t WHERE t.id = @x;"));
         Assert.Equal([expected, expected], Object(doc, "dbo.p").Results!.Select(r => r.Cardinality));
         Assert.Equal(IrCardinality.Many, Assert.Single(Object(doc, "dbo.callee").Results!).Cardinality);
     }
@@ -238,7 +247,7 @@ public partial class RefinementTests
                 {inRecursion}
                 IF @n > 0 EXEC dbo.rec @n = @m;
                 """),
-            ("p.sql", "CREATE PROCEDURE dbo.p @x int AS\nCREATE TABLE #t (id int NOT NULL, n int, INDEX ux_t UNIQUE (id));\nEXEC dbo.rec @n = 1;\nSELECT t.n FROM #t AS t WHERE t.id = @x;"));
+            ("p.sql", $"CREATE PROCEDURE dbo.p @x int AS\nCREATE TABLE #t (id int NOT NULL, n int, INDEX ux_t UNIQUE (id));\n{TwoRows}\nEXEC dbo.rec @n = 1;\nSELECT t.n FROM #t AS t WHERE t.id = @x;"));
         Assert.Equal(expected, Assert.Single(Object(doc, "dbo.p").Results!).Cardinality);
     }
 
@@ -259,7 +268,7 @@ public partial class RefinementTests
             ("trigger.sql", $"CREATE TRIGGER dbo.u_changed ON dbo.u AFTER INSERT, UPDATE AS\n{inTrigger}"),
             ("drop_its_key.sql", "CREATE PROCEDURE dbo.drop_its_key AS DROP INDEX ux_t ON #t;"),
             ("rows.sql", "CREATE PROCEDURE dbo.rows AS SELECT 1 AS id, N'a' AS label;"),
-            ("p.sql", $"CREATE PROCEDURE dbo.p @x int AS\nCREATE TABLE #t (id int NOT NULL, n int, CONSTRAINT pk_t PRIMARY KEY (id));\n{write}\nSELECT t.n FROM #t AS t WHERE t.id = @x;"));
+            ("p.sql", $"CREATE PROCEDURE dbo.p @x int AS\nCREATE TABLE #t (id int NOT NULL, n int, CONSTRAINT pk_t PRIMARY KEY (id));\n{TwoRows}\n{write}\nSELECT t.n FROM #t AS t WHERE t.id = @x;"));
         Assert.Equal(expected, Object(doc, "dbo.p").Results![^1].Cardinality);
     }
 

@@ -166,11 +166,18 @@ internal static partial class ParameterReads
             foreach (var conversion in node.Converts)
             {
                 var name = conversion.Type.BuiltIn.ToString();
-                if (conversion.Type.Type?.Family is TypeFamily.Integer or TypeFamily.Decimal or TypeFamily.Money or TypeFamily.Approximate or TypeFamily.Bit or TypeFamily.DateAndTime or TypeFamily.Uuid)
+                if (conversion.Type.Type?.Family is TypeFamily.Integer or TypeFamily.Decimal or TypeFamily.Money or TypeFamily.Approximate or TypeFamily.Bit or TypeFamily.DateAndTime or TypeFamily.Uuid or TypeFamily.Vector)
                     Add(Category.Conversion, conversion.By, name, new Candidate($"a string that doesn't convert to {name}", "\"x\""));
-                if (conversion.Type.Type?.Family is TypeFamily.Integer or TypeFamily.Bit)
+                if (Dimensions(conversion) is { } n)
+                {
+                    foreach (var other in (string[])["[]", n == 1 ? "[0,0]" : "[0]", .. OtherLengths(steps, n)])
+                        Add(Category.Conversion, conversion.By, name, new Candidate($"an array that doesn't hold {Numbers(n)}", other));
+                }
+
+                var lost = conversion is { Lenient: true, Type.Type.Family: TypeFamily.Integer or TypeFamily.Bit } && conversion.Type.Type != BuiltInType.BigInt;
+                if (!lost && conversion.Type.Type?.Family is TypeFamily.Integer or TypeFamily.Bit)
                     Add(Category.Conversion, conversion.By, name, new Candidate("a number with a fraction", "0.5"));
-                foreach (var candidate in Past(conversion.Type, name, exponents))
+                foreach (var candidate in Past(conversion.Type, name, exponents).Where(c => !lost || c.Overflow))
                     Add(Category.Conversion, conversion.By, name, candidate);
                 foreach (var candidate in Changed(conversion.Type, steps))
                     Add(Category.Change, conversion.By, name, candidate);
@@ -196,6 +203,22 @@ internal static partial class ParameterReads
             type is null
             || ((type.IsNational || !type.IsString || witness.All(char.IsAscii))
                 && (type.IsMax || !type.IsString || witness.Length <= type.Length));
+
+        /// <summary>The dimensions of the vector column a conversion is to, or null for a column of any other type.</summary>
+        private static int? Dimensions(Conversion conversion) =>
+            conversion.Type is { Type.Family: TypeFamily.Vector, Scalar.Precision: var n } ? n : null;
+
+        /// <summary>
+        /// For each array the declaration allows where <paramref name="steps"/> lead, the smallest that doesn't hold <paramref name="n"/>
+        /// items: its least length, or one more than n where that is n. A vector column fails on any other length, whatever the items.
+        /// </summary>
+        private IEnumerable<string> OtherLengths(List<Step> steps, int n) =>
+            Arrays(At(steps))
+                .Select(a => a with { MinItems = (a.MinItems ?? 0) == n ? n + 1 : a.MinItems })
+                .Select(a => Smallest(a, 0) is ArrayJson array && array.Items.Count != n ? Write(array) : null)
+                .OfType<string>();
+
+        private static string Numbers(int n) => n == 1 ? "1 number" : string.Create(CultureInfo.InvariantCulture, $"{n} numbers");
 
         /// <summary>The value a kind fails as: the simplest of it.</summary>
         private static Candidate Of(Kinds kind) => kind switch
@@ -259,7 +282,7 @@ internal static partial class ParameterReads
             var message = category switch
             {
                 Category.Missing => $"{by.Text} reads {path} strict, and the declaration leaves \"{((KeyStep)steps[^1]).Name}\" optional there. Add \"{((KeyStep)steps[^1]).Name}\" to \"required\" in the declaration, or make that read lax if the procedure can do without it.",
-                Category.Conversion => $"{by.Text} converts {path} to {type}, which fails on {Listed(described)}, and the declaration allows them there. Declare {path} as {Suggestion(node, type)}, or read it as a string type and convert it with TRY_CONVERT.",
+                Category.Conversion => $"{by.Text} converts {path} to {type}, which fails on {Listed(described)}, and the declaration allows them there. Declare {path} as {Suggestion(node, type)}, or read it as {(node.Converts.Any(c => c.Type.BuiltIn.ToString() == type && Dimensions(c) is not null) ? "nvarchar(max) AS JSON" : "a string type")} and convert it with TRY_CONVERT.",
                 Category.Root => $"{by.Text} fails on any value that isn't an object or an array (13609), and the declaration allows {Listed(described)} at its top. Declare an object or an array there.",
                 _ => $"{by.Text} reads {path} strict, which fails on {Listed(described)}, and the declaration allows them there. Narrow what the declaration allows at {path}, or make that read lax.",
             };
@@ -290,6 +313,7 @@ internal static partial class ParameterReads
                 TypeFamily.DateAndTime when column.Type == BuiltInType.SmallDateTime => "a string of \"format\": \"date\", from 1900-01-01 to 2079-06-06",
                 TypeFamily.DateAndTime => "a string of \"format\": \"date\", from 0001-01-01 on",
                 TypeFamily.Uuid => "a string of \"format\": \"uuid\"",
+                TypeFamily.Vector => $"\"array\" with \"items\": {{\"type\": \"number\"}}, \"minItems\": {column.Precision} and \"maxItems\": {column.Precision}",
                 _ => "\"number\"",
             };
         }
@@ -509,19 +533,25 @@ internal static partial class ParameterReads
         /// <summary>Whether every object the declaration allows at the key's parent is closed and lacks the key.</summary>
         private bool Closed(List<Step> steps)
         {
+            var key = ((KeyStep)steps[^1]).Name;
+            var objects = Flat(At(steps[..^1])).Where(t => t is IrRef or IrRecord or IrAnyJson).ToList();
+            return objects.Count > 0 && objects.All(t => t is IrRef r && declared.Types.GetValueOrDefault(r.Name) is { Open: false } o && o.Fields.All(f => f.Name != key));
+        }
+
+        /// <summary>What the declaration allows where <paramref name="steps"/> lead; a row is an array's item, or the object itself.</summary>
+        private List<IrType> At(List<Step> steps)
+        {
             List<IrType> types = [declared.Content];
-            for (var i = 0; i < steps.Count - 1; i++)
+            foreach (var step in steps)
             {
-                types = steps[i] switch
+                types = step switch
                 {
                     KeyStep { Name: var key } => [.. Objects(types, key).SelectMany(o => o.Key)],
                     _ => [.. Arrays(types).Select(a => a.Items), .. types],
                 };
             }
 
-            var key2 = ((KeyStep)steps[^1]).Name;
-            var objects = Flat(types).Where(t => t is IrRef or IrRecord or IrAnyJson).ToList();
-            return objects.Count > 0 && objects.All(t => t is IrRef r && declared.Types.GetValueOrDefault(r.Name) is { Open: false } o && o.Fields.All(f => f.Name != key2));
+            return types;
         }
 
         private static IEnumerable<IrType> Flat(IEnumerable<IrType> types) =>
@@ -565,13 +595,20 @@ internal static partial class ParameterReads
                 return null;
             IEnumerable<string> tries = [
                 .. Smallest(type, 0) is RawJson { Text: var text } ? [text] : Array.Empty<string>(),
+                .. node.Converts.Select(Dimensions).OfType<int>().Distinct().SelectMany(n => new[] { Zeros(n), $"\"{Zeros(n)}\"" }),
                 "0", "\"0\"", "\"a\"", "false", "\"2024-01-31\"", "\"00000000-0000-0000-0000-000000000000\"",
             ];
             return tries.Where(t => Survives(node, t)).Select(t => new RawJson(t)).FirstOrDefault();
         }
 
+        /// <summary>The most short items an array is filled with: more than any vector holds (3,996), so one declared for another vector is written whole.</summary>
+        private const int MostItems = 4000;
+
+        /// <summary>An array of <paramref name="n"/> zeros, which a vector of as many dimensions takes.</summary>
+        private static string Zeros(int n) => $"[{string.Join(',', Enumerable.Repeat('0', n))}]";
+
         /// <summary>
-        /// Whether every read at <paramref name="node"/> takes the scalar <paramref name="json"/>: no read fails on its kind, and each
+        /// Whether every read at <paramref name="node"/> takes <paramref name="json"/>, a scalar or an array: no read fails on its kind, and each
         /// column that converts it converts it (observed in <c>A_with_column_converts_a_value_from_its_json_text</c>).
         /// </summary>
         private static bool Survives(Node node, string json)
@@ -579,6 +616,7 @@ internal static partial class ParameterReads
             var kind = json[0] switch
             {
                 '"' => Kinds.String,
+                '[' => Kinds.Array,
                 't' or 'f' => Kinds.Boolean,
                 _ => Kinds.Number,
             };
@@ -590,6 +628,7 @@ internal static partial class ParameterReads
                 TypeFamily.Bit => json is "0" or "\"0\"" or "false",
                 TypeFamily.DateAndTime => json is "\"2024-01-31\"",
                 TypeFamily.Uuid => json is "\"00000000-0000-0000-0000-000000000000\"",
+                TypeFamily.Vector => Dimensions(c) is { } n && json.Trim('"') == Zeros(n),
                 _ => true,
             });
         }
@@ -621,7 +660,7 @@ internal static partial class ParameterReads
                 case IrArray array:
                     if ((array.MinItems ?? 0) == 0)
                         return new ArrayJson([]);
-                    return Smallest(array.Items, depth + 1) is { } item ? new ArrayJson([.. Enumerable.Repeat(item, Math.Min(array.MinItems ?? 0, 5))]) : null;
+                    return Smallest(array.Items, depth + 1) is { } item ? new ArrayJson([.. Enumerable.Repeat(item, Math.Min(array.MinItems ?? 0, item is RawJson { Text.Length: <= 8 } ? MostItems : 5))]) : null;
                 case IrUnion union:
                     return union.Variants.Select(v => Smallest(v, depth + 1)).FirstOrDefault(v => v is not null);
                 case IrRecord or IrAnyJson:
@@ -640,6 +679,7 @@ internal static partial class ParameterReads
     {
         TypeFamily.Integer or TypeFamily.Decimal or TypeFamily.Money or TypeFamily.Approximate or TypeFamily.DateAndTime => Kinds.Boolean,
         TypeFamily.Uuid => Kinds.Number | Kinds.Boolean,
+        TypeFamily.Vector => Kinds.Number | Kinds.Boolean | Kinds.Object,
         _ => Kinds.None,
     };
 

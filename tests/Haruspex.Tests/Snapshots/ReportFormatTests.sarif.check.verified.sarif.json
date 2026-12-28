@@ -74,7 +74,7 @@
           "ruleIndex": 2,
           "level": "warning",
           "message": {
-            "text": "kennel.find_dogs: its result sets are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (procedures.sql:9:1) Declare them in haruspex.json under procedures[\"kennel.find_dogs\"].results, as \"none\" or a JSON Schema, or declare the results of the procedure that runs it."
+            "text": "kennel.find_dogs: its result sets are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (procedures.sql:9:1) Declare them in haruspex.json under procedures[\"kennel.find_dogs\"].results, as \"none\" or a JSON Schema."
           },
           "locations": [
             {
@@ -133,7 +133,7 @@
           "ruleIndex": 4,
           "level": "error",
           "message": {
-            "text": "kennel.find_dogs: its result sets are unknown, and check passes a selected procedure only when they are known or declared. Declare them in haruspex.json under procedures[\"kennel.find_dogs\"].results, as \"none\" or a JSON Schema, or leave the procedure out of the selection."
+            "text": "kennel.find_dogs: its result sets are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (procedures.sql:9:1) The check passes a selected procedure only when they are known or declared. Declare them in haruspex.json under procedures[\"kennel.find_dogs\"].results, as \"none\" or a JSON Schema, or leave the procedure out of the selection."
           },
           "locations": [
             {

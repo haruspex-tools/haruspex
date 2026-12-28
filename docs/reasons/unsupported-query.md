@@ -4,11 +4,11 @@ An unknown reason, `IrUnknownReason.UnsupportedQuery` in the IR's model. A value
 
 ## What it means
 
-A query form that is not modelled yet, such as a CTE or `UNION`.
+A query form that is not modelled yet, such as `GROUP BY ALL` or `WITH XMLNAMESPACES`. A query SQL Server refuses is [`refused`](refused.md) instead.
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, write it with what haruspex models, where that is as clear. Or, for one value, override its type under `"paths"` in the config file, with `"type"` and `"import"`; for all that a procedure returns, declare the results in the config file's `"results"`.
 
 ## What it rests on
 

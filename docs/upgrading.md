@@ -177,21 +177,107 @@ examples of what 0.1.0 does, not all of it:
   and nothing is written. Give the function another name in the config file ([HAR5201](diagnostics/HAR5201.md)).
 - **A parameter the caller may leave out, named as a member every object inherits**, such as `@constructor = 1` or `@toString OUTPUT`,
   is refused, and nothing is written. Every call that left it out was refused before. Rename the parameter ([HAR5010](diagnostics/HAR5010.md)).
+- **The warning of a declared result column that is too narrow** ([HAR2104](diagnostics/HAR2104.md)) says what SQL Server does with each pair of types. No type changes. It
+  no longer says that JSON text is cut by a declared type as long as its own, or that a `money` or a `float` may not fit a string long enough for it.
+  It is new where a call that returns such a column fails, rows or none: a `json`, `xml` or `sql_variant` value sent to a string, a string sent to a `varbinary`, or a date sent to a number (11538).
+  It is also new for text that a declared `char` or `varchar` may cut only because its characters take more bytes there, such as an `nvarchar(100)` sent to a
+  `varchar(100)`. A project whose database has a UTF-8, Japanese, Chinese or Korean collation may gain warnings. Text that is only ever ASCII isn't cut.
 - **Some claims were wrong, and are looser now.** The server could always give the value or the missing row, and the schema refused it. Code that
   relied on the claim may no longer compile.
   - **An expression over a `json` column, or over a column of a type haruspex doesn't model** (`text`, `ntext`, `image`, `sql_variant`, `hierarchyid`,
     `geography`, `geometry` or a CLR type), took on what is known of the column: that it is JSON, or is never null. `DATALENGTH(doc)` was JSON text, and a
-    `CASE` without an `ELSE` was never null. A function that reads such a column is unknown now and may be null, and so is `LAG` or
-    `FIRST_VALUE` over one. A project that fails on unknowns can now fail where the claim was wrong and nothing said so. Give the
+    `CASE` without an `ELSE` was never null. Now a function that reads such a column is unknown and may be null, but for the few whose
+    result doesn't rest on what it holds: `DATALENGTH` is an `int`, and so is a checksum the server takes of one. `LAG`, `LEAD`, `FIRST_VALUE` and
+    `LAST_VALUE` of a `json` column are JSON, and of the other types unknown. A project that fails on unknowns can now fail where the claim was wrong and nothing said so. Give the
     result's type in the config file, or, for a `json` column, read it through `CAST(doc AS nvarchar(max))`, which is a string to such a function.
   - **A function over JSON text that isn't a column**, such as `LOWER(JSON_MODIFY(doc, '$.a', 1))`, is unknown now where it was JSON text, since most
     functions may leave text that isn't JSON. A `CASE` that gives the text or NULL still gives JSON text.
   - **JSON cast to any string type but `nvarchar(max)`** is that string, not JSON text. A shorter one may be cut short, and a `varchar`, even
     `varchar(max)`, may change a character: U+FF02 can become a plain quote, which ends a string early. `TRY_CAST` of a `json` value to
     one may be null.
+  - **A `CASE`, `IIF`, `COALESCE` or `UNION ALL` over JSON of the type `json`,** put inside other JSON, was a string where the server writes an
+    object or an array: `JSON_OBJECT('x': CASE WHEN … THEN JSON_OBJECT('a': t.doc) END)`, where `doc` is a `json` column. A constructor given a
+    `json` value is of that type too. The key is now what the results hold, so code that parsed the string reads the object instead.
+    Beside text that may not be JSON it is JSON whose shape isn't known, since the server converts the text or fails, and so is
+    `COALESCE(JSON_ARRAY(t.doc), N'none')` returned as a column. `DATALENGTH` of such a choice was a `bigint`, and is an `int`.
+  - **A number that a value of the type `json` can't hold.** SQL Server leaves out a `float`, a `real` or an item of a vector past the range
+    of a decimal of 10 places where the caller's `ANSI_WARNINGS` and `ARITHABORT` are off, so `JSON_ARRAY(t.score, t.doc)`, where `score` is a `float`
+    and `doc` a `json` column, may hold one item. It is now an array of one or two items, not a pair; the key of such a
+    number in `JSON_OBJECT`, and each key after it, may be left out; a vector converted to `json` may hold
+    fewer items than it has dimensions; and `JSON_MODIFY` of a value of the type `json` that writes such a number gives JSON whose shape
+    isn't known. Declare either option on in the config file, or convert the number to a decimal, to keep the claims.
+  - **`JSON_QUERY` of an item of a `JSON_ARRAY` whose earlier items may be NULL,** and `OPENJSON … WITH … AS JSON` over one, claimed only the items whose
+    shape is known: `JSON_QUERY(JSON_ARRAY(JSON_QUERY(CASE … END), t.doc), '$[0]')` finds `doc` where the first is NULL and left out. It is unknown now.
+  - **`'$' AS JSON` in `OPENJSON … WITH` over an object held as text** was claimed to be the object, and SQL Server gives NULL. It is unknown now, saying so.
+    Over an array, or an object of the type `json`, the claim was right and stays.
+  - **A column declared `json` in `OPENJSON … WITH`, without `AS JSON`,** put inside other JSON, was a string where the server parses the string and
+    writes the object or the array it holds. The key is unknown now, and so is `DATALENGTH` of the column.
+  - **A `vector(n)` that `OPENJSON … WITH` read from a document of the type `json`,** kept in a variable, a temporary table or an `OUTPUT` parameter, was
+    claimed to hold n numbers, and SQL Server may give an empty array, or one of another length. It is unknown now. So is a vector that came from anything haruspex doesn't
+    follow, such as a column `SELECT … INTO` made or an `OUTPUT` parameter of a procedure outside the project, and an `OUTPUT` parameter whose own procedure isn't followed to
+    its end, or a multi-statement function's column where its body isn't, as an encrypted one's isn't. So is `inserted.v` in the `OUTPUT` of a
+    statement that stores such a vector in the column `v`. A procedure with such an `OUTPUT` parameter has no function, or leaves the parameter out where it has a default ([HAR5206](diagnostics/HAR5206.md)). Read the document
+    as text, `OPENJSON(CAST(@p AS nvarchar(max)))`, or convert the vector's own JSON, `CAST(JSON_QUERY(@p, '$.x') AS vector(3))`: both are checked, and both are typed
+    ([decision 0184](decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md)).
+  - **A `json` parameter of an inline function,** put inside other JSON there, as in `SELECT @doc AS doc FOR JSON PATH`, was a string that holds JSON, and SQL Server writes
+    the JSON itself. The key is unknown now, or what the config file declares the parameter to hold.
+  - **`ISNULL` of JSON that is never NULL and a masked column.** SQL Server gives a caller without `UNMASK` the mask, so
+    `ISNULL(JSON_OBJECT('id': t.id), t.secret)` isn't JSON for them, and it was claimed to be. It is unknown now, unless the config file says the
+    callers hold `UNMASK`.
+  - **JSON that holds a call given a masked column whose value the claim doesn't rest on.** `(SELECT COUNT(t.secret) AS n FROM … FOR JSON PATH)` is the mask, not JSON, for a
+    caller without `UNMASK`. So is JSON that holds a user's function given one, `t.secret COLLATE …`, `FORMATMESSAGE` or a masked key of
+    `JSON_OBJECT` or `JSON_OBJECTAGG`. All were claimed to be JSON and are unknown now, with the same exception. A user's function given a masked column also
+    keeps only its type, whether it may be null and its greatest length.
+  - **JSON that holds what a method reads from a masked column.** `t.place.STAsText()`, `t.place.Lat` and `t.node.ToString()` as an argument of a call are masked now, and so are
+    `{fn EXTRACT(YEAR FROM t.born)}` and `t.doc.value('sql:column("secret")', 'int')`, with the same exception.
+  - **JSON that holds what haruspex can't find, in a project with a masked column.** The column of a table the project doesn't have may be masked, so
+    `JSON_OBJECT('n': COUNT(g.secret))` over a missing `g` is unknown now, and so is one that calls a missing function, or a view or function whose body names something missing,
+    a view or function of another database, or a computed column that calls a function reading a masked one. So is a call such as `MIS.value(…)` or `S.mis.value(…)`, a column's
+    method, where the column is `mis` or its source is `s` and haruspex can't tell that the database ignores case: give the database's `collation` in the config file, or write
+    both names as declared. The column of a temporary table or a table variable is named by the server's collation, so write that one as declared.
+    So too is `s.mis.value(…)` or `s.mis.STAsText()` where haruspex doesn't know that the type of `mis` has the method: a database `s` may have the function, and
+    `mis.value(…)` may be one of a schema `mis`. It knows the methods of `xml`, `geography`, `geometry` and `hierarchyid`, by their exact names. It doesn't know those of a CLR type of your
+    own, nor the type of a `geography`, `geometry` or `hierarchyid` column of a temporary table, or one that a `CAST` gives a derived table. A system view
+    written in another case, such as `SYS.objects`, is the same: a project may have a schema of that name where case tells names apart. In another
+    database, as in `held.SYS.objects`, that database's collation decides, and isn't known where the project doesn't refer to it. A `FOR JSON` result
+    that holds a value it can't find is unknown as a whole. Add the missing object to the project, or declare `"unmask": true`. A project without a masked column keeps every claim.
+  - **A column of another database's table, written in another case,** where that database's collation tells case apart and this one's doesn't. The old
+    version took `N` for the table's `n`. SQL Server refuses it, or reads an outer query's `N`, of its own type, and so does this version, with or without a masked column.
+  - **An inline function's parameter given a masked column of another type,** and what the function computes from it, claimed what the column
+    can't promise a caller without `UNMASK`: a `char(20)` parameter's fixed length, or JSON that holds it. They claim no more than the mask now, with the same
+    exception, and so does the name column of an `UNPIVOT` that lists a masked column, which was one of the listed names.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.
+  - **What a temporary table holds after `ALTER TABLE #a SWITCH TO #t`** in the procedure, one it calls or a trigger. The columns of `#t` were claimed to hold only what
+    was inserted there, such as always `1`, and not the rows that came from `#a`. They are unknown now. Write `INSERT #t SELECT … FROM #a` instead to have them typed.
+  - **A view, a function, a procedure or a trigger that a script changes in a string it runs,** as `EXEC ('ALTER VIEW dbo.stock …')` does, **and a name that a script gives to an object of another
+    kind,** by `DROP VIEW dbo.stock` and then `CREATE SYNONYM dbo.stock`. What reads it is unknown now. Keep one definition of each name in the folder.
+  - **A name written without a schema that a script makes or drops in the procedure's own schema.** Where `arch.load` reads `stock`, a script's `DROP SYNONYM arch.stock` leaves the name to `dbo.stock`. What reads it is
+    unknown now. Write the schema.
+  - **A name written without a schema where the project shows, without defining it, that the procedure's own schema has the table.** Where `arch.load` reads `stock`, an `ALTER TABLE arch.stock`, an index or a trigger
+    on it, a foreign key to it, or a view or an inline function that reads it means that `stock` isn't `dbo.stock`. Add the table's definition to the folder.
+  - **A synonym, a sequence or a type that a deployment script or a string which can't be read names, and what the strings in either name** ([HAR1021](diagnostics/HAR1021.md)).
+  - **The results of a procedure that writes to a table which a foreign key added by a string, a body or a deployment script reaches with an action.** The triggers of the key's own table may fire.
+  - **The results of a procedure that writes to a name which a deployment script or a string that can't be read may change so that other triggers fire:** by a foreign key with an action, or by giving the name to a
+    view or a synonym. So are those of one that writes `stock` in `arch` where a script drops `arch.stock`, since the write may go to `dbo.stock`. And so are those of one
+    that writes to a table which only a string makes, where a trigger or such a key names it through a SQLCMD variable.
+  - **The results of a procedure that writes to a table the project doesn't define, where a foreign key with an action references that table.** The project has the key and the triggers of the key's own table,
+    and those may fire.
+  - **An object that another script may change through a SQLCMD variable nothing sets.** Beside `ALTER VIEW [$(Schema)].stock`, the view `dbo.stock` is unknown now, since the deployment may give
+    `Schema` the value `dbo`. Write the schema in the script, or set the variable there with `:setvar`
+    ([HAR2003](diagnostics/HAR2003.md), [decision 0217](decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
+    So is an object named in a string that is run and that such a variable keeps from being read, as in `EXEC ('ALTER TABLE dbo.stock …; SET $(Option) ON')`.
   - **A column compared in the `ON` of a join inside an `OUTER APPLY`, or on an outer join's optional side,** where the column's own table is outside that side, may be null.
   - **A row an existence guard found, read again** `FOR SYSTEM_TIME AS OF`, with `TABLESAMPLE` or with `READPAST`, may not be there.
+  - **The JSON in a column of a CTE that is read by its name with `FORCESCAN`, `NOLOCK` or another hint that scans or reads uncommitted.** A `FOR JSON` subquery there that looks a row up by a key may give it
+    twice, and its array is no longer held to one item. Put the hint on the tables that need it to keep the claim for the others.
+  - **A scalar function called with its database's name**, `Ledger.dbo.f(p.code)`, may look a row up by a scan, so a query that calls one may have any
+    number of rows ([decision 0242](decisions/0242-a-scan-can-repeat-or-miss-a-row.md)). It may also be a CLR function or aggregate, so a filter may not
+    prove a value beside it to be never null.
+  - **A T-SQL function that calls a function the source doesn't hold**, or reads such a view or table, missing or in another database, may reach a CLR function, so a filter no longer proves its value never
+    null. The reason `computed-again` names what to add; adding a reference to its database is enough only for a table
+    ([decision 0150](decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md)).
+  - **A value computed from a view, table or function the source doesn't hold**, read straight from it, is no longer proved never null by a filter either, as in
+    `SELECT x.v FROM (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM Ledger.dbo.rates AS r) AS x WHERE x.v IS NOT NULL`. `ISNULL(x.v, 0)` keeps its claim.
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and
@@ -204,6 +290,31 @@ examples of what 0.1.0 does, not all of it:
     keep the JSON: `IIF(…, d.details, '{}')`. A cast of the column to `nvarchar(max)` keeps the document whole, but its type is then a plain
     string, as any cast column's is. It also happens to the second argument of an `ISNULL` whose first is of a shorter type, or is a `varchar`
     when the second is national. Beside `JSON_QUERY` of a string that isn't `max`, which is `nvarchar(4000)`, such a `varchar` is now unknown.
+  - **A document that may hold text SQL Server writes as it is** was still read as JSON, and is now unknown. It happens where a value is JSON in some
+    rows and other text in others, as in `JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), 'abc'))`, which gives `{"a":abc}`: generated code failed on it. To write
+    a string, cast the JSON to `nvarchar(max)` and add `+ ''`; to write JSON, make every value JSON, such as `'[]'`, and put
+    `JSON_QUERY` around the whole. The cast alone isn't enough for JSON held as text, and `+ ''` alone is refused for the type
+    `json`, beside which SQL Server converts the other text to `json`, or fails. `JSON_MODIFY` of a column or parameter that
+    isn't known to hold JSON is unknown too, since it gives back the text `[1]x` as it is: write `JSON_QUERY` around the
+    document. Where the document is the statement's own `FOR JSON`, the procedure's results are no longer listed
+    ([decision 0249](decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md)).
+  - **With a baseline, an unknown inside a recursive function's type** could be `unknown` in the generated code but not counted: one only the
+    baseline has, or one in a procedure whose own release doesn't call the function. It is counted now for each procedure that returns it, so a
+    project that fails on unknowns can now fail on it. One only the baseline has is known again once the baseline moves on to a release that types it.
+  - **A string cut by characters, or changed in case**, was claimed too short under some collations, so generated code refused
+    rows it should take. `LEFT(name, 3)` may be 24 bytes in a UTF-8 database, not 3. Its length is now SQL Server's, wherever
+    the string's collation is known: a project or a package records the database's, and a folder of scripts doesn't. There
+    `LEFT`, `RIGHT`, `SUBSTRING`, `STUFF`, `UPPER` and `LOWER` are now claimed longer in a procedure's own columns, and are
+    unknown inside another expression, a derived table or a view, so a value made from one may be unknown too, or no longer
+    surely non-null. A number or a date made directly from one, as in `TRY_CONVERT(int, RIGHT(code, 2))`, keeps its type.
+    **Declaring the database's collation brings those claims back**: set `"collation"` in the config file, to what
+    `SELECT DATABASEPROPERTYEX(DB_NAME(), 'Collation')` gives. Only a collation whose characters are wider keeps a length
+    longer than before, since SQL Server's is
+    ([decision 0243](decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md)).
+  - **A column that is only `NULL`** was read as an `int` through a derived table, a CTE or a `VALUES` list, so `ISNULL(d.n, 'abc')` over
+    `(SELECT NULL AS n) AS d` was claimed an `int`, and generated code refused the row. It is now a `varchar(3)`, as SQL Server returns it. `ABS`, `ROUND` and the
+    like of a `NULL` are now a `float`, and not an `int`. A module that uses such a column where SQL Server refuses a `NULL`, as in `SUM(d.n)`, is now said to be refused
+    ([decision 0258](decisions/0258-a-column-that-is-only-null-is-the-null-literal-to-what-reads-it.md)).
   - **JSON text that may take another collation** was still read as JSON, and is now a string too. A parameter, a variable or an expression
     combined with a `varchar` column takes the column's collation, whose code page may turn a character into a quotation mark. It happens
     unless both are known to be of the database's collation, which a column read through a view, a derived table or a subquery isn't. Declare
@@ -221,17 +332,29 @@ examples of what 0.1.0 does, not all of it:
   - **An XML method's path without `N`** was followed in the schema collection as written, though SQL Server converts it as it does a JSON path:
     `'(/r/Ω)[1]'` was typed never null where the collection requires `Ω`, and SQL Server read `O`. Where the code page isn't known to hold the
     text, nothing is taken from the collection now. Write `N'(/r/Ω)[1]'`.
+  - **An XML method's name in another case**, as in `mis.Value('(/a)[1]', 'int')` over an `xml` column `mis`, was read as the method. SQL Server
+    knows `value`, `query`, `exist` and `nodes` in lower case only, whatever the database's collation, and calls the function `Value` in the schema `mis`. The result now has that
+    function's type. `t.mis.Value(…)` and `@x.Value(…)`, which SQL Server refuses, are unknown.
   - **An XML schema collection written without `N`**, by `CREATE` or `ALTER … ADD`, was read as written, though SQL Server converts it too: an
     enumeration of `Ω` gave `z.enum(["Ω", "ok"])` where SQL Server stores and returns `O`. Where the code page isn't known to hold the text, or
     its XML declaration names an encoding that may change the text, nothing is taken from it now, and a parameter typed by it doesn't
     fit a baseline, since its definition isn't known. Write `AS N'…'`.
   - **A literal continued on the next line**, with a backslash before the line break, held both. The server removes them, so its length, its set
     of values, and a description or a column's name written so, no longer have them.
+- **A write to a table that the project only alters or drops** is warned of now ([HAR2101](diagnostics/HAR2101.md)). A database may have a trigger on it that the project doesn't show. Add the table's definition to
+  the source folder, or acknowledge the warning.
 - **`OUTPUT inserted.… INTO` on a table with an `INSTEAD OF` trigger** was typed as the stored row, though SQL Server gives the row the statement
   proposed: a `NOT NULL` column may be null, and a value may break its `CHECK`. Every column of `inserted` is now nullable there and keeps only its
   type, or for an `UPDATE` the columns it sets and those computed. `ISNULL` over one is nullable too, as SQL Server drops it; `COALESCE` of the column itself isn't. An identity read this way is 0, not the new row's number. Read the row
   from the table after the write to have its stored values
   ([decision 0246](decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md)).
+- **A query over a CTE that gives one row at most**, such as one of a lookup by a whole key or of an aggregate, is known to, as the same query over a derived table was. The function still returns an
+  array, and the Zod and Valibot modules refuse one of two rows, so a test double that gives more must give one. Where the CTE always has its row, a scalar subquery over it, a variable set from it or
+  a `FOR JSON` result of it is no longer typed as null for want of a row.
+- **A read of a temporary table or a table variable that one statement filled with one row at most**, such as one row of `VALUES`, an aggregate or a lookup by a whole key, is known to give one row
+  at most. The function still returns an array, and the Zod and Valibot modules refuse one of two rows, so a test double that gives more must give one. `NOLOCK` and `READ UNCOMMITTED` no longer take a
+  temporary table's or a table variable's keys away either. A join from such a table by another table's key
+  gets the note [HAR2112](diagnostics/HAR2112.md), since a scan is all that keeps it from one row ([decision 0262](decisions/0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md)).
 - **A procedure is executed by its name with every part bracketed**, `request.execute('[sales].[get_order]')`, so a procedure whose name
   holds a space, a quote, a hyphen or a semicolon can be called, where the driver refused every call. A test double that matches the name
   it is given sees the brackets ([decision 0222](decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md)).
@@ -243,6 +366,51 @@ examples of what 0.1.0 does, not all of it:
   too short for it, such as `1234567` or `true` where the procedure reads `varchar(3)`. Before, the server stored `123` or `tru`. The Zod and Valibot
   modules check both, the plain types and the JSON Schema only the boolean. Lengthen the column the procedure reads it as, or send
   a string that fits ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A string longer than one character in the JSON of a parameter**, where the procedure reads it with a column written with no length, as in
+  `OPENJSON(@item) WITH (code varchar '$.code')`, is refused, and so is a number or a boolean of more than one character. SQL Server keeps one
+  character there, so `"abc"` was accepted and `a` stored. Write the length the procedure needs, `varchar(10)`
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A list of plain values in the JSON of a parameter**, such as `[1,2]` or the `tags` of `{"name":"x","tags":["a","b"]}`, was refused where the
+  procedure reads it with a column at `'$'`, as in `OPENJSON(@item, '$.tags') WITH (tag varchar(20) '$')`. Any object or array is accepted there
+  now, and the other keys keep their types. Where another column of that `WITH` names a key, each item is a plain value or the object the named keys
+  describe, which still refuses any other key. A list alone has no type for its elements, because haruspex doesn't describe what such a column reads: to give them one, declare the parameter's
+  JSON under [`parameters`](configuration.md#json-a-parameter-takes-parameters). The generated comment on any JSON inferred for a parameter
+  now says so ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A key read by itself in a parameter's JSON that the procedure also reads whole**, as `JSON_VALUE(@event, '$.kind')` beside `JSON_QUERY(@event)` or
+  `OPENJSON(@event)`, was held to its own read, so a longer string or an object there was refused although the procedure returns or stores it. It is any JSON
+  now, less what a read certain to run fails on, so its type is wider: code that takes the parameter's type may have to narrow it. To hold
+  the key to a type of your own, declare the parameter's JSON under [`parameters`](configuration.md#json-a-parameter-takes-parameters)
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A list in a parameter's JSON that the procedure also counts or tests for a row**, as in `IF NOT EXISTS (SELECT NULL FROM OPENJSON(@lines)) RETURN`,
+  took items of any JSON, so one with a string its column cuts, or with a misspelt key, was accepted. Its items are now held to the columns that read
+  them, as they are without the test, and so is an object, which no longer takes a key no read names. A list tested by `JSON_QUERY(@order, '$.lines') IS NULL` is the same. Where the
+  procedure reads `value` too, nothing changes ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **With a baseline, a parameter whose JSON haruspex infers** was a plain string wherever a read of it had only moved to another line or been worded
+  another way, so an edit elsewhere in the file could lose its type. It keeps the type now where both databases take the same JSON, so generated
+  code takes an object there, or an array, and no longer a string of JSON: pass the value itself. A key that only one of the two lets be null
+  still makes the parameter a string ([decision 0253](decisions/0253-each-key-of-a-parameter-s-json-lists-its-reads.md)).
+- **`check --baseline` compares the type each key of a parameter's JSON is read into**, where before it named the procedure beside "fits" and left the types to be compared by hand. So a
+  check that passed may fail ([HAR6026](diagnostics/HAR6026.md)), with a value that shows the loss: a time that `datetime2(0)` rounds where `datetime2(7)` kept it. A
+  type that can't be shown to keep as much is a warning ([HAR6049](diagnostics/HAR6049.md),
+  [decision 0185](decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md)).
+- **`check --baseline` compares the database's collation** where a parameter is `char` or `varchar`, or a `WITH` column reads a key of its JSON as one, and fails where the code page is another or a
+  UTF-8 one now counts a limited length in bytes. An IR an older haruspex wrote gives no collation, so against one the check warns once that it isn't known
+  ([decision 0254](decisions/0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md)).
+- **A number or a boolean at a key read as short text and as another type**, as `varchar(3)` and, in one branch, `int`, was taken whatever its length, and stored cut to `tru` or
+  `1.0` where that branch didn't run. One that neither read keeps is refused now, in the generated function's types too for a boolean. A value that either keeps is
+  accepted as before. To send a longer one, make the procedure's column long enough for it
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A null at a key that a strict `WITH` column of a `json` parameter reads**, as in `OPENJSON(@order) WITH (qty int 'strict $.qty')`, was taken, and the call then
+  failed with error 13608. The key's type no longer allows null where that read is certain to run, and JSON declared to allow it is warned of (HAR2107). To let a caller send null, make the
+  path lax, which gives NULL for it. A string parameter is as before, since the same column gives NULL there
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **With a baseline, the count of unknowns** may be lower. An unknown inside a value that is unknown as a whole in the other database, or in the other of two
+  objects at one path, was counted though the combined types have no such place. Where `check` prints or tests the count, expect the lower one: no unknown the types have is left out
+  ([decision 0223](decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)).
+- **An array at a key that a `WITH` column of `vector(n)` reads**, as in `OPENJSON(@item) WITH (embedding vector(3))`, was refused, though SQL Server takes it.
+  From a string parameter the key now takes an array of n numbers or a string. It refuses a number or a boolean, which the column fails on, unless the read may not run and another read keeps it.
+  From a `json` parameter it takes any value, but SQL Server 2025 RTM-CU10 fails on the array: make the parameter `nvarchar(max)`, or convert what `JSON_QUERY` gives
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 - **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
   refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there
   too, so a value of neither, with one's nested key and a value the key can't hold, was accepted before and is refused.
@@ -253,6 +421,46 @@ examples of what 0.1.0 does, not all of it:
   So too for objects inside tuples and the values of maps, which refuse the keys only their siblings list. If you add a key to such an object in the
   database, an application generated before the change refuses it: regenerate and deploy the application before the database change, or together with it
   ([decision 0239](decisions/0239-an-object-beside-one-of-any-keys-is-closed-there.md)).
+- **A name written in another case than it is declared**, under a collation that tells case apart, or without its accent, under one that
+  ignores accents, may be unknown now. The database may compare its names by another collation than its own, and most sources don't
+  say. Give it as [`catalogCollation`](configuration.md#the-collation-of-the-databases-names-catalogcollation), or write the name
+  as it is declared ([decision 0248](decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)).
+- **An object that a script renames or moves**, by `sp_rename`, `sp_changeobjectowner` or `ALTER SCHEMA … TRANSFER`, is unknown, and so is one
+  declared under the name it is given. Before, both were claimed from their `CREATE`, which was wrong once the script had run. Write the change into
+  the `CREATE`. Where the old name is in a variable, everything in the project is unknown: write it as a literal
+  ([decision 0255](decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
+- **An object that a script defines in a transaction** is unknown where nothing shows that the script commits it, as where the `COMMIT` is missing or is under a variable. Before, it was
+  claimed from the script, though SQL Server rolls back what is open when the script's connection ends. A mask that `DROP MASKED` takes away in such a transaction stays. End the
+  transaction with a `COMMIT` ([HAR2003](diagnostics/HAR2003.md), [decision 0264](decisions/0264-a-definition-counts-only-where-it-is-surely-committed.md)).
+- **The parameters of a procedure that a script renames, moves, drops or alters after its `CREATE`** have no type, as its results already had none
+  where another script altered it. The schemas take any value for them, and the function sends one as the type the driver picks for it. Before, both
+  had the type in the `CREATE`, so a longer string could be cut with no error. Where such a procedure has an `OUTPUT` parameter without a default, it has no
+  function, with a warning ([HAR5206](diagnostics/HAR5206.md)). With a baseline, they have none where a script changes the procedure in either database, and where it is only one
+  of the two a warning says which ([HAR6048](diagnostics/HAR6048.md)). `check` with a baseline then fails on the procedure
+  ([HAR6026](diagnostics/HAR6026.md)). Write the change into the `CREATE`; where only the baseline's script makes it there is nothing to write. The check fails until a release
+  without such a script is the baseline
+  ([decision 0261](decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).
+- **A query file's parameter passed to a procedure or a function that a script changes after its `CREATE`** takes no type from it. Before, it took the
+  type in the `CREATE`. Where nothing else in the file decides the type, `generate` with the `mssql` output stops with
+  [HAR5202](diagnostics/HAR5202.md) and writes nothing. Write the change into the `CREATE`, or declare the type in the query file, on a line of its own:
+
+  ```sql
+  -- @param @height nvarchar(20)
+  ```
+
+  With a baseline, a query file passed to a procedure or a function changed in only one of the two databases is left out of the module, the rest is written and `generate` exits 1
+  ([HAR6033](diagnostics/HAR6033.md)) until the file has that line, which settles it for both. That is so without the `mssql` output too, where it exited 0. A changed procedure's own
+  parameters only give a warning, since no line in the project can give them a type; a query's text can't be sent without one.
+
+  The same holds for one passed to a table-valued function of another database, or written without its schema where two schemas have a function of that name
+  ([decision 0261](decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).
+- **The columns of `WITH RESULT SETS (AS OBJECT …)` and `OPENXML … WITH` a table's name, and a table read from another database's project**, are unknown where a script or a body of
+  the table's own project alters its columns by `ALTER TABLE`, renames it or changes it otherwise. Before, all were claimed from its `CREATE`. Write
+  the change into the `CREATE`. An `ALTER TABLE` that adds a check or a key leaves the claims as they were
+  ([decision 0255](decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
+- **A constraint, key, column, table or module that a script disables, masks, changes or drops by another spelling** (a space at the
+  end, or an accent or a case the database's collation may ignore) loses the claim that rested on it. The script was taken for one
+  about nothing.
 - **A key named `constructor` or `prototype`** in a map, any JSON or an object declared to allow other keys is kept and checked by the Valibot
   module, as the Zod module does. Before, it was dropped without a check, so a map of numbers was accepted with text at such a key, and is refused now.
 - **A key of JSON that may be absent, named as a member every object inherits**, such as `constructor` or `valueOf`, stops the run, and nothing is
@@ -272,6 +480,22 @@ examples of what 0.1.0 does, not all of it:
   accented letter in a comment is enough. One run names every such file, and the error's page says how to convert many at once
   ([HAR1020](diagnostics/HAR1020.md), [decision 0244](decisions/0244-a-file-of-sql-is-decoded-strictly.md)). A file that holds a NUL character is refused
   too, and so is a DACPAC whose deployment script is in another encoding ([HAR1005](diagnostics/HAR1005.md)).
+- **A procedure whose `UPDATE` or `MERGE` sets a property of a column**, such as `SET g.STSrid = 1, h.STSrid = 2` on two `geometry` columns, was taken to set one column twice, which SQL Server
+  refuses. It listed no result sets, or had unknown ones, and now has the ones it returns. The other way round, one that does set a column twice, by its property (`SET g = NULL, g.STSrid = 2`) or by `.WRITE` or
+  `.modify` beside another write of it, had results though no call of it succeeds. Now they are unknown, or for a temporary table the paths
+  through that write list none. A list that also holds a name the server refuses for another reason, such as `SET a = 1, a = 2, n.b = 1` where `n` is no source, isn't checked any more, so its procedure has results
+  again, though SQL Server still refuses it. `check` reports each such procedure once, until `generate` is run, and keeps failing where the results are unknown until the `SET` is put right
+  ([decision 0227](decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)).
+- **A statement that fails whenever it runs**, such as `CREATE TABLE #d (a int, a int)` in a procedure, is warned of, with the error and which calls fail. Nothing generated changes, and neither does
+  an exit code ([HAR2113](diagnostics/HAR2113.md)).
+- **A variable set beside a column of a type that never fits it**, `UPDATE … SET @v = c = e` where one of the two is `json`, `vector`, `xml`, `sql_variant` or a CLR type and the other isn't, or where both are vectors
+  of different lengths, was not seen to be refused. For a table variable or a permanent table, SQL Server doesn't create the module, so its results are unknown now
+  ([HAR2109](diagnostics/HAR2109.md)). For a temporary table, a call that reaches the write fails, so what follows it isn't listed any more ([HAR2113](diagnostics/HAR2113.md)). Declare the variable with the column's
+  type ([decision 0227](decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)).
+- **What follows `GO` on its line** must be a count, a comment or nothing. `GO x`, and in a folder `GO SELECT 1`, were accepted, a name after `GO` as a call of a procedure in the next batch, and are an error now, as
+  both versions of `sqlcmd` report one. Move what follows to the next line. `GO;` is a separator as before, but in a folder's script it is an error in the few places where `sqlcmd` would have the server read `GO` as a name and
+  deploy something else, such as after `SELECT 1` at the end of a procedure. Delete the `;`. `GO 0` is an error too, since one version runs the batch and the other doesn't. `GO 2`, which stopped the run, is read
+  ([HAR1001](diagnostics/HAR1001.md), [decision 0259](decisions/0259-go-with-a-count-runs-its-batch-that-often.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

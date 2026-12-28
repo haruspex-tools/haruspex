@@ -63,4 +63,37 @@ public partial class RefinementObservationTests
             SELECT @b = 1 WHERE 1 = 0;
             SELECT @a AS a, @b AS b;
             """)).ToString());
+
+    [Fact]
+    public async Task A_cte_has_as_many_rows_as_its_query()
+    {
+        // Each beside the same query as a derived table, over rows and over none.
+        (string Query, string Rows)[] queries =
+        [
+            ("SELECT COUNT(*) AS n FROM dbo.obs_none", "n: 0"),
+            ("SELECT 7 AS n", "n: 7"),
+            ("SELECT 7 AS n WHERE 1 = 0", "n: "),
+            ("SELECT id AS n FROM dbo.obs_val WHERE id = 2", "n: 2"),
+            ("SELECT id AS n FROM dbo.obs_val WHERE id = 9", "n: "),
+            ("SELECT TOP (1) id AS n FROM dbo.obs_val ORDER BY id", "n: 1"),
+        ];
+
+        foreach (var (query, rows) in queries)
+        {
+            async Task Gives(string expected, string reader)
+            {
+                Assert.Equal(expected, (await Run([Rows, Empty], $"WITH c AS ({query}) {reader.Replace("{r}", "c", StringComparison.Ordinal)}")).ToString());
+                Assert.Equal(expected, (await Run([Rows, Empty], $"WITH b AS ({query}), c AS (SELECT n FROM b) {reader.Replace("{r}", "c", StringComparison.Ordinal)}")).ToString());
+                Assert.Equal(expected, (await Run([Rows, Empty], reader.Replace("{r}", $"({query})", StringComparison.Ordinal))).ToString());
+            }
+
+            await Gives(rows, "SELECT r.n FROM {r} AS r;");
+            await Gives(rows, "SELECT r.n FROM {r} AS r CROSS JOIN {r} AS s;");
+            await Gives(rows, "SELECT r.n FROM {r} AS r JOIN {r} AS s ON s.n = r.n;");
+        }
+
+        // A full join of two rows that don't match gives both, and a recursive CTE gives a row for each step.
+        Assert.Equal("n: 7;null", (await Run([], "WITH c AS (SELECT 7 AS n) SELECT r.n FROM c AS r FULL JOIN c AS s ON s.n <> r.n ORDER BY r.n DESC;")).ToString());
+        Assert.Equal("n: 1;2;3", (await Run([], "WITH c AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM c WHERE n < 3) SELECT n FROM c;")).ToString());
+    }
 }

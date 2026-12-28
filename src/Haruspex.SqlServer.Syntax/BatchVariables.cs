@@ -1,3 +1,4 @@
+using Haruspex.SqlServer.Model;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Syntax;
@@ -7,7 +8,8 @@ namespace Haruspex.SqlServer.Syntax;
 /// batch's declarations rather than running them, so a variable declared at any depth, in a branch never taken too, is declared
 /// for the rest of the batch; but only for the rest of it, in the order of the text: a use before the <c>DECLARE</c> is refused
 /// (error 137), and with the name passed as a parameter too, the <c>DECLARE</c> is (error 134) (observed). What is never declared
-/// is what the call must declare. Names compare ignoring case, as the server compares them.
+/// is what the call must declare. Names compare ignoring case: a batch
+/// with two that differ only in case is refused as it is read (HAR1022), since the server's collation, which decides, isn't known.
 /// </summary>
 public static class BatchVariables
 {
@@ -25,7 +27,7 @@ public static class BatchVariables
         return [.. found.Used
             .Where(v => !found.Declared.Contains(v.Name))
             .OrderBy(v => v.StartOffset)
-            .DistinctBy(v => v.Name, StringComparer.OrdinalIgnoreCase)
+            .DistinctBy(v => v.Name, NameComparison.Folded)
             .Select(v => new BatchParameter(v.Name, v))];
     }
 
@@ -56,12 +58,12 @@ public static class BatchVariables
 
     private sealed class Collector : TSqlFragmentVisitor
     {
-        public HashSet<string> Declared { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> Declared { get; } = new(NameComparison.Folded);
 
         public List<VariableReference> Used { get; } = [];
 
         /// <summary>Where, in the text, each name is first declared.</summary>
-        public Dictionary<string, int> FirstDeclared { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> FirstDeclared { get; } = new(NameComparison.Folded);
 
         public override void Visit(DeclareVariableElement node) => Declare(node.VariableName.Value, node.StartOffset);
 

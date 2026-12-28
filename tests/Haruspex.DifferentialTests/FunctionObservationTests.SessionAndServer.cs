@@ -8,7 +8,7 @@ namespace Haruspex.DifferentialTests;
 // out: the configuration functions (@@SPID, @@PROCID, @@NESTLEVEL, @@VERSION, @@SERVERNAME and the settings), the row versions,
 // what the client sent (APP_NAME, HOST_NAME, HOST_ID), the request and transaction ids, CONTEXT_INFO, @@REMSERVER, GETANSINULL,
 // and the calls of sql_variant. Each has a type the server fixes, and is nullable unless
-// it is never NULL in any state (decision 0146). Inference's README.md, "Session values", gives the rules these rest on.
+// it is never NULL in any state (decision 0146). docs/session-values.md gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     /// <summary>The values typed never null, each written v when it is a value and N when it is NULL, in this order.</summary>
@@ -342,7 +342,7 @@ public partial class FunctionObservationTests
         // and so does PUBLISHINGSERVERNAME().
         await server.RequireAsync();
         var token = TestContext.Current.CancellationToken;
-        await using var own = await RestartedServer.StartAsync(TestContext.Current.SendDiagnosticMessage);
+        await using var own = await RestartedServer.StartAsync(TestContext.Current.SendDiagnosticMessage, token);
         Task<string> Read(string batch) => own.ReadAsync(batch, token);
 
         // Each value the startup procedure reads is kept as it is, and @@SERVICENAME beside them (not typed: a named instance's

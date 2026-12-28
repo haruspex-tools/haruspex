@@ -24,9 +24,9 @@ internal sealed partial class Typer
         var (values, unknown) = Arguments(call.Parameters, scope);
         if (unknown is not null)
             return unknown;
-        if (Strip(call.Parameters[0]) is NullLiteral || TypeOf(values[0]) is not ({ IsNumber: true } or { IsDateOrTime: true }))
+        if (IsNullLiteral(call.Parameters[0]) || TypeOf(values[0]) is not ({ IsNumber: true } or { IsDateOrTime: true }))
             return NotModelled(call, "SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.");
-        if (call.Parameters.Skip(1).Any(p => Strip(p) is NullLiteral) || values.Skip(1).Any(v => StringOf(v) is null))
+        if (call.Parameters.Skip(1).Any(p => IsNullLiteral(p)) || values.Skip(1).Any(v => StringOf(v) is null))
             return NotModelled(call, "SQL Server refuses a format or culture that is not a string, the NULL literal included.");
         return Typed(new ScalarType(BuiltInType.NVarChar, 4000), NullReasons.Join(values[0].NullableBecause, [OutOfRangeAt(call)]), call);
     }
@@ -35,7 +35,7 @@ internal sealed partial class Typer
     /// <c>CHECKSUM(…)</c> and <c>BINARY_CHECKSUM(…)</c>, of arguments or of every column (<c>*</c>): int, never NULL, NULL arguments
     /// included (observed: Checksum_and_binary_checksum_are_int_never_null_even_over_only_nulls). CHECKSUM refuses xml, json, text,
     /// ntext, image, a spatial or vector value and the NULL literal; BINARY_CHECKSUM skips them, and is refused only when it is given
-    /// nothing else. Those inference doesn't model are unknown as arguments already. The <c>*</c> form reads the columns of every
+    /// nothing else. Both read a hierarchyid and a sql_variant (observed: Checksum_and_binary_checksum_read_a_hierarchyid_and_a_sql_variant_and_no_other_type_without_a_scalar_model). One whose type isn't known exactly is unknown. The <c>*</c> form reads the columns of every
     /// table in scope, whose types aren't checked here: one it refuses makes a procedure the server doesn't create, or a call
     /// that fails when it runs, so the type claims nothing of a value that is given.
     /// </summary>
@@ -44,17 +44,28 @@ internal sealed partial class Typer
         var int32 = ScalarType.Of(BuiltInType.Int);
         if (call.Parameters is [ColumnReferenceExpression { ColumnType: ColumnType.Wildcard }])
             return Typed(int32, [], call);
-        var (values, unknown) = Arguments(call.Parameters, scope);
-        if (unknown is not null)
-            return unknown;
-        static bool Skipped(ScalarExpression argument, Value value) =>
-            Strip(argument) is NullLiteral || (!value.IsLiveJson && TypeOf(value) is { } type && (type.Type == BuiltInType.Xml || type.Type == BuiltInType.Image));
-        var skipped = call.Parameters.Zip(values, Skipped).ToList();
-        if (values.Any(v => v.IsLiveJson || TypeOf(v) is null))
-            return NotModelled(call, "a checksum of a value that is not a scalar is not modelled, and SQL Server refuses json.");
+        var skipped = new List<bool>();
+        foreach (var argument in call.Parameters)
+        {
+            var given = Selected(argument, scope);
+            var type = Opaque(argument, given, scope);
+            if (type is null)
+            {
+                var value = given.AsOperand();
+                if (value.Shape is UnknownShape)
+                    return value;
+                if (value.IsLiveJson || TypeOf(value) is not { } scalar)
+                    return NotModelled(call, "a checksum of a value that is not a scalar is not modelled, and SQL Server refuses json.");
+                type = scalar.Type;
+            }
+
+            skipped.Add(IsNullLiteral(argument) || !(type.IsAnyOf(BuiltInType.HierarchyId, BuiltInType.SqlVariant)
+                || type.Family is not (TypeFamily.LargeObject or TypeFamily.Xml or TypeFamily.Json or TypeFamily.Clr or TypeFamily.Vector)));
+        }
+
         if (binary && skipped.All(s => s))
-            return NotModelled(call, "SQL Server refuses BINARY_CHECKSUM of nothing but xml, image and the NULL literal.");
-        return !binary && skipped.Any(s => s) ? NotModelled(call, "SQL Server refuses CHECKSUM of xml, image or the NULL literal.") : Typed(int32, [], call);
+            return NotModelled(call, "SQL Server refuses BINARY_CHECKSUM of nothing but types it can't read (8184) and the NULL literal.");
+        return !binary && skipped.Any(s => s) ? NotModelled(call, "SQL Server refuses CHECKSUM of xml, json, text, ntext, image, a spatial or vector value and the NULL literal (8116).") : Typed(int32, [], call);
     }
 
     /// <summary>
@@ -64,10 +75,10 @@ internal sealed partial class Typer
     /// </summary>
     private Value IsNumeric(FunctionCall call, ReadScope scope)
     {
-        var value = Expression(call.Parameters[0], scope);
+        var value = AnyLength(call.Parameters[0], scope);
         if (value.Shape is UnknownShape)
             return value;
-        var read = Strip(call.Parameters[0]) is NullLiteral
+        var read = IsNullLiteral(call.Parameters[0])
             || (TypeOf(value) is { } type && type.Type != BuiltInType.Xml
                 && (type.IsString || type.IsNumber || type.IsBit || (type.IsBinary && type.Type != BuiltInType.Image) || type.Type == BuiltInType.UniqueIdentifier
                     || type.Type == BuiltInType.DateTime || type.Type == BuiltInType.SmallDateTime));

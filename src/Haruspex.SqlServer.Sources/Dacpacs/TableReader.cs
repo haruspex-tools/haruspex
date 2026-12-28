@@ -87,23 +87,31 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
                 case ModelXml.SqlCheckConstraint when Check(part, owners, at) is { } check:
                     checks.Add(check);
                     break;
-                case ModelXml.SqlPrimaryKeyConstraint or ModelXml.SqlUniqueConstraint:
-                    keys.Add(new UniqueKey(PartName(part), PackageCreation.KeyColumns(part), ModelXml.TypeOf(part) == ModelXml.SqlPrimaryKeyConstraint, at)
+                case ModelXml.SqlPrimaryKeyConstraint or ModelXml.SqlUniqueConstraint when PackageCreation.KeyColumns(part) is { } on:
+                    keys.Add(new UniqueKey(PartName(part), on, ModelXml.TypeOf(part) == ModelXml.SqlPrimaryKeyConstraint, at)
                     {
                         DisabledAt = keysHold ? null : at,
+
+                        // A table's primary key is clustered unless it says it isn't; a unique constraint's says when it is (PackageCreation).
+                        IsClustered = ModelXml.Property(part, ModelXml.IsClustered) is { } clustered ? clustered == "True" : ModelXml.TypeOf(part) == ModelXml.SqlPrimaryKeyConstraint,
                     });
                     break;
-                case ModelXml.SqlIndex when ModelXml.IsTrue(part, ModelXml.IsUnique) && ModelXml.Property(part, ModelXml.FilterPredicate) is null:
+                case ModelXml.SqlIndex when ModelXml.IsTrue(part, ModelXml.IsUnique) && ModelXml.Property(part, ModelXml.FilterPredicate) is null && PackageCreation.KeyColumns(part) is { } on:
                     // A filtered index is unique only among the rows its filter keeps.
-                    keys.Add(new UniqueKey(PartName(part), PackageCreation.KeyColumns(part), false, at) { DisabledAt = ModelXml.IsTrue(part, ModelXml.IsDisabled) ? at : null });
+                    keys.Add(new UniqueKey(PartName(part), on, false, at)
+                    {
+                        DisabledAt = ModelXml.IsTrue(part, ModelXml.IsDisabled) ? at : null,
+                        IsClustered = ModelXml.IsTrue(part, ModelXml.IsClustered),
+                    });
                     break;
                 case ModelXml.SqlFullTextIndex when ModelXml.References(part, ModelXml.KeyName).FirstOrDefault() is { } key:
                     // KeyName names the key index as schema and name for a constraint, and as schema, table and name for an index
                     // (observed: glossary.dacpac); its last part is the name either way.
                     fullText.Add(new FullTextKey(ElementName.Last(ModelXml.Named(key)), at));
                     break;
-                case ModelXml.SqlForeignKeyConstraint when Cascades(part) && ModelXml.References(part, ModelXml.ForeignTable).FirstOrDefault() is { } referenced:
-                    cascading.Add(new CascadingKey(name, ElementName.Object(ModelXml.Named(referenced)), at));
+
+                case ModelXml.SqlForeignKeyConstraint when Cascading(part, name, at) is { } key:
+                    cascading.Add(key);
                     break;
             }
         }
@@ -125,7 +133,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         // A package doesn't say which of the two is written first when it is deployed.
         if (checks.Count > 0 && read.Defaults.Any(d => TableCreationReader.DrawsFromASequence(d.Expression)))
             creation = creation with { NotRead = creation.NotRead ?? TableCreationReader.CheckBeforeSequence };
-        read = read with { Creation = creation };
+        read = read with { Creation = creation, IsPackaged = true };
         var table = sqlServer ? read : TargetPlatform.WithoutKeys(read);
         return (table, cascading, PackageCreation.Added(element, [.. parts, .. defaults]));
     }
@@ -152,7 +160,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         var defaulted = parts.Where(p => ModelXml.TypeOf(p) == ModelXml.SqlTableTypeDefaultConstraint)
             .SelectMany(p => ModelXml.References(p, ModelXml.ForColumn))
             .Select(r => ElementName.Last(ModelXml.Named(r)))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(NameComparison.Folded);
         var columns = new List<Column>();
         for (var i = 0; i < columnElements.Count; i++)
         {
@@ -172,9 +180,10 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
                 case ModelXml.SqlTableTypeCheckConstraint when Check(part, owners, at, trusted: true) is { } check:
                     checks.Add(check);
                     break;
-                case ModelXml.SqlTableTypePrimaryKeyConstraint or ModelXml.SqlTableTypeUniqueConstraint:
-                case ModelXml.SqlTableTypeIndex when ModelXml.IsTrue(part, ModelXml.IsUnique) && ModelXml.Property(part, ModelXml.FilterPredicate) is null:
-                    keys.Add(new UniqueKey(PartName(part), PackageCreation.KeyColumns(part), ModelXml.TypeOf(part) == ModelXml.SqlTableTypePrimaryKeyConstraint, at)
+                case ModelXml.SqlTableTypePrimaryKeyConstraint or ModelXml.SqlTableTypeUniqueConstraint or ModelXml.SqlTableTypeIndex
+                    when (ModelXml.TypeOf(part) != ModelXml.SqlTableTypeIndex || (ModelXml.IsTrue(part, ModelXml.IsUnique) && ModelXml.Property(part, ModelXml.FilterPredicate) is null))
+                        && PackageCreation.KeyColumns(part) is { } on:
+                    keys.Add(new UniqueKey(PartName(part), on, ModelXml.TypeOf(part) == ModelXml.SqlTableTypePrimaryKeyConstraint, at)
                     {
                         IgnoresDuplicates = ModelXml.IsTrue(part, ModelXml.DoIgnoreDuplicateKey),
                     });
@@ -188,6 +197,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         {
             Defaults = [.. Defaults(parts.Where(p => ModelXml.TypeOf(p) == ModelXml.SqlTableTypeDefaultConstraint), At(1))],
             Creation = Creation(PackageCreation.OfType(element), unparsed),
+            IsPackaged = true,
         };
     }
 
@@ -281,6 +291,13 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
 
     /// <summary>A constraint's or index's own name, or null for one declared without a name.</summary>
     private static string? PartName(XElement part) => ModelXml.NameOf(part) is { } name ? ElementName.Last(name) : null;
+
+    /// <summary>A foreign key that changes rows of its table; null for one without an action. One whose referenced table the package leaves out may be to any table.</summary>
+    /// <param name="key">The key.</param>
+    /// <param name="table">The table it is of, or <see cref="WrittenName.Any"/> where the package leaves that out.</param>
+    /// <param name="at">Where it is.</param>
+    public static CascadingKey? Cascading(XElement key, ObjectName table, SourceLocation at) =>
+        Cascades(key) ? new CascadingKey(table, ModelXml.References(key, ModelXml.ForeignTable).Select(r => ElementName.ObjectOrNull(ModelXml.NameOf(r))).FirstOrDefault() ?? WrittenName.Any, at) : null;
 
     /// <summary>Whether a foreign key has an action on delete or update, so that a change to its referenced table changes this one.</summary>
     private static bool Cascades(XElement key) =>

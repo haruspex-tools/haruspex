@@ -1,0 +1,175 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/get_first_sale_and_bin.sql": "ab0552374ca2ac5c2a2665029015f2b063e9b5c1a125b80d00c247330a19588e",
+      "tables/bin.sql": "99d20d95b87c48b25d83a2bef0faf4ced3106944b8500b7178537b8df1e23db8",
+      "tables/sale.sql": "532215ce4ddc5d80b2bed0f246596b281d7fe89545f6f7b7674019398e181034"
+    }
+  },
+  "objects": [
+    {
+      "id": "silo.get_first_sale_and_bin",
+      "name": "GetFirstSaleAndBin",
+      "kind": "procedure",
+      "at": "procedures/get_first_sale_and_bin.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@invoice",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        },
+        {
+          "name": "@bin_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "GetFirstSaleAndBinRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "at-most-one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "GetFirstSaleAndBinRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "silo.get_first_sale_and_bin",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "sale_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "silo.sale.sale_id",
+              "sql": "int",
+              "at": "tables/sale.sql:4:5"
+            }
+          ]
+        },
+        {
+          "name": "tonnes",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "silo.sale.tonnes",
+              "sql": "int",
+              "at": "tables/sale.sql:6:5"
+            }
+          ]
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "silo.bin.label",
+              "sql": "varchar(20)",
+              "at": "tables/bin.sql:5:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

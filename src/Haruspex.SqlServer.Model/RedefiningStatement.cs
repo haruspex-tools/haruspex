@@ -54,6 +54,30 @@ public enum RedefiningStatement
     /// <summary>A deployment script that can't be read in full, and names the object: what it does to it isn't known.</summary>
     UnreadScript,
 
+    /// <summary>A string that is run and names the object, which a SQLCMD variable keeps from being read: what it does to it isn't known.</summary>
+    UnreadString,
+
     /// <summary><c>DROP SYNONYM</c>: within its script, where a <c>CREATE SYNONYM</c> after it makes the synonym again.</summary>
     DropSynonym,
+
+    /// <summary>
+    /// A statement that makes an object whose name may be this one's, by another spelling, where another may have taken this one away:
+    /// <c>DROP PROCEDURE dbo.[café]</c> and then <c>CREATE PROCEDURE dbo.[café]</c>, for <c>dbo.cafe</c>.
+    /// </summary>
+    OtherSpelling,
+
+    /// <summary><c>sp_rename</c>, of the object or of a column of it.</summary>
+    Rename,
+
+    /// <summary><c>ALTER SCHEMA … TRANSFER</c>.</summary>
+    Transfer,
+
+    /// <summary><c>sp_changeobjectowner</c>, which transfers the object to the schema it names.</summary>
+    ChangeOwner,
+
+    /// <summary>
+    /// A <c>BEGIN TRANSACTION</c>, or what may leave a transaction open, where the script may roll back the definition it makes after it: whether that one stands, or what stood
+    /// before, isn't known.
+    /// </summary>
+    Transaction,
 }

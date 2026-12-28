@@ -12,7 +12,8 @@ namespace Haruspex.DifferentialTests;
 /// <c>ISNULL</c> and the aggregates) that haruspex types has the type SQL Server describes for the same query. So the unit
 /// tests' snapshot of the sweep, <c>CatalogueSweepTests</c>, holds only what the server does, for every type, not only those a
 /// fixture reaches. An expression haruspex leaves unknown claims nothing and is not compared; one the server refuses is
-/// unknown in haruspex too, except over a type inference doesn't model (<see cref="ReadsAnUnmodelledType"/>).
+/// unknown in haruspex too, except over a type inference doesn't model (<see cref="ReadsAnUnmodelledType"/>). The sweep declares
+/// no collation, so a string cut by characters may be claimed longer than the server's (<see cref="UndeclaredWidths"/>).
 /// </summary>
 /// <remarks>
 /// The first theory checks the type, which is the server's to describe; not why a value may be null, nor the facets, since the
@@ -30,14 +31,16 @@ public class CatalogueSweepGridTests(SqlServerFixture server)
     {
         await server.RequireAsync();
         var outcomes = CatalogueSweep.Infer(form);
-        var typed = outcomes.Where(o => o.Sql is not null).ToList();
-        var described = await Describe([.. typed.Select(o => CatalogueSweep.Query(o.Expression))]);
+        var typed = outcomes.Select((o, n) => (o.Expression, o.Sql, Position: n)).Where(o => o.Sql is not null).ToList();
+        var (described, collation) = await Describe([.. typed.Select(o => CatalogueSweep.Query(o.Expression))]);
+        var declared = CatalogueSweep.Infer(form, collation);
 
         var differences = typed
-            .Select((o, i) => (o.Expression, Haruspex: o.Sql, Server: described[i]))
+            .Select((o, i) => (o.Expression, Haruspex: o.Sql, Declared: declared[o.Position].Sql, Server: described[i]))
             .Where(d => !SameType(d.Haruspex, d.Server))
             .Where(d => !(d.Server.StartsWith('!') && ReadsAnUnmodelledType(d.Expression)))
-            .Select(d => $"{d.Expression}: haruspex {d.Haruspex}, SQL Server {d.Server}")
+            .Where(d => !UndeclaredWidths.Explain(d.Haruspex, d.Declared, d.Server))
+            .Select(d => $"{d.Expression}: haruspex {d.Haruspex} ({d.Declared ?? "unknown"} with {collation} declared), SQL Server {d.Server}")
             .ToList();
         Assert.True(differences.Count == 0, $"{differences.Count} of {typed.Count} typed expressions differ:\n" + string.Join("\n", differences));
     }
@@ -85,7 +88,7 @@ public class CatalogueSweepGridTests(SqlServerFixture server)
         // new one shows in review; the server refuses some when it compiles them, which is a claim the type sweep counts and
         // leaves only over a type inference doesn't model (ReadsAnUnmodelledType), and must be that kind here too.
         var noValue = failed.Except(byRow.Rows.Select(r => r.Claim)).ToList();
-        var refusals = await Describe([.. noValue.Select(n => CatalogueSweep.Query(claims[n].Expression))]);
+        var (refusals, _) = await Describe([.. noValue.Select(n => CatalogueSweep.Query(claims[n].Expression))]);
         var notDocumented = noValue.Where((n, i) => refusals[i].StartsWith('!') && !ReadsAnUnmodelledType(claims[n].Expression)).Select(n => claims[n].Expression).ToList();
         Assert.True(notDocumented.Count == 0, "The server refuses these, which haruspex types:\n" + string.Join("\n", notDocumented));
         var lines = noValue.Select((n, i) => $"{claims[n].Expression}: "
@@ -235,13 +238,13 @@ public class CatalogueSweepGridTests(SqlServerFixture server)
             .Where(c => ScalarType.Parse(c.Type) is not { } type || !SqlTypes.IsModelled(type.Type))
             .Any(c => System.Text.RegularExpressions.Regex.IsMatch(expression, $@"\b{c.Name}\b"));
 
-    /// <summary>The type SQL Server describes for each query's one column, or <c>!</c> and the error it gives (<see cref="DescribedQueries"/>).</summary>
-    private async Task<string[]> Describe(List<string> queries)
+    /// <summary>The type SQL Server describes for each query's one column, or <c>!</c> and the error it gives (<see cref="DescribedQueries"/>); and the collation of the database that described them.</summary>
+    private async Task<(string[] Types, string Collation)> Describe(List<string> queries)
     {
         var token = TestContext.Current.CancellationToken;
         await using var session = await server.WriteAsync(token);
         await using (var table = session.Command(CatalogueSweep.Table))
             await table.ExecuteNonQueryAsync(token);
-        return await DescribedQueries.DescribeAsync(session, queries);
+        return (await DescribedQueries.DescribeAsync(session, queries), await UndeclaredWidths.CollationAsync(session, token));
     }
 }

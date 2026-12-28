@@ -92,7 +92,9 @@ translation is wrong. So the two are checked apart: `ZodAcceptanceTests` parses 
 its procedure, so the emitter is held to the same data, and a failure in one but not the other says where the bug is.
 `DescribedTypeTests` checks what no value can show: that the SQL type the IR gives each column is the one SQL Server
 describes (`sys.dm_exec_describe_first_result_set_for_object`). A wrong precision passes the value checks as long as the data
-is short; the type is a claim of its own.
+is short; the type is a claim of its own. It may differ in one way: a string cut by characters, with no collation declared, is
+claimed as long as any collation could make it, and must be exactly the server's once the collation is declared
+([decision 0243](../decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md)).
 
 ## The seed must reach every case
 
@@ -139,7 +141,8 @@ Server; always skipping would let CI pass while checking nothing, which a green 
 
 Some claims can't be broken by any seed a test can afford: no fixture has 2,147,483,648 rows to overflow `COUNT`, and
 under default session options an overflow is an error, not a NULL. Those rules are observed directly, in their own tests,
-instead. A rule about concurrency, such as a read-uncommitted scan returning a row twice, can't be observed reliably at all.
+instead. A rule about concurrency is harder. That a scan returns a row twice is observed by holding a lock the scan has to wait for while another
+session moves the row, but not every such rule can be arranged so: the row a page split repeats under read uncommitted isn't.
 Where the source shows that such a rule applies (a `NOLOCK` hint, or a level the procedure sets), haruspex relies on it only
 to claim less. The level a caller sets is in no source, and there haruspex assumes the caller doesn't read uncommitted
 data, which claims more ([decision 0016](../decisions/0016-visible-read-uncommitted-drops-key-claims.md)). The README lists

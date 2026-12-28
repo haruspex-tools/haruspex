@@ -5,25 +5,25 @@ import * as v from 'valibot'
 export const WhoamiRowSchema = v.object({
   /**
    * Not known (sqlcmd-variable); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: write the value in place of the variable, if every deployment gives the same. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain kiosk.whoami region
    */
   region: v.unknown(),
   /**
    * Not known (sqlcmd-variable); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: write the value in place of the variable, if every deployment gives the same. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain kiosk.whoami region_n
    */
   region_n: v.unknown(),
   /**
    * Not known (sqlcmd-variable); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: write the value in place of the variable, if every deployment gives the same. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain kiosk.whoami host
    */
   host: v.unknown(),
   /**
    * Not known (sqlcmd-variable); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: write the value in place of the variable, if every deployment gives the same. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain kiosk.whoami region_length
    */
   region_length: v.unknown(),

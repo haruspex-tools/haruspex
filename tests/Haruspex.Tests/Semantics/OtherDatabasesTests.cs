@@ -23,7 +23,7 @@ public class OtherDatabasesTests
     private static IrDocument Read(string body, string otherElements, string database = "$(Other)", string? collation = "Latin1_General_100_CS_AS", string? more = null, string here = "")
     {
         using var dir = new TempDirectory();
-        TestPackage.Write(Path.Combine(dir.Path, "other.dacpac"), otherElements, collation, more is null ? [] : [new TestPackage.Reference("more.dacpac")]);
+        TestPackage.Write(Path.Combine(dir.Path, "other.dacpac"), otherElements, collation, references: more is null ? [] : [new TestPackage.Reference("more.dacpac")]);
         if (more is not null)
             TestPackage.Write(Path.Combine(dir.Path, "more.dacpac"), more);
         TestPackage.Write(Path.Combine(dir.Path, "app.dacpac"), here + TestPackage.Procedure("dbo", "p", body), references: new TestPackage.Reference("other.dacpac", database));
@@ -42,6 +42,41 @@ public class OtherDatabasesTests
         Assert.Equal("int", Scalar(doc, "id").Sql);
         Assert.False(Field(doc, "id").Nullable);
         Assert.Empty(doc.Unknowns);
+    }
+
+    private static readonly string Keyed = TestPackage.Table("dbo", "entry", "id int", "code int") + TestPackage.Table("dbo", "part", "id int")
+        + TestPackage.Key("SqlPrimaryKeyConstraint", "dbo", "entry", "pk_entry", "id") + TestPackage.Key("SqlUniqueConstraint", "dbo", "entry", "uq_entry", "code");
+
+    private const string Columnstore = """<Element Type="SqlColumnStoreIndex" Name="[dbo].[entry].[cs]"><Relationship Name="IndexedObject"><Entry><References Name="[dbo].[entry]" /></Entry></Relationship></Element>""";
+    private const string Policy = """<Element Type="SqlSecurityPolicy" Name="[dbo].[guard]"><Relationship Name="Predicates"><Entry><Element Type="SqlSecurityPredicate"><Relationship Name="TargetObject"><Entry><References Name="[dbo].[entry]" /></Entry></Relationship></Element></Entry></Relationship></Element>""";
+
+    /// <summary>What a key bounds over a table the server may scan for it (docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md) is the same whichever database reads the table.</summary>
+    [Fact]
+    public void What_has_a_table_of_another_database_scanned_for_a_key_crosses()
+    {
+        const string byCode = "SELECT e.id, (SELECT 1) AS n FROM [$(Other)].dbo.entry AS e WHERE e.code = 7;";
+        const string byId = "SELECT e.id, (SELECT 1) AS n FROM [$(Other)].dbo.entry AS e WHERE e.id = 7;";
+        const string plain = "SELECT e.id FROM [$(Other)].dbo.entry AS e WHERE e.code = 7;";
+        var joined = TestPackage.View("dbo", "joined", "SELECT e.id, e.code FROM dbo.entry AS e JOIN dbo.part AS p ON p.id = e.id") + TestPackage.Key("SqlIndex", "dbo", "joined", "ix", "id", isClustered: true);
+        static IrCardinality Rows(string body, string more) => Assert.Single(Read(body, Keyed + more).Objects[0].Results!).Cardinality;
+
+        Assert.All([byCode, byId, plain], body => Assert.Equal(IrCardinality.AtMostOne, Rows(body, "")));
+
+        Assert.Equal(IrCardinality.Many, Rows(byCode, Columnstore));
+        Assert.Equal(IrCardinality.AtMostOne, Rows(byId, Columnstore));
+        Assert.Equal(IrCardinality.Many, Rows(byId, joined));
+
+        Assert.Equal(IrCardinality.AtMostOne, Rows(plain, Columnstore));
+        Assert.Equal(IrCardinality.Many, Rows(plain, Columnstore + Policy));
+    }
+
+    /// <summary>As a package of Microsoft's <c>msdb</c> leaves one, whose columns are empty too.</summary>
+    [Fact]
+    public void An_index_of_another_database_whose_table_its_package_leaves_empty_does_not_stop_the_run()
+    {
+        const string empty = """<Element Type="SqlIndex" Name="[dbo].[entry].[ix]"><Relationship Name="ColumnSpecifications"><Entry><Element Type="SqlIndexedColumnSpecification"><Relationship Name="Column"><Entry /></Relationship></Element></Entry></Relationship><Relationship Name="IndexedObject"><Entry /></Relationship></Element>""";
+
+        Assert.Equal(IrCardinality.AtMostOne, Assert.Single(Read("SELECT e.id FROM [$(Other)].dbo.entry AS e WHERE e.id = 7;", Keyed + empty).Objects[0].Results!).Cardinality);
     }
 
     [Theory]

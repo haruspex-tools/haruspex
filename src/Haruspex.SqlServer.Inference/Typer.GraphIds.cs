@@ -53,7 +53,7 @@ internal sealed partial class Typer
         if (Unmatched(source, scope) is { } unmatched)
             because.Add(unmatched);
         var kind = column is GraphPseudoColumn.NodeId or GraphPseudoColumn.FromId or GraphPseudoColumn.ToId ? "node" : "edge";
-        return new Value(GraphIdShape(kind, at), [.. because], IsLiveJson: true) { IsGraphId = true };
+        return new Value(GraphIdShape(kind, at), [.. because], IsLiveJson: true) { IsGraphId = true, IsTypeJson = false };
     }
 
     /// <summary>
@@ -151,7 +151,7 @@ internal sealed partial class Typer
     private Value GraphIdPart(FunctionCall call, ReadScope scope, ScalarType type)
     {
         var argument = call.Parameters[0];
-        if (Strip(argument) is NullLiteral)
+        if (IsNullLiteral(argument))
             return Typed(type, [new IrNullReason(IrNullRule.NullLiteral, At(argument).ToString())], call);
         // A json value's shape may be unknown, but its type is known, and it is no id or string.
         var value = Expression(argument, scope);
@@ -176,7 +176,7 @@ internal sealed partial class Typer
         EquatableArray<IrNullReason> because = [];
         foreach (var argument in call.Parameters)
         {
-            if (Strip(argument) is NullLiteral)
+            if (IsNullLiteral(argument))
             {
                 because = NullReasons.Join(because, [new IrNullReason(IrNullRule.NullLiteral, At(argument).ToString())]);
                 continue;
@@ -190,6 +190,6 @@ internal sealed partial class Typer
             because = NullReasons.Join(because, value.NullableBecause);
         }
 
-        return new Value(GraphIdShape(kind, At(call)), NullReasons.Join(because, [OutOfRangeAt(call)]), IsLiveJson: true) { IsGraphId = true };
+        return new Value(GraphIdShape(kind, At(call)), NullReasons.Join(because, [OutOfRangeAt(call)]), IsLiveJson: true) { IsGraphId = true, IsTypeJson = false };
     }
 }

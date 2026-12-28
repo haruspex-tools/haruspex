@@ -98,6 +98,19 @@ internal static class CombinedTypes
     }
 
     /// <summary>
+    /// Whether <paramref name="own"/>, the release's document, has an unknown of the combined one's, which is the baseline's alone
+    /// where it hasn't. A recursive function's type is every object's that reaches it, so one the release has there is the release's
+    /// whichever object it lists it for.
+    /// </summary>
+    internal static Func<IrUnknown, bool> SaidBy(IrDocument own)
+    {
+        var places = own.Unknowns.Select(Place).ToHashSet();
+        return unknown => places.Contains(Place(unknown));
+
+        static (string? Object, string Path) Place(IrUnknown unknown) => (IrUnknownPlaces.IsShared(unknown) ? null : unknown.Object, unknown.Path);
+    }
+
+    /// <summary>
     /// The baseline's values in listed results that only a path override could type, which the candidate has no unknown for: one
     /// warning for each object and reason, naming their paths. The release's own are named by HAR4205, as in a plain run, and a value
     /// the config file overrides by the claims' HAR6048, so neither is said twice.
@@ -110,11 +123,11 @@ internal static class CombinedTypes
     /// </remarks>
     private static IEnumerable<Diagnostic> ValuesUnknown(IrDocument own, IrDocument combined, SqlProject project, bool fromIr, string shown)
     {
-        var owned = own.Unknowns.Select(u => (u.Object, u.Path)).ToHashSet();
+        var said = SaidBy(own);
         var overridden = own.Overrides.Where(o => o.Via is null).Select(o => (o.Object, o.Path)).ToHashSet();
         var theirs = combined.Unknowns
-            .Where(u => u.Path != "results" && u.Path.StartsWith("results", StringComparison.Ordinal) && ConfigApplication.Declarable.Contains(u.Reason)
-                && !owned.Contains((u.Object, u.Path)) && !overridden.Contains((u.Object, u.Path)))
+            .Where(u => u.Path != "results" && IrUnknownPlaces.InResults(u) && ConfigApplication.Declarable.Contains(u.Reason)
+                && !said(u) && !overridden.Contains((u.Object, u.Path)))
             .GroupBy(u => (u.Object, u.Reason, u.Detail, Known: IrUnknownPlaces.TypeIsKnown(combined, u)));
         foreach (var values in theirs)
         {
@@ -124,12 +137,16 @@ internal static class CombinedTypes
             var obj = combined.Objects.FirstOrDefault(o => o.Id == values.Key.Object);
             var at = obj is not null && SourceLocation.TryParse(obj.At, out var place) ? place : null;
 
+            // A path can't name a value inside one of several types, or in a type several procedures share.
+            var reached = values.All(u => IrWaysOut.Reaches(combined, u));
+            var beyond = $"No path in the config file reaches {them}.";
+
             // A value of known type that may be null for the baseline's unknown (decision 0223): declared never null, it is claimed so in both.
             if (values.Key.Known)
             {
                 var never = obj?.Kind == IrObjectKind.Query
                     ? "A query file's paths can't be overridden yet."
-                    : fromIr
+                    : !reached ? beyond : fromIr
                         ? $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source, it is read with the config file, where overriding {their} under \"paths\" with \"nullable\": false, if the data rules out null, claims {them} never null in both databases."
                         : $"If the data rules out null, override {their} under \"paths\" with \"nullable\": false: the {(one ? "override claims" : "overrides claim")} {them} never null in both databases, the baseline {shown} being read with the config file.";
                 var nullable = $"{values.Key.Object} {string.Join(", ", paths)}: the combined {(one ? "value" : "values")} may be null, since the baseline's {(one ? "rests" : "rest")} on an unknown ({IrWireNames.Of(values.Key.Reason)}: {values.Key.Detail.TrimEnd('.')}). {never} Otherwise {(one ? "it is" : "they are")} settled once the baseline moves on to a release that types {them}.";
@@ -139,7 +156,7 @@ internal static class CombinedTypes
 
             var remedy = obj?.Kind == IrObjectKind.Query
                 ? "A query file's paths can't be overridden yet."
-                : fromIr
+                : !reached ? beyond : fromIr
                     ? $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the config file, where overriding {their} under \"paths\" with \"type\" and \"import\" types {them}, in the release too, in place of what it infers."
                     : $"To type {them}, override {their} under \"paths\" with \"type\" and \"import\": the {(one ? "override types" : "overrides type")} {them} in both databases, in the release in place of what it infers, and in the baseline {shown}, which is read with the config file.";
             var message = $"{values.Key.Object} {string.Join(", ", paths)}: the combined {(one ? "value is unknown, since the baseline's is" : "values are unknown, since the baseline's are")} ({IrWireNames.Of(values.Key.Reason)}: {values.Key.Detail.TrimEnd('.')}). {remedy} Otherwise {(one ? "it is" : "they are")} known once the baseline moves on to a release that types {them}.";
@@ -187,6 +204,8 @@ internal static class CombinedTypes
                 => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the config file and takes each claim its procedure can; the others take effect once the baseline moves on to a release that makes them hold."),
             IrCombinationKind.ClaimsWidened => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. Its procedure can't take them, so they take effect once the baseline moves on to a release that makes them hold."),
             IrCombinationKind.ResultsUnlisted => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. They are known once the baseline lists them."),
+            IrCombinationKind.ParametersChangedInBaseline => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. The combined function takes any value there. The release has no such change, so there is nothing to write: this ends once this release is the baseline."),
+            IrCombinationKind.ParametersChangedInCandidate => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. The combined function takes any value there. Write the change into the procedure's CREATE."),
         };
 
         // A procedure only the baseline has is placed nowhere: its place is in the baseline's source, not the module's.

@@ -37,7 +37,7 @@ internal sealed partial class Walker
         var definition = SyntaxReader.Declared(name.Text, create.Definition, source.Within(create));
         return definition.Columns.Any(c => c.IsColumnSet)
             ? WithColumnSet(name, At(create))
-            : new KnownTable(name, [.. definition.Columns.Select(c => Fresh(definition, c, name, c.IsIdentity, null))]) { Keys = definition.UniqueKeys };
+            : new KnownTable(name, [.. definition.Columns.Select(c => Fresh(definition, c, name, c.IsIdentity, null))]) { Keys = definition.UniqueKeys, Held = HeldRows.None };
     }
 
     private static UnknownTable WithColumnSet(LocalName name, SourceLocation at) =>
@@ -54,7 +54,7 @@ internal sealed partial class Walker
         var json = !Traced(value) || column.IsComputed ? null
             : filled is { } at ? JsonSlot.Text(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{name}.{column.Name} is given values {Text(at)} that are not read.", at))
             : JsonSlot.Empty;
-        return new TempColumn(column.Name, value, definition, identity, json);
+        return new TempColumn(column.Name, value, definition, identity, json) { Widths = typer.DeclaredWidths(column, CharacterWidths.Unknown) };
     }
 
     /// <summary>
@@ -109,7 +109,10 @@ internal sealed partial class Walker
                     change.Collation?.Value);
                 var definition = new DeclaredTable(name.Text, source.Within(alter), [column], [], [], []);
                 var columns = table.Columns.ToList();
-                columns[i] = Filled(Fresh(definition, column, name, table.Columns[i].Identity, at));
+                var changed = Filled(Fresh(definition, column, name, table.Columns[i].Identity, at));
+
+                // A vector already there that isn't known to hold its type's numbers stays as it is.
+                columns[i] = Unchecked(changed.Value.Shape, table.Columns[i].Holds) is { } held ? changed with { Stored = Value.Unknown(held) } : changed;
                 return state.WithTemp(name, table.WithoutKeysOver(column.Name) with { Columns = [.. columns] });
             }
 
@@ -121,7 +124,8 @@ internal sealed partial class Walker
                     switch (element.TableElementType)
                     {
                         case TableElementType.Column:
-                            columns.RemoveAll(c => NameComparison.Folds(c.Name, element.Name.Value));
+                            if (columns.RemoveAll(c => NameComparison.Folds(c.Name, element.Name.Value)) == 0)
+                                return state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnresolvedColumn, $"{Text(alter)} drops {element.Name.Value}, which {name} does not have by that spelling.", at)));
                             table = table.WithoutKeysOver(element.Name.Value);
                             break;
                         case TableElementType.Constraint or TableElementType.NotSpecified:

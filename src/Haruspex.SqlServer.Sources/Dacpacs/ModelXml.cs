@@ -32,6 +32,7 @@ internal static class ModelXml
     public const string SqlPrimaryKeyConstraint = nameof(SqlPrimaryKeyConstraint);
     public const string SqlUniqueConstraint = nameof(SqlUniqueConstraint);
     public const string SqlIndex = nameof(SqlIndex);
+    public const string SqlColumnStoreIndex = nameof(SqlColumnStoreIndex);
     public const string SqlFullTextIndex = nameof(SqlFullTextIndex);
     public const string SqlForeignKeyConstraint = nameof(SqlForeignKeyConstraint);
     public const string SqlUserDefinedDataType = nameof(SqlUserDefinedDataType);
@@ -103,6 +104,8 @@ internal static class ModelXml
     public const string IsNode = nameof(IsNode);
     public const string IsEdge = nameof(IsEdge);
     public const string Collation = nameof(Collation);
+    public const string CatalogCollation = nameof(CatalogCollation);
+    public const string Containment = nameof(Containment);
     public const string Length = nameof(Length);
     public const string Precision = nameof(Precision);
     public const string Scale = nameof(Scale);
@@ -117,6 +120,9 @@ internal static class ModelXml
     public const string DoAllowRowLocks = nameof(DoAllowRowLocks);
     public const string DoAllowPageLocks = nameof(DoAllowPageLocks);
     public const string IsDisabled = nameof(IsDisabled);
+    public const string SqlSecurityPolicy = nameof(SqlSecurityPolicy);
+    public const string Predicates = nameof(Predicates);
+    public const string TargetObject = nameof(TargetObject);
     public const string IsNotForReplication = nameof(IsNotForReplication);
     public const string OnDeleteAction = nameof(OnDeleteAction);
     public const string OnUpdateAction = nameof(OnUpdateAction);

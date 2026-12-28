@@ -152,7 +152,7 @@ public static class ScriptForms
         new(true, Indexed, OverIndex),
         new(false, Function, "EXEC ('DROP FUNCTION dbo.f')", Calling),
         new(false, Function, "EXEC ('ALTER FUNCTION dbo.f(@a int, @b int) RETURNS int AS BEGIN RETURN @a END')", Calling),
-        new(true, "EXEC ('DROP FUNCTION IF EXISTS dbo.f')", Function, Calling),
+        new(true, "EXEC ('DROP FUNCTION IF EXISTS dbo.f')", Function, Calling) { IsDoubted = true },
         new(true, "SETUSER 'nobody'", Table) { IsDoubted = true },
 
         // The whole script may be undone or never run.
@@ -170,7 +170,7 @@ public static class ScriptForms
         new(true, "CREATE TYPE dbo.early FROM int", "CREATE TABLE dbo.t (id dbo.early)"),
         new(false, "CREATE TABLE dbo.t (id int DEFAULT NEXT VALUE FOR dbo.late)", "CREATE SEQUENCE dbo.late"),
         new(false, "CREATE TABLE dbo.t (id int CHECK (dbo.late() = 1))", "CREATE FUNCTION dbo.late() RETURNS int AS BEGIN RETURN 1; END"),
-        new(true, "CREATE FUNCTION dbo.early() RETURNS int AS BEGIN RETURN 1; END", "CREATE TABLE dbo.t (id int CHECK (dbo.early() = 1))"),
+        new(true, "CREATE FUNCTION dbo.early() RETURNS int AS BEGIN RETURN 1; END", "CREATE TABLE dbo.t (id int CHECK (dbo.early() = 1))") { IsDoubted = true },
         new(false, "CREATE SEQUENCE dbo.s", "DROP SEQUENCE dbo.s", "CREATE TABLE dbo.t (id int DEFAULT NEXT VALUE FOR dbo.s)"),
         new(true, "DROP SEQUENCE IF EXISTS dbo.s", "CREATE SEQUENCE dbo.s", "CREATE TABLE dbo.t (id int DEFAULT NEXT VALUE FOR dbo.s)"),
         new(false, "CREATE TYPE dbo.a FROM int", "DROP TYPE dbo.a", "CREATE TABLE dbo.t (id dbo.a)"),

@@ -19,11 +19,11 @@ public class ReadUncommittedTests
         GO
         CREATE VIEW dbo.tv_dirty AS SELECT t.id, t.name FROM dbo.t AS t WITH (NOLOCK);
         GO
-        CREATE VIEW dbo.u_json AS SELECT u.id, (SELECT t.name FROM dbo.t AS t WHERE t.id = u.t_id FOR JSON PATH) AS names FROM dbo.u AS u;
+        CREATE VIEW dbo.u_json AS SELECT u.id, (SELECT t.name FROM dbo.t AS t WHERE t.id = 1 FOR JSON PATH) AS names FROM dbo.u AS u;
         GO
-        CREATE FUNCTION dbo.f_json (@id int) RETURNS TABLE AS RETURN SELECT (SELECT t.name FROM dbo.t AS t WHERE t.id = @id FOR JSON PATH) AS names;
+        CREATE FUNCTION dbo.f_json (@id int) RETURNS TABLE AS RETURN SELECT (SELECT t.name FROM dbo.t AS t WHERE t.id = 1 FOR JSON PATH) AS names;
         GO
-        CREATE FUNCTION dbo.sf_json (@id int) RETURNS nvarchar(max) AS BEGIN RETURN (SELECT t.name FROM dbo.t AS t WHERE t.id = @id FOR JSON PATH); END
+        CREATE FUNCTION dbo.sf_json (@id int) RETURNS nvarchar(max) AS BEGIN RETURN (SELECT t.name FROM dbo.t AS t WHERE t.id = 1 FOR JSON PATH); END
         GO
         """;
 
@@ -52,9 +52,9 @@ public class ReadUncommittedTests
     [Fact]
     public void Only_the_source_read_uncommitted_loses_its_key()
     {
-        // u is fixed by its key through the ON, t by @id; with NOLOCK on u alone, u may repeat its row.
-        Assert.Equal([IrCardinality.AtMostOne], Rows(Procedure("SELECT t.name, u.note FROM dbo.t AS t JOIN dbo.u AS u ON u.id = t.id WHERE t.id = @id;")));
-        Assert.Equal([IrCardinality.Many], Rows(Procedure("SELECT t.name, u.note FROM dbo.t AS t JOIN dbo.u AS u WITH (NOLOCK) ON u.id = t.id WHERE t.id = @id;")));
+        // Each is fixed by @id, u through the ON; with NOLOCK on u alone, u may repeat its row.
+        Assert.Equal([IrCardinality.AtMostOne], Rows(Procedure("SELECT t.name, u.note FROM dbo.t AS t JOIN dbo.u AS u ON u.id = @id WHERE t.id = @id;")));
+        Assert.Equal([IrCardinality.Many], Rows(Procedure("SELECT t.name, u.note FROM dbo.t AS t JOIN dbo.u AS u WITH (NOLOCK) ON u.id = @id WHERE t.id = @id;")));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public class ReadUncommittedTests
     [Fact]
     public void A_subquerys_array_loses_its_bound()
     {
-        var doc = Procedure("SELECT t.id, (SELECT u.note FROM dbo.u AS u WITH (NOLOCK) WHERE u.id = t.id FOR JSON PATH) AS notes FROM dbo.t AS t FOR JSON PATH;");
+        var doc = Procedure("SELECT t.id, (SELECT u.note FROM dbo.u AS u WITH (NOLOCK) WHERE u.id = @id FOR JSON PATH) AS notes FROM dbo.t AS t FOR JSON PATH;");
         var row = (IrRef)((IrArray)Assert.Single(doc.Objects[0].Results!).Type).Items;
         var notes = (IrArray)Assert.Single(doc.Types[row.Name].Fields, f => f.Name == "notes").Type;
         Assert.Null(notes.MaxItems);
@@ -95,11 +95,12 @@ public class ReadUncommittedTests
         }),
     ];
 
+    // Each by a key compared with a variable or a literal, which bounds JSON as a column doesn't (RepeatedLookupTests).
     private const string JsonReads = """
         SELECT v.names FROM dbo.u_json AS v WHERE v.id = @id;
         SELECT f.names FROM dbo.u AS u CROSS APPLY dbo.f_json(u.t_id) AS f;
         SELECT JSON_QUERY(dbo.sf_json(u.t_id)) AS names FROM dbo.u AS u;
-        SELECT (SELECT t.name FROM dbo.t AS t WHERE t.id = u.t_id FOR JSON PATH) AS names FROM dbo.u AS u;
+        SELECT (SELECT t.name FROM dbo.t AS t WHERE t.id = @id FOR JSON PATH) AS names FROM dbo.u AS u;
         """;
 
     [Fact]

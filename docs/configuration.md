@@ -96,8 +96,8 @@ the `Build` items it lists. A script starts with its item's `AnsiNulls` and `Quo
 
 The pre- and post-deployment scripts define nothing, but a deployment runs them every time, so they are read for what they
 change, with each file they include by `:r`, as a DACPAC's `predeploy.sql` and `postdeploy.sql` are: a check one turns off is
-claimed no longer, a table one alters, drops or creates is unknown ([HAR2006](diagnostics/HAR2006.md)), and a procedure,
-function or view one creates, alters or drops is `redefined` ([HAR2003](diagnostics/HAR2003.md)). One that can't be read in
+claimed no longer, and a table, procedure, function or view one creates, alters or drops is `redefined`
+([HAR2003](diagnostics/HAR2003.md)). One that can't be read in
 full, such as a script with another sqlcmd command or an include through a variable, is a warning
 ([HAR1021](diagnostics/HAR1021.md)), and every object whose name it holds is unknown.
 
@@ -419,7 +419,7 @@ don't have. `generate` and `check` report each with its line.
 
 ## The settings you probably want
 
-`haruspex init` writes `source`, `out` and `schemas`, and with those alone haruspex claims only what holds whatever the
+`haruspex init` writes `source`, `out`, `emit` (with its default) and `schemas`, and with those alone haruspex claims only what holds whatever the
 callers and the build are. It writes the `mssql` package's `session` too, commented out, for you to uncomment if every caller
 connects through that driver. Most projects meet one or more of these situations, where a setting lets it claim more, or read what
 it otherwise can't. Each is a statement about your project that haruspex can't see for itself, so it is yours to make.
@@ -465,6 +465,7 @@ can tell from its first lines whether it applies. A file that uses every setting
   "baseline": "release/database",           // the database before the change being made; see "The baseline"
   "references": ["../shared/bin/Release"],  // more folders to find the DACPACs a .dacpac or .sqlproj refers to in
   "collation": "Latin1_General_100_CI_AS",  // the database's default, for a folder of .sql files; see "The database's collation"
+  "catalogCollation": "DATABASE_DEFAULT",   // what the database compares its names by; see "The collation of the database's names"
   "compatibilityLevel": 160,                // the database's, for a folder of .sql files; see "The database's compatibility level"
   "descriptions": ["MS_Description"],       // the extended properties that describe; see "Descriptions"
   "queries": "sql",                         // the application's query files: a folder, files or patterns; see "Query files"
@@ -565,7 +566,8 @@ their key constraints are then claimed, on your word that every one is enforced.
 
 ## The database's collation: `collation`
 
-**For a folder of `.sql` files** whose tables have a `CHECK` constraint that lists their values.
+**For a folder of `.sql` files** whose tables have a `CHECK` constraint that lists their values, or whose procedures cut strings
+or change their case.
 
 A column without `COLLATE` takes the database's default collation. A `.dacpac` records it, and a `.sqlproj` gives it; a folder
 of scripts doesn't, so `collation` declares it. A package's or a project's own wins, and one that disagrees with `collation` is
@@ -584,6 +586,35 @@ haruspex has proven (`SQL_Latin1_General_CP1_CI_AS`, `Latin1_General_CI_AS`, `La
 every set of an `nchar` or `nvarchar` column, is a comment saying the values match as the database compares strings; an
 override can still declare it exact (`"values": "exact"`). A string outside ASCII written without `N` gives no set where the
 collation isn't known, or where SQL Server may change it before it compares: write `N'é'` instead.
+
+The collation also decides how long a string is that `LEFT`, `RIGHT`, `SUBSTRING`, `STUFF`, `UPPER` or `LOWER` makes.
+`LEFT(name, 3)` is three characters, which may take 3 bytes, or 6 under a Japanese collation, or 24 under a `_UTF8` one, and
+that is the length SQL Server gives it. With `collation` known, haruspex claims the same length. Without it, a column of the
+procedure's own `SELECT` is claimed as long as the widest character makes it, and anywhere else, such as in
+`ISNULL(LEFT(name, 3), 'none')`, a derived table or a view, the value is unknown, since the length then decides what is
+kept. A number or a date made from it, as in `TRY_CONVERT(int, RIGHT(code, 2))` or `LEN(UPPER(name))`, is typed without it
+([decision 0243](decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md)).
+
+## The collation of the database's names: `catalogCollation`
+
+**For a database whose collation tells case apart or ignores accents**, where a reason says a name may be one of two.
+
+SQL Server compares the names of tables, columns and aliases by the collation of the database's catalog. That is the database's
+own, unless the database was created with a `CATALOG_COLLATION` or is contained. Few sources record it: a folder of scripts doesn't,
+and neither does a package for a version of SQL Server, whatever its project says. With none known, haruspex takes one name for
+another only where the database's collation and `SQL_Latin1_General_CP1_CI_AS` both do. A name written as it is declared is settled
+either way.
+
+Ask the database for it:
+
+```sql
+SELECT catalog_collation_type_desc FROM sys.databases WHERE name = DB_NAME();
+```
+
+It is one of `DATABASE_DEFAULT`, `SQL_Latin1_General_CP1_CI_AS` and `Latin1_General_100_CI_AS_KS_WS_SC`, the last for a contained
+database. Any other value is an error at the setting ([HAR3005](diagnostics/HAR3005.md)). A source that records its own wins, and
+one that disagrees with `catalogCollation` is a warning ([HAR6010](diagnostics/HAR6010.md)).
+[Decision 0248](decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md) gives the reasons.
 
 ## The database's compatibility level: `compatibilityLevel`
 
@@ -898,7 +929,9 @@ only for a procedure's parameter whose every use is a JSON read haruspex underst
 function of the project whose JSON for it is inferred, and only as far as those reads go: a value is refused where a read certain
 to run fails on it, or no read keeps it
 ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)); `explain` says, for a parameter
-it doesn't infer, which use stops it. Otherwise it types the JSON only when it is declared
+it doesn't infer, which use stops it. What a read keeps whole, or reads only as a list of plain values (`["a","b"]`, by a column at `'$'`), is any JSON
+object or array; where another column names a key of the same items, each item is a plain value or the object the keys describe. A key inside what a read keeps whole is
+any JSON but what another read fails on. A read that only counts the items or tests that there is one keeps nothing. Otherwise it types the JSON only when it is declared
 ([decision 0143](decisions/0143-a-parameter-s-json-may-be-declared.md)), and a declaration wins over what the reads give.
 `parameters` declares it, once for the parameter, with a JSON Schema file:
 
@@ -1370,7 +1403,7 @@ export const GetOrderRowSchema = z.object({
 |---|---|---|
 | Combined | a key only one returns may be left out; nullable if either is; a length, range, digits or value set the larger; integers of two sizes the wider; a trailing result set only one returns may be missing; a value of another kind a union of both | a parameter only one has is left out while it has a default there; the narrower type of the two (two decimals meet at the fewer places each side of the point); a default only where both have one; `OUTPUT` only where both are |
 | An error, the procedure left out of the module (HAR6033) | rows that became JSON, or the reverse | a parameter added without a default; one removed that the baseline requires; types with no value in common, dates neither of which holds the other, or lengths counted in another unit; an `OUTPUT` parameter of another type, whose value comes back too |
-| A warning | a key gone and another appeared in the same row: perhaps a rename (HAR6034); a function whose return shape changes (HAR6028) | |
+| A warning | a key gone and another appeared in the same row: perhaps a rename (HAR6034); a function whose return shape changes (HAR6028) | the types of a procedure's parameters where a script changes it after its `CREATE` in only one of the two: any value is taken (HAR6048) |
 
 A procedure only one database has is left out with a warning (HAR6035), and so is the rest of the module written when one
 procedure can't be bridged: the run then fails. A query file is combined only when the baseline was read with its text as it
@@ -1406,18 +1439,17 @@ content by a value the baseline's content admits
 
 | Change | Results (to the application) | Parameters (to the database) |
 |---|---|---|
-| Fails the check | a key or result set removed; a value that may now be null, a key that may now be left out, a key left out when null that may now arrive as `null`, a result that may now be absent or not be sent; a type of another kind; a length, range, number of digits, number of rows or value set widened; a date or time in JSON, written with another number of digits in its fraction; a key added to one variant of a union that another variant may have; a procedure gone | a parameter added without a default, removed, narrowed (a date or time to a narrower range or a coarser fraction, a `float` to a `real` and Unicode text to a `char` or `varchar` too), of a type now unknown, of a CLR type or typed `xml` whose definition changed or isn't held in both documents, of a table type whose definition changed so that a row the application sends may be refused or go to another column, no longer `OUTPUT`, or that lost its default; an `OUTPUT` parameter whose value, which comes back, widened, as a result's would; JSON content that now fails on or loses a value the baseline's content admits, named in the message (a key a strict read requires, a shorter length, a narrower range, fewer digits, a `real` that rounds, a kind no longer kept, a value set or an array's bounds narrowed) |
-| A warning | a new key; an object that may now hold keys it doesn't list; a new trailing result set; all three fail under `"objects": "strict"` | a parameter added with a default; a key of a parameter's JSON no longer read, or content that can't be shown either way to take what the baseline's admits (HAR6049) |
+| Fails the check | a key or result set removed; a value that may now be null, a key that may now be left out, a key left out when null that may now arrive as `null`, a result that may now be absent or not be sent; a type of another kind; a length, range, number of digits, number of rows or value set widened; a date or time in JSON, written with another number of digits in its fraction; a key added to one variant of a union that another variant may have; a procedure gone | a parameter added without a default, removed, narrowed (a date or time to a narrower range or a coarser fraction, a `float` to a `real` and Unicode text to a `char` or `varchar` too), of a type now unknown, of a CLR type or typed `xml` whose definition changed or isn't held in both documents, of a table type whose definition changed so that a row the application sends may be refused or go to another column, no longer `OUTPUT`, or that lost its default; an `OUTPUT` parameter whose value, which comes back, widened, as a result's would; the database's collation become one of another code page, where the application sends `char` or `varchar` text; JSON content that now fails on or loses a value the baseline's content admits, named in the message (a key a strict read requires, a shorter length, a narrower range, fewer digits, a type that rounds or cuts it, a kind no longer kept, a value set or an array's bounds narrowed) |
+| A warning | a new key; an object that may now hold keys it doesn't list; a new trailing result set; all three fail under `"objects": "strict"` | a parameter added with a default; a key of a parameter's JSON no longer read, or content that can't be shown either way to take what the baseline's admits; a collation of the database known on one side only, where the application sends `char` or `varchar` text (HAR6049) |
 | Fits | a value that became non-null; a length, range or value set narrowed; keys in another order; a trailing result set the application may find missing (a statement that may not run), gone | a parameter widened, or that gained a default; a CLR type or typed `xml` whose definition both documents hold alike; a table type unchanged, or whose columns widened or became nullable, or that lost a key or CHECK; JSON content that widened, or a parameter that no longer reads its JSON |
 
-**What `check` doesn't see.** The IR doesn't hold the SQL type each key of a parameter's JSON is read into, so a key now read into a coarser
-date or time, a shorter `varbinary`, a `varchar(max)` or a type that converts text is no change to it, and fits, though the database may lose the value or fail on it. Where a
-procedure that reads a parameter's JSON may have changed, the run names it beside "fits": compare those types by hand
-([HAR6049](diagnostics/HAR6049.md)).
+**What `check` doesn't see.** It compares the types that read each key of a parameter's JSON, and not what the procedure does with a value once it is read, such as a
+`CAST` of `JSON_VALUE`. Where a procedure that reads its JSON with `JSON_VALUE` or without `WITH` may have changed, the run names it beside "fits": compare that by hand. It doesn't name one that
+converts what a `WITH` column read ([HAR6049](diagnostics/HAR6049.md)).
 
-Nor does the IR hold the collation of a `varchar` parameter, which is the database's. If the database's collation changes between the two, each such parameter fits,
-though a character its new code page lacks arrives as another without an error, as `é` does from `Latin1_General_CI_AS` to `Cyrillic_General_CI_AS`. The run
-doesn't say so: before changing a database's collation, look at what the application sends in each `varchar`.
+A `varchar` parameter is in the database's collation, and a changed one may lose characters: `é` arrives as `e` where `Latin1_General_CI_AS` becomes `Cyrillic_General_CI_AS`. It is
+compared where both sides know it, which a folder of scripts does only by `collation`. Where neither does, the run says so beside "fits".
+A key of a parameter's JSON is compared so only where a `WITH` column reads it as `char` or `varchar`, not where a `CAST` makes it one.
 
 `check` compares what a call sends and gets back, not what the procedure does with it. A parameter's default that changes, or a column it writes to
 that becomes shorter or `NOT NULL`, fits too.
@@ -1528,7 +1560,7 @@ so a setting and what it leaves in the document don't always share a name. Setti
 | `baseline` | `source.baseline`, in the document `generate` writes with a baseline, from this setting or `--baseline` |
 | `references` | `source.references`, each package read with its `sha256` |
 | `builds` | `source.builds` |
-| `collation` | no field of its own, but what it decides: a string value set's `match` (`canonical`, with its `fold` in `folds`, or `collation`), a table type's string column's `collation`, and the lengths of `char` and `varchar` |
+| `collation` | `source.collation`, where a caller sends a `char` or `varchar` held in it (a parameter, or a key of a parameter's JSON read as one), and whatever it decides: a string value set's `match` (`canonical`, with its `fold` in `folds`, or `collation`), a table type's string column's `collation`, the lengths of `char` and `varchar`, and the length of a string that `LEFT`, `UPPER` or the like makes |
 | `compatibilityLevel` | `source.compatibilityLevel`, where the source records no level and so the declared one was used |
 | `descriptions` | `description` on objects, parameters and fields |
 | `queries` | objects of kind `query`, with their `text` |

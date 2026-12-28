@@ -20,12 +20,22 @@ internal static class DisplayPath
         return DiagnosticFormatter.PathAsShown(below ? relative : path);
     }
 
-    /// <summary><paramref name="diagnostic"/> with its file shown from <paramref name="workingDirectory"/>, as <see cref="From"/> shows a path.</summary>
-    public static Diagnostic Of(string workingDirectory, Diagnostic diagnostic) => diagnostic.At switch
+    /// <summary><paramref name="diagnostic"/> with its file shown from <paramref name="workingDirectory"/>, as every command shows it.</summary>
+    public static Diagnostic Of(string workingDirectory, Diagnostic diagnostic)
     {
-        SourceLocation at => diagnostic with { At = at with { File = From(workingDirectory, at.File) } },
-        JsonLocation at => diagnostic with { At = at with { File = From(workingDirectory, at.File) } },
-        FileLocation at => diagnostic with { At = at with { File = From(workingDirectory, at.File) } },
-        null => diagnostic,
-    };
+        string Shown(string path) => Visible.Of(From(workingDirectory, path));
+        return diagnostic.At switch
+        {
+            SourceLocation at => diagnostic with { At = at with { File = Shown(at.File) } },
+            JsonLocation at => diagnostic with { At = at with { File = Shown(at.File) } },
+            FileLocation at => diagnostic with { At = at with { File = Shown(at.File) } },
+            null => diagnostic,
+        };
+    }
+
+    /// <summary>
+    /// A path as shown, for the end of a sentence or clause: in quotes where it ends with a full stop itself, since <c>.</c>, the
+    /// working directory, and the stop after it would read as <c>..</c>, the folder above.
+    /// </summary>
+    public static string AtEnd(string shown) => shown.EndsWith('.') ? $"\"{shown}\"" : shown;
 }

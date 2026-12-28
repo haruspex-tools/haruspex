@@ -21,7 +21,7 @@ namespace Haruspex.SqlServer.Semantics;
 public sealed class BodyDeclarations
 {
     private readonly Dictionary<LocalName, VariableResolution> variables = [];
-    private readonly Dictionary<string, List<DeclareCursorStatement>> cursors = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<DeclareCursorStatement> cursors = [];
     private readonly Dictionary<DeclareVariableElement, VariableResolution> elements = new(ReferenceEqualityComparer.Instance);
 
     /// <param name="parameters">The parameters.</param>
@@ -119,13 +119,7 @@ public sealed class BodyDeclarations
         var result = new BodyDeclarations(parameters, locals, tables, declaredNames);
         foreach (var element in found.Variables)
             result.elements[element] = result.Variable(new LocalName(element.VariableName.Value));
-        foreach (var cursor in found.Cursors)
-        {
-            if (!result.cursors.TryGetValue(cursor.Name.Value, out var same))
-                result.cursors[cursor.Name.Value] = same = [];
-            same.Add(cursor);
-        }
-
+        result.cursors.AddRange(found.Cursors);
         return result;
     }
 
@@ -142,10 +136,13 @@ public sealed class BodyDeclarations
     public VariableResolution Declared(DeclareVariableElement element) =>
         elements.TryGetValue(element ?? throw new ArgumentNullException(nameof(element)), out var found) ? found : new UndeclaredVariable(new LocalName(element.VariableName.Value));
 
-    /// <summary>Every declaration of the cursor a <c>FETCH</c>, <c>OPEN</c> or the like names, in the order written; empty for none.</summary>
+    /// <summary>
+    /// Every declaration of a cursor that may be the one a <c>FETCH</c>, <c>OPEN</c> or the like names, in the order written; empty for
+    /// none. The server's collation decides, which nothing says, so the declarations may be of more than one cursor.
+    /// </summary>
     /// <param name="cursor">The cursor as the statement names it.</param>
     public IReadOnlyList<DeclareCursorStatement> Cursors(CursorId cursor) =>
-        cursor?.Name?.Identifier is { } name && cursors.TryGetValue(name.Value, out var found) ? found : [];
+        cursor?.Name?.Identifier is { } name ? [.. cursors.Where(c => NameComparison.Server.May(c.Name.Value, name.Value))] : [];
 
     /// <summary>The table variables a fragment names, each once, in the order first named; one the body doesn't declare is left out.</summary>
     /// <param name="fragment">The fragment: a write's target, a WITH.</param>

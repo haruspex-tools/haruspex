@@ -69,7 +69,7 @@ public static class IrInference
         parameters ??= [];
         functions ??= [];
         var warnings = new List<Diagnostic>();
-        var summaries = new Summaries(model, declarations, warnings, session, columns, endpoints, parameters, functions);
+        var summaries = new Summaries(model, declarations, warnings, session, columns, endpoints, parameters, functions, queries);
 
         // UNMASK declared, but a module runs as another user, whose permissions decide what it reads: every mask is kept.
         if (session.MasksAreLifted && summaries.RunsAsAnother is { } another)
@@ -109,6 +109,9 @@ public static class IrInference
         // (docs/decisions/0085-json-built-as-text-is-a-note-wherever-it-is-written.md).
         warnings.AddRange(JsonTextNotes.In(model, queries, summaries.JsonText));
 
+        // A query of more than one row, perhaps, whose JSON is claimed as one object (docs/decisions/0240-json-without-its-array-wrapper-is-claimed-as-one-object.md).
+        warnings.AddRange(SeveralObjects.In(model, queries, summaries.Several));
+
         // A result set returned as FOR XML, which FOR JSON would build typed (docs/decisions/0133-an-xml-value-is-a-kind-of-its-own-a-branded-string.md).
         warnings.AddRange(XmlResultNotes.In(model, queries));
 
@@ -119,12 +122,15 @@ public static class IrInference
         // (docs/decisions/0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md).
         warnings.AddRange(summaries.NotFound.Warnings(document, queries, RefusedObjects.Readable(model, summaries)));
 
+        // A statement that fails whenever it runs, which the results only show by leaving out what follows it (docs/decisions/0263-a-statement-that-always-fails-is-warned-of.md).
+        warnings.AddRange(summaries.Failing.Warnings(summaries.NotFound.SaidRefused));
+
         // A parameter's declaration is recorded where the document says something it rests on: a parameter of one of its objects,
         // which a caller is to send JSON of, or a claim that one of its objects reads it. One of another procedure says nothing of
         // these objects, and would only move the document's version.
         var taken = analysed.SelectMany(a => a.procedure.Parameters.Select(p => (Owner: a.procedure.Name, p.Name))).ToList();
         var recorded = parameters
-            .Where(p => taken.Any(t => t.Owner == p.Owner && t.Name.Equals(p.Parameter, StringComparison.OrdinalIgnoreCase))
+            .Where(p => taken.Any(t => t.Owner == p.Owner && NameComparison.Folds(t.Name, p.Parameter))
                 || claims.Any(c => c.Setting == IrOverrideSetting.ParameterJson && c.Via == p.Record.Parameter))
             .Select(p => p.Record);
 
@@ -153,8 +159,8 @@ public static class IrInference
         ArgumentNullException.ThrowIfNull(column);
         if (model.FindReadable(view) is not View found)
             return [];
-        var read = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], [], []).View(found, uncommitted: false, found.Span);
-        var index = read.Names?.ToList().FindIndex(n => n.Equals(column, StringComparison.OrdinalIgnoreCase)) ?? -1;
+        var read = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], [], [], []).View(found, default, found.Span);
+        var index = read.Names?.ToList().FindIndex(n => NameComparison.Folds(n, column)) ?? -1;
         return index >= 0 && read.From is { } from && index < from.Count ? [.. from[index].Select(c => c.Column).Distinct(StringComparer.Ordinal)] : [];
     }
 }

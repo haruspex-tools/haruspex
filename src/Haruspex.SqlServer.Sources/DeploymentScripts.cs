@@ -42,7 +42,7 @@ internal static class DeploymentScripts
     /// statement through one is found by its name afterwards (<see cref="ThroughVariable"/>). The deployment gives the value, and
     /// a project's <c>SqlCmdVariable</c> default is only a default, so the name isn't known.
     /// </summary>
-    private const string Unset = "haruspex_sqlcmd_variable_unset";
+    internal const string Unset = "haruspex_sqlcmd_variable_unset";
 
     /// <summary>Reads one deployment script's text into <paramref name="into"/>, as a package holds it: its includes inlined.</summary>
     /// <param name="text">The script, as it is in its file or its package.</param>
@@ -162,40 +162,55 @@ internal static class DeploymentScripts
     /// </summary>
     private static void Sent(string sent, string file, SchemaDeclarations into)
     {
+        into.Spellings.Add(file, sent);
         var parser = new TSql170Parser(initialQuotedIdentifiers: true);
+        var refused = new List<Diagnostic>();
+        IReadOnlyList<CountedBatch> counted = [];
+        if (parser.GetTokenStream(new StringReader(sent), out var unsplit) is var tokens && unsplit.Count == 0
+            && BatchSeparators.Read(sent, tokens, file, ScriptUse.Deployment, refused) is { } separators)
+        {
+            (sent, counted) = (separators.Text, separators.Counted);
+        }
+
         using var reader = new StringReader(sent);
-        if (ServerReading.AsServer(parser.Parse(reader, out var errors)) is TSqlScript script && errors.Count == 0)
+        if (ServerReading.AsServer(parser.Parse(reader, out var errors)) is TSqlScript script && errors.Count == 0 && refused.Count == 0)
         {
             var before = Counts.Of(into);
-            WeakeningStatements.Read(script, file, into, deployment: true);
+            WeakeningStatements.Read(script, file, into, deployment: true, counted);
             if (ThroughVariable(into, before) is { } at)
                 NotRead(at, $"{file} changes an object it names through a SQLCMD variable it doesn't set, whose value is the deployment's", null, sent, into);
             return;
         }
 
-        var first = errors[0];
-        var identifiers = Identifiers(parser, sent, inStrings: false);
-        var all = identifiers.Any(Unnamed);
+        var (why, place) = refused is [{ Message: var said, At: SourceLocation first }, ..] ? (said, first) : (errors[0].Message, new SourceLocation(file, errors[0].Line, errors[0].Column));
+        var names = LiteralDynamicSql.NamesIn(sent);
+        var identifiers = names.Any(Unnamed) ? null : names;
         NotRead(
-            new SourceLocation(file, first.Line, first.Column),
-            $"{file} doesn't parse ({first.Message})",
-            all ? null : identifiers,
+            place,
+            $"{file} doesn't parse ({why})",
+            identifiers,
             sent,
-            into,
-            all ? null : Identifiers(parser, sent, inStrings: true));
+            into);
     }
 
-    private static bool Unnamed(string name) => name.Contains(Unset, StringComparison.OrdinalIgnoreCase);
+    public static bool Unnamed(string name) => name.Contains(Unset, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether a statement names its object through a SQLCMD variable nothing sets, so that it may be any.</summary>
+    internal static bool IsUnnamed(ObjectName name) => Unnamed(name);
 
     private static bool Unnamed(ObjectName name) => Unnamed(name.Schema) || Unnamed(name.Name) || (name.Database is { } database && Unnamed(database));
 
     /// <summary>How many of each thing a deployment script's statements record there were before it was read.</summary>
     /// <remarks>A class, not a record: it is never compared, and its sets wouldn't be by value.</remarks>
-    private sealed class Counts(int enforcement, int keyDisables, int periodDrops, int triggers, IReadOnlySet<ObjectName> tableChanges, IReadOnlySet<ObjectName> deployed)
+    private sealed class Counts(int enforcement, int keyDisables, int columnRenames, int nameChanges, int periodDrops, int triggers, IReadOnlySet<ObjectName> tableChanges, IReadOnlySet<ObjectName> deployed)
     {
         public int Enforcement { get; } = enforcement;
 
         public int KeyDisables { get; } = keyDisables;
+
+        public int ColumnRenames { get; } = columnRenames;
+
+        public int NameChanges { get; } = nameChanges;
 
         public int PeriodDrops { get; } = periodDrops;
 
@@ -206,7 +221,7 @@ internal static class DeploymentScripts
         public IReadOnlySet<ObjectName> Deployed { get; } = deployed;
 
         public static Counts Of(SchemaDeclarations into) =>
-            new(into.Enforcement.Count, into.KeyDisables.Count, into.PeriodDrops.Count, into.Triggers.Count, into.TableChanges.Keys.ToHashSet(), into.Deployed.Keys.ToHashSet());
+            new(into.Enforcement.Count, into.KeyDisables.Count, into.ColumnRenames.Count, into.NameChanges.Count, into.PeriodDrops.Count, into.Triggers.Count, into.TableChanges.Keys.ToHashSet(), into.Deployed.Keys.ToHashSet());
     }
 
     /// <summary>
@@ -218,7 +233,9 @@ internal static class DeploymentScripts
         new[]
         {
             into.Enforcement.Skip(before.Enforcement).Where(e => Unnamed(e.Table) || (e.Constraints?.Any(Unnamed) ?? false)).Select(e => (SourceLocation?)e.At).FirstOrDefault(),
-            into.KeyDisables.Skip(before.KeyDisables).Where(k => Unnamed(k.Table) || (k.Key is { } key && Unnamed(key))).Select(k => (SourceLocation?)k.At).FirstOrDefault(),
+            into.KeyDisables.Skip(before.KeyDisables).Where(k => (k.Table is { } table && Unnamed(table)) || (k.Key is { } key && Unnamed(key))).Select(k => (SourceLocation?)k.At).FirstOrDefault(),
+            into.ColumnRenames.Skip(before.ColumnRenames).Where(r => (r.Table is { } table && Unnamed(table)) || Unnamed(r.Column)).Select(r => (SourceLocation?)r.Change.At).FirstOrDefault(),
+            into.NameChanges.Skip(before.NameChanges).Where(c => c.Move is not null && ((c.Schema is { } schema && Unnamed(schema)) || (c.Name is { } name && Unnamed(name)))).Select(c => (SourceLocation?)c.At).FirstOrDefault(),
             into.PeriodDrops.Skip(before.PeriodDrops).Where(r => Unnamed(r.Name)).Select(r => (SourceLocation?)r.At).FirstOrDefault(),
             into.Triggers.Skip(before.Triggers).Where(t => Unnamed(t.Name) || Unnamed(t.Parent)).Select(t => (SourceLocation?)new SourceLocation(t.Span.File, t.Span.Line, t.Span.Column)).FirstOrDefault(),
             into.TableChanges.Where(c => !before.TableChanges.Contains(c.Key) && Unnamed(c.Key)).Select(c => (SourceLocation?)c.Value.At).FirstOrDefault(),
@@ -237,71 +254,14 @@ internal static class DeploymentScripts
 
     /// <param name="at">Where it is.</param>
     /// <param name="why">Why it can't be read.</param>
-    /// <param name="identifiers">The names it holds; null for every name.</param>
-    /// <param name="text">Its text, sent as the server would receive it; null when not known, so that it may create a trigger.</param>
+    /// <param name="identifiers">The names it holds, in its strings too, any of which it may change or create a trigger on; null for every name.</param>
+    /// <param name="text">Its text, sent as the server would receive it; null when not known, so that it may do anything.</param>
     /// <param name="into">What the source declares, which this adds to.</param>
-    /// <param name="triggerNames">
-    /// The names a trigger it may create may be on: its identifiers and the words of its string literals, which dynamic SQL may
-    /// run as a <c>CREATE TRIGGER</c>; null for every name.
-    /// </param>
-    private static void NotRead(SourceLocation at, string why, IReadOnlySet<string>? identifiers, string? text, SchemaDeclarations into, IReadOnlySet<string>? triggerNames = null)
+    private static void NotRead(SourceLocation at, string why, IReadOnlySet<string>? identifiers, string? text, SchemaDeclarations into)
     {
-        var doubted = identifiers is null ? "every table, procedure, function and view is" : "every table, procedure, function and view it names is";
+        var doubted = identifiers is null ? "every object and type is" : "every object and type it names is";
         into.Diagnostics.Add(SourceCodes.DeploymentScriptNotRead.At(at, $"A deployment script can't be read: {why}. What it does isn't known, so {doubted} doubted."));
-        into.UnreadDeployments.Add(new UnreadDeployment(identifiers, at, MayCreateTriggers(text), triggerNames));
-    }
-
-    /// <summary>
-    /// Whether a script may create a trigger: its text isn't known, may say <c>TRIGGER</c> in any case (a string literal's included,
-    /// which dynamic SQL may run), or holds a variable it doesn't set, whose value may be the word (<see cref="UnreadTriggers"/>).
-    /// </summary>
-    private static bool MayCreateTriggers(string? text) =>
-        text is null || text.Contains("TRIGGER", StringComparison.OrdinalIgnoreCase) || text.Contains(Unset, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>Every name in the script's tokens, without its brackets or quotation marks.</summary>
-    /// <param name="parser">The parser, for its tokens.</param>
-    /// <param name="text">The script.</param>
-    /// <param name="inStrings">
-    /// Whether the words of its string literals count too, each run of letters, digits and <c>_ @ # $</c>, and what brackets in one
-    /// hold: a string may be run as dynamic SQL.
-    /// </param>
-    private static HashSet<string> Identifiers(TSql170Parser parser, string text, bool inStrings)
-    {
-        using var reader = new StringReader(text);
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var token in parser.GetTokenStream(reader, out _))
-        {
-            if (token.TokenType == TSqlTokenType.Identifier)
-                names.Add(token.Text);
-            else if (token.TokenType == TSqlTokenType.QuotedIdentifier && token.Text.Length >= 2)
-                names.Add(token.Text[0] == '[' ? token.Text[1..^1].Replace("]]", "]", StringComparison.Ordinal) : token.Text[1..^1].Replace("\"\"", "\"", StringComparison.Ordinal));
-            else if (inStrings && token.TokenType is TSqlTokenType.AsciiStringLiteral or TSqlTokenType.UnicodeStringLiteral)
-                names.UnionWith(Words(token.Text));
-        }
-
-        return names;
-    }
-
-    /// <summary>The words of a string literal's text, and what each pair of brackets in it holds.</summary>
-    private static IEnumerable<string> Words(string literal)
-    {
-        static bool Part(char c) => char.IsLetterOrDigit(c) || c is '_' or '@' or '#' or '$';
-        var start = -1;
-        for (var i = 0; i <= literal.Length; i++)
-        {
-            if (i < literal.Length && Part(literal[i]))
-            {
-                if (start < 0)
-                    start = i;
-            }
-            else if (start >= 0)
-            {
-                yield return literal[start..i];
-                start = -1;
-            }
-
-            if (i < literal.Length && literal[i] == '[' && literal.IndexOf(']', i) is var close and > 0)
-                yield return literal[(i + 1)..close];
-        }
+        into.ModuleTransactions.AddUnread(text);
+        into.UnreadDeployments.Add(new UnreadDeployment(identifiers, at, text));
     }
 }

@@ -55,8 +55,10 @@ public static class SqlScriptFolder
     /// The application's query files, read for what they may change before the model is settled
     /// (<see cref="SchemaDeclarations.ReadQueries"/>); none by default.
     /// </param>
+    /// <param name="collation">The database's collation, as the config file names it, which its scripts don't say; null when not known.</param>
+    /// <param name="catalogCollation">The collation it compares names by, as the config file names it (<see cref="CatalogCollations"/>); null when not known.</param>
     /// <exception cref="DirectoryNotFoundException">The directory does not exist.</exception>
-    public static SchemaReadResult Read(string directory, IReadOnlyList<QueryFile>? queries = null)
+    public static SchemaReadResult Read(string directory, IReadOnlyList<QueryFile>? queries = null, string? collation = null, string? catalogCollation = null)
     {
         ArgumentNullException.ThrowIfNull(directory);
         if (!Directory.Exists(directory))
@@ -64,7 +66,7 @@ public static class SqlScriptFolder
 
         var root = Projects.DiskPath.Locate(Path.GetFullPath(directory), directory, out _) ?? Path.GetFullPath(directory);
         var listed = Projects.Glob.Of(root, "**/*.sql").Files(out var unexpanded, out var unreadable);
-        var declarations = new SchemaDeclarations();
+        var declarations = new SchemaDeclarations { Names = NameComparison.Of(collation, catalogCollation) };
         foreach (var folder in unreadable)
             declarations.Diagnostics.Add(SourceCodes.UnreadableScript.At(new FileLocation(Shown(root, folder)), $"{Shown(root, folder)} can't be entered, so no script in it is read."));
         if (listed is null)
@@ -81,7 +83,7 @@ public static class SqlScriptFolder
     /// <summary>
     /// Reads every <c>*.sql</c> file under each of <paramref name="folders"/> as one database: a database kept as folders side by
     /// side (<c>tables/</c>, <c>procedures/</c>), beside folders that aren't the database's. Each folder is listed as
-    /// <see cref="Read(string, IReadOnlyList{QueryFile})"/> lists one, and positions in the model are relative to <paramref name="directory"/>, so that each
+    /// <see cref="Read(string, IReadOnlyList{QueryFile}, string, string)"/> lists one, and positions in the model are relative to <paramref name="directory"/>, so that each
     /// says which folder its script is in (<c>tables/orders.sql</c>).
     /// </summary>
     /// <remarks>
@@ -111,14 +113,16 @@ public static class SqlScriptFolder
     /// The application's query files, read for what they may change before the model is settled
     /// (<see cref="SchemaDeclarations.ReadQueries"/>); none by default.
     /// </param>
+    /// <param name="collation">The database's collation, as the config file names it, which its scripts don't say; null when not known.</param>
+    /// <param name="catalogCollation">The collation it compares names by, as the config file names it (<see cref="CatalogCollations"/>); null when not known.</param>
     /// <exception cref="DirectoryNotFoundException">A folder listed does not exist.</exception>
-    public static SchemaReadResult ReadFolders(string directory, IReadOnlyList<string> folders, IReadOnlyList<string>? named = null, IReadOnlyList<QueryFile>? queries = null)
+    public static SchemaReadResult ReadFolders(string directory, IReadOnlyList<string> folders, IReadOnlyList<string>? named = null, IReadOnlyList<QueryFile>? queries = null, string? collation = null, string? catalogCollation = null)
     {
         ArgumentNullException.ThrowIfNull(directory);
         ArgumentNullException.ThrowIfNull(folders);
         if (named is not null && named.Count != folders.Count)
             throw new ArgumentException("Each folder needs one name.", nameof(named));
-        var declarations = new SchemaDeclarations();
+        var declarations = new SchemaDeclarations { Names = NameComparison.Of(collation, catalogCollation) };
         var entries = new List<(string Written, string Root, string Real)>();
         var listings = new Projects.FolderListings(caseIgnored: true);
         for (var i = 0; i < folders.Count; i++)
@@ -197,7 +201,7 @@ public static class SqlScriptFolder
     /// Reads the <c>.sql</c> files named, relative to <paramref name="directory"/>: a chosen set of a folder's scripts, such as
     /// the ones a project file builds.
     /// </summary>
-    /// <remarks>As <see cref="Read(string, IReadOnlyList{QueryFile})"/> does, it reads them in order of their relative path.</remarks>
+    /// <remarks>As <see cref="Read(string, IReadOnlyList{QueryFile}, string, string)"/> does, it reads them in order of their relative path.</remarks>
     /// <param name="directory">The project's folder, which positions in the model are relative to.</param>
     /// <param name="files">The scripts, relative to <paramref name="directory"/>, with either kind of slash.</param>
     /// <exception cref="DirectoryNotFoundException">The directory does not exist.</exception>
@@ -226,7 +230,7 @@ public static class SqlScriptFolder
     {
         foreach (var script in scripts)
         {
-            if (script.Parse(declarations.Diagnostics) is { } parsed)
+            if (script.Parse(declarations.Diagnostics, declarations.ModuleTransactions, declarations.Spellings) is { } parsed)
                 new ScriptReader(script.Relative, declarations, script.Settings).Read(parsed);
         }
     }

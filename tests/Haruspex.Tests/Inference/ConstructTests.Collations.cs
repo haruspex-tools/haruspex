@@ -6,7 +6,7 @@ namespace Haruspex.Tests.Inference;
 // A name is taken for another only as the database's collation compares them (NameComparison, decision 0220): through scopes, in
 // the module's schema before dbo, a CTE before a table, an alias among a FROM's. Where the collation can't settle the two and
 // something further along may be meant instead, the reference is unknown. Each rule observed in
-// BindingObservationTests.Collations.cs.
+// NameComparisonObservationTests.cs.
 public partial class ConstructTests
 {
     /// <summary>An inner and an outer table whose columns differ only in case and type, and a table of one name in two schemas.</summary>
@@ -40,6 +40,35 @@ public partial class ConstructTests
         Assert.True(IsInt(Spelt("Latin1_General_100_CI_AS", ThroughScopes, "v")));
         Assert.True(IsString(Spelt("Latin1_General_100_CS_AS", ThroughScopes, "v")));
         Assert.True(IsString(Spelt("Latin1_General_100_BIN2", ThroughScopes, "v")));
+    }
+
+    [Theory]
+    // The outer V is never NULL and the inner v may be; the outer café may be NULL and the inner cafe is never. Which one is read is
+    // the catalog's collation's to say, and where nothing says which that is, the column is unknown (rows 12 and 13 of the server's
+    // answers, NameClaimObservationTests).
+    [InlineData("Latin1_General_100_CS_AS", "SQL_Latin1_General_CP1_CI_AS", "V int NOT NULL", "v int NULL", "V", true)]
+    [InlineData("Latin1_General_100_CS_AS", "Latin1_General_100_CI_AS_KS_WS_SC", "V int NOT NULL", "v int NULL", "V", true)]
+    [InlineData("Latin1_General_100_CS_AS", "DATABASE_DEFAULT", "V int NOT NULL", "v int NULL", "V", false)]
+    [InlineData("Latin1_General_100_CS_AS", null, "V int NOT NULL", "v int NULL", "V", null)]
+    [InlineData("Latin1_General_100_CI_AS", null, "V int NOT NULL", "v int NULL", "V", true)]
+    [InlineData("Latin1_General_100_CI_AI", "DATABASE_DEFAULT", "café int NULL", "cafe int NOT NULL", "café", false)]
+    [InlineData("Latin1_General_100_CI_AI", "SQL_Latin1_General_CP1_CI_AS", "café int NULL", "cafe int NOT NULL", "café", null)]
+    [InlineData("Latin1_General_100_CI_AI", null, "café int NULL", "cafe int NOT NULL", "café", null)]
+    public void A_column_through_scopes_is_the_one_the_catalog_s_collation_reads(string collation, string? catalog, string outer, string inner, string read, bool? nullable)
+    {
+        var doc = InferProcedure.InferUnder(
+            collation, catalog, "*.*", ("tables.sql", $"CREATE TABLE dbo.a ({outer});\nGO\nCREATE TABLE dbo.b ({inner});"), ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT x.r FROM dbo.a CROSS APPLY (SELECT {read} AS r FROM dbo.b) AS x;"));
+
+        var field = Assert.Single(Fields(doc));
+        if (nullable is { } known)
+        {
+            Assert.True(IsInt(field));
+            Assert.Equal(known, field.Nullable);
+        }
+        else
+        {
+            Assert.IsType<IrUnknownType>(field.Type);
+        }
     }
 
     [Theory]

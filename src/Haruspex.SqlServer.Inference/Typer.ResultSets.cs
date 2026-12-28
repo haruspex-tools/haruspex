@@ -42,7 +42,10 @@ internal sealed partial class Typer
         var name = column.ColumnDefinition.ColumnIdentifier.Value;
         var at = At(column);
         var notNull = column.Nullable is { Nullable: false };
-        return new RowColumn(name, DeclaredValue(SyntaxReader.Type(column.ColumnDefinition.DataType, search.Own), notNull, name, position, at), at);
+        return new RowColumn(name, DeclaredValue(SyntaxReader.Type(column.ColumnDefinition.DataType, search.Own), notNull, name, position, at), at)
+        {
+            Widths = column.ColumnDefinition.Collation is { } own ? NamedWidths(own.Value) : DatabaseWidths,
+        };
     }
 
     /// <summary>
@@ -60,12 +63,18 @@ internal sealed partial class Typer
 
         if (Binder.Qualified(definition.Name) is not { } name)
             return Fails("a name without its schema, or in another database, is not modelled.");
-        ITable? table = definition.ResultSetType == ResultSetType.Object
+        var isObject = definition.ResultSetType == ResultSetType.Object;
+        if (isObject && model.FindTableRedefinition(name) is { } change)
+            return new([], new UnknownShape(IrUnknownReason.Redefined, $"Result set {position + 1} is declared {Text(definition)}: {Redefinitions.Why(change)}", change.At));
+        if (model.Replaced(isObject ? NameSet.Objects : NameSet.Types, name) is { } replaced)
+            return new([], new UnknownShape(IrUnknownReason.Redefined, $"Result set {position + 1} is declared {Text(definition)}: {Redefinitions.Why(name.ToString(), replaced)}", replaced.At));
+
+        ITable? table = isObject
             ? model.FindTable(name)
             : model.FindUserType(name) as TableType;
         if (table is null)
         {
-            return Fails(definition.ResultSetType == ResultSetType.Object
+            return Fails(isObject
                 ? "a view's or a function's columns, or those of an object the project doesn't define, are not modelled."
                 : "a type the project doesn't define as a table type is not modelled.");
         }
@@ -76,7 +85,51 @@ internal sealed partial class Typer
         return new Row([.. table.Columns.Select(c => new RowColumn(
             c.Name,
             DeclaredValue(c.Type, SchemaRules.IsNeverNull(model, table, c), c.Name, position, c.At),
-            at))], null);
+            at)
+        { Widths = DeclaredWidths(c, DatabaseWidths) })], null);
+    }
+
+    /// <summary>
+    /// The SQL type a column is sent as, for the warnings of a declared result set alone; null where it isn't known, which warns of
+    /// nothing. JSON text is of its own type, a column's or an expression's. JSON built here is <c>nvarchar(max)</c>, or for a
+    /// <c>json_query</c> over a shorter string <c>nvarchar(4000)</c> at least. A value of the type <c>json</c> and a vector are
+    /// neither, whatever text a driver makes of them.
+    /// </summary>
+    private static SentType? Sent(RowColumn column) => TypeSent(column) is not { } sent ? null : sent with
+    {
+        Content = column.Content,
+        Widths = column.Widths,
+
+        // A set matched under a collation holds what equals its items too, such as a full-width letter, which takes more bytes.
+        Values = column.Value.Shape is ScalarShape { Type.Facets.Values: { Match: IrExactMatch, Items: var items } } && items.All(i => i.IsString)
+            ? [.. items.Select(i => i.Text)]
+            : null,
+    };
+
+    private static SentType? TypeSent(RowColumn column)
+    {
+        var value = column.Value;
+        var constant = column.MayBeConstantNull;
+        if (OfTypeJson(value) is true)
+            return new SentType(ScalarType.Of(BuiltInType.Json), constant);
+        if (DimensionsOf(value) is { } dimensions)
+            return new SentType(new ScalarType(BuiltInType.Vector, Precision: dimensions), constant);
+
+        // Text no rule gave a type is taken for nvarchar(max) where its text is read. It may be of the type json, so here the
+        // server's own type has to say it.
+        if (value is { IsLiveJson: false, IsTypeJson: null, Shape: JsonTextShape { Text: null } })
+            return column.Operand is { Type: { } text } && (text.IsMax || text.Type == BuiltInType.Json) ? new SentType(text, constant) : null;
+        if (value.IsLiveJson && OfTypeJson(value) is false && TextOf(value) is { } built)
+            return new SentType(built.Type, constant, IsLeast: !built.IsKnown);
+        if (TypeOf(value) is { } type)
+        {
+            return value.ShortestLength is { } shortest
+                ? new SentType(ScalarType.CharacterString(type.IsNational, varying: true, shortest), constant, IsLeast: true)
+                : new SentType(type, constant);
+        }
+
+        // Of a type inference gives no scalar of, such as sql_variant, only whether it converts is asked.
+        return column.Operand is { Type: { } own } && !SqlTypes.IsModelled(own.Type) ? new SentType(own, constant) : null;
     }
 
     /// <summary>A value converted to <paramref name="type"/>, as a declared column holds it.</summary>

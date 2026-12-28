@@ -34,6 +34,24 @@ public partial class RefusedObjectTests
     public void A_procedure_is_warned_of_only_where_what_its_table_rests_on_is_there(string tables, bool warned) =>
         Assert.Equal(warned, IsWarned(tables, "dbo.t"));
 
+    /// <summary>
+    /// Where case counts and accents don't, a foreign key to <c>[Cafe]</c> references <c>dbo.[Café]</c> and not <c>dbo.cafe</c>, so nothing is said of it by either
+    /// (observed: <c>NameClaimObservationTests</c>). With <c>dbo.cafe</c> alone, or a second table whose name can't meet its own, the key is judged.
+    /// </summary>
+    [Theory]
+    [InlineData("v varchar(5) NOT NULL PRIMARY KEY", "[Café] (v int NOT NULL PRIMARY KEY)", "Cafe", false)]
+    [InlineData("v int NOT NULL PRIMARY KEY", "[Café] (v varchar(5) NOT NULL PRIMARY KEY)", "Cafe", false)]
+    [InlineData("v int NOT NULL", "[Café] (v int NOT NULL PRIMARY KEY)", "Cafe", false)]
+    [InlineData("w int NOT NULL PRIMARY KEY", "[Café] (v int NOT NULL PRIMARY KEY)", "Cafe", false)]
+    [InlineData("v int NOT NULL PRIMARY KEY", "[Café] (v varchar(5) NOT NULL PRIMARY KEY)", "café", false)]
+    [InlineData("v varchar(5) NOT NULL PRIMARY KEY", "tea (v int NOT NULL PRIMARY KEY)", "cafe", true)]
+    public void A_foreign_key_to_a_table_named_as_neither_of_two_is_not_judged_by_either(string cafe, string second, string written, bool warned)
+    {
+        var outcome = Inferred("Latin1_General_100_CS_AI", $"CREATE TABLE dbo.cafe ({cafe});\nGO\nCREATE TABLE dbo.{second};\nGO\nCREATE TABLE dbo.t (id int NOT NULL REFERENCES dbo.[{written}] (v));", "SELECT id FROM dbo.t;");
+
+        Assert.Equal(warned, Refusals(outcome).Any(w => w.Message.StartsWith("dbo.t: ", StringComparison.Ordinal)));
+    }
+
     [Theory]
     [InlineData("", false)]
     [InlineData("CREATE SCHEMA sales;\nGO\n", true)]
@@ -42,6 +60,8 @@ public partial class RefusedObjectTests
     [InlineData("EXEC (N'CREATE SCHEMA sales');\nGO\n", true)]
     [InlineData("IF SCHEMA_ID(N'sales') IS NULL EXEC (N'CREATE SCHEMA sales');\nGO\n", true)]
     [InlineData("IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = N'sales')\nBEGIN\n    EXEC sys.sp_executesql N'CREATE SCHEMA sales';\nEND;\nGO\n", true)]
+    // In full-width letters, which only some server collations take for the procedure's name.
+    [InlineData("EXEC \uFF53\uFF50_\uFF45\uFF58\uFF45\uFF43\uFF55\uFF54\uFF45\uFF53\uFF51\uFF4C N'CREATE SCHEMA sales';\nGO\n", false)]
     [InlineData("IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = N'other') EXEC (N'CREATE SCHEMA sales');\nGO\n", false)]
     [InlineData("IF 1 = 0 EXEC (N'CREATE SCHEMA sales');\nGO\n", false)]
     [InlineData("CREATE SCHEMA sales;\nGO\nDROP SCHEMA sales;\nGO\n", false)]

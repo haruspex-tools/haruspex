@@ -6,7 +6,8 @@ namespace Haruspex.SqlServer.Inference;
 /// Whether SQL Server accepts a variable set beside a column, <c>UPDATE … SET @v = c = e</c> or <c>SET @v = c op= e</c>: only where
 /// the variable's type holds every value of the column's, so the value the column stores reaches the variable unchanged (observed:
 /// A_procedure_setting_a_variable_with_a_column_it_can_not_hold_is_not_created; decision 0227). Another base type is refused (425:
-/// <c>numeric</c> for <c>decimal</c>, <c>float</c> for <c>real</c>, <c>varchar</c> for <c>char</c>), a shorter string or binary type
+/// <c>numeric</c> for <c>decimal</c>, <c>float</c> for <c>real</c>, <c>varchar</c> for <c>char</c>, and <c>json</c>, <c>vector</c>, <c>xml</c>, <c>sql_variant</c> or a CLR type for
+/// any other), a vector of another number of dimensions (42204), a shorter string or binary type
 /// (426), fewer integer digits, places or fractional seconds (4187), and a string column of a collation other than the variable's,
 /// the database's (549). An alias type is its base type.
 /// </summary>
@@ -63,9 +64,8 @@ internal static class ReceivingVariable
         if (type.Arguments == TypeArgumentKind.FractionalSeconds && variable.Precision < column.Precision)
             return new Refused(4187, $"{of}, which can't hold every value of the column's type");
 
-        // Pairs of these not observed: a vector's dimensions, and the CLR types.
-        if ((type.Arguments == TypeArgumentKind.Dimensions && variable != column) || type.Family == TypeFamily.Clr)
-            return new Undecided($"whether SQL Server accepts {of} is not modelled");
+        if (type.Arguments == TypeArgumentKind.Dimensions && variable.Precision != column.Precision)
+            return new Refused(42204, $"{of}, of another number of dimensions");
 
         if (type.Family != TypeFamily.String)
             return new Accepted();

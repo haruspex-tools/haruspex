@@ -8,7 +8,7 @@ A SQL type that is not modelled yet.
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, declare the column with a type haruspex models, where one fits its data. Or, for one value, override its type under `"paths"` in the config file, with `"type"` and `"import"`; for all that a procedure returns, declare the results in the config file's `"results"`.
 
 ## What it rests on
 

@@ -13,7 +13,7 @@ query file is unknown with the same reasons and no warning.
 
 **Context.** Each was typed: a procedure returned the result set of a statement the server never compiles, a view its columns,
 a multi-statement function its declared table and a scalar function its declared type. Observed on SQL Server 2025 at
-compatibility 160 and 170 (`BindingObservationTests.RefusedDerivedTables.cs`), in a view, an inline, multi-statement and scalar
+compatibility 160 and 170 (`RefusedDerivedTableObservationTests.cs`), in a view, an inline, multi-statement and scalar
 function, a procedure, a trigger and a batch alike:
 
 | A derived table, CTE or `VALUES` list | Error |
@@ -34,14 +34,14 @@ A construct the level refuses at `CREATE` with an error of its own ([decision 02
 of module, over a missing table too.
 
 A write decision 0227 finds refused at `CREATE` refuses every kind of module that can hold it, a multi-statement or scalar
-function and a trigger as well as a procedure (observed: `BindingObservationTests.RefusedAssignments.cs`): a variable set beside
-a column of a permanent table or a table variable that it can't hold (425, 426, 4187, 549), a column set twice (264), and a
+function and a trigger as well as a procedure (observed: `RefusedObjectObservationTests.Assignments.cs`): a variable set beside
+a column of a permanent table or a table variable that it can't hold (425, 426, 4187, 549, 42204), a column set twice (264), and a
 variable set beside a column in a `MERGE` (10723), whatever the `MERGE` writes.
 
 **The order.** Where several apply, the server reports one, observed by
 `Where_several_derived_tables_are_refused_the_server_reports_one_first`: first what it refuses as it parses the text, in the
 text's order, before anything bound: a construct the level refuses, a `MERGE` that sets a variable beside a column (10723), and
-`FOR XML` or `FOR JSON` after a set operation in a derived table or CTE (1086), over a missing table too (observed:
+`FOR XML` or `FOR JSON` on a query of a set operation (1086), over a missing table too (observed:
 `What_the_server_refuses_as_it_parses_is_reported_in_the_text_s_order`, for 195 and 10762 among the level's errors); then the
 statements in order; in a statement, its `WITH`'s CTEs in order, a name an earlier CTE has (239) at that CTE, before its
 query, and after the earlier CTE's own refusal; in a query, its `FROM` (its sources left to right, an `ON` after its join's
@@ -66,7 +66,9 @@ only when it runs: the server creates it, and it fails at the statement (observe
 another statement, does not defer it, and the server refuses it at `CREATE` as if none were missing (observed:
 `A_procedure_is_refused_for_a_derived_table_wherever_it_stands_unless_its_names_wait_until_it_runs`). An `UPDATE` that reads a
 missing table, in its `FROM` or in a subquery of its `WHERE`, is deferred the same way, and its refused `SET` is met only when it
-runs (observed: `An_assignment_after_a_missing_table_is_refused_for_that_or_fails_when_it_runs`).
+runs (observed: `An_assignment_after_a_missing_table_is_refused_for_that_or_fails_when_it_runs`). So is a write whose target
+isn't there. A target that is an alias of a source in the write's own `FROM`, or the own name of one without an alias, is that source; an alias further in, in a derived
+table, a CTE, what an `APPLY` reads or a subquery, isn't one it can name (observed: `An_alias_out_of_a_target_s_reach_leaves_it_a_table_not_there`).
 
 **A rowset function the level doesn't have**, `OPENJSON` and `STRING_SPLIT` below 130, `GENERATE_SERIES` below 160, and
 `REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE` below 170, is taken for an object that isn't there (208), wherever it stands: in
@@ -92,17 +94,23 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
   which the server refuses with an error of its own (1038). A query that ends in `FOR XML` or `FOR JSON` is one column without a
   name, whatever its select list holds, so a list of one name creates it and no list is refused (8155); parentheses around
   the query change nothing (`BoundQuery.RelationNames`, `ForClauses`). `FOR BROWSE` there is refused as the text is parsed (176,
-  [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). A set operation before the `FOR` is refused as the text is parsed (1086,
-  `SetOperationFor`). `FOR JSON`'s names are checked first, at the query (`ModuleRefusal.OfJson`,
+  [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). A `FOR XML` or `FOR JSON` on a query of a set operation is refused as the text is parsed (1086,
+  `SetOperationFor`), in a subquery and as a view's or inline function's own query too, unless an `INTERSECT` stands beside that query: the clause is then that query's alone, and the set
+  operation's names are its first query's. `FOR JSON`'s names are checked first, at the query (`ModuleRefusal.OfJson`,
   [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). A name twice is shown as the server names it, its trailing spaces kept (observed: `Identitycol_and_rowguidcol_in_a_derived_table_are_named_after_their_column`,
   `A_derived_table_s_names_are_refused_as_written`).
 - Sure is decision 0225's rule: everything the definition names is the project's. A multi-statement function's `RETURNS`
   table is declared outside its body, and its columns count among the names the function gives, so writing it by its column list
   names nothing missing. It is conservative here too: a
   procedure whose missing name doesn't defer the statement is refused all the same, but haruspex doesn't tell where each name
-  stands, so it isn't warned of.
+  stands, so it isn't warned of. One kind of name is told apart: a scalar function that another statement calls. The server gives the error of a variable
+  set beside a column it can't hold, or of a column named twice, whether the function is there, is missing or is called wrongly (observed:
+  `A_refused_assignment_is_refused_whether_or_not_a_function_another_statement_calls_is_there`). So that is warned of
+  (`ModuleRefusal.OverMissingFunctions`), unless the write itself calls a function, or a table variable's declaration does, or a CTE or a
+  `MERGE` before the write does: the server refuses a wrong call there (8144, 313, 206) and then gives no later error.
 - `Walker.RefusalsAtCreate` (Inference) finds what refuses a body among its writes and places each in that order
   (`PlacedRefusal`). A temporary table's refused `SET` is still a call that fails when it reaches it, with no warning.
+  Nothing inside a `SET` the server doesn't read is checked ([decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)).
 - `Typer.NotFound` (Inference) finds each rowset function the level doesn't have. `ModuleRefusals` places each in a view's or
   inline function's order, and the walk ends a call at a statement that holds one (`Walker.Statement`).
 - `ModuleRefusals` (Inference) puts the level's refusal and a `MERGE`'s 10723 first, and every reader asks it: `RefusedObjects` for the warning, the

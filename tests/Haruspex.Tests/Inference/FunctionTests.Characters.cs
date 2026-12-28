@@ -87,7 +87,7 @@ public partial class FunctionTests
     {
         // Stuff_is_as_long_as_its_strings_less_a_literal_length_and_null_for_a_start_or_length_it_cannot_use. A NULL replacement
         // only deletes, so its reasons don't count.
-        var doc = Procedure("""
+        var doc = NarrowProcedure("""
             SELECT STUFF(c, 1, 1, 'x') AS a, STUFF(s, 1, 3, s) AS b, STUFF(nc, 1, 1, s) AS c, STUFF(s, n, n, c) AS d,
                    STUFF(vm, 1, 1, 'x') AS e, STUFF(s, 1, 1, ns) AS f, STUFF(c, 9, 1, 'x') AS g, STUFF(n, 1, 1, 'x') AS h, STUFF(c, 2, 9, N'xyz') AS i
             FROM dbo.t;
@@ -140,7 +140,7 @@ public partial class FunctionTests
     public void Quotename_is_never_null_only_of_text_that_cannot_hold_u_0000(string text, string because)
     {
         // Quotename_is_null_for_text_that_holds_u_0000_and_never_for_a_name_or_a_number_as_text.
-        var doc = Procedure($"SELECT QUOTENAME({text}) AS q FROM dbo.t;");
+        var doc = NarrowProcedure($"SELECT QUOTENAME({text}) AS q FROM dbo.t;");
 
         Assert.Equal($"nvarchar(258) {because}".TrimEnd(), Typed(doc, "q"));
     }
@@ -175,7 +175,7 @@ public partial class FunctionTests
     public void A_start_or_length_wider_than_int_may_overflow_in_charindex_substring_left_and_right()
     {
         // A_start_or_length_past_int_overflows_in_charindex_substring_left_and_right_and_one_not_a_number_is_refused.
-        var doc = Procedure("""
+        var doc = NarrowProcedure("""
             SELECT CHARINDEX('a', s, bi) AS a, CHARINDEX('a', s, ti) AS b, SUBSTRING(s, bi, 2) AS c, SUBSTRING(s, 1, d) AS d2,
                    LEFT(s, bi) AS e, RIGHT(s, n) AS f, LEFT(s, 3) AS g
             FROM dbo.t;

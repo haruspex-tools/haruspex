@@ -68,6 +68,8 @@ internal static class ProjectXml
     // The properties: the database's settings, and those of the SDK's default items.
     public const string DSP = "DSP";
     public const string DefaultCollation = "DefaultCollation";
+    public const string CatalogCollation = "CatalogCollation";
+    public const string Containment = "Containment";
     public const string CompatibilityMode = "CompatibilityMode";
     public const string AnsiNullDefault = "AnsiNullDefault";
     public const string AnsiPadding = "AnsiPadding";

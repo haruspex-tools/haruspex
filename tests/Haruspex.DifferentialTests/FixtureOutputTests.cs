@@ -26,6 +26,10 @@ public class FixtureOutputTests(SqlServerFixture server)
         Assert.True(report.Violations.Count == 0, "The output broke claims of the IR:\n" + string.Join("\n", report.Violations));
     }
 
+    /// <summary>
+    /// Every fixture's runs show every case its IR allows. A fixture's <c>casesNotReached</c> excuses a case no run can show, with
+    /// the reason, and an excuse that names no missing case fails, so none outlives its reason.
+    /// </summary>
     [Theory]
     [MemberData(nameof(Fixtures))]
     public async Task The_seed_reaches_every_case_the_ir_allows(string fixture)
@@ -42,10 +46,14 @@ public class FixtureOutputTests(SqlServerFixture server)
         }
 
         // A procedure that is not run (Runs.NotRun says why) is not counted as missing every case.
-        var missing = Coverage.Missing(Fixture.Named(fixture).Ir, seen)
+        var all = Coverage.Missing(Fixture.Named(fixture).Ir, seen)
             .Where(m => !Runs.NotRun.Keys.Any(p => m.StartsWith(p + " ", StringComparison.Ordinal)))
             .ToList();
+        var excused = Runs.CasesNotReached[fixture];
+        var missing = all.Where(m => !excused.ContainsKey(m)).ToList();
+        var stale = excused.Keys.Except(all, StringComparer.Ordinal).ToList();
         Assert.True(missing.Count == 0, "No run saw these cases, so the claims around them are untested. Extend the seed or add a run:\n" + string.Join("\n", missing));
+        Assert.True(stale.Count == 0, "casesNotReached excuses these, but a run shows each, or the IR doesn't allow it: remove them:\n" + string.Join("\n", stale));
     }
 
     public static TheoryData<string> EdgeFixtures { get; } = [.. Runs.EdgeFixtures];

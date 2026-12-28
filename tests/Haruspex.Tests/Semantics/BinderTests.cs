@@ -41,10 +41,13 @@ public partial class BinderTests
             Assert.DoesNotContain(read.Diagnostics, d => d.Code != SourceCodes.CaseVariants);
             var procedure = read.Model.FindProcedure(new ObjectName("dbo", "p"))!;
             Statement = Assert.Single(((SqlBody)procedure.Body).Statements.Statements);
+            Model = read.Model;
             Binder = new Bindings(read.Model).For(procedure.Span, SchemaSearch.Within(procedure));
         }
 
         public TSqlStatement Statement { get; }
+
+        public DatabaseModel Model { get; }
 
         public Binder Binder { get; }
 

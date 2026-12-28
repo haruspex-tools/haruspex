@@ -39,7 +39,7 @@ internal sealed partial class Typer
     /// </summary>
     private Value FirstCode(FunctionCall call, ReadScope scope)
     {
-        var value = Expression(call.Parameters[0], scope);
+        var value = AnyLength(call.Parameters[0], scope);
         if (value.Shape is UnknownShape)
             return value;
         if (StringOf(value) is null)
@@ -118,8 +118,8 @@ internal sealed partial class Typer
     /// </summary>
     private Value Position(FunctionCall call, ReadScope scope)
     {
-        var (values, unknown) = Arguments(call.Parameters, scope);
-        if (unknown is not null)
+        var values = call.Parameters.Select(p => AnyLength(p, scope)).ToList();
+        if (values.Find(v => v.Shape is UnknownShape) is { } unknown)
             return unknown;
         if (StringOf(values[0]) is null || StringOf(values[1]) is not { } searched || (values.Count == 3 && IntegerOf(values[2]) is null))
             return NotModelled(call, "a position in a value that is not a string is not modelled.");
@@ -174,8 +174,11 @@ internal sealed partial class Typer
 
     /// <summary>
     /// <c>STUFF(s, start, length, r)</c>: varying, nvarchar when s or r is, max when either is; otherwise as long as both less
-    /// what a literal length deletes from a literal start, or 8000 bytes where neither may be folded (<see cref="MayBeFolded"/>). NULL when s, start or length is, and for a start of 0 or
-    /// past s's end, a negative length or an empty s, none of which the types rule out; a NULL r only deletes (observed:
+    /// what a literal length deletes from a literal start, counted in characters of the strings' collation
+    /// (<see cref="ByCharacters"/>), or 8000 bytes where neither may be folded (<see cref="MayBeFolded"/>). A national one that
+    /// deletes a billion characters is unknown (<see cref="FirstCountDoubledPastInt"/>). NULL when s, start or length is, and for
+    /// a start of 0 or past s's end, a negative length or an empty s, none of which the types rule out; a NULL r only deletes
+    /// (observed:
     /// Stuff_is_as_long_as_its_strings_less_a_literal_length_and_null_for_a_start_or_length_it_cannot_use).
     /// </summary>
     private Value Stuff(FunctionCall call, ReadScope scope)
@@ -183,15 +186,16 @@ internal sealed partial class Typer
         var (values, unknown) = Arguments(call.Parameters, scope);
         if (unknown is not null)
             return unknown;
-        var replacement = Strip(call.Parameters[3]) is NullLiteral ? null : StringOf(values[3]);
+        var replacement = IsNullLiteral(call.Parameters[3]) ? null : StringOf(values[3]);
         if (StringOf(values[0]) is not { } text || IntegerOf(values[1]) is null || IntegerOf(values[2]) is null
-            || (replacement is null && Strip(call.Parameters[3]) is not NullLiteral))
+            || (replacement is null && !IsNullLiteral(call.Parameters[3])))
         {
             return NotModelled(call, "STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.");
         }
 
         var national = text.IsNational || replacement is { IsNational: true };
         var most = national ? BuiltInType.MostBytes / 2 : BuiltInType.MostBytes;
+        var because = NullReasons.Join(Reasons(values.Take(3)), [OutOfRangeAt(call)]);
         int length;
         if (text.IsMax || replacement is { IsMax: true })
         {
@@ -203,10 +207,16 @@ internal sealed partial class Typer
             // (observed by the sweep's grid). A start outside the string, or a negative count, gives NULL, of a type not observed.
             if (replacement is null || start < 1 || start > text.Length || count < 0)
                 return NotModelled(call, "STUFF at a position outside its string is not modelled.");
-            var sum = text.Length - Math.Min(count, text.Length - start + 1) + replacement.Length;
-            if (sum < 1 || sum > most)
+            if (national && count >= FirstCountDoubledPastInt)
+                return NotModelled(call, $"SQL Server gives a national STUFF that deletes {FirstCountDoubledPastInt} characters or more a length that isn't modelled; to delete the rest of the string, a count as long as the string is enough.");
+            // Of characters w wide, at most w * start - 1 bytes or units are before the end of the one at the start, and what
+            // is left is never less than the string without count of them (observed:
+            // A_string_cut_by_characters_is_as_long_as_its_collation_s_widest_allow).
+            var widths = WidthsOf(call.Parameters[0], scope).Meet(WidthsOf(call.Parameters[3], scope));
+            decimal Of(int width) => Math.Min(text.Length, Math.Max(text.Length - count, (start * width) - 1)) + replacement.Length;
+            if (widths.Possible(national).Any(w => Of(w) < 1 || Of(w) > most))
                 return NotModelled(call, "this length of STUFF's result is not modelled.");
-            length = (int)sum;
+            return ByCharacters(call, call.Parameters[0], widths, national, w => (int)Of(w), because, scope);
         }
         else if (MayBeFolded(call, call.Parameters[1], call.Parameters[2]) is { } folded)
         {
@@ -217,8 +227,15 @@ internal sealed partial class Typer
             length = most;
         }
 
-        return Typed(ScalarType.CharacterString(national, varying: true, length), NullReasons.Join(Reasons(values.Take(3)), [OutOfRangeAt(call)]), call);
+        return Typed(ScalarType.CharacterString(national, varying: true, length), because, call);
     }
+
+    /// <summary>
+    /// The first count that is no <c>int</c> once doubled, as the bytes of that many UTF-16 units are. From it on, a national
+    /// <c>STUFF</c>'s length follows no rule known here, and is shorter or longer than the string (observed:
+    /// Stuff_of_a_national_string_has_another_length_where_its_count_doubled_is_no_int).
+    /// </summary>
+    private const int FirstCountDoubledPastInt = 1 << 30;
 
     /// <summary>The quote characters <c>QUOTENAME</c> reads, observed in the test <see cref="QuoteName"/> cites.</summary>
     private const string Quotes = "[]\"'()<>{}`";

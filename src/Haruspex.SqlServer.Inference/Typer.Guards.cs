@@ -1,4 +1,5 @@
 using System.Globalization;
+using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
@@ -10,10 +11,11 @@ internal sealed partial class Typer
     /// <summary>
     /// What an <c>IF</c>'s condition proves on one of its arms: on the arm taken that it was TRUE (<paramref name="held"/>), on
     /// the other that it was FALSE or UNKNOWN. The proof is a branch's (<see cref="Branch"/>), read in a statement's scope,
-    /// where there is no row: so what it proves is of variables and parameters only.
+    /// where there is no row: so what it proves is of variables and parameters only. The other arm is taken too when the condition loses the
+    /// row it is read for, whatever it holds, so it then proves nothing (observed: An_if_whose_condition_loses_its_row_takes_the_else_arm).
     /// </summary>
     internal Facts Proves(BooleanExpression condition, bool held, ReadScope scope) =>
-        Facts.None.With(held ? Branch([], condition, scope) : Branch([condition], null, scope));
+        !held && MayLoseRow(condition, scope) is not null ? Facts.None : Facts.None.With(held ? Branch([], condition, scope) : Branch([condition], null, scope));
 
     /// <summary>
     /// The row an <c>IF</c>'s arm proves exists: <c>EXISTS (SELECT … FROM t WHERE …)</c> TRUE on it, or <c>NOT EXISTS</c> not
@@ -27,7 +29,7 @@ internal sealed partial class Typer
     {
         if (Exists(condition, held) is not { Subquery.QueryExpression: QuerySpecification query } exists
             || query is not { TopRowFilter: null, OffsetClause: null }
-            || MayAggregateWithoutGrouping(query))
+            || MayAggregateWithoutGrouping(query, null, ((BoundSpecification)binder.Bind(query, null, scope.Names)).Scope))
         {
             return null;
         }

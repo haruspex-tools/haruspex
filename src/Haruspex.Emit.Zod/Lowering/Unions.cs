@@ -40,7 +40,7 @@ internal static class Unions
 
         // Any number Zod accepts: every builder below accepts only finite numbers, as z.number() does.
         if (wideRoot is { Method: "number" } && wideChecks.Count == 0)
-            return narrowRoot.Method is "number" or "int" or "int32" or "literal";
+            return narrowRoot is { Method: "number" or "int" or "int32" } or { Method: "literal", Arguments: [not ZodExpression.Boolean, ..] };
 
         // A string sent, whose length is checked in UTF-16 code units, which a code point takes one or two of: so a maximum of code
         // units is one of code points, and never the other way.

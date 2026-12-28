@@ -159,3 +159,8 @@ by the step an integer, on the values the texts write), where it answered can't 
 fails on is now warned of (256 at `tinyint` under `multipleOf: 2`), and one that refuses each value tried stays silent. A number a
 read changes rather than fails on is HAR2108's
 ([decision 0192](0192-a-declared-number-a-read-changes-is-warned-of.md)).
+
+**Amended** (27 Dec 2026). A column of `vector(n)` fails on every value but `null`, an array of n numbers and a string that holds one
+([decision 0181](0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md), rule 13), so rule 2's list gains an array of any other length. The
+arrays tried are `[]`, one of a single number (of two at `vector(1)`), and the smallest the declaration allows that isn't of n items: a declaration of exactly
+3,072 numbers at `vector(1536)`, as after a change of embedding model, allows neither of the first two. Such a value is written whole, as rule 3 says, though it is long.

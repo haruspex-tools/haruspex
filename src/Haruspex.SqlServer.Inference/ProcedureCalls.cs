@@ -96,7 +96,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
             .Zip(procedure.Parameters, (shape, parameter) => summaries.DeclaredParameters.Content(parameter) is { } content ? shape with { Content = content } : shape)
             .ToList();
         if (Unwalkable(procedure) is { } why)
-            return new ProcedureAnalysis([.. parameters], null, why, []);
+            return new ProcedureAnalysis([.. parameters.Select(p => Left(p, why, null) is { } left ? p with { Type = left } : p)], null, why, []);
 
         // Whether a NULL argument fails every call, for each input parameter: a walk of its own (Walker.Refusals.cs), of the
         // procedure as the outermost call, which needs nothing of the result walk below.
@@ -121,12 +121,27 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         parameters = [.. parameters.Select(p => inferred.TryGetValue(new LocalName(p.Name), out var found) ? p with { InferredContent = found.Content, ContentNotInferred = found.NotInferred } : p)];
 
         var walked = Run(procedure, CallContext.Top, summaries);
+        parameters = [.. parameters.Select(p => Left(p, walked.Blocker, walked.End) is { } left ? p with { Type = left } : p)];
         if (walked.Blocker is { } blocker)
             return new ProcedureAnalysis([.. parameters], null, blocker, walked.Declared);
         if (walked.End is null)
             return new ProcedureAnalysis([.. parameters], [], null, walked.Declared);
         var (results, varying) = Walker.Results(walked.End.Results);
         return new ProcedureAnalysis([.. parameters], results is null ? null : [.. results], varying, walked.Declared);
+    }
+
+    /// <summary>
+    /// Why an <c>OUTPUT</c> parameter of <c>vector(n)</c> may come back as a vector that doesn't hold n numbers, once its body has run: it was
+    /// given one that isn't known to (<see cref="Typer.Unchecked(Shape, Value)"/>), or the body can't be followed to its end. Null for any other
+    /// parameter: what a caller sends an input one is text, which SQL Server checks.
+    /// </summary>
+    private static UnknownShape? Left(ParameterShape parameter, UnknownShape? blocker, FlowState? end)
+    {
+        if (!parameter.IsOutput || parameter.Type is not JsonTextShape { Content: { } content } || !Typer.IsVector(content))
+            return null;
+        if (blocker is not null)
+            return blocker with { Detail = $"{parameter.Name} may come back as a vector of another length than its type's, since the body is not followed to its end: {blocker.Detail}" };
+        return end?.Variables.TryGetValue(new LocalName(parameter.Name), out var left) == true ? Typer.Unchecked(content, left) : null;
     }
 
     /// <summary>What a call of <paramref name="callee"/> from a caller in <paramref name="context"/> does.</summary>
@@ -164,6 +179,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         {
             Temps = joined,
             ReadUncommitted = frame.Context.ReadUncommitted || context.ReadUncommitted,
+            Unchecked = frame.Context.Unchecked.Concat(context.Unchecked.Where(u => !frame.Context.Unchecked.ContainsKey(u.Key))).ToEquatableMap(u => u.Key, u => u.Value),
             Arguments = frame.Context.Arguments.Where(a => context.Arguments.TryGetValue(a.Key, out var other) && other == a.Value).ToEquatableMap(a => a.Key, a => a.Value),
         };
         if (!wider.Equals(frame.Context))
@@ -175,7 +191,10 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         return Assumed(callee, context, at);
     }
 
-    /// <summary>Why a procedure cannot be walked at all: a CLR procedure, an encrypted one whose text the source lacks, or one changed after its definition.</summary>
+    /// <summary>
+    /// Why a procedure cannot be walked at all: a CLR procedure, an encrypted one whose text the source lacks, one changed after its definition, or
+    /// one that names a variable or temporary table two ways that may be one (<see cref="SharedSpelling"/>).
+    /// </summary>
     private static UnknownShape? Unwalkable(Procedure procedure)
     {
         switch (procedure.Body)
@@ -188,9 +207,12 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
                 return new UnknownShape(IrUnknownReason.ExternalCode, $"{procedure.Name} is a CLR procedure: its results come from .NET code, which is not in the project.", procedure.Span.Start);
         }
 
-        // The parameters are still read from the definition the model kept, but which body runs depends on the order the
-        // scripts run, so the results are withdrawn.
-        return procedure.Redefinition is { } redefinition ? new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(redefinition), redefinition.At) : null;
+        // Which body runs depends on the order the scripts run, so the results are withdrawn, as the parameters' types are (Typer.Parameters).
+        if (procedure.Redefinition is { } redefinition)
+            return new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(redefinition), redefinition.At);
+        return procedure.Body is SqlBody { Statements: var statements } && SharedSpelling.In(procedure.Parameters, statements, [], []) is { } shared
+            ? new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{shared.Why}, and the procedure's result sets cannot be listed.", procedure.Span.At(shared.At))
+            : null;
     }
 
     private Walked Run(Procedure procedure, CallContext context, Summaries summaries)
@@ -201,6 +223,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         // Only a procedure Unwalkable passes is run.
         var statements = procedure.Body is SqlBody body ? body.Statements : throw new ArgumentException($"{procedure.Name} has no T-SQL body to walk.", nameof(procedure));
 
+        summaries.Failing.Read(procedure);
         var frame = new Frame(procedure.Name, context);
         stack.Add(frame);
         try
@@ -230,6 +253,8 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
                     return Pass<Assumption>.To(new Assumption(frame.Widened ? null : walked.End?.Results, frame.Context));
                 });
 
+            if (walked.Blocker is not null || iteration.End == IterationEnd.Unsettled)
+                summaries.Failing.Stopped(procedure);
             if (iteration.End != IterationEnd.Unsettled)
             {
                 walked = NotCreated(procedure, statements, walked, summaries);
@@ -261,7 +286,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
     private Walked NotCreated(Procedure procedure, StatementList statements, Walked walked, Summaries summaries)
     {
         var name = procedure.Name.ToString();
-        UnknownShape Unknown(string detail) => new(IrUnknownReason.UnsupportedQuery, detail, procedure.Span.Start);
+        UnknownShape Unknown(string detail) => new(IrUnknownReason.Refused, detail, procedure.Span.Start);
         var found = ModuleRefusals.Of(summaries, procedure);
         if (found is { Why.RepeatsCte: false } || (found is not null && walked.Blocker is null))
             return new Walked(null, [], Unknown(found.Sure ? found.Why.Detail(name, "procedure") : found.Why.Either(name, "procedure", resolvedAtCreate: false)), walked.Declared);
@@ -341,6 +366,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         {
             finder.Calls.Clear();
             next.Body.Statements.Accept(finder);
+            finder.Tables.UnionWith(OtherTemporaryUses.In(next.Body.Statements));
 
             // Only its EXECs are bound, which follow the caller's rule wherever they are written.
             var binder = new Binder(model, next.Span, SchemaSearch.Caller);
@@ -348,7 +374,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
             {
                 switch (binder.BindCall(call))
                 {
-                    case ProcedureCall { Procedure: { Body: SqlBody called } callee }:
+                    case ProcedureCall { Procedure: { Redefinition: null, Body: SqlBody called } callee }:
                         if (followed.Add(callee.Name))
                             reading.Enqueue((called, callee.Span));
                         break;

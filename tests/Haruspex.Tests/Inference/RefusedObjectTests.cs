@@ -10,7 +10,7 @@ namespace Haruspex.Tests.Inference;
 /// <summary>
 /// A view, function, procedure or trigger of the project that SQL Server refuses to create gets a warning of its own (HAR2109),
 /// whether or not anything reads it, with the error the server gives and a remedy that creates it (observed:
-/// <c>BindingObservationTests.RefusedObjects</c>). A module the server creates gets none, and neither does one a collation only may refuse.
+/// <c>RefusedObjectObservationTests</c>). A module the server creates gets none, and neither does one a collation only may refuse.
 /// </summary>
 public partial class RefusedObjectTests
 {
@@ -45,7 +45,7 @@ public partial class RefusedObjectTests
     [InlineData("CREATE VIEW dbo.v ([ x], [ x  ]) AS SELECT id, qty FROM dbo.item;", "dbo.v: its column list names [ x] twice, which SQL Server refuses (error 8156), so the view cannot be created; name each column once.")]
     public void A_view_or_inline_function_sql_server_refuses_to_create_is_warned_of_with_its_error_and_remedy(string definition, string message)
     {
-        // Each refusal observed at compatibility 160 and 170: BindingObservationTests.Each_view_or_inline_function_is_refused_with_its_error.
+        // Each refusal observed at compatibility 160 and 170: RefusedObjectObservationTests.Each_view_or_inline_function_is_refused_with_its_error.
         var outcome = Inferred("Latin1_General_100_CI_AS", definition);
 
         var warning = Assert.Single(Refusals(outcome));
@@ -62,7 +62,7 @@ public partial class RefusedObjectTests
     [InlineData("CREATE VIEW dbo.v (x) AS SELECT id, qty + 1 FROM dbo.item;", "(error 8158)")]
     [InlineData("CREATE FUNCTION dbo.f() RETURNS TABLE AS RETURN WITH a AS (SELECT 1 AS v), a AS (SELECT 2 AS v) SELECT v, v FROM a;", "(error 239)")]
     public void Where_several_refusals_apply_the_warning_names_the_one_sql_server_reports(string definition, string error) =>
-        // The server's order (observed: BindingObservationTests.Where_several_refusals_apply_the_server_reports_one_first): 239 first;
+        // The server's order (observed: RefusedObjectObservationTests.Where_several_refusals_apply_the_server_reports_one_first): 239 first;
         // a column list's length before a name twice in it; two columns of one name before a column with none, wherever it stands.
         Assert.Contains(error, Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", definition))).Message, StringComparison.Ordinal);
 
@@ -80,7 +80,7 @@ public partial class RefusedObjectTests
     [InlineData("Latin1_General_100_CS_AS", "CREATE VIEW dbo.v AS WITH a AS (SELECT id FROM dbo.item), A AS (SELECT qty FROM dbo.item) SELECT * FROM a;")]
     [InlineData("Latin1_General_100_BIN2", "CREATE FUNCTION dbo.f() RETURNS TABLE AS RETURN SELECT 1 AS a, 2 AS A;")]
     public void A_view_or_inline_function_sql_server_creates_is_not_warned_of(string collation, string definition) =>
-        // Each one created: BindingObservationTests.Each_remedy_is_created.
+        // Each one created: RefusedObjectObservationTests.Each_remedy_is_created.
         Assert.Empty(Refusals(Inferred(collation, definition)));
 
     [Theory]
@@ -127,7 +127,7 @@ public partial class RefusedObjectTests
     [InlineData("CREATE PROCEDURE dbo.q AS DECLARE @t TABLE (v int); WITH a AS (SELECT v FROM @t), a AS (SELECT 2 AS v) SELECT v FROM a;", "dbo.q", "procedure")]
     [InlineData("CREATE PROCEDURE dbo.q AS EXEC dbo.vanished; WITH a AS (SELECT 1 AS v), a AS (SELECT 2 AS v) SELECT v FROM a;", "dbo.q", "procedure")]
     [InlineData("CREATE VIEW dbo.w AS SELECT id, label FROM dbo.item;\nGO\nCREATE PROCEDURE dbo.q AS WITH a AS (SELECT w.label FROM dbo.w AS w), a AS (SELECT i.qty AS label FROM item AS i) SELECT label FROM a;", "dbo.q", "procedure")]
-    [InlineData("CREATE FUNCTION dbo.g() RETURNS TABLE AS RETURN SELECT id FROM dbo.item;\nGO\nCREATE FUNCTION dbo.h(@x int) RETURNS int AS BEGIN RETURN @x; END;\nGO\nCREATE PROCEDURE dbo.q AS WITH a AS (SELECT dbo.h(g.id) AS v FROM dbo.g() AS g), a AS (SELECT 2 AS v) SELECT v FROM a;", "dbo.q", "procedure")]
+    [InlineData("CREATE FUNCTION dbo.g() RETURNS TABLE AS RETURN SELECT id FROM dbo.item;\nGO\nCREATE PROCEDURE dbo.q AS WITH a AS (SELECT g.id AS v FROM dbo.g() AS g), a AS (SELECT 2 AS v) SELECT v FROM a;", "dbo.q", "procedure")]
     [InlineData("CREATE VIEW dbo.v AS SELECT i.id, j.id FROM dbo.item AS i JOIN dbo.item AS j ON i.qty = j.qty;", "dbo.v", "view")]
     public void A_module_that_names_only_what_the_project_creates_is_warned_of(string definitions, string name, string kind)
     {
@@ -163,7 +163,7 @@ public partial class RefusedObjectTests
     [InlineData("CREATE TRIGGER dbo.t ON dbo.audit AFTER INSERT AS BEGIN WITH a AS (SELECT 1 AS v), A AS (SELECT 2 AS v) SELECT v FROM a; END;", "dbo.t", "trigger")]
     public void A_function_procedure_or_trigger_whose_body_names_a_cte_twice_is_warned_of(string definition, string name, string kind)
     {
-        // Observed refused (239) wherever the WITH stands: BindingObservationTests.Each_body_that_names_a_cte_twice_is_refused.
+        // Observed refused (239) wherever the WITH stands: RefusedObjectObservationTests.Each_body_that_names_a_cte_twice_is_refused.
         var warning = Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", definition)));
 
         Assert.Matches($@"^{System.Text.RegularExpressions.Regex.Escape(name)}: its WITH names the CTE (a|A) twice, which SQL Server refuses \(error 239\), so the {kind} cannot be created; rename one of the two\.$", warning.Message);

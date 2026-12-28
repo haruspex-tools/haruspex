@@ -21,6 +21,7 @@ namespace Haruspex.SqlServer.Semantics;
 /// (<see cref="AsSeenHere"/> gives null), since its strings' comparison isn't known.</item>
 /// <item><b>CHECK constraints and unique keys.</b> They hold of the table's rows wherever they are read from. Their trust is
 /// as that package records it.</item>
+/// <item><b>What may have a key read by a scan</b> crosses: an indexed view reads tables of its own database only.</item>
 /// <item><b>Computed columns</b> cross as they are, and stay unknown, as a computed column of this database is.</item>
 /// </list>
 /// <para>Triggers don't cross: a write to another database's table isn't followed here, as before.</para>
@@ -39,7 +40,7 @@ public static class OtherDatabases
             return null;
         Column Seen(Column column) => column with { Type = Type(column.Type, other, database), Collation = column.Collation ?? collation };
 
-        return new Table(table.Name with { Database = database }, table.Span, [.. table.Columns.Select(Seen)], table.PrimaryKey, table.Checks, table.UniqueKeys) { Graph = table.Graph };
+        return new Table(table.Name with { Database = database }, table.Span, [.. table.Columns.Select(Seen)], table.PrimaryKey, table.Checks, table.UniqueKeys) { Graph = table.Graph, KeyScan = table.KeyScan, ClusteredKeyScan = table.ClusteredKeyScan, SecurityPolicy = table.SecurityPolicy };
     }
 
     /// <summary>

@@ -7,8 +7,9 @@ Unknowns by reason:
   1  HAR2013  JSON whose shape isn't visible
   1  results only a declaration can give, as the warnings say
 What each code means: https://haruspex.tools/diagnostics/
+haruspex check fails on 1 procedure, whose results are unknown: kennel.find_dogs.
 --- standard error
-haruspex.json: warning HAR4204: kennel.find_dogs: its result sets are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (procedures.sql:9:1) Declare them in haruspex.json under procedures["kennel.find_dogs"].results, as "none" or a JSON Schema, or declare the results of the procedure that runs it.
+haruspex.json: warning HAR4204: kennel.find_dogs: its result sets are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (procedures.sql:9:1) Declare them in haruspex.json under procedures["kennel.find_dogs"].results, as "none" or a JSON Schema.
 kennel.get_dog (1 unknown)
 db/procedures.sql:5:26: note HAR2009: kennel.get_dog results[0][].nickname: The table kennel.dog has no column nickname.
 kennel.list_dogs (1 unknown)

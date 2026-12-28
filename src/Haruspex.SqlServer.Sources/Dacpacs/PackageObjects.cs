@@ -14,6 +14,9 @@ namespace Haruspex.SqlServer.Sources.Dacpacs;
 /// <param name="procedures">Its procedures.</param>
 internal sealed class PackageObjects(IReadOnlySet<ObjectName> tables, IReadOnlySet<ObjectName> views, IReadOnlySet<ObjectName> tableFunctions, IReadOnlySet<ObjectName> functions, IReadOnlySet<ObjectName> procedures)
 {
+    /// <summary>Whether the package defines the table.</summary>
+    public bool IsTable(ObjectName name) => tables.Contains(name);
+
     /// <summary>The level type of a column's or an index's owner, or <see cref="PackageProperties.UnsettledOwner"/> when the package doesn't define it.</summary>
     public string ColumnOwner(ObjectName owner) =>
         tables.Contains(owner) ? "TABLE"

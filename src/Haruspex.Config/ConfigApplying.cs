@@ -19,6 +19,7 @@ internal sealed class ConfigApplying
     private readonly IReadOnlyCollection<ObjectName>? selectedByFile;
     private readonly IrDocument? declaredDocument;
     private readonly IReadOnlyList<QueryFile> queries;
+    private readonly Func<string, ObjectName?> holder;
 
     private readonly List<Diagnostic> problems = [];
     private readonly Dictionary<string, IrObjectType> types;
@@ -38,9 +39,11 @@ internal sealed class ConfigApplying
         IReadOnlyCollection<ObjectName>? selectedByFile,
         Func<string, string> importFrom,
         IrDocument? declaredDocument,
-        IReadOnlyList<QueryFile> queries)
+        IReadOnlyList<QueryFile> queries,
+        Func<string, ObjectName?> holder)
     {
         this.queries = queries;
+        this.holder = holder;
         this.document = document;
         this.config = config;
         this.procedures = procedures;
@@ -57,10 +60,34 @@ internal sealed class ConfigApplying
     {
         foreach (var entry in config.Procedures)
             Override(entry);
+        LeaveOutWhatIsNotReached();
         NameQuerySets();
         WarnOfResultsToDeclare();
         WarnOfValuesUnknownAfterCalls();
         return Named();
+    }
+
+    /// <summary>
+    /// Takes away the unknowns inside a recursive function's type that an override has replaced: they are listed by the function's
+    /// name (<c>&lt;kit.tree&gt;.label</c>), not under the path overridden, so they are looked for by what each procedure's results
+    /// still reach. The output no longer holds the type, and an unknown it doesn't show isn't counted
+    /// (docs/decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md).
+    /// </summary>
+    private void LeaveOutWhatIsNotReached()
+    {
+        var typed = claims.Where(c => c.Setting == IrOverrideSetting.Type).Select(c => c.Object).ToHashSet(StringComparer.Ordinal);
+        if (!unknowns.Any(u => typed.Contains(u.Object) && u.Path.StartsWith('<')))
+            return;
+        var graph = IrTypeGraph.Of(document with { Types = types });
+        for (var i = 0; i < document.Objects.Count; i++)
+        {
+            var id = document.Objects[i].Id;
+            if (!typed.Contains(id) || results[i] is not { } kept)
+                continue;
+            var reached = graph.ReachableFrom(kept.Select(r => r.Type)).Select(name => types[name].Identity).OfType<IrTypeIdentity>()
+                .Where(t => t.Owner == IrTypeOwner.Function).Select(t => $"<{t.Object}>").ToHashSet(StringComparer.Ordinal);
+            unknowns.RemoveAll(u => u.Object == id && u.Path.StartsWith('<') && !reached.Contains(u.Path[..(u.Path.IndexOf('>', StringComparison.Ordinal) + 1)]));
+        }
     }
 
     /// <summary>One procedure's overrides: found, selected and given once, then applied.</summary>
@@ -72,6 +99,15 @@ internal sealed class ConfigApplying
         var target = procedures.Where(p => p.Equals(entry.Procedure)).ToList();
         if (target.Count == 0)
         {
+            // A query file is typed from its own text alone, so an entry for one is refused as such, not as a procedure mistyped.
+            if (document.Objects.FirstOrDefault(o => o.Kind == IrObjectKind.Query && string.Equals(o.Id, entry.Key, StringComparison.OrdinalIgnoreCase)) is { } query)
+            {
+                problems.Add(onlyDeclared
+                    ? ConfigCodes.DeclarationUnused.At(entry.At, $"the declared results are not used: {query.Id} is a query file, which takes no entry under \"procedures\". Write it so that its results can be inferred, and remove the entry.")
+                    : ConfigCodes.NoSuchProcedure.At(entry.At, $"{query.Id} is a query file, which takes no entry under \"procedures\". Remove the entry; what changes the file's types is its SQL and its comments."));
+                return;
+            }
+
             // A baseline may lack a procedure the release adds, which the combination says is in the release only (HAR6035).
             if (onlyDeclared)
                 Unused(entry, entry.Procedure.ToString());
@@ -238,12 +274,21 @@ internal sealed class ConfigApplying
             var file = config.File.Length == 0 ? HaruspexConfig.FileName : Path.GetFileName(config.File);
 
             // A query file's results aren't declared in the config file yet; what it runs can be declared where it is a procedure.
+            var reached = Reached(obj, why) is { } name ? $", or declare the results of {name}" : "";
             var declare = obj.Kind == IrObjectKind.Query
-                ? "A query file's results can't be declared: write it so that they can be inferred, or declare the results of the procedure it runs."
-                : $"Declare them in {file} under procedures[\"{obj.Id}\"].results, as \"none\" or a JSON Schema, or declare the results of the procedure that runs it.";
-            problems.Add(ConfigCodes.ResultsToDeclare.At(config.Location, $"{obj.Id}: its result sets are unknown: {why.Detail} ({why.At}) {declare}"));
+                ? $"A query file's results can't be declared: write it so that they can be inferred{reached}."
+                : $"Declare them in {file} under {new IrConfigEntry(obj.Id, null, IrOverrideSetting.Results).Place}, as \"none\" or a JSON Schema{reached}.";
+            problems.Add(ConfigCodes.ResultsToDeclare.At(config.Location, $"{obj.Id}: its result sets are unknown: {why.Detail} ({why.At}) {declare}", obj.Id));
         }
     }
+
+    /// <summary>
+    /// The other procedure whose results may be declared where <paramref name="why"/> leaves an object's unknown: the one whose text
+    /// holds the statement, where a call reaches it; null where the statement is in the object's own text. A procedure called that the
+    /// project doesn't have isn't offered, since an unknown doesn't say whether it is of this database, and no entry names another's.
+    /// </summary>
+    private string? Reached(IrObject obj, IrUnknown why) =>
+        holder(why.At)?.ToString() is { } other && other != obj.Id ? $"{other}, which holds the statement" : null;
 
     /// <summary>
     /// Values a call that isn't followed leaves unknown, under <c>INSERT … EXEC</c>: its results went into a temporary table,
@@ -268,7 +313,9 @@ internal sealed class ConfigApplying
                 {
                     var never = obj.Kind == IrObjectKind.Query
                         ? "A query file's paths can't be overridden yet."
-                        : $"If the data rules out null, override {(one ? "its path" : "their paths")} under \"paths\" with \"nullable\": false and why.";
+                        : call.All(u => IrWaysOut.Reaches(document, u))
+                            ? $"If the data rules out null, override {(one ? "its path" : "their paths")} under \"paths\" with \"nullable\": false and why."
+                            : $"{(one ? "It is" : "One of them is")} inside a value of several types, or of a type several procedures share, which no path reaches, so only a change to the SQL settles it.";
                     problems.Add(ConfigCodes.UnknownAfterCall.At(config.Location,
                         $"{obj.Id}: {string.Join(", ", paths)}: {call.Key.Detail} A declaration can't settle {(one ? "it" : "them")}: after a call that is not followed, temporary tables are unknown even when its results are declared. {never}"));
                     continue;
@@ -276,11 +323,29 @@ internal sealed class ConfigApplying
 
                 var type = obj.Kind == IrObjectKind.Query
                     ? "A query file's paths can't be overridden yet."
-                    : "To type the value, override its path under \"paths\" with \"type\" and \"import\".";
+                    : ToType(call);
                 problems.Add(ConfigCodes.UnknownAfterCall.At(config.Location,
                     $"{obj.Id}: {string.Join(", ", paths)} {(one ? "is" : "are")} unknown: {call.Key.Detail} A declaration can't type {(one ? "it" : "them")}: after a call that is not followed, temporary tables are unknown even when its results are declared. {type}"));
             }
         }
+    }
+
+    /// <summary>
+    /// How to type values a call leaves unknown: each by its own path, or, inside a value of several types, by the path of the whole
+    /// value, which the message names since it isn't the one it lists.
+    /// </summary>
+    private string ToType(IEnumerable<IrUnknown> values)
+    {
+        const string Setting = "with \"type\" and \"import\".";
+        var entries = values.Select(u => IrWaysOut.Of(document, u).Select(w => w.Entry).OfType<IrConfigEntry>().FirstOrDefault() is { Path: { } path }
+            ? (Path: path, Whole: !IrWaysOut.Reaches(document, u))
+            : ((string Path, bool Whole)?)null).ToList();
+        if (entries.All(e => e is { Whole: false }))
+            return $"To type the value, override its path under \"paths\" {Setting}";
+        var wholes = entries.OfType<(string Path, bool Whole)>().Where(e => e.Whole).Select(e => $"\"{e.Path.Replace("\"", "\\\"", StringComparison.Ordinal)}\"").Distinct(StringComparer.Ordinal).ToList();
+        return wholes.Count == 0
+            ? "No path reaches the value, so only a change to the SQL settles it."
+            : $"No path reaches inside a value of several types: to type it, override the whole value, {string.Join(", ", wholes)}, under \"paths\" {Setting}";
     }
 
     /// <summary>The document with every name settled, its claims listed; or, after an error anywhere, every problem.</summary>

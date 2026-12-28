@@ -1,0 +1,157 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/get_bin.sql": "cfa38684f00db8805045feab6af9f0bb481e6b1de7737e5299e9c575826c97e5",
+      "tables/bin.sql": "99d20d95b87c48b25d83a2bef0faf4ced3106944b8500b7178537b8df1e23db8"
+    }
+  },
+  "objects": [
+    {
+      "id": "silo.get_bin",
+      "name": "GetBin",
+      "kind": "procedure",
+      "at": "procedures/get_bin.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@label",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "GetBinRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "at-most-one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "GetBinRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "silo.get_bin",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "bin_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "silo.bin.bin_id",
+              "sql": "int",
+              "at": "tables/bin.sql:4:5"
+            }
+          ]
+        },
+        {
+          "name": "tonnes",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "silo.bin.tonnes",
+              "sql": "int",
+              "at": "tables/bin.sql:6:5"
+            }
+          ]
+        },
+        {
+          "name": "deliveries",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "count-overflow",
+              "at": "procedures/get_bin.sql:3:36"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

@@ -7,7 +7,7 @@ namespace Haruspex.DifferentialTests.Server;
 /// A connection to a test database: the shared snapshot, or for a write session a room it holds until it is disposed
 /// (<see cref="RoomPool"/>). Only <see cref="SqlServerFixture"/> hands them out (<see cref="SqlServerFixture.ReadAsync"/>,
 /// <see cref="SqlServerFixture.WriteAsync"/>), and it gives no connection string away, so a test cannot reach a database
-/// except through a session. <c>IsolationTests</c> fails if one opens a connection of its own.
+/// except through a session. <c>DifferentialConnectionTests</c>, in the unit project, fails if one opens a connection of its own.
 /// </summary>
 public abstract partial class DatabaseSession : IAsyncDisposable
 {

@@ -96,7 +96,8 @@ internal static class ParameterLowering
                 : sql is null || ScalarNotes.Sent((IrScalar)parameter.Type, SentPlace.Parameter) is not { } holds ? "" : " " + holds)
             + (sql is not null && (sql.StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || sql.StartsWith("char", StringComparison.OrdinalIgnoreCase))
                 ? " Write such a character in a string value as a JSON escape to keep it."
-                : "");
+                : "")
+            + (inferred && content is IrAnyJson ? " " + IrFieldText.NotSaidByTheReads : "");
         return new Noted(Quiet((inferred ? types.Sending : types).Type(content, IrEncoding.Json)), note);
     }
 

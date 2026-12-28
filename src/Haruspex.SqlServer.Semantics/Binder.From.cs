@@ -13,7 +13,7 @@ public sealed partial class Binder
     /// The sources being added to one query's scope, the scope beyond it, and the names in force. A builder, not a value: each
     /// copy made for a part of the FROM adds to the one list of sources, and nothing compares two.
     /// </summary>
-    private sealed class Adding(List<BoundSource> sources, QueryScope? parent, NameEnvironment names, QueryScope? lateral = null, OptionalSideKind side = OptionalSideKind.OuterJoin)
+    private sealed class Adding(List<BoundSource> sources, QueryScope? parent, NameEnvironment names, QueryScope? lateral = null, OptionalSideKind side = OptionalSideKind.OuterJoin, bool scanned = false)
     {
         /// <summary>The query's sources so far, shared by every copy.</summary>
         public List<BoundSource> Sources { get; } = sources;
@@ -33,14 +33,17 @@ public sealed partial class Binder
         /// <summary>How the optional side being added to came about: an outer join's, or an OUTER APPLY's right side, whole or inside.</summary>
         public OptionalSideKind Side { get; } = side;
 
+        /// <summary>Whether a hint on a join of the FROM clause has its sides scanned (<see cref="ScanHint.InJoins"/>).</summary>
+        public bool Scanned { get; } = scanned;
+
         /// <summary>The scope a derived table, <c>VALUES</c> list or call here reads beyond itself.</summary>
         public QueryScope? Outer => Lateral ?? Parent;
 
         /// <summary>The same sources, for an optional side that came about as <paramref name="kind"/> says.</summary>
-        public Adding On(OptionalSideKind kind) => new(Sources, Parent, Names, Lateral, kind);
+        public Adding On(OptionalSideKind kind) => new(Sources, Parent, Names, Lateral, kind, Scanned);
 
         /// <summary>The same sources, inside an APPLY's right side that reads <paramref name="left"/>'s columns.</summary>
-        public Adding Reading(QueryScope left) => new(Sources, Parent, Names, left, Side);
+        public Adding Reading(QueryScope left) => new(Sources, Parent, Names, left, Side, Scanned);
     }
 
     /// <param name="adding">The scope being built, and where in its FROM the reference is.</param>
@@ -55,14 +58,16 @@ public sealed partial class Binder
                 AddJoined(adding, reference, optionalSideOf);
                 break;
             case NamedTableReference named:
-                // FOR SYSTEM_TIME other than AS OF reads history too, on a table or on a view (observed:
+                // FOR SYSTEM_TIME reads history too, on a table or on a view (observed:
                 // For_system_time_other_than_as_of_repeats_a_key_through_a_table_or_a_view).
                 // NOLOCK and READUNCOMMITTED read uncommitted rows, a scan of which can repeat a row
                 // (docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md).
                 adding.Sources.Add(new BoundSource(named.Alias?.Value ?? named.SchemaObject.BaseIdentifier.Value, Named(named, adding.Names), optional, named)
                 {
-                    History = named.TemporalClause is { TemporalClauseType: not TemporalClauseType.AsOf },
+                    History = named.TemporalClause is not null,
+                    HasVersions = named.TemporalClause is { TemporalClauseType: not TemporalClauseType.AsOf },
                     Uncommitted = Uncommitted(named),
+                    Scan = adding.Scanned ? ScanHint.Any : ScanHint.Of(named.TableHints),
                     Exposed = named.Alias is null ? ExposedNameOf(named.SchemaObject, adding.Names) : null,
                     NamesSynonym = named.Alias is null && IsSynonym(named.SchemaObject, adding.Names),
                     ThroughSynonym = IsSynonym(named.SchemaObject, adding.Names),
@@ -90,6 +95,7 @@ public sealed partial class Binder
                     // A_view_a_synonym_and_a_function_bind_by_their_own_full_names).
                     adding.Sources.Add(new BoundSource(bound.Alias, new RelationTarget(bound.Relation), optional, reference)
                     {
+                        Scan = adding.Scanned ? ScanHint.Any : null,
                         Exposed = bound.Relation is TableFunctionCall { Syntax.Alias: null, Callee: KnownCallee { Function.Name: var function } }
                             ? new ExposedName(function.Schema, function.Name)
                             : null,
@@ -192,11 +198,11 @@ public sealed partial class Binder
             case SchemaObjectFunctionTableReference call:
             {
                 // x.nodes('path') AS t(c) is XML's, not a function: a function takes no column list (317), and nodes() needs one.
-                if (call.Columns.Count > 0 && XmlMethods.Named(call.SchemaObject.BaseIdentifier.Value) == XmlMethod.Nodes && NodesTarget(call.SchemaObject) is { } target)
+                if (XmlNodesCall.TargetOf(call) is { } target)
                     return (call.Alias?.Value, Nodes(adding, call, target, call.Parameters, call.Columns));
 
                 // sys.fn_my_permissions and the other system rowsets, the server's own with or without sys.
-                if (SystemRowsetCall.Called(call.SchemaObject) is { } rowset)
+                if (SystemRowsetCall.Called(call.SchemaObject, Model.Names) is { } rowset)
                     return (call.Alias?.Value ?? call.SchemaObject.BaseIdentifier.Value, new SystemRowsetCall(call, QueryScope.Empty(adding.Outer, adding.Names), rowset));
 
                 // A table-valued function takes no table hints (a syntax error), so it is never read uncommitted by its own.
@@ -210,25 +216,26 @@ public sealed partial class Binder
             case InlineDerivedTable values:
             {
                 // SQL Server requires a name for every column (8155), the same number of values in every row (10709), and
-                // distinct names.
+                // distinct names (8156).
                 var names = values.Columns.Select(c => c.Value).ToList();
                 var listed = names.Count > 0 && values.RowValues.All(r => r.ColumnValues.Count == names.Count)
-                    && names.Distinct(NameComparison.Folded).Count() == names.Count;
+                    && NamePair.In(names, Model.Names) is null;
                 return (values.Alias?.Value, new ValuesTable(values, QueryScope.Empty(adding.Outer, adding.Names), listed ? [.. names] : null));
             }
 
             case OpenJsonTableReference openJson:
             {
-                List<string> names = openJson.SchemaDeclarationItems.Count == 0
+                // Two may have one name: SQL Server doesn't refuse them (FromSource says which a name reads).
+                EquatableArray<string> names = openJson.SchemaDeclarationItems.Count == 0
                     ? ["key", "value", "type"]
                     : [.. openJson.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
-                return (openJson.Alias?.Value, new OpenJsonCall(openJson, QueryScope.Empty(adding.Outer, adding.Names), names.Distinct(NameComparison.Folded).Count() == names.Count ? [.. names] : null));
+                return (openJson.Alias?.Value, new OpenJsonCall(openJson, QueryScope.Empty(adding.Outer, adding.Names), names));
             }
 
             case OpenXmlTableReference openXml:
             {
                 var table = OpenXmlCall.TableOf(openXml, Model);
-                return (openXml.Alias?.Value, new OpenXmlCall(openXml, QueryScope.Empty(adding.Outer, adding.Names), table, OpenXmlCall.ColumnsOf(openXml, table)));
+                return (openXml.Alias?.Value, new OpenXmlCall(openXml, QueryScope.Empty(adding.Outer, adding.Names), table, OpenXmlCall.ColumnsOf(openXml, table, Model.Names)));
             }
 
             case GlobalFunctionTableReference { Name.Value: var function } series
@@ -267,33 +274,6 @@ public sealed partial class Binder
     /// <summary>XML's <c>nodes()</c>, read in the scope beyond it, as any call in FROM is; one column, named by its column list.</summary>
     private static XmlNodesCall Nodes(Adding adding, TableReference call, ScalarExpression target, IList<ScalarExpression> path, IList<Identifier> columns) =>
         new(call, target, [.. path], QueryScope.Empty(adding.Outer, adding.Names), columns.Count == 1 ? [columns[0].Value] : null);
-
-    /// <summary>
-    /// The column <c>nodes()</c> is called on, made of the parts of the name before it (<c>x</c>, <c>o.x</c>, <c>dbo.o.x</c>),
-    /// placed where they are so that it binds and is located as written; null when there are none, or more than a column has.
-    /// </summary>
-    private static ColumnReferenceExpression? NodesTarget(SchemaObjectName name)
-    {
-        var parts = name.Identifiers.Take(name.Identifiers.Count - 1).ToList();
-        if (parts.Count is < 1 or > 3)
-            return null;
-        var identifier = new MultiPartIdentifier
-        {
-            FirstTokenIndex = parts[0].FirstTokenIndex,
-            LastTokenIndex = parts[^1].LastTokenIndex,
-            ScriptTokenStream = name.ScriptTokenStream,
-        };
-        foreach (var part in parts)
-            identifier.Identifiers.Add(part);
-        return new ColumnReferenceExpression
-        {
-            ColumnType = ColumnType.Regular,
-            MultiPartIdentifier = identifier,
-            FirstTokenIndex = identifier.FirstTokenIndex,
-            LastTokenIndex = identifier.LastTokenIndex,
-            ScriptTokenStream = name.ScriptTokenStream,
-        };
-    }
 
     /// <summary>A source's optional side, from the location of the outermost one it is inside and how it came about.</summary>
     private static OptionalSide? Optional(SourceLocation? optionalSideOf, OptionalSideKind side) =>
@@ -425,7 +405,9 @@ public sealed partial class Binder
 
         if (Model.FindTableRedefinition(objectName) is { } change)
             return new UnresolvedTarget(Problem(BindingProblemKind.TableRedefined, Redefinitions.Why(change), change.At));
-        if (Model.Replaced(NameSet.Objects, objectName) is { } replaced)
+
+        // A view that several statements define is unknown for that, which says more than that another object may have its name.
+        if (!IsDefinedByOthers((Model.FindReadable(objectName) as View)?.Redefinition) && Model.Replaced(NameSet.Objects, objectName) is { } replaced)
             return Changed(objectName.ToString(), replaced);
 
         // A view is read from its definition, by whoever reads the body's values (it may say why it cannot be).
@@ -442,7 +424,7 @@ public sealed partial class Binder
             return new TableTarget(table);
 
         // The system's views (sys, INFORMATION_SCHEMA) are in every database; master.dacpac lists them.
-        if (SystemViews.IsSystemSchema(objectName.Schema) && Model.Databases.TryGetValue(SystemViews.Master, out var master) && master.FindReadable(objectName) is View system)
+        if (SystemViews.IsSystemSchema(objectName.Schema, Model.Names) && Model.Databases.TryGetValue(SystemViews.Master, out var master) && master.FindReadable(objectName) is View system)
             return new RelationTarget(new ViewRelation(system, system.Columns));
 
         return Unresolved(BindingProblemKind.UnresolvedTable, $"There is no table {objectName} in the project.{SchemaGaps.MayBeIn(Model)}");
@@ -502,6 +484,8 @@ public sealed partial class Binder
     {
         UnresolvedTarget Unresolved(BindingProblemKind kind, string detail) => new(new BindingProblem(kind, detail, at));
         var named = objectName with { Database = database };
+        if (Changed(other, objectName, database, at) is { } changed)
+            return changed;
         if (other.FindTable(objectName) is { } table)
         {
             return OtherDatabases.AsSeenHere(table, other, database) is { } seen
@@ -514,12 +498,22 @@ public sealed partial class Binder
             Synonym when through is { } here => Unresolved(BindingProblemKind.UnresolvedTable, $"The synonym {here} stands for {named}, which is a synonym too, and SQL Server refuses to read through a chain of synonyms (Msg 470)."),
             Synonym { For: { Database: null, Server: null, Schema: { } schema } target } when other.FindReadable(new ObjectName(schema, target.Name)) is Synonym =>
                 Unresolved(BindingProblemKind.UnresolvedTable, Chained(named, target)),
+            Synonym { For: { Database: null, Server: null, Schema: { } schema } target } when Changed(other, new ObjectName(schema, target.Name), database, at) is { } changedThere => changedThere,
             Synonym { For: { Database: null, Server: null, Schema: { } schema } target } => other.FindTable(new ObjectName(schema, target.Name)) is { } targetTable && OtherDatabases.AsSeenHere(targetTable, other, database) is { } seenThrough
                 ? new TableTarget(seenThrough)
                 : Unresolved(BindingProblemKind.UnsupportedSource, $"{named} is a synonym of {database} for {target}, which is not a table read across databases yet."),
             { } readable => Unresolved(BindingProblemKind.UnsupportedSource, $"{named} is a {SchemaNames.Kind(readable)} of the database {database}, which is not read across databases yet."),
             null => Unresolved(BindingProblemKind.UnresolvedTable, $"There is no table {objectName} in the database {database}."),
         };
+    }
+
+    /// <summary>Why a name of another database may not be what its model declares: a statement of its source changes the table, or gives the name to another object; null when none does.</summary>
+    private static UnresolvedTarget? Changed(DatabaseModel other, ObjectName objectName, string database, SourceLocation at)
+    {
+        var named = objectName with { Database = database };
+        return other.FindTableRedefinition(objectName) is { } change ? new(new BindingProblem(BindingProblemKind.TableRedefined, Redefinitions.Why(change with { Name = named }), change.At))
+            : other.Replaced(NameSet.Objects, objectName) is { } replaced ? new(new BindingProblem(BindingProblemKind.TableRedefined, Redefinitions.Why(named.ToString(), replaced), at))
+            : null;
     }
 
     /// <summary>
@@ -533,7 +527,7 @@ public sealed partial class Binder
     {
         if (view.Query is null)
             return view.Redefinition is null ? view.Columns : null;
-        if (view.Redefinition is not null || view.Query.QueryExpression is not { } query || ForOf(query) is not null
+        if (view.Redefinition is not null || view.Query.QueryExpression is not { } query || ForClauses.OfWhole(query) is not null
             || CommonTables.Repeated(view.Query.WithCtesAndXmlNamespaces, Model.Names) is not null)
         {
             return null;
@@ -567,7 +561,7 @@ public sealed partial class Binder
 
         // Without a schema, fn_my_permissions and the other system rowsets are the server's, whatever the project defines
         // (observed: A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines).
-        if (SystemRowsetCall.Called(name) is not null)
+        if (SystemRowsetCall.Called(name, Model.Names) is not null)
             return new MissingCallee();
         // An object of any kind takes the name, not only a function, and a synonym is read through (observed:
         // A_call_in_from_without_a_schema_reads_whatever_object_takes_the_name).
@@ -623,7 +617,7 @@ public sealed partial class Binder
         {
             InlineFunction inline => bindings.Columns(inline, () =>
             {
-                if (inline.Query.QueryExpression is not { } query || ForOf(query) is not null
+                if (inline.Query.QueryExpression is not { } query || ForClauses.OfWhole(query) is not null
                     || CommonTables.Repeated(inline.Query.WithCtesAndXmlNamespaces, Model.Names) is not null)
                 {
                     return null;
@@ -642,19 +636,6 @@ public sealed partial class Binder
             ScalarFunction => null,
         };
     }
-
-    /// <summary>
-    /// The FOR clause of a query expression: a set operation's is on its last query when it is not a statement's (see
-    /// Inference's <c>ForOf</c>, which reads it the same way).
-    /// </summary>
-    private static ForClause? ForOf(QueryExpression query) => query.ForClause ?? (query is BinaryQueryExpression ? Last(query)?.ForClause : null);
-
-    private static QuerySpecification? Last(QueryExpression query) => query switch
-    {
-        BinaryQueryExpression binary => Last(binary.SecondQueryExpression),
-        QuerySpecification specification => specification,
-        _ => null,
-    };
 
     /// <summary>
     /// Adds an unresolvable source for every alias under <paramref name="reference"/>, so that a column

@@ -1,0 +1,157 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/get_delivery_and_count.sql": "e17a96d0c41d34c8e0b623763e90b0d60f28e0e386226e4f13b9bc8ea23b90c3",
+      "tables/delivery.sql": "8ad7cad8a56fb18ea3a15e8709915d6215664e87e8a8afaa4f955b565aae9533"
+    }
+  },
+  "objects": [
+    {
+      "id": "silo.get_delivery_and_count",
+      "name": "GetDeliveryAndCount",
+      "kind": "procedure",
+      "at": "procedures/get_delivery_and_count.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@ticket",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "GetDeliveryAndCountRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "GetDeliveryAndCountRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "silo.get_delivery_and_count",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "delivery_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "silo.delivery.delivery_id",
+              "sql": "int",
+              "at": "tables/delivery.sql:4:5"
+            }
+          ]
+        },
+        {
+          "name": "tonnes",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "silo.delivery.tonnes",
+              "sql": "int",
+              "at": "tables/delivery.sql:7:5"
+            }
+          ]
+        },
+        {
+          "name": "bins",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "count-overflow",
+              "at": "procedures/get_delivery_and_count.sql:3:41"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

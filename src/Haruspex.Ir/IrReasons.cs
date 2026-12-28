@@ -6,7 +6,7 @@ namespace Haruspex.Ir;
 /// (<see cref="IrCardinality"/>). A code is its name in the IR's JSON (<see cref="IrWireNames"/>), so a tool learns one vocabulary
 /// for the file and the explanation; each has a page under <c>docs/reasons/</c> that says more and names the test it rests on
 /// (<c>docs/decisions/0079-a-surprise-is-explained-where-it-is-written.md</c>). <c>ReasonCatalogueTests</c> fails for a code
-/// without its text, its page or its test.
+/// without its text, its page or its test. What can be done about one depends on its place too (<see cref="IrWaysOut"/>).
 /// </summary>
 /// <remarks>
 /// Each text finishes the sentence "may be null because …" or "is unknown because …", in lower case and without a full stop, so
@@ -68,26 +68,12 @@ public static class IrReasons
         _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, null),
     };
 
-    /// <summary>What a team can change to remove the reason, when there is something; null when the reason is the data's own.</summary>
-    public static string? WayOut(IrNullRule rule) => rule switch
-    {
-        IrNullRule.CountOverflow => "use COUNT_BIG, or declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\"",
-        IrNullRule.ArithmeticOverflow or IrNullRule.DomainError => "declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL",
-        IrNullRule.PrecisionLoss => "declare the callers' NUMERIC_ROUNDABORT off in the config file's \"session\"",
-        IrNullRule.NoBranchMatched => "give the CASE an ELSE",
-        IrNullRule.WindowEdge => "give LAG or LEAD a default",
-        IrNullRule.UnmatchedRow or IrNullRule.UnmatchedLateralRow or IrNullRule.EmptySubquery or IrNullRule.EmptyAggregate
-            or IrNullRule.NullableColumn or IrNullRule.FunctionResult or IrNullRule.Variable =>
-            "if the data rules it out, declare it in the config file with \"nullable\": false and why",
-        _ => null,
-    };
-
     /// <summary>Why a value or result is unknown, for "is unknown because …".</summary>
     public static string Text(IrUnknownReason reason) => reason switch
     {
         IrUnknownReason.UnsupportedStatement => "a statement it runs is not modelled yet",
         IrUnknownReason.ExternalCode => "it is made by code outside the project, such as a CLR procedure",
-        IrUnknownReason.Redefined => "the object is defined more than once, so which definition applies depends on order",
+        IrUnknownReason.Redefined => "the object is defined more than once, or another statement changes it or what its name means",
         IrUnknownReason.UnsupportedQuery => "a query form is not modelled yet",
         IrUnknownReason.UnsupportedExpression => "an expression or function is not modelled yet",
         IrUnknownReason.UnsupportedSource => "a table source or join is not modelled yet",
@@ -110,17 +96,8 @@ public static class IrReasons
         IrUnknownReason.EncryptedDefinition => "the object is encrypted and its text is not in the source",
         IrUnknownReason.SqlcmdVariable => "it holds a SQLCMD variable, which a deployment replaces with its value",
         IrUnknownReason.UndecidedParameter => "nothing in the query decides the parameter's type",
+        IrUnknownReason.Refused => "the database refuses the SQL it comes from, or may, when that is created or when it runs",
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
-    };
-
-    /// <summary>What a team can do about an unknown: declare it, or change the SQL.</summary>
-    public static string WayOut(IrUnknownReason reason) => reason switch
-    {
-        IrUnknownReason.UndecidedParameter => "declare the parameter's type in the query file (-- @param)",
-        IrUnknownReason.UnnamedColumn => "give the column a name",
-        IrUnknownReason.DuplicateColumn => "give each column a name of its own",
-        IrUnknownReason.JsonShapeUnknown => "type it in the config file with \"type\" and \"import\"",
-        _ => "declare the results in the config file's \"results\"",
     };
 
     /// <summary>What a result's cardinality means, for "returns …".</summary>

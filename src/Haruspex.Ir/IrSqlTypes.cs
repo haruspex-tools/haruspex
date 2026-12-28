@@ -16,8 +16,8 @@ internal static partial class IrSqlTypes
     /// "a type that"; null where every one is. Their kind and format are alike, and what their facets say is the caller's to compare.
     /// </summary>
     /// <remarks>
-    /// Any other number, a boolean, bytes and a GUID are the same whatever their type is called, by their format and facets. The IR
-    /// doesn't say whether a <c>varchar</c>'s code page is UTF-8, which holds every character, so none is taken to be.
+    /// Any other number, a boolean, bytes and a GUID are the same whatever their type is called, by their format and facets. A
+    /// scalar doesn't say whether a <c>varchar</c>'s code page is UTF-8, which holds every character, so none is taken to be.
     /// </remarks>
     public static string? Loss(IrScalar accepting, IrScalar given)
     {
@@ -50,6 +50,9 @@ internal static partial class IrSqlTypes
         "NCHAR" or "NVARCHAR" => false,
         _ => null,
     };
+
+    /// <summary>A Unicode string type as the one of its length that holds text in a code page: <c>nvarchar(5)</c> as <c>varchar(5)</c>.</summary>
+    public static IrScalar WithoutUnicode(IrScalar scalar) => InCodePage(scalar) == false ? scalar with { Sql = scalar.Sql?[1..] } : scalar;
 
     private const string CantSay = "can't be shown to keep every value";
 

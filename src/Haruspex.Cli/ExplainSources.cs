@@ -22,6 +22,9 @@ internal sealed class ExplainSources(IrDocument document, HaruspexConfig? config
 {
     private const string Package = ".dacpac/";
 
+    /// <summary>The config file's name, as a message gives it: the one read, or the name haruspex looks for.</summary>
+    public string ConfigFile => config is { File.Length: > 0 } ? Path.GetFileName(config.File) : HaruspexConfig.FileName;
+
     /// <summary>The line <paramref name="at"/> points at, in the candidate's source or, for <paramref name="baseline"/>, the baseline's.</summary>
     public string? Line(string at, bool baseline = false)
     {

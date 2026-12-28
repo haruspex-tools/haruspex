@@ -8,8 +8,7 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/OpenPurchaseByIdRow"
-      },
-      "maxItems": 1
+      }
     },
     "OpenPurchaseByIdRow": {
       "description": "The type at results[0][] in mart.open_purchase_by_id.",

@@ -17,4 +17,62 @@ internal sealed record Row(EquatableArray<RowColumn> Columns, UnknownShape? Unli
     /// have deleted it since (<see cref="FoundRow"/>): the reason a scalar subquery of it states for being empty.
     /// </summary>
     public SourceLocation? Raced { get; init; }
+
+    /// <summary>
+    /// How many rows the query returns were every row it reads committed, so that no hint takes a key away (<see cref="Cardinality.Of"/>), for
+    /// the warning HAR2111 alone: no claim rests on it. A set operation's is <see cref="Rows"/>.
+    /// </summary>
+    public IrCardinality CommittedRows
+    {
+        get => Rows != IrCardinality.Many ? Rows : field;
+        init;
+    } = IrCardinality.Many;
+
+    /// <summary>The keys its rows have, for the same warning alone (<see cref="Cardinality.KeysOut"/>); none for a set operation, and none where it returns one row at most.</summary>
+    public EquatableArray<RelationKey> CommittedKeys { get; init; } = [];
+
+    /// <summary>Whether a subquery or a function call may repeat its rows (<see cref="Cardinality.RepeatedBySubquery"/>), so that no key of what it reads is one of its own.</summary>
+    public bool Repeated { get; init; }
+
+    /// <summary>Whether it always has a row: exactly one, or one that a scan may repeat, which takes none away.</summary>
+    public bool AtLeastOne
+    {
+        get => field || Rows == IrCardinality.One;
+        init;
+    }
+
+    /// <summary>How many rows it would have if the server sought every key (<see cref="CountedAs.Sought"/>), for the note HAR2112 alone.</summary>
+    public IrCardinality SoughtRows { get; init; } = IrCardinality.Many;
+
+    /// <summary>How many rows it has with no key to bound them (<see cref="CountedAs.Keyless"/>), for that note alone.</summary>
+    public IrCardinality KeylessRows
+    {
+        get => Rows == IrCardinality.One ? IrCardinality.One : field;
+        init;
+    } = IrCardinality.Many;
+
+    /// <summary>The same where an <c>APPLY</c> runs it for each row of another (<see cref="CountedAs.KeylessForEachRow"/>).</summary>
+    public IrCardinality KeylessRowsForEachRow { get; init; } = IrCardinality.Many;
+
+    /// <summary>The note that a scan costs it the claim of one row at most (<see cref="RepeatedRows"/>), or null when none does.</summary>
+    public Diagnostic? RepeatedBy { get; init; }
+
+    /// <summary>
+    /// The row as it is where the query is a plain lookup and a statement's own, or read by a name in one that is (<see cref="CountedAs.Plain"/>); null where the query
+    /// isn't plain, or reads nothing that a columnstore index or an indexed view may have scanned.
+    /// </summary>
+    public Row? AsPlain { get; init; }
+
+    /// <summary>What from outside the query it looks up a row by a key with, so that it may repeat a row it is read for (<see cref="Cardinality.LookedUp(BoundQuery, ReadScope, bool, bool, bool)"/>).</summary>
+    public KeyedBy LookedUp { get; init; }
+
+    /// <summary>The same where an <c>EXISTS</c> or <c>IN</c> reads it, so that a second match of a table it reads itself adds nothing.</summary>
+    public KeyedBy LookedUpInTest { get; init; }
+
+    /// <summary>
+    /// Whether <c>FOR JSON … WITHOUT_ARRAY_WRAPPER</c> over the query may write several objects, for the warning that says so
+    /// (<see cref="SeveralObjects"/>); no claim rests on it. False for a query without that clause. A set operation's row leaves it null: its
+    /// <see cref="Rows"/> say it.
+    /// </summary>
+    public bool? Several { get; init; }
 }

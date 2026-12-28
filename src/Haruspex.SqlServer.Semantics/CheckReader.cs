@@ -20,7 +20,7 @@ namespace Haruspex.SqlServer.Semantics;
 /// records which), a constraint added by <c>ALTER TABLE</c> is not
 /// read at all, and nor is one that is <c>NOT FOR REPLICATION</c>, which a replication agent's writes bypass. All
 /// observed, and kept as CheckConstraintObservationTests. What the source can't show is a live database that has
-/// drifted from it: a constraint disabled by hand on the server, or by a NOCHECK in dynamic SQL, is outside static analysis, and a project's facts
+/// drifted from it: a constraint disabled by hand on the server, or by a NOCHECK in dynamic SQL built at run time, is outside static analysis, and a project's facts
 /// hold only for a database deployed from it and not changed since.</para>
 /// <para><b>Names that differ only in case.</b> Nothing is read for a column when the table has another whose name differs from
 /// its only in case, as a database of a case-sensitive collation allows: a constraint's names are matched ignoring case, so it
@@ -84,8 +84,8 @@ public static class CheckReader
         if (check.DisabledAt is not null || check.IsNotForReplication)
             return null;
 
-        // A column another's name differs from only in case: the constraint's names can't be told apart without the database's
-        // collation, which haruspex doesn't model, and read ignoring case one column's CHECK would narrow both (decision 0107).
+        // A column another's name differs from only in case: the constraint's names are compared here ignoring case, as a table's columns
+        // are looked up everywhere, so one column's CHECK would narrow both (decision 0107).
         if (table.Columns.Any(other => Same(other.Name, column.Name) && !other.Name.Equals(column.Name, StringComparison.Ordinal)))
             return null;
 

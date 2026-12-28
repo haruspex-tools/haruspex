@@ -8,8 +8,7 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/TabSummaryRow"
-      },
-      "maxItems": 1
+      }
     },
     "TabSummaryRow": {
       "description": "The type at results[0][] in cafe.tab_summary.",

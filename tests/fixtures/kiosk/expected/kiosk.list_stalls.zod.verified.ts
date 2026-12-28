@@ -19,7 +19,7 @@ export const ListStallsRowSchema = z.object({
   kind: z.string().max(10),
   /**
    * Not known (sqlcmd-variable); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: write the value in place of the variable, if every deployment gives the same. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain kiosk.list_stalls reach
    */
   reach: z.unknown(),

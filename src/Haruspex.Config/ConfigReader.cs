@@ -187,6 +187,10 @@ public static class ConfigReader
                         }
 
                         break;
+                    case "catalogCollation":
+                        if (Choice(member.Value, path, [.. CatalogCollations.Values]) is { } catalog)
+                            config = config with { CatalogCollation = catalog };
+                        break;
                     case "compatibilityLevel":
                         // Compared as a decimal, so that 120.0 is the 120 it is to the config file's schema.
                         if (member.Value is JsonOtherValue { Kind: JsonTokenType.Number } number && decimal.TryParse(number.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var level) && HaruspexConfig.CompatibilityLevels.Any(l => l == level))
@@ -263,7 +267,7 @@ public static class ConfigReader
 
                         break;
                     default:
-                        Unknown(member, path, "$schema, source, baseline, references, builds, collation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge");
+                        Unknown(member, path, "$schema, source, baseline, references, builds, collation, catalogCollation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge");
                         break;
                 }
             }
@@ -1524,11 +1528,17 @@ public static class ConfigReader
             return method + " " + Regex.Replace(text, @"\{[^{}]*\}", "{}");
         }
 
+        /// <summary>For a path that names a result set as <c>haruspex explain</c> does, <c>#2</c>, how the config file names it.</summary>
+        private static string SetHint(string path) =>
+            Regex.Match(path, "^#([1-9][0-9]{0,8})(?![0-9])") is { Success: true } set
+                ? $" The config file names a result set by its place from 0, so write results[{int.Parse(set.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture) - 1}]."
+                : "";
+
         private PathOverride? PathOverride(JsonMember entry, string path)
         {
             var at = new JsonLocation(file, path, entry.Line, entry.Column);
             if (!IrPath.TryParse(entry.Name, out _, out var problem))
-                Problems.Add(ConfigCodes.BadPath.At(at, problem));
+                Problems.Add(ConfigCodes.BadPath.At(at, problem + SetHint(entry.Name)));
             if (Object(entry.Value, path) is not { } body)
                 return null;
 
