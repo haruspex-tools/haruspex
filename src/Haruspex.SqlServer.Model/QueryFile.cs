@@ -18,8 +18,8 @@ namespace Haruspex.SqlServer.Model;
 /// every location in it names.
 /// </param>
 /// <param name="Span">The whole of its text.</param>
-/// <param name="Text">What it runs: the file's text, with LF line endings.</param>
-/// <param name="Statements">Its statements, the one batch, as parsed from <paramref name="Text"/>.</param>
+/// <param name="Text">What it runs: the file's text, with LF line endings, and without a <c>GO</c> before or after its one batch. A position in it is the file's.</param>
+/// <param name="Statements">Its statements, the one batch, as parsed from the file.</param>
 /// <param name="Declared">The parameters its declaration comments give a type, in the order written, each at its comment.</param>
 public sealed record QueryFile(string Path, SourceSpan Span, string Text, StatementList Statements, EquatableArray<Parameter> Declared)
 {

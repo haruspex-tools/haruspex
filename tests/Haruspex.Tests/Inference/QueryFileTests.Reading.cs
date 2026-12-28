@@ -15,6 +15,43 @@ public partial class QueryFileTests
             ["q.sql:1:1: error HAR1014: q.sql isn't one batch: GO splits it into 2 batches; GO is no part of SQL, but a client's separator, and a query file is run as one batch."],
             Refused("SELECT 1 AS one;\nGO\nSELECT 2 AS two;\n"));
 
+    [Theory]
+    [InlineData("SELECT 1 AS one;\nGO\n", "SELECT 1 AS one;\n")]
+    [InlineData("SELECT 1 AS one;\nGO", "SELECT 1 AS one;\n")]
+    [InlineData("SELECT 1 AS one;\n  go -- the end\n\n/* and\nmore */\n", "SELECT 1 AS one;\n  ")]
+    [InlineData("SELECT 1 AS one; -- kept\nGO\nGO\n-- not\nGO 1\n", "SELECT 1 AS one; -- kept\n")]
+    [InlineData("SELECT 1 AS one;\nGO;\n", "SELECT 1 AS one;\n")]
+    [InlineData("SELECT o.qty FROM shop.orders\nGO\n", "SELECT o.qty FROM shop.orders\n")]
+    [InlineData("GO\nSELECT 1 AS one;\n", "  \nSELECT 1 AS one;\n")]
+    [InlineData("-- a note\nGO 1 -- why\nGO\nSELECT 1 AS one;\nGO\n", "-- a note\n     -- why\n  \nSELECT 1 AS one;\n")]
+    // No separator to sqlcmd, but the parser takes it for one, and what is typed is what is sent.
+    [InlineData("GO shop.touch\n", "   shop.touch\n")]
+    [InlineData("SELECT 'a\nGO\n' AS one; /*\nGO\n*/", "SELECT 'a\nGO\n' AS one; /*\nGO\n*/")]
+    public void A_separator_around_the_one_batch_is_left_out_of_what_is_sent(string text, string sent)
+    {
+        var file = QueryFileReader.Parse(text, "q.sql").Expected();
+        Assert.Equal(sent, file.Text);
+        // A position in what is sent is the file's.
+        var first = file.Statements.Statements[0];
+        var at = first.StartOffset..(first.StartOffset + first.FragmentLength);
+        Assert.Equal(text[at], sent[at]);
+    }
+
+    [Fact]
+    public void A_declaration_after_the_last_separator_is_still_read() =>
+        Assert.Equal(["@id"], QueryFileReader.Parse("SELECT @id AS id;\nGO\n-- @param @id int\n", "q.sql").Expected().Declared.Select(p => p.Name));
+
+    [Theory]
+    [InlineData("SELECT 1 AS one;\nGO 2\n", 2)]
+    [InlineData("SELECT 1 AS one;\nGO\nGO 5 -- times\n", 3)]
+    public void A_file_whose_go_has_a_count_is_refused_since_a_query_runs_once(string text, int line) =>
+        Assert.Equal(
+            [$"q.sql:{line}:1: error HAR1014: q.sql isn't one batch: this GO has a count, which runs the batch several times; GO is no part of SQL, but a client's separator, and a query file is run once."],
+            Refused(text));
+
+    [Fact]
+    public void A_count_of_none_is_refused_by_the_parser() => Assert.StartsWith("q.sql:2:4: error HAR1001:", Assert.Single(Refused("SELECT 1 AS one;\nGO 0\n")), StringComparison.Ordinal);
+
     [Fact]
     public void A_file_with_no_statement_is_refused() =>
         Assert.Equal(["q.sql:1:1: error HAR1014: q.sql isn't one batch: it holds no statement, so it runs nothing."], Refused("-- nothing yet\n"));

@@ -337,7 +337,7 @@ split into parts along the constructs it covers. The families today:
 | The collation names are compared by | `NameComparisonTests`, `NameMapTests`, `OtherSpellingTests`, `ConstructTests` (`ConstructTests.Collations.cs`) | `NameCollationObservationTests`, `NameClaimObservationTests`, `RefusedNameObservationTests` | none | [decision 0220](docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md), [decision 0248](docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md) |
 | Names a body may change | `NameChangeTests`, `QueryFileChangeTests` | `BindingObservationTests` (`BindingObservationTests.NameChanges.cs`) | none | "Flow statements", [binding](docs/internals/03-binding.md) |
 | Objects a statement renames or moves | `RenamedObjectTests`, and `ObjectNameTextTests` in `tests/Haruspex.Tests/Sources` | `RenamedObjectObservationTests` | none | [binding](docs/internals/03-binding.md) |
-| Query files | `QueryFileTests` | `QueryParameterObservationTests`, `QueryTextObservationTests` | the invented shop in `InferQuery.Shop` (`tests/Shared`) | "Query files", [decision 0059](docs/decisions/0059-a-query-file-s-parameters-are-typed-from-their-uses.md) |
+| Query files | `QueryFileTests` | `QueryParameterObservationTests`, `QueryTextObservationTests`, `QueryFileSeparatorObservationTests` | the invented shop in `InferQuery.Shop` (`tests/Shared`) | "Query files", [decision 0059](docs/decisions/0059-a-query-file-s-parameters-are-typed-from-their-uses.md) |
 
 Seventeen classes are named otherwise, for what they cover across families: `ConstructTests` (queries, results and sources
 in general, with `FOR JSON`'s rules in `ForJsonObservationTests` and `tests/fixtures/orders`), `FactFlowTests` (facts a
