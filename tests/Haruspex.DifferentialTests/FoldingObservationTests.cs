@@ -66,7 +66,7 @@ public partial class FoldingObservationTests(SqlServerFixture server)
     /// Runs <paramref name="queries"/> everywhere: each is SQL text with <c>{0}</c> where the plan's option goes (replaced, not formatted, so JSON's braces stay), and returns one
     /// string. Gives each query's answer, alone when every level and plan agree, or as <c>answer @ 130, 140 recompile | …</c>.
     /// </summary>
-    private async Task<string[]> Everywhere(Func<DbConnection, string, Task<string>> answer, IReadOnlyList<string> queries, IReadOnlyList<int>? levels = null)
+    private async Task<string[]> Everywhere(Func<DbConnection, string, Task<string>> answer, string[] queries, IReadOnlyList<int>? levels = null)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
@@ -79,7 +79,7 @@ public partial class FoldingObservationTests(SqlServerFixture server)
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
             await using var connection = await scratch.OpenAsync(token);
             Assert.Equal($"{level} {(level < 170 ? "195" : "ok")}", await LevelInForce(connection));
-            for (var i = 0; i < queries.Count; i++)
+            for (var i = 0; i < queries.Length; i++)
             {
                 foreach (var (plan, option) in Plans)
                     seen[i].Add(($"{level}{plan}", await answer(connection, queries[i].Replace("{0}", option, StringComparison.Ordinal))));
@@ -229,6 +229,42 @@ public partial class FoldingObservationTests(SqlServerFixture server)
             types);
     }
 
+    /// <summary>
+    /// What gives one of its rows' values, each over a literal, an expression the server folds to one or a derived table's
+    /// literal.
+    /// </summary>
+    private static readonly string[] Picked =
+    [
+        "MAX(3)", "MIN(3)", "MAX(DISTINCT 3)", "MAX(-70000)", "(MAX(3))", "-MAX(3)", "MAX(NULLIF(70000, 4))", "MAX(IIF(1 = 1, 3, 4))", "MAX(IIF(1 = 1, 3, p.id))", "MIN(COALESCE(NULL, 3))",
+        "MAX(3) OVER ()", "MIN(3) OVER (PARTITION BY p.id)", "MAX(NULLIF(70000, 4)) OVER ()", "FIRST_VALUE(3) OVER (ORDER BY p.id)", "LAST_VALUE(3) OVER (ORDER BY p.id)",
+        "LAST_VALUE(IIF(1 = 1, 3, p.id)) OVER (ORDER BY p.id)", "LAG(3, 0) OVER (ORDER BY p.id)", "LEAD(3, 0) OVER (ORDER BY p.id)", "LAG(3, 1, 4) OVER (ORDER BY p.id)", "LEAD(3, 1, 4) OVER (ORDER BY p.id)",
+        "MAX(l.three)", "MAX(l.three) OVER ()", "LAG(l.three, 0) OVER (ORDER BY p.id)", "PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY l.three) OVER ()",
+    ];
+
+    [Fact]
+    public async Task What_an_aggregate_or_a_window_picks_counts_its_types_digits_though_every_row_has_one_literal()
+    {
+        // It is no constant any more: decimal(19,4) divided by it is decimal(30,15), as by a column. The same beside
+        // decimal(38,38) in a UNION, as a query, inside a COALESCE and as a derived table's column, where a literal would
+        // count its own. A percentile ordered by what is folded is refused (5308).
+        const string From = "FROM k2.product AS p CROSS JOIN (SELECT 3 AS three) AS l";
+        static bool IsWindow(string e) => e.Contains("OVER", StringComparison.Ordinal);
+        const string Approximate = "APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY l.three)";
+        string[] windows = [.. Picked.Where(IsWindow).Select(e => $"p.budget / {e}")];
+        string[] aggregates = [.. Picked.Where(e => !IsWindow(e)).Select(e => $"MAX(p.budget) / {e}")];
+        static string United(string query) => $"SELECT CAST(0.5 AS decimal(38,38)) AS v FROM k2.product UNION ALL SELECT {query}{{0}}";
+        static string[] Queries(string e) => [United($"{e} {From}"), United($"COALESCE({e}, 1) {From}"), United($"w.v FROM (SELECT {e} AS v {From}) AS w")];
+        string[] united = [.. Picked.SelectMany(Queries)];
+        string[] approximate = [$"SELECT MAX(p.budget) / {Approximate} AS v {From}{{0}}", .. Queries(Approximate)];
+        var answers = windows.Zip(await Types(From, windows))
+            .Concat(aggregates.Zip(await Everywhere(Described, [.. aggregates.Select(e => $"SELECT {e} AS v {From}{{0}}")])))
+            .Concat(united.Zip(await Everywhere(Described, united)))
+            .Concat(approximate.Zip(await Everywhere(Described, approximate, [160, 170])));
+        var others = answers.Where(a => a.Second != (a.First.Contains("UNION", StringComparison.Ordinal) ? "decimal(38,28)" : "decimal(30,15)")).Select(a => $"{a.First}: {a.Second}").ToList();
+        Assert.True(others.Count == 0, string.Join("\n", others));
+        Assert.Equal(["error 5308"], await Everywhere(Described, [$"SELECT PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY NULLIF(70000, 4)) OVER () AS v {From}{{0}}"]));
+    }
+
     [Fact]
     public async Task Nullif_of_two_literals_is_folded_inside_arithmetic_but_not_beside_other_values()
     {
@@ -279,7 +315,7 @@ public partial class FoldingObservationTests(SqlServerFixture server)
     /// <summary>The server's description of the first column of <paramref name="query"/>'s first result set.</summary>
     private static async Task<string> Described(DbConnection connection, string query)
     {
-        await using var describe = Command(connection, "SELECT system_type_name FROM sys.dm_exec_describe_first_result_set(@q, N'@d int, @r int, @v nvarchar(max)', 0);", query);
+        await using var describe = Command(connection, "SELECT ISNULL(system_type_name, CONCAT('error ', error_number)) FROM sys.dm_exec_describe_first_result_set(@q, N'@d int, @r int, @v nvarchar(max)', 0);", query);
         return (string)(await describe.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
     }
 

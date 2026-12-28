@@ -68,6 +68,16 @@ public partial class GraphIdTests
     }
 
     [Theory]
+    // A_graph_paths_last_value_counts_the_digits_of_what_its_argument_folds_to_but_min_and_max_their_types: LAST_VALUE is
+    // still what its argument folds to, one digit. Whether an IIF over a literal is folded isn't told, so it is unknown there.
+    [InlineData("LAST_VALUE(f.id)", "numeric(13,12)")]
+    [InlineData("MIN(IIF(1 = 1, 3, f.id))", "numeric(13,12)")]
+    [InlineData("MAX(IIF(1 = 1, 3, f.id))", "numeric(13,12)")]
+    [InlineData("LAST_VALUE(IIF(1 = 1, 3, f.id))", "unknown")]
+    public void A_graph_paths_last_value_counts_the_digits_of_what_its_argument_folds_to(string picked, string type) =>
+        Assert.StartsWith(type, Over($"1.0 / {picked} WITHIN GROUP (GRAPH PATH)"), StringComparison.Ordinal);
+
+    [Theory]
     // A_graph_path_aggregate_has_the_ordinary_aggregates_type, A_graph_path_aggregate_is_null_only_where_its_argument_is: the
     // ordinary aggregate's type, NULL only where the argument is (a path has a step), with the reasons the caller's settings give.
     [InlineData("COUNT(f.label) WITHIN GROUP (GRAPH PATH)", "int [CountOverflow]")]

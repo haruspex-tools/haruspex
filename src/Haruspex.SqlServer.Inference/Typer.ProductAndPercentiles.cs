@@ -91,6 +91,6 @@ internal sealed partial class Typer
         }
 
         EquatableArray<IrNullReason> because = ProvedAggregate(call, scope) ? [] : [.. argument.NullableBecause, .. Aggregate(call, scope)];
-        return discrete ? argument.WithNullableBecause(because) : Typed(ScalarType.Of(BuiltInType.Float), because, call);
+        return discrete ? argument.PickedFromRows(because) : Typed(ScalarType.Of(BuiltInType.Float), because, call);
     }
 }

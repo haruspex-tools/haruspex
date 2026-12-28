@@ -225,6 +225,13 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// </summary>
     public Value WithNullableBecause(EquatableArray<IrNullReason> because) => this with { NullableBecause = because, Digits = Digits, Pieces = Pieces };
 
+    /// <summary>
+    /// The value of one of the rows an aggregate or a window reads, null for these reasons. It keeps every fact but the
+    /// digits: it is no constant, even over a literal that is the same in every row, so an <c>int</c> counts its type's
+    /// (observed: What_an_aggregate_or_a_window_picks_counts_its_types_digits_though_every_row_has_one_literal).
+    /// </summary>
+    public Value PickedFromRows(EquatableArray<IrNullReason> because) => this with { NullableBecause = because, Digits = IntDigits.OfType, Pieces = Pieces };
+
     /// <summary>A value of a column, a variable or a computed result: one the server never folds, so <see cref="Digits"/> are its type's.</summary>
     public static Value Computed(Shape shape, EquatableArray<IrNullReason> nullableBecause, bool isLiveJson = false) =>
         new(shape, nullableBecause, isLiveJson) { Digits = IntDigits.OfType };

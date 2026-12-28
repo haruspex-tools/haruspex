@@ -342,7 +342,8 @@ The default is enforced by the language rather than by care. A C# `with` copies 
 digits unless the same `with` sets them, and a `Value` built new has unknown digits unless its rule states them:
 `Value.Computed` for a column, a variable or a computed result, which the server never folds (`IntDigits.OfType`), a
 literal's own count where one is read (`IntDigits.Literal`), and `Value.WithNullableBecause` where only whether it may be null
-changes and every other fact passes on.
+changes and every other fact passes on. `MAX`, `LAG` and the others that pick one row's value use `Value.PickedFromRows`: the value is
+the literal's, but it is no constant any more, so it counts the type's 10.
 
 The server's type rules read the same count, one end of that range at a time. There it is not on the type at all: an
 `Operand` carries it beside its `ScalarType`, every operand is built with its count named (`Operand.OfType`, or a number
