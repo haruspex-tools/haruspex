@@ -94,8 +94,9 @@ internal sealed class TransactionGuards
     public static bool SetsError(TSqlStatement statement) => statement is RaiseErrorStatement raise && (raise.RaiseErrorOptions & RaiseErrorOptions.SetError) != 0;
 
     /// <summary>
-    /// Whether a statement is a <c>TRY</c> whose <c>CATCH</c> may be left with <c>@@ERROR</c> at the error's number: by an exit before anything that sets it again, as every statement
-    /// does but a declaration without a value, a label, and a string or a procedure that does nothing (observed: <c>An_error_a_catch_leaves_at_once_is_still_the_last_one</c>).
+    /// Whether a statement is a <c>TRY</c> whose <c>CATCH</c> may be left with <c>@@ERROR</c> at the error's number: by an exit before anything that is known to set it to 0. A
+    /// declaration without a value, a label, a string or a procedure that does nothing, and a <c>SET</c> that works when its batch is parsed, as <c>SET QUOTED_IDENTIFIER</c>,
+    /// don't (observed: <c>What_a_catch_does_before_it_is_left_may_set_the_error_again</c>).
     /// </summary>
     /// <param name="statement">The statement.</param>
     public static bool LeavesError(TSqlStatement statement) => statement is TryCatchStatement { CatchStatements: { } caught } && Leaves(caught) == true;
@@ -110,9 +111,11 @@ internal sealed class TransactionGuards
                 // A RETURN that gives a value sets it again, and so does the test of the loop that a CONTINUE goes back to.
                 ReturnStatement { Expression: null } or GoToStatement or BreakStatement => true,
                 BeginEndBlockStatement block => Leaves(block.StatementList),
-                DeclareVariableStatement declared when declared.Declarations.All(d => d.Value is null) => null,
-                DeclareTableVariableStatement or LabelStatement or ExecuteStatement => null,
-                _ => false,
+                DeclareVariableStatement declared when declared.Declarations.Any(d => d.Value is not null) => false,
+                IfStatement or WhileStatement or TryCatchStatement or PrintStatement or RaiseErrorStatement or ThrowStatement or WaitForStatement or ReturnStatement => false,
+                SetVariableStatement { CursorDefinition: null } or SelectStatement or DataModificationStatement => false,
+                BeginTransactionStatement or CommitTransactionStatement or RollbackTransactionStatement => false,
+                _ => null,
             };
             if (leaves is { } known)
                 return known;

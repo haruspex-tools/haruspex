@@ -205,6 +205,7 @@ public class SkippedKeyTests
     [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH RETURN 1; END CATCH;", true)]
     [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH DECLARE @n int = 1; RETURN; END CATCH;", true)]
     [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH PRINT 'kept'; RETURN; END CATCH;", true)]
+    [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH BEGIN TRAN; COMMIT; RETURN; END CATCH;", true)]
     [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH END CATCH; RETURN;", true)]
     public void A_module_that_leaves_its_catch_at_once_leaves_the_error(string run, string module, bool hasKey)
     {
@@ -219,8 +220,22 @@ public class SkippedKeyTests
     [InlineData("EXEC (N'');", false)]
     [InlineData("EXEC dbo.load;", false)]
     [InlineData("BEGIN DECLARE @n int; END", false)]
-    [InlineData("BEGIN SET NOCOUNT ON; END", true)]
+    [InlineData("SET QUOTED_IDENTIFIER ON;", false)]
+    [InlineData("SET PARSEONLY OFF;", false)]
+    [InlineData("SET OFFSETS SELECT OFF;", false)]
+    [InlineData("SET FIPS_FLAGGER OFF;", false)]
+    [InlineData("LINENO 5;", false)]
+    [InlineData("DECLARE @c CURSOR;", false)]
+    [InlineData("SET NOCOUNT ON;", false)]
+    [InlineData("BEGIN PRINT 'kept'; END", true)]
     [InlineData("IF 1 = 0 PRINT 'none';", true)]
+    [InlineData("WHILE 1 = 0 PRINT 'none';", true)]
+    [InlineData("WAITFOR DELAY '00:00:00';", true)]
+    [InlineData("RAISERROR ('said', 10, 1);", true)]
+    [InlineData("DECLARE @n int; SET @n = 1;", true)]
+    [InlineData("DECLARE @n int; SELECT @n = 1;", true)]
+    [InlineData("INSERT INTO dbo.tray SELECT 1 WHERE 1 = 0;", true)]
+    [InlineData("IF @@TRANCOUNT = 0 PRINT 'none'; ELSE PRINT 'open';", true)]
     [InlineData("BEGIN TRY DECLARE @n int; END TRY BEGIN CATCH THROW; END CATCH;", true)]
     public void What_a_catch_does_before_it_is_left_may_set_the_error_again(string first, bool hasKey) => Assert.Equal(
         hasKey,

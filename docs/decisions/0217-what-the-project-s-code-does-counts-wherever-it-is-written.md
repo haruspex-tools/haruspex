@@ -112,8 +112,8 @@ in an application's database: a body that builds the name of a table it then dro
     refuses leaves the definition that stood before it, and haruspex describes the one in the script." So `IF @@ERROR <> 0 ROLLBACK` isn't taken, and its `ELSE` is. The assumption doesn't cover
     `RAISERROR … WITH SETERROR`, which sets `@@ERROR` with a message that is no error, in a procedure or in a trigger that nothing names too. So where anything of the project has one, no guard on `@@ERROR` counts.
     Nor does the assumption cover an error that a `CATCH` keeps to itself. In that `CATCH`, `@@ERROR` is the error's number, so a guard on it there says nothing. After it `@@ERROR` is 0 again, unless
-    the `CATCH` is left at once by a `RETURN` without a value, a `GOTO` or a `BREAK`, with nothing before it but a declaration without a value, a label, or a string or a procedure that does nothing. Then the number stays, for the next batch and
-    for the caller of a procedure too, so such a `CATCH` anywhere in the project counts as `SETERROR` does. A `ROLLBACK`, an `IF` or a `PRINT` before the exit sets it to 0.
+    the `CATCH` is left at once by a `RETURN` without a value, a `GOTO` or a `BREAK`, before anything that sets it to 0. A declaration without a value, a label, a string or a procedure that does nothing, `LINENO`, and a `SET` that works when its batch is parsed, as `SET QUOTED_IDENTIFIER`, don't. Then the number stays, for the next batch and
+    for the caller of a procedure too, so such a `CATCH` anywhere in the project counts as `SETERROR` does. A `ROLLBACK`, an `IF`, a `PRINT`, a query or a write before the exit sets it to 0. A statement that haruspex doesn't know to do so is taken not to.
   - *`XACT_STATE()`,* which is 1 in such a transaction, and anything but 0 in any. An error that a `CATCH` keeps to itself may leave it at -1 until the batch ends, and the
     assumption doesn't cover that either. So in such a `CATCH`, and after a `TRY` or an `EXEC` in its batch, only a test that is the same for 1 and -1 counts. In a loop, or before a `GOTO` back, that goes for a test written before the `TRY` too.
 
