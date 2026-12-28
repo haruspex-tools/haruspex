@@ -201,6 +201,8 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
             "SELECT k.a FROM dbo.once AS o JOIN dbo.k AS k ON k.a = o.a", "SELECT k.a FROM dbo.grouped AS o RIGHT JOIN dbo.k AS k ON k.a = o.a", "SELECT k.a FROM dbo.k AS k RIGHT JOIN dbo.once AS o ON k.a = o.a", "SELECT k.a FROM dbo.checked_top AS o, dbo.k AS k",
             "SELECT k.a FROM (dbo.once AS o JOIN dbo.k2 AS k2 ON k2.id = o.a) JOIN dbo.k AS k ON k.a = o.a", "SELECT k.a FROM dbo.k2 AS k2 JOIN (dbo.once AS o JOIN dbo.k AS k ON k.a = o.a) ON k2.id = o.a", "SELECT k.a FROM (SELECT DISTINCT i.z FROM dbo.k2 AS i) AS o JOIN dbo.k AS k ON k.a = o.z",
             "SELECT k.a FROM (SELECT i.z FROM dbo.k2 AS i UNION SELECT 1) AS o JOIN dbo.k AS k ON k.a = o.z", "SELECT k.a FROM (SELECT MAX(i.z) AS z FROM dbo.k2 AS i) AS o JOIN dbo.k AS k ON k.a = o.z", "SELECT k.a FROM (VALUES (1)) AS o (z) JOIN dbo.k AS k ON k.a = o.z",
+            "SELECT k.a FROM (SELECT TOP (1) 1 AS z FROM dbo.k2 AS i ORDER BY MAX(i.z)) AS o JOIN dbo.k AS k ON k.a = o.z", "SELECT k.a FROM (SELECT 1 AS z FROM dbo.k2 AS i ORDER BY COUNT(*) OFFSET 0 ROWS) AS o JOIN dbo.k AS k ON k.a = o.z",
+            "SELECT k.a FROM (SELECT TOP (1) 1 AS z FROM dbo.k2 AS i ORDER BY i.z) AS o JOIN dbo.k AS k ON k.a = o.z",
             "SELECT k.a FROM (SELECT TOP (1) i.z FROM dbo.k2 AS i) AS o JOIN dbo.k AS k ON k.a = o.z", "SELECT k.a FROM (SELECT i.z + 0 AS z FROM dbo.k2 AS i) AS o JOIN dbo.k AS k ON k.a = o.z",
             "SELECT i.a FROM (SELECT k.a FROM dbo.once AS o JOIN dbo.k AS k ON k.a = o.a) AS i JOIN dbo.k2 AS k2 ON k2.id = i.a", "SELECT k.a FROM dbo.once AS o CROSS APPLY (SELECT j.a FROM dbo.k AS j WHERE j.a = o.a) AS k", "SELECT k.a FROM dbo.over_once_first AS o JOIN dbo.k AS k ON k.a = o.a",
         ];

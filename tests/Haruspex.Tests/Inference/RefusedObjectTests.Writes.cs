@@ -91,6 +91,8 @@ public partial class RefusedObjectTests
     [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM dbo.kc_top AS d RIGHT JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)")]
     [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (SELECT MAX(k.a) AS a FROM dbo.k AS k) AS d JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)")]
     [InlineData("DECLARE @i int; WITH q AS (SELECT v.z FROM dbo.kd_first AS v JOIN dbo.k AS k ON k.id = v.id) UPDATE q SET @i = CAST(1 AS date)")]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (SELECT TOP (1) 1 AS a FROM dbo.k AS k ORDER BY MAX(k.a)) AS d JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)")]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (SELECT 1 AS a FROM dbo.k AS k ORDER BY COUNT(*) OFFSET 0 ROWS) AS d JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)")]
     [InlineData("MERGE dbo.kc_top AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN DELETE OUTPUT CAST(1 AS date);")]
     [InlineData($"WITH q AS (SELECT k.a FROM dbo.k AS k GROUP BY k.a) UPDATE q SET a = {Date}")]
     // Refused for writing through a grouped derived table (4418), a history, a recursion or a collation (4421).
@@ -160,6 +162,7 @@ public partial class RefusedObjectTests
     [InlineData("WITH q AS (SELECT i.a FROM (SELECT k.a FROM dbo.k AS k) AS i) DELETE q OUTPUT CAST(1 AS date)", 529)]
     [InlineData("MERGE dbo.kj AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN DELETE OUTPUT CAST(1 AS date);", 529)]
     [InlineData("DECLARE @i int; UPDATE dbo.kd_second SET @i = CAST(1 AS date)", 529)]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (SELECT TOP (1) 1 AS a FROM dbo.k AS k ORDER BY k.a) AS d JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)", 529)]
     [InlineData("MERGE dbo.kd_first AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET z = 1 OUTPUT CAST(1 AS date);", 529)]
     [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (VALUES (1)) AS d (a) JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)", 529)]
     [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (SELECT k.a + 0 AS a FROM dbo.k AS k) AS d JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)", 529)]

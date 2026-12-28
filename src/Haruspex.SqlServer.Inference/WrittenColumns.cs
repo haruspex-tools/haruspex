@@ -193,10 +193,10 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         _ => false,
     };
 
-    /// <summary>One that selects no plain column and calls a function may be of an aggregate, so it counts as one that takes none.</summary>
+    /// <summary>One that selects no plain column and calls a function, in its <c>ORDER BY</c> if not in what it selects, may be of an aggregate, so it counts as one that takes none.</summary>
     private bool TakesWrites(BoundQuery query, Binder binder) =>
         Written(query) is { Scope.Sources: [var first, ..], Query: var written } && Selected(query, binder) is { } columns
-        && (columns.Any(c => c is not null) || !Calls.In(written.SelectElements)) && TakesWrites(first, binder);
+        && (columns.Any(c => c is not null) || !Calls.In(written)) && TakesWrites(first, binder);
 
     private static List<StoredColumn>? OfTable(ITable table, IList<ColumnReferenceExpression> columns)
     {
@@ -361,11 +361,12 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     {
         private bool found;
 
-        public static bool In(IList<SelectElement> elements)
+        public static bool In(QuerySpecification query)
         {
             var finder = new Calls();
-            foreach (var element in elements)
+            foreach (var element in query.SelectElements)
                 element.Accept(finder);
+            query.OrderByClause?.Accept(finder);
             return finder.found;
         }
 
