@@ -470,6 +470,14 @@ null (515), and the facets of both. Before any write the column holds no row and
   (`A_switch_moves_every_row_of_one_temporary_table_into_another`). So is any temporary table that a statement names in a place whose
   effect on it isn't modelled (`OtherTemporaryUses`).
 
+### How many rows a body's own table has
+
+A temporary table the body creates, or a table variable it declares, has one row at most while one statement at most has inserted into it, and that inserts one row at most whatever a scan
+does (`HeldRows`, on `KnownTable.Held` and in `FlowState.Inserted`; [decision 0262](../../docs/decisions/0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md), observed in
+`OneRowTableObservationTests`). A second insert makes it any number, and so does any write that isn't an `INSERT` of rows the walk counts. No `DELETE` takes a row off. A lookup that a scan may
+meet twice is a level of its own, which the claim takes as any number and the warning HAR2111 as one row
+([JSON of several objects](../../docs/json-of-several-objects.md)). Exactly one is never claimed.
+
 ### A temporary table's keys
 
 A temporary table has the keys SQL Server enforces on it at that point, and a query over it uses them as it uses a table's
@@ -2547,7 +2555,8 @@ type only, since its named node is the committed reading's; that claims less. Th
 needs another session splitting pages during the scan); Microsoft documents it, and dropping the claim only claims less. Such a read
 can also return a row that a `CHECK` is about to refuse (`A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse`), so what a `CHECK`
 proves goes too, wherever the keys do ([decision 0251](../../docs/decisions/0251-a-row-no-constraint-judged-keeps-its-columns-types.md), `Cardinality.IsJudged`).
-A computed column is read as its table is, through a view too.
+A computed column is read as its table is, through a view too. The body's own `#t` or `@t` keeps its keys and its count, since no other session writes it
+(`A_read_at_any_level_gives_the_one_row`); under a CTE's or derived table's name that is read uncommitted, it doesn't.
 `NOT NULL` stays, and so do the checks of a temporary table or a table variable, which only its session writes. Those of `inserted` and `deleted` go
 with the level, though they would hold (`A_write_waits_for_the_row_it_changes_and_gives_no_row_it_refuses`): no rule of their own is worth it. What
 is observed, in `ReadUncommittedObservationTests`, is how far the isolation level reaches

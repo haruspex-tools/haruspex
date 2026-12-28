@@ -268,8 +268,8 @@ public static class RenameCases
 
         // Nothing that rests on no name of the project is lost, nor anything an index's or a column's rename leaves.
         ["an object, and a procedure that reads none"] = new("n: 1", "one of n int", "DECLARE @old sysname = 'dbo.gone'; EXEC sp_rename @old, 'spare', 'INDEX';", "CREATE PROCEDURE dbo.p AS SELECT 1 AS n;"),
-        ["an index, of a procedure's temporary table"] = new("v: 7", FreeV, "DECLARE @old sysname = 'dbo.gone'; EXEC sp_rename @old, 'spare', 'COLUMN';", "CREATE PROCEDURE dbo.p AS BEGIN CREATE TABLE #t (v int NOT NULL); INSERT #t VALUES (7); SELECT v FROM #t; END;"),
-        ["a body's new name, and a temporary table"] = InBody("v: 7", FreeV, Shrub, "CREATE PROCEDURE dbo.q AS DECLARE @b sysname = 'plant'; EXEC sp_rename 'dbo.shrub', @b;", "CREATE PROCEDURE dbo.p AS BEGIN CREATE TABLE #t (v int NOT NULL); INSERT #t VALUES (7); SELECT v FROM #t; END;"),
+        ["an index, of a procedure's temporary table"] = new("v: 7", "one of v int", "DECLARE @old sysname = 'dbo.gone'; EXEC sp_rename @old, 'spare', 'COLUMN';", "CREATE PROCEDURE dbo.p AS BEGIN CREATE TABLE #t (v int NOT NULL); INSERT #t VALUES (7); SELECT v FROM #t; END;"),
+        ["a body's new name, and a temporary table"] = InBody("v: 7", "one of v int", Shrub, "CREATE PROCEDURE dbo.q AS DECLARE @b sysname = 'plant'; EXEC sp_rename 'dbo.shrub', @b;", "CREATE PROCEDURE dbo.p AS BEGIN CREATE TABLE #t (v int NOT NULL); INSERT #t VALUES (7); SELECT v FROM #t; END;"),
         ["a body's new name, and a table with its schema"] = InBody("v: 7", FreeV, New + " " + Shrub, NewRow, "CREATE PROCEDURE dbo.q AS DECLARE @b sysname = 'spare'; EXEC sp_rename 'dbo.shrub', @b;", ReadsV),
         ["a body's new name, and a table of another name that a body takes away"] = InBody(
             "v: x", "v unknown", TwoTables, TwoTablesRow, "CREATE PROCEDURE dbo.q AS BEGIN DECLARE @b sysname = 'plant'; EXEC sp_rename 'dbo.plant', 'spare'; EXEC sp_rename 'dbo.shrub', @b; END;", ReadsV),

@@ -226,6 +226,7 @@ no record was deleted to make them.
 | [0259](0259-go-with-a-count-runs-its-batch-that-often.md) | 26 Dec 2026 | `GO` with a count runs its batch that often |
 | [0260](0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md) | 26 Dec 2026 | A refusal is said only over what the server surely creates |
 | [0261](0261-a-changed-procedure-s-parameters-have-no-type.md) | 26 Dec 2026 | A changed procedure's parameters have no type |
+| [0262](0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md) | 27 Dec 2026 | A body's own table filled once with one row has one at most |
 | [0263](0263-a-statement-that-always-fails-is-warned-of.md) | 27 Dec 2026 | A statement that always fails is warned of |
 
 ## Writing a record

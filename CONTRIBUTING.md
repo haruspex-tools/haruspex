@@ -280,6 +280,7 @@ split into parts along the constructs it covers. The families today:
 | What a filter proves of a column's value | `FilterValueTests` | `FilterValueObservationTests` | `tests/fixtures/sets` | "Refinement", [decision 0153](docs/decisions/0153-a-filter-proves-the-values-it-compares-a-column-with.md) |
 | Parameters a guard refuses NULL | `NullArgumentTests` | `StatementFlowObservationTests` (`StatementFlowObservationTests.Refusals.cs`, `StatementFlowObservationTests.Raises.cs`), `MssqlDriverObservationTests` | `tests/fixtures/wicket` | "Parameters a guard refuses NULL", "Conditions that can't raise", [decision 0158](docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md), [decision 0161](docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md) |
 | What a declared temporary table or table variable holds | `StoredFactsTests` | `StoredFactsObservationTests` | `tests/fixtures/scopes`, `tests/fixtures/sets` | "What a declared column stores", [decision 0155](docs/decisions/0155-a-declared-table-holds-what-its-writes-stored.md) |
+| How many rows a body's own table has | `OneRowTableTests`, `HeldRowsTests` | `OneRowTableObservationTests`, `GuaranteeObservationTests` | none | "How many rows a body's own table has", [decision 0262](docs/decisions/0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md) |
 | Full-text table functions | `FullTextTests` | `FullTextObservationTests` | `tests/fixtures/glossary` | "Full-text table functions", [decision 0135](docs/decisions/0135-a-full-text-search-s-key-is-its-key-column-s-type-and-its-rank-is-nullable.md) |
 | Set operations and joins | `SetJoinTests` | `SetJoinObservationTests` | `tests/fixtures/sets` | "Set operations", "CROSS JOIN and FULL OUTER JOIN", "OPENJSON" |
 | Combining types | `SetTypeTests` | `SetTypeObservationTests`, `SetTypeGridTests` | `tests/fixtures/bazaar` | "Combining types" |
@@ -348,7 +349,7 @@ the server), `OpaqueSweepTests` (a value of no type haruspex models through ever
 running each claim on the server), `TypePairTests` (every type beside every other, in each construct that gives its values one type), `ConversionsTests` (the table of conversions as
 data, each row observed in `ConversionObservationTests`), `FunctionTableTests` (the table of built-in functions as data: a row
 for each function of the catalogue, each observed), `GuaranteeObservationTests` (what the README's assumptions and known gaps
-say SQL Server does), `SeveralObjectsTests`, `SeveralObjectsLocalTableTests` and `SeveralObjectsNamedKeyTests` (the warning for
+say SQL Server does), `SeveralObjectsTests`, `SeveralObjectsLocalTableTests`, `HeldRowsTests` and `SeveralObjectsNamedKeyTests` (the warning for
 `WITHOUT_ARRAY_WRAPPER` over several rows, over a body's own table filled once, and over a name filtered by its key, observed in
 `SeveralObjectsObservationTests`) and, in Semantics, `BuiltInTypeObservationTests` (the
 catalogue of built-in types, row by row, against the server) and `SchemaFactsTests` (what types, alias types and CHECK constraints

@@ -11,7 +11,8 @@ namespace Haruspex.SqlServer.Semantics;
 /// The places that are modelled are listed, rather than those that aren't, so a new one makes a table unknown until someone reads it:
 /// a <c>FROM</c> and a write's target, the table that a statement defines, alters, truncates or drops, that of its index, and three that
 /// change no table: <c>SET IDENTITY_INSERT</c>, <c>OPENXML … WITH</c> a table's name, which reads its columns, and a foreign key, which the
-/// server doesn't enforce for a temporary table.
+/// server doesn't enforce for a temporary table. The statements that write a <c>text</c> column through a pointer name the table
+/// inside a column's name (<c>#t.n</c>), which isn't looked at here. Nothing is claimed after one now, and whoever models them has to count it as a write of the table.
 /// </remarks>
 public static class OtherTemporaryUses
 {

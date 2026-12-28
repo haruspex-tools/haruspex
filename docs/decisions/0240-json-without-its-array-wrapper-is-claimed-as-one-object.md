@@ -32,8 +32,8 @@ claim:
 - A derived table, CTE, view or inline function has a key that a comparison outside it can fix: a key of one table inside it, where each row of
   that table meets one row at most of the others, or the columns of a plain `GROUP BY`. The cardinality takes a key only through a view or
   an inline function that reads one table.
-- A temporary table or table variable that one statement filled, with one row at most, is one row. The cardinality of a query over it is `many`
-  unless a key is fixed.
+- A temporary table or table variable that one statement filled, with one row at most, is one row, even if that was a lookup that a scan may repeat. The cardinality
+  takes only one filled with one row whatever a scan does ([decision 0262](0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md)).
 - Under `AUTO` only the outermost table has to be one row, since the others' rows nest inside its object. That needs a column of another
   table in the select list: an expression over one nests nothing. The outermost table has to be one row for the
   whole result: a table on the optional side of an outer join, or one that `CROSS APPLY` reads for each outer row, gives several objects.

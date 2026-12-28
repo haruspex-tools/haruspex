@@ -27,7 +27,8 @@ internal sealed record KnownTable(LocalName Name, EquatableArray<TempColumn> Col
 
     /// <summary>
     /// How many rows it may hold here. A <c>DELETE</c> or <c>TRUNCATE</c> takes none off, since a <c>ROLLBACK</c> brings the rows
-    /// back (observed: Rows_a_rollback_brings_back_are_beside_the_ones_inserted_after_it).
+    /// back (observed: Rows_a_rollback_brings_back_are_beside_the_ones_inserted_after_it). A claim rests on it, so a statement that may add a row has to
+    /// count it here or make the table unknown.
     /// </summary>
     public HeldRows Held { get; init; }
 

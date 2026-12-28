@@ -72,7 +72,7 @@ internal sealed partial class Walker
                 null,
                 identity[i])
             { Widths = c.Widths });
-            return new KnownTable(name, [.. columns]) { Held = row.CommittedRows.AsHeld() };
+            return new KnownTable(name, [.. columns]) { Held = row.AsHeld() };
         }, why => Unknown(name, why));
         return state.WithTemp(name, table);
     }
@@ -246,7 +246,7 @@ internal sealed partial class Walker
         if (rows is null)
             return state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement, "The insert's values do not match its columns one to one.", at)));
 
-        return state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(spec.InsertSource, rows)) with { Held = table.Held.Plus(count) });
+        return state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(spec.InsertSource, rows)) with { Held = table.Held.Plus(count.Limited(spec.TopRowFilter)) });
     }
 
     /// <summary>
@@ -389,7 +389,7 @@ internal sealed partial class Walker
                 var row = typer.Outermost(query, scope);
                 if (row.Unlisted is { } unlisted)
                     return ([[.. Enumerable.Range(0, count).Select(_ => Value.Unknown(unlisted))]], HeldRows.Many);
-                return (row.Columns.Count == count ? [[.. row.Columns.Select(c => c.Value)]] : null, row.CommittedRows.AsHeld());
+                return (row.Columns.Count == count ? [[.. row.Columns.Select(c => c.Value)]] : null, row.AsHeld());
             default:
                 return ([[.. Enumerable.Range(0, count).Select(_ => Value.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, "This insert's source is not modelled yet.", at)))]], HeldRows.Many);
         }
