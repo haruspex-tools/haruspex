@@ -33,16 +33,16 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     private bool ansiNullsOff = !settings.AnsiNulls;
 
     /// <summary>The procedures this script defines, alters or drops, played in its order (<see cref="ScriptDefinitions{T}"/>).</summary>
-    private readonly ScriptDefinitions<Procedure> procedures = new(into.Diagnostics);
+    private readonly ScriptDefinitions<Procedure> procedures = new(into.Names, into.Diagnostics);
 
     /// <summary>The functions this script defines, alters or drops, played in its order; one never replaces another of another kind.</summary>
-    private readonly ScriptDefinitions<Function> functions = new(into.Diagnostics, (standing, replacing) => standing.GetType() == replacing.GetType());
+    private readonly ScriptDefinitions<Function> functions = new(into.Names, into.Diagnostics, (standing, replacing) => standing.GetType() == replacing.GetType());
 
     /// <summary>The views this script defines, alters or drops, played in its order.</summary>
-    private readonly ScriptDefinitions<ViewDefinition> views = new(into.Diagnostics);
+    private readonly ScriptDefinitions<ViewDefinition> views = new(into.Names, into.Diagnostics);
 
     /// <summary>The synonyms this script creates or drops, played in its order; there is no <c>ALTER SYNONYM</c>.</summary>
-    private readonly ScriptDefinitions<Synonym> synonyms = new(into.Diagnostics);
+    private readonly ScriptDefinitions<Synonym> synonyms = new(into.Names, into.Diagnostics);
 
     /// <summary>What stands around each definition of the script being read.</summary>
     private ScriptCreations? creations;
@@ -194,9 +194,10 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                 break;
             case CreateProcedureStatement or CreateOrAlterProcedureStatement:
                 var procedure = ModuleReader.Procedure((ProcedureStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff };
-                procedures.Create(procedure.Name, procedure, At(statement), statement is CreateOrAlterProcedureStatement);
-                if (statement is CreateOrAlterProcedureStatement)
-                    into.CreatedOrAltered.Add(Changed(procedure.Name, RedefiningStatement.CreateOrAlterProcedure, statement));
+                var procedureOrAlter = statement is CreateOrAlterProcedureStatement ? Changed(procedure.Name, RedefiningStatement.CreateOrAlterProcedure, statement) : null;
+                procedures.Create(procedure.Name, procedure, At(statement), procedureOrAlter);
+                if (procedureOrAlter is not null)
+                    into.CreatedOrAltered.Add(procedureOrAlter);
                 break;
             case AlterProcedureStatement alter:
                 var altered = ModuleReader.Procedure(alter, file) with { AnsiNullsOff = ansiNullsOff };
@@ -204,9 +205,10 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                 break;
             case CreateFunctionStatement or CreateOrAlterFunctionStatement:
                 var function = ModuleReader.Function((FunctionStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff, MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true };
-                functions.Create(function.Name, function, At(statement), statement is CreateOrAlterFunctionStatement);
-                if (statement is CreateOrAlterFunctionStatement)
-                    into.CreatedOrAltered.Add(Changed(function.Name, RedefiningStatement.CreateOrAlterFunction, statement));
+                var functionOrAlter = statement is CreateOrAlterFunctionStatement ? Changed(function.Name, RedefiningStatement.CreateOrAlterFunction, statement) : null;
+                functions.Create(function.Name, function, At(statement), functionOrAlter);
+                if (functionOrAlter is not null)
+                    into.CreatedOrAltered.Add(functionOrAlter);
                 break;
             case AlterFunctionStatement alter:
                 var alteredFunction = ModuleReader.Function(alter, file) with { AnsiNullsOff = ansiNullsOff, MayNotStand = creations?.Doubt(alter), IsGuarded = creations?.IsGuarded == true };
@@ -223,7 +225,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                 break;
             case CreateSynonymStatement synonym:
                 var standsFor = ModuleReader.Synonym(synonym, file);
-                synonyms.Create(standsFor.Name, standsFor, At(synonym), orAlter: false);
+                synonyms.Create(standsFor.Name, standsFor, At(synonym));
                 break;
             case TriggerStatementBody trigger when ModuleReader.Trigger(trigger, file) is { } dml:
                 into.Triggers.Add(dml);
@@ -394,9 +396,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         if (kind == RedefiningStatement.AlterView)
             views.Alter(view.Name, definition, At(statement), Changed(view.Name, kind, statement));
         else
-            views.Create(view.Name, definition, At(statement), kind == RedefiningStatement.CreateOrAlterView);
-        if (kind == RedefiningStatement.CreateOrAlterView)
-            Changed(view.Name, kind, statement);
+            views.Create(view.Name, definition, At(statement), kind == RedefiningStatement.CreateOrAlterView ? Changed(view.Name, kind, statement) : null);
     }
 
     private void ReadAliasType(CreateTypeUddtStatement alias, SqlType baseType)
