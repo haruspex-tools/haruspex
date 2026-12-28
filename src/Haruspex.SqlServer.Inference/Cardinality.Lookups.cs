@@ -98,13 +98,13 @@ internal sealed partial class Cardinality
     /// </summary>
     /// <param name="call">The call.</param>
     /// <param name="scope">What the statement's sources hold.</param>
-    /// <param name="bound">Where the call is written; null where that isn't bound, and a method's name is then taken for one unless the schema is <c>dbo</c>.</param>
+    /// <param name="bound">Where the call is written; null where that isn't bound, and it may then be a function's whatever its name.</param>
     internal bool MayCallFunction(FunctionCall call, ReadScope? scope, QueryScope? bound)
     {
         if (call.CallTarget is not MultiPartIdentifierCallTarget { MultiPartIdentifier: { Count: 1 or 2 } parts } || Typer.AsColumn(parts) is not { } column)
             return false;
         if (bound is null)
-            return model.Names.Compare(parts[^1].Value, "dbo") != NameMatch.Different || !(Has(TypeMethods.Xml) || TypeMethods.Listed.Any(m => Has(m.Type)));
+            return true;
         var named = binder.Resolve(column, bound);
         return named is Unresolved || !DefinitionReads.IsSurely(named, column, model) || !Has(named switch
         {
@@ -230,7 +230,7 @@ internal sealed partial class Cardinality
         return read.Found.Count > 0;
     }
 
-    private static IEnumerable<BoundSpecification> Specifications(BoundQuery query) => query switch
+    internal static IEnumerable<BoundSpecification> Specifications(BoundQuery query) => query switch
     {
         BoundSpecification specification => [specification],
         BoundParenthesis parenthesis => Specifications(parenthesis.Inner),

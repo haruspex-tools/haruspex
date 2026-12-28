@@ -97,4 +97,69 @@ public class CalledByDatabaseTests
         foreach (var call in new[] { "dbo.twice(p.id)", "p.place.STNumPoints()", "p.doc.value('(/a)[1]', 'int')", "(SELECT p.place.STNumPoints())", "(SELECT MAX(q.spot.GetLevel()) FROM dbo.pick AS q)" })
             Assert.False(Field(Procedure(query.Replace("{0}", call, StringComparison.Ordinal)), "v").Nullable, call);
     }
+
+    /// <summary>A function is told from a method by its column wherever the call is, and not by its name, which a function of any schema may have.</summary>
+    [Theory]
+    [InlineData("(SELECT CASE WHEN {0} = 1 THEN 1 END)")]
+    [InlineData("(SELECT MAX(CASE WHEN {0} = 1 THEN 1 END) FROM (VALUES (1)) AS n (n))")]
+    [InlineData("(SELECT d.r FROM (SELECT CASE WHEN {0} = 1 THEN 1 END AS r) AS d)")]
+    [InlineData("(SELECT (SELECT CASE WHEN {0} = 1 THEN 1 END))")]
+    [InlineData("CASE WHEN EXISTS (SELECT 1 FROM dbo.stock AS s WHERE s.id = {0}) THEN 1 END")]
+    public void A_function_named_as_a_method_is_taken_for_none_inside_a_subquery(string within)
+    {
+        string Filtered(string call) => $"SELECT x.v FROM (SELECT {within.Replace("{0}", call, StringComparison.Ordinal)} AS v FROM dbo.pick AS p) AS x WHERE x.v IS NOT NULL;";
+        foreach (var call in new[] { "rep.query(p.id)", "far.rep.query(p.id)", "rep.STNumPoints()", "far.rep.STNumPoints()", "p.id.query('a')" })
+            Assert.True(Field(Procedure(Filtered(call)), "v").NullableBecause.Any(r => r.Rule == IrNullRule.ComputedAgain), call);
+        foreach (var call in new[] { "p.place.STNumPoints()", "place.STNumPoints()", "p.doc.value('(/a)[1]', 'int')" })
+            Assert.False(Field(Procedure(Filtered(call)), "v").Nullable, call);
+    }
+
+    /// <summary>The query under an <c>UNPIVOT</c> isn't found among the subquery's own, so a call in it is a function's whatever its name.</summary>
+    [Theory]
+    [InlineData("rep.query(p.id)")]
+    [InlineData("p.place.STNumPoints()")]
+    public void A_call_in_a_query_that_is_not_bound_is_taken_for_a_functions(string call)
+    {
+        var doc = Procedure($"""
+            SELECT x.v FROM (SELECT (SELECT CASE WHEN MAX(u.r) = 1 THEN 1 END FROM (SELECT {call} AS a, 1 AS b) AS d UNPIVOT (r FOR n IN (a, b)) AS u) AS v FROM dbo.pick AS p) AS x WHERE x.v IS NOT NULL;
+            """);
+
+        Assert.Contains(Field(doc, "v").NullableBecause, r => r.Rule == IrNullRule.ComputedAgain);
+    }
+
+    [Theory]
+    [InlineData("rep.query(id)", true)]
+    [InlineData("far.rep.query(id)", true)]
+    [InlineData("rep.STNumPoints()", true)]
+    [InlineData("place.STNumPoints()", false)]
+    [InlineData("doc.value('(/a)[1]', 'int')", false)]
+    public void A_function_named_as_a_method_is_taken_for_none_in_a_computed_column(string call, bool again)
+    {
+        var doc = InferProcedure.Infer(
+            "dbo.p",
+            ("t.sql", $"CREATE TABLE dbo.dial (id int NOT NULL PRIMARY KEY, doc xml NOT NULL, place geography NOT NULL, c AS CASE WHEN {call} = 1 THEN 1 END);"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT x.c FROM (SELECT d.c FROM dbo.dial AS d) AS x WHERE x.c IS NOT NULL;"));
+
+        Assert.Equal(again, Field(doc, "c").Nullable);
+    }
+
+    /// <summary>A guard whose query may be of an aggregate finds its one row though there is none in the table.</summary>
+    [Theory]
+    [InlineData("i.id", false)]
+    [InlineData("i.place.STNumPoints()", false)]
+    [InlineData("place.STNumPoints()", false)]
+    [InlineData("rep.value(i.id)", true)]
+    [InlineData("far.rep.value(i.id)", true)]
+    [InlineData("rep.STNumPoints()", true)]
+    public void A_guard_that_may_read_an_aggregate_holds_no_row(string selected, bool nullable)
+    {
+        var doc = Procedure($"""
+            SET TRANSACTION ISOLATION LEVEL READ COMMITTED; SET XACT_ABORT ON; BEGIN TRAN;
+            IF NOT EXISTS (SELECT {selected} FROM dbo.pick AS i WITH (UPDLOCK, HOLDLOCK) WHERE i.id = @id) RETURN;
+            SELECT (SELECT i.code FROM dbo.pick AS i WHERE i.id = @id) AS v;
+            COMMIT;
+            """);
+
+        Assert.Equal(nullable, Field(doc, "v").Nullable);
+    }
 }

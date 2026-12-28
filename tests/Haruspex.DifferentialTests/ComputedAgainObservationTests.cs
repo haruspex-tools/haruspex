@@ -309,4 +309,20 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
             Assert.Equal("x: null", (await clr.CallAsync($"DECLARE @x int; SELECT @x AS x FROM dbo.item AS i WHERE @x IS NOT NULL ORDER BY {schema}.tally(i.id);")).ToString());
         }
     }
+
+    /// <summary>A CLR function and an aggregate of another schema, named as methods of xml are: computed again inside a subquery and in a computed column, and one row for a guard that finds none.</summary>
+    [Fact]
+    public async Task A_clr_function_or_aggregate_named_as_a_method_is_as_any_other()
+    {
+        await using var clr = await Database();
+        await clr.ExecuteAsync("CREATE SCHEMA rep;");
+        await clr.ExecuteAsync("CREATE FUNCTION rep.query(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;");
+        await clr.ExecuteAsync("CREATE AGGREGATE rep.value(@a int) RETURNS int EXTERNAL NAME Shelf.Tally;");
+        await clr.ExecuteAsync("CREATE TABLE dbo.dial (id int NOT NULL PRIMARY KEY, c AS rep.query(id)); INSERT dbo.dial (id) SELECT i.id FROM dbo.item AS i;");
+
+        Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT x.v FROM (SELECT (SELECT rep.query(i.id)) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL"));
+        Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT x.v FROM (SELECT d.c AS v FROM dbo.dial AS d) AS x WHERE x.v IS NOT NULL"));
+        foreach (var (selected, found) in new[] { ("i.id", 0), ("rep.value(i.id)", 1) })
+            Assert.Equal($"found: {found}", (await clr.CallAsync($"SELECT IIF(EXISTS (SELECT {selected} FROM dbo.item AS i WHERE i.id = -1), 1, 0) AS found;")).ToString());
+    }
 }

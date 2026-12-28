@@ -1,4 +1,5 @@
 using System.Globalization;
+using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
@@ -28,7 +29,7 @@ internal sealed partial class Typer
     {
         if (Exists(condition, held) is not { Subquery.QueryExpression: QuerySpecification query } exists
             || query is not { TopRowFilter: null, OffsetClause: null }
-            || MayAggregateWithoutGrouping(query, null))
+            || MayAggregateWithoutGrouping(query, null, ((BoundSpecification)binder.Bind(query, null, scope.Names)).Scope))
         {
             return null;
         }
