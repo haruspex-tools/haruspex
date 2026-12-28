@@ -105,6 +105,22 @@ public partial class RefinementTests
         Assert.Equal([IrNullRule.NullableColumn], Rules(doc, "bare"));
     }
 
+    [Theory]
+    [InlineData("MAX(CASE WHEN t.name = 'a' THEN t.name END)", "MAX(CASE WHEN t.name = 'b' THEN t.name END)")]
+    [InlineData("MAX(CASE WHEN t.name = N'a' THEN t.name END)", "MAX(CASE WHEN t.name = 'a' THEN t.name END)")]
+    [InlineData("MAX(CASE WHEN t.name > 0x01 THEN t.name END)", "MAX(CASE WHEN t.name > 0x02 THEN t.name END)")]
+    [InlineData(
+        "MAX(CASE WHEN t.name <> 'a value long enough to fill what a message shows of it' AND t.n = 1 THEN t.name END)",
+        "MAX(CASE WHEN t.name <> 'a value long enough to fill what a message shows of it' AND t.n = 2 THEN t.name END)")]
+    public void Having_proves_no_aggregate_that_differs_only_in_a_literal(string proved, string other)
+    {
+        // Messages cut a long text; an aggregate is matched by the whole of its text, or HAVING would prove another one.
+        var doc = Procedure($"SELECT {proved} AS same, {other} AS another FROM dbo.t AS t GROUP BY t.n HAVING {proved} IS NOT NULL;");
+
+        Assert.False(Field(doc, "same").Nullable);
+        Assert.True(Field(doc, "another").Nullable);
+    }
+
     [Fact]
     public void A_windowed_aggregate_not_modelled_is_unknown()
     {

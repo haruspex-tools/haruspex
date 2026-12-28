@@ -5,7 +5,7 @@ namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
 /// An aggregate call of one query, as what HAVING or a branch proves of it is kept (<see cref="Facts"/>): by its text as
-/// written, on one line (<see cref="FragmentText.OneLine"/>), compared exactly.
+/// written, whole and on one line (<see cref="FragmentText.Normalised"/>), compared exactly.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -17,6 +17,10 @@ namespace Haruspex.SqlServer.Inference;
 /// (<c>Having_proves_an_aggregate_written_alike_and_no_other</c>).
 /// </para>
 /// <para>
+/// The text is whole, not as a message shows it (<see cref="FragmentText.OneLine"/>), which would make two long calls that differ near
+/// their ends one (<c>Having_proves_no_aggregate_that_differs_only_in_a_literal</c>).
+/// </para>
+/// <para>
 /// Keying by the bound aggregate (the function and each argument's resolution) would match those too, and claim more; that
 /// is a change in what is inferred, to be proved against the server before it is made.
 /// </para>
@@ -25,5 +29,5 @@ namespace Haruspex.SqlServer.Inference;
 internal sealed record AggregateKey(string Text)
 {
     /// <summary>The key of an aggregate call.</summary>
-    public static AggregateKey Of(FunctionCall call) => new(FragmentText.OneLine(call));
+    public static AggregateKey Of(FunctionCall call) => new(FragmentText.Normalised(call));
 }

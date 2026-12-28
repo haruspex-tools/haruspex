@@ -184,6 +184,8 @@ examples of what 0.1.0 does, not all of it:
   `varchar(100)`. A project whose database has a UTF-8, Japanese, Chinese or Korean collation may gain warnings. Text that is only ever ASCII isn't cut.
 - **Some claims were wrong, and are looser now.** The server could always give the value or the missing row, and the schema refused it. Code that
   relied on the claim may no longer compile.
+  - **A long aggregate that `HAVING` proves isn't null** proved every other whose first 77 characters were the same, such as one of the same `CASE` that differs in its last
+    condition. Now it proves only itself, and the other may be null.
   - **An expression over a `json` column, or over a column of a type haruspex doesn't model** (`text`, `ntext`, `image`, `sql_variant`, `hierarchyid`,
     `geography`, `geometry` or a CLR type), took on what is known of the column: that it is JSON, or is never null. `DATALENGTH(doc)` was JSON text, and a
     `CASE` without an `ELSE` was never null. Now a function that reads such a column is unknown and may be null, but for the few whose
