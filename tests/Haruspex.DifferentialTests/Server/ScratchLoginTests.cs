@@ -52,16 +52,21 @@ public class ScratchLoginTests(SqlServerFixture server)
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var (login, password) = await LoginAsync(scratch, token);
-        Task dropping;
-        await using (await scratch.OpenAsAsync(login, password, token))
+        Task? dropping = null;
+        try
         {
+            await using var held = await scratch.OpenAsAsync(login, password, token);
             Assert.Equal(15434, (await Assert.ThrowsAsync<SqlException>(() => scratch.ExecuteAsync($"DROP LOGIN {login};", token))).Number);
             dropping = scratch.DropLoginAsync(login);
             await Task.Delay(TimeSpan.FromMilliseconds(200), token);
             Assert.False(dropping.IsCompleted);
         }
+        finally
+        {
+            // The login's session is closed by now, however the assertions went.
+            await (dropping ?? scratch.DropLoginAsync(login));
+        }
 
-        await dropping;
         await using var connection = await scratch.OpenAsync(token);
         await using var left = connection.CreateCommand();
 #pragma warning disable CA2100 // A name the test made.

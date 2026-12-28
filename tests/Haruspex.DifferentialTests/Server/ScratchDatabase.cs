@@ -100,7 +100,7 @@ public sealed class ScratchDatabase : IAsyncDisposable
         sessions.Parameters.Add(new SqlParameter("@login", System.Data.SqlDbType.NVarChar, 128) { Value = login });
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (await sessions.ExecuteScalarAsync().ConfigureAwait(false) is > 0 && clock.Elapsed < TimeSpan.FromSeconds(30))
-            await Task.Delay(TimeSpan.FromMilliseconds(10)).ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromMilliseconds(50)).ConfigureAwait(false);
 
 #pragma warning disable CA2100 // A name the test made.
         await using var drop = new SqlCommand($"IF USER_ID(N'{login}') IS NOT NULL DROP USER {login}; IF SUSER_ID(N'{login}') IS NOT NULL DROP LOGIN {login};", connection);
