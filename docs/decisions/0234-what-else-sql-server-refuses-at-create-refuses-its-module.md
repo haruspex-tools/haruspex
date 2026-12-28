@@ -61,10 +61,10 @@ warning named that later fault, or there was none. The server takes the name for
 | In the first value of a condition, `WHERE 1 + [LEN]('a') = 1`, unless a parenthesis stands right before the condition or around the value | 4145 |
 | In what a `MERGE` sets or puts out, outside a parenthesis or a `CASE` | 10713 |
 | Where a statement may end, before a first argument that starts with a keyword, `SELECT [ISNULL](NULL, 1)` | 156, or 325 for `TRY_CONVERT` below 110 |
-| Anywhere else, as in a parenthesis, a `CASE` or what a `BETWEEN` starts from | 102 |
+| Anywhere else, as in a parenthesis, a `CASE` or what a `BETWEEN` starts from, and anywhere in a view or inline function, whose query is its only statement | 102 |
 
 Where a statement may end and the one argument is a subquery, the server may refuse nothing: `SELECT a FROM t WHERE a = [b]((SELECT 1))` is two statements to it. Nothing is warned of
-then, and what the module gives is unknown.
+then, and what the module gives is unknown. In a view or inline function no other statement may start, so there it is refused (102).
 
 A table's own definition with such a call is still left unsaid (decision 0260).
 

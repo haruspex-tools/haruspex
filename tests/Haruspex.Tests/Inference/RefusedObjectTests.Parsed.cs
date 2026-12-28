@@ -216,6 +216,22 @@ public partial class RefusedObjectTests
     }
 
     [Fact]
+    public void In_a_view_or_inline_function_a_call_by_a_name_in_brackets_starts_no_other_statement()
+    {
+        foreach (var level in new[] { 100, 170 })
+        {
+            foreach (var (query, error) in BracketedCalls.Queries)
+            {
+                foreach (var module in BracketedCalls.Holding(query))
+                {
+                    var warning = Assert.Single(Refusals(InKind("procedure", "", "SELECT 1 AS one", "Latin1_General_100_CI_AS", level, $"CREATE TABLE dbo.t (a int);\nGO\n{module};").Outcome));
+                    Assert.True(warning.Message.StartsWith("dbo.p: ", StringComparison.Ordinal) && warning.Message.Contains($"(error {error})", StringComparison.Ordinal), $"{level}: {module}: {warning.Message}");
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void A_name_in_brackets_before_a_subquery_that_may_be_another_statement_is_not_warned_of_and_leaves_the_module_unknown()
     {
         foreach (var (body, _) in BracketedCalls.Unsure)

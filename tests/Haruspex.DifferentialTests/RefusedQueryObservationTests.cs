@@ -254,6 +254,16 @@ public class RefusedQueryObservationTests(SqlServerFixture server)
         var wrong = new List<string>();
         foreach (var (function, error) in BracketedCalls.Returned)
             Assert.Equal(error.ToString(CultureInfo.InvariantCulture), await RefusedModules.FirstError(session, function, token));
+        foreach (var (query, error) in BracketedCalls.Queries)
+        {
+            foreach (var module in BracketedCalls.Holding(query))
+            {
+                var given = await RefusedModules.FirstError(session, module, token);
+                if (given != error.ToString(CultureInfo.InvariantCulture))
+                    wrong.Add($"{module}: {given ?? "created"}");
+            }
+        }
+
         Assert.Equal(level < 110 ? "325" : "156", await RefusedModules.FirstError(session, "CREATE PROCEDURE dbo.p AS SELECT [LEN](TRY_CONVERT(int, 1)) AS a", token));
         foreach (var (body, error) in BracketedCalls.All.Concat(BracketedCalls.Unsure))
         {

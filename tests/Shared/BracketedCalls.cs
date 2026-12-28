@@ -135,6 +135,27 @@ public static class BracketedCalls
         ("SELECT a FROM dbo.t WHERE a = [a]((SELECT 1)) AND a = 1", 156),
     ];
 
+    /// <summary>Queries of a view or an inline function, which hold no other statement, and the error of each, at every level.</summary>
+    public static IReadOnlyList<(string Query, int Error)> Queries { get; } =
+    [
+        ("SELECT [LEN]('a') AS a", 102),
+        ("SELECT [ABS](NULL) AS a", 102),
+        ("SELECT [ABS](TRY_CONVERT(int, 1)) AS a", 102),
+        ("SELECT a FROM dbo.t WHERE a = [ABS](NULL)", 102),
+        ("SELECT [ABS](NULL) AS a UNION SELECT 1", 102),
+        ("WITH c AS (SELECT a FROM dbo.t) SELECT [ABS](NULL) AS a FROM c", 102),
+        ("SELECT TOP (1) a FROM dbo.t ORDER BY [ABS](NULL)", 102),
+        ("SELECT a FROM dbo.t WHERE a = [a]((SELECT 1))", 102),
+        ("SELECT [ABS]((SELECT 1)) AS a", 102),
+        ("SELECT a FROM dbo.t WHERE [LEN]('a') = 1", 4145),
+        ("SELECT a FROM dbo.t WHERE [a]((SELECT 1)) = 1", 4145),
+    ];
+
+    /// <summary>The view and the inline functions, named <c>dbo.p</c>, of a query.</summary>
+    /// <param name="query">The query.</param>
+    public static IReadOnlyList<string> Holding(string query) =>
+        [$"CREATE VIEW dbo.p AS {query}", $"CREATE FUNCTION dbo.p() RETURNS TABLE AS RETURN {query}", $"CREATE FUNCTION dbo.p() RETURNS TABLE AS RETURN ({query})"];
+
     /// <summary>Functions whose returned table has such a call, which stands before the body's, and the error of each.</summary>
     public static IReadOnlyList<(string Function, int Error)> Returned { get; } =
     [

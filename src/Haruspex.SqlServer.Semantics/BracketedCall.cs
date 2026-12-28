@@ -10,7 +10,8 @@ namespace Haruspex.SqlServer.Semantics;
 /// </summary>
 /// <remarks>
 /// The server takes the name for a column's. Where a statement may end there, the parenthesis after it starts another, which only a <c>SELECT</c> may, so any other keyword is what it stops at (156),
-/// and the end of a <c>MERGE</c> lacks its semicolon (10713). Where none may end, as inside a parenthesis or a <c>CASE</c>, it stops at the parenthesis (102).
+/// and the end of a <c>MERGE</c> lacks its semicolon (10713). Where none may end, as inside a parenthesis or a <c>CASE</c>, it stops at the parenthesis (102). A view or inline function
+/// is one query and no more, so nowhere in it may another statement start.
 /// </remarks>
 public static class BracketedCall
 {
@@ -18,13 +19,13 @@ public static class BracketedCall
     /// The first in a module, reached or not, and where it starts; null where there is none. It isn't sure where its one argument is a subquery and a statement may end before it:
     /// <c>SELECT a FROM t WHERE a = [b]((SELECT 1))</c> is two statements to the server, which creates the module.
     /// </summary>
-    /// <param name="definition">A module's statements, or a query.</param>
+    /// <param name="definition">A module's statements, or the one query of a view or inline function.</param>
     /// <param name="returned">The table a function returns, which stands before its statements; null for any other module.</param>
     /// <param name="level">The declared compatibility level, or null: <c>TRY_CONVERT</c> is a keyword from 110, and the server stops at it below that with an error of its own (325).</param>
     public static (FoundRefusal Found, int Offset)? First(TSqlFragment definition, DeclaredTable? returned, int? level)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        var finder = new Finder();
+        var finder = new Finder(isOneQuery: definition is not StatementList);
         definition.Accept(finder);
         foreach (var column in returned?.Columns ?? [])
         {
@@ -41,7 +42,7 @@ public static class BracketedCall
         return (new FoundRefusal(ModuleRefusal.BracketedCall(FragmentText.OneLine(call.FunctionName), call.FunctionName.Value, error), Sure: error is not null), call.StartOffset);
     }
 
-    private sealed class Finder : TSqlFragmentVisitor
+    private sealed class Finder(bool isOneQuery) : TSqlFragmentVisitor
     {
         /// <summary>The calls a condition starts with, before which the server takes the name for a column's and misses the comparison (4145).</summary>
         private readonly HashSet<FunctionCall> leading = [];
@@ -67,7 +68,7 @@ public static class BracketedCall
                 return 128;
             if (leading.Contains(call))
                 return 4145;
-            if (IsInParentheses(call))
+            if (isOneQuery || IsInParentheses(call))
                 return 102;
 
             // A MERGE's own parts are in the MERGE, and a CASE in one of them is unfinished.
