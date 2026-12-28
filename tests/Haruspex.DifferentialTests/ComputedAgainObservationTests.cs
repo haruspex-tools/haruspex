@@ -84,12 +84,11 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null()
     {
-        // COALESCE(v, -1) is CASE WHEN v IS NOT NULL THEN v ELSE -1 END, so v is copied twice; ISNULL reads it once.
+        // COALESCE(v, -1) is CASE WHEN v IS NOT NULL THEN v ELSE -1 END, so v is copied twice.
         await using var clr = await Database();
 
         Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT COALESCE(x.v, -1) AS v FROM (SELECT dbo.marked(i.id) AS v FROM dbo.item AS i) AS x"));
         Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT COALESCE(x.v, -1) AS v FROM dbo.v_marked AS x"));
-        Assert.Equal("nulls: 0", await AnyNull(clr, "SELECT ISNULL(x.v, -1) AS v FROM (SELECT dbo.marked(i.id) AS v FROM dbo.item AS i) AS x"));
         Assert.Equal("nulls: 0", await AnyNull(clr, "SELECT COALESCE(x.v, -1) AS v FROM (SELECT dbo.unmarked(i.id) AS v FROM dbo.item AS i) AS x"));
     }
 
@@ -441,11 +440,11 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
 
     /// <summary>
     /// None of these let a NULL through: a persisted column with no other column of its expression beside it, which
-    /// <see cref="A_filter_proves_nothing_of_a_computed_column_over_a_marked_clr_function_persisted_or_not"/> shows isn't always so, a stored one, <c>ISNULL</c> and
+    /// <see cref="A_filter_proves_nothing_of_a_computed_column_over_a_marked_clr_function_persisted_or_not"/> shows isn't always so, a stored one, an <c>ISNULL</c> that nothing tests and
     /// a <c>PIVOT</c>'s aggregate.
     /// </summary>
     [Fact]
-    public async Task A_persisted_columns_value_and_one_read_once_were_not_computed_again()
+    public async Task A_persisted_column_a_pivot_and_an_isnull_nothing_tests_were_not_computed_again()
     {
         await using var clr = await Database();
         await using var far = await Far();
@@ -503,6 +502,150 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
             Assert.Equal((from, $"nulls: {nulls}"), (from, await own.ReadAsync(
                 $"SELECT y.v INTO #seen FROM ({Derived.Replace("{0}", from, StringComparison.Ordinal)}) AS y; SELECT IIF(COUNT(*) > COUNT(v), 1, 0) AS nulls FROM #seen;", token)));
         }
+    }
+
+    /// <summary>
+    /// Where the server knows that each group is one row, it computes the aggregate's argument again after a test of the aggregate: grouped by a key or by what a
+    /// <c>DISTINCT</c> made one, by <c>GROUP BY ()</c> over one row, and with no <c>GROUP BY</c> in a subquery that looks one row up. <c>{0}</c> is the aggregate.
+    /// </summary>
+    [Theory]
+    [InlineData("SELECT {0} AS v FROM dbo.item AS i GROUP BY i.id HAVING {0} IS NOT NULL")]
+    [InlineData("SELECT CASE WHEN {0} IS NOT NULL THEN {0} ELSE 0 END AS v FROM dbo.item AS i GROUP BY i.id")]
+    [InlineData("SELECT {0} AS v FROM (SELECT i.id, 1 AS one FROM dbo.item AS i) AS i GROUP BY i.one, i.id HAVING {0} IS NOT NULL")]
+    [InlineData("SELECT {0} AS v FROM dbo.item AS i JOIN dbo.item AS j ON j.id = i.id GROUP BY i.id HAVING {0} IS NOT NULL")]
+    [InlineData("SELECT {0} AS v FROM (SELECT DISTINCT i.id / 1 AS id FROM dbo.item AS i) AS i GROUP BY i.id HAVING {0} IS NOT NULL")]
+    [InlineData("SELECT x.v FROM dbo.item AS z CROSS APPLY (SELECT {0} AS v FROM (VALUES (z.id)) AS i (id) GROUP BY () HAVING {0} IS NOT NULL) AS x")]
+    [InlineData("SELECT x.v FROM dbo.item AS z CROSS APPLY (SELECT CASE WHEN {0} IS NOT NULL THEN {0} ELSE 0 END AS v FROM dbo.item AS i WHERE i.id = z.id) AS x")]
+    public async Task A_test_of_an_aggregate_proves_nothing_of_one_over_a_marked_clr_function(string query)
+    {
+        await using var clr = await Database();
+
+        foreach (var aggregate in new[] { "MAX(dbo.marked(i.id))", "SUM(dbo.marked(i.id))", "AVG(dbo.marked(i.id))" })
+            Assert.Equal((aggregate, "nulls: 1"), (aggregate, await AnyNull(clr, query.Replace("{0}", aggregate, StringComparison.Ordinal))));
+    }
+
+    [Fact]
+    public async Task A_test_proves_nothing_of_string_agg_over_a_marked_clr_function_grouped_by_a_key()
+    {
+        await using var clr = await Database();
+
+        Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT LEN(STRING_AGG(CAST(dbo.marked(i.id) AS varchar(9)), ',')) AS v FROM dbo.item AS i GROUP BY i.id HAVING STRING_AGG(CAST(dbo.marked(i.id) AS varchar(9)), ',') IS NOT NULL"));
+    }
+
+    /// <summary><c>{0}</c> is a query that gives <c>g</c> and <c>twin</c>, two columns of the same call. Each form but the last tests <c>g</c>: directly, by arithmetic, beside another column of its call, in an <c>APPLY</c> and by a join.</summary>
+    private static readonly string[] Tested =
+    [
+        "x.g AS r FROM {0} WHERE x.g IS NOT NULL",
+        "x.g AS r FROM {0} WHERE x.g + 1 > 0",
+        "x.twin AS r FROM {0} WHERE x.g IS NOT NULL",
+        "x.g AS r FROM {0} CROSS APPLY (SELECT TOP (1) j.id FROM dbo.item AS j WHERE j.id = x.g) AS a",
+        "x.g AS r FROM {0} JOIN dbo.item AS j ON j.id = x.g OPTION (LOOP JOIN)",
+        "x.g AS r FROM {0}",
+    ];
+
+    /// <summary>The query that gives <paramref name="value"/> of the tested column, for a form of <see cref="Tested"/>.</summary>
+    private static string Reading(string value, string tested)
+    {
+        var parts = tested.Split(" AS r ", 2);
+        return $"SELECT {value.Replace("{g}", parts[0], StringComparison.Ordinal)} AS v {parts[1].Replace("{0}", "(SELECT i.id, dbo.marked(i.id) AS g, dbo.marked(i.id) AS twin FROM dbo.item AS i) AS x", StringComparison.Ordinal)}";
+    }
+
+    /// <summary>
+    /// Where something keeps the value from being NULL, the server leaves the <c>ISNULL</c> out and computes the value again: it need not be a filter on that column. By a hash or a merge
+    /// join on the value none came through, so the plan decides too. With nothing that tests it, none did.
+    /// </summary>
+    [Theory]
+    [InlineData("ISNULL({g}, 0)")]
+    [InlineData("ISNULL(ISNULL({g}, NULL), 0)")]
+    [InlineData("ISNULL(CAST({g} AS int), 0)")]
+    [InlineData("COALESCE(ISNULL({g}, 0), 1)")]
+    [InlineData("CASE WHEN x.id > 0 THEN ISNULL({g}, 0) ELSE 0 END")]
+    [InlineData("GREATEST(ISNULL({g}, 0), ISNULL({g}, 0))")]
+    public async Task Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it(string value)
+    {
+        await using var clr = await Database();
+
+        foreach (var tested in Tested[..^1])
+            Assert.Equal((tested, "nulls: 1"), (tested, await AnyNull(clr, Reading(value, tested))));
+        Assert.Equal("nulls: 0", await AnyNull(clr, Reading(value, Tested[^1])));
+    }
+
+    [Theory]
+    [InlineData("SELECT ISNULL(MAX(dbo.marked(i.id)), 0) AS v FROM dbo.item AS i GROUP BY i.id HAVING MAX(dbo.marked(i.id)) IS NOT NULL")]
+    [InlineData("SELECT MAX(ISNULL(x.g, 0)) AS v FROM (SELECT i.id, dbo.marked(i.id) AS g FROM dbo.item AS i) AS x WHERE x.g IS NOT NULL GROUP BY x.id")]
+    [InlineData("SELECT MAX(ISNULL(x.g, 0)) OVER (PARTITION BY x.id) AS v FROM (SELECT i.id, dbo.marked(i.id) AS g FROM dbo.item AS i) AS x WHERE x.g IS NOT NULL")]
+    [InlineData("SELECT ISNULL(y.g, 0) AS v FROM (SELECT x.g FROM (SELECT dbo.marked(i.id) AS g FROM dbo.item AS i) AS x WHERE x.g IS NOT NULL) AS y")]
+    public async Task Isnull_of_an_aggregate_or_in_one_and_above_the_test_can_be_null_too(string query)
+    {
+        await using var clr = await Database();
+
+        Assert.Equal("nulls: 1", await AnyNull(clr, query));
+    }
+
+    /// <summary>None came through an <c>ISNULL</c> written inside, before the test. That is what was seen, not a promise of the server's.</summary>
+    [Theory]
+    [InlineData("SELECT y.w AS v FROM (SELECT x.g, ISNULL(x.g, 0) AS w FROM (SELECT i.id, dbo.marked(i.id) AS g FROM dbo.item AS i) AS x) AS y WHERE y.g IS NOT NULL")]
+    [InlineData("SELECT y.w AS v FROM (SELECT x.g, ISNULL(x.g, 0) AS w FROM (SELECT i.id, dbo.marked(i.id) AS g FROM dbo.item AS i) AS x) AS y WHERE y.w = 1")]
+    [InlineData("SELECT y.w AS v FROM (SELECT x.g, ISNULL(x.g, 0) AS w FROM (SELECT i.id, dbo.marked(i.id) AS g FROM dbo.item AS i) AS x) AS y JOIN dbo.item AS j ON j.id = y.g OPTION (LOOP JOIN)")]
+    [InlineData("SELECT y.w AS v FROM (SELECT x.g, ISNULL(x.g, 0) AS w FROM (SELECT i.id, dbo.marked(i.id) AS g FROM dbo.item AS i) AS x) AS y CROSS APPLY (SELECT TOP (1) j.id FROM dbo.item AS j WHERE j.id = y.g) AS a")]
+    [InlineData("SELECT MAX(ISNULL(dbo.marked(i.id), 0)) AS v FROM dbo.item AS i GROUP BY i.id HAVING MAX(ISNULL(dbo.marked(i.id), 0)) = 1")]
+    public async Task Isnull_inside_the_test_let_no_null_through(string query)
+    {
+        await using var clr = await Database();
+
+        Assert.Equal("nulls: 0", await AnyNull(clr, query));
+    }
+
+    /// <summary>What reads the value more than once, or gives it as it is, can be NULL whatever tests it; <c>GREATEST</c>, <c>LEAST</c> and <c>CONCAT</c>, which pass over a NULL, let none through.</summary>
+    [Theory]
+    [InlineData("COALESCE({g}, 0)", 1)]
+    [InlineData("CASE WHEN {g} IS NULL THEN 0 ELSE {g} END", 1)]
+    [InlineData("IIF({g} IS NULL, 0, {g})", 1)]
+    [InlineData("NULLIF({g}, 5)", 1)]
+    [InlineData("CHOOSE(1, {g}, 0)", 1)]
+    [InlineData("GREATEST({g}, 0)", 0)]
+    [InlineData("LEAST({g}, 9)", 0)]
+    [InlineData("LEN(CONCAT({g}, 'a'))", 0)]
+    [InlineData("LEN(CONCAT_WS(',', {g}, 'a'))", 0)]
+    public async Task Greatest_least_and_concat_of_a_marked_clr_functions_value_were_not_null_as_the_others_were(string value, int nulls)
+    {
+        await using var clr = await Database();
+
+        foreach (var tested in Tested)
+            Assert.Equal((tested, $"nulls: {nulls}"), (tested, await AnyNull(clr, Reading(value, tested))));
+    }
+
+    /// <summary>
+    /// None came through where a group has two rows or nothing says it has one, under <c>ROLLUP</c>, or in <c>HAVING</c> with no <c>GROUP BY</c>; nor from an unmarked function,
+    /// <c>NEWID()</c> or an <c>ISNULL</c> of an aggregate nothing tests, nor from a JSON aggregate. A count tested to be over 0 may come back 0, but not NULL.
+    /// </summary>
+    [Fact]
+    public async Task An_aggregate_over_more_than_one_row_and_a_count_were_not_null_after_their_test()
+    {
+        await using var clr = await Database();
+        await clr.ExecuteAsync("CREATE TABLE dbo.heap (id int NOT NULL, half int NOT NULL); INSERT dbo.heap SELECT i.id, i.id / 2 FROM dbo.item AS i;");
+
+        foreach (var query in new[]
+        {
+            "SELECT MAX(dbo.marked(i.id)) AS v FROM dbo.heap AS i GROUP BY i.half HAVING MAX(dbo.marked(i.id)) IS NOT NULL",
+            "SELECT MAX(dbo.marked(i.id)) AS v FROM dbo.heap AS i GROUP BY i.id HAVING MAX(dbo.marked(i.id)) IS NOT NULL",
+            "SELECT MAX(dbo.marked(i.id)) AS v FROM dbo.item AS i GROUP BY ROLLUP (i.id) HAVING MAX(dbo.marked(i.id)) IS NOT NULL",
+            "SELECT x.v FROM dbo.item AS z CROSS APPLY (SELECT MAX(dbo.marked(i.id)) AS v FROM dbo.item AS i WHERE i.id = z.id HAVING MAX(dbo.marked(i.id)) IS NOT NULL) AS x",
+            "SELECT x.v FROM dbo.item AS z CROSS APPLY (SELECT MAX(dbo.marked(i.id)) AS v FROM (VALUES (z.id)) AS i (id) HAVING MAX(dbo.marked(i.id)) IS NOT NULL) AS x",
+            "SELECT x.v FROM dbo.item AS z CROSS APPLY (SELECT MAX(dbo.marked(i.id)) AS v FROM (SELECT z.id AS id) AS i HAVING MAX(dbo.marked(i.id)) IS NOT NULL) AS x",
+            "SELECT x.v FROM dbo.item AS z CROSS APPLY (SELECT MAX(dbo.marked(i.id)) AS v FROM (SELECT MAX(j.id) AS id FROM dbo.item AS j WHERE j.id <= z.id) AS i HAVING MAX(dbo.marked(i.id)) IS NOT NULL) AS x",
+            "SELECT MAX(dbo.unmarked(i.id)) AS v FROM dbo.item AS i GROUP BY i.id HAVING MAX(dbo.unmarked(i.id)) IS NOT NULL",
+            "SELECT MAX(CASE WHEN ABS(CHECKSUM(NEWID())) % 2 = 0 THEN 1 END) AS v FROM dbo.item AS i GROUP BY i.id HAVING MAX(CASE WHEN ABS(CHECKSUM(NEWID())) % 2 = 0 THEN 1 END) IS NOT NULL",
+            "SELECT ISNULL(MAX(dbo.marked(i.id)), 0) AS v FROM dbo.item AS i GROUP BY i.id",
+            "SELECT COUNT(dbo.marked(i.id)) AS v FROM dbo.item AS i GROUP BY i.id HAVING COUNT(dbo.marked(i.id)) > 0",
+            "SELECT LEN(CAST(JSON_ARRAYAGG(dbo.marked(i.id)) AS nvarchar(max))) AS v FROM dbo.item AS i GROUP BY i.id",
+            "SELECT LEN(CAST(JSON_OBJECTAGG(CAST(i.id AS varchar(9)) : dbo.marked(i.id)) AS nvarchar(max))) AS v FROM dbo.item AS i GROUP BY i.id",
+        })
+        {
+            Assert.Equal((query, "nulls: 0"), (query, await AnyNull(clr, query)));
+        }
+
+        Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT NULLIF(COUNT(dbo.marked(i.id)), 0) AS v FROM dbo.item AS i GROUP BY i.id HAVING COUNT(dbo.marked(i.id)) > 0"));
     }
 
     /// <summary>So the server copies no call of a function in <c>sys</c>: it has CLR functions of its own there, none marked deterministic, and lets nobody make another.</summary>

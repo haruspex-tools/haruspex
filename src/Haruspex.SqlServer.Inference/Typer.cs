@@ -1303,7 +1303,7 @@ internal sealed partial class Typer(
         var neverEmpty = nullOnNull || value.NullableBecause.Count == 0;
         return new Value(
             new ArrayShape(value.Shape, nullOnNull ? value.NullableBecause : [], MinItems: neverEmpty ? 1 : null),
-            Aggregate(call, scope),
+            AfterItsTest(call, scope, Aggregate(call, scope)),
             IsLiveJson: true)
         { IsLongJson = true, IsTypeJson = BuiltOfTypeJson(call, [OfTypeJson(call.Parameters[0], value, scope)]) };
     }
@@ -1320,7 +1320,7 @@ internal sealed partial class Typer(
         var value = Selected(pair.JsonValue, scope.InAggregate());
         if (WrittenRaw(value, Text(pair.JsonValue), At(pair.JsonValue)) is { } raw)
             return Value.Unknown(raw);
-        return new Value(new RecordShape(value.Shape, nullOnNull ? value.NullableBecause : []), Aggregate(call, scope), IsLiveJson: true) { IsLongJson = true, IsTypeJson = BuiltOfTypeJson(call, [OfTypeJson(pair.JsonValue, value, scope)]) };
+        return new Value(new RecordShape(value.Shape, nullOnNull ? value.NullableBecause : []), AfterItsTest(call, scope, Aggregate(call, scope)), IsLiveJson: true) { IsLongJson = true, IsTypeJson = BuiltOfTypeJson(call, [OfTypeJson(pair.JsonValue, value, scope)]) };
     }
 
     /// <summary>
@@ -1329,7 +1329,7 @@ internal sealed partial class Typer(
     /// quantifier starts at 1, 13942; observed: A_graph_path_aggregate_is_null_only_where_its_argument_is).
     /// </summary>
     private EquatableArray<IrNullReason> Aggregate(FunctionCall call, ReadScope scope) =>
-        scope.Query?.GroupByClause is null && !IsGraphPathAggregate(call) && !ProvedAggregate(call, scope) ? [new IrNullReason(IrNullRule.EmptyAggregate, At(call).ToString())] : [];
+        scope.Query?.GroupByClause is null && !IsGraphPathAggregate(call) ? [new IrNullReason(IrNullRule.EmptyAggregate, At(call).ToString())] : [];
 
     // ---- helpers ------------------------------------------------------------------------------------
 

@@ -31,7 +31,7 @@ internal sealed partial class Typer
     /// </summary>
     /// <param name="MayDiffer">
     /// Whether evaluating it again may give another value: it holds a subquery, or a call other than an aggregate (computed once
-    /// per group) or one of the built-ins that read only their arguments. What <c>COALESCE</c> asks of its own arguments, which it
+    /// per group, unless <paramref name="Again"/> says otherwise) or one of the built-ins that read only their arguments. What <c>COALESCE</c> asks of its own arguments, which it
     /// reads twice (observed: <c>Coalesce_reads_a_subquery_twice_so_it_can_be_null_where_isnull_cannot</c>). The current date and
     /// time do not read only their arguments, but are never NULL, so a COALESCE never reads them twice.
     /// </param>

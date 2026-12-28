@@ -25,9 +25,7 @@ internal sealed partial class Typer
             return argument;
         if (argument.IsLiveJson || TypeOf(argument) is not { } of || ProductType(of) is not { } type)
             return NotModelled(call, RefusedProduct);
-        return ProvedAggregate(call, scope)
-            ? Typed(type, [], call)
-            : Typed(type, NullReasons.Join([.. argument.NullableBecause, .. Aggregate(call, scope)], Multiplying(call, of)), call);
+        return Typed(type, AfterItsTest(call, scope, NullReasons.Join([.. argument.NullableBecause, .. Aggregate(call, scope)], Multiplying(call, of))), call);
     }
 
     private const string RefusedProduct = "SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.";
@@ -90,7 +88,7 @@ internal sealed partial class Typer
                 : "SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.");
         }
 
-        EquatableArray<IrNullReason> because = ProvedAggregate(call, scope) ? [] : [.. argument.NullableBecause, .. Aggregate(call, scope)];
+        var because = AfterItsTest(call, scope, [.. argument.NullableBecause, .. Aggregate(call, scope)]);
         return discrete ? argument.PickedFromRows(because) : Typed(ScalarType.Of(BuiltInType.Float), because, call);
     }
 }

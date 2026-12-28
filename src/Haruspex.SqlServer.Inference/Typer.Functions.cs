@@ -310,7 +310,7 @@ internal sealed partial class Typer
         var type = from.IsString
             ? ScalarType.CharacterString(from.IsNational, varying: true, from.IsMax ? -1 : BuiltInType.MostBytes)
             : ScalarType.CharacterString(national: true, varying: true, BuiltInType.MostBytes);
-        var aggregated = Typed(type, ProvedAggregate(call, scope) ? [] : [.. argument.NullableBecause, .. Aggregate(call, scope)], call);
+        var aggregated = Typed(type, AfterItsTest(call, scope, [.. argument.NullableBecause, .. Aggregate(call, scope)]), call);
 
         // Past its limit it is an error, never cut short, so its text is every item's (Typer.JsonAssembled.cs).
         return aggregated with { Digits = aggregated.Digits, Pieces = [new ListPiece(Whole(ItemPieces(argument, call.Parameters[0]), call.Parameters[0]), SeparatorPieces(call.Parameters[1]))] };

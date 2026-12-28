@@ -380,10 +380,12 @@ internal sealed partial class Typer
 
     /// <summary>
     /// <c>ISNULL(a, b)</c>: a's type, to which b is converted, a longer string cut short (observed:
-    /// Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short); b's type when a is the NULL literal. It
-    /// reads a once, so it is never null when a is never null; nor when b is never null and converts to a's type without an
+    /// Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short); b's type when a is the NULL literal. It is
+    /// never null when a is never null; nor when b is never null and converts to a's type without an
     /// overflow or a rounding to fewer places, either of which would make it NULL under a caller's session options (observed
-    /// for ISNULL(@ti, 1000), and in PrecisionLossObservationTests), but where a is of a row an INSTEAD OF trigger took. A value never
+    /// for ISNULL(@ti, 1000), and in PrecisionLossObservationTests), but where a is of a row an INSTEAD OF trigger took, or may be NULL and may be
+    /// computed again: the server leaves the ISNULL out where something keeps a from being NULL, and then computes a again (observed:
+    /// Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it). A value never
     /// null is a itself, with its facts; otherwise only a's type's facts hold, since b may be outside a's CHECK set, but for its
     /// value set: a's and b's converted to a's type (<see cref="JoinedSets"/>).
     /// </summary>
@@ -394,7 +396,12 @@ internal sealed partial class Typer
             return IsNullLiteral(b) ? NotModelled(call, "ISNULL of NULL and NULL is not typed.") : Expression(b, scope) with { Digits = IntDigits.OfType };
         var first = Expression(a, scope);
         Value? read = null;
-        return MarkedAsIsNull(IsNullUnmarked(call, first, Second, scope), call, first, Second, scope);
+        var value = MarkedAsIsNull(IsNullUnmarked(call, first, Second, scope), call, first, Second, scope);
+
+        // Whether anything tests it or not: what tests a value can't all be listed (decision 0150).
+        return value.Shape is not UnknownShape && first.NullableBecause.Count > 0 && EvaluationsOf(a, scope).Again is { } again
+            ? value.WithNullableBecause(NullReasons.Join(value.NullableBecause, [again.Reason]))
+            : value;
 
         // Read once, and only where a rule asks for it.
         Value Second() => read ??= Expression(b, scope);
@@ -818,12 +825,10 @@ internal sealed partial class Typer
         var type = TypeOf(argument) is { } of ? SumType(of) : null;
         if (type is null)
             return NotModelled(call, "SUM of a value of this type is not modelled yet.");
-        if (ProvedAggregate(call, scope))
-            return Typed(type, [], call);
 
         var from = TypeOf(argument);
         EquatableArray<IrNullReason> because = [.. argument.NullableBecause, .. Aggregate(call, scope)];
-        return Typed(type, from is { IsDecimal: true, Precision: <= 19 } ? because : NullReasons.Join(because, Overflow(call)), call);
+        return Typed(type, AfterItsTest(call, scope, from is { IsDecimal: true, Precision: <= 19 } ? because : NullReasons.Join(because, Overflow(call))), call);
     }
 
     /// <summary>The type SUM gives a value of this type, over a window too (observed: Sum_widens_its_argument).</summary>

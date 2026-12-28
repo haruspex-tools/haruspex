@@ -91,18 +91,25 @@ public class UnreadSourceTests
     public void A_view_or_function_over_what_the_source_does_not_hold_is_no_different(string query) =>
         Assert.Contains("far.dbo.v, whose definition isn't surely known here", Again(Field(Infer(query), "v"))?.Detail, StringComparison.Ordinal);
 
-    /// <summary><c>ISNULL</c> reads the value once, <c>PIVOT</c>'s aggregate was not computed again, and a value computed from what the source holds is none of these, whatever is read beside it.</summary>
+    /// <summary><c>PIVOT</c>'s aggregate was not computed again, and a value computed from what the source holds is none of these, whatever is read beside it.</summary>
     [Theory]
     [InlineData("SELECT x.v FROM (SELECT CASE WHEN p.a = 1 THEN 1 END AS v FROM (SELECT r.g, r.k FROM {0}) AS q PIVOT (MAX(g) FOR k IN (a, b)) AS p) AS x WHERE x.v IS NOT NULL")]
-    [InlineData("SELECT ISNULL(x.v, -1) AS v FROM (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM {0}) AS x")]
     [InlineData("SELECT x.v FROM (SELECT CASE WHEN h.g = 1 THEN 1 END AS v FROM dbo.held AS h CROSS JOIN {0}) AS x WHERE x.v IS NOT NULL")]
     [InlineData("SELECT x.v FROM (SELECT CASE WHEN h.g = (SELECT MAX(i.g) FROM dbo.held AS i) THEN 1 END AS v FROM dbo.held AS h CROSS JOIN {0}) AS x WHERE x.v IS NOT NULL")]
     [InlineData("SELECT x.v FROM (SELECT CASE WHEN h.g = (SELECT MAX(q.g) FROM (SELECT i.g FROM dbo.held AS i) AS q) THEN 1 END AS v FROM dbo.held AS h CROSS JOIN {0}) AS x WHERE x.v IS NOT NULL")]
     [InlineData("SELECT x.v FROM (SELECT h.g AS v FROM dbo.held AS h CROSS JOIN {0}) AS x WHERE x.v IS NOT NULL")]
-    public void A_value_read_once_or_computed_from_what_the_source_holds_keeps_the_claim(string query)
+    public void A_pivots_value_and_one_computed_from_what_the_source_holds_keep_the_claim(string query)
     {
         foreach (var (from, _) in Unread)
             Assert.False(Field(Infer(query.Replace("{0}", from, StringComparison.Ordinal)), "v").Nullable, from);
+    }
+
+    /// <summary>An <c>ISNULL</c> of such a value may be left out by the server, whatever tests it (decision 0150).</summary>
+    [Fact]
+    public void Isnull_of_a_value_the_source_does_not_hold_can_be_null()
+    {
+        foreach (var (from, _) in Unread)
+            Assert.NotNull(Again(Field(Infer($"SELECT ISNULL(x.v, -1) AS v FROM (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM {from}) AS x"), "v")));
     }
 
     /// <summary>

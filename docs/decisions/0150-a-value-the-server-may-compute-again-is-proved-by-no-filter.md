@@ -23,7 +23,7 @@ Observed on SQL Server 2025 RTM-CU10, 28 Nov 2026 (`ComputedAgainObservationTest
 random over 2,000 rows, rows kept in a temporary table before they were counted, three runs each (NULLs let through / rows
 kept, summed):
 
-| The value | Derived table, CTE, view, inline function, `APPLY`, join, `UNION ALL`, `TOP`, `GROUP BY` | `CASE` / `COALESCE` over it | `ISNULL` |
+| The value | Derived table, CTE, view, inline function, `APPLY`, join, `UNION ALL`, `TOP`, `GROUP BY` | `CASE` / `COALESCE` over it | `ISNULL`, with nothing testing the value |
 |---|---|---|---|
 | a CLR scalar function marked `IsDeterministic = true` | about half in every shape (derived 1,501 / 2,994; view 1,486 / 2,985; join 1,561 / 3,058) | 1,384 / 6,000; 1,502 / 6,000 | 0 |
 | a T-SQL scalar function returning it, one the server may inline or schema-bound | about half (1,433 / 2,935; 1,530 / 3,026) | 1,515 / 6,000; 1,452 / 6,000 | 0 |
@@ -84,18 +84,14 @@ function, and each kind but a missing one was observed to let NULLs through a fi
 `A_value_from_another_server_is_computed_again_unless_its_query_is_sent_as_text`); the server doesn't know what the project is missing, so one of this database stands for it. The
 claims lost are those whose type doesn't come from the source, such as `CASE WHEN r.g = 1 THEN 1 END`, since a column of unknown type is claimed nothing of.
 
-- **What keeps its claim:** a value computed only from what the source holds, whatever is joined to it; `ISNULL`, which reads the value once; a referenced database's table with no computed column; and
+- **What keeps its claim:** a value computed only from what the source holds, whatever is joined to it; a referenced database's table with no computed column; and
   `OPENQUERY` or `OPENROWSET` with a query sent as text, whose rows come back once (0 NULLs in the same observation), as a file's do.
 - **Persisted is no exception.** A persisted column, indexed or not, let no NULL through where it was the table's only column of its expression
-  (`A_persisted_columns_value_and_one_read_once_were_not_computed_again`), and did where another column of the same expression, not persisted, stood beside it
+  (`A_persisted_column_a_pivot_and_an_isnull_nothing_tests_were_not_computed_again`), and did where another column of the same expression, not persisted, stood beside it
   (`A_filter_proves_nothing_of_a_computed_column_over_a_marked_clr_function_persisted_or_not`). A table that isn't held doesn't say which it is.
 - **`TOP` is no exception either:** ordered by the key, it let NULLs through.
 - **Not observed:** `OPENDATASOURCE`, which didn't connect in the test server (7302). It names another server's object as four parts do, so it is marked.
 - **The alternative** was to state an assumption, that nothing outside the project computes a column by a CLR function. It would have kept every claim and left untrue ones. No corpus lost a claim to the rule.
-- **One gap is known: a test of an aggregate.** Where the query groups by a unique key, each group is one row, and the server may compute an aggregate's argument again after a test of the aggregate.
-  The test is still taken as proof, so `SELECT MAX(dbo.f(i.id)) AS v … GROUP BY i.id HAVING MAX(dbo.f(i.id)) IS NOT NULL` is claimed never null, and so is
-  `CASE WHEN MAX(dbo.f(i.id)) IS NOT NULL THEN MAX(dbo.f(i.id)) ELSE 0 END` with no `HAVING`. The reviewer observed NULLs in both, over a CLR function the source holds, and in the first over a view, table and inline
-  function of another database. Grouped by a column that isn't unique, one form let none through. A `PIVOT` grouped by a key let none through either, and keeps its claim.
 - **How to get the claim back:** add the missing function, view or table to the source. For one in another database that isn't enough: haruspex reads no
   function's or view's body from a referenced database, so one there loses the claim though the reference holds its body
   and it calls no CLR function. That is a known loss.
@@ -103,6 +99,33 @@ claims lost are those whose type doesn't come from the source, such as `CASE WHE
   derived table counts as a function's, since that column's type isn't known there. In a function's body, so does any method in an
   `INSERT … SELECT` or an `UPDATE`, whose queries aren't bound there, an `xml` method of a column that comes through one CTE into another, and `t.doc.nodes('/a')`
   where `doc` is a column of a derived table or a CTE, which the reason then names as a function.
+
+**A test of an aggregate** proves nothing either, where the server may compute its argument again: `HAVING MAX(dbo.f(i.id)) IS NOT NULL`, or a `CASE` that tests `MAX(dbo.f(i.id))` and then reads it. The
+value keeps its reasons and gains `computed-again`. Where the server knows that each group is one row, NULLs came back in about half the rows
+(`A_test_of_an_aggregate_proves_nothing_of_one_over_a_marked_clr_function`).
+
+- **Every grouping counts,** not only one by a key. The server knew a group for one row by a primary key, the key of a join and a `DISTINCT` below it, and a rule by keys would miss some of them. Groups
+  of two rows, groups with no key declared and `ROLLUP` let none through (`An_aggregate_over_more_than_one_row_and_a_count_were_not_null_after_their_test`), and lose the claim.
+- **A `PIVOT`** grouped by a key let none through, and keeps its claim.
+- **A query with no `GROUP BY` counts too.** It gives a row even over no rows, so its aggregate seemed sure to stay, and under `HAVING` none came back NULL over a `VALUES` row, a query with no `FROM`, another
+  aggregate or a key lookup. But a `CASE` over a key lookup, applied to each row of a table, gave NULL in about a quarter of the rows, and `GROUP BY ()` gave NULLs over a `VALUES` row.
+- **`COUNT` and `COUNT_BIG` keep their claim.** One tested to be over 0 may come back as 0, but `COUNT` is NULL only past the range of `int`, which a group of one row can't reach.
+- **What it costs:** no claim in the corpora, which say little of it: only four of their aggregates are proved by a test, all `COUNT(*)`.
+
+**`ISNULL` of a value that may be null and may be computed again** is nullable too, with `computed-again`, whether anything tests the value or not. Where something keeps the value from being NULL, the server leaves the
+`ISNULL` out, and then computes the value again: `SELECT ISNULL(x.g, 0) … WHERE x.g IS NOT NULL` returned NULL in about half the rows, where `x.g` is `dbo.f(i.id)`
+(`Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it`). This record called `ISNULL` safe until then.
+
+- **Why whether it is tested isn't asked.** A test can come from more places than can be listed. NULLs came through for `x.g + 1 > 0`, for a test of another column with the same call, for
+  `CROSS APPLY (SELECT TOP (1) j.id FROM dbo.item AS j WHERE j.id = x.g)`, and for `JOIN dbo.item AS j ON j.id = x.g` as a loop join, though not by a hash or a merge join. So a form that gave none may give one by another plan. Two
+  narrower rules were tried, one by the column tested and one by the query's filters, and each left a claim that wasn't true.
+- **It takes away claims that hold.** No NULL came from an `ISNULL` whose value nothing tests, nor from one written inside, before the test, as in `SELECT y.w FROM (SELECT x.g, ISNULL(x.g, 0) AS w …) AS y WHERE y.g IS NOT NULL`, by a loop join or an
+  `APPLY` too (`Isnull_inside_the_test_let_no_null_through`). That is what was seen, not something the server promises. Both are marked all the same.
+  So is a common way to write JSON, `ISNULL((SELECT i.id, dbo.f(i.id) AS g FROM … FOR JSON PATH), '[]')`: the subquery holds the call, though only having no rows can make it NULL. It was never null before.
+- **How to get the claim back:** store the value first, in a temporary table or a table variable, and read it from there.
+- **Other functions of such a value.** `COALESCE`, a `CASE` or `IIF` that gives it, `NULLIF` and `CHOOSE` gave NULLs, and were nullable already. `GREATEST`, `LEAST`, `CONCAT` and `CONCAT_WS`, which pass over a NULL, gave none by any
+  of the tests above, and keep their claim (`Greatest_least_and_concat_of_a_marked_clr_functions_value_were_not_null_as_the_others_were`).
+- **What it costs:** no claim in the corpora, which say nothing of it: none of the 625 `ISNULL` calls typed there is over a value that may be computed again.
 
 **Notes.** A persisted computed column with an index on it, and an indexed view read `WITH (NOEXPAND)`, held in every run: the
 plan read what the index stored. Both are marked all the same, as the computed column and the view are without an index or the
@@ -113,5 +136,5 @@ marked as a derived table is, as a plan that varies is not a rule. The constant-
 for the same reason.
 
 **In the code:** `Typer.EvaluationsOf`, `Typer.Projected` and `Typer.Proved` (`Typer.ComputedAgain.cs`); `ClrCallers`;
-`Value.ComputedAgain`; `TempColumn.Read`; `Typer.UnreadAt`; `DefinitionReads.UnprovenSource`; `ComputedAgainTests`, `UnreadCalleeTests`,
+`Value.ComputedAgain`; `TempColumn.Read`; `Typer.UnreadAt`; `Typer.AfterItsTest`; `Typer.IsNull`; `DefinitionReads.UnprovenSource`; `ComputedAgainTests`, `UnreadCalleeTests`,
 `UnreadSourceTests` and `ComputedAgainObservationTests`.

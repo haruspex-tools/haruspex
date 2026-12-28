@@ -277,7 +277,11 @@ examples of what 0.1.0 does, not all of it:
     null. The reason `computed-again` names what to add; adding a reference to its database is enough only for a table
     ([decision 0150](decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md)).
   - **A value computed from a view, table or function the source doesn't hold**, read straight from it, is no longer proved never null by a filter either, as in
-    `SELECT x.v FROM (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM Ledger.dbo.rates AS r) AS x WHERE x.v IS NOT NULL`. `ISNULL(x.v, 0)` keeps its claim.
+    `SELECT x.v FROM (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM Ledger.dbo.rates AS r) AS x WHERE x.v IS NOT NULL`.
+  - **`MAX`, `SUM` or another aggregate of a CLR function's value**, or of one that may be, is no longer proved never null by `HAVING` or a `CASE` that tests it. `COUNT` still is.
+  - **`ISNULL` of a CLR function's value**, or of one that may be, may be null. Where something tests the value, the server may leave the `ISNULL` out and then compute the value again: `SELECT ISNULL(x.v, 0) … WHERE x.v IS NOT NULL` returned NULL.
+    To keep NULL out, put the `ISNULL` inside, before the test: none was seen from that form. It is still called nullable. For the claim, store the value first, in a temporary table or a table variable, and read it from there
+    ([`computed-again`](reasons/computed-again.md)).
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and
