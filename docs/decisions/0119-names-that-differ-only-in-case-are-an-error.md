@@ -53,5 +53,11 @@ replacement. Now the collation says: one that ignores case makes it a replacemen
 what reads it is unknown. An error there would stop projects that deploy, since most databases ignore case. Nothing later in the script settles the doubt, as each statement may be
 about either object. An `ALTER`, or a `DROP` without `IF EXISTS`, is refused where the name isn't the object's (208, 3701), so an `ALTER` is still taken for the object's.
 
-**In the code:** `CaseVariants`, `SchemaDeclarations.Twice`, `ScriptDefinitions`, `Walker.CaseVariantTemps`; tests in `CaseVariantsTests`,
+**Added 28 Dec 2026: a second object made in a string.** `IF OBJECT_ID('dbo.cafe') IS NULL EXEC ('CREATE PROCEDURE dbo.cafe …')` after `dbo.Cafe` makes a second object where case
+counts, and nothing where it doesn't (observed: the same class). A string defines nothing the model takes, so `EXEC dbo.cafe` was given the type of `dbo.Cafe`. Now a `CREATE` or a
+`CREATE OR ALTER` in a string leaves a procedure, function, view or table of the name in another case in doubt, before or after it, unless the collation is known to ignore case. It
+is a doubt and not HAR1002 where case counts too, since the string may not run. What a `CREATE SCHEMA` in a string makes counts as well. An object that the source only alters is left as it is: the `ALTER` would be refused if the stub
+made in the string weren't its own.
+
+**In the code:** `CaseVariants`, `SchemaDeclarations.Twice`, `ScriptDefinitions`, `VariableNames.InAnotherCase`, `Walker.CaseVariantTemps`; tests in `CaseVariantsTests`,
 `SqlProjectTests`, `ConstructTests.CaseVariants.cs`, `BindingObservationTests` and `NameComparisonObservationTests`.

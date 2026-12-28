@@ -30,9 +30,28 @@ internal sealed class VariableNames
     /// <param name="change">The statement, by the name it writes.</param>
     /// <param name="isString">
     /// Whether a string that the script runs holds it. Such a statement defines nothing, so it counts for the module it names too, unless the script
-    /// runs it before that module's definition, as it does one that makes a stub.
+    /// runs it before that module's definition, as it does one that makes a stub, or it is a <c>CREATE</c>, which is one or is refused. One that makes
+    /// an object of the name in another case counts wherever it is (<see cref="InAnotherCase"/>).
     /// </param>
     public void Add(Redefinition change, bool isString = false) => modules.Add((change, isString));
+
+    /// <summary>
+    /// For an object, the first string's statement that makes a procedure, function or view of its name in another case, unless the collation is known to ignore case; null when
+    /// none does. Where case counts it is a second object, though every lookup here finds the first by its name
+    /// (observed: A_string_run_where_no_object_of_a_name_is_found_makes_a_second_one_in_another_case_where_case_counts).
+    /// </summary>
+    /// <param name="name">The object's name, as its definition writes it.</param>
+    /// <param name="isOnlyAltered">Whether the source has only an <c>ALTER</c> of it, which the server refuses unless a stub that a <c>CREATE</c> in a string makes is the object's.</param>
+    /// <param name="names">How the database compares names.</param>
+    public Redefinition? InAnotherCase(ObjectName name, bool isOnlyAltered, NameComparison names)
+    {
+        return modules.Where(m => m.IsString && (IsCreateOrAlter(m.Change.Statement) || (IsCreate(m.Change.Statement) && !isOnlyAltered))).Select(m => m.Change)
+            .FirstOrDefault(c => c.Name.Equals(name) && !(IsSame(c.Name.Schema, name.Schema) && IsSame(c.Name.Name, name.Name))) is { } change
+            ? change with { InAnotherCaseThan = name }
+            : null;
+
+        bool IsSame(string written, string own) => names.Compare(written, own) == NameMatch.Same;
+    }
 
     /// <summary>Records what a script's own statement may do to names.</summary>
     /// <param name="each">What it does to each.</param>
@@ -56,7 +75,7 @@ internal sealed class VariableNames
             .FirstOrDefault();
 
         bool MayChange(Redefinition change, bool isOwn, bool isString, Module module) => isString
-            ? MayMean(change.Name, module.Name, names) && !IsBefore(change.At, module.Span)
+            ? !IsCreate(change.Statement) && MayMean(change.Name, module.Name, names) && !IsBefore(change.At, module.Span)
             : MayBeAnother(change.Name, module.Name, names) && !(isOwn && IsDrop(change.Statement) && IsBefore(change.At, module.Span));
     }
 
@@ -239,6 +258,12 @@ internal sealed class VariableNames
     /// <summary>Whether a script's own statement runs before the definition that stands, in the same script.</summary>
     private static bool IsBefore(SourceLocation at, SourceSpan definition) =>
         at.File == definition.File && (at.Line, at.Column).CompareTo((definition.Start.Line, definition.Start.Column)) < 0;
+
+    private static bool IsCreate(RedefiningStatement statement) =>
+        statement is RedefiningStatement.CreateProcedure or RedefiningStatement.CreateFunction or RedefiningStatement.CreateView;
+
+    private static bool IsCreateOrAlter(RedefiningStatement statement) =>
+        statement is RedefiningStatement.CreateOrAlterProcedure or RedefiningStatement.CreateOrAlterFunction or RedefiningStatement.CreateOrAlterView;
 
     private static bool IsDrop(RedefiningStatement statement) =>
         statement is RedefiningStatement.DropProcedure or RedefiningStatement.DropFunction or RedefiningStatement.DropView;

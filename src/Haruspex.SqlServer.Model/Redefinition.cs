@@ -33,8 +33,8 @@ public sealed record Redefinition(ObjectName Name, RedefiningStatement Statement
     public Respelling? Respelling { get; init; }
 
     /// <summary>
-    /// The name an earlier definition in the script gives, which differs from the one this statement writes in case alone: the two are one object or two by whether the
-    /// database's collation counts case, which isn't known. Null for any other change.
+    /// The name another definition gives, which differs from the one this statement writes in case alone: the two are one object or two by whether the database's
+    /// collation counts case. Either that isn't known, or it does and a string makes the second object, which the model doesn't hold. Null for any other change.
     /// </summary>
     public ObjectName? InAnotherCaseThan { get; init; }
 }

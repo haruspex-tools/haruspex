@@ -413,6 +413,75 @@ public class DefinitionsInEffectTests
         Assert.Null(Item(read).Redefinition);
     }
 
+    /// <summary>A definition, and a string that makes an object of its name in another case.</summary>
+    public static TheoryData<string, string> InAString { get; } = new()
+    {
+        { "create procedure shop.Item as select 1 as v;", "if object_id('shop.item') is null exec('create procedure shop.item as select ''a'' as v');" },
+        { "create procedure shop.Item as select 1 as v;", "exec('create or alter procedure shop.item as select ''a'' as v');" },
+        { "create or alter procedure shop.Item as select 1 as v;", "exec sp_executesql N'create procedure SHOP.Item as select ''a'' as v';" },
+        { "create view shop.Item as select 1 as v;", "if object_id('shop.item') is null exec('create view shop.item as select ''a'' as v');" },
+        { "create view shop.Item as select 1 as v;", "exec('create or alter view shop.item as select ''a'' as v');" },
+        { "create function shop.Item() returns int as begin return 1 end;", "if object_id('shop.item') is null exec('create function shop.item() returns varchar(5) as begin return ''a'' end');" },
+        { "create function shop.Item() returns int as begin return 1 end;", "exec('create or alter function shop.item() returns varchar(5) as begin return ''a'' end');" },
+        { "create view shop.Item as select 1 as v;", "if object_id('shop.item') is null exec('create procedure shop.item as return 0');" },
+    };
+
+    [Theory]
+    [MemberData(nameof(InAString))]
+    public void A_definition_beside_one_in_another_case_that_a_string_makes_is_doubted_unless_case_is_ignored(string definition, string made)
+    {
+        // Two objects where case counts, in either order: the string's statement is refused or replaces the definition only where case doesn't.
+        foreach (var script in new[] { $"{definition}\nGO\n{made}", $"{made}\nGO\n{definition}" })
+        {
+            foreach (var collation in new[] { Counts, null })
+            {
+                var read = ReadUnder(collation, script);
+                Assert.Empty(read.Diagnostics);
+                Assert.Equal(new ObjectName("shop", "Item").ToString(), Item(read).Redefinition?.InAnotherCaseThan?.ToString());
+            }
+
+            Assert.Null(Item(ReadUnder(Ignores, script)).Redefinition?.InAnotherCaseThan);
+        }
+    }
+
+    [Theory]
+    [InlineData(Counts, true)]
+    [InlineData(null, true)]
+    [InlineData(Ignores, false)]
+    public void A_view_that_a_create_schema_in_a_string_makes_is_one_that_the_string_makes(string? collation, bool isDoubted)
+    {
+        var read = ReadUnder(collation, "exec('create schema shop create view Item as select 1 as v');\nGO\ncreate or alter view shop.item as select 'a' as v;");
+
+        Assert.Empty(read.Diagnostics);
+        Assert.Equal(isDoubted ? new ObjectName("shop", "item").ToString() : null, Item(read).Redefinition?.InAnotherCaseThan?.ToString());
+        Assert.Equal(isDoubted, Item(read).Redefinition is not null);
+    }
+
+    [Theory]
+    [InlineData(Counts, true)]
+    [InlineData(null, true)]
+    [InlineData(Ignores, false)]
+    public void A_table_beside_a_view_in_another_case_that_a_string_makes_is_doubted_unless_case_is_ignored(string? collation, bool isDoubted)
+    {
+        var read = ReadUnder(collation, "create table shop.Item (v int not null);\nGO\nif object_id('shop.item') is null exec('create view shop.item as select ''a'' as v');");
+
+        Assert.Empty(read.Diagnostics);
+        Assert.Equal(isDoubted ? [new ObjectName("shop", "Item").ToString()] : [], read.Model.TableRedefinitions.Select(r => r.InAnotherCaseThan?.ToString()));
+    }
+
+    [Theory]
+    [InlineData("if object_id('shop.item') is null exec('create procedure shop.item as return 0');\nGO\nalter procedure shop.Item as select 1 as v;")]
+    [InlineData("if object_id('shop.Item') is null exec('create procedure shop.Item as return 0');\nGO\ncreate or alter procedure shop.Item as select 1 as v;")]
+    public void A_stub_that_a_string_makes_leaves_the_definition_that_an_alter_shows_to_be_its_own(string script)
+    {
+        foreach (var collation in new[] { Ignores, null })
+        {
+            var read = ReadUnder(collation, script);
+            Assert.Empty(read.Diagnostics);
+            Assert.Null(Item(read).Redefinition);
+        }
+    }
+
     private static (Redefinition? Redefinition, int At) Item(SchemaReadResult read)
     {
         var item = Assert.Single(read.Model.Procedures.Concat<SchemaObject>(read.Model.Functions).Concat(read.Model.Views));

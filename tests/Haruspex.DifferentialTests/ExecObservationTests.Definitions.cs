@@ -89,6 +89,9 @@ public partial class ExecObservationTests
         { "CREATE FUNCTION dbo.obs_Item() RETURNS int AS BEGIN RETURN 1 END;", "CREATE OR ALTER FUNCTION dbo.obs_item() RETURNS varchar(5) AS BEGIN RETURN 'a' END;", "SELECT dbo.obs_Item() AS v;" },
         { "CREATE PROCEDURE dbo.obs_Item AS SELECT 1 AS v;", "DROP PROCEDURE IF EXISTS dbo.obs_item;\nGO\nCREATE PROCEDURE dbo.obs_item AS SELECT 'a' AS v;", "EXEC dbo.obs_Item;" },
         { "CREATE VIEW dbo.obs_Item AS SELECT 1 AS v;", "IF OBJECT_ID('dbo.obs_item') IS NOT NULL DROP VIEW dbo.obs_item;\nGO\nCREATE VIEW dbo.obs_item AS SELECT 'a' AS v;", "SELECT v FROM dbo.obs_Item;" },
+        { "CREATE PROCEDURE dbo.obs_Item AS SELECT 1 AS v;", "EXEC('CREATE OR ALTER PROCEDURE dbo.obs_item AS SELECT ''a'' AS v');", "EXEC dbo.obs_Item;" },
+        { "EXEC('CREATE VIEW dbo.obs_Item AS SELECT 1 AS v');", "CREATE OR ALTER VIEW dbo.obs_item AS SELECT 'a' AS v;", "SELECT v FROM dbo.obs_Item;" },
+        { "EXEC('CREATE SCHEMA obs_x CREATE VIEW Item AS SELECT 1 AS v');", "CREATE OR ALTER VIEW obs_x.item AS SELECT 'a' AS v;", "SELECT v FROM obs_x.Item;" },
     };
 
     [Theory]
@@ -96,19 +99,33 @@ public partial class ExecObservationTests
     public async Task A_definition_in_another_case_replaces_the_first_or_makes_a_second_object_by_the_collation(string first, string second, string read)
     {
         // No statement fails either way, so nothing but the collation says which a script does.
-        Assert.Equal("a", await Read("Latin1_General_100_CI_AS"));
-        Assert.Equal("1", await Read("Latin1_General_100_CS_AS"));
+        var script = $"{first}\nGO\n{second}";
+        Assert.Equal("a", await ReadUnder("Latin1_General_100_CI_AS", script, read));
+        Assert.Equal("1", await ReadUnder("Latin1_General_100_CS_AS", script, read));
+    }
 
-        async Task<string?> Read(string collation)
-        {
-            var token = TestContext.Current.CancellationToken;
-            await using var scratch = await server.ScratchAsync(collation);
-            foreach (var batch in Script($"{first}\nGO\n{second}\nGO\nCREATE PROCEDURE dbo.obs_read AS {read}"))
-                await scratch.ExecuteAsync(batch, token);
-            await using var connection = await scratch.OpenAsync(token);
-            await using var command = new SqlCommand("EXEC dbo.obs_read;", connection);
-            return Convert.ToString(await command.ExecuteScalarAsync(token), CultureInfo.InvariantCulture);
-        }
+    /// <summary>The first value a procedure gives that reads what a script leaves in a database of a collation.</summary>
+    private async Task<string?> ReadUnder(string collation, string script, string read)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(collation);
+        foreach (var batch in Script($"{script}\nGO\nCREATE PROCEDURE dbo.obs_read AS {read}"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var connection = await scratch.OpenAsync(token);
+        await using var command = new SqlCommand("EXEC dbo.obs_read;", connection);
+        return Convert.ToString(await command.ExecuteScalarAsync(token), CultureInfo.InvariantCulture);
+    }
+
+    [Theory]
+    [InlineData("CREATE PROCEDURE dbo.obs_Item AS SELECT 1 AS v;", "CREATE PROCEDURE dbo.obs_item AS SELECT ''a'' AS v", "EXEC dbo.obs_item;")]
+    [InlineData("CREATE VIEW dbo.obs_Item AS SELECT 1 AS v;", "CREATE VIEW dbo.obs_item AS SELECT ''a'' AS v", "SELECT v FROM dbo.obs_item;")]
+    [InlineData("CREATE TABLE dbo.obs_Item (v int NOT NULL); INSERT dbo.obs_Item VALUES (1);", "CREATE VIEW dbo.obs_item AS SELECT ''a'' AS v", "SELECT v FROM dbo.obs_item;")]
+    public async Task A_string_run_where_no_object_of_a_name_is_found_makes_a_second_one_in_another_case_where_case_counts(string first, string made, string read)
+    {
+        // No statement fails under either.
+        var script = $"{first}\nGO\nIF OBJECT_ID('dbo.obs_item') IS NULL EXEC('{made}');";
+        Assert.Equal("1", await ReadUnder("Latin1_General_100_CI_AS", script, read));
+        Assert.Equal("a", await ReadUnder("Latin1_General_100_CS_AS", script, read));
     }
 
     [Theory]
