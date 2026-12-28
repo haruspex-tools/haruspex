@@ -17,6 +17,10 @@ public partial class RefusedObjectTests
         GO
         CREATE VIEW dbo.kd AS SELECT DISTINCT k.a FROM dbo.k AS k;
         GO
+        CREATE VIEW dbo.kd_first AS SELECT o.id, o.z FROM dbo.kd AS d JOIN dbo.o AS o ON o.id = d.a;
+        GO
+        CREATE VIEW dbo.kd_second AS SELECT o.id, o.z FROM dbo.o AS o JOIN dbo.kd AS d ON o.id = d.a;
+        GO
         CREATE VIEW dbo.k5 AS SELECT TOP (5) k.a FROM dbo.k AS k ORDER BY k.a;
         GO
         CREATE FUNCTION dbo.k5f() RETURNS TABLE AS RETURN SELECT k.a FROM dbo.k AS k ORDER BY k.a OFFSET 0 ROWS;
@@ -81,6 +85,12 @@ public partial class RefusedObjectTests
     [InlineData($"UPDATE dbo.kc_beside SET a = {Date}")]
     [InlineData($"UPDATE dbo.over_kc_top SET a = {Date}")]
     [InlineData("DECLARE @i int; UPDATE dbo.kc_top SET @i = CAST(1 AS date)")]
+    // Where no column is named, the server goes by the first source in the FROM.
+    [InlineData("DECLARE @i int; UPDATE dbo.kd_first SET @i = CAST(1 AS date)")]
+    [InlineData("MERGE dbo.kd_first AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN DELETE OUTPUT CAST(1 AS date);")]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM dbo.kc_top AS d RIGHT JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)")]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (SELECT MAX(k.a) AS a FROM dbo.k AS k) AS d JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)")]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT v.z FROM dbo.kd_first AS v JOIN dbo.k AS k ON k.id = v.id) UPDATE q SET @i = CAST(1 AS date)")]
     [InlineData("MERGE dbo.kc_top AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN DELETE OUTPUT CAST(1 AS date);")]
     [InlineData($"WITH q AS (SELECT k.a FROM dbo.k AS k GROUP BY k.a) UPDATE q SET a = {Date}")]
     // Refused for writing through a grouped derived table (4418), a history, a recursion or a collation (4421).
@@ -149,6 +159,10 @@ public partial class RefusedObjectTests
     [InlineData("DELETE dbo.kf(1) OUTPUT CAST(1 AS date)", 529)]
     [InlineData("WITH q AS (SELECT i.a FROM (SELECT k.a FROM dbo.k AS k) AS i) DELETE q OUTPUT CAST(1 AS date)", 529)]
     [InlineData("MERGE dbo.kj AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN DELETE OUTPUT CAST(1 AS date);", 529)]
+    [InlineData("DECLARE @i int; UPDATE dbo.kd_second SET @i = CAST(1 AS date)", 529)]
+    [InlineData("MERGE dbo.kd_first AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET z = 1 OUTPUT CAST(1 AS date);", 529)]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (VALUES (1)) AS d (a) JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)", 529)]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (SELECT k.a + 0 AS a FROM dbo.k AS k) AS d JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)", 529)]
     // Rows can be deleted where a view WITH CHECK OPTION over a TOP lets none be written.
     [InlineData("DELETE dbo.kc_top OUTPUT CAST(1 AS date)", 529)]
     [InlineData("DELETE dbo.over_kc_top OUTPUT CAST(1 AS date)", 529)]

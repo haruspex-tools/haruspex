@@ -61,6 +61,8 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         GO
         CREATE VIEW dbo.once AS SELECT DISTINCT a, bb FROM dbo.k;
         GO
+        CREATE VIEW dbo.over_once_first AS SELECT k.a, k.bb FROM dbo.once AS o JOIN dbo.k AS k ON k.a = o.a;
+        GO
         CREATE VIEW dbo.grouped AS SELECT a, bb FROM dbo.k GROUP BY a, bb;
         GO
         CREATE VIEW dbo.computed AS SELECT a + 0 AS a, bb FROM dbo.k;
@@ -185,19 +187,29 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         [
             $"UPDATE q SET a = {Bad}", $"UPDATE q SET @i = {Bad}", "UPDATE q SET a = 1, a = 2", "UPDATE q SET @i = (SELECT k2.id, k2.id FROM dbo.k2 FOR XML RAW)", $"UPDATE q SET a = 1 OUTPUT {Bad}", $"UPDATE q SET a = 1 OUTPUT {Date} INTO @t (a)",
             $"INSERT q (a) OUTPUT {Bad} VALUES (1)", "INSERT q (a) OUTPUT 1, 2 INTO @t (a, a) VALUES (1)", $"DELETE q OUTPUT {Bad}", $"DELETE q OUTPUT {Date} INTO @t (a)", "DELETE q OUTPUT 1, 2 INTO @t (a, a)",
-            $"MERGE q USING dbo.k2 AS s ON s.id = 1 WHEN MATCHED THEN DELETE OUTPUT {Bad};", $"MERGE q USING dbo.k2 AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET a = 1 OUTPUT {Bad};", $"MERGE q USING dbo.k2 AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET a = {Bad};",
+            $"MERGE q USING dbo.k2 AS s ON s.id = 1 WHEN MATCHED THEN DELETE OUTPUT {Bad};", $"MERGE q USING dbo.k2 AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET a = 1 OUTPUT {Bad};",
+            $"MERGE q USING dbo.k2 AS s ON s.id = 1 WHEN MATCHED THEN DELETE WHEN NOT MATCHED BY SOURCE THEN UPDATE SET a = 1 OUTPUT {Bad};", $"MERGE q USING dbo.k2 AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET a = 1 WHEN NOT MATCHED BY SOURCE THEN DELETE OUTPUT {Bad};",
+            $"MERGE q USING dbo.k2 AS s ON s.id = 1 WHEN MATCHED THEN DELETE WHEN NOT MATCHED THEN INSERT (a) VALUES (1) OUTPUT {Bad};", $"MERGE q USING dbo.k2 AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET @i = 1 OUTPUT {Bad};", $"MERGE q USING dbo.k2 AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET a = {Bad};",
             $"UPDATE q SET a = 1 WHERE a = {Bad}", $"UPDATE TOP ({Bad}) q SET a = 1", $"INSERT q (a) VALUES ({Bad})", $"INSERT q (a) SELECT {Bad}", $"DELETE q WHERE a = {Bad}", $"MERGE q USING dbo.k2 AS s ON s.id = {Bad} WHEN MATCHED THEN DELETE;", "UPDATE q SET a = 1", "DELETE q OUTPUT 1 INTO @t (a)",
         ];
         string[] queries =
         [
             "SELECT k.a, k.bb FROM dbo.k AS k", "SELECT DISTINCT k.a FROM dbo.k AS k", "SELECT k.a FROM dbo.k AS k GROUP BY k.a", "SELECT k.a FROM dbo.k AS k GROUP BY k.a HAVING k.a > 1", "SELECT MAX(k.a) AS a FROM dbo.k AS k", "SELECT k.a FROM dbo.k AS k UNION ALL SELECT k2.z FROM dbo.k2 AS k2",
             "SELECT k.a + 0 AS a, k.bb FROM dbo.k AS k", "SELECT k.a, k2.z FROM dbo.k AS k JOIN dbo.k2 AS k2 ON k2.id = k.id", "SELECT i.a FROM (SELECT DISTINCT k.a FROM dbo.k AS k) AS i", "SELECT k.a, i.z FROM dbo.k AS k JOIN (SELECT DISTINCT k2.z FROM dbo.k2 AS k2) AS i ON i.z = k.id",
+
+            // Where no column is named, the server goes by the first source as it is written.
+            "SELECT k.a FROM dbo.once AS o JOIN dbo.k AS k ON k.a = o.a", "SELECT k.a FROM dbo.grouped AS o RIGHT JOIN dbo.k AS k ON k.a = o.a", "SELECT k.a FROM dbo.k AS k RIGHT JOIN dbo.once AS o ON k.a = o.a", "SELECT k.a FROM dbo.checked_top AS o, dbo.k AS k",
+            "SELECT k.a FROM (dbo.once AS o JOIN dbo.k2 AS k2 ON k2.id = o.a) JOIN dbo.k AS k ON k.a = o.a", "SELECT k.a FROM dbo.k2 AS k2 JOIN (dbo.once AS o JOIN dbo.k AS k ON k.a = o.a) ON k2.id = o.a", "SELECT k.a FROM (SELECT DISTINCT i.z FROM dbo.k2 AS i) AS o JOIN dbo.k AS k ON k.a = o.z",
+            "SELECT k.a FROM (SELECT i.z FROM dbo.k2 AS i UNION SELECT 1) AS o JOIN dbo.k AS k ON k.a = o.z", "SELECT k.a FROM (SELECT MAX(i.z) AS z FROM dbo.k2 AS i) AS o JOIN dbo.k AS k ON k.a = o.z", "SELECT k.a FROM (VALUES (1)) AS o (z) JOIN dbo.k AS k ON k.a = o.z",
+            "SELECT k.a FROM (SELECT TOP (1) i.z FROM dbo.k2 AS i) AS o JOIN dbo.k AS k ON k.a = o.z", "SELECT k.a FROM (SELECT i.z + 0 AS z FROM dbo.k2 AS i) AS o JOIN dbo.k AS k ON k.a = o.z",
+            "SELECT i.a FROM (SELECT k.a FROM dbo.once AS o JOIN dbo.k AS k ON k.a = o.a) AS i JOIN dbo.k2 AS k2 ON k2.id = i.a", "SELECT k.a FROM dbo.once AS o CROSS APPLY (SELECT j.a FROM dbo.k AS j WHERE j.a = o.a) AS k", "SELECT k.a FROM dbo.over_once_first AS o JOIN dbo.k AS k ON k.a = o.a",
         ];
-        string[] sources = ["dbo.part", "dbo.checked_top", "dbo.over_checked_top", "dbo.once", "dbo.grouped", "dbo.united", "dbo.computed", "dbo.joined", "dbo.of_n(1)"];
+        string[] sources = ["dbo.part", "dbo.checked_top", "dbo.over_checked_top", "dbo.once", "dbo.over_once_first", "dbo.grouped", "dbo.united", "dbo.computed", "dbo.joined", "dbo.of_n(1)"];
         const string Declared = "DECLARE @i int; DECLARE @t TABLE (a int);";
         await Compared(
             [
-                .. queries.SelectMany(q => forms.Select(f => $"{Declared} WITH q AS ({q}) {f}")),
+                // A DELETE through a table joined to a VALUES is refused for its OUTPUT, and not looked for (docs/decisions/0234).
+                .. queries.SelectMany(q => forms.Where(f => !q.Contains("(VALUES", StringComparison.Ordinal) || !f.StartsWith("DELETE q OUTPUT", StringComparison.Ordinal)).Select(f => $"{Declared} WITH q AS ({q}) {f}")),
                 // An UPDATE of a function that sets a column twice is refused (264), and not looked for (docs/decisions/0234).
                 .. sources.SelectMany(t => forms.Where(f => t != "dbo.of_n(1)" || f != "UPDATE q SET a = 1, a = 2").Select(f => $"{Declared} {AimedAt(f, t)}")),
             ],

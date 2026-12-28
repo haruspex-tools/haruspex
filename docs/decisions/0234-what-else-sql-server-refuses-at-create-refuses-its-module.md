@@ -145,10 +145,11 @@ would refuse there refuses nothing, and neither does a column named twice, a der
 ([decision 0230](0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md)). It still reads the rest of the statement, and all that a `MERGE`'s `UPDATE` sets
 (observed at 100, 160 and 170: `What_an_update_sets_and_a_write_s_output_are_read_only_where_the_write_can_be_made_through_its_target`). So those two parts are checked only where the write surely can be made
 (`WrittenColumns.Reads`). Where it names columns, that takes plain columns of one table. A `DELETE` takes a query of one table, whose expressions' columns are no obstacle. An `UPDATE` that sets
-variables alone and a `MERGE` that only deletes take any query with a plain column in it, joined or not. Nothing is said of the two parts otherwise, or through a derived table that can't take the
+variables alone and a `MERGE` that only deletes take any query with a plain column in it, joined or not, whose first source in the `FROM` takes a write. The server goes by that one, as written and
+whatever the join, and down through it: `SELECT k2.z FROM dbo.once AS o JOIN dbo.k2 AS k2 ON …` takes none where `dbo.once` has a `DISTINCT` (4403), and does with `dbo.k2` first. A `MERGE` that sets a column goes by the column. Nothing is said of the two parts otherwise, or through a derived table that can't take the
 write, a table read `FOR SYSTEM_TIME` or a multi-statement function (270), which are refused for that.
 
-So some refusals are missed. The server reads the two parts through a view that is a `UNION ALL` or partitioned and through one an `INSTEAD OF UPDATE` trigger makes writable
+So some refusals are missed. A `DELETE` through a table joined to a `VALUES` is read as one of one table, and counts here as one of a join. The server reads the two parts through a view that is a `UNION ALL` or partitioned and through one an `INSTEAD OF UPDATE` trigger makes writable
 (`UnreadAssignmentObservationTests`), and HAR2109 and HAR2110 say nothing there.
 
 A write to a temporary table that names one of its columns twice (264) is created, and each call that reaches it fails there, without reaching a `CATCH` of its own procedure. The call sends
