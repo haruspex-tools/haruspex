@@ -12,6 +12,10 @@ refuses the name, over sources whose columns are surely known; elsewhere nothing
 unknown ([decision 0223](0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)) and isn't warned of again;
 a second such column in the same expression, which no unknown names, is warned of.
 
+A query file that the server only parses gets no warning (`FileSettings`; observed: `QueryFileRefusalObservationTests`). After a `SET PARSEONLY ON`, wherever it
+stands in the file, even in a branch that never runs, the call succeeds and returns nothing. `SET NOEXEC` and `SET FMTONLY` change nothing: the server compiles the
+whole file first and refuses it.
+
 An object is *there* when the server has surely created it, not merely when the project defines it:
 
 - A table of the project is there only where SQL Server surely creates it, by the question HAR2109 asks

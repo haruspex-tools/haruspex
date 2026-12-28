@@ -453,7 +453,10 @@ internal sealed partial class NotFoundColumns(
             .ToList();
 
         var refused = Refused(queries, refusedObjects);
-        foreach (var (at, column, owner) in places)
+
+        // A file the server only parses isn't refused, and calls nothing either.
+        var parsed = queries.Where(q => FileSettings.IsOnlyParsed(q.Statements)).Select(q => q.Path).ToHashSet(StringComparer.Ordinal);
+        foreach (var (at, column, owner) in places.Where(p => !(p.Owner.Kind == "file" && parsed.Contains(p.Owner.Name)) && !(p.Found.Caller is { } caller && parsed.Contains(caller))))
         {
             if (Warning(at, column, owner, refused) is { } message)
                 yield return InferenceCodes.ColumnNotFound.At(at, message);
