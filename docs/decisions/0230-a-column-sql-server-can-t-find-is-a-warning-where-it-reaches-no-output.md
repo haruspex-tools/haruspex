@@ -73,7 +73,8 @@ CLR type, of the server's or the project's, or of a type haruspex doesn't know (
 properties, but the server refuses the name for that (227). The warning stays where the column's type surely has none, such as an `int`. A source whose columns aren't known might
 have one of any name, and counting them all would lose most warnings beside a table outside the project. So such a source counts only where `geometry`,
 `geography` or `hierarchyid` has a property of the name, or the project defines a CLR type. That takes it that no table outside the project has a column named like
-another's alias, of a CLR type the project lacks. Observed in `BindingObservationTests.Properties.cs`.
+another's alias, of a CLR type the project lacks. Where such a table has a `geometry` or `xml` column of that name, without the property, the warning is right that the
+server refuses the module, but gives 207 where the server gives 6592 or 227. Observed in `BindingObservationTests.Properties.cs`.
 
 **Context.** Decision 0223 counts an unknown only where a claim in the output rests on it, so a column the server can't find
 in a `WHERE` printed nothing: every claim held, but the SQL can't run as written, and most such procedures are never created.
