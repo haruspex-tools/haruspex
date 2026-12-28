@@ -43,7 +43,11 @@ internal sealed partial class Walker
     /// <param name="Received">The result sets the callee returned, in its order.</param>
     /// <param name="Unknowable">Why nothing is known of what the call did, when that is so; then the others are not set.</param>
     /// <param name="Unread">Under <c>INSERT … EXEC</c>, why some rows the callee sent into the table are not in <paramref name="Received"/>.</param>
-    private sealed record Called(FlowState? After, ResultTrack Received, UnknownShape? Unknowable, UnknownShape? Unread = null);
+    private sealed record Called(FlowState? After, ResultTrack Received, UnknownShape? Unknowable, UnknownShape? Unread = null)
+    {
+        /// <summary>What ends every path of the callee under <c>INSERT … EXEC</c> (<see cref="Walked.RefusedInserting"/>).</summary>
+        public InsertingRefusals RefusedInserting { get; init; }
+    }
 
     /// <summary>
     /// <c>EXEC</c>: the callee's result sets arrive where it is called, in order (observed), and its writes to the caller's
@@ -70,7 +74,7 @@ internal sealed partial class Walker
         unread ??= called.Unread;
 
         if (called.After is not { } after)
-            return Outcome.Ends;
+            return called.RefusedInserting == InsertingRefusals.None ? Outcome.Ends : Refused(called.RefusedInserting);
         if (called.Received.Positions.Count > 0)
             appended++;
         return Continue(Assigned(execute.ExecuteSpecification, after.WithResults(after.Results.Then(called.Received))));
@@ -111,7 +115,12 @@ internal sealed partial class Walker
         }
 
         if (called.After is not { } after)
+        {
+            if (called.RefusedInserting != InsertingRefusals.None)
+                summaries.Failing.Reached(at, Sends(Text(execute.ExecutableEntity), called.RefusedInserting), caught: true);
             return Outcome.Ends;
+        }
+
         after = Assigned(execute, after);
 
         // Rows the callee sent from a call it doesn't follow are not known: the table holds what it doesn't read.
@@ -279,7 +288,7 @@ internal sealed partial class Walker
             })]);
         }
         if (walked.End is not { } end)
-            return new Called(null, ResultTrack.None, null);
+            return new Called(null, ResultTrack.None, null) { RefusedInserting = inserting ? walked.RefusedInserting : InsertingRefusals.None };
 
         // Under INSERT … EXEC, a call inside the callee that is not followed sends it rows not known here: a declaration of the
         // callee's results stands in for them all, as for a call whose results can't be known; without one they are not known.
@@ -295,6 +304,18 @@ internal sealed partial class Walker
         }
 
         return new Called(Returned(state, end, own, at), end.Results, null);
+    }
+
+    /// <summary>What an <c>INSERT … EXEC</c> always fails for, as <see cref="FailingStatements"/> says it.</summary>
+    private static string Sends(string call, InsertingRefusals why)
+    {
+        var (what, error) = why switch
+        {
+            InsertingRefusals.ForJson => ("a FOR JSON query", "13602"),
+            InsertingRefusals.Nested => ("an INSERT … EXEC of its own", "8164"),
+            _ => ("a FOR JSON query or an INSERT … EXEC of its own", "13602 or 8164"),
+        };
+        return $"inserts what {call} sends, every path of which comes to {what}, which SQL Server refuses inside INSERT … EXEC {FailingStatements.Error(error)}";
     }
 
     /// <summary>

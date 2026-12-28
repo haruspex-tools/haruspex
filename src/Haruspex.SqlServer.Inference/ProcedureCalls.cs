@@ -207,6 +207,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         // Only a procedure Unwalkable passes is run.
         var statements = procedure.Body is SqlBody body ? body.Statements : throw new ArgumentException($"{procedure.Name} has no T-SQL body to walk.", nameof(procedure));
 
+        summaries.Failing.Read(procedure);
         var frame = new Frame(procedure.Name, context);
         stack.Add(frame);
         try

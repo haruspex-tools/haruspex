@@ -1,0 +1,89 @@
+using Haruspex.Diagnostics;
+using Haruspex.Ir;
+
+namespace Haruspex.Tests.Inference;
+
+/// <summary>
+/// The warning HAR2113, for a statement that fails whenever it runs in a module the server creates (decision 0263). What the server does with each is observed in
+/// <c>FailingStatementObservationTests</c>.
+/// </summary>
+public class FailingStatementTests
+{
+    private const string Tables = """
+        CREATE TABLE shop.orders (id int NOT NULL PRIMARY KEY, qty int NOT NULL);
+        GO
+        CREATE SYNONYM shop.sales FOR shop.orders;
+        GO
+        CREATE PROCEDURE shop.sends AS SELECT 1 AS a FOR JSON PATH;
+        GO
+        """;
+
+    private static Outcome<IrDocument> Run(params string[] modules) =>
+        InferProcedure.Inferred("*.*", [("tables.sql", Tables), .. modules.Select((m, i) => ($"p{i}.sql", m))]);
+
+    private static List<string> Said(params string[] modules) =>
+        [.. Run(modules).Diagnostics.Where(d => d.Code.ToString() == "HAR2113").Select(d => d.Message)];
+
+    [Fact]
+    public void A_procedure_with_no_result_for_it_says_why_and_its_results_stay_as_they_are()
+    {
+        var run = Run("CREATE PROCEDURE shop.p AS CREATE TABLE #d (a int, a int); SELECT 1 AS z;");
+        var warning = Assert.Single(run.Diagnostics, d => d.Code.ToString() == "HAR2113");
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Code.Severity);
+        Assert.Equal(
+            "p0.sql:1:28: Every call of shop.p fails, whether or not it reaches this statement: it makes #d with two columns named a, which SQL Server refuses (error 2705, unless it finds another error first).",
+            $"{warning.At}: {warning.Message}");
+        Assert.Empty(run.Expected().Objects.Single(o => o.Id == "shop.p").Results!);
+    }
+
+    [Theory]
+    [InlineData("SELECT id, id INTO #d FROM shop.orders;", "Every call of shop.p fails")]
+    [InlineData("RETURN; SELECT id, id INTO #d FROM shop.orders;", "Every call of shop.p fails")]
+    [InlineData("SELECT id, id INTO #d FROM shop.sales;", "Each call of shop.p that reaches this statement fails")]
+    [InlineData("SELECT id, id INTO #d FROM shop.missing;", "Each call of shop.p that reaches this statement fails")]
+    [InlineData("WITH c AS (SELECT * FROM shop.missing) SELECT 1 AS a, 2 AS a INTO #d;", "Each call of shop.p that reaches this statement fails")]
+    [InlineData("SELECT 1 AS a, 2 AS a INTO #d FROM (VALUES (1)) AS v (n);", "Every call of shop.p fails")]
+    [InlineData("SELECT 1 AS a, 2 AS a INTO #d FROM OPENJSON(N'[]');", "Each call of shop.p that reaches this statement fails")]
+    [InlineData("DECLARE @x int; SELECT @x = id FROM shop.orders FOR XML PATH;", "Every call of shop.p fails")]
+    [InlineData("CREATE TABLE #t (a int); INSERT INTO #t (a, a) VALUES (1, 2);", "Each call of shop.p that reaches this statement fails")]
+    [InlineData("CREATE TABLE #t (a int); RETURN; UPDATE #t SET a = 1, a = 2;", "Each call of shop.p that reaches this statement fails")]
+    [InlineData("CREATE TABLE #t (a int); MERGE #t AS t USING shop.orders AS o ON o.id = t.a WHEN MATCHED THEN UPDATE SET a = 1, a = 2;", "Each call of shop.p that reaches this statement fails")]
+    [InlineData("CREATE TABLE #t (a int); DECLARE @i tinyint; UPDATE #t SET @i = a = 5;", "Each call of shop.p that reaches this statement fails")]
+    [InlineData("CREATE TABLE #t (a nvarchar(max)); INSERT INTO #t EXEC shop.sends;", "This statement of shop.p fails whenever it runs")]
+    public void It_is_every_call_only_where_nothing_the_statement_names_may_have_it_wait(string body, string says) =>
+        Assert.StartsWith(says, Assert.Single(Said($"CREATE PROCEDURE shop.p AS {body}")), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("THROW 50001, N'no', 1;")]
+    [InlineData("CREATE TABLE #t (a int); INSERT INTO #t (a, A) VALUES (1, 2);")]
+    [InlineData("CREATE TABLE #t (g geometry, h geometry); SELECT g.STX, h.STX INTO #d FROM #t;")]
+    [InlineData("CREATE TABLE #t (a int); UPDATE #t SET a = 1;")]
+    [InlineData("EXEC (N'CREATE TABLE #d (a int, a int)');")]
+    [InlineData("EXEC (N'CREATE TABLE #t (g geometry, STSrid int)'); UPDATE t SET g.STSrid = 1, STSrid = 2 FROM #t AS t JOIN shop.orders AS g ON g.id = t.STSrid;")]
+    [InlineData("EXEC shop.sends;")]
+    [InlineData("CREATE TABLE #d (a int, a int); DECLARE @v TABLE (b int, b int);")]
+    [InlineData("SELECT qty FROM shop.orders WHERE missing = 1; CREATE TABLE #d (a int, a int);")]
+    public void Nothing_is_said_where_it_may_run_or_another_warning_says_the_module_is_not_created(string body) =>
+        Assert.Empty(Said($"CREATE PROCEDURE shop.p AS {body}"));
+
+    [Fact]
+    public void A_callee_s_write_to_its_caller_s_table_is_not_judged_by_one_caller() =>
+        Assert.Empty(Said(
+            "CREATE PROCEDURE shop.fills AS DECLARE @i tinyint; UPDATE #t SET @i = a = 5;",
+            "CREATE PROCEDURE shop.p AS CREATE TABLE #t (a int); EXEC shop.fills;"));
+
+    [Fact]
+    public void A_trigger_s_names_the_write_that_fires_it() =>
+        Assert.StartsWith(
+            "Every write that fires shop.fires fails, whether or not it reaches this statement: it makes #d",
+            Assert.Single(Said(
+                "CREATE TRIGGER shop.fires ON shop.orders AFTER INSERT AS CREATE TABLE #d (a int, a int);",
+                "CREATE PROCEDURE shop.p AS INSERT INTO shop.orders VALUES (1, 2);")),
+            StringComparison.Ordinal);
+
+    [Fact]
+    public void A_statement_two_procedures_reach_is_warned_of_once() =>
+        Assert.Single(Said(
+            "CREATE PROCEDURE shop.q AS CREATE TABLE #d (a int, a int);",
+            "CREATE PROCEDURE shop.p AS EXEC shop.q; EXEC shop.q;"));
+}

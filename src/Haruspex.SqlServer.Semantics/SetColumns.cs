@@ -58,9 +58,13 @@ public sealed class SetColumns(string? target, IReadOnlyCollection<string> sourc
         var (first, last) = (parts[^2].Value, parts[^1].Value);
         if (sources.Any(s => names.Compare(s, first) != NameMatch.Different))
         {
-            if (columns?.Any(c => names.Compare(c.Name, first) != NameMatch.Different) is not true)
+            // Where the columns aren't known, the target may have one of another source's name, whose property this is.
+            var isTarget = target is not null && names.Compare(target, first) == NameMatch.Same;
+            if (columns is null)
+                return isTarget ? last : null;
+            if (!columns.Any(c => names.Compare(c.Name, first) != NameMatch.Different))
                 return last;
-            return target is not null && names.Compare(target, first) == NameMatch.Same && columns.Any(c => names.Compare(c.Name, last) == NameMatch.Same)
+            return isTarget && columns.Any(c => names.Compare(c.Name, last) == NameMatch.Same)
                 && TypeOf(first) is { } type && !IsSettable(last, type) ? last : null;
         }
 

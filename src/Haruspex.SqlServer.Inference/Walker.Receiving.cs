@@ -49,12 +49,50 @@ internal sealed partial class Walker
     /// A_temporary_table_with_a_column_twice_or_a_write_that_names_one_twice_fails_each_call_that_reaches_it). Only names that are surely one count, so that no call is taken to fail
     /// that may not (<see cref="Comparing(DmlTarget)"/>).
     /// </summary>
-    private bool FailsWhenRun(DataModificationSpecification spec, DmlTarget target, FlowState state) =>
-        (target.Direct is { IsTemporary: true } && ListsWritten(spec).Any(l => NamedTwice(l, Comparing(target)) is { Match: NameMatch.Same }))
-        || (spec.OutputIntoClause is { } into && DmlTarget.Local(into.IntoTable) is { IsTemporary: true } && NamedTwice(into.IntoTableColumns, Comparing(into.IntoTable, null, null)) is { Match: NameMatch.Same })
-        || (spec is UpdateSpecification update && target.Direct is { IsTemporary: true }
-        && (SetTwice(update.SetClauses, SetColumns.Of(update, Columns(state.Temp(target.Direct.Value) as KnownTable), model.Names), Comparing(target)) is { Match: NameMatch.Same }
-            || update.SetClauses.OfType<AssignmentSetClause>().Any(s => s is { Variable: not null, Column: not null } && Receiving(s, target, state).Held is Refused)));
+    /// <returns>What it does that fails, with the error, as <see cref="FailingStatements"/> says it; null where it may run.</returns>
+    private string? FailsWhenRun(DataModificationSpecification spec, DmlTarget target, FlowState state) =>
+        NamesTwice(spec, target, target.Direct is { IsTemporary: true } name ? state.Temp(name) as KnownTable : null)
+        ?? (spec is UpdateSpecification update && target.Direct is { IsTemporary: true } written
+            && update.SetClauses.OfType<AssignmentSetClause>().FirstOrDefault(s => s is { Variable: not null, Column: not null } && Receiving(s, target, state).Held is Refused) is { Variable: { } variable, Column: { } column }
+            ? $"sets {Text(variable)} beside the column {Binder.WrittenColumn(column)} of {written.Text}, whose values {Text(variable)} can't hold, which SQL Server refuses {FailingStatements.Error("425")}"
+            : null);
+
+    /// <summary>The column of a temporary table that a write names twice (264), as <see cref="FailsWhenRun"/> says it, read from the statement alone; null where it names none so.</summary>
+    public string? NamesTwice(TSqlStatement statement) => statement switch
+    {
+        InsertStatement { InsertSpecification: var insert } => NamesTwice(insert, DmlTarget.Of(insert.Target, null, statement is StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: var with } ? with : null, collation), null),
+        UpdateStatement { UpdateSpecification: var update } updating => NamesTwice(update, DmlTarget.Of(update.Target, update.FromClause, updating.WithCtesAndXmlNamespaces, collation), null),
+        DeleteStatement { DeleteSpecification: var delete } deleting => NamesTwice(delete, DmlTarget.Of(delete.Target, delete.FromClause, deleting.WithCtesAndXmlNamespaces, collation), null),
+        MergeStatement { MergeSpecification: var merge } merging when DmlTarget.Of(merge.Target, null, merging.WithCtesAndXmlNamespaces, collation) is var target =>
+            NamesTwice(merge, target, null)
+            ?? (target.Direct is { IsTemporary: true } written
+                ? merge.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>().Select(u => SetTwice(u.SetClauses, SetColumns.Of(merge, null, model.Names), Comparing(target)))
+                    .FirstOrDefault(t => t is { Match: NameMatch.Same }) is { Column: var column } ? NamedTwice(column, written.Text) : null
+                : null),
+        _ => null,
+    };
+
+    private string? NamesTwice(DataModificationSpecification spec, DmlTarget target, KnownTable? known)
+    {
+        if (target.Direct is { IsTemporary: true } written)
+        {
+            foreach (var list in ListsWritten(spec))
+            {
+                if (NamedTwice(list, Comparing(target)) is { Match: NameMatch.Same } twice)
+                    return NamedTwice(Binder.WrittenColumn(twice.Second), written.Text);
+            }
+
+            if (spec is UpdateSpecification update && SetTwice(update.SetClauses, SetColumns.Of(update, Columns(known), model.Names), Comparing(target)) is { Match: NameMatch.Same } set)
+                return NamedTwice(set.Column, written.Text);
+        }
+
+        return spec.OutputIntoClause is { } into && DmlTarget.Local(into.IntoTable) is { IsTemporary: true } output
+            && NamedTwice(into.IntoTableColumns, Comparing(into.IntoTable, null, null)) is { Match: NameMatch.Same } listed
+            ? NamedTwice(Binder.WrittenColumn(listed.Second), output.Text)
+            : null;
+    }
+
+    private static string NamedTwice(string column, string table) => $"names the column {column} of {table} twice, which SQL Server refuses {FailingStatements.Error("264")}";
 
     /// <summary>The lists of columns a write stores values in; an <c>INSERT</c>'s <c>DEFAULT VALUES</c> stores none and takes one named twice, and a <c>MERGE</c>'s doesn't take it (264).</summary>
     private static IEnumerable<IList<ColumnReferenceExpression>> ListsWritten(DataModificationSpecification spec) => spec switch
@@ -69,28 +107,7 @@ internal sealed partial class Walker
     /// reached or not (2705, observed: A_temporary_table_made_with_a_column_twice_fails_every_call_before_it_sends_anything_reached_or_not). Only the path that reaches
     /// it is ended (docs/decisions/0234).
     /// </summary>
-    private static bool MakesTwice(TSqlStatement statement)
-    {
-        return statement switch
-        {
-            CreateTableStatement { SelectStatement: null, Definition: { } made } create when Binder.Temporary(create.SchemaObjectName) is not null => Repeats(made.ColumnDefinitions.Select(c => c.ColumnIdentifier.Value)),
-            SelectStatement { Into: { } into, QueryExpression: var query } when Binder.Temporary(into) is not null => Repeats(First(query).SelectElements.OfType<SelectScalarExpression>().Select(Named)),
-            _ => false,
-        };
-
-        // Whether two are surely one name to tempdb, whose collation no source records.
-        static bool Repeats(IEnumerable<string?> names) => names.OfType<string>().ToList() is var given && given.Where((name, i) => given.Take(i).Any(n => NameComparison.Server.Is(n, name))).Any();
-
-        // A set operation's columns are named by its first query.
-        static QuerySpecification First(QueryExpression query) => query switch
-        {
-            BinaryQueryExpression set => First(set.FirstQueryExpression),
-            QueryParenthesisExpression parenthesis => First(parenthesis.QueryExpression),
-            _ => (QuerySpecification)query,
-        };
-
-        static string? Named(SelectScalarExpression element) => element.ColumnName?.Value ?? (element.Expression is ColumnReferenceExpression { ColumnType: ColumnType.Regular } column ? Binder.WrittenColumn(column) : null);
-    }
+    private static bool MakesTwice(TSqlStatement statement) => MadeTables.IsTemporaryWithAColumnTwice(statement);
 
     /// <summary>How the columns a write names are compared, and whose collation that rests on, as a message says it.</summary>
     private readonly record struct ColumnNames(Func<string, string, NameMatch> Match, string By);
