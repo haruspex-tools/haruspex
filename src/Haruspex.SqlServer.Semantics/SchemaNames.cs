@@ -68,6 +68,9 @@ public static class SchemaNames
                 candidates = mine.Count > 0 ? mine : dbo;
         }
 
+        // An object of a schema that surely has the name is the one there: another of that schema that only may have it is another name's.
+        candidates = [.. candidates.Where(c => c.Match == NameMatch.Same || !candidates.Any(o => o.Match == NameMatch.Same && NameComparison.Folds(o.Named.Name.Schema, c.Named.Name.Schema)))];
+
         List<NameChange> affecting = [.. changes.Where(c => (searched is null ? c.MayName(name, names) : searched.Any(s => c.MayName(s, name, names))) && !(c is { Name: null, Appears: false } && candidates.Count == 0))];
         if (affecting.Count > 0)
             return new ChangedName([.. affecting], [.. candidates.Select(c => c.Named)]);

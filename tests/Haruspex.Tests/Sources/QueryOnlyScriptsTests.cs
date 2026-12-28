@@ -166,7 +166,7 @@ public class QueryOnlyScriptsTests
     private static readonly string[] OnlyDoubts = ["CreatedOrAltered", "DroppedSchemas", "GivenKeys", "KeyScans", "ModuleTransactions", "NeededTables", "OtherNames", "TakenAway", "VariableNames"];
 
     private static IEnumerable<string> RecordNames() =>
-        typeof(SchemaDeclarations).GetProperties().Select(p => p.Name).Except([nameof(SchemaDeclarations.IsEmpty), nameof(SchemaDeclarations.Names), .. OnlyDoubts]);
+        typeof(SchemaDeclarations).GetProperties().Select(p => p.Name).Except([nameof(SchemaDeclarations.IsEmpty), nameof(SchemaDeclarations.Names), nameof(SchemaDeclarations.Spellings), .. OnlyDoubts]);
 
     /// <summary>
     /// Every record of <c>SchemaDeclarations</c> is one <see cref="SchemaDeclarations.IsEmpty"/> counts. A record added there

@@ -203,7 +203,8 @@ public sealed partial class NameComparison
     /// <summary>
     /// Whether two names in a namespace where no two may differ only in case are one, as every lookup there takes them: ignoring
     /// case and trailing spaces. Within such a namespace (a table's columns, a schema's objects: reading refuses a pair, HAR1022) a
-    /// name in another case than the one it matches is refused where names are compared by case, so the statement never runs.
+    /// name in another case than the one it matches is refused where names are compared by case, so the statement never runs, unless
+    /// it means another of the namespace (<see cref="MayMeet"/>).
     /// </summary>
     /// <param name="a">One name.</param>
     /// <param name="b">The other.</param>
@@ -256,6 +257,133 @@ public sealed partial class NameComparison
     /// <param name="a">One name, as declared or written, without brackets.</param>
     /// <param name="b">The other.</param>
     public bool May(string a, string b) => Compare(a, b) != NameMatch.Different;
+
+    /// <summary>
+    /// Whether some change of case in one of the two might make the collation take it for the other, though they aren't one ignoring case: <c>cafe</c> and <c>Café</c> where case
+    /// counts and accents don't, so that <c>Cafe</c> is the second and not the first. Never where the collation ignores case, since a name in another case is then still its own.
+    /// </summary>
+    /// <param name="a">One name.</param>
+    /// <param name="b">The other.</param>
+    public bool MayMeet(string a, string b)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        if (either is var (one, other))
+            return one.MayMeet(a, b) || other.MayMeet(a, b);
+        if (rule == Rule.IgnoringCase || Folds(a, b))
+            return false;
+        var x = a.AsSpan().TrimEnd(' ');
+        var y = b.AsSpan().TrimEnd(' ');
+        if (rule == Rule.ByMoreThanCase)
+        {
+            x = Reduced(x);
+            y = Reduced(y);
+            if (x.SequenceEqual(y))
+                return true;
+        }
+
+        return !(IsAscii(x) && IsAscii(y)) && (Joins(x) || Joins(y) || (!Apart(x, y) && MayMatch(Unaccented(x), Unaccented(y))));
+    }
+
+    /// <summary>Whether <paramref name="written"/> is one of two names that may meet (<see cref="MayMeet"/>) in another case, and neither as they are, but for spaces after them.</summary>
+    /// <param name="written">The name as some text writes it.</param>
+    /// <param name="one">One name.</param>
+    /// <param name="other">The other.</param>
+    public static bool IsNeither(string written, string one, string other)
+    {
+        ArgumentNullException.ThrowIfNull(written);
+        ArgumentNullException.ThrowIfNull(one);
+        ArgumentNullException.ThrowIfNull(other);
+        var name = written.TrimEnd(' ');
+        return (Folds(name, one) || Folds(name, other)) && name != one.TrimEnd(' ') && name != other.TrimEnd(' ');
+    }
+
+    /// <summary>
+    /// Whether <see cref="MayMatch"/> surely fails: an ASCII character at the start, or the end, of both matches the other's alone. It settles most pairs of a large namespace without a
+    /// pattern for each.
+    /// </summary>
+    private static bool Apart(ReadOnlySpan<char> x, ReadOnlySpan<char> y)
+    {
+        var length = Math.Min(x.Length, y.Length);
+        for (var i = 0; i < length && Settled(x[i]) && Settled(y[i]); i++)
+        {
+            if (Fold(x[i]) != Fold(y[i]))
+                return true;
+        }
+
+        for (var i = 1; i <= length && Settled(x[^i]) && Settled(y[^i]); i++)
+        {
+            if (Fold(x[^i]) != Fold(y[^i]))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The pairs of <paramref name="all"/> that may meet (<see cref="MayMeet"/>), each part of one with the same part of the other: two that differ only in case don't.
+    /// Only a name with a character outside ASCII is compared with every other one, and under most collations no other pair can meet, so a namespace without one costs one pass.
+    /// </summary>
+    /// <param name="all">What a namespace holds.</param>
+    /// <param name="parts">The parts of its name: a schema and a name, or a name alone.</param>
+    public IReadOnlyList<(T One, T Other)> Meeting<T>(IReadOnlyList<T> all, Func<T, IReadOnlyList<string>> parts)
+    {
+        ArgumentNullException.ThrowIfNull(all);
+        ArgumentNullException.ThrowIfNull(parts);
+        if (IgnoresCase || all.Count < 2)
+            return [];
+        List<(T Value, IReadOnlyList<string> Parts)> named = [.. all.Select(a => (a, parts(a)))];
+        var isPlain = named.ToLookup(n => n.Parts.All(p => IsAscii(p.AsSpan().TrimEnd(' '))));
+        List<(T Value, IReadOnlyList<string> Parts)> plain = [.. isPlain[true]];
+        List<(T Value, IReadOnlyList<string> Parts)> others = [.. isPlain[false]];
+        var pairs = new List<(T, T)>();
+        for (var i = 0; i < others.Count; i++)
+        {
+            foreach (var other in plain)
+                Meet(others[i], other);
+            for (var j = i + 1; j < others.Count; j++)
+                Meet(others[i], others[j]);
+        }
+
+        if (!SettlesAsciiNames && MeetsAscii)
+        {
+            foreach (var group in plain.GroupBy(n => string.Join('\0', n.Parts.Select(ReducedName)), StringComparer.Ordinal).Select(g => g.ToList()))
+            {
+                for (var i = 0; i < group.Count; i++)
+                {
+                    foreach (var other in group.Skip(i + 1))
+                        Meet(group[i], other);
+                }
+            }
+        }
+
+        return pairs;
+
+        void Meet((T Value, IReadOnlyList<string> Parts) one, (T Value, IReadOnlyList<string> Parts) other)
+        {
+            var isOne = true;
+            for (var i = 0; i < one.Parts.Count; i++)
+            {
+                if (Folds(one.Parts[i], other.Parts[i]))
+                    continue;
+                if (!MayMeet(one.Parts[i], other.Parts[i]))
+                    return;
+                isOne = false;
+            }
+
+            if (!isOne)
+                pairs.Add((one.Value, other.Value));
+        }
+    }
+
+    /// <summary>Whether every name in another case than one that is declared is still that one, whichever of the collations it may be holds.</summary>
+    public bool IgnoresCase => either is var (one, other) ? one.IgnoresCase && other.IgnoresCase : rule == Rule.IgnoringCase;
+
+    /// <summary>Whether two names of ASCII characters alone may meet (<see cref="MayMeet"/>): only under <see cref="NotPlain"/>'s designators.</summary>
+    private bool MeetsAscii => either is var (one, other) ? one.MeetsAscii || other.MeetsAscii : rule == Rule.ByMoreThanCase;
+
+    private string ReducedName(string name) =>
+        either is var (one, other) ? (one.MeetsAscii ? one : other).ReducedName(name) : Reduced(name.AsSpan().TrimEnd(' ')).ToString();
 
     /// <summary>
     /// What a name of ASCII characters alone is looked up by (<see cref="NameMap{T}"/>): two such names that may be one share a key.
