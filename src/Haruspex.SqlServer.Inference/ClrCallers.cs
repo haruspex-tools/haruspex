@@ -73,14 +73,17 @@ internal sealed class ClrCallers(Summaries summaries, FunctionSummaries function
             : callee.ToString();
     }
 
-    /// <summary>The first function a definition calls that the source doesn't hold, in words for the reason; null when there is none.</summary>
+    /// <summary>The first function a definition calls, or table, view or function it reads, that the source doesn't hold, in words for the reason; null when there is none.</summary>
     private Reached? UnreadIn(SchemaObject definition)
     {
         var binder = summaries.Bindings.For(definition.Span, SchemaSearch.Within(definition));
         foreach (var (fragment, calls) in Fragments(definition))
         {
             if (fragment is null)
-                return new Reached($"the body of {definition.Name}", IsUnread: true);
+                return new Reached($"the body of {definition.Name}, which the source doesn't hold and which may call a CLR function", IsUnread: true);
+
+            if (DefinitionReads.UnprovenSource(fragment, model, definition.Name.Schema) is { } source)
+                return new Reached($"{source}, whose definition the source doesn't surely hold and which may call a CLR function", IsUnread: true);
 
             // Only a call that may be a column's method needs its query bound.
             if ((calls ?? FunctionSummaries.Written(fragment)).FirstOrDefault(c => Unread(c) is not null) is not { } first)
@@ -95,7 +98,7 @@ internal sealed class ClrCallers(Summaries summaries, FunctionSummaries function
                 })
                 : Unread(first);
             if (unread is not null)
-                return new Reached($"the function {unread}", IsUnread: true);
+                return new Reached($"the function {unread}, which the source doesn't hold and which may be a CLR function", IsUnread: true);
         }
 
         return null;

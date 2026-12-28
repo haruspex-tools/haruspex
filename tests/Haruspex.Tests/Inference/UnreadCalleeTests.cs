@@ -1,4 +1,6 @@
+using Haruspex.Cli;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
@@ -27,6 +29,10 @@ public class UnreadCalleeTests
             ("s4.sql", "CREATE SYNONYM dbo.clr_named FOR dbo.clr;"),
             ("s5.sql", "CREATE SYNONYM dbo.wrap_named FOR dbo.wrap;"),
             ("s6.sql", "CREATE SYNONYM dbo.nested_named FOR dbo.nested;"),
+            ("s7.sql", "CREATE SYNONYM dbo.far_view_named FOR far.dbo.v;"),
+            ("s8.sql", "CREATE SYNONYM dbo.far_rows_named FOR far.dbo.i;"),
+            ("s9.sql", "CREATE SYNONYM dbo.item_named FOR dbo.item;"),
+            ("over.sql", "CREATE VIEW dbo.over_far AS SELECT t.id FROM far.dbo.t AS t;"),
             ("w.sql", $"CREATE FUNCTION dbo.wrap(@a int) RETURNS int AS BEGIN {body} END;"),
             ("p.sql", $"CREATE PROCEDURE dbo.p AS {query}")),
         "v");
@@ -57,6 +63,39 @@ public class UnreadCalleeTests
             Why(field));
         Assert.True(Value(body, "SELECT COALESCE(x.v, -1) AS v FROM (SELECT dbo.wrap(i.id) AS v FROM dbo.item AS i) AS x;").Nullable);
     }
+
+    /// <summary>A view may compute its column by a CLR function, as an inline function and a table's computed column may.</summary>
+    [Theory]
+    [InlineData("RETURN (SELECT v.g FROM far.dbo.v AS v WHERE v.id = @a);", "far.dbo.v")]
+    [InlineData("RETURN (SELECT r.g FROM far.dbo.i(@a) AS r);", "far.dbo.i")]
+    [InlineData("RETURN (SELECT i.id FROM far.dbo.item AS i WHERE i.id = @a);", "far.dbo.item")]
+    [InlineData("RETURN (SELECT v.g FROM dbo.far_view_named AS v WHERE v.id = @a);", "dbo.far_view_named")]
+    [InlineData("RETURN (SELECT v.g FROM far_view_named AS v WHERE v.id = @a);", "far_view_named")]
+    [InlineData("RETURN (SELECT r.g FROM dbo.far_rows_named(@a) AS r);", "dbo.far_rows_named")]
+    [InlineData("RETURN (SELECT v.g FROM dbo.gone_view AS v WHERE v.id = @a);", "dbo.gone_view")]
+    [InlineData("RETURN (SELECT r.g FROM dbo.gone_rows(@a) AS r);", "dbo.gone_rows")]
+    [InlineData("RETURN (SELECT o.id FROM dbo.over_far AS o WHERE o.id = @a);", "far.dbo.t")]
+    [InlineData("DECLARE @r int; WITH own AS (SELECT 1 AS g) SELECT @r = own.g FROM own; SELECT @r = own.g FROM own; RETURN @r;", "own")]
+    public void A_filter_proves_nothing_of_a_function_that_reads_what_the_source_does_not_hold(string body, string unread)
+    {
+        var field = Value(body);
+
+        Assert.True(field.Nullable);
+        Assert.Equal(
+            $"dbo.wrap(i.id) reaches {unread}, whose definition the source doesn't surely hold and which may call a CLR function. SQL Server may run one again after a filter or test of the value, so the test proves nothing of what is read.",
+            Why(field));
+    }
+
+    [Theory]
+    [InlineData("RETURN (SELECT i.id FROM dbo.item AS i WHERE i.id = @a);")]
+    [InlineData("RETURN (SELECT i.id FROM item AS i WHERE i.id = @a);")]
+    [InlineData("RETURN (SELECT i.id FROM dbo.item_named AS i WHERE i.id = @a);")]
+    [InlineData("RETURN (SELECT COUNT(*) FROM sys.objects AS o WHERE o.object_id = @a);")]
+    [InlineData("RETURN (SELECT COUNT(*) FROM STRING_SPLIT(N'a b', N' ') AS s);")]
+    [InlineData("RETURN (SELECT COUNT(*) FROM OPENJSON(N'[1]') AS j);")]
+    [InlineData("DECLARE @r int; WITH own AS (SELECT 1 AS g) SELECT @r = own.g FROM own; RETURN @r;")]
+    [InlineData("DECLARE @t TABLE (n int NOT NULL); INSERT @t VALUES (@a); UPDATE t SET n = 2 FROM @t AS t; DELETE t FROM @t AS t WHERE t.n = 3; RETURN (SELECT MAX(t.n) FROM @t AS t);")]
+    public void A_filter_still_proves_a_value_of_a_function_that_reads_what_the_source_holds(string body) => Assert.False(Value(body).Nullable);
 
     /// <summary>What the source holds, what the server supplies and a column's or variable's method aren't functions it lacks.</summary>
     [Theory]
@@ -96,4 +135,44 @@ public class UnreadCalleeTests
     [InlineData("(SELECT v.g FROM dbo.v AS v WHERE v.id = i.id)", "v reaches the function far.dbo.g, which the source doesn't hold ")]
     public void The_reason_names_what_is_reached(string call, string starts) =>
         Assert.StartsWith(starts, Why(Value("RETURN dbo.clr(@a);", Filtered.Replace("dbo.wrap(i.id)", $"CASE WHEN {call} = 1 THEN 1 END", StringComparison.Ordinal))), StringComparison.Ordinal);
+
+    /// <summary>With a reference, a table's own definition says whether it computes a column; a view's or function's body isn't read.</summary>
+    [Theory]
+    [InlineData("SELECT t.id FROM far.dbo.plain AS t WHERE t.id = @a", false)]
+    [InlineData("SELECT t.id FROM dbo.plain_named AS t WHERE t.id = @a", false)]
+    [InlineData("SELECT t.g FROM far.dbo.counted AS t WHERE t.id = @a", true)]
+    [InlineData("SELECT t.g FROM dbo.counted_named AS t WHERE t.id = @a", true)]
+    [InlineData("SELECT v.id FROM far.dbo.v AS v WHERE v.id = @a", true)]
+    [InlineData("SELECT far.dbo.twice(@a)", true)]
+    public void A_referenced_databases_table_keeps_the_claim_and_its_views_and_functions_lose_it(string read, bool again)
+    {
+        using var dir = new TempDirectory();
+        static string Sdk(string items) =>
+            $"""<Project Sdk="Microsoft.Build.Sql/2.3.0"><PropertyGroup><DSP>Microsoft.Data.Tools.Schema.Sql.Sql170DatabaseSchemaProvider</DSP></PropertyGroup>{items}</Project>""";
+        dir.File("far/far.sqlproj", Sdk(""));
+        dir.File("far/all.sql", """
+            CREATE TABLE dbo.plain (id int NOT NULL PRIMARY KEY);
+            GO
+            CREATE FUNCTION dbo.twice (@a int) RETURNS int AS BEGIN RETURN @a * 2; END
+            GO
+            CREATE TABLE dbo.counted (id int NOT NULL PRIMARY KEY, g AS dbo.twice(id));
+            GO
+            CREATE VIEW dbo.v AS SELECT p.id FROM dbo.plain AS p;
+            """);
+        dir.File("here/all.sql", $"""
+            CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY);
+            GO
+            CREATE SYNONYM dbo.plain_named FOR far.dbo.plain;
+            GO
+            CREATE SYNONYM dbo.counted_named FOR far.dbo.counted;
+            GO
+            CREATE FUNCTION dbo.wrap (@a int) RETURNS int AS BEGIN RETURN ({read}); END
+            GO
+            CREATE PROCEDURE dbo.p AS {Filtered}
+            """);
+        var project = SqlProject.LoadProject(
+            dir.File("here/here.sqlproj", Sdk("""<ItemGroup><ProjectReference Include="../far/far.sqlproj" DatabaseVariableLiteralValue="far" /></ItemGroup>""")), []);
+
+        Assert.Equal(again, Field(project.Infer([new ObjectName("dbo", "p")]).Expected(), "v").Nullable);
+    }
 }

@@ -72,15 +72,21 @@ function again when it is called with its database's name or by a synonym
 is a method's call only where `rep` is a column of a type that has it (`A_clr_function_or_aggregate_named_as_a_method_is_as_any_other`).
 
 So does a T-SQL function that calls one, by its name, a synonym, a view, an inline function or another function, by a computed column (which can call only its own database's), or
-whose own body can't be read, which may call one (`A_function_that_calls_a_clr_function_of_another_database_is_computed_again`). The reason names the function
-that couldn't be read. A function the server supplies in `sys` counts as none of these: the server's own CLR functions there aren't marked
+whose own body can't be read, which may call one (`A_function_that_calls_a_clr_function_of_another_database_is_computed_again`). So does one that reads a view, an inline
+function or a table that the source doesn't hold, by its name or a synonym, as a table may have a computed column over a CLR function; a table of a
+referenced database with no computed column keeps the claim. The reason names what
+couldn't be read. A function the server supplies in `sys` counts as none of these: the server's own CLR functions there aren't marked
 deterministic, and nobody can make another (`The_servers_own_clr_functions_are_not_marked_deterministic`).
 
-- **How to get the claim back:** add the missing function to the source. For one in another database that isn't enough: haruspex reads no
-  function's body from a referenced database, so a T-SQL function there loses the claim though the reference holds its body
+- **One gap is known.** A query that reads such a view, inline function or table directly, with no function between, still claims a filtered
+  value never null, though the server was observed to compute it again (`A_clr_functions_value_read_from_another_database_is_computed_again`). Marking those would take the claim from any value computed from
+  a table of a database that isn't referenced.
+- **How to get the claim back:** add the missing function, view or table to the source. For one in another database that isn't enough: haruspex reads no
+  function's or view's body from a referenced database, so one there loses the claim though the reference holds its body
   and it calls no CLR function. That is a known loss.
 - **Also lost:** a call of `master.dbo` counts as any other database's, and a method of a spatial or `hierarchyid` column read through a
-  derived table counts as a function's, since that column's type isn't known there.
+  derived table counts as a function's, since that column's type isn't known there. In a function's body, so does any method in an
+  `INSERT … SELECT` or an `UPDATE`, whose queries aren't bound there, and an `xml` method of a column that comes through one CTE into another.
 
 **Notes.** A persisted computed column with an index on it, and an indexed view read `WITH (NOEXPAND)`, held in every run: the
 plan read what the index stored. Both are marked all the same, as the computed column and the view are without an index or the

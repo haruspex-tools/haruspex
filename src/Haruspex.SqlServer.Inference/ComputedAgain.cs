@@ -26,7 +26,7 @@ internal sealed record ComputedAgain(string Call, SourceLocation At, string? Rea
         Detail = Reaches is null && IsUnread
             ? $"{Call} calls a function the source doesn't hold, which may be a CLR function. SQL Server may run one again after a filter or test of the value, so the test proves nothing of what is read."
             : IsUnread
-            ? $"{Call} reaches {Reaches}, which the source doesn't hold and which may be a CLR function. SQL Server may run one again after a filter or test of the value, so the test proves nothing of what is read."
+            ? $"{Call} reaches {Reaches}. SQL Server may run one again after a filter or test of the value, so the test proves nothing of what is read."
             : Reaches is null
             ? $"{Call} calls a CLR function, which SQL Server may run again after a filter or test of the value, so the test proves nothing of what is read."
             : $"{Call} reaches the CLR function {Reaches}, which SQL Server may run again after a filter or test of the value, so the test proves nothing of what is read.",
