@@ -34,6 +34,24 @@ public partial class RefusedObjectTests
     public void A_procedure_is_warned_of_only_where_what_its_table_rests_on_is_there(string tables, bool warned) =>
         Assert.Equal(warned, IsWarned(tables, "dbo.t"));
 
+    /// <summary>
+    /// Where case counts and accents don't, a foreign key to <c>[Cafe]</c> references <c>dbo.[Café]</c> and not <c>dbo.cafe</c>, so nothing is said of it by either
+    /// (observed: <c>NameClaimObservationTests</c>). With <c>dbo.cafe</c> alone, or a second table whose name can't meet its own, the key is judged.
+    /// </summary>
+    [Theory]
+    [InlineData("v varchar(5) NOT NULL PRIMARY KEY", "[Café] (v int NOT NULL PRIMARY KEY)", "Cafe", false)]
+    [InlineData("v int NOT NULL PRIMARY KEY", "[Café] (v varchar(5) NOT NULL PRIMARY KEY)", "Cafe", false)]
+    [InlineData("v int NOT NULL", "[Café] (v int NOT NULL PRIMARY KEY)", "Cafe", false)]
+    [InlineData("w int NOT NULL PRIMARY KEY", "[Café] (v int NOT NULL PRIMARY KEY)", "Cafe", false)]
+    [InlineData("v int NOT NULL PRIMARY KEY", "[Café] (v varchar(5) NOT NULL PRIMARY KEY)", "café", false)]
+    [InlineData("v varchar(5) NOT NULL PRIMARY KEY", "tea (v int NOT NULL PRIMARY KEY)", "cafe", true)]
+    public void A_foreign_key_to_a_table_named_as_neither_of_two_is_not_judged_by_either(string cafe, string second, string written, bool warned)
+    {
+        var outcome = Inferred("Latin1_General_100_CS_AI", $"CREATE TABLE dbo.cafe ({cafe});\nGO\nCREATE TABLE dbo.{second};\nGO\nCREATE TABLE dbo.t (id int NOT NULL REFERENCES dbo.[{written}] (v));", "SELECT id FROM dbo.t;");
+
+        Assert.Equal(warned, Refusals(outcome).Any(w => w.Message.StartsWith("dbo.t: ", StringComparison.Ordinal)));
+    }
+
     [Theory]
     [InlineData("", false)]
     [InlineData("CREATE SCHEMA sales;\nGO\n", true)]
