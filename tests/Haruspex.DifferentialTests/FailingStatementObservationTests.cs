@@ -140,6 +140,51 @@ public class FailingStatementObservationTests(SqlServerFixture server)
         Assert.True(differences.Count == 0, string.Create(CultureInfo.InvariantCulture, $"{differences.Count} differ at {level}:\n") + string.Join('\n', differences));
     }
 
+    private static readonly string[] CallersColumns = ["int", "varchar(5) COLLATE DATABASE_DEFAULT", "varchar(20)", "geometry"];
+
+    /// <summary>Statements of a callee over the caller's <c>#c</c>, what each fails with where its column is each of <see cref="CallersColumns"/>, and whether anything is said.</summary>
+    public static TheoryData<string, string, bool> OverACallersTable { get; } = new()
+    {
+        { "DECLARE @v varchar(5); UPDATE #c SET @v = a = NULL;", "425,,426,425", false },
+        { "DECLARE @v varchar(5); SELECT a INTO #t FROM #c; UPDATE #t SET @v = a = NULL;", "425,,426,425", false },
+        { "SELECT a INTO #t FROM #c; UPDATE #t SET a = NULL, a.STSrid = 1;", "4104,4104,4104,264", false },
+        { "UPDATE #c SET a = NULL, a = NULL;", "264,264,264,264", true },
+        { "SELECT a, a INTO #d FROM #c;", "2705,2705,2705,2705", true },
+        { "DECLARE @x int; SELECT @x = 1 FROM #c FOR XML PATH;", "6819,6819,6819,6819", true },
+    };
+
+    [Theory]
+    [MemberData(nameof(OverACallersTable))]
+    public async Task What_a_callee_does_to_its_caller_s_table_is_said_to_fail_only_where_it_does_whatever_that_table_is(string body, string errors, bool said)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        var modules = new List<string> { $"CREATE PROCEDURE dbo.does AS {body}" };
+        modules.AddRange(CallersColumns.Select((type, i) => $"CREATE PROCEDURE dbo.calls{i} AS CREATE TABLE #c (a {type}); EXEC dbo.does;"));
+        foreach (var module in modules)
+            await scratch.ExecuteAsync(module, token);
+        await using var session = await scratch.SessionAsync(token);
+        var found = new List<string>();
+        for (var i = 0; i < CallersColumns.Length; i++)
+            found.Add(await RefusedModules.FirstError(session, $"EXEC dbo.calls{i};", token) ?? "");
+        Assert.Equal(errors, string.Join(',', found));
+
+        var dir = Directory.CreateTempSubdirectory("haruspex-fails-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Join(dir.FullName, "modules.sql"), string.Join("\nGO\n", modules), token);
+            var project = SqlProject.Load(dir.FullName, "Latin1_General_100_CI_AS", compatibilityLevel: 170);
+
+            // A run may hold one caller, or two that agree, and not the one whose table the statement runs over.
+            foreach (var included in new[] { "dbo.calls2", "dbo.calls3", "dbo.calls*", "dbo.*" })
+                Assert.Equal(said, project.Infer(project.Select([ObjectPattern.Parse(included)]).Procedures).Diagnostics.Any(d => d.Code.ToString() == "HAR2113"));
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
     /// <summary>What is found by the types a walk follows, or by what a call does: a trigger isn't walked, so nothing is said there.</summary>
     private static bool NeedsTheWalk(string statement) =>
         statement.Contains("EXEC", StringComparison.Ordinal) || statement.Contains("@i =", StringComparison.Ordinal) || statement.Contains("@v =", StringComparison.Ordinal) || statement.Contains("g.STSrid", StringComparison.Ordinal);

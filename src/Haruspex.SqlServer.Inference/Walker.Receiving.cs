@@ -63,6 +63,17 @@ internal sealed partial class Walker
         NamesTwice(spec, target, target.Direct is { IsTemporary: true } name ? state.Temp(name) as KnownTable : null)
         ?? (spec is UpdateSpecification update && target.Direct is { IsTemporary: true } written ? SetBeside(update, target, written.Text, state) : null);
 
+    /// <summary>
+    /// Notes a visit to a statement for HAR2113 (<see cref="FailingStatements.Visited"/>). One that fails says nothing where a caller made a temporary table: any later step may rest
+    /// on what that one holds, and a caller outside the run may make it otherwise, so that the statement runs (observed:
+    /// What_a_callee_does_to_its_caller_s_table_is_said_to_fail_only_where_it_does_whatever_that_table_is). The walk of the procedure by itself, where the run selects it, says it.
+    /// </summary>
+    private void Visited(SourceLocation at, string? why, bool caught)
+    {
+        if (why is null || context.Temps.All(t => t.Value is AbsentTable))
+            summaries.Failing.Visited(at, why, caught);
+    }
+
     /// <summary>The first variable an <c>UPDATE</c> sets beside a column of the temporary table <paramref name="table"/> that the server refuses it with, and the error of that pair (425, 426, 4187 or 549); null where it sets none so.</summary>
     private string? SetBeside(UpdateSpecification update, DmlTarget target, string table, FlowState state)
     {

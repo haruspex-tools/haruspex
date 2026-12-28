@@ -19,7 +19,8 @@ names. An error it finds then ends every call before the first result, reached o
   ends a path of the callee, at any depth, since a callee that may throw fails for that instead.
 
 **What finds them.** `FailingStatements` reads the text of each body, so that a statement no path reaches is found. The walk notes the two kinds that need more than the text: a variable beside a column, which
-needs the column's type, and `INSERT … EXEC`. Each is said only where every visit of the walk fails and the walk wasn't stopped: a loop that alters the table runs the second time what fails the first. A write to a table that a caller made is left out of the first, as another caller may make the table otherwise. A trigger isn't walked,
+needs the column's type, and `INSERT … EXEC`. Each is said only where every visit of the walk fails and the walk wasn't stopped: a loop that alters the table runs the second time what fails the first. Neither is said from a visit in which a caller made a temporary table. The project's callers aren't all there may be: an application,
+or a procedure the run leaves out, may make a table over which the statement runs. A procedure the run selects is walked by itself too, so what fails without its callers' tables is still said. A trigger isn't walked,
 so those are not found in one.
 
 **Where the module isn't created.** Nothing is said of a module that another warning surely says the server refuses. A column the server can't find in the failing statement, or in one after it, isn't looked for, as the

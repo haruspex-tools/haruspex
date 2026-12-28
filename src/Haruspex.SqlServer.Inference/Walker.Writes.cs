@@ -48,9 +48,7 @@ internal sealed partial class Walker
         // A call that reaches a variable set beside a column of a temporary table it can't hold fails at that statement, without
         // reaching CATCH (Walker.Receiving.cs).
         var fails = FailsWhenRun(spec, target, state);
-
-        // What a caller's temporary table holds is that caller's, and another may make it otherwise.
-        summaries.Failing.Visited(at, target.Direct is { } local && context.Temps.GetValueOrDefault(local) is not (null or AbsentTable) ? null : fails, caught: false);
+        Visited(at, fails, caught: false);
         if (fails is not null)
             return Outcome.Ends;
 

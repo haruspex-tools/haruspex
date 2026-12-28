@@ -97,6 +97,59 @@ public class FailingStatementTests
             "CREATE PROCEDURE shop.fills AS DECLARE @i tinyint; UPDATE #t SET @i = a = 5;",
             "CREATE PROCEDURE shop.p AS CREATE TABLE #t (a int); EXEC shop.fills;"));
 
+    /// <summary>What the callers in the run give it is not all that may call it: another's <c>#c</c> may be one it runs over.</summary>
+    [Theory]
+    [InlineData("DECLARE @v varchar(5); UPDATE #c SET @v = a = NULL;")]
+    [InlineData("DECLARE @v varchar(5); SELECT a INTO #t FROM #c; UPDATE #t SET @v = a = NULL;")]
+    [InlineData("DECLARE @v varchar(5); CREATE TABLE #t (b int); INSERT INTO #t SELECT 1 FROM #c; SELECT c.a INTO #u FROM #c AS c JOIN #t AS t ON t.b = 1; UPDATE #u SET @v = a = NULL;")]
+    [InlineData("SELECT a INTO #t FROM #c; UPDATE #t SET a = NULL, a.STSrid = 1;")]
+    public void Nothing_is_said_that_rests_on_the_table_of_the_callers_in_the_run(string body)
+    {
+        (string, string)[] callee = [("tables.sql", Tables), ("q.sql", $"CREATE PROCEDURE shop.q AS {body}")];
+        foreach (var include in new[] { "shop.calls1", "shop.calls*", "*.*" })
+        {
+            foreach (var type in new[] { "varchar(20)", "geometry" })
+            {
+                var run = InferProcedure.Inferred(include, [.. callee, ("one.sql", $"CREATE PROCEDURE shop.calls1 AS CREATE TABLE #c (a {type}); EXEC shop.q;"), ("two.sql", $"CREATE PROCEDURE shop.calls2 AS CREATE TABLE #c (a {type}); EXEC shop.q;")]);
+                Assert.DoesNotContain(run.Diagnostics, d => d.Code.ToString() == "HAR2113");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("DECLARE @i tinyint; CREATE TABLE #t (a int); UPDATE #t SET @i = a = 5;", "*.*")]
+    [InlineData("UPDATE #c SET a = 1, a = 2;", "*.*")]
+    [InlineData("UPDATE #c SET a = 1, a = 2;", "shop.calls")]
+    [InlineData("SELECT a, a INTO #d FROM #c;", "shop.calls")]
+    [InlineData("DECLARE @x int; SELECT @x = 1 FROM #c FOR XML PATH;", "shop.calls")]
+    public void What_fails_whatever_table_a_caller_makes_is_said(string body, string include) =>
+        Assert.StartsWith(
+            "Each call of shop.q that reaches this statement fails",
+            Assert.Single(
+                InferProcedure.Inferred(
+                    include,
+                    ("tables.sql", Tables),
+                    ("q.sql", $"CREATE PROCEDURE shop.q AS {body}"),
+                    ("calls.sql", "CREATE PROCEDURE shop.calls AS CREATE TABLE #c (a int); EXEC shop.q;")).Diagnostics,
+                d => d.Code.ToString() == "HAR2113").Message,
+            StringComparison.Ordinal);
+
+    /// <summary>What a callee does before the statement may rest on the caller's table too: here it alters the table, unless its own write to <c>#c</c> fails.</summary>
+    [Fact]
+    public void Nothing_is_said_where_a_callee_that_reads_the_caller_s_table_may_alter_the_one_written()
+    {
+        foreach (var include in new[] { "shop.calls", "*.*" })
+        {
+            var run = InferProcedure.Inferred(
+                include,
+                ("tables.sql", Tables),
+                ("s.sql", "CREATE PROCEDURE shop.s AS DECLARE @w varchar(5); UPDATE #c SET @w = a = NULL; ALTER TABLE #t ALTER COLUMN a varchar(5);"),
+                ("q.sql", "CREATE PROCEDURE shop.q AS DECLARE @v varchar(5), @n int = 1; CREATE TABLE #t (a char(9)); IF @n = 1 EXEC shop.s; UPDATE #t SET @v = a = NULL;"),
+                ("calls.sql", "CREATE PROCEDURE shop.calls AS CREATE TABLE #c (a varchar(20)); EXEC shop.q;"));
+            Assert.DoesNotContain(run.Diagnostics, d => d.Code.ToString() == "HAR2113" && d.Message.Contains("shop.q", StringComparison.Ordinal));
+        }
+    }
+
     [Fact]
     public void A_callee_that_sets_a_variable_with_for_json_is_not_said_to_send_a_document() =>
         Assert.StartsWith(
