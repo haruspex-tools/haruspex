@@ -237,6 +237,8 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
                     return Pass<Assumption>.To(new Assumption(frame.Widened ? null : walked.End?.Results, frame.Context));
                 });
 
+            if (walked.Blocker is not null || iteration.End == IterationEnd.Unsettled)
+                summaries.Failing.Stopped(procedure);
             if (iteration.End != IterationEnd.Unsettled)
             {
                 walked = NotCreated(procedure, statements, walked, summaries);

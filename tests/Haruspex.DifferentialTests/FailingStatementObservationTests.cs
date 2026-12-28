@@ -27,6 +27,8 @@ public class FailingStatementObservationTests(SqlServerFixture server)
         GO
         CREATE PROCEDURE dbo.nests AS DECLARE @t TABLE (a int); INSERT INTO @t EXEC (N'SELECT 1');
         GO
+        CREATE PROCEDURE dbo.assigns AS DECLARE @x int; SELECT @x = 1 FOR JSON PATH;
+        GO
         CREATE PROCEDURE dbo.through AS EXEC dbo.sends;
         GO
         CREATE PROCEDURE dbo.recovers AS BEGIN TRY SELECT 1 AS a FOR JSON PATH END TRY BEGIN CATCH SELECT N'b' AS a END CATCH;
@@ -49,6 +51,10 @@ public class FailingStatementObservationTests(SqlServerFixture server)
         ("", "SELECT id, id INTO #d FROM dbo.crate;", "2705", "every"),
         ("", "SELECT c.id, s.id INTO #d FROM dbo.crate AS c JOIN dbo.shown AS s ON s.id = c.id;", "2705", "every"),
         ("", "SELECT id, id INTO #d FROM dbo.listed();", "2705", "every"),
+        ("", "SELECT id, id INTO #d FROM dbo.crate OPTION (RECOMPILE);", "2705", "reached"),
+        ("", "SELECT 1 AS a, 2 AS a INTO #d OPTION (HASH JOIN, RECOMPILE);", "2705", "reached"),
+        ("", "SELECT id, id INTO #d FROM dbo.crate OPTION (MAXDOP 1);", "2705", "every"),
+        ("DECLARE @x int; ", "SELECT @x = 1 FOR JSON PATH OPTION (RECOMPILE);", "6819", "reached"),
         (Table, "SELECT a, a INTO #d FROM #t;", "2705", "reached"),
         ("DECLARE @x int; ", "SELECT @x = id FROM dbo.crate FOR XML PATH;", "6819", "every"),
         ("DECLARE @x int; ", "SELECT @x = 1 FOR JSON PATH;", "6819", "every"),
@@ -62,8 +68,11 @@ public class FailingStatementObservationTests(SqlServerFixture server)
         (Received, "INSERT INTO #r EXEC dbo.sends;", "13602", "statement"),
         (Received, "INSERT INTO #r EXEC dbo.through;", "13602", "statement"),
         (Received, "INSERT INTO #r EXEC dbo.nests;", "8164", "statement"),
+        (Received, "INSERT INTO #r EXEC dbo.assigns;", "6819", "nothing"),
         (Received, "INSERT INTO #r EXEC dbo.throws;", "50001", "nothing"),
         (Received, "INSERT INTO #r EXEC dbo.recovers;", "3930", "nothing"),
+        ("DECLARE @i tinyint, @n int = 0; CREATE TABLE #t (a int); ", "WHILE @n < 2 BEGIN IF @n = 1 UPDATE #t SET @i = a = 5; ALTER TABLE #t ALTER COLUMN a tinyint; SET @n += 1 END;", "", "nothing"),
+        ("DECLARE @i tinyint, @n int = 0; CREATE TABLE #t (a int); ", "again: IF @n = 1 UPDATE #t SET @i = a = 5; ALTER TABLE #t ALTER COLUMN a tinyint; SET @n += 1; IF @n < 2 GOTO again;", "", "nothing"),
         (Table, "UPDATE #t SET a = 1;", "", "nothing"),
         (Table + "INSERT INTO #t VALUES (1, NULL); ", "UPDATE t SET g.STSrid = 1, a = 2 FROM #t AS t JOIN dbo.crate AS g ON g.id = 2;", "", "nothing"),
         ("", "CREATE TABLE #d (a int, b int);", "", "nothing"),

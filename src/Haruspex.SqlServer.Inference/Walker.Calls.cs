@@ -106,6 +106,7 @@ internal sealed partial class Walker
         }
 
         var called = Call(execute, state, inserting: true);
+        summaries.Failing.Visited(at, called.RefusedInserting == InsertingRefusals.None ? null : Sends(Text(execute.ExecutableEntity), called.RefusedInserting), caught: true);
         if (called.Unknowable is { } why)
         {
             var forgotten = Assigned(execute, Forgotten(state, why, at));
@@ -115,11 +116,7 @@ internal sealed partial class Walker
         }
 
         if (called.After is not { } after)
-        {
-            if (called.RefusedInserting != InsertingRefusals.None)
-                summaries.Failing.Reached(at, Sends(Text(execute.ExecutableEntity), called.RefusedInserting), caught: true);
             return Outcome.Ends;
-        }
 
         after = Assigned(execute, after);
 

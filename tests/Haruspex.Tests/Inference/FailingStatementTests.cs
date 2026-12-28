@@ -39,6 +39,9 @@ public class FailingStatementTests
     [Theory]
     [InlineData("SELECT id, id INTO #d FROM shop.orders;", "Every call of shop.p fails")]
     [InlineData("RETURN; SELECT id, id INTO #d FROM shop.orders;", "Every call of shop.p fails")]
+    [InlineData("SELECT id, id INTO #d FROM shop.orders OPTION (RECOMPILE);", "Each call of shop.p that reaches this statement fails")]
+    [InlineData("DECLARE @x int; SELECT @x = 1 FOR JSON PATH OPTION (HASH JOIN, RECOMPILE);", "Each call of shop.p that reaches this statement fails")]
+    [InlineData("SELECT id, id INTO #d FROM shop.orders OPTION (HASH JOIN);", "Every call of shop.p fails")]
     [InlineData("SELECT id, id INTO #d FROM shop.sales;", "Each call of shop.p that reaches this statement fails")]
     [InlineData("SELECT id, id INTO #d FROM shop.missing;", "Each call of shop.p that reaches this statement fails")]
     [InlineData("WITH c AS (SELECT * FROM shop.missing) SELECT 1 AS a, 2 AS a INTO #d;", "Each call of shop.p that reaches this statement fails")]
@@ -60,6 +63,8 @@ public class FailingStatementTests
     [InlineData("CREATE TABLE #t (a int); UPDATE #t SET a = 1;")]
     [InlineData("EXEC (N'CREATE TABLE #d (a int, a int)');")]
     [InlineData("EXEC (N'CREATE TABLE #t (g geometry, STSrid int)'); UPDATE t SET g.STSrid = 1, STSrid = 2 FROM #t AS t JOIN shop.orders AS g ON g.id = t.STSrid;")]
+    [InlineData("DECLARE @i tinyint, @n int = 0; CREATE TABLE #t (a int); WHILE @n < 2 BEGIN IF @n = 1 UPDATE #t SET @i = a = 5; ALTER TABLE #t ALTER COLUMN a tinyint; SET @n += 1 END;")]
+    [InlineData("DECLARE @i tinyint, @n int = 0; CREATE TABLE #t (a int); IF @n = 0 GOTO alt; upd: UPDATE #t SET @i = a = 5; GOTO done; alt: ALTER TABLE #t ALTER COLUMN a tinyint; GOTO upd; done: SELECT 2 AS y;")]
     [InlineData("EXEC shop.sends;")]
     [InlineData("CREATE TABLE #d (a int, a int); DECLARE @v TABLE (b int, b int);")]
     [InlineData("SELECT qty FROM shop.orders WHERE missing = 1; CREATE TABLE #d (a int, a int);")]
@@ -71,6 +76,15 @@ public class FailingStatementTests
         Assert.Empty(Said(
             "CREATE PROCEDURE shop.fills AS DECLARE @i tinyint; UPDATE #t SET @i = a = 5;",
             "CREATE PROCEDURE shop.p AS CREATE TABLE #t (a int); EXEC shop.fills;"));
+
+    [Fact]
+    public void A_callee_that_sets_a_variable_with_for_json_is_not_said_to_send_a_document() =>
+        Assert.StartsWith(
+            "Every call of shop.assigns fails",
+            Assert.Single(Said(
+                "CREATE PROCEDURE shop.assigns AS DECLARE @x int; SELECT @x = 1 FOR JSON PATH;",
+                "CREATE PROCEDURE shop.p AS CREATE TABLE #t (a nvarchar(max)); INSERT INTO #t EXEC shop.assigns;")),
+            StringComparison.Ordinal);
 
     [Fact]
     public void A_trigger_s_names_the_write_that_fires_it() =>

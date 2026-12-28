@@ -450,8 +450,8 @@ internal sealed partial class Walker
                 return Try(attempt, state);
 
             // Under INSERT … EXEC a FOR JSON query fails when it runs (13602), and so does another INSERT … EXEC (8164), both
-            // observed: the path ends there.
-            case SelectStatement { Into: null } forJson when context.Inserting && ForOf(forJson.QueryExpression) is JsonForClause:
+            // observed: the path ends there. One that sets variables fails for that first (6819), below.
+            case SelectStatement { Into: null, QueryExpression: not QuerySpecification { SelectElements: [SelectSetVariable, ..] } } forJson when context.Inserting && ForOf(forJson.QueryExpression) is JsonForClause:
                 return Refused(InsertingRefusals.ForJson);
             case InsertStatement { InsertSpecification.InsertSource: ExecuteInsertSource } when context.Inserting:
                 return Refused(InsertingRefusals.Nested);
