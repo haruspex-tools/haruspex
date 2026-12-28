@@ -9,8 +9,8 @@ namespace Haruspex.Tests.Inference;
 /// </summary>
 internal static class AssumedScans
 {
-    // Many rows whatever a scan does, or an object the project doesn't have, or a global temporary table, which another session may drop and make again without its key.
-    private static readonly string[] StillMany = ["l CROSS JOIN dbo.stock AS s WHERE l.id", "not_in_the_project", "##"];
+    // Many rows whatever a scan does, or an object the project doesn't have, or a global temporary table, which another session may drop and make again without its key, or an UNPIVOT that another query reads, of whose scans nothing is assumed.
+    private static readonly string[] StillMany = ["l CROSS JOIN dbo.stock AS s WHERE l.id", "not_in_the_project", "##", " AS u) AS v FROM ", " AS u) AS v) AS d;"];
 
     /// <param name="without">The rows without the setting.</param>
     /// <param name="files">The files, the procedure <c>dbo.p</c> last.</param>

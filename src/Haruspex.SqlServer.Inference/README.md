@@ -2634,6 +2634,7 @@ list of what isn't safe had turned out to lack a shape:
 | the tables that an `EXISTS` or `IN` itself reads | `Exists_and_in_stop_at_the_first_match_of_a_scan` |
 | a `FOR JSON` or `FOR XML` subquery, for the outer row, and a scalar function with no other query | `A_subquery_for_json_or_xml_gives_the_outer_row_once` |
 | an aggregate that is the whole query, or that reads nothing of the outer row; or over rows of which each outer row may have many | `An_aggregate_gives_one_row_where_it_is_the_whole_query_or_reads_nothing_of_the_outer_row` |
+| one aggregate in a scalar subquery of a statement's own query with no `FROM`, with no `GROUP BY`, `HAVING`, `ORDER BY`, `TOP` or `OFFSET`, no lookup beside it and no `COUNT` that is compared (`Cardinality.IsOneAggregate`), whatever it reads | `An_aggregate_in_a_query_with_no_from_gives_one_row_though_its_scan_meets_the_row_twice` |
 | a table whose rows stay as they are: `HOLDLOCK`, `SERIALIZABLE`, `SNAPSHOT` | `A_lookup_that_holds_what_it_reads_never_gives_the_outer_row_twice`, `What_a_scan_locks_decides_whether_a_row_is_read_twice_or_missed` |
 | a key compared with a variable or a literal, with no hint that scans or reads uncommitted | `A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table` |
 

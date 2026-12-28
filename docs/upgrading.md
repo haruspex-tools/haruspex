@@ -355,6 +355,9 @@ examples of what 0.1.0 does, not all of it:
 - **A query over a CTE that gives one row at most**, such as one of a lookup by a whole key or of an aggregate, is known to, as the same query over a derived table was. The function still returns an
   array, and the Zod and Valibot modules refuse one of two rows, so a test double that gives more must give one. Where the CTE always has its row, a scalar subquery over it, a variable set from it or
   a `FOR JSON` result of it is no longer typed as null for want of a row.
+- **A `SELECT` with no `FROM` whose columns are aggregates in scalar subqueries**, such as `SELECT (SELECT STRING_AGG(…) FROM …) AS names`, is known to give one row, or one at most where it has a `WHERE`,
+  though an aggregate reads a row by another table's key or through a function. The function still returns an array, and the Zod and Valibot modules refuse one of two rows. A `FOR JSON` result of one with `WITHOUT_ARRAY_WRAPPER` is
+  one object ([decision 0242](decisions/0242-a-scan-can-repeat-or-miss-a-row.md)).
 - **A read of a temporary table or a table variable that one statement filled with one row at most**, such as one row of `VALUES`, an aggregate or a lookup by a whole key, is known to give one row
   at most. The function still returns an array, and the Zod and Valibot modules refuse one of two rows, so a test double that gives more must give one. `NOLOCK` and `READ UNCOMMITTED` no longer take a
   temporary table's or a table variable's keys away either. A join from such a table by another table's key
