@@ -343,7 +343,7 @@ rules, each observed, are in the inference reference ("Expressions", "Table-valu
   overflow (to a wider type, a string long enough, a date into a string) does not have it.
 - **`failed-conversion`**: `TRY_CAST`, `TRY_CONVERT` or `TRY_PARSE` of a value that may not convert, which is NULL rather than an error.
 - `COALESCE` and `ISNULL` are never null when an argument is never null, except that `COALESCE` reads an argument with a
-  subquery or a call twice, so one before the never-null argument keeps its reasons, and that both can be null over a row an
+  subquery or a call twice, so one before the never-null argument keeps its reasons, and that `ISNULL` keeps `computed-again` where its first argument may be null and may be computed again, and that both can be null over a row an
   `INSTEAD OF` trigger took: `ISNULL` keeps `proposed-row` where its first argument has it, and `COALESCE` where an argument that
   has it holds an `ISNULL`. `CONCAT` and `CONCAT_WS` are never null.
   String `+` is null when an operand is, which holds whether or not the session concatenates NULL as empty.

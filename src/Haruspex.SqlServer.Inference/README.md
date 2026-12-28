@@ -1620,17 +1620,17 @@ characters the code page has depends on the database's collation. It is a string
   over a subquery NULL half the time). That is the rule `read-twice`, at the argument, in place of the argument's own
   reasons: an argument found NULL is passed over, so only its second read can make the COALESCE NULL. No seed reaches it
   (another statement must change the rows between the two reads), so the differential coverage does not ask to see it, as for
-  the overflows. An aggregate is computed once for its group and is safe to read twice (the same test). An argument that reads
+  the overflows. An aggregate is computed once for its group and is safe to read twice (the same test), unless its argument may be computed again, as below. An argument that reads
   a column the server may compute again is read twice the same way, and is `computed-again`, naming the call ("CLR functions"
   below). Both are what `Typer.EvaluationsOf` says, the one rule for what may differ when an expression is evaluated again. A `NULL`
   literal adds nothing but its place. Where its first argument (after NULL constants) is a literal, or the only one left, the
   server folds it to that argument, which may keep its own type and is its only value ("The type of what it folds to",
   under "What the server folds").
 - **`ISNULL(a, b)`** is `a`'s type (`b`'s when `a` is the `NULL` literal), to which `b` is converted, a longer string cut short
-  (`Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short`). It reads `a` once: never null when `a` is
+  (`Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short`). It is never null when `a` is
   never null (then it is `a`, with its facets), or when `b` is never null and converts to `a`'s type without overflow
   (`ISNULL(@tinyint, 1000)` is NULL under the caller's options, observed), and `a` isn't of a row an `INSTEAD OF` trigger took
-  (`proposed-row`). A value that may be `b` has only the type's facets.
+  (`proposed-row`), nor may be null and be computed again (`computed-again`, "CLR functions"). A value that may be `b` has only the type's facets.
   When `b`'s type doesn't convert implicitly to `a`'s (`ConversionChart`: a `date` beside an `int`, error 206), the server
   refuses it, so it is unknown, never null or not.
 
@@ -2412,7 +2412,7 @@ compared by reference, since one table read twice is two sources.
 
 `HAVING` also proves aggregates non-null: one compared there (`MAX(c) > 0`) is non-null in every group kept, matched in the
 select list by its text as written (`AggregateKey`, which says why that is sound: a call written otherwise is kept apart,
-which loses the fact and claims less). Refinement passes through CTEs, derived tables and `SELECT … INTO` tables with the values
+which loses the fact and claims less). One whose argument the server may compute again is proved by no test, but for a count ("CLR functions", `Typer.AfterItsTest`). Refinement passes through CTEs, derived tables and `SELECT … INTO` tables with the values
 themselves: what a query proved is what its row holds.
 
 ### What a filter proves of a value
@@ -2982,8 +2982,12 @@ assembly is never read. Each rule is observed in `ClrFunctionObservationTests`, 
     `GROUP BY` and a set operation's column when any branch's is marked (`Value.ComputedAgain`, joined as either side's).
   - **What it takes:** a filter's proof and a `CASE` branch's of the column (`Typer.Proved`, in `Typer.FromLocal` and for a table's
     column): the value keeps its reasons and gains `computed-again`, whose detail names the call. `COALESCE` over it is
-    `computed-again` too (`Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null`). `ISNULL` reads it once, and that
+    `computed-again` too (`Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null`). That
     a non-NULL copy proves its row is there still holds.
+  - **`ISNULL` over one that may be null** is `computed-again`, whether anything tests the value or not (`Typer.IsNull`). Where something does, the server leaves the `ISNULL` out and
+    computes the value again (`Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it`). The test can come from more places than can be listed: an `APPLY`, another column with the same call, a loop join. So this takes away
+    claims that hold: no NULL came from an `ISNULL` whose value nothing tests, nor from one written inside, before the test (`Isnull_inside_the_test_let_no_null_through`). `GREATEST`, `LEAST`, `CONCAT` and `CONCAT_WS` gave none either, and keep their claim
+    (`Greatest_least_and_concat_of_a_marked_clr_functions_value_were_not_null_as_the_others_were`).
   - **Where it clears:** rows stored, in a temporary table (`SELECT … INTO` and `INSERT … EXEC` included), a table variable and a
     multi-statement function's table, keep what they hold
     (`A_filter_holds_of_rows_a_marked_clr_function_computed_and_stored_first`): `TempColumn.Read`, and a declared table's

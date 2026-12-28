@@ -298,7 +298,7 @@ public class CaseObservationTests(SqlServerFixture server)
     {
         // As for any subquery (ExpressionObservationTests): COALESCE((SELECT … FOR JSON PATH), '[]') tests the subquery and
         // then reads it again, and the second read may be NULL. A subquery that is empty half the time makes COALESCE NULL
-        // about a quarter of the time; ISNULL reads it once and is never NULL. The subquery reads the outer row, as real ones do:
+        // about a quarter of the time; ISNULL of it was never NULL. The subquery reads the outer row, as real ones do:
         // one that does not may be read once and spooled, and then both are never NULL.
         var outcome = await Run("""
             SELECT SUM(CASE WHEN c IS NULL THEN 1 ELSE 0 END) AS coalesce_nulls, SUM(CASE WHEN i IS NULL THEN 1 ELSE 0 END) AS isnull_nulls

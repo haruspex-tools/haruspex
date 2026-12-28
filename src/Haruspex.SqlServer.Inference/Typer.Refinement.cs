@@ -19,8 +19,18 @@ internal sealed partial class Typer
     /// <summary>Why a column read in <paramref name="scope"/> may be NULL in a super-aggregate row (<see cref="Facts.Rolled"/>).</summary>
     private static IrNullReason? Rolled(BoundSource source, ReadScope scope) => scope.Facts.Rolled(source, scope.Aggregating);
 
-    /// <summary>Whether HAVING, or a branch read in its row, proves this aggregate of the query whose select list is being read non-null.</summary>
-    private static bool ProvedAggregate(FunctionCall call, ReadScope scope) => scope.Facts.Proved(scope.Query, AggregateKey.Of(call));
+    /// <summary>Whether HAVING, or a branch read in its row, tests this aggregate of the query whose select list is being read, and passes only where it isn't null.</summary>
+    private static bool TestedAggregate(FunctionCall call, ReadScope scope) => scope.Facts.Proved(scope.Query, AggregateKey.Of(call));
+
+    /// <summary>
+    /// Why an aggregate is still null after what tests it: never, unless the server may compute its argument again after the test, as it does where it knows
+    /// each group is one row (observed: <c>A_test_of_an_aggregate_proves_nothing_of_one_over_a_marked_clr_function</c>; decision 0150).
+    /// </summary>
+    /// <param name="call">The aggregate.</param>
+    /// <param name="scope">The scope it is read in.</param>
+    /// <param name="because">Why it may be null with no test.</param>
+    private EquatableArray<IrNullReason> AfterItsTest(FunctionCall call, ReadScope scope, EquatableArray<IrNullReason> because) =>
+        TestedAggregate(call, scope) ? Proved(because, EvaluationsOf(call, scope).Again) : because;
 
     // ---- what a query's filters prove ---------------------------------------------------------------------------------
 
@@ -517,7 +527,9 @@ internal sealed partial class Typer
     private Value Count(FunctionCall call, ReadScope scope, bool big)
     {
         var at = At(call);
-        var because = !big && !ProvedAggregate(call, scope) ? CountPastInt(call) : [];
+
+        // A test proves it whatever it counts: it isn't NULL where the argument is, and a group of one row, whose argument may be computed again, is within int's range.
+        var because = !big && !TestedAggregate(call, scope) ? CountPastInt(call) : [];
         return Value.Computed(SqlTypes.ToConvertedShape(ScalarType.Of(big ? BuiltInType.BigInt : BuiltInType.Int), at), because);
     }
 
@@ -554,9 +566,7 @@ internal sealed partial class Typer
         // xml can't be compared, so it has no least or greatest (8117; observed over the catalogue sweep, CatalogueSweepGridTests).
         if (TypeOf(argument) is { } xml && xml.Type == BuiltInType.Xml)
             return NotModelled(call, $"SQL Server refuses {name} of xml.");
-        return ProvedAggregate(call, scope)
-            ? argument.WithNullableBecause([])
-            : argument.WithNullableBecause([.. argument.NullableBecause, .. Aggregate(call, scope)]);
+        return argument.WithNullableBecause(AfterItsTest(call, scope, [.. argument.NullableBecause, .. Aggregate(call, scope)]));
     }
 
     /// <summary>An aggregate, or a form of one, that is not modelled.</summary>
