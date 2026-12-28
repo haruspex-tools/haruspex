@@ -80,6 +80,19 @@ public static class SqlScriptFolder
         return new SchemaReadResult(model, [.. declarations.Diagnostics, .. CaseVariants.In(model)]);
     }
 
+    /// <summary>Whether there is a <c>*.sql</c> file under <paramref name="directory"/>, including subfolders.</summary>
+    /// <remarks>
+    /// It is the walk <see cref="Read(string, IReadOnlyList{QueryFile}, string, string)"/> lists the scripts with, so the two never disagree, and each folder is entered
+    /// once: a listing that follows every link enters a folder that two links lead back to twice as often at each level, and doesn't end in any useful
+    /// time. A folder that can't be listed gives false, as one that isn't there does: reading it is what reports it.
+    /// </remarks>
+    /// <param name="directory">The folder.</param>
+    public static bool HasScripts(string directory)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+        return Projects.Glob.Of(Path.GetFullPath(directory), "**/*.sql").Files(out _, out _) is { Count: > 0 };
+    }
+
     /// <summary>
     /// Reads every <c>*.sql</c> file under each of <paramref name="folders"/> as one database: a database kept as folders side by
     /// side (<c>tables/</c>, <c>procedures/</c>), beside folders that aren't the database's. Each folder is listed as
