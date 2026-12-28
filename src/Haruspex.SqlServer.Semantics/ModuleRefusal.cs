@@ -50,6 +50,12 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// <summary>Whether SQL Server refuses the module for it whatever tables and views the module names, there or not: it gives the error before it resolves them.</summary>
     public bool OverMissingNames { get; init; }
 
+    /// <summary>
+    /// Whether SQL Server refuses the module for it though a scalar function another statement calls is missing, which has only that statement wait (observed:
+    /// <c>A_refused_assignment_is_refused_whether_or_not_a_function_another_statement_calls_is_there</c>). False where its own statement calls one, or a table variable's declaration does.
+    /// </summary>
+    public bool OverMissingFunctions { get; init; }
+
     /// <summary>What a reader of the module is told where the server may take its text as it doesn't read, so that nothing need be refused or fail; null for any other refusal.</summary>
     public string? Doubt { get; init; }
 

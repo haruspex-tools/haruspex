@@ -18,7 +18,15 @@ public partial class RefusedObjectObservationTests
         ("DECLARE @t TABLE (s nvarchar(5) COLLATE Latin1_General_100_CS_AS NULL); DECLARE @v nvarchar(5); UPDATE @t SET @v = s = s", "! 549"),
         ("DECLARE @t TABLE (n int NULL); UPDATE @t SET n = 1, n = 2", "! 264"),
         ("DECLARE @t TABLE (k int NULL, n int NULL); DECLARE @v int; MERGE @t AS t USING (SELECT 1 AS k) AS s ON t.k = s.k WHEN MATCHED THEN UPDATE SET @v = n = 1;", "! 10723"),
+        ("DECLARE @t TABLE (c nvarchar(max) NULL); DECLARE @v json; UPDATE @t SET @v = c = NULL", "! 425"),
+        ("DECLARE @t TABLE (c json NULL); DECLARE @v vector(3); UPDATE @t SET @v = c = NULL", "! 425"),
+        ("DECLARE @t TABLE (c vector(4) NULL); DECLARE @v vector(3); UPDATE @t SET @v = c = NULL", "! 42204"),
+        ("DECLARE @t TABLE (c geometry NULL); DECLARE @v geography; UPDATE @t SET @v = c = NULL", "! 425"),
+        ("DECLARE @t TABLE (c int NULL); DECLARE @v sql_variant; UPDATE @t SET @v = c = NULL", "! 425"),
         ("DECLARE @t TABLE (n int NOT NULL); DECLARE @v int; UPDATE @t SET @v = n += 1", ""),
+        ("DECLARE @t TABLE (c vector(3) NULL); DECLARE @v vector(3); UPDATE @t SET @v = c = NULL", ""),
+        ("DECLARE @t TABLE (c json NULL); DECLARE @v json; UPDATE @t SET @v = c = NULL", ""),
+        ("DECLARE @t TABLE (c geometry NULL); DECLARE @v geometry; UPDATE @t SET @v = c = NULL", ""),
         ("DECLARE @t TABLE (n int NULL); UPDATE @t SET n = 1", ""),
     ];
 
@@ -68,4 +76,40 @@ public partial class RefusedObjectObservationTests
     [InlineData("DECLARE @v decimal(5,2); UPDATE dbo.item SET @v = qty += 1; SELECT a FROM dbo.nowhere", "! 425")]
     public async Task An_assignment_after_a_missing_table_is_refused_for_that_or_fails_when_it_runs(string body, string outcome) =>
         Assert.Equal([$"{body}: {outcome}"], await EachBodyCreated(170, "procedure", [body]));
+
+    /// <summary>Each refused write that calls no function, over what <see cref="WrittenTo"/> declares, and its error.</summary>
+    private static readonly (string Write, string Error)[] BesideAFunction =
+    [
+        ("UPDATE @t SET a = 1, a = 2", "264"),
+        ("INSERT INTO @t (a, a) VALUES (1, 2)", "264"),
+        ("DELETE dbo.item OUTPUT deleted.id, 1 INTO @t (a, a)", "264"),
+        ("MERGE @t AS t USING (SELECT 1 AS k) AS s ON s.k = t.a WHEN MATCHED THEN UPDATE SET a = 1, a = 2;", "264"),
+        ("UPDATE @t SET @i = a = 5", "425"),
+        ("UPDATE @t SET @s = c = NULL", "426"),
+        ("UPDATE @t SET @d = n = NULL", "4187"),
+        ("UPDATE @t SET @o = b = NULL", "549"),
+        ("UPDATE @t SET @w = v = NULL", "42204"),
+        ("UPDATE dbo.item SET @i = qty = 5", "425"),
+    ];
+
+    private const string WrittenTo = "DECLARE @i tinyint, @s varchar(5), @d decimal(5,2), @o varchar(10), @w vector(4), @r int; DECLARE @t TABLE (a int, c varchar(10), n decimal(9,2), v vector(3), b varchar(10) COLLATE Latin1_General_BIN2); ";
+
+    [Theory]
+    [InlineData("procedure")]
+    [InlineData("trigger")]
+    [InlineData("batch")]
+    public async Task A_refused_assignment_is_refused_whether_or_not_a_function_another_statement_calls_is_there(string kind)
+    {
+        var cases = BesideAFunction.SelectMany(b => new[] { $"SET @r = dbo.gone(1); {b.Write}", $"{b.Write}; SET @r = dbo.gone(1)", $"IF dbo.gone(1) = 1 {b.Write}" }.Select(body => (Body: WrittenTo + body, b.Error))).ToList();
+        foreach (var level in new[] { 160, 170 })
+            Assert.Equal([.. cases.Select(c => $"{c.Body}: ! {c.Error}")], await EachBodyCreated(level, kind, cases.Select(c => c.Body)));
+    }
+
+    [Theory]
+    // In its own statement a missing function has the statement wait; in a table variable's declaration it refuses that (4105).
+    [InlineData("UPDATE @t SET a = dbo.gone(1), a = 2", "run ! 4121")]
+    [InlineData("UPDATE @t SET a = 1, a = 2 WHERE a = dbo.gone(1)", "run ! 4121")]
+    [InlineData("DECLARE @u TABLE (a int DEFAULT dbo.gone(1)); UPDATE @u SET a = 1, a = 2", "! 4105")]
+    public async Task A_missing_function_a_refused_assignment_or_its_table_calls_comes_first(string body, string outcome) =>
+        Assert.Equal([$"{WrittenTo}{body}: {outcome}"], await EachBodyCreated(170, "procedure", [WrittenTo + body]));
 }

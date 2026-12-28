@@ -352,11 +352,11 @@ every place a write is read: a column `SELECT … INTO` made, a declared column'
 the column stores (`Walker.Received`), not the value converted to the variable's type alone: under ANSI_WARNINGS and ARITHABORT
 off, `200` stored in a `decimal(2,0)` column is NULL in the column and in a `decimal(3,0)` variable. The server accepts the pair
 only where the variable's type holds every value of the column's, so the value reaches it unchanged (`ReceivingVariable`): another
-base type is refused (425), a shorter string or binary type (426), fewer integer digits, places or fractional seconds (4187), and
+base type is refused (425), `json`, `vector`, `xml`, `sql_variant` and the CLR types among them, a vector of another number of dimensions (42204), a shorter string or binary type (426), fewer integer digits, places or fractional seconds (4187), and
 a string column of another collation than the database's (549). When depends on when the table's name is resolved: a permanent
 table's or a table variable's when the body is compiled, so the module is not created and what reads it is unknown, found
 anywhere in the body, reached or not, and warned of where that is sure (`Walker.RefusalsAtCreate`, in its place in the server's
-order through `ModuleRefusals`, "Objects the server refuses to create"); a
+order through `ModuleRefusals`, "Objects the server refuses to create"), a scalar function that another statement calls being no doubt (`ModuleRefusal.OverMissingFunctions`); a
 temporary table's when the statement runs, so every call that reaches it fails there, and the walk's path ends at it
 (`Walker.FailsWhenRun`), as it does where a list names a temporary table's column twice. A call that reaches the write sends the results before it and then the error, and one that misses it ends well, so
 no result is listed for a path that reaches it because no such call ends well, not because none is sent. The path ends too where

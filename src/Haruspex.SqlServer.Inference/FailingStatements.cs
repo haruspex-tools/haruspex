@@ -79,10 +79,10 @@ internal sealed class FailingStatements(Summaries summaries)
             var at = module.Span.At(statement);
             if (AsItIsCompiled(statement) is { } compiled)
                 yield return (at, Message(module, compiled, everyCall: statement is CreateTableStatement || NamesOnlyWhatIsThere(statement, module)));
-            else if ((walker.NamesTwice(statement) ?? BelowItsLevel(statement)) is { } found)
-                yield return (at, Message(module, found, everyCall: false));
             else if (!stopped.Contains(module) && visited.GetValueOrDefault(at) is { } noted)
                 yield return (at, noted.Caught ? $"This statement of {module.Name} fails whenever it runs: it {noted.Why}." : Message(module, noted.Why, everyCall: false));
+            else if ((walker.NamesTwice(statement) ?? BelowItsLevel(statement)) is { } found)
+                yield return (at, Message(module, found, everyCall: false));
         }
     }
 

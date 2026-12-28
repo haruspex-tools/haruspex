@@ -39,6 +39,9 @@ public class FailingStatementObservationTests(SqlServerFixture server)
 
     private const string Table = "CREATE TABLE #t (a int, g geometry); ";
 
+    /// <summary>A write with two faults, the second of which is all a trigger's text tells: the message allows for another error first.</summary>
+    private const string TwoFaults = "UPDATE #t SET a = NULL, @i = a = NULL;";
+
     private const string Received = "CREATE TABLE #r (a nvarchar(max)); ";
 
     /// <summary>Each statement, what goes before it, the error, which the message names too, and what is said: every call, each that reaches it, the statement alone, or nothing.</summary>
@@ -76,6 +79,20 @@ public class FailingStatementObservationTests(SqlServerFixture server)
         ("CREATE TABLE #t (a varchar(10) COLLATE DATABASE_DEFAULT); DECLARE @i varchar(10); ", "UPDATE #t SET @i = a = NULL;", "", "nothing"),
         ("CREATE TABLE #t (a varchar(10) COLLATE Latin1_General_BIN2); DECLARE @i varchar(5); ", "UPDATE #t SET @i = a = NULL;", "426", "reached"),
         ("CREATE TABLE #t (a varchar(10), b int); DECLARE @i varchar(5), @j tinyint; ", "UPDATE #t SET @i = a = NULL, @j = b = 1;", "426", "reached"),
+        ("CREATE TABLE #t (a nvarchar(max)); DECLARE @i json; ", "UPDATE #t SET @i = a = NULL;", "425", "reached"),
+        ("CREATE TABLE #t (a json); DECLARE @i nvarchar(max); ", "UPDATE #t SET @i = a = NULL;", "425", "reached"),
+        ("CREATE TABLE #t (a json); DECLARE @i vector(3); ", "UPDATE #t SET @i = a = NULL;", "425", "reached"),
+        ("CREATE TABLE #t (a vector(3)); DECLARE @i int; ", "UPDATE #t SET @i = a = NULL;", "425", "reached"),
+        ("CREATE TABLE #t (a vector(4)); DECLARE @i vector(3); ", "UPDATE #t SET @i = a = NULL;", "42204", "reached"),
+        ("CREATE TABLE #t (a vector(3)); DECLARE @i vector(4); ", "UPDATE #t SET @i = a = NULL;", "42204", "reached"),
+        ("CREATE TABLE #t (a sql_variant); DECLARE @i int; ", "UPDATE #t SET @i = a = NULL;", "425", "reached"),
+        ("CREATE TABLE #t (a geometry); DECLARE @i geography; ", "UPDATE #t SET @i = a = NULL;", "425", "reached"),
+        ("CREATE TABLE #t (a xml); DECLARE @i json; ", "UPDATE #t SET @i = a = NULL;", "425", "reached"),
+        ("CREATE TABLE #t (a vector(3)); DECLARE @i vector(3); ", "UPDATE #t SET @i = a = NULL;", "", "nothing"),
+        ("CREATE TABLE #t (a json); DECLARE @i json; ", "UPDATE #t SET @i = a = NULL;", "", "nothing"),
+        ("CREATE TABLE #t (a xml); DECLARE @i xml; ", "UPDATE #t SET @i = a = NULL;", "", "nothing"),
+        ("CREATE TABLE #t (a geometry); DECLARE @i geometry; ", "UPDATE #t SET @i = a = NULL;", "", "nothing"),
+        ("CREATE TABLE #t (a varchar(10)); DECLARE @i varchar(5); ", TwoFaults, "426", "reached"),
         (Received, "INSERT INTO #r EXEC dbo.sends;", "13602", "statement"),
         (Received, "INSERT INTO #r EXEC dbo.through;", "13602", "statement"),
         (Received, "INSERT INTO #r EXEC dbo.nests;", "8164", "statement"),
@@ -120,7 +137,9 @@ public class FailingStatementObservationTests(SqlServerFixture server)
             {
                 var reached = await Runs(before + statement);
                 var missed = await Runs(before + "IF 1 = 1 RETURN; " + statement);
-                var says = expected == "nothing" || (inTrigger && NeedsTheWalk(statement)) ? "nothing" : $"{expected} {error}";
+                var says = inTrigger && statement == TwoFaults ? "reached 264"
+                    : expected == "nothing" || (inTrigger && NeedsTheWalk(statement)) ? "nothing"
+                    : $"{expected} {error}";
                 if (reached != error || missed != (expected == "every" ? error : "") || said[i] != says)
                     differences.Add($"{(inTrigger ? "in a trigger, " : "")}{before}{statement} reached {reached}, missed {missed}, haruspex says {said[i]}");
             }

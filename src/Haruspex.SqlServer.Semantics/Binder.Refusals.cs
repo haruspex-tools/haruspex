@@ -277,7 +277,7 @@ public sealed partial class Binder
         if (refused is null)
             return null;
         var types = of is null || TypesCreated(TypesOf(of), created);
-        if (types && NamesOnlyTheProject(definition, trigger, created, rowsetsFound, given))
+        if (types && NamesOnlyTheProject(definition, trigger, created, rowsetsFound, given, functions: !refused.OverMissingFunctions))
             return new FoundRefusal(refused, true);
         if (types && more?.FirstOrDefault(p => p.Why.OverMissingNames) is { Why: var always })
         {
@@ -322,7 +322,8 @@ public sealed partial class Binder
     /// doesn't find is a refusal in its place; otherwise one counts as a name that may be missing.
     /// </param>
     /// <param name="given">Column names the definition gives outside its text, as a multi-statement function's RETURNS table does.</param>
-    private bool NamesOnlyTheProject(TSqlFragment definition, Trigger? trigger, Func<SchemaObject, bool> created, bool rowsetsFound = false, IReadOnlyList<string>? given = null)
+    /// <param name="functions">Whether a scalar function it calls must be there too (<see cref="ModuleRefusal.OverMissingFunctions"/>).</param>
+    private bool NamesOnlyTheProject(TSqlFragment definition, Trigger? trigger, Func<SchemaObject, bool> created, bool rowsetsFound = false, IReadOnlyList<string>? given = null, bool functions = true)
     {
         var named = new NamesWritten();
         definition.Accept(named);
@@ -383,7 +384,7 @@ public sealed partial class Binder
             sources.Add((call.Alias?.Value ?? call.SchemaObject.BaseIdentifier.Value, returned));
         }
 
-        if (!FunctionsCreated(named, created) || !named.Types.All(t => Model.FindUserType(t) is { } type && created(type)) || !SequencesCreated(named, created))
+        if ((functions && !FunctionsCreated(named, created)) || !named.Types.All(t => Model.FindUserType(t) is { } type && created(type)) || !SequencesCreated(named, created))
             return false;
 
         columns.AddRange(sources.SelectMany(s => s.Columns));
@@ -399,6 +400,14 @@ public sealed partial class Binder
             return created(view) && ViewColumns(view) is { } listed ? [.. listed] : null;
 
         return Model.FindReadable(objectName) is null && Model.FindTable(objectName) is { } table && created(table) ? [.. table.Columns.Select(c => c.Name)] : null;
+    }
+
+    /// <summary>Whether <paramref name="fragment"/> calls a scalar function of a schema's.</summary>
+    private static bool CallsAFunction(TSqlFragment fragment)
+    {
+        var named = new NamesWritten();
+        fragment.Accept(named);
+        return named.Functions.Count > 0;
     }
 
     private bool FunctionsCreated(NamesWritten named, Func<SchemaObject, bool> created) => named.Functions.All(f => Model.FindFunction(f) is { } function && created(function));

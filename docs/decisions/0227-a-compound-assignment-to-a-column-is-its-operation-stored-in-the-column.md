@@ -24,7 +24,8 @@ the project doesn't give (a temporary table's string column has tempdb's collati
   gets 1.230, not 1.235; 200 stored in a `decimal(2,0)` column under ANSI_WARNINGS and ARITHABORT off is NULL, in a `decimal(3,0)`
   variable too;
 - the server accepts that only where the variable's type holds every value of the column's: another base type is 425 (`numeric`
-  for `decimal`, `float` for `real`, `varchar` for `char`), a shorter string or binary type 426, fewer integer digits, places or
+  for `decimal`, `float` for `real`, `varchar` for `char`, and `json`, `vector`, `xml`, `sql_variant` or a CLR type for any other), a vector of
+  another number of dimensions 42204, a shorter string or binary type 426, fewer integer digits, places or
   fractional seconds 4187, a string column of another collation than the database's, the variable's, 549. An alias type is its
   base type. A permanent table's or a table variable's name is resolved when the body is compiled, so a procedure doing it is not
   created even where it is never reached; a temporary table's when the statement runs, so the procedure is created and a call that
@@ -68,6 +69,9 @@ so claims exactly what holds, through rules already observed for each operator a
   vacuous, not false; a warning at such a module would say so.
 - A CLR type of the project's own wasn't observed, so nothing is said of a list that sets a property of one. An XQuery `.modify` can't parse is refused
   for that (2209) before a column set twice, which is named instead.
+- What a variable of `json`, `vector`, `xml`, `sql_variant` or a CLR type holds after `SET @v = c = e` is typed only for a vector beside a column of its own length. Otherwise it is unknown, though the server
+  accepts a pair of one type.
+- A column that `SELECT … INTO` made of such a type isn't known to be of it, so nothing is said of a variable beside one. Nor is it of `vector(n, float16)`, which haruspex doesn't read.
 - A property or a method is counted among the names that may not exist when the module is created (decision 0232), so a list that sets a column twice by one
   mostly gives an unknown that says so, without HAR2109.
 - A name in a SET that the server refuses for another reason (326, 4104, 107 for a variable set beside a property, or a property or method its column's

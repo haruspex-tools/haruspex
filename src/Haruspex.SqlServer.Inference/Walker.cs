@@ -152,6 +152,9 @@ internal sealed partial class Walker
 
     /// <summary>Each scalar variable's declared type, from every DECLARE in the body.</summary>
     private readonly Dictionary<LocalName, Shape> variableShapes = [];
+
+    /// <summary>Each parameter's and variable's declared type, where it is one that can be read (<see cref="TypeOf(SqlType)"/>): a <c>json</c>'s or a <c>vector</c>'s too, whose shape doesn't say it.</summary>
+    private readonly Dictionary<LocalName, ScalarType> variableTypes = [];
     private readonly DatabaseModel model;
 
     /// <summary>
@@ -190,6 +193,7 @@ internal sealed partial class Walker
         {
             var name = new LocalName(parameter.Name);
             var live = false;
+            Typed(name, parameter.Type);
             variableShapes[name] = undecided?.GetValueOrDefault(name) ?? typer.DeclaredShape(parameter.Type, parameter.At, name, out live);
 
             // Its text, and whether it may be NULL, when the call passed known text to a procedure that calls a REST endpoint
@@ -224,6 +228,7 @@ internal sealed partial class Walker
         {
             var name = variable.Name;
             variableShapes[name] = typer.DeclaredShape(variable.Type, variable.At, name, out var live);
+            Typed(name, variable.Type);
 
             // A variable holds NULL until it is assigned.
             start.Add(new(name, Value.Computed(variableShapes[name], Because(IrNullRule.Variable, name, variableShapes[name]), live) with { IsLongJson = live && variableShapes[name] is UnknownShape, IsTypeJson = live ? variableShapes[name] is UnknownShape : null }));

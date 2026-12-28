@@ -49,6 +49,10 @@ public sealed partial class Binder
             found.Statements.Where(s => Contains(s, fragment)).MaxBy(s => s.StartOffset);
         NameEnvironment NamesAt(TSqlStatement? statement) =>
             statement is StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: { } with } ? BindWith(with, start).Names : start;
+        ModuleRefusal Alone(PlacedRefusal placed) =>
+            placed.Why.OverMissingFunctions && (StatementOf(placed.At) is not { } own || CallsAFunction(own) || found.Statements.OfType<DeclareTableVariableStatement>().Any(CallsAFunction))
+                ? placed.Why with { OverMissingFunctions = false }
+                : placed.Why;
         ModuleRefusal? Placed(ModuleRefusal? refused, TSqlFragment at) =>
             refused is null ? null : refused with { Statement = StatementOf(at) is { } statement ? At(statement) : null };
 
@@ -80,7 +84,7 @@ public sealed partial class Binder
             checks.Add((Key(json.Syntax, End(json.Syntax), found), () => Placed(JsonNames(json, NamesAt(StatementOf(json.Syntax))), json.Syntax)));
 
         foreach (var placed in (more ?? []).Where(p => IsRead(p.At)))
-            checks.Add((Key(placed.At, placed.Offset, found, placed.StoredBy), () => Placed(placed.Why, placed.At)));
+            checks.Add((Key(placed.At, placed.Offset, found, placed.StoredBy), () => Placed(Alone(placed), placed.At)));
 
         // Refusals of one place keep the order they were given in: an inner expression's before one around it that ends there too.
         return checks.OrderBy(c => c.Key, Comparer<List<int>>.Create(Compare)).Select(c => c.Check()).FirstOrDefault(r => r is not null);

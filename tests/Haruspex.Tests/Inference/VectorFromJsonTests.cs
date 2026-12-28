@@ -484,14 +484,19 @@ public class VectorFromJsonTests
     public void A_vector_column_of_a_json_document_of_known_content_is_unknown(string document) =>
         Assert.StartsWith("unknown", Typed(Procedure($"DECLARE @j json = N'{{\"x\":[]}}', @s nvarchar(max) = N'{{\"x\":[]}}'; SELECT x FROM OPENJSON({document}) WITH (x vector(2) '$.x');"), "x"), StringComparison.Ordinal);
 
-    /// <summary>A variable set beside a vector column of another length isn't claimed to hold its own type's numbers.</summary>
+    /// <summary>SQL Server doesn't create a procedure that sets a variable beside a vector column of another length (42204, observed: <c>RefusedObjectObservationTests.Assignments</c>), so nothing is claimed of its results.</summary>
     [Theory]
     [InlineData("'[1,2,3]'")]
     [InlineData("@p")]
     [InlineData("NULL")]
     [InlineData("far")]
-    public void A_vector_variable_set_beside_a_column_of_another_length_is_unknown(string value) =>
-        Assert.StartsWith("unknown", Typed(Procedure($"DECLARE @x vector(2); UPDATE shop.wide SET @x = far = {value}; SELECT @x AS x;"), "x"), StringComparison.Ordinal);
+    public void A_procedure_that_sets_a_vector_variable_beside_a_column_of_another_length_has_no_known_results(string value)
+    {
+        var doc = Procedure($"DECLARE @x vector(2); UPDATE shop.wide SET @x = far = {value}; SELECT @x AS x;");
+
+        Assert.Null(doc.Objects[0].Results);
+        Assert.Contains("(error 42204), so the procedure cannot be created", Assert.Single(doc.Unknowns, u => u.Path == "results").Detail, StringComparison.Ordinal);
+    }
 
     /// <summary>What nests one in JSON says nothing of its items.</summary>
     [Fact]
