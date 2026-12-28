@@ -275,6 +275,22 @@ public class ParameterDeclarationTests
         Assert.Contains(doc.Overrides, o => o.Setting == IrOverrideSetting.ParameterJson && o.Via == "shop.modes.@doc");
     }
 
+    /// <summary>One of the type json nests as the object declared, not as a string that holds it.</summary>
+    [Fact]
+    public void An_inline_function_s_declared_json_parameter_nests_as_its_json()
+    {
+        var doc = Run(
+            """
+            CREATE FUNCTION shop.wrapped(@doc json) RETURNS TABLE AS RETURN SELECT @doc AS doc;
+            GO
+            CREATE PROCEDURE shop.p @order json AS SELECT w.doc FROM shop.wrapped(@order) AS w FOR JSON PATH;
+            """,
+            parameters: """ "shop.wrapped.@doc": { "jsonSchema": "schemas/order.schema.json" } """,
+            selected: "shop.p").Expected();
+
+        Assert.Contains("mode", Fields(doc, FieldOf(doc, "shop.p", "doc").Type).Select(f => f.Name));
+    }
+
     [Fact]
     public void A_multi_statement_function_s_declared_parameter_types_its_reads_and_its_caller_lists_the_claim()
     {

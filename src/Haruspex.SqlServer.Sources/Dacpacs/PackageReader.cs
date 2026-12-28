@@ -114,6 +114,11 @@ internal static class PackageReader
                 case ModelXml.SqlIndex when IndexedObject(element) is not { } on || !defined.IsTable(on):
                     ReadKeyScan(element, isColumnstore: false, package.Name, into);
                     break;
+                case ModelXml.SqlForeignKeyConstraint when ElementName.ObjectOrNull(Owner(element)) is null:
+                    // One whose own table the package leaves out is read with no table, and may be of any.
+                    if (TableReader.Cascading(element, WrittenName.Any, PackageLocation.Whole(package.Name + "/" + ModelXml.NameOf(element), 1).Start) is { } unplaced)
+                        into.CascadingKeys.Add(unplaced);
+                    break;
                 case ModelXml.SqlSecurityPolicy:
                     // A predicate whose table the package leaves empty may be of any.
                     foreach (var predicate in ModelXml.Elements(element, ModelXml.Predicates))

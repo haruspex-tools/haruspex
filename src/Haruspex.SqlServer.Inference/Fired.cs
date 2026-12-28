@@ -17,6 +17,9 @@ internal sealed record Fired(UnknownShape? Why, EquatableArray<FiredTrigger> Rea
     /// <summary>No trigger is fired.</summary>
     public static Fired None { get; } = new(null, [], null, false);
 
+    /// <summary>Whether it may write a table or view that the source doesn't have, whose triggers can't be seen.</summary>
+    public bool Unseen { get; init; }
+
     /// <summary>
     /// Why the project's trigger whose body runs <see cref="RollsBack"/> may not exist as written (<see cref="FiredTrigger.Refused"/>);
     /// null otherwise.

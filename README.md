@@ -455,7 +455,11 @@ to check it where a query can.
   `SELECT name FROM sys.check_constraints WHERE is_not_trusted = 1` lists any such constraint.
 - **Every script deploys without an error**
   ([decision 0080](docs/decisions/0080-the-last-definition-in-a-script-stands.md)). A statement the server refuses leaves the
-  definition that stood before it, and haruspex describes the one in the script.
+  definition that stood before it, and haruspex describes the one in the script. The same goes for a `CREATE` that a script skips by a `RETURN` or a
+  `GOTO`, or rolls back. A database that already has a procedure or a trigger the script creates may run it before that `CREATE` fails, and it may
+  undo a key the script adds. A script's guard, a `SET NOEXEC ON` under an `IF` or in a `CATCH`, is
+  assumed not to have stopped it: a database where it did wasn't deployed whole. A `RETURN`, `GOTO` or `THROW` under an `IF` counts all the same, and
+  the keys the script adds after it in its batch are not claimed.
 - **DDL built at run time keeps the project's definitions true.** What the project's code does to its definitions counts wherever it
   is written: a body, a query file, a script, and dynamic SQL written as literals, the commands of `sp_MSforeachtable` included. A
   `DROP`, `CREATE`, `sp_rename` or `NOCHECK` in a string built when the procedure runs has no text to read, so haruspex assumes it changes nothing a claim rests on.
@@ -564,6 +568,12 @@ to check it where a query can.
   `OUTPUT … INTO` gives the row the statement proposed, `NULL` in a `NOT NULL` column included, and haruspex describes the one the
   table would store ([decision 0246](docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md)).
   `SELECT OBJECT_NAME(parent_id), name FROM sys.triggers WHERE is_instead_of_trigger = 1` lists each with its table.
+- **A stored `vector(n)` was written by something that checks its length.** Text, `json` and a parameter are checked on the way in. One read isn't:
+  `OPENJSON(@p) WITH (x vector(2) '$.x')`, where `@p` is of the type `json`, may give an array of another length than 2, which SQL Server then
+  stores in a `vector(2)` column, and the generated schema refuses the row. That read itself is unknown, and so is the `OUTPUT inserted` of the statement that stores
+  what it gave. But haruspex doesn't follow a stored value to a later read, even one in the same procedure. To avoid it, read
+  the document as text, `OPENJSON(CAST(@p AS nvarchar(max)))`, which checks it
+  ([decision 0184](docs/decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md)).
 - **No query reads 2^63 rows**, which is why a `SUM` of a decimal of at most 19 digits is claimed never to overflow
   ([the inference](src/Haruspex.SqlServer.Inference/README.md#sum-avg-and-the-statistical-aggregates)).
 

@@ -21,6 +21,9 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
         | SetOptions.NoCount | SetOptions.NumericRoundAbort | SetOptions.AnsiNullDfltOff | SetOptions.AnsiNullDfltOn | SetOptions.AnsiNulls | SetOptions.AnsiPadding
         | SetOptions.AnsiWarnings | SetOptions.ForcePlan | SetOptions.RemoteProcTransactions | SetOptions.XactAbort;
 
+    /// <summary>The options that stop every statement after them from running, but the <c>SET</c> that turns one off. <c>PARSEONLY</c> is another, which works by the batch.</summary>
+    private const SetOptions Stopping = SetOptions.NoExec | SetOptions.FmtOnly | SetOptions.ShowPlanAll | SetOptions.ShowPlanText | SetOptions.ShowPlanXml;
+
     private readonly int first = into.Enforcement.Count;
 
     // Where each part of the script that may run more than once starts and ends.
@@ -54,6 +57,29 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
     // Whether the batch may have ended since a transaction began, so that a COMMIT after that may not run.
     private bool mayHaveLeftOpen;
 
+    // What an exit, or a SET that stops what follows, says of a key; and the transactions open for one, which a certain ROLLBACK ends too.
+    private readonly IReadOnlyList<(int Start, int End)> onlyParsed = OnlyParsed(batches, outside);
+    private bool mayHaveExited;
+    private SetOptions stopping;
+
+    // Where the last SET under an IF or in a CATCH is that would stop what follows, and which options such SETs turned on. The keys pass it over, as a guard that runs after an error.
+    // And where the last USE is, after which a CREATE may go into another database.
+    private readonly IReadOnlyList<(int Start, int End)> guards = Guards(outside);
+    private SetOptions guarded;
+    private int guardedAt = -1;
+    private int usedAt = -1;
+    private int openForKeys;
+
+    // The keys that stand, by the statement that adds each, with what the script may have run around it; and those in a transaction still open.
+    private readonly Dictionary<TSqlStatement, KeyRuns> keys = new(ReferenceEqualityComparer.Instance);
+    private readonly List<TSqlStatement> uncommittedKeys = [];
+
+    /// <summary>
+    /// The statements that add a key the script surely leaves, once every statement has been passed, each with what may undo it: not one after an exit in its batch, in a
+    /// transaction that no statement of a batch's own commits, or while the script is stopped (observed: <c>SkippedKeyObservationTests</c>).
+    /// </summary>
+    public IReadOnlyDictionary<TSqlStatement, KeyRuns> Keys => keys;
+
     private int Now => into.Enforcement.Count;
 
     private int Since => Math.Max(sinceExit, sinceStop);
@@ -66,7 +92,7 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
         {
             // A batch run again begins again each transaction it leaves open, and one COMMIT ends one of them (observed: A_batch_run_twice_leaves_the_transactions_it_begins_open).
             mayStayOpen |= count is { MayRepeat: true } && open > openBeforeBatch;
-            (batch, sinceExit, mayHaveLeftOpen, openBeforeBatch) = (batch + 1, 0, false, open);
+            (batch, sinceExit, mayHaveLeftOpen, openBeforeBatch, mayHaveExited) = (batch + 1, 0, false, open, false);
         }
 
         while (passed < counted.Count && counted[passed].End <= statement.StartOffset)
@@ -74,6 +100,7 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
         count = passed < counted.Count && counted[passed].Holds(statement.StartOffset) ? counted[passed] : null;
 
         Ran(RunsOf(statement));
+        PassForKeys(statement);
 
         // A USE or a SET that is repeated may run after everything written after it too. An exit needs no such rule: what jumps back past a NOCHECK is one itself.
         isRepeated = IsIn(statement, repeated);
@@ -114,13 +141,136 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
             RollBack();
     }
 
-    /// <summary>Tells the script that runs this one, once every statement has been passed, of a transaction that may be left open.</summary>
-    public void End() => caller?.mayStayOpen |= mayStayOpen || open > 0;
+    /// <summary>Tells the script that runs this one, once every statement has been passed, of a transaction that may be left open, which takes its keys away.</summary>
+    public void End()
+    {
+        caller?.mayStayOpen |= mayStayOpen || open > 0;
+        LoseUncommittedKeys();
+    }
+
+    /// <summary>What a statement does to the keys around it. An exit counts at any depth; anything else that ends a doubt, only where the statement certainly runs.</summary>
+    private void PassForKeys(TSqlStatement statement)
+    {
+        var isRunning = stopping == SetOptions.None && !IsIn(statement, onlyParsed);
+        var isCertain = own.Contains(statement) && count is not { MayNotRun: true } && !mayHaveExited;
+        switch (statement)
+        {
+            case ReturnStatement or GoToStatement or ThrowStatement:
+                mayHaveExited = true;
+                break;
+            case UseStatement:
+                usedAt = Math.Max(usedAt, LastRunOf(statement));
+                break;
+            case PredicateSetStatement { IsOn: true } set when (set.Options & Stopping) != 0:
+                if (IsIn(statement, guards))
+                    (guarded, guardedAt) = (guarded | (set.Options & Stopping), Math.Max(guardedAt, LastRunOf(statement)));
+                else
+                    stopping |= set.Options & Stopping;
+                break;
+
+            // One turned off leaves another on, which is then taken to last until one SET turns both off. A batch that is only parsed turns none off.
+            case PredicateSetStatement { IsOn: false } set when isCertain && !IsIn(statement, onlyParsed):
+                if ((stopping & ~set.Options) == SetOptions.None)
+                    stopping = SetOptions.None;
+                if ((guarded & ~set.Options) == SetOptions.None)
+                    (guarded, guardedAt) = (SetOptions.None, -1);
+                break;
+
+            // It counts where the script is stopped too, since that isn't sure.
+            case BeginTransactionStatement:
+                openForKeys++;
+                break;
+            case CommitTransactionStatement when isCertain && isRunning && openForKeys > 0 && --openForKeys == 0:
+                if (mayStayOpen)
+                    LoseUncommittedKeys();
+                foreach (var key in uncommittedKeys)
+                    keys[key] = keys[key] with { Until = statement.StartOffset };
+                uncommittedKeys.Clear();
+                break;
+            case RollbackTransactionStatement { Name: null } when isCertain && isRunning:
+                openForKeys = 0;
+                break;
+        }
+    }
+
+    /// <summary>Whether the statement gone past last surely runs, where it is the first of its batch, as a module's <c>CREATE</c> is.</summary>
+    public bool IsRunning => stopping == SetOptions.None && count is not { MayNotRun: true } && !onlyParsed.Any(p => p.Start <= batches[batch] && batches[batch] < p.End);
+
+    /// <summary>
+    /// Where the last thing is that may keep a <c>CREATE</c>, the statement gone past last, from running in this database: a guard that may have stopped the script, or a <c>USE</c>;
+    /// -1 where there is none (observed: <c>A_script_run_again_with_a_module_that_was_there_already</c>).
+    /// </summary>
+    public int DivertedAt => Math.Max(guardedAt, usedAt);
+
+    /// <summary>Where a statement may run for the last time, by what is written there: the end of the last part it may run again in.</summary>
+    private int LastRunOf(TSqlStatement statement)
+    {
+        var at = repeated.Where(p => p.Start <= statement.StartOffset && statement.StartOffset < p.End).Select(p => p.End).DefaultIfEmpty(statement.StartOffset).Max();
+        return count is { MayRepeat: true } again ? Math.Max(at, again.End) : at;
+    }
+
+    /// <summary>Records a key that a statement of a batch's own adds, once <see cref="Pass"/> has gone past the statement.</summary>
+    /// <param name="statement">The statement.</param>
+    public void AddKey(TSqlStatement statement)
+    {
+        if (mayHaveExited || stopping != SetOptions.None || IsIn(statement, onlyParsed) || count is { MayNotRun: true } || mayStayOpen)
+            return;
+        keys.Add(statement, new KeyRuns(ModuleRuns.Validation | runs, openForKeys == 0 ? ModuleRuns.None : ModuleRuns.Validation, statement.StartOffset, statement.StartOffset));
+        if (openForKeys > 0)
+            uncommittedKeys.Add(statement);
+    }
+
+    /// <summary>
+    /// The parts of a script that a guard runs after an error: what is under an <c>IF</c>, but for one that has such a <c>SET</c> in both its arms, and each <c>CATCH</c>.
+    /// </summary>
+    private static List<(int Start, int End)> Guards(IReadOnlyList<TSqlStatement> outside)
+    {
+        var sets = outside.OfType<PredicateSetStatement>().Where(s => s.IsOn && (s.Options & Stopping) != 0).ToList();
+        if (sets.Count == 0)
+            return [];
+        return
+        [
+            .. outside.OfType<IfStatement>().Where(i => i.ElseStatement is not { } other || !sets.Any(s => Holds(i.ThenStatement, s)) || !sets.Any(s => Holds(other, s))).Select(Part),
+            .. outside.OfType<TryCatchStatement>().Select(t => Part(t.CatchStatements)),
+        ];
+
+        static bool Holds(TSqlFragment around, TSqlStatement statement) => Part(around) is var (start, end) && start <= statement.StartOffset && statement.StartOffset < end;
+        static (int Start, int End) Part(TSqlFragment fragment) => (fragment.StartOffset, fragment.StartOffset + fragment.FragmentLength);
+    }
+
+    /// <summary>
+    /// The batches that the server only parses. A <c>SET PARSEONLY</c> works when its batch is parsed, not when it is reached, so the last one written in a batch, under an
+    /// <c>IF</c> or not, says whether that whole batch runs, and those after it (observed: <c>Where_a_set_that_stops_the_script_begins_and_ends</c>).
+    /// </summary>
+    private static List<(int Start, int End)> OnlyParsed(IReadOnlyList<int> batches, IReadOnlyList<TSqlStatement> outside)
+    {
+        List<PredicateSetStatement> sets = [.. outside.OfType<PredicateSetStatement>().Where(s => (s.Options & SetOptions.ParseOnly) != 0)];
+        List<(int Start, int End)> parts = [];
+        var isOn = false;
+        for (var i = 0; sets.Count > 0 && i < batches.Count; i++)
+        {
+            var part = (Start: batches[i], End: i + 1 < batches.Count ? batches[i + 1] : int.MaxValue);
+            isOn = sets.LastOrDefault(s => part.Start <= s.StartOffset && s.StartOffset < part.End)?.IsOn ?? isOn;
+            if (isOn)
+                parts.Add(part);
+        }
+
+        return parts;
+    }
+
+    private void LoseUncommittedKeys()
+    {
+        foreach (var statement in uncommittedKeys)
+            keys.Remove(statement);
+        uncommittedKeys.Clear();
+    }
 
     /// <summary>What a statement may run, which counts for each validation after it and for each not yet committed.</summary>
     private void Ran(ModuleRuns ran)
     {
         runs |= ran;
+        foreach (var key in uncommittedKeys)
+            keys[key] = keys[key] with { Uncommitted = keys[key].Uncommitted | ran };
         foreach (var (order, _) in uncommitted.Where(u => (into.Enforcement[u.Order].Uncommitted | ran) != into.Enforcement[u.Order].Uncommitted))
             into.Enforcement[order] = into.Enforcement[order] with { Uncommitted = into.Enforcement[order].Uncommitted | ran };
     }
@@ -182,6 +332,7 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
     private void RollBack()
     {
         caller?.RollBack();
+        LoseUncommittedKeys();
         for (var i = first; i < into.Enforcement.Count; i++)
         {
             if (into.Enforcement[i].Validates)

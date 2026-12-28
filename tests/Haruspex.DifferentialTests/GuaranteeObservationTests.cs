@@ -198,6 +198,7 @@ public partial class GuaranteeObservationTests(SqlServerFixture server)
             const string counts = "SELECT DISTINCT LEN(held) - LEN(REPLACE(held, '{', '')) AS held, LEN(called) - LEN(REPLACE(called, '{', '')) AS called FROM dbo.";
             Assert.Equal("held,called: 1,1", await Read(session, $"{counts}{view};"));
             Assert.Equal("held,called: 2,1", await Read(session, $"{counts}{view} FOR SYSTEM_TIME ALL;"));
+            Assert.Equal("held,called: 2,1", await Read(session, $"{counts}{view} FOR SYSTEM_TIME ALL AS v WITH (NOLOCK);"));
         }
     }
 

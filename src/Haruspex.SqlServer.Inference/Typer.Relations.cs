@@ -100,8 +100,14 @@ internal sealed partial class Typer
         // A cursor's query takes its variables as they were when its DECLARE ran (observed:
         // A_cursors_query_takes_its_variables_as_they_are_when_it_is_declared), not where the FETCH reads it: any value of
         // the variable's declared type, which every assignment converts to, or null.
+        // A vector there may be one that was never checked against its type (Unchecked).
         if (scope.Fetched && DeclaredShape(resolved) is { } declared)
+        {
+            if (IsVector(declared))
+                return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"a cursor's query takes {name} as it was when the cursor was declared, which is not followed, so it may be a vector of another length than its type's.", At(variable)));
+
             return Value.Computed(declared, Because(IrNullRule.Variable, name, declared), value.IsLiveJson) with { IsLongJson = value.IsLongJson };
+        }
 
         // A variable holding JSON built here holds it as text.
         return scope.State.Json.TryGetValue(new VariableSlot(name), out var slot) ? slot.Read(value) : value;
@@ -260,7 +266,7 @@ internal sealed partial class Typer
         {
             var row = Query(bound.Query, scope);
             return ForXmlRelation(symbol, symbol.Definition.QueryExpression, symbol.Definition.Columns, row) ?? (Holds(symbol, row) is { } relation
-                ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, SoughtRows = r.SoughtRows, KeylessRows = r.KeylessRows, KeylessRowsForEachRow = r.KeylessRowsForEachRow, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
+                ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, CommittedKeys = r.CommittedKeys, SoughtRows = r.SoughtRows, KeylessRows = r.KeylessRows, KeylessRowsForEachRow = r.KeylessRowsForEachRow, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
                 : Unlisted(name, row, at));
         }
 
@@ -424,7 +430,7 @@ internal sealed partial class Typer
         if (ForXmlRelation(derived, derived.Syntax.QueryExpression, derived.Syntax.Columns, row) is { } built)
             return built;
         return Holds(derived, row) is { } relation
-            ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, SoughtRows = r.SoughtRows, KeylessRows = r.KeylessRows, KeylessRowsForEachRow = r.KeylessRowsForEachRow, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
+            ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, CommittedKeys = r.CommittedKeys, SoughtRows = r.SoughtRows, KeylessRows = r.KeylessRows, KeylessRowsForEachRow = r.KeylessRowsForEachRow, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
             : Unlisted(name, row, at);
     }
 

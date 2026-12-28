@@ -279,6 +279,7 @@ public class RowsNotJudgedTests
 
     // It doesn't reach a function, whose lookup reads the rows of now.
     [InlineData("dbo.crate_called", "FOR SYSTEM_TIME ALL", false)]
+    [InlineData("dbo.crate_called", "FOR SYSTEM_TIME ALL AS c WITH (NOLOCK)", false)]
     public void A_lookup_in_a_views_own_query_is_warned_of_where_the_view_is_read_with_every_version(string view, string how, bool warned)
     {
         var run = InferProcedure.Inferred("dbo.p", [("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p @at datetime2 AS SELECT held FROM {view} {how};")]);

@@ -103,6 +103,9 @@ public class SetColumnObservationTests(SqlServerFixture server)
 
         // Another source of the column's name leaves the property a property.
         ("UPDATE p SET g.STSrid = 1, h.STSrid = 2 FROM dbo.plot AS p JOIN dbo.crate AS g ON g.id = p.id;", null),
+
+        // The same over a temporary table made on one path alone, whose columns aren't known here.
+        ("DECLARE @n int = 1; IF @n = 1 CREATE TABLE #t (id int, g geometry, STSrid int); UPDATE t SET g.STSrid = 1, STSrid = 2 FROM #t AS t JOIN dbo.crate AS g ON g.id = t.id;", null),
         ("DECLARE @i date; UPDATE dbo.plot SET @i = g.STSrid = 5;", "107"),
     ];
 

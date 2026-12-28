@@ -82,8 +82,8 @@ public partial class ParameterReadObservationTests
 
     /// <summary>
     /// From a <c>json</c> parameter the array it should take fails, at a key and at the element itself, and so does the string, at a key alone. The same
-    /// document read as a string, and the array taken by <c>JSON_QUERY</c>, convert. Other values weren't kept here, since the server may fail an
-    /// assertion on them (3624): an object without keys was read as <c>[]</c> most times and failed the rest.
+    /// document read as a string, and the array taken by <c>JSON_QUERY</c>, convert. No other value is read here: SQL Server may give an empty array for
+    /// one, or an array of another length, or fail, so nothing is claimed of it.
     /// </summary>
     [Fact]
     public async Task A_vector_column_of_a_json_parameter_fails_on_the_array_it_should_take()

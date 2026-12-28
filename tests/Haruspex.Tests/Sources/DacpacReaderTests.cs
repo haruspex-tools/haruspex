@@ -277,6 +277,50 @@ public partial class DacpacReaderTests
         Assert.Equal(Studio("pot"), key.Referencing);
     }
 
+    /// <summary>One <c>ON DELETE CASCADE</c>, whose referenced table the package names, names without a schema, or leaves out in one of two ways.</summary>
+    [Theory]
+    [InlineData("<Relationship Name=\"ForeignTable\"><Entry><References Name=\"[dbo].[shelf]\" /></Entry></Relationship>", new[] { "shelf" })]
+    [InlineData("<Relationship Name=\"ForeignTable\"><Entry><References Name=\"[shelf]\" /></Entry></Relationship>", new[] { "book", "shelf", "till" })]
+    [InlineData("<Relationship Name=\"ForeignTable\" />", new[] { "book", "shelf", "till" })]
+    [InlineData("", new[] { "book", "shelf", "till" })]
+    public void A_cascading_foreign_key_whose_table_the_package_leaves_out_is_one_to_every_table(string foreign, string[] to)
+    {
+        using var dir = new TempDirectory();
+        var path = Path.Combine(dir.Path, "a.dacpac");
+        TestPackage.Write(path, TestPackage.Table("dbo", "book", "shelf_id int") + TestPackage.Table("dbo", "shelf", "id int") + TestPackage.Table("dbo", "till", "id int") + $"""
+            <Element Type="SqlForeignKeyConstraint" Name="[dbo].[fk]"><Property Name="OnDeleteAction" Value="1" />
+              <Relationship Name="Columns"><Entry><References Name="[dbo].[book].[shelf_id]" /></Entry></Relationship>
+              <Relationship Name="DefiningTable"><Entry><References Name="[dbo].[book]" /></Entry></Relationship>{foreign}</Element>
+            """);
+
+        var model = DacpacReader.Read(path).Model;
+
+        Assert.Equal(to, model.Tables.Select(t => t.Name.Name).Where(t => model.CascadingKeysTo(new ObjectName("dbo", t)).Any()).Order(StringComparer.Ordinal));
+        Assert.All(model.CascadingKeys, k => Assert.Equal("book", k.Referencing.Name));
+    }
+
+    /// <summary>One <c>ON DELETE CASCADE</c> to <c>dbo.shelf</c>, whose own table the package names, names without a schema, or leaves out in one of two ways.</summary>
+    [Theory]
+    [InlineData("<Relationship Name=\"DefiningTable\"><Entry><References Name=\"[dbo].[book]\" /></Entry></Relationship>", 1, new[] { "book" })]
+    [InlineData("<Relationship Name=\"DefiningTable\"><Entry><References Name=\"[book]\" /></Entry></Relationship>", 1, new[] { "book", "shelf", "till" })]
+    [InlineData("<Relationship Name=\"DefiningTable\" />", 1, new[] { "book", "shelf", "till" })]
+    [InlineData("", 1, new[] { "book", "shelf", "till" })]
+    [InlineData("", 0, new string[0])]
+    public void A_cascading_foreign_key_whose_own_table_the_package_leaves_out_is_one_from_every_table(string defining, int action, string[] from)
+    {
+        using var dir = new TempDirectory();
+        var path = Path.Combine(dir.Path, "a.dacpac");
+        TestPackage.Write(path, TestPackage.Table("dbo", "book", "shelf_id int") + TestPackage.Table("dbo", "shelf", "id int") + TestPackage.Table("dbo", "till", "id int") + $"""
+            <Element Type="SqlForeignKeyConstraint" Name="[dbo].[fk]"><Property Name="OnDeleteAction" Value="{action}" />
+              <Relationship Name="ForeignTable"><Entry><References Name="[dbo].[shelf]" /></Entry></Relationship>{defining}</Element>
+            """);
+
+        var model = DacpacReader.Read(path).Model;
+
+        Assert.Equal(from, model.CascadingKeysTo(new ObjectName("dbo", "shelf")).Select(k => k.Referencing.Name).Order(StringComparer.Ordinal));
+        Assert.Empty(model.CascadingKeysTo(new ObjectName("dbo", "till")));
+    }
+
     [Fact]
     public void A_synonym_keeps_the_name_it_stands_for() =>
         Assert.Equal("studio.kiln", Atelier.Value.Model.Synonyms.Single().For.Text);

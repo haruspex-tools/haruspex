@@ -8,8 +8,8 @@ namespace Haruspex.SqlServer.Inference;
 /// <summary>
 /// The columns a write stores its values in, of the table it names or, through a view, an inline function, a CTE or a derived table, of the one
 /// underneath. The server checks a value against the table's column as it creates the module where every column the write names there is a plain column of one
-/// table; where one names an expression's column, or goes through a <c>DISTINCT</c>, a <c>GROUP BY</c> or a table's history, it creates
-/// one through a view, an inline function or a CTE, which fails when it runs (4406, 4403), and refuses one through a derived table for that (4421, 4418), as it does
+/// table; where one names an expression's column, or goes through a <c>DISTINCT</c>, a <c>GROUP BY</c>, a table's history or
+/// a view <c>WITH CHECK OPTION</c> over a <c>TOP</c>, it creates one through a view, an inline function or a CTE, which fails when it runs (4406, 4403, 4427), and refuses one through a derived table for that (4421, 4418), as it does
 /// one that names columns of two tables (4405, 4420). It checks a write through a synonym too, but a module that names one is not
 /// warned of (docs/decisions/0225). All observed: <c>RefusedWriteObservationTests</c>.
 /// </summary>
@@ -22,6 +22,9 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
 
     /// <summary>The views and inline functions whose rows are those of one table.</summary>
     private readonly HashSet<SchemaObject> oneTable = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The views and inline functions the server writes through where no column is named (<see cref="TakesWrites(BoundSource, Binder)"/>).</summary>
+    private readonly HashSet<SchemaObject> writable = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The columns a write names, or those it writes where it names none; null where one isn't there, or which they are isn't known.</summary>
     /// <param name="target">What it writes.</param>
@@ -93,7 +96,7 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
                 ? Through(write.Target, from, set, names, binder, stored: false, DmlTarget.KnownAs(write, model.Names)) is not null
                 : AnyPlain(target, names, binder),
             InsertSpecification insert => Through(write.Target, from, insert.Columns, names, binder, stored: true, known: null) is not null,
-            MergeSpecification merge => OfMerge(merge, names, binder, stored: false) is not null && AnyPlain(target, names, binder),
+            MergeSpecification merge => OfMerge(merge, names, binder, stored: false) is { } columns && (columns.Count > 0 || AnyPlain(target, names, binder)),
             _ => OneTable(source, binder),
         };
     }
@@ -169,11 +172,11 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     }
 
     /// <summary>
-    /// Whether a source has a plain column of a table, so that it is a query of a form the server writes through. That is enough where no column is named: an <c>UPDATE</c> that
+    /// Whether a source has a plain column of a table, and is written through as far as its first table. That is enough where no column is named: an <c>UPDATE</c> that
     /// sets variables alone, and a <c>MERGE</c> that only deletes, which the server refuses for a join (4405) after it has read the <c>OUTPUT</c>.
     /// </summary>
     private bool AnyPlain(TableReference target, NameEnvironment names, Binder binder) =>
-        Source(target, names, binder) is { } read && binder.Star(new SelectStarExpression(), read) is ExpandedStar { Columns: var all } && all.Any(c => Follow(c.Column, binder) is not null);
+        Source(target, names, binder) is { Sources: [var source, ..] } read && TakesWrites(source, binder) && binder.Star(new SelectStarExpression(), read) is ExpandedStar { Columns: var all } && all.Any(c => Follow(c.Column, binder) is { TakesNoWrite: false });
 
     /// <summary>
     /// Whether a source reads one table and no other, so that its rows can be deleted: a column that is an expression's is no obstacle, and a join is one. A
@@ -191,6 +194,26 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
 
     private bool OneTable(BoundQuery query, Binder binder) =>
         Written(query) is { Scope.Sources: [var only] } && Selected(query, binder) is { } columns && columns.Any(c => c is not null) && OneTable(only, binder);
+
+    /// <summary>
+    /// Whether the server writes through a source where the write names no column. It asks this of the first source in the <c>FROM</c>, as written and whatever the
+    /// join, and so on down: one behind a <c>DISTINCT</c>, a <c>GROUP BY</c>, a <c>UNION</c> or a checked <c>TOP</c> takes no write (4403, 4426, 4427), whatever stands beside it.
+    /// A <c>VALUES</c> is no obstacle there (observed: <c>RefusedWriteObservationTests</c>).
+    /// </summary>
+    private bool TakesWrites(BoundSource source, Binder binder) => source switch
+    {
+        { Target: TableTarget, Syntax: not NamedTableReference { TemporalClause: not null } } or { Target: RelationTarget { Relation: TableVariable or ValuesTable } } => true,
+        { Target: RelationTarget { Relation: DerivedTable derived } } => TakesWrites(derived.Query, binder),
+        { Target: RelationTarget { Relation: CommonTable { IsRecursive: false } common } } => types.QueryOf(common) is { } query && TakesWrites(query, binder),
+        { Target: RelationTarget { Relation: ViewRelation { View: var view } } } => ColumnsOf(view) is not null && writable.Contains(view),
+        { Target: RelationTarget { Relation: TableFunctionCall { Callee: KnownCallee { Function: InlineFunction function } } } } => ColumnsOf(function) is not null && writable.Contains(function),
+        _ => false,
+    };
+
+    /// <summary>One that selects no plain column and calls a function, in its <c>ORDER BY</c> if not in what it selects, may be of an aggregate, so it counts as one that takes none.</summary>
+    private bool TakesWrites(BoundQuery query, Binder binder) =>
+        Written(query) is { Scope.Sources: [var first, ..], Query: var written } && Selected(query, binder) is { } columns
+        && (columns.Any(c => c is not null) || !Calls.In(written)) && TakesWrites(first, binder);
 
     private List<StoredColumn>? OfTable(ITable table, IList<ColumnReferenceExpression> columns, string? known)
     {
@@ -241,7 +264,7 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         foreach (var (name, column) in named)
         {
             first ??= column;
-            if (column is null || first is null || !column.Path.SequenceEqual(first.Path, ReferenceEqualityComparer.Instance))
+            if (column is null or { TakesNoWrite: true } || first is null || !column.Path.SequenceEqual(first.Path, ReferenceEqualityComparer.Instance))
                 return null;
             found.Add(new StoredColumn(name, column.Table, column.Column));
         }
@@ -330,12 +353,74 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         };
         if (query is not null && OneTable(query, binder))
             oneTable.Add(module);
-        return columnsOf[module] = query is null ? null : Selected(query, binder);
+        var columns = query is null ? null : Selected(query, binder);
+        if (columns is not null && module is View { Options.IsChecked: true } && MayHoldTop(module, new(ReferenceEqualityComparer.Instance)))
+            columns = [.. columns.Select(c => c is null ? null : c with { TakesNoWrite = true })];
+        else if (query is not null && TakesWrites(query, binder))
+            writable.Add(module);
+        return columnsOf[module] = columns;
 
         BoundQuery? Bound(SelectStatement select, NameEnvironment names) =>
             select.QueryExpression is { } query ? binder.Bind(query, null, types.Bind(select.WithCtesAndXmlNamespaces, names, binder).Names) : null;
     }
 
-    /// <summary>A table's column, and the sources on the way down to it, outermost first.</summary>
-    private sealed record Plain(ITable Table, Column Column, EquatableArray<BoundSource> Path);
+    /// <summary>
+    /// Whether a <c>TOP</c> or an <c>OFFSET</c> stands in a view or function, in a subquery of it or in one it names. The server writes through no view
+    /// <c>WITH CHECK OPTION</c> where one does (4427; observed: <c>RefusedWriteObservationTests</c>). One that names what isn't followed, such as a synonym, may.
+    /// </summary>
+    private bool MayHoldTop(SchemaObject module, HashSet<SchemaObject> seen)
+    {
+        TSqlFragment? definition = module switch
+        {
+            View view => view.Query,
+            InlineFunction inline => inline.Query,
+            TableFunction { Body: SqlBody { Statements: var table } } => table,
+            ScalarFunction { Body: SqlBody { Statements: var scalar } } => scalar,
+            _ => null,
+        };
+        if (definition is null || !seen.Add(module))
+            return false;
+        var binder = summaries.Bindings.For(module.Span, SchemaSearch.Within(module));
+        return Tops.In(definition) || !binder.NamesOnlyTheProject(module, _ => true) || binder.ModulesNamed(module).Any(m => MayHoldTop(m, seen));
+    }
+
+    /// <summary>Finds a function's call, which may be an aggregate's.</summary>
+    private sealed class Calls : TSqlFragmentVisitor
+    {
+        private bool found;
+
+        public static bool In(QuerySpecification query)
+        {
+            var finder = new Calls();
+            foreach (var element in query.SelectElements)
+                element.Accept(finder);
+            query.OrderByClause?.Accept(finder);
+            return finder.found;
+        }
+
+        public override void Visit(FunctionCall node) => found = true;
+    }
+
+    /// <summary>Finds a <c>TOP</c> or an <c>OFFSET</c>.</summary>
+    private sealed class Tops : TSqlFragmentVisitor
+    {
+        private bool found;
+
+        public static bool In(TSqlFragment text)
+        {
+            var finder = new Tops();
+            text.Accept(finder);
+            return finder.found;
+        }
+
+        public override void Visit(TopRowFilter node) => found = true;
+
+        public override void Visit(OffsetClause node) => found = true;
+    }
+
+    /// <summary>
+    /// A table's column, and the sources on the way down to it, outermost first. One takes no write where a view <c>WITH CHECK OPTION</c> over a <c>TOP</c> is on the
+    /// way, though the rows can still be deleted.
+    /// </summary>
+    private sealed record Plain(ITable Table, Column Column, EquatableArray<BoundSource> Path, bool TakesNoWrite = false);
 }

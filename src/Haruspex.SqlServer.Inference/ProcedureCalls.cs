@@ -96,7 +96,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
             .Zip(procedure.Parameters, (shape, parameter) => summaries.DeclaredParameters.Content(parameter) is { } content ? shape with { Content = content } : shape)
             .ToList();
         if (Unwalkable(procedure) is { } why)
-            return new ProcedureAnalysis([.. parameters], null, why, []);
+            return new ProcedureAnalysis([.. parameters.Select(p => Left(p, why, null) is { } left ? p with { Type = left } : p)], null, why, []);
 
         // Whether a NULL argument fails every call, for each input parameter: a walk of its own (Walker.Refusals.cs), of the
         // procedure as the outermost call, which needs nothing of the result walk below.
@@ -121,12 +121,27 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         parameters = [.. parameters.Select(p => inferred.TryGetValue(new LocalName(p.Name), out var found) ? p with { InferredContent = found.Content, ContentNotInferred = found.NotInferred } : p)];
 
         var walked = Run(procedure, CallContext.Top, summaries);
+        parameters = [.. parameters.Select(p => Left(p, walked.Blocker, walked.End) is { } left ? p with { Type = left } : p)];
         if (walked.Blocker is { } blocker)
             return new ProcedureAnalysis([.. parameters], null, blocker, walked.Declared);
         if (walked.End is null)
             return new ProcedureAnalysis([.. parameters], [], null, walked.Declared);
         var (results, varying) = Walker.Results(walked.End.Results);
         return new ProcedureAnalysis([.. parameters], results is null ? null : [.. results], varying, walked.Declared);
+    }
+
+    /// <summary>
+    /// Why an <c>OUTPUT</c> parameter of <c>vector(n)</c> may come back as a vector that doesn't hold n numbers, once its body has run: it was
+    /// given one that isn't known to (<see cref="Typer.Unchecked(Shape, Value)"/>), or the body can't be followed to its end. Null for any other
+    /// parameter: what a caller sends an input one is text, which SQL Server checks.
+    /// </summary>
+    private static UnknownShape? Left(ParameterShape parameter, UnknownShape? blocker, FlowState? end)
+    {
+        if (!parameter.IsOutput || parameter.Type is not JsonTextShape { Content: { } content } || !Typer.IsVector(content))
+            return null;
+        if (blocker is not null)
+            return blocker with { Detail = $"{parameter.Name} may come back as a vector of another length than its type's, since the body is not followed to its end: {blocker.Detail}" };
+        return end?.Variables.TryGetValue(new LocalName(parameter.Name), out var left) == true ? Typer.Unchecked(content, left) : null;
     }
 
     /// <summary>What a call of <paramref name="callee"/> from a caller in <paramref name="context"/> does.</summary>
@@ -164,6 +179,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         {
             Temps = joined,
             ReadUncommitted = frame.Context.ReadUncommitted || context.ReadUncommitted,
+            Unchecked = frame.Context.Unchecked.Concat(context.Unchecked.Where(u => !frame.Context.Unchecked.ContainsKey(u.Key))).ToEquatableMap(u => u.Key, u => u.Value),
             Arguments = frame.Context.Arguments.Where(a => context.Arguments.TryGetValue(a.Key, out var other) && other == a.Value).ToEquatableMap(a => a.Key, a => a.Value),
         };
         if (!wider.Equals(frame.Context))
@@ -350,6 +366,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         {
             finder.Calls.Clear();
             next.Body.Statements.Accept(finder);
+            finder.Tables.UnionWith(OtherTemporaryUses.In(next.Body.Statements));
 
             // Only its EXECs are bound, which follow the caller's rule wherever they are written.
             var binder = new Binder(model, next.Span, SchemaSearch.Caller);

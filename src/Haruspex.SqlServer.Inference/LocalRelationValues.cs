@@ -33,7 +33,7 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
 
     /// <summary>
     /// How many rows the query of a derived table, CTE, view or inline function returns were every row read committed
-    /// (<see cref="Row.CommittedRows"/>), for the warning HAR2111 alone: no claim rests on it.
+    /// (<see cref="Row.CommittedRows"/>), or a temporary table or table variable holds where it is read (<see cref="HeldRows"/>), for the warning HAR2111 alone: no claim rests on it.
     /// </summary>
     public IrCardinality CommittedRows { get; init; } = IrCardinality.Many;
 
@@ -57,7 +57,10 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
         init;
     } = [];
 
-    /// <summary>The keys it would have were every row read committed too, for the warning HAR2111 alone: those that <c>NOLOCK</c> or <c>AS OF</c> in its own query takes away, and <see cref="SoughtKeys"/>.</summary>
+    /// <summary>
+    /// The keys it would have were every row read committed too, for the warning HAR2111 alone: those that pass out of the query of a derived table, CTE, view or inline
+    /// function (<see cref="Row.CommittedKeys"/>), whatever <c>NOLOCK</c>, <c>AS OF</c> or a scan takes away; for any other, <see cref="SoughtKeys"/>.
+    /// </summary>
     public EquatableArray<RelationKey> CommittedKeys
     {
         get => field.Count == 0 ? SoughtKeys : field;

@@ -1,0 +1,37 @@
+# JSON that may be several objects
+
+This page is a section of the [README of `Haruspex.SqlServer.Inference`](../src/Haruspex.SqlServer.Inference/README.md), whose file names and terms it uses.
+
+`FOR JSON … WITHOUT_ARRAY_WRAPPER` over a query not proved to return one row at most is claimed as one object and warned of, HAR2111
+([decision 0240](decisions/0240-json-without-its-array-wrapper-is-claimed-as-one-object.md)). `Cardinality.Of` counts a second time for
+it (`Row.CommittedRows`), and no claim rests on that count: every row read is taken as committed, a key may be compared with any expression that
+is one value for the whole query (`Cardinality.IsOneValue`). Under `AUTO` the query is one object (`Typer.IsOneObject`) when a column of a second source nests the rows and the outermost source is one
+row on its own (`Cardinality.IsOneRow`): its key is fixed whatever the other sources are, or it is a relation of one row that no `APPLY` reads, and
+it isn't an outer join's optional side.
+
+Two more facts serve this count alone, so that neither can reach a claim:
+
+- **Keys that pass out of a name** (`Row.CommittedKeys`, `Cardinality.KeysOut`), for a derived table, CTE, view or inline function that may return many rows. One kind is
+  a key of one of its sources, when taking that source as one row leaves one row at most of every other. The other is the columns of a plain `GROUP BY`. Each column has to be selected
+  unchanged. A source on an outer join's optional side gives none, nor one that an `APPLY` reads, nor one read `FOR SYSTEM_TIME` with more than one version of a row.
+  (Observed: `A_key_passes_out_of_a_name_with_the_rows_it_keeps_apart`.) A scan takes none of them away, as it takes no key away from this count.
+- **How many rows a body's own table holds** (`HeldRows`), on `KnownTable` for a temporary table and in `FlowState.Inserted` for a table variable. It is none when the body creates it, one at
+  most after one `INSERT` of one row, and any number after a second, a loop or a write that isn't counted. It never goes down, since a `ROLLBACK` brings deleted rows back
+  (observed: `Rows_a_rollback_brings_back_are_beside_the_ones_inserted_after_it`). A trigger that the source doesn't have may insert into any `#table`.
+
+In this count, what an `APPLY` reads fixes nothing until each source it names to its left is one row (`Cardinality.ReadBy`): its key, or the one row its query gives, holds for one row of theirs. A column it hands
+back would otherwise fix the source it came from (observed: `A_key_or_a_row_that_an_apply_reads_is_one_for_each_outer_row_only`). A source is
+named by a method called on its column too (`l.x.value(…)`, `l.x.nodes(…)`), and an XQuery with `sql:column()` in it may name any of them
+(observed: `A_row_that_an_apply_reads_by_a_method_of_the_outer_row_is_one_for_each`).
+
+A filtered unique index counts for nothing here: another row can enter the filter during the read
+(observed: `A_filtered_unique_index_s_one_row_is_read_as_two_when_another_row_takes_its_place`).
+
+A result's warning waits for the walk, since `SET ROWCOUNT 1` bounds a result and no subquery. A walk that only finds the types of a query
+file's undeclared variables warns of nothing. What an `INSERT` or a `MERGE` writes to a permanent table is read for this warning only.
+
+`SeveralObjects` then finds what reads each subquery, from the SQL, and words the message by it: `json_query`, `OPENJSON`, `json_value`,
+`json_modify` and a conversion to `json`. It looks through what gives the text back (`ISNULL`, `COALESCE`, `CAST`, `REPLACE`, `LTRIM` and their kin)
+and through a variable, which the message then names. It says nothing where the text is a part of an array, by the literals before it, or may be
+one, after a value that isn't a literal, or where the SQL only asks about it. A variable is found by its name, without following the order of the
+statements. Every row and reader is observed in `SeveralObjectsObservationTests`.

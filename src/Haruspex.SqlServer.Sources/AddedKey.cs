@@ -15,11 +15,13 @@ namespace Haruspex.SqlServer.Sources;
 /// included, refuse it, and <c>NOCHECK CONSTRAINT</c> can't disable it; only <c>ALTER INDEX … DISABLE</c>, a drop or an index
 /// that replaces it (<c>DROP_EXISTING</c>) can, which <see cref="ConstraintTrust"/> follows for it as for any key. A filtered
 /// index is unique only among the rows its filter keeps, so it is no key. A table name without its schema may mean another table (SQL Server looks in the caller's default schema
-/// first), and one inside a body or under <c>IF</c> may never run, so neither is read, which only claims less.
+/// first), and one inside a body or under <c>IF</c> may never run, so neither is read, which only claims less. Nor is one that its script may skip or roll back
+/// (<see cref="ScriptProgress.Keys"/>), or that a procedure or a trigger may undo (<see cref="ModuleTransactions.MayUndo(AddedKey, NameComparison)"/>).
 /// </remarks>
 /// <param name="Table">The table it is added to.</param>
 /// <param name="Key">The key, where the <c>ALTER TABLE</c> declares it.</param>
-internal sealed record AddedKey(ObjectName Table, UniqueKey Key)
+/// <param name="Runs">What its script may have run around it.</param>
+internal sealed record AddedKey(ObjectName Table, UniqueKey Key, KeyRuns Runs)
 {
     /// <summary>
     /// The table with the keys added to it. One that names a column the table lacks is passed over, since SQL Server refuses it;

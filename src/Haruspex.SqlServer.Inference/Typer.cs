@@ -275,6 +275,7 @@ internal sealed partial class Typer(
             {
                 Raced = rows != IrCardinality.One && cardinality.Guard(query, scope) is { Held: false, Found.At: var guard } ? guard : null,
                 CommittedRows = committed,
+                CommittedKeys = committed == IrCardinality.Many && query.ForClause is null ? cardinality.KeysOut(query, columns, scope) : [],
                 SoughtRows = sought,
                 KeylessRows = cardinality.Of(query, scope, MayRepeat(scope), CountedAs.Keyless),
                 KeylessRowsForEachRow = cardinality.Of(query, scope, MayRepeat(scope), CountedAs.KeylessForEachRow),
@@ -1082,6 +1083,10 @@ internal sealed partial class Typer(
 
         if (masksOnly)
             return IsColumnsMethod(call, scope) ? Value.Unknown(MaskOnly(at)) : ByNameAlone(model.FindFunction(callee), callee, at);
+
+        // Its body is read once for every call, with a table-valued parameter's columns as declared.
+        if (UncheckedRows(call.Parameters, scope) is { } rows)
+            return Value.Unknown(rows);
 
         // A function's body read in a statement that reads uncommitted reads its tables so too. FOR SYSTEM_TIME doesn't reach it (observed:
         // For_system_time_reaches_every_table_under_a_view_and_not_a_scalar_functions).

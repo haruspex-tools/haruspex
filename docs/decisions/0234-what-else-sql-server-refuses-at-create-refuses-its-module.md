@@ -133,8 +133,8 @@ since how long the string is isn't modelled.
 
 A write through a view, a synonym, an inline function, a CTE or a derived table stores its values in the table underneath, whose columns the server checks them against
 (`WrittenColumns`; observed: `RefusedWriteObservationTests`). It does where every column the write names is a plain column of one table, whatever joins, `TOP` or
-expressions of its own the source has. Nothing is said of any other write: where it names an expression's column, or goes through a `DISTINCT`, a `GROUP BY` or a table's
-history, the server creates one through a view, an inline function or a CTE, which fails when it runs (4406, 4403), and refuses one through a derived table for that (4421, 4418).
+expressions of its own the source has. Nothing is said of any other write: where it names an expression's column, or goes through a `DISTINCT`, a `GROUP BY`, a table's
+history or a view `WITH CHECK OPTION` that has a `TOP` or an `OFFSET` in or under it, the server creates one through a view, an inline function or a CTE, which fails when it runs (4406, 4403, 4427), and refuses one through a derived table for that (4421, 4418).
 It refuses one that names columns of two tables too (4405, or 4420 through a derived table; observed: `What_can_not_be_written_through_fails_when_it_runs_and_through_a_derived_table_is_refused`). An `OUTPUT INTO` writes through
 a synonym for a table alone (330). A synonym counts as an object that may not be there ([decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md)), so a write
 through one is left unknown without a warning.
@@ -145,10 +145,11 @@ would refuse there refuses nothing, and neither does a column named twice, a der
 ([decision 0230](0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md)). It still reads the rest of the statement, and all that a `MERGE`'s `UPDATE` sets
 (observed at 100, 160 and 170: `What_an_update_sets_and_a_write_s_output_are_read_only_where_the_write_can_be_made_through_its_target`). So those two parts are checked only where the write surely can be made
 (`WrittenColumns.Reads`). Where it names columns, that takes plain columns of one table. A `DELETE` takes a query of one table, whose expressions' columns are no obstacle. An `UPDATE` that sets
-variables alone and a `MERGE` that only deletes take any query with a plain column in it, joined or not. Nothing is said of the two parts otherwise, or through a derived table that can't take the
+variables alone and a `MERGE` that only deletes take any query with a plain column in it, joined or not, whose first source in the `FROM` takes a write. The server goes by that one, as written and
+whatever the join, and down through it: `SELECT k2.z FROM dbo.once AS o JOIN dbo.k2 AS k2 ON …` takes none where `dbo.once` has a `DISTINCT` (4403), and does with `dbo.k2` first. A `MERGE` that sets a column goes by the column. Nothing is said of the two parts otherwise, or through a derived table that can't take the
 write, a table read `FOR SYSTEM_TIME` or a multi-statement function (270), which are refused for that.
 
-So some refusals are missed. The server reads the two parts through a view that is a `UNION ALL` or partitioned and through one an `INSTEAD OF UPDATE` trigger makes writable
+So some refusals are missed. A `DELETE` through a table joined to a `VALUES` is read as one of one table, and counts here as one of a join. The server reads the two parts through a view that is a `UNION ALL` or partitioned and through one an `INSTEAD OF UPDATE` trigger makes writable
 (`UnreadAssignmentObservationTests`), and HAR2109 and HAR2110 say nothing there.
 
 A write to a temporary table that names one of its columns twice (264) is created, and each call that reaches it fails there, without reaching a `CATCH` of its own procedure. The call sends

@@ -212,6 +212,15 @@ examples of what 0.1.0 does, not all of it:
     Over an array, or an object of the type `json`, the claim was right and stays.
   - **A column declared `json` in `OPENJSON … WITH`, without `AS JSON`,** put inside other JSON, was a string where the server parses the string and
     writes the object or the array it holds. The key is unknown now, and so is `DATALENGTH` of the column.
+  - **A `vector(n)` that `OPENJSON … WITH` read from a document of the type `json`,** kept in a variable, a temporary table or an `OUTPUT` parameter, was
+    claimed to hold n numbers, and SQL Server may give an empty array, or one of another length. It is unknown now. So is a vector that came from anything haruspex doesn't
+    follow, such as a column `SELECT … INTO` made or an `OUTPUT` parameter of a procedure outside the project, and an `OUTPUT` parameter whose own procedure isn't followed to
+    its end, or a multi-statement function's column where its body isn't, as an encrypted one's isn't. So is `inserted.v` in the `OUTPUT` of a
+    statement that stores such a vector in the column `v`. A procedure with such an `OUTPUT` parameter has no function, or leaves the parameter out where it has a default ([HAR5206](diagnostics/HAR5206.md)). Read the document
+    as text, `OPENJSON(CAST(@p AS nvarchar(max)))`, or convert the vector's own JSON, `CAST(JSON_QUERY(@p, '$.x') AS vector(3))`: both are checked, and both are typed
+    ([decision 0184](decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md)).
+  - **A `json` parameter of an inline function,** put inside other JSON there, as in `SELECT @doc AS doc FOR JSON PATH`, was a string that holds JSON, and SQL Server writes
+    the JSON itself. The key is unknown now, or what the config file declares the parameter to hold.
   - **`ISNULL` of JSON that is never NULL and a masked column.** SQL Server gives a caller without `UNMASK` the mask, so
     `ISNULL(JSON_OBJECT('id': t.id), t.secret)` isn't JSON for them, and it was claimed to be. It is unknown now, unless the config file says the
     callers hold `UNMASK`.
@@ -238,6 +247,8 @@ examples of what 0.1.0 does, not all of it:
     can't promise a caller without `UNMASK`: a `char(20)` parameter's fixed length, or JSON that holds it. They claim no more than the mask now, with the same
     exception, and so does the name column of an `UNPIVOT` that lists a masked column, which was one of the listed names.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.
+  - **What a temporary table holds after `ALTER TABLE #a SWITCH TO #t`** in the procedure, one it calls or a trigger. The columns of `#t` were claimed to hold only what
+    was inserted there, such as always `1`, and not the rows that came from `#a`. They are unknown now. Write `INSERT #t SELECT … FROM #a` instead to have them typed.
   - **A view, a function, a procedure or a trigger that a script changes in a string it runs,** as `EXEC ('ALTER VIEW dbo.stock …')` does, **and a name that a script gives to an object of another
     kind,** by `DROP VIEW dbo.stock` and then `CREATE SYNONYM dbo.stock`. What reads it is unknown now. Keep one definition of each name in the folder.
   - **A name written without a schema that a script makes or drops in the procedure's own schema.** Where `arch.load` reads `stock`, a script's `DROP SYNONYM arch.stock` leaves the name to `dbo.stock`. What reads it is

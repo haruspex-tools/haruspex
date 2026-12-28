@@ -17,6 +17,28 @@ public partial class RefusedObjectTests
         GO
         CREATE VIEW dbo.kd AS SELECT DISTINCT k.a FROM dbo.k AS k;
         GO
+        CREATE VIEW dbo.kd_first AS SELECT o.id, o.z FROM dbo.kd AS d JOIN dbo.o AS o ON o.id = d.a;
+        GO
+        CREATE VIEW dbo.kd_second AS SELECT o.id, o.z FROM dbo.o AS o JOIN dbo.kd AS d ON o.id = d.a;
+        GO
+        CREATE VIEW dbo.k5 AS SELECT TOP (5) k.a FROM dbo.k AS k ORDER BY k.a;
+        GO
+        CREATE FUNCTION dbo.k5f() RETURNS TABLE AS RETURN SELECT k.a FROM dbo.k AS k ORDER BY k.a OFFSET 0 ROWS;
+        GO
+        CREATE VIEW dbo.kc AS SELECT k.a FROM dbo.k AS k WHERE k.a > 0 WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.kc_top AS SELECT TOP (5) k.a FROM dbo.k AS k WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.kc_page AS SELECT k.a FROM dbo.k AS k ORDER BY k.a OFFSET 0 ROWS WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.kc_over AS SELECT v.a FROM dbo.k5 AS v WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.kc_beside AS SELECT k.a FROM dbo.k AS k WHERE k.a IN (SELECT f.a FROM dbo.k5f() AS f) WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.over_kc_top AS SELECT v.a FROM dbo.kc_top AS v;
+        GO
+        CREATE VIEW dbo.top_over_kc AS SELECT TOP (5) v.a FROM dbo.kc AS v;
+        GO
         CREATE VIEW dbo.k2n AS SELECT k.a AS p, k.a AS q FROM dbo.k AS k;
         GO
         CREATE SYNONYM dbo.ks FOR dbo.k;
@@ -35,6 +57,9 @@ public partial class RefusedObjectTests
     [InlineData($"UPDATE dbo.kf(1) SET a = {Date}", $"a = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
     [InlineData($"WITH q (n) AS (SELECT a FROM dbo.k) UPDATE q SET n = {Date}", $"n = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
     [InlineData($"UPDATE q SET n = {Date} FROM (SELECT a AS n FROM dbo.k) AS q", $"n = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
+    [InlineData($"UPDATE dbo.k5 SET a = {Date}", $"a = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
+    [InlineData($"UPDATE dbo.kc SET a = {Date}", $"a = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
+    [InlineData($"UPDATE dbo.top_over_kc SET a = {Date}", $"a = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
     [InlineData($"UPDATE dbo.kj SET z = {Date}", $"z = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
     [InlineData("MERGE dbo.o AS w USING dbo.k AS s ON s.id = w.id WHEN NOT MATCHED THEN INSERT (z, z) DEFAULT VALUES;", "the MERGE's INSERT names the column z twice, which SQL Server refuses (error 264), so the procedure cannot be created; name each column once.")]
     // An identity column takes no value of a write that names no columns.
@@ -53,6 +78,22 @@ public partial class RefusedObjectTests
     [InlineData($"UPDATE dbo.kv SET half = {Date}")]
     [InlineData($"UPDATE dbo.kv SET amount = {Date}, half = 1")]
     [InlineData($"UPDATE dbo.kd SET a = {Date}")]
+    // A view WITH CHECK OPTION that has a TOP or an OFFSET in or under it takes no write (4427).
+    [InlineData($"UPDATE dbo.kc_top SET a = {Date}")]
+    [InlineData($"INSERT dbo.kc_page (a) VALUES ({Date})")]
+    [InlineData($"UPDATE q SET a = {Date} FROM dbo.kc_over AS q")]
+    [InlineData($"UPDATE dbo.kc_beside SET a = {Date}")]
+    [InlineData($"UPDATE dbo.over_kc_top SET a = {Date}")]
+    [InlineData("DECLARE @i int; UPDATE dbo.kc_top SET @i = CAST(1 AS date)")]
+    // Where no column is named, the server goes by the first source in the FROM.
+    [InlineData("DECLARE @i int; UPDATE dbo.kd_first SET @i = CAST(1 AS date)")]
+    [InlineData("MERGE dbo.kd_first AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN DELETE OUTPUT CAST(1 AS date);")]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM dbo.kc_top AS d RIGHT JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)")]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (SELECT MAX(k.a) AS a FROM dbo.k AS k) AS d JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)")]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT v.z FROM dbo.kd_first AS v JOIN dbo.k AS k ON k.id = v.id) UPDATE q SET @i = CAST(1 AS date)")]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (SELECT TOP (1) 1 AS a FROM dbo.k AS k ORDER BY MAX(k.a)) AS d JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)")]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (SELECT 1 AS a FROM dbo.k AS k ORDER BY COUNT(*) OFFSET 0 ROWS) AS d JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)")]
+    [InlineData("MERGE dbo.kc_top AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN DELETE OUTPUT CAST(1 AS date);")]
     [InlineData($"WITH q AS (SELECT k.a FROM dbo.k AS k GROUP BY k.a) UPDATE q SET a = {Date}")]
     // Refused for writing through a grouped derived table (4418), a history, a recursion or a collation (4421).
     [InlineData($"UPDATE q SET a = {Date} FROM (SELECT k.a FROM dbo.k AS k GROUP BY k.a) AS q")]
@@ -120,6 +161,14 @@ public partial class RefusedObjectTests
     [InlineData("DELETE dbo.kf(1) OUTPUT CAST(1 AS date)", 529)]
     [InlineData("WITH q AS (SELECT i.a FROM (SELECT k.a FROM dbo.k AS k) AS i) DELETE q OUTPUT CAST(1 AS date)", 529)]
     [InlineData("MERGE dbo.kj AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN DELETE OUTPUT CAST(1 AS date);", 529)]
+    [InlineData("DECLARE @i int; UPDATE dbo.kd_second SET @i = CAST(1 AS date)", 529)]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (SELECT TOP (1) 1 AS a FROM dbo.k AS k ORDER BY k.a) AS d JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)", 529)]
+    [InlineData("MERGE dbo.kd_first AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET z = 1 OUTPUT CAST(1 AS date);", 529)]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (VALUES (1)) AS d (a) JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)", 529)]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.z FROM (SELECT k.a + 0 AS a FROM dbo.k AS k) AS d JOIN dbo.o AS o ON o.id = d.a) UPDATE q SET @i = CAST(1 AS date)", 529)]
+    // Rows can be deleted where a view WITH CHECK OPTION over a TOP lets none be written.
+    [InlineData("DELETE dbo.kc_top OUTPUT CAST(1 AS date)", 529)]
+    [InlineData("DELETE dbo.over_kc_top OUTPUT CAST(1 AS date)", 529)]
     // The rest of the statement is read whatever the write is through.
     [InlineData("UPDATE dbo.kd SET a = 1 WHERE a = CAST(1 AS date)", 529)]
     [InlineData("INSERT dbo.kd (a) VALUES (CAST(1 AS date))", 529)]

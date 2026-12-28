@@ -32,4 +32,4 @@ left as it is in the worst of them, which is sound wherever the value is read.
 so a client checks for a NULL it may never see.
 
 **In the code:** the session rows of `Typer.FunctionTable.cs`, `Typer.Session.cs`, `IrNullRule.SessionState`; `FunctionTests.Session.cs`, `FunctionObservationTests.Session.cs`;
-the rules in [the inference reference](../../src/Haruspex.SqlServer.Inference/README.md#session-values).
+the rules in [Session values](../session-values.md).

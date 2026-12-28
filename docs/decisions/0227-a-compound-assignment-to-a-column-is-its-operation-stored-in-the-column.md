@@ -73,7 +73,7 @@ so claims exactly what holds, through rules already observed for each operator a
 - A name in a SET that the server refuses for another reason (326, 4104, 107 for a variable set beside a property, or a property or method its column's
   type hasn't) isn't checked, and what such a module returns is typed. Nor is the rest of its list, so `SET a = 1, a = 2, n.b = 1` is typed too, though the server refuses it: which error it
   gives, 264 or the other, depends on the statement, and a warning with the wrong one would be untrue. So is one that sets a column twice by a property where the first part also
-  names a source, or where the column's type isn't known, as a column `SELECT … INTO` made of a CLR type isn't.
+  names a source, where the table's columns aren't known and another source has the first part's name, or where the column's type isn't known, as a column `SELECT … INTO` made of a CLR type isn't.
 - Only procedures and query files were checked at first. [Decision
   0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) checks every module that can hold such a
   write, a multi-statement or scalar function and a trigger too, and warns of each where the refusal is sure (HAR2109).

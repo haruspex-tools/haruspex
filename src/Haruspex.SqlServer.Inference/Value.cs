@@ -386,12 +386,15 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// join of each value converted to its type, <see cref="Typer.AsStored"/>): both hold, so their facets are met
     /// (<see cref="ScalarFacets.Meet"/>), and it is null only where both allow it, since a NOT NULL column refuses a null. Before
     /// any write (<paramref name="stored"/> null) it holds no row, and reads as its declaration; so does a stored value that is
-    /// not a scalar of the declared type. Decision 0155.
+    /// not a scalar of the declared type. Decision 0155. A <c>vector(n)</c> column that was given a vector not known to hold n is that
+    /// unknown (<see cref="Typer.Unchecked(Shape, Value)"/>): its declaration says nothing of it.
     /// </summary>
     public static Value Held(Value declared, Value? stored)
     {
         if (stored?.Shape is NeverShape)
             return declared.WithNullableBecause(declared.NullableBecause.Count == 0 ? [] : stored.NullableBecause);
+        if (stored is not null && Typer.Unchecked(declared.Shape, stored) is not null)
+            return stored;
         if (stored is null || declared.IsLiveJson || stored.IsLiveJson || declared.Shape is not ScalarShape own || stored.Shape is not ScalarShape held || !own.SameType(held))
             return declared;
         var shape = held.WithFacets(ScalarFacets.Meet(held.Type.Facets, own.Type.Facets));

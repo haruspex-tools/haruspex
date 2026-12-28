@@ -80,6 +80,19 @@ public class TableFunctionObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task A_json_parameter_holds_json_whatever_the_argument_s_type()
+    {
+        // It nests as the JSON it holds, not as a string of it, whether the call passes json, text or its default.
+        const string Nested = """
+            CREATE FUNCTION dbo.obs_nested (@p json = '{"d":3}') RETURNS TABLE AS
+            RETURN SELECT (SELECT @p AS p FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS a, JSON_OBJECT('p': @p) AS b;
+            """;
+        Assert.Equal("""a,b: {"p":{"j":1}},{"p":{"j":1}}""", (await Run([Nested], """DECLARE @j json = '{"j":1}'; SELECT a, CAST(b AS nvarchar(max)) AS b FROM dbo.obs_nested(@j);""")).ToString());
+        Assert.Equal("""a,b: {"p":{"t":2}},{"p":{"t":2}}""", (await Run([Nested], """SELECT a, CAST(b AS nvarchar(max)) AS b FROM dbo.obs_nested(N'{"t":2}');""")).ToString());
+        Assert.Equal("""a,b: {"p":{"d":3}},{"p":{"d":3}}""", (await Run([Nested], "SELECT a, CAST(b AS nvarchar(max)) AS b FROM dbo.obs_nested(DEFAULT);")).ToString());
+    }
+
+    [Fact]
     public async Task A_call_takes_no_column_alias_and_no_table_hint()
     {
         Assert.Equal(317, (await Run([Echo], "SELECT * FROM dbo.obs_echo(1, 'a') AS x (a, b);")).Error);

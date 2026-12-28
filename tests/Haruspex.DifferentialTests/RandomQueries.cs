@@ -63,7 +63,8 @@ internal sealed class RandomQueries(Random random)
         var (body, _) = Query(3, [], named: true);
         var bound = isBound ? " WITH SCHEMABINDING" : "";
         var space = with.Length > 0 ? " " : "";
-        return hasParameters ? $"CREATE FUNCTION {name}(@a int, @b nvarchar(20)) RETURNS TABLE{bound} AS RETURN {with}{space}{body}" : $"CREATE VIEW {name}{bound} AS {with}{space}{body}";
+        return hasParameters ? $"CREATE FUNCTION {name}(@a int, @b nvarchar(20)) RETURNS TABLE{bound} AS RETURN {with}{space}{body}"
+            : $"CREATE VIEW {name}{bound} AS {with}{space}{body}{(Chance(15) ? " WITH CHECK OPTION" : "")}";
     }
 
     // ---- queries -----------------------------------------------------------------------------------------------------------
@@ -130,9 +131,10 @@ internal sealed class RandomQueries(Random random)
             }
         }
 
-        var top = isSorted ? $"TOP {Pick(["5", "(10)", "0"])} " : Chance(3) ? "TOP 3 " : "";
+        var page = isSorted && Chance(50) ? $" OFFSET {Pick(["0", "(5)", "2147483647"])} ROWS{Pick(["", " FETCH NEXT 10 ROWS ONLY", " FETCH FIRST (1) ROW ONLY"])}" : "";
+        var top = page.Length > 0 ? Chance(3) ? "TOP 3 " : "" : isSorted ? $"TOP {Pick(["5", "(10)", "0"])} " : Chance(3) ? "TOP 3 " : "";
         var order = isSorted ? groups.Count > 0 ? groups[0].Sql : columns.Count > 0 && Chance(40) ? columns[0].Name : Column(Number, own)?.Sql ?? "1" : "";
-        return ($"SELECT {(isDistinct ? "DISTINCT " : "")}{top}{string.Join(", ", select)}{from}{where}{group}{having}{(isSorted ? " ORDER BY " + order : "")}", [.. columns]);
+        return ($"SELECT {(isDistinct ? "DISTINCT " : "")}{top}{string.Join(", ", select)}{from}{where}{group}{having}{(isSorted ? " ORDER BY " + order : "")}{page}", [.. columns]);
     }
 
     private string From(int depth, List<Source> own, IReadOnlyList<Source> outer)

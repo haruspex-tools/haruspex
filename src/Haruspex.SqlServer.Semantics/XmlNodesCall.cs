@@ -18,6 +18,36 @@ namespace Haruspex.SqlServer.Semantics;
 public sealed record XmlNodesCall(TableReference Syntax, ScalarExpression Target, EquatableArray<ScalarExpression> Path, QueryScope Arguments, EquatableArray<string>? Columns)
     : RelationSymbol(Alias(Syntax), Columns)
 {
+    /// <summary>
+    /// The column <c>nodes()</c> is called on, made of the parts of the name before it (<c>x</c>, <c>o.x</c>, <c>dbo.o.x</c>),
+    /// placed where they are so that it binds and is located as written; null when the call is a function's, or there are none, or more than a column has.
+    /// </summary>
+    /// <param name="call">A call in FROM, as the parser reads it.</param>
+    public static ColumnReferenceExpression? TargetOf(SchemaObjectFunctionTableReference call)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        var name = call.SchemaObject;
+        var parts = name.Identifiers.Take(name.Identifiers.Count - 1).ToList();
+        if (call.Columns.Count == 0 || XmlMethods.Named(name.BaseIdentifier.Value) != XmlMethod.Nodes || parts.Count is < 1 or > 3)
+            return null;
+        var identifier = new MultiPartIdentifier
+        {
+            FirstTokenIndex = parts[0].FirstTokenIndex,
+            LastTokenIndex = parts[^1].LastTokenIndex,
+            ScriptTokenStream = name.ScriptTokenStream,
+        };
+        foreach (var part in parts)
+            identifier.Identifiers.Add(part);
+        return new ColumnReferenceExpression
+        {
+            ColumnType = ColumnType.Regular,
+            MultiPartIdentifier = identifier,
+            FirstTokenIndex = identifier.FirstTokenIndex,
+            LastTokenIndex = identifier.LastTokenIndex,
+            ScriptTokenStream = name.ScriptTokenStream,
+        };
+    }
+
     /// <summary>The name it is read by: its alias, which the server requires with the column list.</summary>
     private static string Alias(TableReference? syntax) => (syntax as TableReferenceWithAlias)?.Alias?.Value ?? "nodes()";
 }

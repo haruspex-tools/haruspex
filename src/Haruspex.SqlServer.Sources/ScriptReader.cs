@@ -21,6 +21,9 @@ namespace Haruspex.SqlServer.Sources;
 /// <param name="settings">The settings the script starts with (<see cref="ScriptSettings"/>).</param>
 internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptSettings settings)
 {
+    // The statements that add a key the script surely leaves.
+    private IReadOnlyDictionary<TSqlStatement, KeyRuns> keys = new Dictionary<TSqlStatement, KeyRuns>();
+
     /// <summary>
     /// Whether <c>ANSI_NULLS</c> is off at this point of the script. A procedure, function or view keeps the setting in force
     /// when it was created (observed), so a SET before its definition in the same file is the one it runs with. Another
@@ -58,7 +61,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     {
         ArgumentNullException.ThrowIfNull(parsed);
         var script = parsed.Script;
-        WeakeningStatements.Read(script, file, into, deployment: false, parsed.Counted);
+        keys = WeakeningStatements.Read(script, file, into, deployment: false, parsed.Counted);
         creations = new ScriptCreations(script);
         into.TakenAway.AddRange(creations.TakenAway);
         into.OtherNames.AddRange(creations.OtherNames);
@@ -141,8 +144,8 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                 break;
             case CreateIndexStatement { Unique: true, FilterPredicate: null } index when NamesThisDatabasesTable(index.OnName):
                 // As a key ALTER TABLE adds (AddedKey), and passed over in the same places.
-                if (SyntaxReader.Key(index, SyntaxReader.Span(file, index)) is { } unique)
-                    into.AddedKeys.Add(new AddedKey(SyntaxReader.Name(index.OnName), unique));
+                if (keys.TryGetValue(index, out var runs) && SyntaxReader.Key(index, SyntaxReader.Span(file, index)) is { } unique)
+                    into.AddedKeys.Add(new AddedKey(SyntaxReader.Name(index.OnName), unique, runs));
                 break;
             case CreateFullTextIndexStatement { KeyIndexName: { } key } fullText when NamesThisDatabasesTable(fullText.OnName):
                 into.FullTextKeys.Add((SyntaxReader.Name(fullText.OnName), new FullTextKey(key.Value, At(fullText))));
@@ -416,11 +419,11 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             return;
         into.CascadingKeys.AddRange(CascadingKeys.Of(add, file, caller: false));
         into.AddedConstraints.AddRange(TableCreationReader.ConstraintNames(add.Definition).Select(n => new ObjectName(name.Schema, n)));
-        if (add.Definition.ColumnDefinitions.Count == 0 && NamesThisDatabasesTable(statement.SchemaObjectName))
+        if (keys.TryGetValue(add, out var runs) && add.Definition.ColumnDefinitions.Count == 0 && NamesThisDatabasesTable(statement.SchemaObjectName))
         {
             var span = SyntaxReader.Span(file, statement);
             foreach (var key in add.Definition.TableConstraints.OfType<UniqueConstraintDefinition>().Select(k => SyntaxReader.Key(k, span)).OfType<UniqueKey>())
-                into.AddedKeys.Add(new AddedKey(name, key));
+                into.AddedKeys.Add(new AddedKey(name, key, runs));
         }
     }
 

@@ -35,6 +35,18 @@ public partial class UnreadAssignmentObservationTests(SqlServerFixture server)
         GO
         CREATE VIEW dbo.checked AS SELECT a, b FROM dbo.k WHERE a > 0 WITH CHECK OPTION;
         GO
+        CREATE VIEW dbo.checked_top AS SELECT TOP (5) id, a, b FROM dbo.k ORDER BY id WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.checked_page AS SELECT id, a, b FROM dbo.k ORDER BY id OFFSET 0 ROWS WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.checked_over_top AS SELECT id, a, b FROM dbo.topped WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.over_checked_top AS SELECT id, a, b FROM dbo.checked_over_top;
+        GO
+        CREATE VIEW dbo.checked_beside_top AS SELECT id, a, b FROM dbo.k WHERE id IN (SELECT t.id FROM dbo.topped AS t) WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.top_over_checked AS SELECT TOP (5) a, b FROM dbo.checked ORDER BY a;
+        GO
         CREATE VIEW dbo.beside AS SELECT b, a + 1 AS e FROM dbo.k;
         GO
         CREATE VIEW dbo.once AS SELECT DISTINCT a, b FROM dbo.k;
@@ -99,7 +111,7 @@ public partial class UnreadAssignmentObservationTests(SqlServerFixture server)
         {
             "UPDATE dbo.k SET {0}", "UPDATE t SET {0} FROM dbo.k AS t", "UPDATE dbo.ver SET {0}", "DECLARE @t TABLE (id int, a int, b int); UPDATE @t SET {0}",
             "UPDATE dbo.plain SET {0}", "UPDATE t SET {0} FROM dbo.plain AS t JOIN dbo.o AS o ON o.id = t.id", "UPDATE dbo.topped SET {0}", "UPDATE dbo.paged SET {0}", "UPDATE dbo.joined SET {0}",
-            "UPDATE dbo.checked SET {0}", "WITH q AS (SELECT a, b FROM dbo.plain_of()) UPDATE q SET {0}", "WITH q AS (SELECT a, b FROM dbo.plain) UPDATE q SET {0}", "WITH #z AS (SELECT a, b FROM dbo.k) UPDATE #z SET {0}", "UPDATE q SET {0} FROM (SELECT a, b FROM dbo.k) AS q",
+            "UPDATE dbo.checked SET {0}", "UPDATE dbo.top_over_checked SET {0}", "WITH q AS (SELECT a, b FROM dbo.plain_of()) UPDATE q SET {0}", "WITH q AS (SELECT a, b FROM dbo.plain) UPDATE q SET {0}", "WITH #z AS (SELECT a, b FROM dbo.k) UPDATE #z SET {0}", "UPDATE q SET {0} FROM (SELECT a, b FROM dbo.k) AS q",
         }.Select(t => (t, "a", Outcome.Refused, Outcome.Refused, Outcome.Refused)),
         ("UPDATE dbo.beside SET {0}", "e", Outcome.Unread, Outcome.Refused, Outcome.Refused),
         ("WITH q AS (SELECT b, a + 1 AS e FROM dbo.k) UPDATE q SET {0}", "e", Outcome.Unread, Outcome.Refused, Outcome.Refused),
@@ -108,6 +120,7 @@ public partial class UnreadAssignmentObservationTests(SqlServerFixture server)
             "UPDATE dbo.once SET {0}", "UPDATE t SET {0} FROM dbo.once AS t JOIN dbo.o AS o ON o.id = t.a", "UPDATE dbo.over_once SET {0}", "UPDATE dbo.grouped SET {0}", "UPDATE dbo.totalled SET {0}",
             "UPDATE dbo.united SET {0}", "UPDATE dbo.excepted SET {0}", "UPDATE dbo.history SET {0}", "UPDATE dbo.listed SET {0}", "UPDATE t SET {0} FROM dbo.once_of() AS t",
             "WITH q AS (SELECT DISTINCT a, b FROM dbo.k) UPDATE q SET {0}", "WITH q AS (SELECT a, b FROM dbo.k UNION ALL SELECT a, b FROM dbo.ver) UPDATE q SET {0}",
+            "UPDATE dbo.checked_top SET {0}", "UPDATE dbo.checked_page SET {0}", "UPDATE t SET {0} FROM dbo.checked_over_top AS t", "UPDATE dbo.over_checked_top SET {0}", "UPDATE dbo.checked_beside_top SET {0}",
             // A CTE named as a temporary table is, whether or not there is one.
             "WITH #z AS (SELECT DISTINCT a, b FROM dbo.k) UPDATE #z SET {0}", "CREATE TABLE #z (a int, b int); WITH #z AS (SELECT DISTINCT a, b FROM dbo.k) UPDATE t SET {0} FROM #z AS t",
             // What it stands for can't take the write, or may not.
@@ -225,7 +238,7 @@ public partial class UnreadAssignmentObservationTests(SqlServerFixture server)
             var expected = outcome switch
             {
                 Outcome.Refused => refused == fault && warned == fault,
-                Outcome.Unread => refused is null && failed is "4403" or "4406" or "4426" or "208" && warned is null,
+                Outcome.Unread => refused is null && failed is "4403" or "4406" or "4426" or "4427" or "208" && warned is null,
                 Outcome.RefusedForTheTarget => refused is "4417" or "4418" or "4421" && warned is null,
                 Outcome.Missed => refused == fault && warned is null,
                 Outcome.AsItRuns => refused is null && failed == fault && warned == (fault is "207" or "209" ? fault : null),
