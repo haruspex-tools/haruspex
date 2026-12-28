@@ -92,8 +92,8 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
             return true;
         return write switch
         {
-            UpdateSpecification { SetClauses: var clauses } => ConversionRefusals.Setting(clauses).Select(c => c.Column).ToList() is { Count: > 0 } set
-                ? Through(write.Target, from, set, names, binder, stored: false, DmlTarget.KnownAs(write, model.Names)) is not null
+            UpdateSpecification { SetClauses: var clauses } => Changed(clauses) is { Count: > 0 } changed
+                ? Through(write.Target, from, changed, names, binder, stored: false, DmlTarget.KnownAs(write, model.Names)) is not null
                 : AnyPlain(target, names, binder),
             InsertSpecification insert => Through(write.Target, from, insert.Columns, names, binder, stored: true, known: null) is not null,
             MergeSpecification merge => OfMerge(merge, names, binder, stored: false) is { } columns && (columns.Count > 0 || AnyPlain(target, names, binder)),
@@ -163,12 +163,28 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
             ? all
             : null;
 
-        static IList<ColumnReferenceExpression>? Named(MergeAction action) => action switch
+        IList<ColumnReferenceExpression>? Named(MergeAction action) => action switch
         {
+            UpdateMergeAction update when !stored => Changed(update.SetClauses),
             UpdateMergeAction update => [.. ConversionRefusals.Setting(update.SetClauses).Select(c => c.Column)],
             InsertMergeAction insert => insert.Columns,
             _ => null,
         };
+    }
+
+    /// <summary>
+    /// The columns a <c>SET</c> changes: those it stores a value in, and those a method changes in place, <c>c.WRITE(…)</c> or <c>x.modify(…)</c>, which the server follows to
+    /// their table as it does the others (observed: <c>UnreadAssignmentObservationTests</c>).
+    /// </summary>
+    private static List<ColumnReferenceExpression> Changed(IEnumerable<SetClause> clauses)
+    {
+        var all = clauses.ToList();
+        return
+        [
+            .. ConversionRefusals.Setting(all).Select(c => c.Column),
+            .. all.OfType<FunctionCallSetClause>().Select(Binder.MutatedColumn).OfType<string>()
+                .Select(name => new ColumnReferenceExpression { MultiPartIdentifier = new MultiPartIdentifier { Identifiers = { new Identifier { Value = name } } } }),
+        ];
     }
 
     /// <summary>

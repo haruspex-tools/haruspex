@@ -9,6 +9,10 @@ public partial class ColumnNotFoundTests
         GO
         CREATE VIEW shop.doubled AS SELECT id, qty, qty * 2 AS twice FROM shop.orders;
         GO
+        CREATE TABLE shop.notes (id int NOT NULL PRIMARY KEY, body nvarchar(max) NULL, tags xml NULL);
+        GO
+        CREATE VIEW shop.checked_notes AS SELECT TOP (5) id, body, tags FROM shop.notes ORDER BY id WITH CHECK OPTION;
+        GO
         CREATE FUNCTION shop.quantities () RETURNS TABLE AS RETURN SELECT qty FROM shop.orders GROUP BY qty;
         GO
         CREATE TABLE shop.prices (id int NOT NULL PRIMARY KEY, qty int NULL, f datetime2 GENERATED ALWAYS AS ROW START NOT NULL, u datetime2 GENERATED ALWAYS AS ROW END NOT NULL, PERIOD FOR SYSTEM_TIME (f, u)) WITH (SYSTEM_VERSIONING = ON);
@@ -29,6 +33,10 @@ public partial class ColumnNotFoundTests
     [InlineData("WITH q AS (SELECT DISTINCT qty FROM shop.orders) UPDATE q SET qty = missing;")]
     [InlineData("WITH q AS (SELECT MAX(qty) AS qty FROM shop.orders) UPDATE q SET qty = missing;")]
     [InlineData("WITH q AS (SELECT DISTINCT qty FROM shop.orders) UPDATE w SET qty = missing FROM q AS w JOIN shop.lines AS l ON l.id = w.qty;")]
+    // A method changes its column, so the server goes by that column (4406, 4403, 4427).
+    [InlineData("DECLARE @i int; WITH q AS (SELECT id, body + N'a' AS body FROM shop.notes) UPDATE q SET body.WRITE(N'a', 0, 1), @i = missing;")]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT o.id, n.body FROM shop.orders AS o JOIN (SELECT DISTINCT id, body FROM shop.notes) AS n ON n.id = o.id) UPDATE q SET body.WRITE(N'a', 0, 1), @i = missing;")]
+    [InlineData("DECLARE @i int; UPDATE shop.checked_notes SET tags.modify('delete /a'), @i = missing;")]
     // A CTE of a temporary table's name is what is written.
     [InlineData("WITH #z AS (SELECT DISTINCT qty FROM shop.orders) UPDATE #z SET qty = missing;")]
     [InlineData("CREATE TABLE #z (qty int); WITH #z AS (SELECT DISTINCT qty FROM shop.orders) UPDATE z SET qty = missing FROM #z AS z;")]
@@ -54,6 +62,8 @@ public partial class ColumnNotFoundTests
     [InlineData("WITH q AS (SELECT TOP (1) id, qty FROM shop.orders) UPDATE q SET qty = missing;")]
     [InlineData("WITH #z AS (SELECT id, qty FROM shop.orders) UPDATE #z SET qty = missing;")]
     [InlineData("UPDATE q SET qty = missing FROM (SELECT id, qty FROM shop.orders) AS q;")]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT id, body FROM shop.notes) UPDATE q SET body.WRITE(N'a', 0, 1), @i = missing;")]
+    [InlineData("DECLARE @i int; WITH q AS (SELECT n.tags FROM (SELECT DISTINCT id FROM shop.orders) AS o JOIN shop.notes AS n ON n.id = o.id) UPDATE q SET tags.modify('delete /a'), @i = missing;")]
     [InlineData("UPDATE shop.prices SET qty = missing;")]
     [InlineData("UPDATE p SET qty = missing FROM shop.prices AS p;")]
     [InlineData("DECLARE @t TABLE (a int); UPDATE @t SET a = nope;")]

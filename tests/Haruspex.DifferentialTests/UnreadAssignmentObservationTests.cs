@@ -25,6 +25,12 @@ public partial class UnreadAssignmentObservationTests(SqlServerFixture server)
         GO
         CREATE TABLE dbo.high (id int NOT NULL PRIMARY KEY CHECK (id >= 10), a int NULL, b int NULL);
         GO
+        CREATE TABLE dbo.doc (id int NOT NULL PRIMARY KEY, big nvarchar(max) NULL, tags xml NULL, a int NULL);
+        GO
+        CREATE VIEW dbo.doc_plain AS SELECT id, big, tags, a FROM dbo.doc;
+        GO
+        CREATE VIEW dbo.doc_checked AS SELECT TOP (5) id, big, tags, a FROM dbo.doc ORDER BY id WITH CHECK OPTION;
+        GO
         CREATE VIEW dbo.plain AS SELECT id, a, b FROM dbo.k;
         GO
         CREATE VIEW dbo.topped AS SELECT TOP (5) id, a, b FROM dbo.k ORDER BY id;
@@ -180,6 +186,36 @@ public partial class UnreadAssignmentObservationTests(SqlServerFixture server)
             select new Case(string.Format(CultureInfo.InvariantCulture, target, $"lacking = {fault.Value}") + ";", fault.Error, Outcome.Missed));
 
         await Compared(cases, 170);
+    }
+
+    /// <summary>
+    /// A method in a <c>SET</c> changes its column, so what the server goes by is where that column comes from, and not the first source in the <c>FROM</c>.
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(170)]
+    public async Task A_method_that_changes_a_column_counts_as_setting_it(int level)
+    {
+        const string Write = "big.WRITE(N'a', 0, 1)";
+        const string Modify = "tags.modify('delete /a')";
+        (string Update, string Method, Outcome Outcome)[] targets =
+        [
+            .. new[] { Write, Modify }.SelectMany(m => new[]
+            {
+                ("UPDATE dbo.doc SET {0}", m, Outcome.Refused), ("UPDATE dbo.doc_plain SET {0}", m, Outcome.Refused), ("UPDATE dbo.doc_checked SET {0}", m, Outcome.Unread),
+                ("WITH q AS (SELECT d.big, d.tags, d.a FROM (SELECT DISTINCT a FROM dbo.k) AS k JOIN dbo.doc AS d ON d.id = k.a) UPDATE q SET {0}", m, Outcome.Refused),
+                ("WITH q AS (SELECT d.big, d.tags, k.a FROM dbo.k AS k JOIN (SELECT id, big, tags FROM dbo.doc UNION ALL SELECT id, big, tags FROM dbo.doc) AS d ON d.id = k.id) UPDATE q SET {0}", m, Outcome.Unread),
+                ("WITH q AS (SELECT d.big, d.tags, k.a FROM dbo.k AS k JOIN dbo.doc_checked AS d ON d.id = k.id) UPDATE q SET {0}", m, Outcome.Unread),
+            }),
+            ("WITH q AS (SELECT d.big + N'a' AS big, d.a FROM dbo.doc AS d) UPDATE q SET {0}", Write, Outcome.Unread),
+            ("WITH q AS (SELECT d.big, k.a FROM dbo.k AS k JOIN (SELECT DISTINCT id, big FROM dbo.doc) AS d ON d.id = k.id) UPDATE q SET {0}", Write, Outcome.Unread),
+        ];
+        await Compared(
+            [
+                .. targets.SelectMany(t => Faults.Take(3).SelectMany(f => new[] { $"{t.Method}, @v = {f.Value}", $"@v = {f.Value}, {t.Method}" }
+                    .Select(set => new Case($"DECLARE @v nvarchar(max); {string.Format(CultureInfo.InvariantCulture, t.Update, set)};", f.Error, t.Outcome)))),
+            ],
+            level);
     }
 
     /// <summary>The level counts only where it hasn't the function that is the target: there the statement waits until it runs.</summary>
