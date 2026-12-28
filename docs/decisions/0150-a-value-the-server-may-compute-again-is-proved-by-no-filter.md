@@ -94,7 +94,7 @@ claims lost are those whose type doesn't come from the source, such as `CASE WHE
 - **The alternative** was to state an assumption, that nothing outside the project computes a column by a CLR function. It would have kept every claim and left untrue ones. No corpus lost a claim to the rule.
 - **One gap is known: a test of an aggregate.** Where the query groups by a unique key, each group is one row, and the server may compute an aggregate's argument again after a test of the aggregate.
   The test is still taken as proof, so `SELECT MAX(dbo.f(i.id)) AS v … GROUP BY i.id HAVING MAX(dbo.f(i.id)) IS NOT NULL` is claimed never null, and so is
-  `CASE WHEN MAX(dbo.f(i.id)) IS NOT NULL THEN MAX(dbo.f(i.id)) ELSE 0 END` with no `HAVING`. The reviewer observed NULLs in both, over a CLR function the source holds, and in the first over a view, table and inline
+  `CASE WHEN MAX(dbo.f(i.id)) IS NOT NULL THEN MAX(dbo.f(i.id)) ELSE 0 END` with no `HAVING`. The server let NULLs through both over a CLR function the source holds, and through the first over a view, table and inline
   function of another database. Grouped by a column that isn't unique, one form let none through. A `PIVOT` grouped by a key let none through either, and keeps its claim.
 - **How to get the claim back:** add the missing function, view or table to the source. For one in another database that isn't enough: haruspex reads no
   function's or view's body from a referenced database, so one there loses the claim though the reference holds its body
