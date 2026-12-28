@@ -24,6 +24,19 @@ public partial class ColumnNotFoundTests
     public void A_column_before_any_other_refusal_is_the_error_given(string body) =>
         Assert.EndsWith("(error 207).", Warned($"CREATE PROCEDURE shop.p AS DECLARE @i tinyint; {body}"), StringComparison.Ordinal);
 
+    [Theory]
+    [InlineData("SELECT o.missing FROM shop.orders AS o, shop.gone AS g WHERE o.missing = 1; UPDATE shop.orders SET @i = qty = 5;")]
+    [InlineData("SELECT o.id FROM shop.orders AS o, shop.gone AS g WHERE o.missing = 1; UPDATE shop.orders SET qty = 1, qty = 2;")]
+    [InlineData("CREATE TABLE #t (a int); SELECT a FROM #t WHERE missing = 1; UPDATE shop.orders SET @i = qty = 5;")]
+    public void A_column_whose_statement_may_wait_may_not_be_the_error_given_whatever_side_the_refusal_is_on(string body) =>
+        Assert.All(Warnings(Run($"CREATE PROCEDURE shop.p AS DECLARE @i tinyint; {body}")), w => Assert.Contains("(error 207, unless it finds another error first)", w.Message, StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData("SELECT o.id FROM shop.orders AS o, shop.gone AS g WHERE o.missing = 1;")]
+    [InlineData("CREATE TABLE #t (a int); SELECT a FROM #t WHERE missing = 1;")]
+    public void A_column_whose_statement_may_wait_in_a_module_nothing_else_refuses_keeps_its_error(string body) =>
+        Assert.DoesNotContain("unless", Warned($"CREATE PROCEDURE shop.p AS {body}"), StringComparison.Ordinal);
+
     [Fact]
     public void A_trigger_s_column_after_another_refusal_may_not_be_the_error_given()
     {

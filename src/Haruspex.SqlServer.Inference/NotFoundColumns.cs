@@ -518,9 +518,9 @@ internal sealed partial class NotFoundColumns(
         var detail = Lowered(column.Column.Problem.Detail.TrimEnd('.'));
 
         // Some refusals end the check, a variable set beside a column it can't hold among them, and the server gives no later one; after others it
-        // goes on and gives both (observed: BindingObservationTests.AfterARefusal). Which end it isn't kept here, so the message allows for one that comes before. One for
-        // another object's sake, a type the server refuses, is named below.
-        var before = owner.Deferred && first is { IsForAnother: false, Why.Statement: var statementAt } && (statementAt is not { } place || Reaches(place, at));
+        // goes on and gives both (observed: BindingObservationTests.AfterARefusal). Which end it isn't kept here, so the message allows for one that comes before.
+        // A statement that may wait until it runs is passed over, so one after it comes first too. One for another object's sake, a type the server refuses, is named below.
+        var before = owner.Deferred && first is { IsForAnother: false, Why.Statement: var statementAt } && (statementAt is not { } place || Reaches(place, at) || MayWait());
         var error = string.Create(CultureInfo.InvariantCulture, $"{column.Column.Refusal}{(before ? ", unless it finds another error first" : "")}");
         var file = owner.Kind == "file";
 
@@ -588,6 +588,9 @@ internal sealed partial class NotFoundColumns(
         }
 
         return RefusedAtCreate();
+
+        bool MayWait() => column.Temporary is not null
+            || (owner.Statements is { } statements && StatementAt(statements, at) is { } waiting && Absents(Bound(waiting), owner, refused).Any());
 
         string Refuses()
         {

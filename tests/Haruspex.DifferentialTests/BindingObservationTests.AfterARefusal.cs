@@ -21,6 +21,10 @@ public partial class BindingObservationTests
     [InlineData("UPDATE obs_shop.orders SET qty = 1, qty = 2;" + LaterColumn, "264 207")]
     [InlineData("SELECT 1 AS y FROM (SELECT 1 AS a, 2 AS a) AS d;" + LaterColumn, "8156 207")]
     [InlineData("SELECT @x + 1 AS y;" + LaterColumn, "206 207")]
+    // A statement that waits is passed over, so a refusal after it is the only error.
+    [InlineData("SELECT o.missing FROM obs_shop.orders AS o, obs_shop.gone AS g; UPDATE obs_shop.orders SET @i = qty = 5;", "425")]
+    [InlineData("SELECT o.missing FROM obs_shop.orders AS o, obs_shop.gone AS g; UPDATE obs_shop.orders SET qty = 1, qty = 2;", "264")]
+    [InlineData("CREATE TABLE #t (a int); SELECT missing FROM #t; UPDATE obs_shop.orders SET @i = qty = 5;", "425")]
     // The column first.
     [InlineData(LaterColumn + " UPDATE obs_shop.orders SET @i = qty = 5;", "207 425")]
     [InlineData("WITH e AS (SELECT missing FROM obs_shop.orders) SELECT 1 AS y FROM e; UPDATE obs_shop.orders SET @i = qty = 5;", "207")]
