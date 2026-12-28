@@ -70,6 +70,16 @@ public partial class CompoundAssignmentTests
         Assert.Contains("both set the column a, which SQL Server refuses (error 264)", Assert.Single(twice.Unknowns, u => u.Path == "results").Detail, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_name_another_source_has_too_may_be_a_property_where_the_table_s_columns_are_not_known()
+    {
+        // #t is made on one path alone, so its columns aren't known, and it may have a column g: the server runs this (observed).
+        var doc = Procedure(new(AnsiWarnings: true), "DECLARE @n int = 1;\nIF @n = 1 CREATE TABLE #t (id int, g geometry, STSrid int);\nUPDATE t SET g.STSrid = 1, STSrid = 2 FROM #t AS t JOIN (SELECT 1 AS id) AS g ON g.id = t.id;\nSELECT 2 AS after;");
+
+        Assert.Empty(doc.Unknowns);
+        Assert.Single(IrNavigation.Results(doc));
+    }
+
     [Theory]
     [InlineData("UPDATE g SET g.STSrid = 1, h.STSrid = 2 FROM @t AS g;")]
     [InlineData("UPDATE t SET t.g.STSrid = 1, t.h.STSrid = 2 FROM @t AS t;")]
