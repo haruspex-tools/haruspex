@@ -14,11 +14,11 @@ names. An error it finds then ends every call before the first result, reached o
 - A `CREATE TABLE` with a column twice (2705) names nothing that waits, so it fails every call.
 - A `SELECT … INTO` with a column twice (2705), and a `SELECT` that sets variables with `FOR XML` or `FOR JSON` (6819), fail every call where each name is a table, a view or a function the server surely has
   before the module. Over a temporary table, a synonym or a missing table, or with `OPTION (RECOMPILE)`, a call that misses the statement ends well.
-- A temporary table's column named twice (264), a variable set beside a column it can't hold (425) and a rowset function the level lacks (208) fail each call that reaches them.
+- A temporary table's column named twice (264), a variable set beside a column it can't take (425, 426, 4187 or 549, by the pair) and a rowset function the level lacks (208) fail each call that reaches them.
 - An `INSERT … EXEC` fails for what its callee does (13602, 8164). A `TRY` around it takes the error, so the message speaks of the statement and not of the call. It is said only where nothing else
   ends a path of the callee, at any depth, since a callee that may throw fails for that instead.
 
-**What finds them.** `FailingStatements` reads the text of each body, so that a statement no path reaches is found. The walk notes the two kinds that need more than the text: 425, which
+**What finds them.** `FailingStatements` reads the text of each body, so that a statement no path reaches is found. The walk notes the two kinds that need more than the text: a variable beside a column, which
 needs the column's type, and `INSERT … EXEC`. Each is said only where every visit of the walk fails and the walk wasn't stopped: a loop that alters the table runs the second time what fails the first. A write to a table that a caller made is left out of the first, as another caller may make the table otherwise. A trigger isn't walked,
 so those are not found in one.
 

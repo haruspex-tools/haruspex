@@ -1,3 +1,4 @@
+using Haruspex.Cli;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
 
@@ -70,6 +71,25 @@ public class FailingStatementTests
     [InlineData("SELECT qty FROM shop.orders WHERE missing = 1; CREATE TABLE #d (a int, a int);")]
     public void Nothing_is_said_where_it_may_run_or_another_warning_says_the_module_is_not_created(string body) =>
         Assert.Empty(Said($"CREATE PROCEDURE shop.p AS {body}"));
+
+    [Theory]
+    [InlineData("a int", "@v tinyint", "whose values @v can't hold, which SQL Server refuses (error 425,")]
+    [InlineData("a varchar(10)", "@v varchar(5)", "whose values @v can't hold, which SQL Server refuses (error 426,")]
+    [InlineData("a decimal(9,2)", "@v decimal(5,2)", "whose values @v can't hold, which SQL Server refuses (error 4187,")]
+    public void A_variable_beside_a_column_it_is_refused_with_is_given_the_error_of_that_pair(string column, string variable, string says) =>
+        Assert.Contains($"it sets @v beside the column a of #t, {says}", Assert.Single(Said($"CREATE PROCEDURE shop.p AS CREATE TABLE #t ({column}); DECLARE {variable}; UPDATE #t SET @v = a = NULL;")), StringComparison.Ordinal);
+
+    [Fact]
+    public void A_variable_beside_a_column_of_another_collation_is_given_error_549()
+    {
+        using var dir = new TempDirectory();
+        dir.File("p.sql", "CREATE PROCEDURE dbo.p AS CREATE TABLE #t (a varchar(10) COLLATE Latin1_General_BIN2); DECLARE @v varchar(10); UPDATE #t SET @v = a = NULL;");
+        var project = SqlProject.Load(dir.Path, "Latin1_General_100_CI_AS");
+        Assert.Contains(
+            "it sets @v beside the column a of #t, whose collation is not @v's, which SQL Server refuses (error 549,",
+            Assert.Single(project.Infer(project.Procedures).Diagnostics, d => d.Code.ToString() == "HAR2113").Message,
+            StringComparison.Ordinal);
+    }
 
     [Fact]
     public void A_callee_s_write_to_its_caller_s_table_is_not_judged_by_one_caller() =>

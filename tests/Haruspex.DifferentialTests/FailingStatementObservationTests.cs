@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Haruspex.Cli;
 using Haruspex.DifferentialTests.Server;
 
@@ -40,7 +41,7 @@ public class FailingStatementObservationTests(SqlServerFixture server)
 
     private const string Received = "CREATE TABLE #r (a nvarchar(max)); ";
 
-    /// <summary>Each statement, what goes before it, the error, and what is said: every call, each that reaches it, the statement alone, or nothing.</summary>
+    /// <summary>Each statement, what goes before it, the error, which the message names too, and what is said: every call, each that reaches it, the statement alone, or nothing.</summary>
     private static readonly (string Before, string Statement, string Error, string Said)[] Statements =
     [
         ("", "CREATE TABLE #d (a int, a int);", "2705", "every"),
@@ -65,6 +66,16 @@ public class FailingStatementObservationTests(SqlServerFixture server)
         (Table, "UPDATE dbo.crate SET id = 1 OUTPUT inserted.id, 2 INTO #t (a, a);", "264", "reached"),
         (Table, "MERGE #t AS t USING dbo.crate AS c ON c.id = t.a WHEN MATCHED THEN UPDATE SET a = 1, a = 2;", "264", "reached"),
         (Table + "DECLARE @i tinyint; ", "UPDATE #t SET @i = a = 5;", "425", "reached"),
+        ("CREATE TABLE #t (a varchar(10)); DECLARE @i varchar(5); ", "UPDATE #t SET @i = a = NULL;", "426", "reached"),
+        ("CREATE TABLE #t (a varbinary(max)); DECLARE @i varbinary(8); ", "UPDATE #t SET @i = a = a;", "426", "reached"),
+        ("SELECT CAST(NULL AS nvarchar(10)) AS a INTO #t; DECLARE @i nvarchar(5); ", "UPDATE #t SET @i = a = NULL;", "426", "reached"),
+        ("CREATE TABLE #t (a decimal(9,2)); DECLARE @i decimal(5,2); ", "UPDATE #t SET @i = a = NULL;", "4187", "reached"),
+        ("CREATE TABLE #t (a decimal(9,2)); DECLARE @i decimal(9,1); ", "UPDATE #t SET @i = a = a;", "4187", "reached"),
+        ("CREATE TABLE #t (a datetime2(7)); DECLARE @i datetime2(3); ", "UPDATE #t SET @i = a = NULL;", "4187", "reached"),
+        ("CREATE TABLE #t (a varchar(10) COLLATE Latin1_General_BIN2); DECLARE @i varchar(10); ", "UPDATE #t SET @i = a = NULL;", "549", "reached"),
+        ("CREATE TABLE #t (a varchar(10) COLLATE DATABASE_DEFAULT); DECLARE @i varchar(10); ", "UPDATE #t SET @i = a = NULL;", "", "nothing"),
+        ("CREATE TABLE #t (a varchar(10) COLLATE Latin1_General_BIN2); DECLARE @i varchar(5); ", "UPDATE #t SET @i = a = NULL;", "426", "reached"),
+        ("CREATE TABLE #t (a varchar(10), b int); DECLARE @i varchar(5), @j tinyint; ", "UPDATE #t SET @i = a = NULL, @j = b = 1;", "426", "reached"),
         (Received, "INSERT INTO #r EXEC dbo.sends;", "13602", "statement"),
         (Received, "INSERT INTO #r EXEC dbo.through;", "13602", "statement"),
         (Received, "INSERT INTO #r EXEC dbo.nests;", "8164", "statement"),
@@ -73,6 +84,7 @@ public class FailingStatementObservationTests(SqlServerFixture server)
         (Received, "INSERT INTO #r EXEC dbo.recovers;", "3930", "nothing"),
         ("DECLARE @i tinyint, @n int = 0; CREATE TABLE #t (a int); ", "WHILE @n < 2 BEGIN IF @n = 1 UPDATE #t SET @i = a = 5; ALTER TABLE #t ALTER COLUMN a tinyint; SET @n += 1 END;", "", "nothing"),
         ("DECLARE @i tinyint, @n int = 0; CREATE TABLE #t (a int); ", "again: IF @n = 1 UPDATE #t SET @i = a = 5; ALTER TABLE #t ALTER COLUMN a tinyint; SET @n += 1; IF @n < 2 GOTO again;", "", "nothing"),
+        ("DECLARE @v varchar(5), @n int = 0; CREATE TABLE #t (a char(10)); ", "WHILE @n < 2 BEGIN IF @n = 1 UPDATE #t SET @v = a = NULL; ALTER TABLE #t ALTER COLUMN a varchar(20); SET @n += 1 END;", "426", "nothing"),
         (Table, "UPDATE #t SET a = 1;", "", "nothing"),
         (Table + "INSERT INTO #t VALUES (1, NULL); ", "UPDATE t SET g.STSrid = 1, a = 2 FROM #t AS t JOIN dbo.crate AS g ON g.id = 2;", "", "nothing"),
         ("", "CREATE TABLE #d (a int, b int);", "", "nothing"),
@@ -108,7 +120,8 @@ public class FailingStatementObservationTests(SqlServerFixture server)
             {
                 var reached = await Runs(before + statement);
                 var missed = await Runs(before + "IF 1 = 1 RETURN; " + statement);
-                if (reached != error || missed != (expected == "every" ? error : "") || said[i] != (inTrigger && NeedsTheWalk(statement) ? "nothing" : expected))
+                var says = expected == "nothing" || (inTrigger && NeedsTheWalk(statement)) ? "nothing" : $"{expected} {error}";
+                if (reached != error || missed != (expected == "every" ? error : "") || said[i] != says)
                     differences.Add($"{(inTrigger ? "in a trigger, " : "")}{before}{statement} reached {reached}, missed {missed}, haruspex says {said[i]}");
             }
 
@@ -129,9 +142,9 @@ public class FailingStatementObservationTests(SqlServerFixture server)
 
     /// <summary>What is found by the types a walk follows, or by what a call does: a trigger isn't walked, so nothing is said there.</summary>
     private static bool NeedsTheWalk(string statement) =>
-        statement.Contains("EXEC", StringComparison.Ordinal) || statement.Contains("@i =", StringComparison.Ordinal) || statement.Contains("g.STSrid", StringComparison.Ordinal);
+        statement.Contains("EXEC", StringComparison.Ordinal) || statement.Contains("@i =", StringComparison.Ordinal) || statement.Contains("@v =", StringComparison.Ordinal) || statement.Contains("g.STSrid", StringComparison.Ordinal);
 
-    /// <summary>What haruspex says of each body: that every call fails, each that reaches the statement, the statement whenever it runs, or nothing.</summary>
+    /// <summary>What haruspex says of each body: that every call fails, each that reaches the statement, or the statement whenever it runs, with the error it names, or nothing.</summary>
     private static List<string> Said(IReadOnlyList<string> bodies, int level, bool inTrigger)
     {
         var dir = Directory.CreateTempSubdirectory("haruspex-fails-");
@@ -153,14 +166,16 @@ public class FailingStatementObservationTests(SqlServerFixture server)
             return [.. bodies.Select((_, i) => warnings.SingleOrDefault(w => w.At!.ToString().Contains($"m{i.ToString("000", CultureInfo.InvariantCulture)}.sql:", StringComparison.Ordinal))?.Message switch
             {
                 null => "nothing",
-                var m when m.StartsWith("Every ", StringComparison.Ordinal) => "every",
-                var m when m.StartsWith("Each ", StringComparison.Ordinal) => "reached",
-                _ => "statement",
+                var m when m.StartsWith("Every ", StringComparison.Ordinal) => $"every {Named(m)}",
+                var m when m.StartsWith("Each ", StringComparison.Ordinal) => $"reached {Named(m)}",
+                var m => $"statement {Named(m)}",
             })];
         }
         finally
         {
             dir.Delete(recursive: true);
         }
+
+        static string Named(string message) => Regex.Match(message, @"\(error (\d+)").Groups[1].Value;
     }
 }

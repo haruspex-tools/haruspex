@@ -1,3 +1,4 @@
+using System.Globalization;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
@@ -60,10 +61,23 @@ internal sealed partial class Walker
     /// <returns>What it does that fails, with the error, as <see cref="FailingStatements"/> says it; null where it may run.</returns>
     private string? FailsWhenRun(DataModificationSpecification spec, DmlTarget target, FlowState state) =>
         NamesTwice(spec, target, target.Direct is { IsTemporary: true } name ? state.Temp(name) as KnownTable : null)
-        ?? (spec is UpdateSpecification update && target.Direct is { IsTemporary: true } written
-            && update.SetClauses.OfType<AssignmentSetClause>().FirstOrDefault(s => s is { Variable: not null, Column: not null } && Receiving(s, target, state).Held is Refused) is { Variable: { } variable, Column: { } column }
-            ? $"sets {Text(variable)} beside the column {Binder.WrittenColumn(column)} of {written.Text}, whose values {Text(variable)} can't hold, which SQL Server refuses {FailingStatements.Error("425")}"
-            : null);
+        ?? (spec is UpdateSpecification update && target.Direct is { IsTemporary: true } written ? SetBeside(update, target, written.Text, state) : null);
+
+    /// <summary>The first variable an <c>UPDATE</c> sets beside a column of the temporary table <paramref name="table"/> that the server refuses it with, and the error of that pair (425, 426, 4187 or 549); null where it sets none so.</summary>
+    private string? SetBeside(UpdateSpecification update, DmlTarget target, string table, FlowState state)
+    {
+        foreach (var set in update.SetClauses.OfType<AssignmentSetClause>())
+        {
+            if (set is { Variable: { } variable, Column: { } column } && Receiving(set, target, state).Held is Refused { Error: var error })
+            {
+                var name = Text(variable);
+                var differs = error == 549 ? $"whose collation is not {name}'s" : $"whose values {name} can't hold";
+                return $"sets {name} beside the column {Binder.WrittenColumn(column)} of {table}, {differs}, which SQL Server refuses {FailingStatements.Error(error.ToString(CultureInfo.InvariantCulture))}";
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>The column of a temporary table that a write names twice (264), as <see cref="FailsWhenRun"/> says it, read from the statement alone; null where it names none so.</summary>
     public string? NamesTwice(TSqlStatement statement) => statement switch
