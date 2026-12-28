@@ -53,5 +53,9 @@ replacement. Now the collation says: one that ignores case makes it a replacemen
 what reads it is unknown. An error there would stop projects that deploy, since most databases ignore case. Nothing later in the script settles the doubt, as each statement may be
 about either object. An `ALTER`, or a `DROP` without `IF EXISTS`, is refused where the name isn't the object's (208, 3701), so an `ALTER` is still taken for the object's.
 
+A plain `CREATE` of a name in another case isn't an error where what it follows may have been rolled back ([decision 0264](0264-a-definition-counts-only-where-it-is-surely-committed.md)):
+whether it was, and whether case counts, decide between one object and two (observed: `UncommittedDefinitionObservationTests`). So the object is in doubt for the rest of the script, for the transaction. Nor is one after only
+an `ALTER`, unless case surely counts, and that `ALTER` is the doubt.
+
 **In the code:** `CaseVariants`, `SchemaDeclarations.Twice`, `ScriptDefinitions`, `Walker.CaseVariantTemps`; tests in `CaseVariantsTests`,
 `SqlProjectTests`, `ConstructTests.CaseVariants.cs`, `BindingObservationTests` and `NameComparisonObservationTests`.

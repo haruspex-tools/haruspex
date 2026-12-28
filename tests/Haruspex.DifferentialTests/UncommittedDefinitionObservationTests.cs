@@ -41,6 +41,30 @@ public partial class UncommittedDefinitionObservationTests(SqlServerFixture serv
         return await ScalarAsync(scratch, query, token);
     }
 
+    private const string RolledBack = "BEGIN TRAN;\nGO\n+\nGO\nROLLBACK;\nGO\n";
+
+    /// <summary>What each script leaves of <c>dbo.X</c> and <c>dbo.x</c> where case counts: the names there are, and where both are, <c>dbo.x</c> as its own statement made it.</summary>
+    [Theory]
+    [InlineData("", RolledBack + "CREATE VIEW dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER VIEW dbo.X AS SELECT 2 AS a;", "CREATE VIEW dbo.X AS SELECT 0 AS a;", "X x")]
+    [InlineData("CREATE VIEW dbo.X AS SELECT 0 AS a;", RolledBack + "CREATE VIEW dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER VIEW dbo.X AS SELECT 2 AS a;", "DROP VIEW dbo.X;", "X x")]
+    [InlineData("CREATE VIEW dbo.X AS SELECT 0 AS a;", RolledBack + "CREATE VIEW dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER VIEW dbo.X AS SELECT 2 AS a;", "DROP VIEW IF EXISTS dbo.x;", "X x")]
+    [InlineData("", RolledBack + "CREATE VIEW dbo.x AS SELECT 1 AS a;\nGO\nDROP VIEW IF EXISTS dbo.X;\nGO\nCREATE VIEW dbo.X AS SELECT 2 AS a;", "CREATE VIEW dbo.X AS SELECT 0 AS a;", "X x")]
+    [InlineData("CREATE PROCEDURE dbo.X AS SELECT 9 AS a;", "+\nGO\nCREATE PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER PROCEDURE dbo.X AS SELECT 2 AS a;", "ALTER PROCEDURE dbo.X AS SELECT 0 AS a;", "X x")]
+    [InlineData("", RolledBack + "CREATE PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER PROCEDURE dbo.x AS SELECT 2 AS a;", "CREATE PROCEDURE dbo.X AS SELECT 0 AS a;", "x")]
+    [InlineData("", RolledBack + "CREATE OR ALTER PROCEDURE dbo.x AS SELECT 2 AS a;", "CREATE PROCEDURE dbo.X AS SELECT 0 AS a;", "x")]
+    public async Task A_name_in_another_case_than_one_rolled_back_is_one_object_or_two_with_no_error_where_case_counts(string before, string script, string first, string left)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CS_AS");
+        if (before.Length > 0)
+            await RunAsync(scratch, before, token);
+        await RunAsync(scratch, script.Replace("+", first, StringComparison.Ordinal), token);
+
+        Assert.Equal(left, await ScalarAsync(scratch, "SELECT STRING_AGG(name, ' ') WITHIN GROUP (ORDER BY ASCII(name)) FROM sys.objects WHERE name IN ('x', 'X');", token));
+        if (left == "X x")
+            Assert.Equal("1", Regex.Match((string)(await ScalarAsync(scratch, "SELECT OBJECT_DEFINITION(OBJECT_ID('dbo.x'));", token))!, "SELECT ([0-9])").Groups[1].Value);
+    }
+
     [Theory]
     [InlineData("", "CREATE PROCEDURE dbo.x AS SELECT 1 AS a;", OfModule)]
     [InlineData("CREATE PROCEDURE dbo.x AS SELECT 1 AS a;", "ALTER PROCEDURE dbo.x AS SELECT 2 AS a;", OfModule)]

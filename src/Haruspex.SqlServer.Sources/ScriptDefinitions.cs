@@ -21,7 +21,7 @@ namespace Haruspex.SqlServer.Sources;
 /// <para>
 /// <b>In a transaction</b> that isn't surely committed, a definition or a drop may be rolled back, and what stood before it stands (decision 0264). The last one that runs is
 /// kept, with what the script says of the transaction, until one that surely stands replaces it. A <c>CREATE</c> doesn't replace one that may have been rolled back: it is
-/// refused where that stood.
+/// refused where that stood. One whose name differs in case leaves one object or two, a doubt that lasts for the rest of the script.
 /// </para>
 /// <para>
 /// A name is looked up ignoring case, but where the database counts it <c>CREATE OR ALTER</c> of <c>dbo.cafe</c> makes a second object beside
@@ -55,7 +55,12 @@ internal sealed class ScriptDefinitions<T>(NameComparison names, List<Diagnostic
     {
         var state = Of(name);
         var match = Match(state, name);
-        if (match == NameMatch.Different)
+        if (match != NameMatch.Same && state.Within is { IsCommitted: false } undone && (match == NameMatch.Different || (orAlter ?? state.MaybeDropped) is null))
+        {
+            // Rolled back, the earlier one leaves this alone, and otherwise there may be two. Whatever replaces either later may leave the other.
+            Set(name, state with { Name = name, Standing = definition, At = at, Established = true, MaybeUndone = state.MaybeUndone ?? undone, MaybeDropped = null, Within = within });
+        }
+        else if (match == NameMatch.Different)
         {
             diagnostics.Add(SchemaDeclarations.Twice(name, at, state.Name, state.At));
         }
@@ -75,8 +80,8 @@ internal sealed class ScriptDefinitions<T>(NameComparison names, List<Diagnostic
         }
         else if (!state.Established)
         {
-            // Only altered so far: if the ALTER ran, the CREATE is refused; if it didn't, the CREATE stands.
-            Set(name, state with { Established = true, Doubt = state.Why });
+            // Only altered so far: if the ALTER ran, the CREATE is refused; if it didn't, the CREATE stands. In a name that may be another's, it may make a second object.
+            Set(name, state with { Established = true, Doubt = state.Why, MaybeTwo = state.MaybeTwo ?? (match == NameMatch.Unsure ? state.Why : null) });
         }
         else if (orAlter is null && state.Within is { IsCommitted: false })
         {
@@ -125,7 +130,7 @@ internal sealed class ScriptDefinitions<T>(NameComparison names, List<Diagnostic
 
         if (certain && finds is not null && (state.Standing is not { } standing || !finds(standing)))
             certain = false;
-        if (certain && match == NameMatch.Same && state.MaybeTwo is null)
+        if (certain && match == NameMatch.Same && state is { MaybeTwo: null, MaybeUndone: null })
         {
             Set(name, state with { Standing = null, Dropped = true, Established = true, Why = state.Why ?? why, Doubt = null, MaybeDropped = null, Within = within });
         }
@@ -138,9 +143,9 @@ internal sealed class ScriptDefinitions<T>(NameComparison names, List<Diagnostic
 
     /// <summary>What the script leaves of each object it names, in the order it first names them.</summary>
     public IEnumerable<ScriptOutcome<T>> Outcomes =>
-        objects.Select(o => new ScriptOutcome<T>(o.Key, o.Value.Standing, o.Value.At, o.Value.Established, o.Value.MaybeTwo ?? o.Value.Doubt ?? (o.Value.Established && o.Value.Standing is not null ? null : o.Value.Why), o.Value.Within));
+        objects.Select(o => new ScriptOutcome<T>(o.Key, o.Value.Standing, o.Value.At, o.Value.Established, o.Value.MaybeTwo ?? o.Value.Doubt ?? (o.Value.Established && o.Value.Standing is not null ? null : o.Value.Why), o.Value.MaybeUndone ?? o.Value.Within));
 
-    private State Of(ObjectName name) => objects.GetValueOrDefault(name) ?? new State(name, null, null, false, false, null, null, null, null, null);
+    private State Of(ObjectName name) => objects.GetValueOrDefault(name) ?? new State(name, null, null, false, false, null, null, null, null, null, null);
 
     /// <summary>Whether <paramref name="name"/> is that of what stands, which differs from it in case at most; it is where nothing stands.</summary>
     private NameMatch Match(State state, ObjectName name)
@@ -166,9 +171,13 @@ internal sealed class ScriptDefinitions<T>(NameComparison names, List<Diagnostic
     /// <param name="Doubt">The statement that leaves which definition stands in doubt, or null when none does.</param>
     /// <param name="MaybeDropped">A drop under a condition that may be false since the last definition, or null.</param>
     /// <param name="MaybeTwo">
-    /// The first statement that writes the name in another case than what stood, where that may have made a second object, or null. Nothing later in the script
+    /// The first statement that leaves in doubt whether a name in another case than what stood made a second object, or null. Nothing later in the script
     /// settles it, since each statement may be about either.
     /// </param>
+    /// <param name="MaybeUndone">
+    /// The first transaction, perhaps rolled back, of a definition or drop that a <c>CREATE</c> in another case follows, or null. Nothing later in the script settles whether
+    /// there are two objects.
+    /// </param>
     /// <param name="Within">The transaction the last definition or drop is in, which may be rolled back; null for none.</param>
-    private sealed record State(ObjectName Name, T? Standing, SourceLocation? At, bool Established, bool Dropped, Redefinition? Why, Redefinition? Doubt, Redefinition? MaybeDropped, Redefinition? MaybeTwo, DefinitionRuns? Within);
+    private sealed record State(ObjectName Name, T? Standing, SourceLocation? At, bool Established, bool Dropped, Redefinition? Why, Redefinition? Doubt, Redefinition? MaybeDropped, Redefinition? MaybeTwo, DefinitionRuns? MaybeUndone, DefinitionRuns? Within);
 }
