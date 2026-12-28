@@ -17,9 +17,10 @@ internal sealed partial class Typer
     /// </summary>
     /// <param name="scope">The scope it is read in, through which its columns are read; null for a table's computed column, whose
     /// expression reads only the table's stored columns.</param>
-    private Evaluations EvaluationsOf(ScalarExpression expression, ReadScope? scope)
+    /// <param name="row">The scope of the table's own row, where <paramref name="scope"/> is null.</param>
+    private Evaluations EvaluationsOf(ScalarExpression expression, ReadScope? scope, QueryScope? row = null)
     {
-        var finder = new EvaluationFinder(this, scope);
+        var finder = new EvaluationFinder(this, scope, scope?.Bound ?? row);
         expression.Accept(finder);
         return new Evaluations(finder.MayDiffer, finder.Again);
     }
@@ -70,10 +71,13 @@ internal sealed partial class Typer
     /// expression is in the table's own file, so it is read by a typer over that file, as <see cref="ComputedColumn"/> reads it.
     /// </summary>
     private ComputedAgain? ComputedAgainOf(Table table, ScalarExpression expression) =>
-        new Typer(model, table.Span, SchemaSearch.Caller, summaries, inComputedColumn: true).EvaluationsOf(expression, null).Again;
+        new Typer(model, table.Span, SchemaSearch.Caller, summaries, inComputedColumn: true).EvaluationsOf(expression, null, QueryScope.OfRow(new BoundSource(null, new TableTarget(table), null, new NamedTableReference()), NameEnvironment.Empty)).Again;
 
-    private sealed class EvaluationFinder(Typer typer, ReadScope? scope) : TSqlFragmentVisitor
+    private sealed class EvaluationFinder(Typer typer, ReadScope? scope, QueryScope? bound) : TSqlFragmentVisitor
     {
+        /// <summary>The subqueries and the queries the walk is in, from the outermost.</summary>
+        private readonly List<TSqlFragment> within = [];
+
         /// <summary>How many subqueries deep the walk is.</summary>
         private int subqueries;
 
@@ -84,12 +88,17 @@ internal sealed partial class Typer
         public override void Visit(FunctionCall node)
         {
             MayDiffer |= !(node.CallTarget is null && node.OverClause is null && (IsAggregate(node) || TypingOf(node) is { ReadsOnlyItsArguments: true }));
-            if (Again is null && FunctionSummaries.Callee(node) is { } callee)
+            if (Again is not null)
+                return;
+            if (FunctionSummaries.Callee(node) is { } callee && typer.model.FindFunction(callee) is not null)
             {
-                var callers = typer.summaries.ClrCallers;
-                var reaches = callers.Of(callee) ?? (typer.model.FindFunction(callee) is null ? callers.Named(callee.Name) : null);
-                if (reaches is not null)
+                if (typer.summaries.ClrCallers.Of(callee) is { } reaches)
                     Again = new ComputedAgain(Text(node), typer.At(node), reaches == callee.ToString() ? null : reaches);
+            }
+            else if (FunctionSummaries.CalleeAnywhere(node) is { } unread && typer.cardinality.MayCallFunction(node, scope, BoundHere()))
+            {
+                // The source doesn't hold it, so it may be a CLR function, in this database or in another.
+                Again = new ComputedAgain(Text(node), typer.At(node), typer.summaries.ClrCallers.Named(unread.Name)) { IsUnread = true };
             }
         }
 
@@ -121,8 +130,47 @@ internal sealed partial class Typer
         {
             MayDiffer = true;
             subqueries++;
+            within.Add(node);
             base.ExplicitVisit(node);
+            within.RemoveAt(within.Count - 1);
             subqueries--;
+        }
+
+        public override void ExplicitVisit(QuerySpecification node)
+        {
+            within.Add(node);
+            base.ExplicitVisit(node);
+            within.RemoveAt(within.Count - 1);
+        }
+
+        /// <summary>The scope of the query the walk is in, whose subqueries are bound only where a call asks for it; null where one isn't found.</summary>
+        private QueryScope? BoundHere()
+        {
+            var here = bound;
+            var queries = new Dictionary<QuerySpecification, QueryScope>(ReferenceEqualityComparer.Instance);
+            foreach (var outer in within)
+            {
+                if (here is null)
+                    return null;
+                if (outer is ScalarSubquery subquery)
+                    Add(typer.binder.Bind(subquery.QueryExpression, here, here.Names));
+                else if (outer is QuerySpecification query)
+                    here = queries.GetValueOrDefault(query);
+
+                foreach (var source in outer is QuerySpecification ? here?.Sources ?? [] : [])
+                {
+                    if (source.Target is RelationTarget { Relation: DerivedTable derived })
+                        Add(derived.Query);
+                }
+            }
+
+            return here;
+
+            void Add(BoundQuery query)
+            {
+                foreach (var specification in Cardinality.Specifications(query))
+                    queries[specification.Query] = specification.Scope;
+            }
         }
 
         // A CTE the name surely means, or else one it may mean: either may compute the value again.

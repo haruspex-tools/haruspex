@@ -61,8 +61,8 @@ internal static class ClrSources
     /// <summary>
     /// The assembly: a scalar and a table function for each of <see cref="Types"/>, a table function that splits a line of
     /// comma-separated values, one that gives a row for each row of a small table, one that returns JSON text, those whose
-    /// answer doesn't depend on their argument, those that answer NULL at random, marked deterministic or not, and a procedure that
-    /// does nothing.
+    /// answer doesn't depend on their argument, those that answer NULL at random, marked deterministic or not, a procedure that
+    /// does nothing, and an aggregate that counts its rows.
     /// </summary>
     /// <param name="run">A text no other run has, so that the assembly's hash, which the server trusts it by, is this run's alone.</param>
     public static string Assembly(string run)
@@ -109,6 +109,13 @@ internal static class ClrSources
                 public static void Report(out object log, out SqlInt32 n) { log = "read"; n = new SqlInt32(7); }
                 public static void ReportXml(out SqlXml log) { log = SqlXml.Null; }
             }
+            [Serializable, SqlUserDefinedAggregate(Format.Native)] public struct Tally {
+                int n;
+                public void Init() { n = 0; }
+                public void Accumulate(SqlInt32 a) { n++; }
+                public void Merge(Tally other) { n += other.n; }
+                public SqlInt32 Terminate() { return new SqlInt32(n); }
+            }
             """);
         return source.ToString();
     }
@@ -140,7 +147,7 @@ internal static class ClrSources
             }
             public static class Convert { public static byte ToByte(string s, int fromBase) { throw null; } }
             public abstract class Array { public int Length { get { throw null; } } } public abstract class Delegate { } public abstract class MulticastDelegate : Delegate { }
-            public class Exception { } public abstract class Attribute { } public abstract class Type { } public class ParamArrayAttribute : Attribute { }
+            public class Exception { } public abstract class Attribute { } public abstract class Type { } public class ParamArrayAttribute : Attribute { } public class SerializableAttribute : Attribute { }
             public enum AttributeTargets { All = 32767 }
             public class AttributeUsageAttribute : Attribute { public AttributeUsageAttribute(AttributeTargets t) { } public bool AllowMultiple { get; set; } public bool Inherited { get; set; } }
         }
@@ -178,7 +185,8 @@ internal static class ClrSources
                 {{string.Join("\n", values.Select(v => $$"""public struct {{v.Type}} { public {{v.Type}}({{v.Of}} v) { } public static readonly {{v.Type}} Null; public override string ToString() { throw null; } }"""))}}
                 {{string.Join("\n", references.Select(v => $$"""public sealed class {{v.Type}} { public {{v.Type}}({{v.Of}} v) { } public static {{v.Type}} Null { get { throw null; } } }"""))}}
             }
-            namespace Microsoft.SqlServer.Server { public sealed class SqlFunctionAttribute : System.Attribute { public string FillRowMethodName { get; set; } public bool IsDeterministic { get; set; } public bool IsPrecise { get; set; } } }
+            namespace Microsoft.SqlServer.Server { public enum Format { Unknown, Native, UserDefined } public sealed class SqlUserDefinedAggregateAttribute : System.Attribute { public SqlUserDefinedAggregateAttribute(Format format) { } }
+                public sealed class SqlFunctionAttribute : System.Attribute { public string FillRowMethodName { get; set; } public bool IsDeterministic { get; set; } public bool IsPrecise { get; set; } } }
             """;
     }
 }

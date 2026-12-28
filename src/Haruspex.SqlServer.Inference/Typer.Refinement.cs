@@ -36,7 +36,7 @@ internal sealed partial class Typer
         // An_aggregate_subquery_returns_its_row_even_when_its_where_rejects_the_outer_column). Its own columns are read only
         // inside its aggregates, over the rows kept, so what WHERE proves of them holds there; an enclosing query's column
         // is read as it is, so nothing WHERE or ON proves of it holds. HAVING filters the one row, so its facts hold.
-        var own = MayAggregateWithoutGrouping(query) ? new HashSet<BoundSource>(found.Own, ReferenceEqualityComparer.Instance) : null;
+        var own = MayAggregateWithoutGrouping(query, scope, scope.Bound) ? new HashSet<BoundSource>(found.Own, ReferenceEqualityComparer.Instance) : null;
         if (query.WhereClause?.SearchCondition is { } where)
             Refine(where, scope, found, rows: true, only: own);
         foreach (var reference in query.FromClause?.TableReferences ?? [])
@@ -143,16 +143,20 @@ internal sealed partial class Typer
     /// <summary>
     /// Whether the query may aggregate without GROUP BY, erring towards yes, since yes only claims less here: HAVING, or a
     /// built-in aggregate in its select list or ORDER BY (outside subqueries, wherever its arguments read), or a call of a
-    /// function the project does not show to be a scalar function, which may be a CLR aggregate.
+    /// function the project does not show to be a scalar function, which may be a CLR aggregate, called with its database's name or not
+    /// (observed: A_clr_function_or_aggregate_called_with_its_databases_name_is_as_one_called_without_it).
     /// </summary>
-    private bool MayAggregateWithoutGrouping(QuerySpecification query)
+    /// <param name="query">The query.</param>
+    /// <param name="scope">What the query's sources hold; null where it isn't entered.</param>
+    /// <param name="bound">The query's own scope.</param>
+    private bool MayAggregateWithoutGrouping(QuerySpecification query, ReadScope? scope, QueryScope bound)
     {
         if (query.GroupByClause is not null)
             return false;
         if (query.HavingClause is not null)
             return true;
-        var finder = new Cardinality.AggregateFinder(call => FunctionSummaries.Callee(call) is { } callee
-            && model.FindFunction(callee) is not ScalarFunction);
+        var finder = new Cardinality.AggregateFinder(call => cardinality.MayCallFunction(call, scope, bound)
+            && !(FunctionSummaries.Callee(call) is { } callee && model.FindFunction(callee) is ScalarFunction));
         foreach (var element in query.SelectElements)
             element.Accept(finder);
         query.OrderByClause?.Accept(finder);

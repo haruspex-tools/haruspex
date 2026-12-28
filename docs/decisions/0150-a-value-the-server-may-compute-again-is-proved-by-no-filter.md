@@ -65,6 +65,13 @@ call with only constant arguments, and an indexed computed column or an indexed 
 that means another object only marks more. On both vendored corpora and every fetched one (19 documents, 1,481 objects, tSQLt's
 114 among them), no result changed: none filters a column a CLR scalar function computes.
 
+**A function the source doesn't hold** may be a CLR one, so a value it computes is marked too: one called with its database's
+name, by a synonym of another database's function, or missing from the project. The server was observed to compute a marked CLR
+function again when it is called with its database's name or by a synonym
+(`A_clr_function_or_aggregate_called_with_its_databases_name_is_as_one_called_without_it`). Its name says nothing: `rep.query(i.id)`
+is a method's call only where `rep` is a column of a type that has it (`A_clr_function_or_aggregate_named_as_a_method_is_as_any_other`). One gap is known. A T-SQL function that
+calls such a function is not marked, though the server computed one again.
+
 **Notes.** A persisted computed column with an index on it, and an indexed view read `WITH (NOEXPAND)`, held in every run: the
 plan read what the index stored. Both are marked all the same, as the computed column and the view are without an index or the
 hint: whether a plan reads the index is the server's choice, which haruspex can't see, and the view read without the hint

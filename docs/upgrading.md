@@ -270,6 +270,9 @@ examples of what 0.1.0 does, not all of it:
   - **A row an existence guard found, read again** `FOR SYSTEM_TIME AS OF`, with `TABLESAMPLE` or with `READPAST`, may not be there.
   - **The JSON in a column of a CTE that is read by its name with `FORCESCAN`, `NOLOCK` or another hint that scans or reads uncommitted.** A `FOR JSON` subquery there that looks a row up by a key may give it
     twice, and its array is no longer held to one item. Put the hint on the tables that need it to keep the claim for the others.
+  - **A scalar function called with its database's name**, `Ledger.dbo.f(p.code)`, may look a row up by a scan, so a query that calls one may have any
+    number of rows ([decision 0242](decisions/0242-a-scan-can-repeat-or-miss-a-row.md)). It may also be a CLR function or aggregate, so a filter may not
+    prove a value beside it to be never null.
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and
