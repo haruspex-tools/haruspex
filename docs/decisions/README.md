@@ -228,6 +228,7 @@ no record was deleted to make them.
 | [0261](0261-a-changed-procedure-s-parameters-have-no-type.md) | 26 Dec 2026 | A changed procedure's parameters have no type |
 | [0262](0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md) | 27 Dec 2026 | A body's own table filled once with one row has one at most |
 | [0263](0263-a-statement-that-always-fails-is-warned-of.md) | 27 Dec 2026 | A statement that always fails is warned of |
+| [0266](0266-a-query-file-sql-server-refuses-to-run-is-warned-of.md) | 28 Dec 2026 | A query file SQL Server refuses to run is warned of |
 
 ## Writing a record
 

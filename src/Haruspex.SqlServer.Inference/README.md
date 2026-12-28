@@ -949,8 +949,8 @@ definition's first bound refusal in the order the server reports them: the state
 its query, and a query's `FROM`, `WHERE`, `GROUP BY` and `HAVING` before its select list, a derived table's contents before its
 own columns. `ModuleRefusals` is the one place every reader asks: a view's, a function's, a procedure's, a query file's and a
 write whose trigger is refused. Where the refusal isn't sure, a view or inline function cannot be created either way, and any
-other module may be created and fail when it reaches the statement, and its reason says so. A refused query file is unknown
-with no warning.
+other module may be created and fail when it reaches the statement, and its reason says so. A refused query file is unknown,
+and warned of where its error is surely the first (`RefusedFiles`, [decision 0266](../../docs/decisions/0266-a-query-file-sql-server-refuses-to-run-is-warned-of.md)).
 
 So does an operator that doesn't take its operands' types: `%` of a `float` (402), a `date` compared with an `int` (206), `xml` with
 `xml` (305) ([decision 0233](../../docs/decisions/0233-an-operator-the-server-refuses-refuses-its-module.md)). Which pairs, and with

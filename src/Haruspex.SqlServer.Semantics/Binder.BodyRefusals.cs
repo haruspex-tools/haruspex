@@ -37,7 +37,8 @@ public sealed partial class Binder
     /// The clauses of the body the server doesn't read, what an <c>UPDATE</c> sets through a target that can't take the write among them (observed:
     /// <c>UnreadAssignmentObservationTests</c>): nothing inside one is checked.
     /// </param>
-    private ModuleRefusal? FirstRefusal(TSqlFragment definition, BodyDeclarations? declarations, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null)
+    /// <param name="own">Whether a statement's own document is checked too, as in a query file (<see cref="ForQueries.Of"/>).</param>
+    private ModuleRefusal? FirstRefusal(TSqlFragment definition, BodyDeclarations? declarations, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null, bool own = false)
     {
         var found = new Checked();
         definition.Accept(found);
@@ -55,7 +56,7 @@ public sealed partial class Binder
         foreach (var with in found.WithClauses)
         {
             if (RepeatedCte.Of(with, Model.Names) is { Refused: true } repeated)
-                checks.Add((Key(repeated.At, repeated.At.StartOffset, found), () => new ModuleRefusal(repeated.Why, "rename one of the two") { RepeatsCte = true }));
+                checks.Add((Key(repeated.At, repeated.At.StartOffset, found), () => Placed(new ModuleRefusal(repeated.Why, "rename one of the two") { RepeatsCte = true }, with)));
             var statement = StatementOf(with);
             for (var i = 0; i < with.CommonTableExpressions.Count; i++)
             {
@@ -76,7 +77,7 @@ public sealed partial class Binder
             checks.Add((Key(values, End(values), found), () => Placed(ModuleRefusal.OfValues(values.Alias?.Value ?? "", [.. values.Columns.Select(c => c.Value)], rows, Model.Names), values)));
         }
 
-        foreach (var json in ForQueries.Of(definition).Where(q => q.Clause is JsonForClause && ModuleRefusal.ObservedAt(Model.CompatibilityLevel) && IsRead(q.Syntax)))
+        foreach (var json in ForQueries.Of(definition, own).Where(q => q.Clause is JsonForClause && ModuleRefusal.ObservedAt(Model.CompatibilityLevel) && IsRead(q.Syntax)))
             checks.Add((Key(json.Syntax, End(json.Syntax), found), () => Placed(JsonNames(json, NamesAt(StatementOf(json.Syntax))), json.Syntax)));
 
         foreach (var placed in (more ?? []).Where(p => IsRead(p.At)))
@@ -110,12 +111,12 @@ public sealed partial class Binder
     /// <summary>
     /// What refuses a module for the names of the <c>FOR JSON</c> query <paramref name="json"/> (<see cref="ModuleRefusal.OfJson"/>). Nothing
     /// is said where they aren't known, a name a deployment changes among them, nor of <c>AUTO</c> over no table, which is refused before
-    /// its names are read (13600, <see cref="ForQueries.NoTables"/>).
+    /// its names are read (13600, <see cref="ForQueries.NoTables"/>), nor of <c>AUTO</c> on a set operation, which may be.
     /// </summary>
     private ModuleRefusal? JsonNames(ForQuery json, NameEnvironment names)
     {
         var auto = ForQueries.IsAuto(json.Clause);
-        if (auto && ForQueries.NoTables(json.Query) is not null)
+        if (auto && (json.Combined || ForQueries.NoTables(json.Query) is not null))
             return null;
         var query = Bind(json.Query, null, names);
         return KnownNames(query) is { } keys && !keys.Any(k => k is not null && SqlcmdVariableReference.FirstIn(k) is not null)

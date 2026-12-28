@@ -463,6 +463,14 @@ internal sealed partial class NotFoundColumns(
         }
     }
 
+    /// <summary>Whether <paramref name="file"/> names a column the server can't find, whatever reports it: its error may be the first the file gives.</summary>
+    /// <param name="file">A query file walked.</param>
+    public bool IsIn(QueryFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return found.Keys.Any(k => k.At.File == file.Path);
+    }
+
     /// <summary>
     /// The views and inline functions SQL Server may not have created, which are then perhaps not there for a statement that reads
     /// them: one with a column the server can't find, whatever reports it, one it refuses for another reason (HAR2109's), and one

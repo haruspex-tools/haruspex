@@ -9,7 +9,8 @@ never exists, and so does a view or inline function over a built-in rowset funct
 unknown, in every kind of module, and the module gets [HAR2109](../diagnostics/HAR2109.md) where the refusal is sure, as
 [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) gives it for a view's columns. Where the
 definition also names something that may not exist when it is created, the reason says what may happen instead, and there is no warning. A
-query file is unknown with the same reasons and no warning.
+query file is unknown with the same reasons, and warned of by
+[decision 0266](0266-a-query-file-sql-server-refuses-to-run-is-warned-of.md).
 
 **Context.** Each was typed: a procedure returned the result set of a statement the server never compiles, a view its columns,
 a multi-statement function its declared table and a scalar function its declared type. Observed on SQL Server 2025 at
@@ -118,7 +119,6 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
 
 **Left out.**
 
-- **A query file in HAR2109.** The warning names objects; a refused query file is unknown with no warning.
 - **An implicit conversion the server doesn't make**, such as `varchar` to `varbinary` (257), and a CTE the statement doesn't read,
   which it refuses in some forms (422): [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md) adds them.
 - **The operator refusals** (402, 206, 8117): [decision 0233](0233-an-operator-the-server-refuses-refuses-its-module.md) adds them.

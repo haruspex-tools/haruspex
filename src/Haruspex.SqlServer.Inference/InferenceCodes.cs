@@ -64,9 +64,9 @@ public static class InferenceCodes
 
     /// <summary>
     /// A view, function, procedure, trigger, table, type or sequence of the project that SQL Server surely refuses to create, with the error it gives and
-    /// what creates it instead (<see cref="RefusedObjects"/>). Reported whether or not anything reads it; what reads it is unknown.
+    /// what creates it instead (<see cref="RefusedObjects"/>); or a query file it surely refuses to run (<see cref="RefusedFiles"/>). Reported whether or not anything reads it; what reads it is unknown.
     /// </summary>
-    public static DiagnosticCode RefusedObject { get; } = new(2109, DiagnosticSeverity.Warning, "An object SQL Server refuses to create");
+    public static DiagnosticCode RefusedObject { get; } = new(2109, DiagnosticSeverity.Warning, "An object or query file SQL Server refuses");
 
     /// <summary>
     /// A column SQL Server can't find that no unknown reports: in WHERE, ORDER BY, an UPDATE, a variable never read, and the rest

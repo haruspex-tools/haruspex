@@ -218,7 +218,7 @@ public partial class RefusedObjectTests
         Assert.Equal(claimed, outcome.Expected().Objects[0].Results is { Count: 1 });
     }
 
-    /// <summary>A query file is refused as a procedure of the same text is, and has the reason instead of a warning.</summary>
+    /// <summary>A query file is refused as a procedure of the same text is, with the reason, and without a warning, since it writes through a view (docs/decisions/0266).</summary>
     [Theory]
     [InlineData("UPDATE dbo.kv SET amount = 1, amount = 2", true)]
     [InlineData("UPDATE dbo.kd SET a = 1, a = 2", false)]
@@ -229,6 +229,7 @@ public partial class RefusedObjectTests
         var (outcome, _) = InKind("file", "", $"{body}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written);
 
         Assert.Equal(refused, outcome.Expected().Unknowns.Any(u => u.Detail.Contains("(error 264)", StringComparison.Ordinal)));
+        Assert.Empty(Refusals(outcome));
     }
 
     public static TheoryData<string> TwiceNamed { get; } =

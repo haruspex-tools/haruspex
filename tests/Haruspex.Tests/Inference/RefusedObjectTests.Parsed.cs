@@ -65,7 +65,7 @@ public partial class RefusedObjectTests
             var (outcome, reader) = BodyIn(kind, body);
             var (name, noun) = Named(kind);
             var detail = $"{name}: {UnreadWhy}, so the {noun}; {UnreadRemedy}.";
-            Assert.Equal(kind == "file" ? [] : [detail], Refusals(outcome).Select(d => d.Message));
+            Assert.Equal([detail], Refusals(outcome).Select(d => d.Message));
             if (kind != "trigger")
                 Assert.Contains(outcome.Expected().Unknowns, u => u.Object == reader && u.Detail == detail);
         }
@@ -114,7 +114,7 @@ public partial class RefusedObjectTests
         var (name, noun) = Named(kind);
         var detail = $"{name}: {BrowseWhy}, so the {noun}; remove FOR BROWSE.";
 
-        Assert.Equal(kind == "file" ? [] : [detail], Refusals(outcome).Select(d => d.Message));
+        Assert.Equal([detail], Refusals(outcome).Select(d => d.Message));
         if (kind != "trigger")
             Assert.Contains(outcome.Expected().Unknowns, u => u.Object == reader && u.Detail == detail);
     }

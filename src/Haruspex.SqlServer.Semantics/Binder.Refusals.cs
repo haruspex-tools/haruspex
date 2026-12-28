@@ -81,10 +81,11 @@ public sealed partial class Binder
     /// <param name="created">Whether SQL Server surely creates a view or function the file names.</param>
     /// <param name="more">Refusals of its text found elsewhere, each in its place in the order.</param>
     /// <param name="unread">The clauses of its body the server doesn't read, whose derived tables and documents it refuses nothing for.</param>
-    public FoundRefusal? Refused(QueryFile file, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null)
+    /// <param name="own">Whether a statement's own <c>FOR JSON</c> is checked too.</param>
+    public FoundRefusal? Refused(QueryFile file, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null, bool own = false)
     {
         ArgumentNullException.ThrowIfNull(file);
-        return Found(FirstRefusal(file.Statements, Declarations([], file.Statements), more, unread), file.Statements, null, created, more: more);
+        return Found(FirstRefusal(file.Statements, Declarations([], file.Statements), more, unread, own), file.Statements, null, created, more: more);
     }
 
     /// <summary>
@@ -408,6 +409,16 @@ public sealed partial class Binder
     /// <summary>Whether each type of the project a declaration outside a module's text names, a parameter's or what a function returns, is surely there; without one the server refuses the module for that (2715).</summary>
     private bool TypesCreated(IEnumerable<SqlType?> declared, Func<SchemaObject, bool> created) =>
         declared.All(t => t is not { Kind: SqlTypeKind.Named } || BuiltInType.SystemAlias(t) is not null || BuiltInType.Of(t) is { Family: TypeFamily.Clr } || (SchemaRules.FindUserType(Model, t) is { } type && created(type)));
+
+    /// <summary>
+    /// Whether the server surely takes the types a query file's parameters are declared with: each is there (2715), with a length, precision and scale in its range (131).
+    /// It looks at them before the file's text.
+    /// </summary>
+    /// <param name="parameters">The parameters.</param>
+    /// <param name="created">Whether SQL Server surely creates a type of the project.</param>
+    public bool TakesTypesOf(IReadOnlyList<Parameter> parameters, Func<SchemaObject, bool> created) =>
+        TypesCreated(parameters.Select(p => p.Type), created)
+            && parameters.All(p => p.Type is { } type && (ScalarType.Of(type) is not { } scalar || SurelyCreatedTable.HasValidArguments(scalar)));
 
     /// <summary>The types a module's declaration names outside its text: its parameters', and a function's own.</summary>
     private static IEnumerable<SqlType?> TypesOf(SchemaObject module) => module switch

@@ -118,6 +118,9 @@ public static class IrInference
         // An object SQL Server refuses to create, whether or not anything reads it (docs/decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md).
         warnings.AddRange(RefusedObjects.In(model, summaries));
 
+        // A query file SQL Server refuses to run (docs/decisions/0266-a-query-file-sql-server-refuses-to-run-is-warned-of.md).
+        warnings.AddRange(RefusedFiles.In(summaries, queries));
+
         // A column SQL Server can't find that reaches no output: no claim rests on it, but the server refuses it, which a warning says
         // (docs/decisions/0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md).
         warnings.AddRange(summaries.NotFound.Warnings(document, queries, RefusedObjects.Readable(model, summaries)));
