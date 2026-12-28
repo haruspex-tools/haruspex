@@ -2971,7 +2971,7 @@ assembly is never read. Each rule is observed in `ClrFunctionObservationTests`, 
   WHERE x.v IS NOT NULL` returns NULL about half the time from a method that answers NULL at random
   (`A_filter_proves_nothing_of_a_column_a_marked_clr_function_computes`). The attribute is in the assembly, not the SQL, so every
   CLR scalar function's call counts, and so does a T-SQL scalar function's whose body reaches one through the functions, views and tables
-  it names (`ClrCallers`), or calls a function the source doesn't hold, which may be one (`ClrCallers.Unread`), or reads a view, function or table it doesn't hold, which may call one (`DefinitionReads.UnprovenSource`): the server copies one it may inline or calls deterministic
+  it names (`ClrCallers`), or calls a function the source doesn't hold, which may be one (`ClrCallers.Unread`), or reads a view, function or table it doesn't hold, which may call one (`DefinitionReads.UnprovenSource`), as may a column read straight from one (`Typer.UnreadAt`): the server copies one it may inline or calls deterministic
   (`A_filter_proves_nothing_of_a_t_sql_scalar_function_that_calls_a_marked_clr_function`). So does a table's computed column over
   one, persisted or not (`A_filter_proves_nothing_of_a_computed_column_over_a_marked_clr_function_persisted_or_not`), though one
   declared `PERSISTED NOT NULL` is never null, since what was stored is read

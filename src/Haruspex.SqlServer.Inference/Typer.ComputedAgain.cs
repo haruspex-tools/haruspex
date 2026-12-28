@@ -1,4 +1,5 @@
 using Haruspex.Collections;
+using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Model;
@@ -20,7 +21,7 @@ internal sealed partial class Typer
     /// <param name="row">The scope of the table's own row, where <paramref name="scope"/> is null.</param>
     private Evaluations EvaluationsOf(ScalarExpression expression, ReadScope? scope, QueryScope? row = null)
     {
-        var finder = new EvaluationFinder(this, scope, scope?.Bound ?? row);
+        var finder = new EvaluationFinder(this, scope, scope?.Bound ?? row, []);
         expression.Accept(finder);
         return new Evaluations(finder.MayDiffer, finder.Again);
     }
@@ -47,7 +48,7 @@ internal sealed partial class Typer
     /// whatever its own rule typed: only the expression says so.
     /// </summary>
     private Value Projected(Value value, ScalarExpression expression, ReadScope scope) =>
-        value.Why is not null || EvaluationsOf(expression, scope).Again is not { } again
+        EvaluationsOf(expression, scope).Again is not { } again
             ? value.ComputedAgain is null ? value : value with { ComputedAgain = null, Digits = value.Digits, Pieces = value.Pieces }
             : value with { ComputedAgain = again, Digits = value.Digits, Pieces = value.Pieces };
 
@@ -59,12 +60,84 @@ internal sealed partial class Typer
         again is null || because.Count == 0 ? [] : NullReasons.Join(because, [again.Reason]);
 
     /// <summary>What a column read in the scope holds that the server may compute again; null for one it may not.</summary>
-    private ComputedAgain? ComputedAgainIn(ColumnReferenceExpression column, ReadScope scope) => binder.Resolve(column, scope.Bound) switch
+    /// <param name="column">The column.</param>
+    /// <param name="scope">What it is read under.</param>
+    /// <param name="seen">The queries this search has looked in, so that each is looked in once: a CTE may read itself.</param>
+    private ComputedAgain? ComputedAgainIn(ColumnReferenceExpression column, ReadScope scope, HashSet<QueryExpression> seen) => binder.Resolve(column, scope.Bound) switch
     {
-        RelationColumn { Ordinal: >= 0 } local when scope.Of(local.Source) is { Values: { } values } && local.Ordinal < values.Count => values[local.Ordinal].ComputedAgain,
+        // A relation inside a subquery has no values attached here: what it reads is looked in where the walk comes to it.
+        RelationColumn { Ordinal: >= 0 } local when scope.Sources.TryGetValue(local.Source, out var held) && held.Values is { } values && local.Ordinal < values.Count => values[local.Ordinal].ComputedAgain,
         TableColumn { Table: var table, Column.ComputedExpression: { } computed } => ComputedAgainOf(table, computed),
+        UnlistedColumn { Source: var source } => UnreadAt(source, scope, Text(column), At(column), seen),
+        Unresolved => Around(scope.Bound).SelectMany(s => s.Sources).Select(s => UnreadAt(s, scope, Text(column), At(column), seen)).FirstOrDefault(a => a is not null),
         _ => null,
     };
+
+    private static IEnumerable<QueryScope> Around(QueryScope scope)
+    {
+        for (var each = scope; each is not null; each = each.Parent)
+            yield return each;
+    }
+
+    /// <summary>
+    /// What a column of <paramref name="source"/> may hold that the server may compute again, where the source's columns aren't known, or it is a table that computes one: a view, table or function the project
+    /// doesn't hold may compute one by a CLR function (observed: <c>A_clr_functions_value_read_from_another_database_is_computed_again</c>). Null for a source whose columns are known, whose
+    /// values say so themselves, and for rows that are stored or that the server supplies.
+    /// </summary>
+    /// <param name="source">The source.</param>
+    /// <param name="scope">What the statement reads under.</param>
+    /// <param name="read">What reads it, as written.</param>
+    /// <param name="at">Where that is.</param>
+    /// <param name="seen">The queries this search has looked in.</param>
+    private ComputedAgain? UnreadAt(BoundSource source, ReadScope scope, string read, SourceLocation at, HashSet<QueryExpression> seen)
+    {
+        return source.Target switch
+        {
+            UnresolvedTarget or RelationTarget { Relation: TableFunctionCall { Columns: null, Callee: not KnownCallee } } => Unread(),
+
+            // A subquery may read any of its columns, by its name or through a star; a referenced database's table isn't among those ClrCallers knows by name.
+            TableTarget { Table: var table } => table.Columns.Select(c => c.ComputedExpression is { } computed ? ComputedAgainOf(table, computed) : null).FirstOrDefault(a => a is not null),
+            RelationTarget { Relation: CommonTable cte } => InCte(cte, scope, seen),
+            RelationTarget { Relation: DerivedTable { Columns: null, Query: var query } } => InQuery(query, scope, seen),
+            RelationTarget { Relation: ViewRelation { Columns: null } or TableFunctionCall { Columns: null, Callee: KnownCallee } } => Named(),
+            RelationTarget { Relation.Columns: null } when source.Syntax is PivotedTableReference or UnpivotedTableReference => Unread(),
+            _ => null,
+        };
+
+        ComputedAgain? Unread() => Reaching(summaries.ClrCallers.UnreadSource(source.Syntax, search.Own ?? "dbo"));
+
+        // One the project holds, whose columns it can't list.
+        ComputedAgain? Named()
+        {
+            var names = new NameFinder();
+            source.Syntax.Accept(names);
+            return Reaching(names.Found.Select(summaries.ClrCallers.Named).FirstOrDefault(r => r is not null));
+        }
+
+        ComputedAgain? Reaching(ClrCallers.Reached? reached) => reached is null ? null : new ComputedAgain(read, at, reached.Name) { IsUnread = reached.IsUnread };
+    }
+
+    /// <summary>The same for a CTE: what its columns hold, or, where they can't be listed, what its query reads.</summary>
+    private ComputedAgain? InCte(CommonTable cte, ReadScope scope, HashSet<QueryExpression> seen) =>
+        scope.Named.TryGetValue(cte, out var held) && held.Values.Values is { } values
+            ? values.Select(v => v.ComputedAgain).FirstOrDefault(c => c is not null)
+            : InQuery(binder.Bind(cte.Definition.QueryExpression, null, scope.Names), scope, seen);
+
+    private ComputedAgain? InQuery(BoundQuery query, ReadScope scope, HashSet<QueryExpression> seen)
+    {
+        if (!seen.Add(query.Syntax))
+            return null;
+        var finder = new EvaluationFinder(this, scope, scope.Bound, seen, query);
+        query.Syntax.Accept(finder);
+        return finder.Again;
+    }
+
+    private sealed class NameFinder : TSqlFragmentVisitor
+    {
+        public List<string> Found { get; } = [];
+
+        public override void Visit(Identifier node) => Found.Add(node.Value);
+    }
 
     /// <summary>
     /// What a table's computed column holds that the server may compute again, PERSISTED or not; null when it holds none. Its
@@ -91,7 +164,7 @@ internal sealed partial class Typer
         QueryScope.OfRow(new BoundSource(null, new TableTarget(table), null, new NamedTableReference()), NameEnvironment.Empty);
 
     /// <summary>A walk that knows the scope of the query it is in, bound only where it is asked for.</summary>
-    private abstract class NestedQueries(Typer typer, QueryScope? bound) : TSqlFragmentVisitor
+    private abstract class NestedQueries(Typer typer, QueryScope? bound, BoundQuery? root = null) : TSqlFragmentVisitor
     {
         /// <summary>The statements, subqueries and queries the walk is in, from the outermost.</summary>
         private readonly List<TSqlFragment> within = [];
@@ -117,11 +190,22 @@ internal sealed partial class Typer
             within.RemoveAt(within.Count - 1);
         }
 
+        /// <summary>The scope of <paramref name="query"/>, which the walk comes to next; null where it isn't found.</summary>
+        protected QueryScope? Within(QuerySpecification query)
+        {
+            within.Add(query);
+            var scope = BoundHere();
+            within.RemoveAt(within.Count - 1);
+            return scope;
+        }
+
         /// <summary>The scope of the query the walk is in; null where one isn't found.</summary>
         protected QueryScope? BoundHere()
         {
             var here = bound;
             var queries = new Dictionary<QuerySpecification, QueryScope>(ReferenceEqualityComparer.Instance);
+            if (root is not null)
+                Add(root);
             foreach (var outer in within)
             {
                 if (here is null)
@@ -142,14 +226,33 @@ internal sealed partial class Typer
                     here = queries.GetValueOrDefault(query);
                 }
 
-                foreach (var source in outer is QuerySpecification ? here?.Sources ?? [] : [])
-                {
-                    if (source.Target is RelationTarget { Relation: DerivedTable derived })
-                        Add(derived.Query);
-                }
+                if (outer is QuerySpecification && here is not null)
+                    AddSources(here);
             }
 
             return here;
+
+            // A derived table that is pivoted is a source of the pivot's input.
+            void AddSources(QueryScope scope)
+            {
+                foreach (var source in scope.Sources)
+                {
+                    switch (source.Target)
+                    {
+                        case RelationTarget { Relation: DerivedTable derived }:
+                            Add(derived.Query);
+                            break;
+                        case RelationTarget { Relation: PivotTable { Input: var input } }:
+                            AddSources(input);
+                            break;
+                        case RelationTarget { Relation: UnpivotTable { Input: var input } }:
+                            AddSources(input);
+                            break;
+                        default:
+                            break;
+                    }
+                }
+            }
 
             void Add(BoundQuery query)
             {
@@ -173,12 +276,12 @@ internal sealed partial class Typer
         }
     }
 
-    private sealed class EvaluationFinder(Typer typer, ReadScope? scope, QueryScope? bound) : NestedQueries(typer, bound)
+    private sealed class EvaluationFinder(Typer typer, ReadScope? scope, QueryScope? bound, HashSet<QueryExpression> seen, BoundQuery? root = null) : NestedQueries(typer, bound, root)
     {
         private readonly Typer typer = typer;
 
-        /// <summary>How many subqueries deep the walk is.</summary>
-        private int subqueries;
+        /// <summary>How many subqueries deep the walk is, a query looked in for what its columns hold counting as one.</summary>
+        private int subqueries = root is null ? 0 : 1;
 
         public bool MayDiffer { get; private set; }
 
@@ -207,11 +310,12 @@ internal sealed partial class Typer
         public override void Visit(GlobalVariableExpression node) => MayDiffer |= TypingOf(node) is not { ReadsOnlyItsArguments: true };
 
         // A column holds what its relation's select list computed; one bound outside this expression is read through the scope,
-        // and one of a relation inside it (a subquery's) is read below, by the relation's name, or seen as the calls it holds.
+        // and one of a relation inside it (a subquery's) is read below, by the relation's name, or seen as the calls it holds. A name inside a subquery is looked
+        // for there first.
         public override void Visit(ColumnReferenceExpression node)
         {
             if (Again is null && scope is not null && node.ColumnType == ColumnType.Regular)
-                Again = typer.ComputedAgainIn(node, scope);
+                Again = typer.ComputedAgainIn(node, subqueries > 0 && BoundHere() is { } own ? scope.In(own) : scope, seen);
         }
 
         // An inline function's parameter is its argument, put in its place by the server, which copies it as written.
@@ -235,6 +339,18 @@ internal sealed partial class Typer
             subqueries--;
         }
 
+        // What a subquery reads that the source doesn't hold isn't known by name, so its sources are bound.
+        public override void ExplicitVisit(QuerySpecification node)
+        {
+            if (Again is null && subqueries > 0 && scope is not null)
+            {
+                var sources = (Within(node) ?? ((BoundSpecification)typer.binder.Bind(node, scope.Bound, scope.Names)).Scope).Sources;
+                Again = sources.Select(s => typer.UnreadAt(s, scope, s.WrittenName ?? "A subquery", typer.At(s.Syntax), seen)).FirstOrDefault(a => a is not null);
+            }
+
+            base.ExplicitVisit(node);
+        }
+
         // A CTE the name surely means, or else one it may mean: either may compute the value again.
         private CommonTable? Cte(NameEnvironment names, string name) =>
             names.Find(name, typer.model.Names) as CommonTable ?? (names.MayBeCtes(name, typer.model.Names) is [var mayBe, ..] ? mayBe : null);
@@ -243,8 +359,8 @@ internal sealed partial class Typer
         {
             if (Again is not null || subqueries == 0)
                 return;
-            if (scope is not null && Cte(scope.Names, node.Value) is { } cte && scope.Named.TryGetValue(cte, out var held))
-                Again = held.Values.Values?.Select(v => v.ComputedAgain).FirstOrDefault(c => c is not null);
+            if (scope is not null && Cte(scope.Names, node.Value) is { } cte && scope.Named.ContainsKey(cte))
+                Again = typer.InCte(cte, scope, seen);
             else if (typer.summaries.ClrCallers.Named(node.Value) is { } reaches)
                 Again = new ComputedAgain(node.Value, typer.At(node), reaches.Name) { IsUnread = reaches.IsUnread };
         }
