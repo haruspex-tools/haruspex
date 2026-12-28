@@ -4,8 +4,8 @@ namespace Haruspex.DifferentialTests;
 
 // The functions that say what the server has done since it started and where its files stand: the counting global variables,
 // PUBLISHINGSERVERNAME, GET_FILESTREAM_TRANSACTION_CONTEXT and fn_virtualfilestats; and which partition a value is in, and the
-// pointers of the old text types. Inference's README.md, "Session values", "The system rowsets" and "Partitions and text pointers",
-// gives the rules these rest on.
+// pointers of the old text types. docs/session-values.md gives the rules these rest on, and
+// so does Inference's README.md, "The system rowsets" and "Partitions and text pointers".
 public partial class FunctionObservationTests
 {
     private const string ServerCounters = """
@@ -303,7 +303,7 @@ public partial class FunctionObservationTests
         // The test's own server, linked to itself, since a linked server is the whole server's (the shared one is never changed).
         await server.RequireAsync();
         var token = TestContext.Current.CancellationToken;
-        await using var own = await RestartedServer.StartAsync(TestContext.Current.SendDiagnosticMessage);
+        await using var own = await RestartedServer.StartAsync(TestContext.Current.SendDiagnosticMessage, token);
         Assert.Equal("pointer: v", await own.ReadAsync(
             """
             CREATE TABLE dbo.obs_far (tn text NOT NULL);

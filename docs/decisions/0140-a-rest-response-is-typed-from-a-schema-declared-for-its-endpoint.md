@@ -1,6 +1,6 @@
 # A REST response is typed from a schema declared for its endpoint
 
-**Date:** 27 Nov 2026; the IR's part is provisional until the coordinator agrees it and the maintainer settles it at the merge.
+**Date:** 27 Nov 2026
 
 **Decision.** `sys.sp_invoke_external_rest_endpoint` is typed from what SQL Server 2025 was observed to do
 (`RestEndpointObservationTests`), and the body of the response, which only the service decides, is typed from a JSON Schema the

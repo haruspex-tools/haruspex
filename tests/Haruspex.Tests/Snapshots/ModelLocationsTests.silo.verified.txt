@@ -1,0 +1,36 @@
+column silo.bin.bin_id int at tables/bin.sql:4:5
+column silo.bin.label varchar(20) at tables/bin.sql:5:5
+column silo.bin.tonnes int at tables/bin.sql:6:5
+column silo.delivery.bin_id int at tables/delivery.sql:6:5
+column silo.delivery.delivery_id int at tables/delivery.sql:4:5
+column silo.delivery.ticket varchar(20) at tables/delivery.sql:5:5
+column silo.delivery.tonnes int at tables/delivery.sql:7:5
+column silo.sale.invoice varchar(20) at tables/sale.sql:5:5
+column silo.sale.sale_id int at tables/sale.sql:4:5
+column silo.sale.tonnes int at tables/sale.sql:6:5
+key silo.bin pk_bin (bin_id) at tables/bin.sql:4:34
+key silo.bin uq_bin_label (label) at tables/bin.sql:5:34
+key silo.delivery pk_delivery (delivery_id) at tables/delivery.sql:4:38
+key silo.delivery uq_delivery_ticket (ticket) at tables/delivery.sql:5:38
+key silo.sale pk_sale (sale_id) at tables/sale.sql:4:34
+key silo.sale uq_sale_invoice (invoice) at tables/sale.sql:5:34
+parameter silo.get_bin @label at procedures/get_bin.sql:2:31
+parameter silo.get_delivery @ticket at procedures/get_delivery.sql:2:36
+parameter silo.get_delivery_and_count @ticket at procedures/get_delivery_and_count.sql:2:46
+parameter silo.get_delivery_by_id @delivery_id at procedures/get_delivery_by_id.sql:2:42
+parameter silo.get_first_sale_and_bin @bin_id at procedures/get_first_sale_and_bin.sql:2:68
+parameter silo.get_first_sale_and_bin @invoice at procedures/get_first_sale_and_bin.sql:2:46
+parameter silo.get_sale @invoice at procedures/get_sale.sql:2:32
+parameter silo.get_sale_and_bin @bin_id at procedures/get_sale_and_bin.sql:2:62
+parameter silo.get_sale_and_bin @invoice at procedures/get_sale_and_bin.sql:2:40
+procedure silo.get_bin at procedures/get_bin.sql:2:1
+procedure silo.get_delivery at procedures/get_delivery.sql:2:1
+procedure silo.get_delivery_and_count at procedures/get_delivery_and_count.sql:2:1
+procedure silo.get_delivery_by_id at procedures/get_delivery_by_id.sql:2:1
+procedure silo.get_first_sale_and_bin at procedures/get_first_sale_and_bin.sql:2:1
+procedure silo.get_sale at procedures/get_sale.sql:2:1
+procedure silo.get_sale_and_bin at procedures/get_sale_and_bin.sql:2:1
+table silo.bin at tables/bin.sql:2:1
+table silo.delivery at tables/delivery.sql:2:1
+table silo.sale at tables/sale.sql:2:1
+view silo.sale_by_weight at views/sale_by_weight.sql:1:1

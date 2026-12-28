@@ -5,7 +5,7 @@ using Haruspex.Tests.Schemas;
 namespace Haruspex.Tests.Ir;
 
 /// <summary>
-/// The null rule <c>key-unusable</c> (<see cref="IrNullRule.KeyUnusable"/>, in provisional 0.49): a value encrypted, decrypted or
+/// The null rule <c>key-unusable</c> (<see cref="IrNullRule.KeyUnusable"/>, in 0.49): a value encrypted, decrypted or
 /// signed with a key that may not be usable. Written and read back, labelling its document 0.49 alone, and refused in a document
 /// labelled before it. Why: docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md.
 /// </summary>
@@ -27,7 +27,8 @@ public class IrKeyUnusableTests
         Assert.Equal(
             "it encrypts, decrypts or signs with a key that may not be usable: not open in the session, or not the key, passphrase, password or authenticator its bytes need",
             IrReasons.Text(IrNullRule.KeyUnusable));
-        Assert.Null(IrReasons.WayOut(IrNullRule.KeyUnusable));
+        var document = Document(Unusable);
+        Assert.Empty(IrWaysOut.Of(document, "PRow", document.Types["PRow"].Fields[0]));
     }
 
     [Fact]

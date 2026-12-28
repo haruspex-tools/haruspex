@@ -5,13 +5,13 @@ import * as v from 'valibot'
 export const TempTableFromABranchRowSchema = v.object({
   /**
    * Not known (caller-temp-table); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: create the temporary table before it is read. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain lib.temp_table_from_a_branch book_id
    */
   book_id: v.unknown(),
   /**
    * Not known (caller-temp-table); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: create the temporary table before it is read. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain lib.temp_table_from_a_branch title
    */
   title: v.unknown(),

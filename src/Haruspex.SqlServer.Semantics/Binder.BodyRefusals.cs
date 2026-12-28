@@ -33,7 +33,11 @@ public sealed partial class Binder
     /// <param name="definition">A view's or inline function's query, or a module's or query file's statements.</param>
     /// <param name="declarations">What the body declares, or null for none.</param>
     /// <param name="more">Refusals of the body found elsewhere, each in its place in the order.</param>
-    private ModuleRefusal? FirstRefusal(TSqlFragment definition, BodyDeclarations? declarations, IReadOnlyList<PlacedRefusal>? more = null)
+    /// <param name="unread">
+    /// The clauses of the body the server doesn't read, what an <c>UPDATE</c> sets through a target that can't take the write among them (observed:
+    /// <c>UnreadAssignmentObservationTests</c>): nothing inside one is checked.
+    /// </param>
+    private ModuleRefusal? FirstRefusal(TSqlFragment definition, BodyDeclarations? declarations, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null)
     {
         var found = new Checked();
         definition.Accept(found);
@@ -45,6 +49,12 @@ public sealed partial class Binder
             found.Statements.Where(s => Contains(s, fragment)).MaxBy(s => s.StartOffset);
         NameEnvironment NamesAt(TSqlStatement? statement) =>
             statement is StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: { } with } ? BindWith(with, start).Names : start;
+        ModuleRefusal Alone(PlacedRefusal placed) =>
+            placed.Why.OverMissingFunctions && (StatementOf(placed.At) is not { } own || CallsAFunction(own)
+                || found.Statements.OfType<DeclareTableVariableStatement>().Any(CallsAFunction)
+                || found.WithClauses.Concat<TSqlFragment>(found.Statements.OfType<MergeStatement>()).Any(f => f.StartOffset < own.StartOffset && CallsAFunction(f)))
+                ? placed.Why with { OverMissingFunctions = false }
+                : placed.Why;
         ModuleRefusal? Placed(ModuleRefusal? refused, TSqlFragment at) =>
             refused is null ? null : refused with { Statement = StatementOf(at) is { } statement ? At(statement) : null };
 
@@ -61,20 +71,22 @@ public sealed partial class Binder
             }
         }
 
-        foreach (var derived in found.Derived)
+        bool IsRead(TSqlFragment fragment) => unread?.Any(u => Contains(u, fragment)) != true;
+
+        foreach (var derived in found.Derived.Where(IsRead))
             checks.Add((Key(derived, End(derived), found), () => Placed(Derived(derived, NamesAt(StatementOf(derived))), derived)));
 
-        foreach (var values in found.Values)
+        foreach (var values in found.Values.Where(IsRead))
         {
             var rows = values.RowValues.Select(r => r.ColumnValues.Count).ToList();
             checks.Add((Key(values, End(values), found), () => Placed(ModuleRefusal.OfValues(values.Alias?.Value ?? "", [.. values.Columns.Select(c => c.Value)], rows, Model.Names), values)));
         }
 
-        foreach (var json in ForQueries.Of(definition).Where(q => q.Clause is JsonForClause && ModuleRefusal.ObservedAt(Model.CompatibilityLevel)))
+        foreach (var json in ForQueries.Of(definition).Where(q => q.Clause is JsonForClause && ModuleRefusal.ObservedAt(Model.CompatibilityLevel) && IsRead(q.Syntax)))
             checks.Add((Key(json.Syntax, End(json.Syntax), found), () => Placed(JsonNames(json, NamesAt(StatementOf(json.Syntax))), json.Syntax)));
 
-        foreach (var placed in more ?? [])
-            checks.Add((Key(placed.At, placed.Offset, found, placed.StoredBy), () => Placed(placed.Why, placed.At)));
+        foreach (var placed in (more ?? []).Where(p => IsRead(p.At)))
+            checks.Add((Key(placed.At, placed.Offset, found, placed.StoredBy), () => Placed(Alone(placed), placed.At)));
 
         // Refusals of one place keep the order they were given in: an inner expression's before one around it that ends there too.
         return checks.OrderBy(c => c.Key, Comparer<List<int>>.Create(Compare)).Select(c => c.Check()).FirstOrDefault(r => r is not null);
@@ -97,7 +109,7 @@ public sealed partial class Binder
     /// not observed, nothing is said of its columns, whose error may come after.
     /// </summary>
     private ModuleRefusal? OfRelation(string relation, string name, IList<Identifier> columns, BoundQuery query) =>
-        ForClauses.Of(query.Syntax) is JsonForClause && (Known(query, query.Names) is null || !ModuleRefusal.ObservedAt(Model.CompatibilityLevel))
+        ForClauses.Of(query.Syntax) is JsonForClause && (KnownNames(query) is null || !ModuleRefusal.ObservedAt(Model.CompatibilityLevel))
             ? null
             : ModuleRefusal.OfDerived(relation, name, [.. columns.Select(c => c.Value)], Known(query, query.RelationNames), Model.Names);
 
@@ -112,9 +124,19 @@ public sealed partial class Binder
         if (auto && ForQueries.NoTables(json.Query) is not null)
             return null;
         var query = Bind(json.Query, null, names);
-        return Known(query, query.Names) is { } keys && !keys.Any(k => k is not null && SqlcmdVariableReference.FirstIn(k) is not null)
+        return KnownNames(query) is { } keys && !keys.Any(k => k is not null && SqlcmdVariableReference.FirstIn(k) is not null)
             ? ModuleRefusal.OfJson(json.Shown(At(json.Syntax)), keys, auto)
             : null;
+    }
+
+    /// <summary>
+    /// The names of a query's columns, null for one without a name; null altogether where one of them isn't known, as a star's that can't be expanded.
+    /// </summary>
+    /// <param name="query">The query, or a set operation, whose names are its first query's.</param>
+    public static EquatableArray<string?>? KnownNames(BoundQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return Known(query, query.Names);
     }
 
     /// <summary>
@@ -167,6 +189,9 @@ public sealed partial class Binder
             QuerySpecification query when query.SelectElements.Any(In) => 6,
             QuerySpecification query when In(query.OrderByClause) => 7,
             QuerySpecification => 8,
+
+            // The number of rows a FETCH gives is checked before the OFFSET's, which is written first (observed: RefusedClauseObservationTests).
+            OffsetClause clause => In(clause.FetchExpression) ? 1 : 2,
             UpdateSpecification update when In(update.FromClause) => 1,
             UpdateSpecification update when In(update.WhereClause) => 2,
             UpdateSpecification update when In(update.TopRowFilter) => 3,
@@ -237,6 +262,8 @@ public sealed partial class Binder
         public override void Visit(TSqlStatement node) => Statements.Add(node);
 
         public override void Visit(QuerySpecification node) => Clauses.Add(node);
+
+        public override void Visit(OffsetClause node) => Clauses.Add(node);
 
         public override void Visit(UpdateSpecification node) => Clauses.Add(node);
 

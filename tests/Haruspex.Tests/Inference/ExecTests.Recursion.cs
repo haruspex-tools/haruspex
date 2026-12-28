@@ -70,6 +70,26 @@ public partial class ExecTests
         Assert.Contains(doc.Unknowns, u => u.Object == "dbo.outer_p" && u.Path == "results[0][].a");
     }
 
+    /// <summary>Which body of a procedure that another statement alters runs isn't known, so it may change any table the recursion reads.</summary>
+    [Theory]
+    [InlineData("ALTER PROCEDURE dbo.h AS ALTER TABLE #t ALTER COLUMN x nvarchar(9)", true)]
+    [InlineData("CREATE PROCEDURE dbo.other AS SELECT 1 AS n", false)]
+    public void A_recursive_call_may_change_a_table_by_a_procedure_defined_again(string script, bool isDoubted)
+    {
+        var doc = Infer(
+            ("h", "CREATE PROCEDURE dbo.h AS SET NOCOUNT ON; DECLARE @i int = 1"),
+            ("b", """
+                CREATE PROCEDURE dbo.b @n int AS
+                SET NOCOUNT ON;
+                IF @n > 0 BEGIN DECLARE @m int = @n - 1; EXEC dbo.b @m WITH RESULT SETS NONE; SELECT t.x FROM #t AS t; END
+                ELSE EXEC dbo.h WITH RESULT SETS NONE;
+                """),
+            ("p", "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; CREATE TABLE #t (x int NOT NULL); INSERT #t VALUES (1); EXEC dbo.b 1;"),
+            ("z", script));
+
+        Assert.Equal(isDoubted, doc.Unknowns.Any(u => u.Object == "dbo.p"));
+    }
+
     [Fact]
     public void A_recursive_call_from_changed_tables_is_read_from_those_tables()
     {

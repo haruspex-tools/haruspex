@@ -92,7 +92,7 @@ public class ParameterDeclarationTests
     [Fact]
     public void A_caller_passing_its_parameter_to_a_declared_one_stays_a_string_and_is_told_to_declare_its_own()
     {
-        // A declaration is a person's claim, and inferred content is proven (6n-b): the caller stays a string, with a note.
+        // A declaration is a person's claim, and inferred content is proven: the caller stays a string, with a note.
         var doc = Run("CREATE PROCEDURE shop.caller @o nvarchar(max) AS SELECT json_value(@o, '$.x') AS x; EXEC shop.place_order @order = @o;", parameters: Configured).Expected();
 
         var parameter = Object(doc, "shop.caller").Parameters.Single(p => p.Name == "@o");
@@ -136,6 +136,18 @@ public class ParameterDeclarationTests
         Assert.All(Object(doc, "shop.place_order").Parameters.Where(p => p.Name != "@order"), p => Assert.Null(p.Content));
         var claim = Assert.Single(doc.Overrides, o => o.Setting == IrOverrideSetting.ParameterJson);
         Assert.Equal(("shop.place_order", "results", "shop.place_order.@order"), (claim.Object, claim.Path, claim.Via));
+    }
+
+    /// <summary>The type of a changed procedure's parameter is another definition's, but its JSON is what a person says of it, as a result's is.</summary>
+    [Fact]
+    public void A_changed_procedure_s_parameter_keeps_the_json_declared_for_it_beside_its_unknown_type()
+    {
+        var doc = Run("DROP PROCEDURE shop.place_order;", parameters: Configured).Expected();
+
+        var parameter = Assert.Single(Object(doc, "shop.place_order").Parameters, p => p.Name == "@order");
+        Assert.Equal(new IrUnknownType(IrUnknownReason.Redefined), parameter.Type);
+        Assert.Equal(["lines", "mode", "note"], Fields(doc, Assert.IsType<IrRef>(parameter.Content)).Select(f => f.Name).Order(StringComparer.Ordinal));
+        Assert.Contains(doc.Unknowns, u => u.Object == "shop.place_order" && u.Path == "parameters.@order" && u.Reason == IrUnknownReason.Redefined);
     }
 
     [Fact]
@@ -263,6 +275,22 @@ public class ParameterDeclarationTests
         Assert.Contains(doc.Overrides, o => o.Setting == IrOverrideSetting.ParameterJson && o.Via == "shop.modes.@doc");
     }
 
+    /// <summary>One of the type json nests as the object declared, not as a string that holds it.</summary>
+    [Fact]
+    public void An_inline_function_s_declared_json_parameter_nests_as_its_json()
+    {
+        var doc = Run(
+            """
+            CREATE FUNCTION shop.wrapped(@doc json) RETURNS TABLE AS RETURN SELECT @doc AS doc;
+            GO
+            CREATE PROCEDURE shop.p @order json AS SELECT w.doc FROM shop.wrapped(@order) AS w FOR JSON PATH;
+            """,
+            parameters: """ "shop.wrapped.@doc": { "jsonSchema": "schemas/order.schema.json" } """,
+            selected: "shop.p").Expected();
+
+        Assert.Contains("mode", Fields(doc, FieldOf(doc, "shop.p", "doc").Type).Select(f => f.Name));
+    }
+
     [Fact]
     public void A_multi_statement_function_s_declared_parameter_types_its_reads_and_its_caller_lists_the_claim()
     {
@@ -275,6 +303,55 @@ public class ParameterDeclarationTests
         Assert.Equal(["sku"], Fields(doc, Assert.IsType<IrArray>(lines.Type).Items).Select(f => f.Name));
         var claim = Assert.Single(doc.Overrides, o => o.Setting == IrOverrideSetting.ParameterJson);
         Assert.Equal(("shop.p", "shop.line_docs.@doc"), (claim.Object, claim.Via));
+    }
+
+    // ---- a parameter of the type json -----------------------------------------------------------------------------
+
+    [Fact]
+    public void A_declared_json_parameter_is_of_the_type_json_so_a_constructor_given_it_nests_as_an_object()
+    {
+        // Text would nest as a string, and its DATALENGTH would be a bigint (observed in JsonTypeObservationTests).
+        foreach (var given in (string[])["@doc", "json_query(@doc)", "(SELECT d.v FROM (SELECT @doc AS v) AS d)"])
+        {
+            var choice = $"CASE WHEN @i < 3 THEN json_object('a': {given}) END";
+            foreach (var select in (string[])[$"json_object('x': {choice})", $"json_query((SELECT {choice} AS x FOR JSON PATH, WITHOUT_ARRAY_WRAPPER))"])
+            {
+                var doc = Read(select);
+                Assert.Equal(["fast", "slow"], ModeIn(doc, FieldOf(doc, "shop.p", "r").Type));
+            }
+
+            Assert.NotEqual("bigint", (FieldOf(Read($"datalength({choice})"), "shop.p", "r").Type as IrScalar)?.Sql);
+        }
+
+        static IrDocument Read(string select) => Run(
+            $"CREATE PROCEDURE shop.p @i int, @doc json AS SELECT {select} AS r;",
+            parameters: """ "shop.p.@doc": { "jsonSchema": "schemas/order.schema.json" } """).Expected();
+    }
+
+    [Fact]
+    public void A_function_s_declared_json_parameter_is_of_the_type_json_so_a_constructor_given_it_nests_as_an_object()
+    {
+        var doc = Run(
+            """
+            CREATE FUNCTION shop.wrapped(@i int, @doc json) RETURNS nvarchar(max) AS
+            BEGIN
+                RETURN json_object('x': CASE WHEN @i < 3 THEN json_object('a': @doc) END);
+            END;
+            GO
+            CREATE PROCEDURE shop.p @i int, @doc json AS SELECT json_query(shop.wrapped(@i, @doc)) AS r;
+            """,
+            parameters: """ "shop.wrapped.@doc": { "jsonSchema": "schemas/order.schema.json" } """,
+            selected: "shop.p").Expected();
+
+        Assert.Equal(["fast", "slow"], ModeIn(doc, FieldOf(doc, "shop.p", "r").Type));
+    }
+
+    /// <summary>The values of <c>mode</c> in <c>{"x": {"a": …}}</c>; the test fails where <c>x</c> isn't claimed to be an object.</summary>
+    private static string[] ModeIn(IrDocument doc, IrType type)
+    {
+        var x = Assert.Single(Fields(doc, Assert.IsType<IrRef>(Assert.IsType<IrJsonText>(type).Content)), f => f.Name == "x");
+        var a = Assert.Single(Fields(doc, Assert.IsType<IrRef>(x.Type)), f => f.Name == "a");
+        return Values(Assert.Single(Fields(doc, Assert.IsType<IrRef>(a.Type)), f => f.Name == "mode"));
     }
 
     // ---- a varchar parameter's code page ------------------------------------------------------------------------

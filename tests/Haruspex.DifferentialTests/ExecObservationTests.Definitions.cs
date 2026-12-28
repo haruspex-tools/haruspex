@@ -219,4 +219,14 @@ public partial class ExecObservationTests
                 ["CREATE SYNONYM dbo.obs_bin FOR dbo.obs_bin_small;"],
                 "BEGIN TRY EXEC sp_executesql N'CREATE SYNONYM dbo.obs_bin FOR dbo.obs_bin_large;'; END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS refused; END CATCH; SELECT base_object_name AS target FROM sys.synonyms WHERE name = N'obs_bin';")).Sets);
     }
+
+    [Fact]
+    public async Task A_name_in_full_width_letters_runs_the_procedure_of_that_name()
+    {
+        // As long as sp_executesql, which it isn't. In full-width letters that one runs a string where the server's collation ignores width
+        // (RenamedObjectObservationTests).
+        const string Saplings = "\uFF54\uFF41\uFF4C\uFF4C\uFF3F\uFF53\uFF41\uFF50\uFF4C\uFF49\uFF4E\uFF47\uFF53";
+
+        Assert.Equal("n: 1", (await Run([$"CREATE PROCEDURE dbo.{Saplings} AS SELECT 1 AS n;"], $"EXEC dbo.{Saplings}")).ToString());
+    }
 }

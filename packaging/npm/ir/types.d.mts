@@ -22,9 +22,10 @@ export type IrDocument = {
    * The IR's version, which a reader checks before anything else, the oldest that says all the document says: 0.49
    * for a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a
    * step, a table type's column is JSON text, a value may be null for a key it can't use (key-unusable) or in a row
-   * its table never checked (proposed-row), or a source's compatibility level is declared, else 0.48 for one
-   * holding the definition of an xml schema collection, a CLR type or an assembly, else 0.47 for one in which a
-   * field's side says optional, else 0.46.
+   * its table never checked (proposed-row), a value or a result is unknown because the database refuses its SQL
+   * (refused), or a source's compatibility level is declared, else 0.48 for one holding the definition of an xml
+   * schema collection, a CLR type or an assembly, else 0.47 for one in which a field's side says optional, else
+   * 0.46.
    */
   readonly "irVersion": "0.46" | "0.47" | "0.48" | "0.49";
   /**
@@ -79,6 +80,14 @@ export type IrDocument = {
      * Wider than the format: the reader also checks `maximum`, `minimum`.
      */
     readonly "compatibilityLevel"?: number;
+    /**
+     * The database's default collation, such as Latin1_General_100_CI_AS (0.49), whose code page decides which
+     * characters a char or varchar keeps. Given only where a parameter is one, or a key of a parameter's JSON is read
+     * as one without a collation of its own. In a document that has one, leaving it out says that it isn't known; in
+     * any other, that nothing needs it.
+     * Wider than the format: the reader also checks `minLength`.
+     */
+    readonly "collation"?: string;
     /**
      * The options the callers' sessions are declared to set, by the dialect's name for each: true for on, false for
      * off. Left out when none is declared.
@@ -148,6 +157,14 @@ export type IrDocument = {
        * Wider than the format: the reader also checks `maximum`, `minimum`.
        */
       readonly "compatibilityLevel"?: number;
+      /**
+       * The database's default collation, such as Latin1_General_100_CI_AS (0.49), whose code page decides which
+       * characters a char or varchar keeps. Given only where a parameter is one, or a key of a parameter's JSON is read
+       * as one without a collation of its own. In a document that has one, leaving it out says that it isn't known; in
+       * any other, that nothing needs it.
+       * Wider than the format: the reader also checks `minLength`.
+       */
+      readonly "collation"?: string;
       /**
        * The options the callers' sessions are declared to set, by the dialect's name for each: true for on, false for
        * off. Left out when none is declared.
@@ -400,7 +417,7 @@ export type IrUnknown = {
   readonly "object": string;
   /** Where in the object, in the IR's path syntax. */
   readonly "path": string;
-  readonly "reason": "unsupported-statement" | "external-code" | "redefined" | "unsupported-query" | "unsupported-expression" | "unsupported-source" | "unsupported-sql-type" | "unresolved-table" | "unresolved-column" | "unnamed-column" | "duplicate-column" | "unresolved-recursion" | "json-shape-unknown" | "caller-temp-table" | "varying-results" | "dynamic-sql" | "procedure-variable" | "system-procedure" | "missing-procedure" | "ambiguous-procedure" | "trigger-results" | "hidden-column" | "encrypted-definition" | "sqlcmd-variable" | "undecided-parameter";
+  readonly "reason": "unsupported-statement" | "external-code" | "redefined" | "unsupported-query" | "unsupported-expression" | "unsupported-source" | "unsupported-sql-type" | "unresolved-table" | "unresolved-column" | "unnamed-column" | "duplicate-column" | "unresolved-recursion" | "json-shape-unknown" | "caller-temp-table" | "varying-results" | "dynamic-sql" | "procedure-variable" | "system-procedure" | "missing-procedure" | "ambiguous-procedure" | "trigger-results" | "hidden-column" | "encrypted-definition" | "sqlcmd-variable" | "undecided-parameter" | "refused";
   /** A human-readable explanation. */
   readonly "detail": string;
   /** The source location of the construct. */
@@ -589,6 +606,14 @@ export type IrField = {
   /** Whether the value can be null. */
   readonly "nullable": boolean;
   readonly "nullableBecause"?: IrReasons;
+  /**
+   * For a key of a parameter's inferred JSON (0.49): each way the procedure reads its value as a scalar, no two
+   * alike, sorted by how, then by SQL type and then by collation. Left out for every other field and for a key read
+   * only as an object or an array. On a key that takes a scalar, a list left out means that the reads aren't given,
+   * never that there are none.
+   * Wider than the format: the reader also checks `minItems`.
+   */
+  readonly "reads"?: ReadonlyArray<IrKeyRead>;
   readonly "from"?: IrFrom;
   /**
    * In a document combining two databases (0.25), the field as each gave it; a side is left out where that database
@@ -804,6 +829,32 @@ export type IrReason = {
  */
 export type IrReasons = ReadonlyArray<IrReason>;
 
+/** One way the procedure reads a key of a parameter's inferred JSON (0.49). */
+export type IrKeyRead = {
+  /**
+   * with-column: a column of OPENJSON … WITH. json-value: JSON_VALUE, whose text of over 4,000 characters is NULL
+   * and isn't cut. object: a read that keeps an object around the key whole, so the key's value is returned as it
+   * was sent, converted to no type.
+   */
+  readonly "by": "with-column" | "json-value" | "object";
+  /**
+   * The scalar it is read as. Left out for a with-column whose type isn't known, which may keep any value; and for
+   * every object, which isn't that: it has no type because it keeps the value whole.
+   */
+  readonly "type"?: IrScalar;
+  /**
+   * The collation a with-column writes for its column (COLLATE), whose code page decides which characters a char or
+   * varchar keeps. Left out where it writes none: its text is then in the database's own.
+   */
+  readonly "collation"?: string;
+  /** The read is certain to run in every call that sends the key. Left out when false. */
+  readonly "certain"?: true;
+} & (
+  | { readonly "by": "with-column" }
+  | { readonly "by": "json-value"; readonly "type": IrScalar; readonly "collation"?: never }
+  | { readonly "by": "object"; readonly "type"?: never; readonly "collation"?: never }
+);
+
 /**
  * The table columns a value is read from, in the order the SQL first reads them (0.25). Left out when it reads
  * none directly.
@@ -939,7 +990,7 @@ export type IrImport = {
 /** A value whose type is not known. */
 export type IrUnknownType = {
   readonly "kind": "unknown";
-  readonly "reason": "unsupported-statement" | "external-code" | "redefined" | "unsupported-query" | "unsupported-expression" | "unsupported-source" | "unsupported-sql-type" | "unresolved-table" | "unresolved-column" | "unnamed-column" | "duplicate-column" | "unresolved-recursion" | "json-shape-unknown" | "caller-temp-table" | "varying-results" | "dynamic-sql" | "procedure-variable" | "system-procedure" | "missing-procedure" | "ambiguous-procedure" | "trigger-results" | "hidden-column" | "encrypted-definition" | "sqlcmd-variable" | "undecided-parameter";
+  readonly "reason": "unsupported-statement" | "external-code" | "redefined" | "unsupported-query" | "unsupported-expression" | "unsupported-source" | "unsupported-sql-type" | "unresolved-table" | "unresolved-column" | "unnamed-column" | "duplicate-column" | "unresolved-recursion" | "json-shape-unknown" | "caller-temp-table" | "varying-results" | "dynamic-sql" | "procedure-variable" | "system-procedure" | "missing-procedure" | "ambiguous-procedure" | "trigger-results" | "hidden-column" | "encrypted-definition" | "sqlcmd-variable" | "undecided-parameter" | "refused";
 };
 
 /** A table column a value is read from (0.25). */

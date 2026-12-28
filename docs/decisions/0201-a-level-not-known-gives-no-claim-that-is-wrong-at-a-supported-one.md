@@ -36,7 +36,7 @@ covers only a construct some levels lack, which is typed where the level isn't k
 
 **Context.** A folder of scripts records no level, and a project may give none. The rules were observed at level 170, most of them
 at 130 and above, and nothing said what a rule observed only there claims of a database at 120. The tests
-that observe these rules, run again at each level, showed the claims that are wrong below 130. The coordinator approved the rule on
+that observe these rules, run again at each level, showed the claims that are wrong below 130. The rule was decided on
 12 Dec 2026.
 
 **Alternatives.**

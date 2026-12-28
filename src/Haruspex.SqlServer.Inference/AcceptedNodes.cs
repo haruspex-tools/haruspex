@@ -13,7 +13,7 @@ namespace Haruspex.SqlServer.Inference;
 /// </summary>
 /// <remarks>
 /// A property no rule reads is read as its default, so a node carrying it would be typed as another node: the claim would be
-/// about other SQL (audit finding F005: <c>json_query(x WITH ARRAY WRAPPER)</c> was typed as <c>x</c>'s object). So no property
+/// about other SQL (<c>json_query(x WITH ARRAY WRAPPER)</c> was typed as <c>x</c>'s object). So no property
 /// goes unlisted. <c>ClauseTableTests</c> compares this table with ScriptDom's own properties, by reflection, in both
 /// directions, and checks that ScriptDom derives no node type from one listed here, so a new version of ScriptDom that adds a
 /// property or a node fails a test until someone decides how it is read

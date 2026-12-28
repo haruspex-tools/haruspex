@@ -51,9 +51,9 @@ public sealed partial class Binder
                 if (surely.Count > 1)
                     return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, Repeated(qualifier), at));
                 if (surely.Count == 1)
-                    return FromSource(surely[0].Source, name, at);
+                    return FromNamed(surely[0].Source, qualifier, name, scope, at);
                 if (named.Count == 1 && !Further(s.Parent, x => SourcesNamedBy(qualifier, x.Sources).Any(n => QualifierOutranks(qualifier, named[0], n))))
-                    return FromSource(named[0].Source, name, at);
+                    return FromNamed(named[0].Source, qualifier, name, scope, at);
                 if (named.Count > 0)
                     return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, Unsettled(string.Join('.', qualifier.Select(i => i.Value)), named.Select(n => n.Source.Alias ?? "a source")), at));
                 continue;
@@ -245,10 +245,19 @@ public sealed partial class Binder
 
     /// <summary>
     /// How a source's column names are compared: by the server's collation for a temporary table's or a table variable's, which
-    /// are tempdb's, and by the database's for every other (observed: A_name_the_database_decides_is_compared_by_its_collations_rules).
+    /// are tempdb's, and by the database's for every other (observed: A_name_the_database_decides_is_compared_by_its_collations_rules),
+    /// which is the other database's for a table of one (observed: Another_databases_columns_are_told_apart_by_its_own_collation).
     /// </summary>
-    private NameComparison NamesOf(BoundSource source) =>
-        source.Target is RelationTarget { Relation: TemporaryTable or TableVariable } ? NameComparison.Server : Model.Names;
+    /// <param name="source">The source.</param>
+    /// <param name="model">The project's model.</param>
+    internal static NameComparison NamesOf(BoundSource source, DatabaseModel model) => source.Target switch
+    {
+        RelationTarget { Relation: TemporaryTable or TableVariable } => NameComparison.Server,
+        TableTarget { Table.Name.Database: { } other } => SystemViews.NamesIn(model, other),
+        _ => model.Names,
+    };
+
+    private NameComparison NamesOf(BoundSource source) => NamesOf(source, Model);
 
     /// <summary>The names of a source's columns, in order; null when they aren't known.</summary>
     private static EquatableArray<string>? ColumnsOf(BoundSource source) => source.Target switch
@@ -277,6 +286,46 @@ public sealed partial class Binder
     private string Unsettled(string name, IEnumerable<string> candidates) =>
         $"{name} may be {string.Join(" or ", candidates)}, or a column of another source, beside it or further out: which depends on how {Model.Names.Describe} compares names, which haruspex doesn't model.";
 
+    /// <summary>
+    /// The column of the source a qualifier names. Where that source hasn't it, SQL Server looks for a column by the qualifier instead, in any source in scope, and reads
+    /// its property: <c>g.STSrid</c>, where <c>g</c> is a table's alias and a column of another (observed:
+    /// <c>A_name_that_is_a_source_and_a_column_is_read_as_the_columns_property</c>). So the name is given no error where such a column may be there.
+    /// </summary>
+    private Resolution FromNamed(BoundSource source, List<Identifier> qualifier, string name, QueryScope scope, SourceLocation at)
+    {
+        if (FromSource(source, name, at) is not MissingColumn missing)
+            return FromSource(source, name, at);
+        var column = qualifier[^1].Value;
+        return Further(scope, s => (qualifier.Count == 1 ? s.Sources : SourcesNamedBy([qualifier[0]], s.Sources).Select(n => n.Source)).Any(x => MayHaveProperty(x, column, name)))
+            ? new MissingColumn(missing.Problem with { Detail = $"{missing.Problem.Detail.TrimEnd('.')}, but it may be a property of a column named {column}." }) { Owner = source }
+            : missing;
+    }
+
+    /// <summary>The properties of <c>geometry</c>, <c>geography</c> and <c>hierarchyid</c>, which SQL Server compares by case whatever the collation (observed: <c>The_properties_of_a_system_clr_type</c>).</summary>
+    private static readonly HashSet<string> SystemProperties = new(StringComparer.Ordinal) { "STX", "STY", "Lat", "Long", "STSrid", "HasZ", "HasM", "IsNull", "Z", "M" };
+
+    /// <summary>
+    /// Whether a source may have a column of a type with properties, by the name <paramref name="column"/>. A column of <c>xml</c> has none, but is refused for that and
+    /// not as missing (227). One whose type isn't known may be of such a type. So may one of a source whose columns aren't known, which counts only where a system type
+    /// has the property or the project has a CLR type: almost any name would count otherwise.
+    /// </summary>
+    private bool MayHaveProperty(BoundSource source, string column, string property)
+    {
+        if (IsUnlisted(source))
+            return SystemProperties.Contains(property) || Model.UserTypes.Any(t => t is ClrType);
+        if (Match(source, column) == NameMatch.Different)
+            return false;
+        var table = source.Target switch
+        {
+            TableTarget { Table: var own } => own,
+            RelationTarget { Relation: TableVariable { Declaration: var declared } } => declared,
+            RelationTarget { Relation: PseudoTable { Written: var written } } => written,
+            _ => null,
+        };
+        var names = NamesOf(source);
+        return table is null || table.Columns.Any(c => names.Compare(c.Name, column) != NameMatch.Different && SchemaRules.ResolveType(Model, c.Type) is not { BuiltIn.Kind: SqlTypeKind.BuiltIn });
+    }
+
     private Resolution FromSource(BoundSource source, string name, SourceLocation at)
     {
         var names = NamesOf(source);
@@ -295,6 +344,13 @@ public sealed partial class Binder
         var columns = ColumnsOf(source) ?? [];
         var matched = columns.Select((c, i) => (Name: c, Index: i, Match: names.Compare(c, name))).Where(c => c.Match != NameMatch.Different).ToList();
         var sure = matched.Where(c => c.Match == NameMatch.Same).ToList();
+
+        // OPENJSON may give two columns of one name, and the first the collation takes for the name is read (observed:
+        // Openjson_gives_two_columns_of_one_name_and_a_name_reads_the_first). One before it that it only may take leaves that unknown.
+        if (source.Target is RelationTarget { Relation: OpenJsonCall openJson } && matched is [{ Match: NameMatch.Same } first, ..])
+            return new RelationColumn(source, openJson, first.Index);
+        if (source.Target is RelationTarget { Relation: OpenJsonCall } && sure.Count > 0)
+            sure = matched;
         var chosen = sure.Count > 0 ? sure : matched;
         var owner = source.Target is TableTarget { Table.Name: var tableName } ? tableName.ToString() : ((RelationTarget)source.Target).Relation.Name;
         if (chosen.Count > 1)
@@ -337,7 +393,7 @@ public sealed partial class Binder
     /// <c>OUTPUT … INTO t (a, b)</c>), by its last part, ignoring case and trailing spaces; -1 for one the target doesn't have. A table's columns
     /// differ by more than case (reading refuses a pair that differs only in case, HAR1022, decision 0119), so this finds the one
     /// the collation can take the name for; under a collation that compares by case a list that names it in another case is
-    /// refused at CREATE (207), and claims nothing.
+    /// refused at CREATE (207), and claims nothing. One that would mean another column there leaves the table unknown (decision 0265).
     /// </summary>
     /// <param name="listed">The column list.</param>
     /// <param name="columns">The target's columns, in order.</param>
@@ -413,6 +469,30 @@ public sealed partial class Binder
             FirstTokenIndex = column.FirstTokenIndex,
             LastTokenIndex = column.LastTokenIndex,
             ScriptTokenStream = column.ScriptTokenStream,
+        };
+    }
+
+    /// <summary>
+    /// The column a reference that is no column may be a property of, placed where it is written: <c>t.place</c> of <c>t.place.Lat</c>, which
+    /// the parser gives as a column with a part too many. Null when <paramref name="reference"/> is a column of <paramref name="scope"/>, or has one part.
+    /// </summary>
+    /// <param name="reference">The reference as written.</param>
+    /// <param name="scope">The scope of the query it is read in.</param>
+    public ColumnReferenceExpression? ColumnOfProperty(ColumnReferenceExpression reference, QueryScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        if (reference.MultiPartIdentifier is not { Identifiers.Count: > 1 } written || Resolve(reference, scope) is not Unresolved)
+            return null;
+        var parts = new MultiPartIdentifier();
+        foreach (var part in written.Identifiers.SkipLast(1))
+            parts.Identifiers.Add(part);
+        return new ColumnReferenceExpression
+        {
+            ColumnType = ColumnType.Regular,
+            MultiPartIdentifier = parts,
+            FirstTokenIndex = reference.FirstTokenIndex,
+            LastTokenIndex = reference.LastTokenIndex,
+            ScriptTokenStream = reference.ScriptTokenStream,
         };
     }
 }

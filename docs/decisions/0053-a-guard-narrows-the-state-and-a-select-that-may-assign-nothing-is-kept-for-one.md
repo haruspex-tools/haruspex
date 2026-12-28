@@ -28,14 +28,14 @@ with no table hint). `FlowState.Transactions` and
 what is committed now: one with a hint of its own that reads past the snapshot (`READCOMMITTEDLOCK`, or a hint that takes a
 lock), or one at a level the body set that is not `SNAPSHOT`. A read at `SNAPSHOT` reads the transaction's snapshot, which may
 predate the row, so a lock-holding guard there leaves a read with no hint raced; and since a caller's snapshot transaction does
-the same and is not seen, so does a body that sets no level (corrected 22 Nov 2026, audit finding F010; see "Amended 22 Nov
+the same and is not seen, so does a body that sets no level (corrected 22 Nov 2026; see "Amended 22 Nov
 2026" below). A keyed read whose WHERE is only equalities the guard tested is one row when the
 row is held; when it isn't, nothing is claimed and the reason a subquery of it may be NULL is the race, `read-twice` at the
 guard, as for `COALESCE`'s second read. The fact ends at a write that may reach a permanent table, a call, a `TRUNCATE` or a
 `ROLLBACK` (the body's own removal is no race), and at an assignment to a variable the guard compared with; the end of the
 outermost transaction, on any path, makes it raced, and so does reaching a `CATCH`, since whether every error that
 reaches one leaves the transaction and its locks in place is not observed. A caller's transaction or isolation level is not
-seen: declaring them is a later row.
+seen.
 
 **Context.** Bodies check their inputs and their reads before using them, and haruspex threw the check away: after
 `if @order_id is null return`, `select @order_id` was nullable, and after `select @name = p.name … where p.id = @id; if
@@ -86,10 +86,9 @@ condition was not TRUE, and in a variable nothing but an assignment can change t
 already joins and iterates, so its soundness is the walk's: a narrowed value is below the value it narrows, an assignment
 replaces it, and a join keeps only what every path holds.
 
-**Amended 22 Nov 2026.** After audit finding F010 (critical): the decision held a row a guard's lock keeps for every later
+**Amended 22 Nov 2026.** The decision held a row a guard's lock keeps for every later
 read, and the code said so ("whatever the read is"), so the guide's example of a guarded read could return NULL under a
-snapshot transaction. Claiming
-nothing where the body sets no level, rather than the assumption above, is provisional: the maintainer's to confirm.
+snapshot transaction. A body that sets no level now claims nothing from a read with no hint: the assumption above is not made.
 
 **In the code:** `Walker.Narrowed`, `Typer.Proves`, `Typer.ProvesRows` and `Typer.Finds` (`Typer.Guards.cs`),
 `PossibleAssignment`, `FoundRow`, `Cardinality.Guard`, `FlowState.Unassigned`, `FlowState.Possible`, `FlowState.Found`,

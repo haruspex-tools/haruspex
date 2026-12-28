@@ -46,7 +46,22 @@ public static class ConfigReader
     /// <param name="reserved">The words the generated code's language keeps, which no name in the file may be; none if null.</param>
     /// <param name="deprecations">The names the file is still read under, though replaced; <see cref="Deprecations.Shipped"/> if null.</param>
     /// <returns>The config, with any warnings; or, when it has an error, every problem found.</returns>
-    public static Outcome<HaruspexConfig> Read(string path, ReservedWords? reserved = null, Deprecations? deprecations = null)
+    public static Outcome<HaruspexConfig> Read(string path, ReservedWords? reserved = null, Deprecations? deprecations = null) =>
+        ReadFile(path, reserved, deprecations, documents: true);
+
+    /// <summary>
+    /// Reads and checks the file at <paramref name="path"/> without its services' OpenAPI documents: each service is checked as it is
+    /// written, and its document is neither read nor fetched, so the config declares none of its operations. For a command that needs
+    /// only where the config file's folders are.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="reserved">The words the generated code's language keeps, which no name in the file may be; none if null.</param>
+    /// <param name="deprecations">The names the file is still read under, though replaced; <see cref="Deprecations.Shipped"/> if null.</param>
+    /// <returns>The config, with any warnings; or, when it has an error, every problem found.</returns>
+    public static Outcome<HaruspexConfig> ReadWithoutDocuments(string path, ReservedWords? reserved = null, Deprecations? deprecations = null) =>
+        ReadFile(path, reserved, deprecations, documents: false);
+
+    private static Outcome<HaruspexConfig> ReadFile(string path, ReservedWords? reserved, Deprecations? deprecations, bool documents)
     {
         ArgumentNullException.ThrowIfNull(path);
         byte[] bytes;
@@ -60,7 +75,7 @@ public static class ConfigReader
         }
 
         // Never null: the full path of the file read above, which is never a root.
-        return Read(bytes, path, Path.GetDirectoryName(Path.GetFullPath(path))!, reserved, deprecations);
+        return Read(bytes, path, Path.GetDirectoryName(Path.GetFullPath(path))!, reserved, deprecations, documents);
     }
 
     /// <summary>Reads and checks config text.</summary>
@@ -70,14 +85,17 @@ public static class ConfigReader
     /// <param name="reserved">The words the generated code's language keeps, which no name in the file may be; none if null.</param>
     /// <param name="deprecations">The names the file is still read under, though replaced; <see cref="Deprecations.Shipped"/> if null.</param>
     /// <returns>The config, with any warnings; or, when it has an error, every problem found.</returns>
-    public static Outcome<HaruspexConfig> Read(byte[] utf8, string file, string directory, ReservedWords? reserved = null, Deprecations? deprecations = null)
+    public static Outcome<HaruspexConfig> Read(byte[] utf8, string file, string directory, ReservedWords? reserved = null, Deprecations? deprecations = null) =>
+        Read(utf8, file, directory, reserved, deprecations, documents: true);
+
+    private static Outcome<HaruspexConfig> Read(byte[] utf8, string file, string directory, ReservedWords? reserved, Deprecations? deprecations, bool documents)
     {
         ArgumentNullException.ThrowIfNull(utf8);
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(directory);
         return ConfigJson.Parse(utf8, file).Then(root =>
         {
-            var reader = new Checker(file, directory, reserved ?? ReservedWords.None);
+            var reader = new Checker(file, directory, reserved ?? ReservedWords.None, byUser: true, documents);
             var renamed = new ConfigRenames(deprecations ?? Deprecations.Shipped, file, reader.Problems).Rename(root, [], "");
             var config = reader.Root(renamed, directory);
 
@@ -100,13 +118,14 @@ public static class ConfigReader
     /// <param name="deprecations">The names the declaration is still read under, though replaced: those of a <c>procedures</c> entry.</param>
     internal static (ResultsDeclaration? Declared, IReadOnlyList<Diagnostic> Problems) ReadResults(string file, JsonValue value, string path, string procedure, Deprecations? deprecations = null)
     {
-        var reader = new Checker(file, Path.GetDirectoryName(file) ?? ".", ReservedWords.None);
+        var reader = new Checker(file, Path.GetDirectoryName(file) ?? ".", ReservedWords.None, byUser: false);
         // What the file holds is what a procedures entry holds, so the entry's renames apply to it.
         var renamed = new ConfigRenames(deprecations ?? Deprecations.Shipped, file, reader.Problems).Rename(value, ["procedures", "*"], path);
         return (reader.ResultsFile(renamed, path, procedure), reader.Problems);
     }
 
-    private sealed class Checker(string file, string directory, ReservedWords reserved)
+    /// <param name="byUser">Whether <paramref name="file"/> is the config file, which may name a share, and not one the SQL names.</param>
+    private sealed class Checker(string file, string directory, ReservedWords reserved, bool byUser, bool documents = true)
     {
         public List<Diagnostic> Problems { get; } = [];
 
@@ -167,6 +186,10 @@ public static class ConfigReader
                                 Report(ConfigCodes.WrongKind, member.Value, path, $"is \"{collation}\", which is no collation's name: a name such as Latin1_General_100_CI_AS has only letters, digits and underscores.");
                         }
 
+                        break;
+                    case "catalogCollation":
+                        if (Choice(member.Value, path, [.. CatalogCollations.Values]) is { } catalog)
+                            config = config with { CatalogCollation = catalog };
                         break;
                     case "compatibilityLevel":
                         // Compared as a decimal, so that 120.0 is the 120 it is to the config file's schema.
@@ -244,7 +267,7 @@ public static class ConfigReader
 
                         break;
                     default:
-                        Unknown(member, path, "$schema, source, baseline, references, builds, collation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge");
+                        Unknown(member, path, "$schema, source, baseline, references, builds, collation, catalogCollation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge");
                         break;
                 }
             }
@@ -1172,7 +1195,7 @@ public static class ConfigReader
                 case JsonObjectValue or JsonOtherValue { Kind: JsonTokenType.True or JsonTokenType.False }:
                     return new SchemaDocument(file, schema.Value, schemaPath);
                 case JsonStringValue { Value.Length: > 0 } reference:
-                    return SchemaFiles.Load(Path.GetFullPath(Path.Combine(directory, reference.Value)), At(reference, schemaPath), reference.Value);
+                    return SchemaFiles.Load(directory, reference.Value, At(reference, schemaPath), reference.Value, byUser);
                 default:
                     Report(ConfigCodes.WrongKind, schema.Value, schemaPath, "must be a JSON Schema, or the path of a file holding one, relative to this file.");
                     return null;
@@ -1480,6 +1503,8 @@ public static class ConfigReader
                     continue;
                 }
 
+                if (!documents)
+                    continue;
                 var key = OpenApiDocuments.IsUrl(document) ? new Uri(document).AbsoluteUri : Path.GetFullPath(Path.Combine(directory, document));
                 endpoints.AddRange(new OpenApiService(Documents, SchemaFiles, Problems).Read(url, key, unlisted, at, documentAt, urlAt));
             }
@@ -1503,11 +1528,17 @@ public static class ConfigReader
             return method + " " + Regex.Replace(text, @"\{[^{}]*\}", "{}");
         }
 
+        /// <summary>For a path that names a result set as <c>haruspex explain</c> does, <c>#2</c>, how the config file names it.</summary>
+        private static string SetHint(string path) =>
+            Regex.Match(path, "^#([1-9][0-9]{0,8})(?![0-9])") is { Success: true } set
+                ? $" The config file names a result set by its place from 0, so write results[{int.Parse(set.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture) - 1}]."
+                : "";
+
         private PathOverride? PathOverride(JsonMember entry, string path)
         {
             var at = new JsonLocation(file, path, entry.Line, entry.Column);
             if (!IrPath.TryParse(entry.Name, out _, out var problem))
-                Problems.Add(ConfigCodes.BadPath.At(at, problem));
+                Problems.Add(ConfigCodes.BadPath.At(at, problem + SetHint(entry.Name)));
             if (Object(entry.Value, path) is not { } body)
                 return null;
 

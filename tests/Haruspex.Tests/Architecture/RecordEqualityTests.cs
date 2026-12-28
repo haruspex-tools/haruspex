@@ -56,6 +56,7 @@ public class RecordEqualityTests
     /// </summary>
     private static readonly Dictionary<string, string> OwnEquality = new(StringComparer.Ordinal)
     {
+        ["Haruspex.Cli.ConfigOnce"] = "ConfigReadOnceTests.What_a_request_has_read_is_no_part_of_what_it_asks",
         ["Haruspex.Cli.OutputPath"] = "FilesListTypeTests.An_output_paths_equality_keeps_the_laws",
         ["Haruspex.Collections.EquatableArray`1"] = "EquatableArrayTests.Equality_is_reflexive_symmetric_and_transitive_and_equal_sequences_hash_equal",
         ["Haruspex.Config.NamePattern"] = "NamePatternTests.Its_equality_keeps_the_laws",

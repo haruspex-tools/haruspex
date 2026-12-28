@@ -93,11 +93,18 @@ public sealed class DatabaseModel
     public string? DefaultCollation { get; init; }
 
     /// <summary>
+    /// The collation the database compares its names by, one of <see cref="CatalogCollations"/>'s, as its source records it
+    /// (<see cref="Settings"/>) or else as the config file declares it; null when neither says, and then a name is taken for another
+    /// only where each collation it may be does.
+    /// </summary>
+    public string? CatalogCollation { get; init; }
+
+    /// <summary>
     /// How SQL Server compares this database's names, the objects', schemas' and columns' and every alias's and CTE's in its
-    /// bodies: by <see cref="DefaultCollation"/>, or as a collation not known where nothing names it
+    /// bodies: by <see cref="CatalogCollation"/>, which may be <see cref="DefaultCollation"/> or another
     /// (docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md).
     /// </summary>
-    public NameComparison Names => field ??= NameComparison.For(DefaultCollation);
+    public NameComparison Names => field ??= NameComparison.Of(DefaultCollation, CatalogCollation);
 
     /// <summary>
     /// This model, with <paramref name="collation"/> as its <see cref="DefaultCollation"/> if its source records none: a folder of
@@ -106,6 +113,14 @@ public sealed class DatabaseModel
     public DatabaseModel WithDeclaredCollation(string? collation) => collation is null || DefaultCollation is not null
         ? this
         : With(Settings, collation, CompatibilityLevel, LevelIsDeclared);
+
+    /// <summary>
+    /// This model, with <paramref name="catalog"/> as its <see cref="CatalogCollation"/> if its source records none. A source that
+    /// records one keeps its own.
+    /// </summary>
+    public DatabaseModel WithDeclaredCatalogCollation(string? catalog) => catalog is null || CatalogCollation is not null
+        ? this
+        : With(Settings, DefaultCollation, CompatibilityLevel, LevelIsDeclared, catalog);
 
     /// <summary>
     /// The database's compatibility level, which decides what some functions and expressions give: the one its source records
@@ -143,13 +158,14 @@ public sealed class DatabaseModel
     /// </summary>
     public DatabaseModel WithSettings(DatabaseSettings settings) => With(settings, DefaultCollation, level: null, declared: false);
 
-    private DatabaseModel With(DatabaseSettings? settings, string? collation, int? level, bool declared) =>
+    private DatabaseModel With(DatabaseSettings? settings, string? collation, int? level, bool declared, string? catalog = null) =>
         new(Tables, UserTypes, Procedures, Functions, Views, Synonyms, Triggers, CascadingKeys, TableRedefinitions)
         {
             Settings = settings,
             Unread = Unread,
             Databases = Databases,
             DefaultCollation = collation,
+            CatalogCollation = catalog ?? CatalogCollation ?? settings?.CatalogCollation,
             CompatibilityLevel = level,
             LevelIsDeclared = declared,
             ExtendedProperties = ExtendedProperties,
@@ -158,11 +174,21 @@ public sealed class DatabaseModel
             Sequences = Sequences,
             Schemas = Schemas,
             OtherNames = OtherNames,
+            GivenKeys = GivenKeys,
+            NamesMade = NamesMade,
             Assemblies = Assemblies,
             DdlTriggers = DdlTriggers,
             NameChanges = NameChanges,
-            UnreadTriggers = UnreadTriggers,
+            UnreadScripts = UnreadScripts,
+            TriggersThroughVariable = TriggersThroughVariable,
         };
+
+    /// <summary>
+    /// The triggers that may be on another table or view than the one they write, since a SQLCMD variable nothing sets is part of either name: each once for every
+    /// such table or view, as its <see cref="Trigger.Parent"/>. What writes to one may fire them (<see cref="TriggersOn"/>). They aren't among <see cref="Triggers"/>, since
+    /// nothing of the trigger's own body may be judged by a table that it may not be on.
+    /// </summary>
+    public IReadOnlyList<Trigger> TriggersThroughVariable { get; init; } = [];
 
     /// <summary>The XML schema collections, in source order: what a typed <c>xml</c> column, variable or parameter is bound to.</summary>
     public IReadOnlyList<XmlSchemaCollection> XmlSchemaCollections
@@ -188,11 +214,23 @@ public sealed class DatabaseModel
     public IReadOnlyList<CreatedSchema> Schemas { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = [];
 
     /// <summary>
+    /// Every name that a statement of the source gives an object, a type or an XML schema collection, wherever the statement is, and where: a name the model holds nothing of may still be
+    /// one that another is taken for in another case (<see cref="NameComparison.MayMeet"/>). Empty where the collation ignores case.
+    /// </summary>
+    public IReadOnlyList<(NameSet Space, ObjectName Name, SourceLocation At)> NamesMade { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = [];
+
+    /// <summary>
     /// The names the source takes for what the model doesn't hold: a constraint <c>ALTER TABLE</c> adds, in its table's schema, a rule, a queue or a
     /// table <c>SELECT … INTO</c> makes. SQL Server keeps a schema's constraints and other objects in one set of names, so such a name may be taken
     /// before a table that uses it is created.
     /// </summary>
     public IReadOnlyList<ObjectName> OtherNames { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = [];
+
+    /// <summary>
+    /// The tables a statement of any script, query file or module body gives a unique key after their definition, as each names them: a
+    /// foreign key to one may find the key there, whose order beside it the source doesn't say.
+    /// </summary>
+    public IReadOnlyList<ObjectName> GivenKeys { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = [];
 
     /// <summary>The sequences, in source order: what <c>NEXT VALUE FOR</c> names.</summary>
     public IReadOnlyList<Sequence> Sequences
@@ -263,8 +301,8 @@ public sealed class DatabaseModel
     /// </summary>
     public EquatableArray<NameChange> NameChanges { get; init; } = [];
 
-    /// <summary>The deployment scripts that can't be read and may create triggers (<see cref="Model.UnreadTriggers"/>).</summary>
-    public EquatableArray<UnreadTriggers> UnreadTriggers { get; init; } = [];
+    /// <summary>The deployment scripts and strings that can't be read (<see cref="UnreadScript"/>).</summary>
+    public EquatableArray<UnreadScript> UnreadScripts { get; init; } = [];
 
     /// <summary>The statements of <see cref="NameChanges"/> in one set of names.</summary>
     /// <param name="set">The set.</param>
@@ -273,14 +311,41 @@ public sealed class DatabaseModel
     /// <summary>
     /// The statement that may put another object in the place of <paramref name="name"/>, which a name written with its schema then
     /// reads: one that may make an object of the name appear, where another may take one away. Either alone can't: an object
-    /// taken away makes the read fail, and one made where the name is taken fails itself. Null when none may.
+    /// taken away makes the read fail, and one made where the name is taken fails itself. A script's rename or transfer of an object of the
+    /// name, or to it, counts by itself, since the definition the model holds may then be of neither. Null when none may.
     /// </summary>
     /// <param name="space">The set of names it is in.</param>
     /// <param name="name">The name, with its schema.</param>
-    public NameChange? Replaced(NameSet space, ObjectName name)
+    public NameChange? Replaced(NameSet space, ObjectName name) =>
+        NameChange.Replacing([.. NameChanges.Where(c => c.Space == space && c.MayName(name.Schema, name.Name, Names))]) ?? Doubted(space, name);
+
+    /// <summary>
+    /// Why a name that isn't written as an object's is, but as one's in another case, may mean another object (<see cref="Respelling"/>): a text the source doesn't hold, as another
+    /// database's isn't, may write it. Null where only the one can be meant, as in every namespace without such a pair.
+    /// </summary>
+    private NameChange? Doubted(NameSet space, ObjectName name)
     {
-        var named = NameChanges.Where(c => c.Space == space && c.Names(name.Schema, name.Name)).ToList();
-        return named.Any(c => !c.Appears) ? named.FirstOrDefault(c => c.Appears) : null;
+        meeting ??= new[] { NameSet.Objects, NameSet.Types, NameSet.XmlSchemaCollections }
+            .SelectMany(s => Names.Meeting(Named(s), n => [n.Name.Schema, n.Name.Name]).SelectMany(p => new[] { (s, p.One, p.Other), (s, One: p.Other, Other: p.One) }))
+            .ToLookup(p => (p.s, p.One.Name), p => (One: p.One.Name, Other: p.Other.Name, p.Other.At));
+        return meeting[(space, name)].Where(p => !p.One.IsWritten(name)).Select(p => new NameChange(space, name.Schema, name.Name, true, "", p.At)
+        {
+            Respelling = new Respelling(name.ToString(), p.One.ToString(), p.Other.ToString(), Names.Describe, null),
+        }).FirstOrDefault();
+    }
+
+    private ILookup<(NameSet Space, ObjectName Name), (ObjectName One, ObjectName Other, SourceLocation At)>? meeting;
+
+    /// <summary>The names the model holds in a set of names, and those that a statement of the source gives an object (<see cref="NamesMade"/>).</summary>
+    private List<(ObjectName Name, SourceLocation At)> Named(NameSet space)
+    {
+        IEnumerable<SchemaObject> held = space switch
+        {
+            NameSet.Objects => [.. Tables, .. Readable, .. Procedures, .. Sequences],
+            NameSet.Types => UserTypes,
+            NameSet.XmlSchemaCollections => XmlSchemaCollections,
+        };
+        return [.. held.Select(o => (o.Name, o.Span.Start)).Concat(NamesMade.Where(m => m.Space == space).Select(m => (m.Name, m.At))).DistinctBy(n => n.Name)];
     }
 
     /// <summary>
@@ -349,11 +414,31 @@ public sealed class DatabaseModel
     /// <summary>The statement that changes the table with this name after its definition, or null.</summary>
     public Redefinition? FindTableRedefinition(ObjectName name) => tableRedefinitions.GetValueOrDefault(name);
 
-    /// <summary>The DML triggers on this table or view, in source order.</summary>
-    public IEnumerable<Trigger> TriggersOn(ObjectName parent) => triggersOn[parent];
+    /// <summary>
+    /// The DML triggers on this table or view: those that name it, in source order, and then those that name none the model has, but
+    /// whose name for it the database may take for this one's (<see cref="MayBeNamed"/>).
+    /// </summary>
+    public IEnumerable<Trigger> TriggersOn(ObjectName parent) =>
+        triggersOn[parent].Concat(TriggersThroughVariable.Where(t => t.Parent == parent)).Concat((triggersElsewhere ??= [.. Triggers.Where(t => !IsTableOrView(t.Parent))]).Where(t => t.Parent != parent && MayBeNamed(t.Parent, parent)));
 
-    /// <summary>The foreign keys with actions that reference this table: deleting or updating its rows changes theirs.</summary>
-    public IEnumerable<CascadingKey> CascadingKeysTo(ObjectName referenced) => keysTo[referenced];
+    /// <summary>
+    /// The foreign keys with actions that reference this table: deleting or updating its rows changes theirs. One that names no table the
+    /// model has counts where its name may be this one's, as a trigger's does (<see cref="TriggersOn"/>).
+    /// </summary>
+    public IEnumerable<CascadingKey> CascadingKeysTo(ObjectName referenced) =>
+        keysTo[referenced].Concat((keysElsewhere ??= [.. CascadingKeys.Where(k => !IsTableOrView(k.Referenced))]).Where(k => k.Referenced != referenced && MayBeNamed(k.Referenced, referenced)));
+
+    private List<Trigger>? triggersElsewhere;
+    private List<CascadingKey>? keysElsewhere;
+
+    private bool IsTableOrView(ObjectName name) => FindTable(name) is not null || FindReadable(name) is not null;
+
+    /// <summary>
+    /// Whether the database may take <paramref name="written"/>, a name of this database written in a statement, for
+    /// <paramref name="declared"/>: unless the catalog's collation tells their names or their schemas apart.
+    /// </summary>
+    public bool MayBeNamed(ObjectName written, ObjectName declared) =>
+        written.Database is null && declared.Database is null && Names.May(written.Name, declared.Name) && Names.May(written.Schema, declared.Schema);
 
     private static T[] Keyed<T>(IEnumerable<T> objects, Dictionary<ObjectName, T> into)
         where T : SchemaObject

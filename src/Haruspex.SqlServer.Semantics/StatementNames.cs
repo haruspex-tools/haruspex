@@ -16,7 +16,8 @@ public static class StatementNames
     /// and HAVING, then the select list. A table-valued function in FROM and a scalar function called <c>schema.name(…)</c> are
     /// among them, as SQL Server defers a statement that calls one it can't find (error 4121), as it does for a table. A call on a
     /// column (<c>o.doc.value(…)</c>, whose first part is a source's name or alias) calls a method, and names no object. A CTE's
-    /// name is left out, and so is an INSERT's target, which the server binds after the rows it inserts. A name without a schema
+    /// name is left out, and so is an INSERT's target, which the server binds after the rows it inserts, and an UPDATE's or DELETE's
+    /// target that is a source of its own FROM. A name without a schema
     /// is looked for in <paramref name="schema"/> and then in <c>dbo</c>. A built-in rowset function is among them too, as
     /// <see cref="WrittenObjectKind.BuiltIn"/>: a level that lacks it takes it for a function it can't find.
     /// </summary>
@@ -29,7 +30,7 @@ public static class StatementNames
         ArgumentNullException.ThrowIfNull(model);
         var exposed = new ExposedFinder();
         fragment.Accept(exposed);
-        var finder = new NameFinder(exposed.Names);
+        var finder = new NameFinder(exposed.Names, model.Names);
         fragment.Accept(finder);
         return [.. finder.Ordered
             .Where(n => !(n.Database is null && n.Schema is null && finder.Ctes.Contains(n.Base)))
@@ -67,6 +68,27 @@ public static class StatementNames
         var finder = new ColumnFinder();
         fragment.Accept(finder);
         return finder.Found;
+    }
+
+    /// <summary>
+    /// Whether a fragment calls <c>UPDATE(column)</c>, which only a trigger on a table or view may. Any other module is refused for the call
+    /// alone (140, or 1097 in a DDL trigger), and a column it can't find isn't reported (observed:
+    /// <c>Update_of_a_column_outside_a_triggers_table_refuses_the_module_for_itself</c>).
+    /// </summary>
+    /// <param name="fragment">A module's body, or a query file.</param>
+    public static bool AsksWhatChanged(TSqlFragment fragment)
+    {
+        ArgumentNullException.ThrowIfNull(fragment);
+        var finder = new UpdateCallFinder();
+        fragment.Accept(finder);
+        return finder.Found;
+    }
+
+    private sealed class UpdateCallFinder : TSqlFragmentVisitor
+    {
+        public bool Found { get; private set; }
+
+        public override void Visit(UpdateCall node) => Found = true;
     }
 
     private static IEnumerable<ObjectName> Candidates(string? given, string name, string? schema) =>
@@ -112,6 +134,14 @@ public static class StatementNames
 
     private static bool Is(SchemaObjectName name, string temporary) => NameComparison.Folded.Equals(name.BaseIdentifier.Value, temporary);
 
+    /// <summary>Whether a <c>SELECT … INTO</c> makes a temporary table.</summary>
+    /// <param name="select">The statement.</param>
+    public static bool MakesTemporary(SelectStatement select)
+    {
+        ArgumentNullException.ThrowIfNull(select);
+        return select.Into?.BaseIdentifier.Value.StartsWith('#') == true;
+    }
+
     /// <summary>The column a reference names, its last part as written.</summary>
     /// <param name="reference">The reference.</param>
     public static string Column(ColumnReferenceExpression reference)
@@ -120,23 +150,41 @@ public static class StatementNames
         return reference.MultiPartIdentifier.Identifiers[^1].Value;
     }
 
-    /// <summary>
-    /// Whether an <c>ORDER BY</c> expression of a query is a column of its select list rather than of a source: a one-part name
-    /// the select list gives a column, or any one-part name where the select list has a star (SQL Server's rule).
-    /// </summary>
-    /// <param name="query">The query.</param>
-    /// <param name="expression">The ORDER BY expression.</param>
-    public static bool NamesSelectListColumn(QuerySpecification query, ScalarExpression expression)
+    /// <summary>How many parts a table, view or CTE is named by.</summary>
+    /// <param name="table">A reference to it.</param>
+    public static int Parts(NamedTableReference table)
     {
-        ArgumentNullException.ThrowIfNull(query);
-        if (expression is not ColumnReferenceExpression { MultiPartIdentifier.Identifiers: [var one] })
-            return false;
-        return query.SelectElements.Any(e => e is SelectStarExpression)
-            || query.SelectElements.Select(Listed).OfType<string>().Any(n => NameComparison.Folded.Equals(n, one.Value));
+        ArgumentNullException.ThrowIfNull(table);
+        return table.SchemaObject.Count;
+    }
+
+    /// <summary>How many parts a column is named by; none for one that isn't named, such as <c>*</c>.</summary>
+    /// <param name="column">A reference to it.</param>
+    public static int Parts(ColumnReferenceExpression column)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        return column.MultiPartIdentifier?.Count ?? 0;
     }
 
     /// <summary>
-    /// Whether an <c>ORDER BY</c> expression, out of its parentheses, is a one-part name the select list gives a column, and which, null where that isn't
+    /// Whether an <c>ORDER BY</c> expression of a query is a column of its select list rather than of a source, or may be: a one-part
+    /// name the select list may give a column, or any one-part name where the select list has a star (SQL Server's rule).
+    /// </summary>
+    /// <param name="query">The query.</param>
+    /// <param name="expression">The ORDER BY expression.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static bool NamesSelectListColumn(QuerySpecification query, ScalarExpression expression, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(names);
+        if (expression is not ColumnReferenceExpression { MultiPartIdentifier.Identifiers: [var one] })
+            return false;
+        return query.SelectElements.Any(e => e is SelectStarExpression)
+            || query.SelectElements.Select(Listed).OfType<string>().Any(n => names.May(n, one.Value));
+    }
+
+    /// <summary>
+    /// Whether an <c>ORDER BY</c> expression, out of its parentheses, is a one-part name the select list gives a column, or may, and which, null where that isn't
     /// sure: two columns have the name, a star may give another, or the database may tell the two names apart.
     /// </summary>
     /// <param name="query">The query, a set operation's first.</param>
@@ -148,8 +196,8 @@ public static class StatementNames
         ArgumentNullException.ThrowIfNull(names);
         if (expression is not ColumnReferenceExpression { MultiPartIdentifier.Identifiers: [var one] })
             return (false, null);
-        List<SelectScalarExpression> listed = [.. query.SelectElements.OfType<SelectScalarExpression>().Where(e => Listed(e) is { } name && NameComparison.Folded.Equals(name, one.Value))];
-        return (listed.Count > 0, listed is [var only] && names.Compare(Listed(only) ?? "", one.Value) == NameMatch.Same && !query.SelectElements.Any(e => e is SelectStarExpression) ? only : null);
+        List<SelectScalarExpression> listed = [.. query.SelectElements.OfType<SelectScalarExpression>().Where(e => Listed(e) is { } name && names.May(name, one.Value))];
+        return (listed.Count > 0, listed is [var only] && names.Is(Listed(only) ?? "", one.Value) && !query.SelectElements.Any(e => e is SelectStarExpression) ? only : null);
     }
 
     private static string? Listed(SelectElement element) => element switch
@@ -177,7 +225,7 @@ public static class StatementNames
         public override void Visit(NamedTableReference node) => Names.Add(node.SchemaObject.BaseIdentifier.Value);
     }
 
-    private sealed class NameFinder(HashSet<string> exposed) : TSqlFragmentVisitor
+    private sealed class NameFinder(HashSet<string> exposed, NameComparison collation) : TSqlFragmentVisitor
     {
         private readonly HashSet<TableReference> targets = new(ReferenceEqualityComparer.Instance);
         private readonly List<Written> names = [];
@@ -212,6 +260,17 @@ public static class StatementNames
         public override void Visit(InsertSpecification node)
         {
             if (node.Target is { } target)
+                targets.Add(target);
+        }
+
+        public override void Visit(UpdateSpecification node) => Target(node.Target, node.FromClause);
+
+        public override void Visit(DeleteSpecification node) => Target(node.Target, node.FromClause);
+
+        /// <summary>A target that is a source of its write's FROM names no other object. A MERGE's is never one.</summary>
+        private void Target(TableReference target, FromClause? from)
+        {
+            if (DmlTarget.IsSourceOf(from, target, collation))
                 targets.Add(target);
         }
 

@@ -31,6 +31,10 @@ internal sealed partial class Typer
         if (XmlMethods.Named(call.FunctionName.Value) is not { } method)
             return null;
 
+        // Beside a column alone, nodes() outside FROM is a function's call (observed: An_xml_method_s_name_is_matched_exactly_in_lower_case).
+        if (method == XmlMethod.Nodes && call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier.Count: 1 })
+            return null;
+
         var target = call.CallTarget switch
         {
             ExpressionCallTarget expression => expression.Expression,
@@ -76,7 +80,7 @@ internal sealed partial class Typer
     /// a conversion, <c>GROUP BY</c> or <c>COUNT</c> (493 and 525: observed), so it has no value to type.
     /// </summary>
     private static Value NodeColumn(string name, SourceLocation at) => Value.Unknown(new UnknownShape(
-        IrUnknownReason.UnsupportedExpression,
+        IrUnknownReason.Refused,
         $"The column {name} that XML's nodes() returns can't be used directly: the server takes it only with an XML method, value(), exist(), query() or nodes(), or in IS NULL (493).",
         at));
 
@@ -177,7 +181,7 @@ internal sealed partial class Typer
     }
 
     /// <summary>A column reference of the parts of a method's target, placed where they are, so it binds and is located as written.</summary>
-    private static ColumnReferenceExpression? AsColumn(MultiPartIdentifier parts)
+    internal static ColumnReferenceExpression? AsColumn(MultiPartIdentifier parts)
     {
         if (parts.Identifiers.Count is < 1 or > 4)
             return null;

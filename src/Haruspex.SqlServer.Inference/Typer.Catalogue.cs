@@ -49,7 +49,7 @@ internal sealed partial class Typer
         {
             if (reads[i] is Looked.Name)
             {
-                if (StringOf(values[i]) is null && Strip(call.Parameters[i]) is not NullLiteral)
+                if (StringOf(values[i]) is null && !IsNullLiteral(call.Parameters[i]))
                     return NotModelled(call, "a value that is not a string, where a name is read, is not modelled.");
                 continue;
             }

@@ -1,0 +1,333 @@
+using System.Globalization;
+using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
+using Haruspex.SqlServer.Syntax;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
+
+namespace Haruspex.SqlServer.Inference;
+
+/// <summary>
+/// What SQL Server refuses a module for because of which columns the clauses of one query read together: a <c>GROUP BY</c> item without a column, a
+/// column read beside a group that doesn't have it, a <c>DISTINCT</c> sorted by what it doesn't select, and the queries and the <c>ORDER BY</c>
+/// of a set operation (observed: <c>RefusedClauseObservationTests</c>). <see cref="ExpressionsAtCreate"/> gives it each query once its expressions have been gone through.
+/// </summary>
+/// <remarks>Nothing is said where a column of the clause isn't surely bound: the server refuses the name first, or takes it for another.</remarks>
+/// <param name="types">The types of its operands.</param>
+/// <param name="reads">The columns and aggregates its expressions read.</param>
+/// <param name="binder">The binder of the module.</param>
+/// <param name="model">The project's, for how names compare and its declared level.</param>
+internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binder binder, DatabaseModel model)
+{
+    private readonly bool observed = ModuleRefusal.ObservedAt(model.CompatibilityLevel);
+
+    /// <summary>What refuses one query, all that it holds gone through.</summary>
+    /// <param name="query">The query.</param>
+    /// <param name="exists">Whether it is all an <c>EXISTS</c> has, which doesn't read a star's columns.</param>
+    /// <param name="found">What is found so far.</param>
+    public void Query(BoundSpecification query, bool exists, List<PlacedRefusal> found)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(found);
+        if (!observed)
+            return;
+        var items = Items(query.Query.GroupByClause);
+        foreach (var item in items)
+            Item(item, query.Scope, found);
+        if (items.Any(IsCollatedConstant) || RefusesWindow(query.Query) || GroupsAnother(query, items))
+            return;
+        Ungrouped(query, items, exists, found);
+        Distinct(query, found);
+    }
+
+    // ---- GROUP BY ----------------------------------------------------------------------------------------------------------
+
+    /// <summary>Every expression a <c>GROUP BY</c> groups by, those in a <c>ROLLUP</c>, a <c>CUBE</c> and <c>GROUPING SETS</c> too.</summary>
+    private static List<ExpressionGroupingSpecification> Items(GroupByClause? clause)
+    {
+        var finder = new GroupItems();
+        clause?.Accept(finder);
+        return finder.Found;
+    }
+
+    private void Item(ExpressionGroupingSpecification item, QueryScope scope, List<PlacedRefusal> found)
+    {
+        var parts = Parts.Of(item.Expression);
+        var shown = $"GROUP BY {FragmentText.OneLine(item.Expression)}";
+        const string Remedy = "work it out in a derived table or an APPLY, and group by that one's column";
+        if (parts.Subqueries is [var subquery, ..])
+            found.Add(new PlacedRefusal(subquery, subquery.StartOffset, Why($"{shown} has a subquery", "144", Remedy)));
+        foreach (var call in reads.AggregatesIn(item, scope))
+            found.Add(new PlacedRefusal(call, End(call), Why($"{shown} has an aggregate", "144", Remedy)));
+
+        // A window function and a method are refused for what they are (4108, 4148), and a number with a COLLATE for that (447).
+        if (parts.Subqueries.Count > 0 || parts.Aggregates.Count > 0 || parts.HasWindow || parts.HasMethod || item.Expression is PrimaryExpression { Collation: not null })
+            return;
+        var columns = reads.In(item.Expression);
+        if (columns.All(c => ColumnReads.SourceOf(c.To) is { } source && !scope.Sources.Contains(source)) && !parts.OtherColumns)
+        {
+            Before(found, item, ClauseRefusals.After(item), Why(
+                $"{shown} has no column of its own query",
+                "164",
+                SortConstant.Of(item.Expression) is { Position: not null } ? "name the column to group by, since a number is no position there" : "group by a column of the query, or leave the item out"));
+        }
+    }
+
+    /// <summary>Whether an item is a constant with a <c>COLLATE</c>, which the server refuses for what it is (447, 164) before a column beside it.</summary>
+    private bool IsCollatedConstant(ExpressionGroupingSpecification item) => item.Expression is PrimaryExpression { Collation: not null } && reads.In(item.Expression).Count == 0;
+
+    /// <summary>Whether a <c>WHERE</c> or a <c>HAVING</c> has a window function, which the server refuses before a column beside it (4108).</summary>
+    internal static bool RefusesWindow(QuerySpecification query) =>
+        (query.WhereClause is { } where && Windows(where).Count > 0) || (query.HavingClause is { } having && Windows(having).Count > 0);
+
+    /// <summary>Whether a call is a <c>GROUPING</c> or a <c>GROUPING_ID</c>.</summary>
+    /// <param name="call">A call.</param>
+    internal static bool IsGrouping(FunctionCall call) =>
+        BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Aggregate) is { } function && (function == AggregateFunctions.Grouping || function == AggregateFunctions.GroupingId);
+
+    /// <summary>
+    /// Whether a <c>GROUPING</c> or a <c>GROUPING_ID</c> of the query may be of what it isn't grouped by, which the server refuses before a column beside it (8161): of anything
+    /// but a column that is an item, or what is written as an item is.
+    /// </summary>
+    private bool GroupsAnother(BoundSpecification query, List<ExpressionGroupingSpecification> items)
+    {
+        var grouped = items.Select(i => Bare(i.Expression)).ToList();
+        return Clauses(query.Query).SelectMany(c => reads.AggregatesIn(c.At, query.Scope)).Where(IsGrouping).SelectMany(a => a.Parameters).Select(Bare).Any(p => !grouped.Any(g => IsSame(g, p)));
+
+        bool IsSame(ScalarExpression item, ScalarExpression of) => item is ColumnReferenceExpression && of is ColumnReferenceExpression
+            ? reads.In(item) is [{ To: var one }] && reads.In(of) is [{ To: var other }] && ColumnReads.Same(one, other)
+            : FragmentText.OneLine(item) == FragmentText.OneLine(of);
+    }
+
+    // ---- a column beside a group -------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A column the select list, the <c>HAVING</c> or the <c>ORDER BY</c> reads outside every aggregate, where the query is grouped and no item it is
+    /// grouped by has it. One that an item has only inside an expression may be read as that expression is, so nothing is said of it. Nor is anything of one that may be
+    /// only NULL, but where it stands alone: the server takes it inside most expressions, as it takes a <c>NULL</c> written, and refuses it
+    /// inside others (observed: <c>NullColumnObservationTests.A_column_that_is_only_null_is_refused_beside_a_group_where_it_stands_alone</c>).
+    /// </summary>
+    private void Ungrouped(BoundSpecification query, List<ExpressionGroupingSpecification> items, bool exists, List<PlacedRefusal> found)
+    {
+        var specification = query.Query;
+        var clauses = Clauses(specification);
+        var known = specification.GroupByClause is not null || specification.HavingClause is not null;
+
+        // Without either clause the server knows that a query is grouped once it comes to the first aggregate, and says so there.
+        var first = known ? 0 : clauses.FindIndex(c => reads.AggregatesIn(c.At, query.Scope).Any());
+        if (first < 0 || clauses.Any(c => reads.HasOddAggregate(c.At, query.Scope)))
+            return;
+        var grouped = items.SelectMany(i => reads.In(i.Expression)).Select(r => r.To).ToList();
+        if (grouped.Any(g => ColumnReads.SourceOf(g) is null) || items.Any(i => Parts.Of(i.Expression).OtherColumns))
+            return;
+        for (var i = 0; i < clauses.Count; i++)
+        {
+            var (at, clause) = clauses[i];
+            var ungrouped = Outside(query, at, exists).Where(c => !grouped.Any(g => ColumnReads.Same(g, c.To)) && (StandsAlone(at, c.Column) || !types.MayBeOnlyNull(c.To, binder))).ToList();
+            if (ungrouped.Count == 0)
+                continue;
+
+            // What a window reads is looked at before its function's arguments are, what they read before what the function takes, and the rest once the whole item is gone through.
+            var windows = i < first ? [] : Windows(at);
+            var (call, sorts) = windows.FirstOrDefault(w => ungrouped.Any(c => c.Column is not null && Holds(w.Call, c.Column)));
+            var over = sorts is null ? null : ungrouped.FirstOrDefault(c => c.Column is not null && Holds(sorts, c.Column)).Shown;
+            var column = over ?? (call is null ? ungrouped[0] : ungrouped.First(c => c.Column is not null && Holds(call, c.Column))).Shown;
+            var why = Why(
+                known ? $"its {clause} reads {column}, which is neither in the GROUP BY nor inside an aggregate" : $"its {clause} reads {column} beside an aggregate, without a GROUP BY",
+                clause switch { "HAVING" => "8121", "ORDER BY" => "8127", _ => "8120" },
+                specification.GroupByClause is null ? "group by it, or put it in an aggregate such as MAX" : "add it to the GROUP BY, or put it in an aggregate such as MAX");
+            if (call is not null && over is not null)
+                found.Add(new PlacedRefusal(call, call.StartOffset, why));
+            else if (call is not null)
+                Before(found, call, End(call), why);
+            else if (i < first && reads.AggregatesIn(clauses[first].At, query.Scope).MinBy(a => a.StartOffset) is { } aggregate)
+                found.Add(new PlacedRefusal(aggregate, End(aggregate), why));
+            else
+                Before(found, at, ClauseRefusals.After(at), why);
+        }
+    }
+
+    /// <summary>Whether a column is all that an item of the select list or the <c>ORDER BY</c> is, or is a star's.</summary>
+    private static bool StandsAlone(TSqlFragment item, ColumnReferenceExpression? column) => column is null || ReferenceEquals(column, item switch
+    {
+        SelectScalarExpression selected => Bare(selected.Expression),
+        ExpressionWithSortOrder sorted => Bare(sorted.Expression),
+        _ => null,
+    });
+
+    internal static List<(TSqlFragment Call, OverClause Over)> Windows(TSqlFragment part)
+    {
+        var finder = new WindowCalls();
+        part.Accept(finder);
+        return finder.Found;
+    }
+
+    private static bool Holds(TSqlFragment outer, TSqlFragment inner) => inner.StartOffset >= outer.StartOffset && End(inner) <= End(outer);
+
+    /// <summary>What a query reads after it is grouped, in the order the server goes through it: the <c>HAVING</c>, each of the select list and each it is sorted by.</summary>
+    private List<(TSqlFragment At, string Clause)> Clauses(QuerySpecification query) =>
+    [
+        .. query.HavingClause is { } having ? [(having, "HAVING")] : Array.Empty<(TSqlFragment, string)>(),
+        .. query.SelectElements.Select(e => ((TSqlFragment)e, "select list")),
+        .. (query.OrderByClause?.OrderByElements ?? []).Where(e => !StatementNames.NamesSelectListColumn(query, e.Expression, model.Names)).Select(e => ((TSqlFragment)e, "ORDER BY")),
+    ];
+
+    /// <summary>The query's own columns that <paramref name="part"/> surely reads (<see cref="WorkedAway"/>) outside every aggregate, in a subquery of it too.</summary>
+    private IEnumerable<(string Shown, Resolution To, ColumnReferenceExpression? Column)> Outside(BoundSpecification query, TSqlFragment part, bool exists)
+    {
+        if (part is SelectStarExpression star)
+        {
+            return !exists && binder.Star(star, query.Scope) is ExpandedStar { Columns: var columns }
+                ? columns.Where(c => ColumnReads.SourceOf(c.Column) is not null).Select(c => (c.Name, c.Column, (ColumnReferenceExpression?)null))
+                : [];
+        }
+
+        var away = WorkedAway.In(part);
+        return reads.In(part).Where(r => ColumnReads.SourceOf(r.To) is { } source && query.Scope.Sources.Contains(source) && !reads.IsTaken(r.Column) && !away.Any(a => Holds(a, r.Column))).Select(r => (FragmentText.OneLine(r.Column), r.To, (ColumnReferenceExpression?)r.Column));
+    }
+
+    // ---- DISTINCT ----------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A <c>SELECT DISTINCT</c> sorted by what it doesn't select. An expression counts only where every item selected is a column, and only one that surely stays an
+    /// expression (<see cref="ComputedExpression"/>): the server takes <c>+id</c>, and may take <c>CAST(id AS int)</c>, for the column <c>id</c> (observed).
+    /// </summary>
+    private void Distinct(BoundSpecification query, List<PlacedRefusal> found)
+    {
+        var specification = query.Query;
+        if (specification.UniqueRowFilter != UniqueRowFilter.Distinct || specification.OrderByClause?.OrderByElements is not { } sorted || Selected(query) is not var (columns, computed))
+            return;
+        foreach (var item in sorted)
+        {
+            var by = Bare(item.Expression);
+            if (StatementNames.NamesSelectListColumn(specification, by, model.Names) || SortConstant.Of(by) is not null || !reads.AllBound(by))
+                continue;
+            var refused = by is ColumnReferenceExpression { Collation: null }
+                ? reads.In(by) is [{ To: var to }] && !columns.Any(c => ColumnReads.Same(c, to)) && !computed.SelectMany(reads.In).Any(r => ColumnReads.Same(r.To, to))
+                : computed.Count == 0 && ComputedExpression.Surely(by);
+            if (refused)
+            {
+                Before(found, specification, End(specification), Why(
+                    $"its SELECT DISTINCT is sorted by {FragmentText.OneLine(item.Expression)}, which it doesn't select", "145", "select it too, or sort by a column it selects"));
+                return;
+            }
+        }
+    }
+
+    /// <summary>What a select list gives: the columns it has as they are, and what it works out; null where a column of it isn't known.</summary>
+    private (List<Resolution> Columns, List<ScalarExpression> Computed)? Selected(BoundSpecification query)
+    {
+        var columns = new List<Resolution>();
+        var computed = new List<ScalarExpression>();
+        foreach (var element in query.Query.SelectElements)
+        {
+            if (element is SelectStarExpression star)
+            {
+                if (binder.Star(star, query.Scope) is not ExpandedStar { Columns: var starred } || starred.Any(c => ColumnReads.SourceOf(c.Column) is null))
+                    return null;
+                columns.AddRange(starred.Select(c => c.Column));
+                continue;
+            }
+
+            if (((element as SelectScalarExpression)?.Expression ?? (element as SelectSetVariable)?.Expression) is not { } expression || !reads.AllBound(expression))
+                return null;
+            if (Bare(expression) is ColumnReferenceExpression { Collation: null } column && reads.In(column) is [{ To: var to }])
+                columns.Add(to);
+            else
+                computed.Add(expression);
+        }
+
+        return (columns, computed);
+    }
+
+    // ---- set operations ----------------------------------------------------------------------------------------------------
+
+    /// <summary>The queries of a set operation that differ in how many columns they have.</summary>
+    /// <param name="set">The outermost operation of a chain of queries combined at once.</param>
+    /// <param name="ownDocument">Whether a <c>FOR</c> clause of its last query is the statement's, and so after it is combined, or makes that query one column.</param>
+    /// <param name="found">What is found so far.</param>
+    public void Widths(BoundSetOperation set, bool ownDocument, List<PlacedRefusal> found)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        var widths = BoundQueries.Of(set).OfType<BoundSpecification>().Select(q => q.Query.ForClause is not null && !ownDocument ? 1 : Width(q)).OfType<int>().Distinct().Take(2).ToList();
+        if (!observed || widths.Count < 2)
+            return;
+        var operation = set.Operation;
+        found.Add(new PlacedRefusal(operation, End(operation.SecondQueryExpression), Why(
+            string.Create(CultureInfo.InvariantCulture, $"its {operation.BinaryQueryExpressionType.ToString().ToUpperInvariant()} combines queries of {widths[0]} and {widths[1]} columns"), "205", "give each query the same number of columns")));
+    }
+
+    private int? Width(BoundSpecification query) => ClauseRefusals.Count(query, binder);
+
+    /// <summary>What a statement's own set operation is sorted by that is worked out: only a column of its first query may be there. A subquery's, a CTE's or a view's may be (observed).</summary>
+    /// <param name="item">An item of its <c>ORDER BY</c>, gone through in the first query's scope.</param>
+    /// <param name="set">The operation.</param>
+    /// <param name="found">What is found so far.</param>
+    public void Sorted(ExpressionWithSortOrder item, BoundSetOperation set, List<PlacedRefusal> found)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(set);
+        if (observed && SortConstant.Of(item.Expression) is null && reads.AllBound(item.Expression) && Parts.Of(item.Expression).Aggregates.Count == 0 && ComputedExpression.Surely(Bare(item.Expression)))
+        {
+            found.Add(new PlacedRefusal(item, ClauseRefusals.After(item), Why(
+                $"its {set.Operation.BinaryQueryExpressionType.ToString().ToUpperInvariant()} is sorted by the expression {FragmentText.OneLine(item.Expression)}", "104", "sort by a column of its first query, or put the set operation in a derived table")));
+        }
+    }
+
+    // ---- helpers -----------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Places a refusal that the server gives before the others of the same place that are already found: which columns a clause reads is looked at before what a sort, a group or a
+    /// <c>DISTINCT</c> compares (observed).
+    /// </summary>
+    private static void Before(List<PlacedRefusal> found, TSqlFragment at, int offset, ModuleRefusal why)
+    {
+        var same = found.FindIndex(f => ReferenceEquals(f.At, at) && f.Offset == offset);
+        found.Insert(same < 0 ? found.Count : same, new PlacedRefusal(at, offset, why));
+    }
+
+    private static ModuleRefusal Why(string what, string error, string remedy) => new($"{what}, which SQL Server refuses (error {error})", remedy);
+
+    /// <summary>An expression out of its parentheses and a plus before it, which change nothing for the server.</summary>
+    private static ScalarExpression Bare(ScalarExpression expression) => expression switch
+    {
+        ParenthesisExpression { Collation: null } inner => Bare(inner.Expression),
+        UnaryExpression { UnaryExpressionType: UnaryExpressionType.Positive } plus => Bare(plus.Expression),
+        _ => expression,
+    };
+
+    private static int End(TSqlFragment fragment) => fragment.StartOffset + fragment.FragmentLength;
+
+    private sealed class GroupItems : TSqlFragmentVisitor
+    {
+        public List<ExpressionGroupingSpecification> Found { get; } = [];
+
+        public override void Visit(ExpressionGroupingSpecification node) => Found.Add(node);
+
+        public override void ExplicitVisit(ScalarSubquery node)
+        {
+        }
+    }
+
+    private sealed class WindowCalls : TSqlFragmentVisitor
+    {
+        public List<(TSqlFragment Call, OverClause Over)> Found { get; } = [];
+
+        public override void ExplicitVisit(FunctionCall node)
+        {
+            if (node.OverClause is { } over)
+                Found.Add((node, over));
+            else
+                base.ExplicitVisit(node);
+        }
+
+        public override void Visit(NextValueForExpression node)
+        {
+            if (node.OverClause is { } over)
+                Found.Add((node, over));
+        }
+
+        public override void ExplicitVisit(ScalarSubquery node)
+        {
+        }
+    }
+}

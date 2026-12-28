@@ -8,7 +8,7 @@ Functions that call themselves, directly or through others, whose shape reached 
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, check that the recursion ends. Or, for one value, override its type under `"paths"` in the config file, with `"type"` and `"import"`; for all that a procedure returns, declare the results in the config file's `"results"`.
 
 ## What it rests on
 

@@ -45,5 +45,11 @@ test is skipped rather than failing. Fetching is also what lets the corpora grow
 hundreds of megabytes costs a sparse, shallow fetch of the paths it uses, and a licence that would forbid vendoring forbids
 nothing here.
 
+**Amended** (24 Dec 2026). The rule above said that no name from a fetched corpus is committed. Two kinds are. The manifest lists the
+path of every file it takes, and a path often holds an object's name; the manifest needs them, since it pins each file. And where a
+floor of the coverage bar is lowered, its `reason` may name the objects concerned, since a reader can check the reason only against
+them. That holds for a corpus under a permissive licence alone, never a copyleft one. So what is committed is counts, the manifest and
+those names. A corpus's code, its IR and its generated code are never committed.
+
 **In the code:** `CorpusFiguresTests`, `CorpusHarvestTests`, `tests/corpus/fetched.json` and `tests/corpus/fetch.mjs`, and
 [`tests/corpus/README.md`](../../tests/corpus/README.md).

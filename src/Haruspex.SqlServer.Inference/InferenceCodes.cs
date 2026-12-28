@@ -28,8 +28,9 @@ public static class InferenceCodes
 
     /// <summary>
     /// A column <c>EXEC … WITH RESULT SETS</c> declares that doesn't hold every value of the callee's column it converts: a string
-    /// cut short, an <c>int</c> written <c>*</c>, a number failing the call, a type the callee's never converts to, or <c>NOT NULL</c> over a
-    /// column that may be null. A lint: the declaration still types the call, since the server enforces it.
+    /// cut short, by its length or by the bytes its characters may take, an <c>int</c> written <c>*</c>, a number failing the call, a
+    /// type the callee's never converts to, or <c>NOT NULL</c> over a column that may be null. A lint: the declaration still
+    /// types the call, since the server enforces it.
     /// </summary>
     public static DiagnosticCode NarrowerDeclaredColumn { get; } = new(2104, DiagnosticSeverity.Warning, "A declared result column narrower than the callee's");
 
@@ -62,7 +63,7 @@ public static class InferenceCodes
     public static DiagnosticCode DeclaredJsonChanged { get; } = new(2108, DiagnosticSeverity.Warning, "A declared JSON parameter the procedure changes");
 
     /// <summary>
-    /// A view, function, procedure or trigger of the project that SQL Server surely refuses to create, with the error it gives and
+    /// A view, function, procedure, trigger, table, type or sequence of the project that SQL Server surely refuses to create, with the error it gives and
     /// what creates it instead (<see cref="RefusedObjects"/>). Reported whether or not anything reads it; what reads it is unknown.
     /// </summary>
     public static DiagnosticCode RefusedObject { get; } = new(2109, DiagnosticSeverity.Warning, "An object SQL Server refuses to create");
@@ -74,11 +75,29 @@ public static class InferenceCodes
     /// </summary>
     public static DiagnosticCode ColumnNotFound { get; } = new(2110, DiagnosticSeverity.Warning, "A column SQL Server can't find that no unknown reports");
 
+    /// <summary>
+    /// <c>FOR JSON … WITHOUT_ARRAY_WRAPPER</c> over a query that may return more than one row (<see cref="SeveralObjects"/>): claimed as one
+    /// object, where two rows are text that isn't JSON.
+    /// </summary>
+    public static DiagnosticCode SeveralObjects { get; } = new(2111, DiagnosticSeverity.Warning, "JSON without its array wrapper that may be several objects");
+
+    /// <summary>
+    /// A result that looks its row up by a key, and may still return it twice, since the server may read it by a scan (<see cref="RepeatedRows"/>), so that
+    /// it is claimed as any number of rows. A note, since nothing in the SQL is wrong.
+    /// </summary>
+    public static DiagnosticCode RepeatedRow { get; } = new(2112, DiagnosticSeverity.Note, "A result whose row a scan may return twice");
+
+    /// <summary>
+    /// A statement that fails whenever it runs, in a module the server creates (<see cref="FailingStatements"/>), such as a temporary table made with a column twice. A path that meets it returns
+    /// nothing, so a procedure whose every path does lists no result set, and the message says why.
+    /// </summary>
+    public static DiagnosticCode FailingStatement { get; } = new(2113, DiagnosticSeverity.Warning, "A statement that fails whenever it runs");
+
     /// <summary>An unknown for <see cref="IrUnknownReason.UnsupportedStatement"/>.</summary>
     public static DiagnosticCode UnsupportedStatement { get; } = Unknown(2001, "A statement that isn't modelled yet");
 
     /// <summary>An unknown for <see cref="IrUnknownReason.Redefined"/>.</summary>
-    public static DiagnosticCode Redefined { get; } = Unknown(2003, "An object whose definition depends on the order of scripts");
+    public static DiagnosticCode Redefined { get; } = Unknown(2003, "An object defined again, or changed by another statement");
 
     /// <summary>An unknown for <see cref="IrUnknownReason.UnsupportedQuery"/>.</summary>
     public static DiagnosticCode UnsupportedQuery { get; } = Unknown(2004, "A query form that isn't modelled yet");
@@ -160,6 +179,12 @@ public static class InferenceCodes
     public static DiagnosticCode ForXmlResult { get; } = new(2026, DiagnosticSeverity.Note, "A result set returned as FOR XML");
 
     /// <summary>
+    /// An unknown for <see cref="IrUnknownReason.Refused"/>: SQL the server refuses, or may, where something reads it. An object
+    /// it surely refuses to create has the warning <see cref="RefusedObject"/> as well, read or not.
+    /// </summary>
+    public static DiagnosticCode Refused { get; } = Unknown(2027, "Refused by SQL Server, or may be");
+
+    /// <summary>
     /// The code of the note an unknown with <paramref name="reason"/> is reported with; null for a reason only a declaration
     /// can resolve (code outside the project, an encrypted definition, dynamic SQL, a procedure chosen when it runs, a system procedure, one outside
     /// the project or one more than one schema has), whose unknowns the config layer reports instead, each once, with what to
@@ -193,6 +218,7 @@ public static class InferenceCodes
         IrUnknownReason.EncryptedDefinition => null,
         IrUnknownReason.SqlcmdVariable => SqlcmdVariable,
         IrUnknownReason.UndecidedParameter => UndecidedParameter,
+        IrUnknownReason.Refused => Refused,
     };
 
     private static DiagnosticCode Unknown(int number, string title) => new(number, DiagnosticSeverity.Note, title);

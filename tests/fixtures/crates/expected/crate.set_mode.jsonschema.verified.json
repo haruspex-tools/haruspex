@@ -36,7 +36,7 @@
           ]
         },
         "limits": {
-          "description": "Any JSON object or array. May be null: parameter (procedures/set_mode.sql:5:33). May be left out whatever its value. May be left out: no read of a parameter's JSON certain to run requires the key. Why: haruspex explain SetModeOptions limits",
+          "description": "Any JSON object or array. The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type. May be null: parameter (procedures/set_mode.sql:5:33). May be left out whatever its value. May be left out: no read of a parameter's JSON certain to run requires the key. Why: haruspex explain SetModeOptions limits",
           "anyOf": [
             {
               "type": "object"

@@ -43,9 +43,12 @@ public static class TableForms
     [
         .. Structure,
         .. Expressions,
-        .. Values.Select(v => new TableForm(null, $"CREATE TABLE dbo.t (q AS {v}, {Every})", Called)),
-        .. Conditions.Select(c => new TableForm(null, $"CREATE TABLE dbo.t (CHECK ({c}), {Every})", Called)),
+        .. Values.Select(v => new TableForm(null, $"CREATE TABLE dbo.t (q AS {v}, {Every})", Called) { IsDoubted = CallsIt(v) }),
+        .. Conditions.Select(c => new TableForm(null, $"CREATE TABLE dbo.t (CHECK ({c}), {Every})", Called) { IsDoubted = CallsIt(c) }),
     ];
+
+    /// <summary>Whether an expression calls <see cref="Called"/>. The server takes it, and no scalar function is sure to be there.</summary>
+    private static bool CallsIt(string expression) => expression.StartsWith("dbo.f(", StringComparison.Ordinal);
 
     /// <summary>Forms of columns, keys, foreign keys, names and clauses.</summary>
     public static IReadOnlyList<TableForm> Structure { get; } =
@@ -318,6 +321,77 @@ public static class TableForms
         new(1702, $"CREATE TABLE dbo.t ({Columns(1025, "bit")})"),
         new(null, $"CREATE TABLE dbo.t ({Columns(32, "int NOT NULL")}, PRIMARY KEY ({Columns(32, "")}))"),
         new(1904, $"CREATE TABLE dbo.t ({Columns(33, "int NOT NULL")}, PRIMARY KEY ({Columns(33, "")}))"),
+
+        // Names the server doesn't take as they are written.
+        new(102, "CREATE TABLE dbo.t (s varchar(9), c AS [LEN](s))"),
+        new(4145, "CREATE TABLE dbo.t (s varchar(9), CHECK ([LEN](s) > 1))"),
+        new(128, "CREATE TABLE dbo.t (d datetime DEFAULT [GETDATE]())"),
+        new(102, "CREATE TABLE dbo.t (b\U0001D49C int)"),
+        new(null, "CREATE TABLE dbo.t ([b\U0001D49C] int)") { IsDoubted = true },
+        new(102, "CREATE TABLE dbo.t (a int CONSTRAINT b\U0001D49C CHECK (a > 1))"),
+
+        // Of several keys, the clustered one first, and then the last. In a key, a column named twice, and then each column in turn.
+        new(1911, "CREATE TABLE dbo.t (a xml UNIQUE, b int, UNIQUE (z1))"),
+        new(1919, "CREATE TABLE dbo.t (b int, UNIQUE (z1), a xml UNIQUE)"),
+        new(1919, "CREATE TABLE dbo.t (a int, INDEX i (z1), b xml UNIQUE CLUSTERED, UNIQUE (z2))"),
+        new(1919, "CREATE TABLE dbo.t (a xml NOT NULL PRIMARY KEY, UNIQUE (z1))"),
+        new(1911, "CREATE TABLE dbo.t (a xml NOT NULL PRIMARY KEY NONCLUSTERED, UNIQUE (z1))"),
+        new(8111, "CREATE TABLE dbo.t (a int NULL, UNIQUE (z1), PRIMARY KEY NONCLUSTERED (a))"),
+        new(1911, "CREATE TABLE dbo.t (a int NULL, UNIQUE CLUSTERED (z1), PRIMARY KEY (a))"),
+        new(1909, "CREATE TABLE dbo.t (a int, b xml, UNIQUE (b, z1, a, a))"),
+        new(1909, "CREATE TABLE dbo.t (a int, UNIQUE (zz, zz))"),
+        new(1919, "CREATE TABLE dbo.t (a xml, UNIQUE (a, zz))"),
+        new(1911, "CREATE TABLE dbo.t (a xml, UNIQUE (zz, a))"),
+        new(8111, "CREATE TABLE dbo.t (a int NULL, b xml, PRIMARY KEY (a, b))"),
+        new(1919, "CREATE TABLE dbo.t (a int NULL, b xml, PRIMARY KEY (b, a))"),
+        new(1911, "CREATE TABLE dbo.t (a int, INDEX i (a) INCLUDE (zz))"),
+
+        // What a key and a row may hold, at the edge.
+        new(null, "CREATE TABLE dbo.t (a char(1000) NOT NULL PRIMARY KEY, b int UNIQUE CLUSTERED)") { IsDoubted = true },
+        new(1944, "CREATE TABLE dbo.t (a char(1000) UNIQUE CLUSTERED)"),
+        new(1944, "CREATE TABLE dbo.t (a char(900) NOT NULL, b bit NOT NULL, PRIMARY KEY (a, b))"),
+        new(null, "CREATE TABLE dbo.t (a char(900) NOT NULL, b varchar(5) NOT NULL, PRIMARY KEY (a, b))"),
+        .. new[] { ("date", 3), ("time(2)", 3), ("time(4)", 4), ("time(5)", 5), ("smalldatetime", 4), ("datetime", 8), ("datetime2(2)", 6), ("datetime2(3)", 7), ("datetime2", 8), ("datetimeoffset(2)", 8), ("datetimeoffset(3)", 9), ("datetimeoffset", 10), ("decimal(9,0)", 5), ("decimal(10,0)", 9), ("decimal(28,0)", 13), ("decimal(29,0)", 17), ("uniqueidentifier", 16), ("rowversion", 8), ("real", 4), ("float", 8), ("money", 8), ("smallmoney", 4), ("bigint", 8), ("smallint", 2), ("tinyint", 1), ("nchar(2)", 4), ("binary(3)", 3) }
+            .SelectMany(t => new TableForm[]
+            {
+                new(null, $"CREATE TABLE dbo.t (a char({900 - t.Item2}) NOT NULL, b {t.Item1} NOT NULL, PRIMARY KEY (a, b))"),
+                new(1944, $"CREATE TABLE dbo.t (a char({901 - t.Item2}) NOT NULL, b {t.Item1} NOT NULL, PRIMARY KEY (a, b))"),
+                new(null, $"CREATE TABLE dbo.t (a char(8000), c char({53 - t.Item2}), b {t.Item1})"),
+                new(1701, $"CREATE TABLE dbo.t (a char(8000), c char({54 - t.Item2}), b {t.Item1})"),
+            }),
+        new(null, "CREATE TABLE dbo.t (a char(8000), b char(52), c bit, d bit, e bit, f bit, g bit, h bit)") { IsDoubted = true },
+        new(1701, "CREATE TABLE dbo.t (a char(8000), b char(53), c bit)"),
+        new(null, "CREATE TABLE dbo.t (a char(8000), b char(53), c vector(3))") { IsDoubted = true },
+        new(null, "CREATE TABLE dbo.t (a char(8000), b char(53), c xml, d varchar(max), e sql_variant, f text)"),
+
+        // Numbers and collations of a column.
+        new(2752, "CREATE TABLE dbo.t (a tinyint IDENTITY(300,1), b varchar(5) IDENTITY)"),
+        new(2749, "CREATE TABLE dbo.t (b varchar(5) IDENTITY, a tinyint IDENTITY(300,1))"),
+        new(2744, "CREATE TABLE dbo.t (a int IDENTITY, b tinyint IDENTITY(300,1))"),
+        new(183, "CREATE TABLE dbo.t (a decimal(39,40))"),
+        new(2750, "CREATE TABLE dbo.t (a numeric(39,39))"),
+        new(447, "CREATE TABLE dbo.t (a xml COLLATE Latin1_General_100_BIN2)"),
+        new(447, "CREATE TABLE dbo.t (a dbo.al COLLATE Latin1_General_100_BIN2)", "CREATE TYPE dbo.al FROM int"),
+        new(2749, "CREATE TABLE dbo.t (a dbo.al IDENTITY)", "CREATE TYPE dbo.al FROM varchar(9)"),
+        new(8168, "CREATE TABLE dbo.t (a int CONSTRAINT q UNIQUE CLUSTERED, b int CONSTRAINT q UNIQUE CLUSTERED)"),
+        new(8110, "CREATE TABLE dbo.t (a int UNIQUE CLUSTERED, b int NOT NULL PRIMARY KEY, c int NOT NULL PRIMARY KEY CLUSTERED)"),
+        new(1754, "CREATE TABLE dbo.t (a int IDENTITY DEFAULT 1, FOREIGN KEY (zz) REFERENCES dbo.par (k))", Parent),
+        new(1769, "CREATE TABLE dbo.t (FOREIGN KEY (zz) REFERENCES dbo.par (k), a int IDENTITY DEFAULT 1)", Parent),
+
+        // Foreign keys: the first in the text, and in it the other table's columns, its key, and then each pair of columns.
+        new(1776, "CREATE TABLE dbo.t (a int, FOREIGN KEY (a) REFERENCES dbo.par (n), c bigint REFERENCES dbo.par (k))", Parent),
+        new(1778, "CREATE TABLE dbo.t (c bigint REFERENCES dbo.par (k), a int, FOREIGN KEY (a) REFERENCES dbo.par (n))", Parent),
+        new(1776, "CREATE TABLE dbo.t (a bigint REFERENCES dbo.par (n))", Parent),
+        new(1770, "CREATE TABLE dbo.t (a bigint, c bigint, FOREIGN KEY (a, c) REFERENCES dbo.par (n, zz))", Parent),
+        new(1774, "CREATE TABLE dbo.t (a int, FOREIGN KEY (a) REFERENCES dbo.q)", "CREATE TABLE dbo.q (a int, b int, PRIMARY KEY (a, b))"),
+        new(1753, "CREATE TABLE dbo.t (a varchar(9), c bigint, FOREIGN KEY (a, c) REFERENCES dbo.q)", "CREATE TABLE dbo.q (a varchar(5), b int, PRIMARY KEY (a, b))"),
+        new(1757, "CREATE TABLE dbo.t (a varchar(9) COLLATE Latin1_General_BIN2 REFERENCES dbo.q)", "CREATE TABLE dbo.q (a varchar(5) PRIMARY KEY)"),
+        new(1778, "CREATE TABLE dbo.t (a bigint NOT NULL REFERENCES dbo.par (k) ON DELETE SET NULL)", Parent),
+        new(1788, "CREATE TABLE dbo.t (a bigint IDENTITY REFERENCES dbo.par (k) ON DELETE CASCADE)", Parent),
+        new(1778, "CREATE TABLE dbo.t (k int NOT NULL PRIMARY KEY, a bigint REFERENCES dbo.t (k))"),
+        new(1773, "CREATE TABLE dbo.t (a int REFERENCES dbo.t)"),
+        new(1778, "CREATE TABLE dbo.t (a real REFERENCES dbo.q)", "CREATE TABLE dbo.q (a float(30) PRIMARY KEY)"),
+        new(null, "CREATE TABLE dbo.t (a float REFERENCES dbo.q)", "CREATE TABLE dbo.q (a float(30) PRIMARY KEY)"),
     ];
 
     /// <summary>Forms of what a computed column, <c>CHECK</c> or <c>DEFAULT</c> says.</summary>
@@ -382,7 +456,7 @@ public static class TableForms
         new(4936, "CREATE TABLE dbo.t (a int, b AS SUSER_SNAME() PERSISTED)"),
         new(4936, "CREATE TABLE dbo.t (a int, b AS dbo.f(a) PERSISTED)", "CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a END"),
         new(null, "CREATE TABLE dbo.t (a int, b AS dbo.f(a) PERSISTED)", "CREATE FUNCTION dbo.f(@a int) RETURNS int WITH SCHEMABINDING AS BEGIN RETURN @a END") { IsDoubted = true },
-        new(null, "CREATE TABLE dbo.t (a int, b AS dbo.f(a))", "CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a END"),
+        new(null, "CREATE TABLE dbo.t (a int, b AS dbo.f(a))", "CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a END") { IsDoubted = true },
         new(8144, "CREATE TABLE dbo.t (a int, b AS dbo.f(a, 1))", "CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a END"),
         new(null, "CREATE TABLE dbo.t (b AS 1/0, a int)"),
         new(207, "CREATE TABLE dbo.t (a int, CHECK (nope > 1))"),

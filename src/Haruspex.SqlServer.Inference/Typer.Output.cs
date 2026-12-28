@@ -44,13 +44,16 @@ internal sealed partial class Typer
                 [.. named.Select(c => c.Column is { } column
                     ? FromColumn(new TableColumn(source, table, column), statement, proposed?.Invoke(column) == true ? because : null)
                     : Value.Unknown(NotWritten(pseudo, c.Name, table, at)))],
-                null);
+                null)
+            {
+                Widths = [.. named.Select(c => c.Column is { } column ? DeclaredWidths(column, DatabaseWidths) : CharacterWidths.Unknown)],
+            };
         }
 
         LocalRelationValues values;
         if (target.Direct is { } direct)
         {
-            values = statement.Names.Find(direct.Text, model.Names) is { } relation ? Holding(relation, hinted: false, statement) : LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnresolvedTable, $"{direct} is not declared.", at));
+            values = statement.Names.Find(direct.Text, model.Names) is { } relation ? Holding(relation, default, default, statement) : LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnresolvedTable, $"{direct} is not declared.", at));
         }
         else if (Written(target, statement) is Table table)
         {
@@ -62,6 +65,10 @@ internal sealed partial class Typer
             // the CTE's projection, whose WHERE held before the write and may not after it. A row an outer join null-extends has
             // no row of the table to write, so the join never makes them null.
             values = Of(underneath, written.Columns.Select(c => (c.Name, c.Column)));
+        }
+        else if (target.Named is { } renamed && binder.ResolveWritten(renamed) is [var name] && model.FindTableRedefinition(name) is { } change)
+        {
+            values = LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Redefined, $"The OUTPUT at {at} of a write to {Text(renamed)}: {Redefinitions.Why(change)}", change.At));
         }
         else
         {
@@ -108,7 +115,7 @@ internal sealed partial class Typer
                 continue;
             var name = clause switch
             {
-                AssignmentSetClause { Column: { } column } when Binder.IsNamed(column) => Binder.WrittenColumn(column),
+                AssignmentSetClause { Column: { } column } when Binder.IsNamed(column) => SetColumns.OfProperty(column, DmlTarget.KnownAs(spec, model.Names), [.. columns.Select(c => c.Name)], model.Names)?.Value ?? Binder.WrittenColumn(column),
                 FunctionCallSetClause mutation => Binder.MutatedColumn(mutation),
                 _ => null,
             };
@@ -131,7 +138,7 @@ internal sealed partial class Typer
     /// (An_outer_join_never_nulls_the_written_tables_columns_but_may_null_the_others_where_described_not_null; decision 0180).
     /// </summary>
     private static UnknownShape NotWritten(string pseudo, string name, Table written, SourceLocation at) => pseudo == "inserted"
-        ? Unsupported(IrUnknownReason.UnsupportedStatement, $"inserted.{name} in the OUTPUT at {at} is a column of another source of the join than {written.Name}, the table written: SQL Server refuses it (404).", at)
+        ? Unsupported(IrUnknownReason.Refused, $"inserted.{name} in the OUTPUT at {at} is a column of another source of the join than {written.Name}, the table written: SQL Server refuses it (404).", at)
         : Unsupported(IrUnknownReason.UnsupportedStatement, $"deleted.{name} in the OUTPUT at {at} is a column of another source of the join than {written.Name}, the table written. deleted holds it as the join found it: null where an outer join extends it, even where SQL Server describes it as not null, which is not modelled.", at);
 
     /// <summary>
@@ -179,7 +186,7 @@ internal sealed partial class Typer
         return WithCtes(with, at, statement =>
         {
             var output = binder.BindOutput(spec, clause, columns, from, where, statement.Names, inserted?.Names, deleted?.Names, written);
-            var scope = output.Pseudo.Aggregate(statement, (s, p) => (p.Name == "inserted" ? inserted : deleted) is { } values ? s.Naming(p, values) : s);
+            var scope = output.Pseudo.Aggregate(statement, (s, p) => (p.Name == "inserted" ? inserted : deleted) is { } values ? s.Naming(p, new NamedRelation(values)) : s);
 
             // Every source in the USING tree: a joined USING is null-extended as a whole.
             var reading = new OutputReading(mergeActions, output.Written, output.Unmatched, output.Unmatched.Count > 0 ? because : null);

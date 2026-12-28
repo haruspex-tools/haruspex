@@ -99,8 +99,8 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             Say(output, $"  both databases ({sources.SourceOf(baseline: true)} and {sources.SourceOf(baseline: false)}) give it exactly as it is");
         }
 
-        foreach (var way in WaysOut(field))
-            Say(output, $"  to change it: {way}");
+        foreach (var way in IrWaysOut.Of(document, place.TypeName, field))
+            WayOut(output, way, "  ");
         foreach (var code in Codes(field))
             Say(output, $"  page {code}: {IrReasons.Page(code)}");
     }
@@ -228,12 +228,33 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
         if (field is not null)
             Field(name, places.First(p => p.Field == field), output);
         else
-            Surprises(name, places, [], output);
+            Surprises(name, places, [], null, output);
     }
 
     /// <summary>Every field of an object that is a surprise, a line each, and its unknowns.</summary>
     public void Object(IrObject obj, TextWriter output) =>
-        Surprises(obj.Id, IrFieldPlaces.Fields(document, obj), [.. document.Unknowns.Where(u => u.Object == obj.Id)], output);
+        Surprises(obj.Id, IrFieldPlaces.Fields(document, obj), [.. document.Unknowns.Where(u => u.Object == obj.Id)], Results(obj), output);
+
+    /// <summary>
+    /// What is said of an object whose results no column gives, or not all of them: that they are unknown, that they are declared, or
+    /// that they include a callee's declared ones, and where the declaration is; and whether that is all of them. Null where they
+    /// are inferred.
+    /// </summary>
+    private (string Text, bool All)? Results(IrObject obj)
+    {
+        if (obj.Results is null)
+            return ("its result sets are unknown.", true);
+        var claims = document.Overrides.Where(o => o.Object == obj.Id && o is { Path: "results", Setting: IrOverrideSetting.Results }).ToList();
+        if (claims.Count == 0)
+            return null;
+        if (claims.FirstOrDefault(c => c.Via is null) is { } own)
+            return ($"its results are declared, not inferred, {Declared([obj.Id])}{(own.Why is { } why ? $": {why}" : ".")}", true);
+        List<string> callees = [.. claims.Select(c => c.Via).OfType<string>().Distinct(StringComparer.Ordinal)];
+        return ($"its results include those of {EnglishList.Of(callees)}, declared, not inferred, {Declared(callees)}.", false);
+
+        static string Declared(List<string> ids) =>
+            $"under {EnglishList.Of([.. ids.Select(id => new IrConfigEntry(id, null, IrOverrideSetting.Results).Place)])} in the config file, or in the SQL (haruspex.results)";
+    }
 
     /// <summary>A parameter: its declared type, and that a caller may pass it as null.</summary>
     public void Parameter(IrObject obj, IrParameter parameter, TextWriter output)
@@ -336,7 +357,7 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             Say(output, $"  page {code}: {IrReasons.Page(code)}");
     }
 
-    private void Surprises(string target, IReadOnlyList<IrFieldPlace> places, IReadOnlyList<IrUnknown> unknowns, TextWriter output)
+    private void Surprises(string target, IReadOnlyList<IrFieldPlace> places, IReadOnlyList<IrUnknown> unknowns, (string Text, bool All)? results, TextWriter output)
     {
         var surprises = places.Where(p => IrSurprises.Of(p.Field)).ToList();
         if (json)
@@ -356,6 +377,12 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
                     Code(w, "reason", IrWireNames.Of(unknown.Reason), IrReasons.Text(unknown.Reason));
                     w.WriteString("detail", unknown.Detail);
                     w.WriteString("at", unknown.At);
+                    var ways = IrWaysOut.Of(document, unknown);
+                    w.WriteStartArray("waysOut");
+                    foreach (var way in ways)
+                        w.WriteStringValue(way.Text);
+                    w.WriteEndArray();
+                    ConfigPath(w, ways);
                     w.WriteEndObject();
                 }
 
@@ -364,23 +391,38 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             return;
         }
 
-        if (surprises.Count == 0 && unknowns.Count == 0)
+        if (results is null && surprises.Count == 0 && unknowns.Count == 0)
         {
             Say(output, $"{target}: every field is what its columns declare.");
             return;
         }
 
-        Say(output, surprises.Count switch
+        if (results is { } said)
+            Say(output, $"{target}: {said.Text}");
+        if (results is null || (!results.Value.All && surprises.Count > 0))
         {
-            0 => $"{target}: no field differs from what its columns declare.",
-            1 => $"{target}: 1 field differs from what its columns declare.",
-            var n => $"{target}: {n} fields differ from what their columns declare.",
-        });
+            Say(output, surprises.Count switch
+            {
+                0 => $"{target}: no field differs from what its columns declare.",
+                1 => $"{target}: 1 field differs from what its columns declare.",
+                var n => $"{target}: {n} fields differ from what their columns declare.",
+            });
+        }
+
         var width = surprises.Count == 0 ? 0 : surprises.Max(p => p.Path.Length);
         foreach (var place in surprises)
             Say(output, $"  {place.Path.PadRight(width)}  {Summary(place.Field)}");
         foreach (var unknown in unknowns)
+        {
             Say(output, $"  unknown {unknown.Path} ({IrWireNames.Of(unknown.Reason)}) at {unknown.At}: {unknown.Detail}");
+
+            // A field's ways out are said with the field; what the object returns, and a value no field is, has no other place.
+            if (IsField(places, unknown))
+                continue;
+            foreach (var way in IrWaysOut.Of(document, unknown))
+                WayOut(output, way, "    ");
+        }
+
         if (surprises.Count > 0)
             Say(output, $"Run haruspex explain {IrFieldPlaces.ShellWord(target)} <field> for a field in full.");
     }
@@ -455,9 +497,11 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             }
 
             w.WriteStartArray("waysOut");
-            foreach (var way in WaysOut(field))
-                w.WriteStringValue(way);
+            var ways = IrWaysOut.Of(document, place.TypeName, field);
+            foreach (var way in ways)
+                w.WriteStringValue(way.Text);
             w.WriteEndArray();
+            ConfigPath(w, ways);
         }
 
         w.WriteString("explain", IrFieldPlaces.Command(document, place.TypeName, field));
@@ -597,11 +641,24 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
         && Each(sides) is var (baseline, candidate)
         && new[] { baseline, candidate }.Any(s => s is { Presence: IrPresence.OmittedWhenNull, NullableBecause.Count: > 0 });
 
-    private static IEnumerable<string> WaysOut(IrField field) =>
-        field.NullableBecause.Select(r => IrReasons.WayOut(r.Rule))
-            .Concat(field.Type is IrUnknownType unknown ? [IrReasons.WayOut(unknown.Reason)] : [])
-            .OfType<string>()
-            .Distinct(StringComparer.Ordinal);
+    /// <summary>A way out, and under it the config file's entry that it is, with the file's name.</summary>
+    private void WayOut(TextWriter output, IrWayOut way, string indent)
+    {
+        Say(output, $"{indent}to change it: {way.Text}");
+        if (way.Entry is { } entry)
+            Say(output, $"{indent}  in {sources.ConfigFile}: {entry.Place}");
+    }
+
+    /// <summary>The config file's entry the ways out name, which is one place whatever is set there; left out where they name none.</summary>
+    private static void ConfigPath(Utf8JsonWriter w, IEnumerable<IrWayOut> ways)
+    {
+        if (ways.Select(way => way.Entry).OfType<IrConfigEntry>().FirstOrDefault() is { } entry)
+            w.WriteString("configPath", entry.Place);
+    }
+
+    /// <summary>Whether an unknown is one of the object's fields, which explain gives in full by its name.</summary>
+    private bool IsField(IEnumerable<IrFieldPlace> places, IrUnknown unknown) =>
+        places.Any(p => document.Types[p.TypeName] is { Identity: { } identity } type && identity.Path + KeyOf(type, p.Field) == unknown.Path);
 
     private static IEnumerable<string> Codes(IrField field) =>
         field.NullableBecause.Select(r => IrWireNames.Of(r.Rule))

@@ -22,7 +22,7 @@ The bar is one file, `tests/corpus/coverage-bar.json`, read by `CoverageBarTests
 corpus's floors, is a history, oldest first, and only ever appended to; its last entry holds.
 
 - **Raising the bar** is an entry with the new counts, in an ordinary commit.
-- **Lowering a floor** is an entry with a reason, a sentence naming the slice or decision that lowered it. A lower entry
+- **Lowering a floor** is an entry with a reason, a sentence naming the decision or the change that lowered it. A lower entry
   without one fails.
 - **Lowering the promise** needs a reason and a decision of its own, newer than the one it lowers, which must have a record
   here.

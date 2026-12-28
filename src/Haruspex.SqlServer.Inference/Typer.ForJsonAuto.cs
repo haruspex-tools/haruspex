@@ -69,7 +69,7 @@ internal sealed partial class Typer
     /// <param name="row">The query's row.</param>
     /// <param name="includeNulls">Whether <c>INCLUDE_NULL_VALUES</c> is given.</param>
     /// <param name="at">Where the FOR clause is.</param>
-    private static Shape AutoObject(Row row, bool includeNulls, SourceLocation at)
+    private Shape AutoObject(Row row, bool includeNulls, SourceLocation at)
     {
         // A set operation's row has no sources: which query's FROM AUTO nests by was not observed.
         if (row.Sources is not { } sources)
@@ -87,7 +87,7 @@ internal sealed partial class Typer
         {
             return sources.FirstOrDefault(s => SourceKind(s) == AutoSource.NotObserved) is { } unknown
                 ? NotObserved(unknown, at)
-                : Unsupported(IrUnknownReason.UnsupportedQuery, "FOR JSON AUTO refuses a query whose FROM has no table (13600), so the query fails.", at);
+                : Unsupported(IrUnknownReason.Refused, "FOR JSON AUTO refuses a query whose FROM has no table (13600), so the query fails.", at);
         }
 
         // The outermost object takes the first table's columns and every column of no table before any table's; each table after

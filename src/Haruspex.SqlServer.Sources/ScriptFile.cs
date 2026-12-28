@@ -1,5 +1,4 @@
 using Haruspex.Diagnostics;
-using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Sources;
 
@@ -7,7 +6,8 @@ namespace Haruspex.SqlServer.Sources;
 /// <param name="Path">The file's path.</param>
 /// <param name="Relative">Its path relative to the folder, with <c>/</c> separators.</param>
 /// <param name="Settings">The settings it starts with: a folder's scripts start with the defaults, a project's with its own.</param>
-internal sealed record ScriptFile(string Path, string Relative, ScriptSettings Settings)
+/// <param name="Use">What sends it to the server.</param>
+internal sealed record ScriptFile(string Path, string Relative, ScriptSettings Settings, ScriptUse Use = ScriptUse.Folder)
 {
     /// <summary>A script of a folder, which starts with the default settings.</summary>
     public ScriptFile(string path, string relative)
@@ -50,16 +50,25 @@ internal sealed record ScriptFile(string Path, string Relative, ScriptSettings S
     /// sqlcmd, each batch with the <c>QUOTED_IDENTIFIER</c> in force there (<see cref="ScriptParser"/>); null when it doesn't parse, with each error added to <paramref name="diagnostics"/>, or can't be read (a link to
     /// nothing, a file the user may not open, one another process holds, one that isn't the encoding it should be), which is an error of the input, not of haruspex.
     /// </summary>
-    public TSqlScript? Parse(ICollection<Diagnostic> diagnostics)
+    /// <param name="diagnostics">Where problems are added.</param>
+    /// <param name="modules">Where the modules it may create are recorded when it doesn't parse, or can't be read.</param>
+    /// <param name="spellings">What the text is added to, as SQL Server receives it.</param>
+    public ParsedScript? Parse(ICollection<Diagnostic> diagnostics, ModuleTransactions modules, Spellings spellings)
     {
         if (!SourceText.TryRead(Path, out var text, out var fault))
         {
             diagnostics.Add(Unread(Relative, fault));
+            modules.AddUnread(null);
             return null;
         }
 
         // What the server would receive from sqlcmd, which an install script written for it needs, parsed batch by batch with
         // QUOTED_IDENTIFIER as the script starts with it and as each SET in it leaves it, which decides whether "x" is a name.
-        return ScriptParser.Parse(SqlcmdVariables.Substitute(text), Relative, Settings.QuotedIdentifier, diagnostics);
+        var received = SqlcmdVariables.Substitute(text);
+        spellings.Add(Relative, received);
+        var script = ScriptParser.Parse(received, Relative, Settings.QuotedIdentifier, Use, diagnostics);
+        if (script is null)
+            modules.AddUnread(received);
+        return script;
     }
 }

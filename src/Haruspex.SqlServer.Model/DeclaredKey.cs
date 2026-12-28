@@ -1,4 +1,5 @@
 using Haruspex.Collections;
+using Haruspex.Diagnostics;
 
 namespace Haruspex.SqlServer.Model;
 
@@ -12,4 +13,7 @@ public sealed record DeclaredKey(string? Name, EquatableArray<string> Columns, D
 {
     /// <summary>The columns an index includes without their being part of its key (<c>INCLUDE</c>).</summary>
     public EquatableArray<string> Included { get; init; } = [];
+
+    /// <summary>Where it is written; null in a package, which doesn't say.</summary>
+    public SourceLocation? At { get; init; }
 }

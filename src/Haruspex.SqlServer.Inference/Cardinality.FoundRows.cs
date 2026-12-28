@@ -94,9 +94,8 @@ internal sealed partial class Cardinality
     /// A read with <c>READPAST</c> skips a row another session has locked, which the guard's lock doesn't always prevent: found by a
     /// unique index it locks that index's key alone, and a shared lock allows another's update lock (observed:
     /// A_read_with_readpast_skips_the_row_a_guard_holds_where_another_session_has_it_locked).
-    /// The caller's level is not seen, so where the body set none, a read with no hint is raced (decision 0053; provisional, the
-    /// alternative being to assume the caller is not in an open snapshot transaction, as decision 0016 assumes it doesn't read
-    /// uncommitted).
+    /// The caller's level is not seen, so where the body set none, a read with no hint is raced (decision 0053, which doesn't
+    /// assume that the caller is in no open snapshot transaction).
     /// </summary>
     private static bool Holds(FoundRow found, BoundSource source, ReadScope scope)
     {

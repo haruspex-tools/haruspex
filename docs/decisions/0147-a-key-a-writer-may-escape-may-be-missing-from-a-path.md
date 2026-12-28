@@ -15,8 +15,8 @@ walk every path read shares (`JsonPathWalk`), decides it for `JSON_VALUE`, `json
 `OPENJSON … WITH`. A plain read, which a parser decodes, keeps every key.
 
 **Context.** A declared schema says a key is required, and the column rule read that key non-null where the column can't be
-NULL. The schema describes the decoded document; the stored text may spell the key with escapes and still satisfy it. ANN3's
-reviewer observed that `JSON_VALUE(N'{"\u0041":"x"}', '$.A')` is NULL, in `nvarchar` too. So the claim was unsound for any
+NULL. The schema describes the decoded document; the stored text may spell the key with escapes and still satisfy it. It was
+observed that `JSON_VALUE(N'{"\u0041":"x"}', '$.A')` is NULL, in `nvarchar` too. So the claim was unsound for any
 writer that escapes a key's characters, and Python's `json.dumps` escapes every character past ASCII by default.
 
 Observed (`EscapedKeyObservationTests`, SQL Server 2025 RTM-CU10, Node 24, .NET 10), under `nvarchar`, `varchar` of code page
@@ -50,7 +50,7 @@ that escapes a letter would make a key of letters missing where the types say no
 - *Letters, digits and `_` only.* Sound, but it loses `unit price`, `a-b` and `a.b`, which no writer escapes.
 - *Every key nullable under a path.* Sound, and it would throw away the claim for every key, the common case included.
 - *A declaration that its writer keeps keys literal*, restoring the claim for such keys. Not built: it is a claim about every
-  writer the column ever had, which nobody can check, and the keys it would restore are rare. Richard's to decide.
+  writer the column ever had, which nobody can check, and the keys it would restore are rare.
 - *Treat SQL Server's spelling as an application's.* Sound, but it would make `FOR JSON`'s `café` nullable, which SQL Server
   writes as itself, and say a path may find `a/b`, which it never does.
 

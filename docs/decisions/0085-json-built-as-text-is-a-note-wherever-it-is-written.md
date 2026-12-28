@@ -25,5 +25,5 @@ not its effect on typing.
 - *Report it only in the procedures selected and what they call.* The inventory is of the source; a function no procedure calls
   is still code to change. A note is shown only with `--verbose`, so it is no noise elsewhere.
 - *A warning.* A warning says the output rests on something unchecked, or that the input could be simpler, and one would be
-  acknowledged in the config file for code that can't change. It is the maintainer's call; the note is provisional, because it
+  acknowledged in the config file for code that can't change. The note
   changes nothing about the output and is shown only when asked for.

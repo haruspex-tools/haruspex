@@ -199,6 +199,23 @@
               "at": "procedures/tag_crate.sql:5:6",
               "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(3)",
+                "maxLength": {
+                  "value": 3,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(3)"
+                  }
+                }
+              },
+              "certain": true
+            }
           ]
         },
         {
@@ -232,6 +249,23 @@
               "rule": "parameter",
               "at": "procedures/tag_crate.sql:5:6",
               "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(4)",
+                "maxLength": {
+                  "value": 4,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(4)"
+                  }
+                }
+              },
+              "certain": true
             }
           ]
         },
@@ -267,6 +301,23 @@
               "at": "procedures/tag_crate.sql:5:6",
               "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(5)",
+                "maxLength": {
+                  "value": 5,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(5)"
+                  }
+                }
+              },
+              "certain": true
+            }
           ]
         },
         {
@@ -300,6 +351,23 @@
               "rule": "parameter",
               "at": "procedures/tag_crate.sql:5:6",
               "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(25)",
+                "maxLength": {
+                  "value": 25,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(25)"
+                  }
+                }
+              },
+              "certain": true
             }
           ]
         }
@@ -344,6 +412,23 @@
               "at": "procedures/tag_crate.sql:5:6",
               "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(3)",
+                "maxLength": {
+                  "value": 3,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(3)"
+                  }
+                }
+              },
+              "certain": true
+            }
           ]
         },
         {
@@ -377,6 +462,23 @@
               "rule": "parameter",
               "at": "procedures/tag_crate.sql:5:6",
               "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(4)",
+                "maxLength": {
+                  "value": 4,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(4)"
+                  }
+                }
+              },
+              "certain": true
             }
           ]
         },
@@ -412,6 +514,23 @@
               "at": "procedures/tag_crate.sql:5:6",
               "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(5)",
+                "maxLength": {
+                  "value": 5,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(5)"
+                  }
+                }
+              },
+              "certain": true
+            }
           ]
         },
         {
@@ -445,6 +564,23 @@
               "rule": "parameter",
               "at": "procedures/tag_crate.sql:5:6",
               "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(25)",
+                "maxLength": {
+                  "value": 25,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(25)"
+                  }
+                }
+              },
+              "certain": true
             }
           ]
         }

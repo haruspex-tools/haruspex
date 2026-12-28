@@ -283,6 +283,65 @@ public class StoredFactsTests
         Holds(Procedure(Before + "DROP CONSTRAINT ck; INSERT #t VALUES (99); SELECT t.c FROM #t AS t;"), "c", IrValueMatch.Exact, "1", "99");
     }
 
+    /// <summary>
+    /// <c>ALTER TABLE … SWITCH</c> moves the rows of one temporary table into another, which must be empty, so what the body wrote to the other says nothing of what it holds
+    /// (observed: A_switch_moves_every_row_of_one_temporary_table_into_another). The table they left is empty, which isn't followed either.
+    /// </summary>
+    [Theory]
+    [InlineData("ALTER TABLE #a SWITCH TO #t;")]
+    [InlineData("ALTER TABLE #a SWITCH PARTITION 1 TO #t PARTITION 1;")]
+    [InlineData("ALTER TABLE #a SWITCH TO #t WITH (WAIT_AT_LOW_PRIORITY (MAX_DURATION = 0 MINUTES, ABORT_AFTER_WAIT = NONE));")]
+    [InlineData("ALTER TABLE tempdb..#a SWITCH TO tempdb.dbo.[#T];")]
+    [InlineData("IF @@SPID > 50 ALTER TABLE #a SWITCH TO #t;")]
+    [InlineData("EXEC dbo.switches;")]
+    [InlineData("EXEC dbo.outside;")]
+    [InlineData("EXEC dbo.again 1;")]
+    [InlineData("INSERT shop.fires VALUES (1);")]
+    public void What_a_switch_moves_into_a_temporary_table_is_not_known(string moves)
+    {
+        string[] others =
+        [
+            "CREATE PROCEDURE dbo.switches AS ALTER TABLE #a SWITCH TO #t;",
+            "CREATE PROCEDURE dbo.outside AS EXEC dbo.switches;",
+            "CREATE PROCEDURE dbo.again @left int AS IF @left > 0 BEGIN SET @left = @left - 1; EXEC dbo.again @left; END; ELSE ALTER TABLE #a SWITCH TO #t;",
+            "CREATE TABLE shop.fires (n int NOT NULL);",
+            "CREATE TRIGGER shop.fired ON shop.fires AFTER INSERT AS ALTER TABLE #a SWITCH TO #t;",
+        ];
+        const string tables = "CREATE TABLE #t (n int NULL, s varchar(5) NULL); INSERT #t VALUES (1, 'one'); DELETE #t; CREATE TABLE #a (n int NULL, s varchar(5) NULL); INSERT #a VALUES (NULL, 'two');";
+
+        foreach (var name in new[] { "n", "s" })
+        {
+            Assert.IsType<IrUnknownType>(Field(Procedure($"{tables} {moves} SELECT t.n, t.s FROM #t AS t;", others), name).Type);
+            Assert.IsType<IrUnknownType>(Field(Procedure($"{tables} {moves} SELECT a.n, a.s FROM #a AS a;", others), name).Type);
+        }
+    }
+
+    /// <summary>A place that names a temporary table and changes none of the values it holds keeps them.</summary>
+    [Theory]
+    [InlineData("SET IDENTITY_INSERT #t ON; SET IDENTITY_INSERT #t OFF;")]
+    [InlineData("CREATE TABLE #other (n int NOT NULL REFERENCES #t (n));")]
+    [InlineData("CREATE INDEX ix ON #t (n); ALTER INDEX ix ON #t DISABLE; DROP INDEX ix ON #t;")]
+    [InlineData("CREATE INDEX ix ON #t (n); DROP INDEX #t.ix;")]
+    [InlineData("ALTER TABLE #t NOCHECK CONSTRAINT ALL;")]
+    [InlineData("TRUNCATE TABLE #t;")]
+    [InlineData("SELECT x.n INTO #copy FROM #t AS x; DROP TABLE #copy;")]
+    [InlineData("IF EXISTS (SELECT 1 FROM #t) DELETE #t;")]
+    public void A_statement_that_names_a_temporary_table_and_changes_no_value_in_it_keeps_them(string names) =>
+        Holds(Procedure($"CREATE TABLE #t (id int IDENTITY NOT NULL, n int NOT NULL PRIMARY KEY); INSERT #t (n) VALUES (7); {names} SELECT t.n FROM #t AS t;"), "n", IrValueMatch.Exact, "7");
+
+    [Fact]
+    public void A_switch_between_two_temporary_tables_leaves_a_third_as_it_was()
+    {
+        const string body = """
+            CREATE TABLE #kept (n int NOT NULL); INSERT #kept VALUES (7);
+            CREATE TABLE #t (n int NULL); CREATE TABLE #a (n int NULL); INSERT #a VALUES (NULL);
+            ALTER TABLE #a SWITCH TO #t;
+            SELECT k.n FROM #kept AS k;
+            """;
+
+        Holds(Procedure(body), "n", IrValueMatch.Exact, "7");
+    }
+
     [Fact]
     public void A_nullable_char_or_binary_of_a_temporary_table_keeps_only_a_greatest_length_once_written()
     {
@@ -325,7 +384,7 @@ public class StoredFactsTests
     public void An_omitted_column_stores_its_default_or_null_or_its_next_identity()
     {
         var doc = Procedure("""
-            DECLARE @t TABLE (id int IDENTITY(5, 1) NULL, a varchar(10) NULL DEFAULT 'dflt', b varchar(10) NULL, c datetime2 NULL DEFAULT SYSDATETIME(), k varchar(5) NULL);
+            DECLARE @t TABLE (id int IDENTITY(5, 1), a varchar(10) NULL DEFAULT 'dflt', b varchar(10) NULL, c datetime2 NULL DEFAULT SYSDATETIME(), k varchar(5) NULL);
             INSERT @t (k) VALUES ('x');
             SELECT t.id, t.a, t.b, t.c FROM @t AS t;
             """);

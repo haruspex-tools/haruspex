@@ -57,7 +57,7 @@ internal static class EmitCheckPackage
     /// <summary>
     /// npm, as a program to start: on Windows, <c>npm.cmd</c> by its full path. Started by its bare name, cmd works out the folder
     /// the script reads its own files from (<c>%~dp0</c>) from the working folder rather than from where it was found on the
-    /// <c>PATH</c>, so npm looked for itself in the package's <c>node_modules</c> and failed (observed on Windows, 7w).
+    /// <c>PATH</c>, so npm looked for itself in the package's <c>node_modules</c> and failed (observed on Windows).
     /// </summary>
     private static string Npm()
     {

@@ -113,13 +113,13 @@ public class OutputTests
     }
 
     [Fact]
-    public void A_second_run_that_changes_nothing_says_so_in_one_line()
+    public void A_second_run_that_changes_nothing_says_so_and_counts_what_the_check_fails_on_without_the_warnings_again()
     {
         using var folder = Kennel();
         Printed(folder, null, "generate");
 
         Assert.Equal(
-            "exit code 0\n--- standard output\nharuspex: nothing changed since the last run: 4 procedures, 3 unknowns (--verbose lists them).\n--- standard error\n" + FindDogsWarning,
+            "exit code 0\n--- standard output\nharuspex: nothing changed since the last run: 4 procedures, 3 unknowns (--verbose lists them).\nharuspex check fails on 1 procedure, whose results are still unknown: kennel.find_dogs (--verbose says why).\n--- standard error\n",
             Printed(folder, null, "generate"));
     }
 
@@ -290,8 +290,6 @@ public class OutputTests
         HaruspexCli.Run(args, output, error, folder.Path);
         return output.ToString() + error;
     }
-
-    private const string FindDogsWarning = "haruspex.json: warning HAR4204: kennel.find_dogs: its result sets are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (procedures.sql:9:1) Declare them in haruspex.json under procedures[\"kennel.find_dogs\"].results, as \"none\" or a JSON Schema, or declare the results of the procedure that runs it.\n";
 
     /// <summary>The kennel without the procedure whose results only a declaration can give, which a check doesn't pass.</summary>
     private static string Known => Procedures[..Procedures.IndexOf("CREATE PROCEDURE kennel.find_dogs", StringComparison.Ordinal)] +

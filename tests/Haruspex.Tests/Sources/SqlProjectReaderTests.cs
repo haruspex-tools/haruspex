@@ -2,6 +2,7 @@ using Haruspex.Cli;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Sources;
 using Haruspex.SqlServer.Sources.Projects;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -140,8 +141,23 @@ public partial class SqlProjectReaderTests
         Assert.Empty(read.Diagnostics);
         Assert.Equal(new SourceLocation("deploy/post.sql", 1, 1), Assert.Single(read.Model.FindTable(new ObjectName("dbo", "ingot"))!.Checks).DisabledAt);
         Assert.Equal(
-            new Redefinition(new ObjectName("dbo", "list"), RedefiningStatement.AlterProcedure, new SourceLocation("deploy/seed.sql", 3, 1)),
+            new Redefinition(new ObjectName("dbo", "list"), RedefiningStatement.AlterProcedure, new SourceLocation("deploy/seed.sql", 3, 1)) { Timing = RedefinitionTiming.Deployment },
             read.Model.FindProcedure(new ObjectName("dbo", "list"))!.Redefinition);
+    }
+
+    [Fact]
+    public void A_table_a_deployment_script_alters_is_changed_at_each_deployment()
+    {
+        using var folder = new TempDirectory();
+        var read = Read(
+            folder,
+            Sdk("<ItemGroup><PostDeploy Include=\"deploy\\post.sql\" /></ItemGroup>"),
+            ("p/ingot.sql", Ingot),
+            ("p/deploy/post.sql", "ALTER TABLE dbo.ingot ALTER COLUMN grade int NULL;\n"));
+
+        Assert.Equal(
+            "dbo.ingot is changed by ALTER TABLE at deploy/post.sql:1:1, in a script every deployment runs, and haruspex doesn't apply that change.",
+            Redefinitions.Why(read.Model.FindTableRedefinition(new ObjectName("dbo", "ingot"))!));
     }
 
     [Fact]
@@ -192,6 +208,10 @@ public partial class SqlProjectReaderTests
     [InlineData("ALTER TABLE [dbo].[$(Target)] ALTER COLUMN grade int NULL;\n")]
     [InlineData("ALTER TABLE dbo.ingot NOCHECK CONSTRAINT $(Check);\n")]
     [InlineData("ALTER PROCEDURE dbo.$(Lister) AS SELECT 1 AS one;\n")]
+    [InlineData("EXEC sp_rename 'dbo.$(Target)', 'ingot_old';\n")]
+    [InlineData("EXEC sp_rename 'dbo.ingot', '$(Target)';\n")]
+    [InlineData("EXEC sp_rename 'dbo.ingot.$(Column)', 'weight';\n")]
+    [InlineData("ALTER SCHEMA dbo TRANSFER $(Vault).ingot;\n")]
     public void A_deployment_script_that_names_an_object_through_a_variable_doubts_every_object(string post)
     {
         using var folder = new TempDirectory();
@@ -206,9 +226,32 @@ public partial class SqlProjectReaderTests
         var warning = Assert.Single(read.Diagnostics);
         Assert.Equal(SourceCodes.DeploymentScriptNotRead, warning.Code);
         Assert.Equal("deploy/post.sql:1:1", warning.At?.ToString());
-        Assert.Equal(RedefiningStatement.UnreadScript, read.Model.FindTableRedefinition(new ObjectName("dbo", "ingot"))?.Statement);
+        // A statement that names the ingot itself comes first.
+        Assert.Contains(read.Model.FindTableRedefinition(new ObjectName("dbo", "ingot"))?.Statement, new RedefiningStatement?[] { RedefiningStatement.UnreadScript, RedefiningStatement.Rename, RedefiningStatement.Transfer });
         Assert.Equal(RedefiningStatement.UnreadScript, read.Model.FindTableRedefinition(new ObjectName("dbo", "mould"))?.Statement);
         Assert.Equal(RedefiningStatement.UnreadScript, read.Model.FindProcedure(new ObjectName("dbo", "list"))!.Redefinition?.Statement);
+    }
+
+    [Fact]
+    public void A_deployment_script_that_renames_what_a_t_sql_variable_names_doubts_every_object()
+    {
+        using var folder = new TempDirectory();
+        var read = Read(
+            folder,
+            Sdk("<ItemGroup><PostDeploy Include=\"deploy\\post.sql\" /></ItemGroup>"),
+            ("p/ingot.sql", Ingot),
+            ("p/list.sql", Proc("list", "SELECT i.grade FROM dbo.ingot AS i;")),
+            ("p/deploy/post.sql", "DECLARE @old sysname = N'dbo.ingot';\nEXEC sp_rename @old, 'ingot_old';\n"));
+
+        Assert.Empty(read.Diagnostics);
+        var ingot = new ObjectName("dbo", "ingot");
+        Assert.Equal(
+            "dbo.ingot may be changed by sp_rename at deploy/post.sql:2:1, which takes a name that isn't written as a literal, in a script every deployment runs, and haruspex doesn't apply that change.",
+            read.Model.FindTableRedefinition(ingot) is { } change ? Redefinitions.Why(change) : null);
+        Assert.Equal(RedefiningStatement.Rename, read.Model.FindProcedure(new ObjectName("dbo", "list"))!.Redefinition?.Statement);
+        Assert.Equal(
+            "dbo.ingot may mean another object: the sp_rename at deploy/post.sql:2:1, which takes a name that isn't written as a literal, may take away any object, and haruspex doesn't apply that change.",
+            read.Model.Replaced(NameSet.Objects, ingot) is { } replaced ? Redefinitions.Why("dbo.ingot", replaced) : null);
     }
 
     [Fact]
@@ -477,6 +520,38 @@ public partial class SqlProjectReaderTests
             """));
 
         Assert.Equal(new DatabaseSettings("Latin1_General_100_CS_AS", 130, false, false, false, false, false, false, true, false), read.Model.Settings);
+    }
+
+    private const string AzureDsp = "<DSP>Microsoft.Data.Tools.Schema.Sql.SqlAzureV12DatabaseSchemaProvider</DSP>";
+
+    [Theory]
+    [InlineData(AzureDsp, null)]
+    [InlineData(AzureDsp + "<CatalogCollation>DATABASE_DEFAULT</CatalogCollation>", "DATABASE_DEFAULT")]
+    [InlineData(AzureDsp + "<CatalogCollation>sql_latin1_general_cp1_ci_as</CatalogCollation>", "SQL_Latin1_General_CP1_CI_AS")]
+    [InlineData(AzureDsp + "<CatalogCollation>Latin1_General_100_CS_AS</CatalogCollation>", null)]
+    [InlineData(AzureDsp + "<Containment>Partial</Containment>", "Latin1_General_100_CI_AS_KS_WS_SC")]
+    // A build for a version of SQL Server drops the property.
+    [InlineData(Dsp + "<CatalogCollation>SQL_Latin1_General_CP1_CI_AS</CatalogCollation>", null)]
+    [InlineData(Dsp + "<CatalogCollation>DATABASE_DEFAULT</CatalogCollation>", null)]
+    [InlineData(Dsp + "<Containment>partial</Containment>", "Latin1_General_100_CI_AS_KS_WS_SC")]
+    [InlineData(Dsp + "<Containment>None</Containment>", null)]
+    public void A_project_s_catalog_collation_is_the_one_its_package_would_record(string properties, string? catalog)
+    {
+        using var folder = new TempDirectory();
+        var read = Read(folder, Sdk(properties: properties), ("p/a.sql", Proc("a")));
+
+        Assert.Equal(catalog, read.Model.CatalogCollation);
+        Assert.Empty(read.Diagnostics);
+    }
+
+    [Fact]
+    public void A_project_whose_containment_is_not_evaluated_has_no_catalog_collation()
+    {
+        using var folder = new TempDirectory();
+        var read = Read(folder, Sdk(properties: AzureDsp + "<Containment>$(FromTheBuildServer)</Containment><CatalogCollation>DATABASE_DEFAULT</CatalogCollation>"), ("p/a.sql", Proc("a")));
+
+        Assert.Null(read.Model.CatalogCollation);
+        Assert.Contains(read.Diagnostics, d => d.Message.Contains("Containment", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -909,7 +984,7 @@ public partial class SqlProjectReaderTests
     [Fact]
     public void A_project_read_through_a_share_follows_its_junctions()
     {
-        // A junction's end, asked for through \\localhost\C$, named a folder under the working one, and the read crashed (7w).
+        // A junction's end, asked for through \\localhost\C$, named a folder under the working one, and the read crashed (observed on Windows).
         using var folder = new TempDirectory();
         folder.File("p/real.sql", Proc("real"));
         folder.File("shared/linked.sql", Proc("linked"));

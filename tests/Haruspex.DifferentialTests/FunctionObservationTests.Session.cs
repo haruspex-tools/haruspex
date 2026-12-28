@@ -6,7 +6,7 @@ namespace Haruspex.DifferentialTests;
 // The values a call reads from its session or its database: the counters (@@ROWCOUNT, ROWCOUNT_BIG, @@TRANCOUNT, @@ERROR),
 // XACT_STATE, the error functions, the identities (SCOPE_IDENTITY, @@IDENTITY, IDENT_CURRENT), USER_NAME of an id, and
 // NEXT VALUE FOR. Each has a type the server fixes, and is nullable unless it is never NULL in any state (decision 0146).
-// Inference's README.md, "Session values", gives the rules these rest on.
+// docs/session-values.md gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     [Fact]

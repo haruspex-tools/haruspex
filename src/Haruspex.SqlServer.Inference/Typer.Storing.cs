@@ -22,7 +22,8 @@ internal sealed partial class Typer
     /// (a declared result's) keeps whether it may be null; one of a shape a conversion isn't modelled for (unknown, live JSON) is
     /// any value of the column's type: its declaration. An unknown value is null for its own reasons too, the unknown among them, as an
     /// assignment's is, and recorded as an assignment records one: a nullable column written it reads nullable because of it, and
-    /// the IR lists it (decision 0223).
+    /// the IR lists it (decision 0223). In a <c>vector(n)</c> column a vector that isn't known to hold n leaves the column unknown
+    /// (<see cref="Unchecked(Shape, Value)"/>).
     /// </summary>
     /// <param name="value">The value written.</param>
     /// <param name="expression">The expression it is read from, when the write has one, so that a literal is read as its value.</param>
@@ -39,6 +40,8 @@ internal sealed partial class Typer
     /// <param name="at">Where the write is.</param>
     internal Value AsStored(Value value, ScalarExpression? expression, Value declared, bool cutsPadding, bool received, SourceLocation at)
     {
+        if (Unchecked(declared.Shape, value) is { } passed)
+            return Value.Unknown(passed);
         if (declared.IsLiveJson || declared.Shape is not ScalarShape { BuiltIn: { } to } column)
             return declared;
         var typeOnly = ScalarFacets.TypeOnly(column.Type.Facets);
@@ -48,7 +51,7 @@ internal sealed partial class Typer
             return declared.WithNullableBecause(NullReasons.Join(declared.NullableBecause, NullReasons.Join(value.NullableBecause, [new IrNullReason(IrNullRule.Unknown, unknown.At.ToString())])));
         }
 
-        if (expression is not null && Strip(expression) is NullLiteral)
+        if (expression is not null && IsNullLiteral(expression))
             return Value.StoredNull(value.NullableBecause, at);
         if (value.IsLiveJson || value.Shape is not (ScalarShape or JsonTextShape)
             || (TypeOf(value) is { } refused && ConversionChart.Of(refused.Type, to.Type) == ConversionKind.Refused))

@@ -125,7 +125,7 @@ internal sealed partial class Typer
     /// <c>ROUND</c>, <c>FLOOR</c>, <c>CEILING</c>, <c>ABS</c>, <c>SIGN</c>, <c>POWER</c>, <c>SQUARE</c>, <c>EXP</c>, <c>SQRT</c>,
     /// <c>LOG</c> and <c>LOG10</c>: their arguments read alike, then typed by <paramref name="typing"/>. Each argument after the
     /// first makes the result NULL when it is, except ROUND's third (observed: a NULL third argument rounds), so
-    /// <paramref name="onlyTheSecondCounts"/>.
+    /// <paramref name="onlyTheSecondCounts"/>. A NULL first argument, or a NULL length of ROUND's, is a float to each (<see cref="FloatOfNull"/>).
     /// </summary>
     private Value Numeric(FunctionCall call, ReadScope scope, Func<NumberCall, Value> typing, bool onlyTheSecondCounts = false)
     {
@@ -142,6 +142,8 @@ internal sealed partial class Typer
         if (others.Select((o, i) => o.IsLiveJson ? null : TypeOf(o)).Any(t => t is not ({ IsNumber: true } or { IsBit: true })))
             return NotModelled(call, "an argument of this type is not modelled.");
         var counted = onlyTheSecondCounts ? others.Take(1) : others;
+        if (IsNullLiteral(p[0]) || (onlyTheSecondCounts && IsNullLiteral(p[1])))
+            return Typed(ScalarType.Of(BuiltInType.Float), NullReasons.Join(value.NullableBecause, Reasons(counted)), call);
         return typing(new NumberCall(call, type, result, NullReasons.Join(value.NullableBecause, Reasons(counted))));
     }
 

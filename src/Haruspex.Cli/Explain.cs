@@ -45,9 +45,18 @@ internal static class Explain
     private static int Run(string target, string? field, string? ir, string? config, bool json, TextWriter output, TextWriter error, string workingDirectory, Terminal terminal, out Diagnostic? refusal)
     {
         refusal = null;
-        var request = new RunRequest([], config, [], null, workingDirectory) { Build = terminal.Build, Deprecations = terminal.Deprecations };
+        var request = new RunRequest([], config, [], null, workingDirectory) { Build = terminal.Build, Deprecations = terminal.Deprecations, ReadsDocuments = false };
         foreach (var warning in ModuleRun.DeprecatedSettings(request))
-            error.WriteLine(Visible.Of(warning.ToString()));
+            error.WriteLine(Visible.Of(Shown(warning)));
+        // Without --ir the config file says where the IR is, so what is wrong with it is the answer. With it, only the SQL's lines are lost.
+        var problems = ModuleRun.ConfigProblems(request);
+        if (ir is null && problems.Count > 0)
+        {
+            foreach (var problem in problems.Where(p => p.Code != ConfigCodes.DeprecatedSetting))
+                error.WriteLine(Visible.Of(Shown(problem)));
+            return HaruspexCli.ExitCodes.Usage;
+        }
+
         var path = ir is not null
             ? Path.GetFullPath(Path.Combine(workingDirectory, ir))
             : ModuleRun.OutOf(request) is { } folder ? Path.Join(folder, HaruspexCli.IrFileName) : null;
@@ -67,10 +76,16 @@ internal static class Explain
             return Refused(error, CliCodes.ExplainNoIr.At(null, problem), HaruspexCli.ExitCodes.Failed);
         }
 
+        if (problems.FirstOrDefault(p => p.IsError) is { } fault)
+            error.WriteLine(Visible.Of(CliCodes.ExplainNoSql.At(null, $"no line of the SQL is shown, since the config file that says where it is can't be used: {Shown(fault)}").ToString()));
+
         var writer = new ExplainWriter(document, new ExplainSources(document, ModuleRun.ConfigOf(request), workingDirectory), json, SchemaAddress.Of(SchemaAddress.Explain, terminal), terminal.Schemas);
         var exitCode = Explained(writer, document, shown, target, field, output, error);
         refusal = writer.Refusal;
         return exitCode;
+
+        // As check shows it: the config file from the working directory.
+        string Shown(Diagnostic found) => DisplayPath.Of(workingDirectory, found).ToString();
     }
 
     /// <summary>Explains what <paramref name="target"/> and <paramref name="field"/> name in the IR <paramref name="shown"/>, with <paramref name="writer"/>.</summary>

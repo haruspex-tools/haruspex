@@ -20,7 +20,7 @@ public enum IrNotInferredBecause
     PathNotRead,
 
     /// <summary>
-    /// Passed whole to a procedure or function whose own JSON for it can't be taken (6n-b): one outside the project, not found,
+    /// Passed whole to a procedure or function whose own JSON for it can't be taken: one outside the project, not found,
     /// recursive, declared, taking it as <c>OUTPUT</c> or through a conversion that changes its text, or whose parameter is itself
     /// not inferred. The detail names the callee and its reason.
     /// </summary>

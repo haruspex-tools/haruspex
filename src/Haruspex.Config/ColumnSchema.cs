@@ -91,8 +91,8 @@ internal static class ColumnSchema
             return null;
         }
 
-        var full = Path.GetFullPath(Path.Combine(directory, schemaPath));
-        if (files.Load(full, at, schemaPath) is not { } document)
+        // A location in the SQL is an extended property's, perhaps in a package someone else built; any other is the config file's.
+        if (files.Load(directory, schemaPath, at, schemaPath, byUser: at is not SourceLocation) is not { } document)
             return null;
         if (JsonPointer.Resolve(document.Root, "", pointer ?? "") is not var (root, rootPath))
         {
@@ -115,7 +115,7 @@ internal static class ColumnSchema
         return (
             content,
             types.ToEquatableMap(t => t.Key, t => t.Value),
-            files.Relative(full),
+            files.Relative(document.File),
             string.IsNullOrEmpty(pointer) ? null : pointer,
             translator.Files.ToEquatableMap(files.Relative, files.Sha256));
     }

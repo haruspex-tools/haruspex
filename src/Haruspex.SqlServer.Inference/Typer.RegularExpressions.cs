@@ -208,7 +208,7 @@ internal sealed partial class Typer
             return new LocalRelationValues(symbol.Columns, [matched, counted], null);
 
         var position = Typed(ScalarType.Of(BuiltInType.Int), [], reference);
-        var groups = new Value(SubstringMatches(reference.Parameters[1], at), [], IsLiveJson: true);
+        var groups = new Value(SubstringMatches(reference.Parameters[1], at), [], IsLiveJson: true) { IsTypeJson = true };
         return new LocalRelationValues(symbol.Columns, [counted, position, position, matched, groups], null);
     }
 

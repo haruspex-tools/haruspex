@@ -20,7 +20,7 @@ step written as a JSON number above 0, a power of ten or not, within a thousand 
 - **The IR.** A new facet, `step` (`IrFacets.Step`, an `IrStep` with its value and source): every value is a multiple of the value,
   exact decimal text above 0. The config reader writes it, from `declared`, on a parameter's declared `number` or `integer`, with
   a format or without. A column's, a result's, a function's and a REST response's `multipleOf` are unchanged: HAR3151, not
-  checked. The facet joins IR 0.49, which is still provisional, as `whole` did: a document that holds one is labelled 0.49, and
+  checked. The facet joins IR 0.49, which no release has carried, as `whole` did: a document that holds one is labelled 0.49, and
   one that holds none keeps its label. The reader and the IR's schema refuse it on any kind but `number`, at 0 or below, and in a
   document labelled before 0.49.
 - **A step that isn't one.** `multipleOf` of 0, of a negative number or of anything but a number isn't a schema (draft 2020-12
@@ -87,7 +87,7 @@ random multiples. With the check dropped, 170,934 verdicts differ; with Zod's `.
 
 **Context.** HAR2108 (0192) names `multipleOf` of a decimal column's step as a remedy that ends the warning, but the generated
 function didn't check it, so a caller could still send 1.005 to a `decimal(9,2)` column declared `multipleOf: 0.01`, which rounds
-it to 1.01. 0189 had left `multipleOf` unchecked because Zod's own check has a tolerance. The coordinator approved this design on 10
+it to 1.01. 0189 had left `multipleOf` unchecked because Zod's own check has a tolerance. This design was decided on 10
 Dec 2026: the exact rule for every step, not powers of ten only; the facet `step` in 0.49; a note where a result shares the type;
 a note in the JSON Schema; HAR2108's caveat dropped, its order kept.
 
@@ -98,7 +98,7 @@ a note in the JSON Schema; HAR2108's caveat dropped, its order kept.
   all.
 - *The check where a result shares the type too.* `JSON.parse` rounds first, so it would refuse a multiple the server wrote.
 - *`multipleOf` in the JSON Schema.* A validator that divides doubles finds 0.07 no multiple of 0.01, as for a decimal's places.
-- *IR 0.50.* 0.49 is still provisional, so the facet joins it.
+- *IR 0.50.* No release has carried 0.49, so the facet joins it.
 
 **Reason.** The generated function now refuses, before any connection, exactly the numbers the declaration's step refuses, so the
 remedy HAR2108 names holds against callers of the generated function, and a number a column would round never reaches it from one.

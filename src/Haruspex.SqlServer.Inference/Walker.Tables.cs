@@ -46,8 +46,12 @@ internal sealed partial class Walker
             var row = typer.Outermost(select.QueryExpression, scope);
             if (row.Unlisted is { } unlisted)
                 return Unknown(name, unlisted);
-            if (row.Columns.Any(c => string.IsNullOrEmpty(c.Name)) || row.Columns.GroupBy(c => c.Name, NameComparison.Folded).Any(g => g.Count() > 1))
-                return Unknown(name, Unsupported(IrUnknownReason.UnnamedColumn, $"{how} {name} has a column without a name, or two of one name, which SQL Server refuses.", at));
+            if (row.Columns.Any(c => string.IsNullOrEmpty(c.Name)))
+                return Unknown(name, Unsupported(IrUnknownReason.UnnamedColumn, $"{how} {name} has a column without a name, which SQL Server refuses.", at));
+            // By the server's collation, as a temporary table's columns are compared.
+            if (NotDistinct($"{how} {name}", [.. row.Columns.Select(c => c.Name ?? "")], NameComparison.Server, 2705, at) is { } shared)
+                return Unknown(name, shared);
+
             // Through a set operation SQL Server does not copy IDENTITY (observed: Select_into_from_a_union_does_not_copy_an_identity).
             var identity = select.QueryExpression is QuerySpecification query ? Identities(query, scope) : new bool?[row.Columns.Count];
 
@@ -57,15 +61,18 @@ internal sealed partial class Walker
             if (select.QueryExpression is QuerySpecification made && made.SelectElements.Any(e => e is SelectScalarExpression { Expression: IdentityFunctionCall })
                 && identity.Count(i => i != false) > 1)
             {
-                return Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement,
+                // Refused only where the other surely is one: a cast of an identity column may be one here, and the server takes it.
+                return Unknown(name, Unsupported(identity.Count(i => i == true) > 1 ? IrUnknownReason.Refused : IrUnknownReason.UnsupportedStatement,
                     $"{how} {name} makes an identity column by IDENTITY() beside another column that may be one, which SQL Server refuses (8108).", at));
             }
 
-            return new KnownTable(name, [.. row.Columns.Select((c, i) => new TempColumn(
+            var columns = row.Columns.Select((c, i) => new TempColumn(
                 c.Name!, // Never null: a column without a name was refused above.
                 c.Expression is IdentityFunctionCall numbered ? typer.IdentityColumn(numbered) : Stored(c.Value, $"{name}.{c.Name}", c.At, c.Expression),
                 null,
-                identity[i]))]);
+                identity[i])
+            { Widths = c.Widths });
+            return new KnownTable(name, [.. columns]) { Held = row.AsHeld() };
         }, why => Unknown(name, why));
         return state.WithTemp(name, table);
     }
@@ -180,7 +187,7 @@ internal sealed partial class Walker
 
     /// <param name="expression">
     /// The expression stored, when <c>SELECT … INTO</c> makes the column from it: a FOR JSON subquery or a constructor not
-    /// <c>RETURNING json</c> makes an <c>nvarchar(max)</c> column, holding the JSON as text (observed:
+    /// of the type <c>json</c> makes an <c>nvarchar(max)</c> column, holding the JSON as text (observed:
     /// Select_into_makes_nvarchar_max_of_built_json_and_json_of_returning_json).
     /// </param>
     /// <remarks>
@@ -192,7 +199,7 @@ internal sealed partial class Walker
     /// (<see cref="WithAndWithoutTrailingSpaces"/>).
     /// </remarks>
     private static Value Stored(Value value, string column, SourceLocation at, ScalarExpression? expression = null) => value.IsLiveJson
-        ? expression is not null && BuiltAsText(expression) && value.Why is null
+        ? expression is not null && BuiltAsText(value, expression) && value.Why is null
             ? new Value(new JsonTextShape(value.Shape), value.NullableBecause)
             : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"JSON stored in {column} is text unless its SQL type is json, which is not tracked yet.", at))
         : SpacesCut(Unfixed(value));
@@ -214,28 +221,32 @@ internal sealed partial class Walker
     /// <summary>
     /// What an INSERT does to the temporary table it writes directly: a declared column is unchanged by it, and a column
     /// SELECT … INTO made takes each value converted to its type, and null when the insert leaves it out. A table variable
-    /// is its declaration, and any other target holds no state here.
+    /// is its declaration, and any other target holds no state here: what is written there is read only for the warning of JSON that may be
+    /// several objects (<see cref="SeveralObjects"/>).
     /// </summary>
     private FlowState Insert(InsertStatement insert, DmlTarget target, FlowState state)
     {
         var spec = insert.InsertSpecification;
         if (target.Direct is { IsVariable: true } variable)
             return TableVariableInsert(insert, variable, state);
-        if (target.Direct is not { IsTemporary: true } name || state.Temp(name) is not KnownTable table)
-            return state;
-
         var at = At(insert);
+        if (target.Direct is not { IsTemporary: true } name || state.Temp(name) is not KnownTable table)
+        {
+            if (SeveralObjects.IsIn(spec.InsertSource))
+                _ = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, spec.Columns.Count, at, scope), _ => default);
+            return state;
+        }
 
         if (InsertTargets(table, spec.Columns, spec.InsertSource) is not { } targets)
             return state.WithTemp(name, MayBeIdentity(table, name, at));
         if (targets.Any(i => i < 0))
             return state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnresolvedColumn, "The insert names a column the table does not have.", at)));
 
-        var rows = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, targets.Count, at, scope), why => [[.. targets.Select(_ => Value.Unknown(why))]]);
+        var (rows, count) = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, targets.Count, at, scope), why => ([[.. targets.Select(_ => Value.Unknown(why))]], HeldRows.Many));
         if (rows is null)
             return state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement, "The insert's values do not match its columns one to one.", at)));
 
-        return state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(spec.InsertSource, rows)));
+        return state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(spec.InsertSource, rows)) with { Held = table.Held.Plus(count.Limited(spec.TopRowFilter)) });
     }
 
     /// <summary>
@@ -260,6 +271,7 @@ internal sealed partial class Walker
     /// and what one the insert leaves out takes (<see cref="Omitted"/>); a column SELECT … INTO made joins with each value, and with
     /// null when the insert leaves it out, unless it is an identity column, which takes its next value.
     /// </summary>
+    /// <remarks>It may hold any number of rows after it: an INSERT, which knows how many it adds, counts them itself (<see cref="KnownTable.Held"/>).</remarks>
     /// <param name="targets">The table's column each value of a row goes to, by position.</param>
     /// <param name="state">The state the insert reads in, for a default's value.</param>
     /// <param name="expressions">Each row's expressions, by the same positions, when the rows are written from the source.</param>
@@ -301,7 +313,7 @@ internal sealed partial class Walker
             columns[i] = column with { Value = written.Aggregate(column.Value, (all, value) => Value.JoinConverted(all, value, at, where, summaries.Assigned)) };
         }
 
-        return table with { Columns = [.. columns] };
+        return table with { Columns = [.. columns], Held = HeldRows.Many };
     }
 
     /// <summary>
@@ -364,22 +376,22 @@ internal sealed partial class Walker
     /// <param name="count">How many columns it writes.</param>
     /// <param name="at">Where the insert is.</param>
     /// <param name="scope">The statement's scope, its WITH's CTEs included.</param>
-    private List<IReadOnlyList<Value>>? InsertedRows(InsertSource source, int count, SourceLocation at, ReadScope scope)
+    private (List<IReadOnlyList<Value>>? Values, HeldRows Count) InsertedRows(InsertSource source, int count, SourceLocation at, ReadScope scope)
     {
         switch (source)
         {
             case ValuesInsertSource { IsDefaultValues: true }:
-                return [];
+                return ([], HeldRows.AtMostOne);
             case ValuesInsertSource values:
                 var rows = values.RowValues.Select(r => (IReadOnlyList<Value>)[.. r.ColumnValues.Select(v => typer.Expression(v, scope))]).ToList();
-                return rows.All(r => r.Count == count) ? CutBesideNational(rows) : null;
+                return (rows.All(r => r.Count == count) ? CutBesideNational(rows) : null, rows.Count == 1 ? HeldRows.AtMostOne : HeldRows.Many);
             case SelectInsertSource { Select: { } query }:
                 var row = typer.Outermost(query, scope);
                 if (row.Unlisted is { } unlisted)
-                    return [[.. Enumerable.Range(0, count).Select(_ => Value.Unknown(unlisted))]];
-                return row.Columns.Count == count ? [[.. row.Columns.Select(c => c.Value)]] : null;
+                    return ([[.. Enumerable.Range(0, count).Select(_ => Value.Unknown(unlisted))]], HeldRows.Many);
+                return (row.Columns.Count == count ? [[.. row.Columns.Select(c => c.Value)]] : null, row.AsHeld());
             default:
-                return [[.. Enumerable.Range(0, count).Select(_ => Value.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, "This insert's source is not modelled yet.", at)))]];
+                return ([[.. Enumerable.Range(0, count).Select(_ => Value.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, "This insert's source is not modelled yet.", at)))]], HeldRows.Many);
         }
     }
 
@@ -394,7 +406,7 @@ internal sealed partial class Walker
         var target = written.Direct;
 
         return typer.WithCtes(update.WithCtesAndXmlNamespaces, Reading(state), statement =>
-            Set(spec.SetClauses, written, typer.Attach(statement.In(binder.BindUpdate(spec, statement.Names).Scope)), state, At(update), Binder.WrittenSource(spec.Target, null, alone: spec.FromClause is null)),
+            Set(spec.SetClauses, written, typer.Attach(statement.In(binder.BindUpdate(spec, statement.Names).Scope)), state, At(update), Binder.WrittenSource(spec.Target, null, alone: spec.FromClause is null), DmlTarget.KnownAs(spec, model.Names)),
             why => Unread(spec.SetClauses, target, why, state, At(update)));
     }
 
@@ -409,7 +421,8 @@ internal sealed partial class Walker
     /// <param name="state">The state before them.</param>
     /// <param name="at">Where the statement is.</param>
     /// <param name="source">The name the scope knows the target by, for a compound assignment's column (<see cref="Binder.WrittenSource"/>).</param>
-    private FlowState Set(IEnumerable<SetClause> clauses, DmlTarget written, ReadScope scope, FlowState state, SourceLocation at, IList<Identifier>? source)
+    /// <param name="known">The name the target is known by, which tells a column's property from a column (<see cref="SetColumns"/>).</param>
+    private FlowState Set(IEnumerable<SetClause> clauses, DmlTarget written, ReadScope scope, FlowState state, SourceLocation at, IList<Identifier>? source, string? known)
     {
         var target = written.Direct;
         var table = target is { IsTemporary: true } temporary ? state.Temp(temporary) as KnownTable : null;
@@ -456,6 +469,10 @@ internal sealed partial class Walker
                     : Assign(state, Resolved(variable).Name, Received(set, value, assigned, written, state, At(set)), definitely: false, At(set));
             }
 
+            // A property of a column changes no more of it than its value: its type stands, and a NULL's can't be set (5302).
+            if (set.Column is { } property && SetColumns.OfProperty(property, known, [.. target is { IsVariable: true } declaring ? names.TableVariable(declaring)?.Declaration?.Columns.Select(c => c.Name) ?? [] : columns?.Select(c => c.Name) ?? []], model.Names) is not null)
+                continue;
+
             if (set.Column is not null && Binder.IsNamed(set.Column) && target is { IsVariable: true } tableVariable && new ColumnSlot(tableVariable, Binder.WrittenColumn(set.Column)) is var key)
             {
                 if (state.Json.TryGetValue(key, out var traced))
@@ -464,6 +481,8 @@ internal sealed partial class Walker
                 // A column that holds a row joins what the update stores in it; one of a table variable with no row changes none.
                 if (state.Stored.TryGetValue(key, out var stored) && TableVariableColumn(tableVariable, key.Column) is { } declared)
                     state = state.WithStored(key, Value.JoinStored(stored, typer.AsStored(value, assigned, declared, cutsPadding: false, received: false, at), at, key.ToString()));
+                else if (TableVariableColumn(tableVariable, key.Column) is null)
+                    state = TableVariableWritten(state, tableVariable, null, null, null, at, $"by an update of {Text(set.Column)}, which may name it another way");
             }
 
             if (set.Column is null || table is null || columns is null)
@@ -523,7 +542,7 @@ internal sealed partial class Walker
             {
                 after = clause.Action switch
                 {
-                    UpdateMergeAction update => Set(update.SetClauses, written, scope, after, at, Binder.WrittenSource(spec.Target, spec.TableAlias, alone: false)),
+                    UpdateMergeAction update => Set(update.SetClauses, written, scope, after, at, Binder.WrittenSource(spec.Target, spec.TableAlias, alone: false), DmlTarget.KnownAs(spec, model.Names)),
                     InsertMergeAction insert => Inserted(insert, written, scope, after, at),
                     _ => after,
                 };
@@ -542,17 +561,21 @@ internal sealed partial class Walker
         if (written.Direct is { IsVariable: true } variable)
         {
             var into = insert.Source is { IsDefaultValues: true } ? [] : TableVariableTargets(variable, insert.Columns);
-            var values = into is null ? null : InsertedRows(insert.Source, into.Count, at, scope);
+            var values = into is null ? null : InsertedRows(insert.Source, into.Count, at, scope).Values;
             return TableVariableWritten(state, variable, into, values, values is null ? null : InsertedExpressions(insert.Source, values), at);
         }
 
         if (written.Direct is not { IsTemporary: true } name || state.Temp(name) is not KnownTable table)
+        {
+            if (SeveralObjects.IsIn(insert.Source))
+                _ = InsertedRows(insert.Source, insert.Columns.Count, at, scope);
             return state;
+        }
         if (InsertTargets(table, insert.Columns, insert.Source) is not { } targets)
             return state.WithTemp(name, MayBeIdentity(table, name, at));
         if (targets.Any(i => i < 0))
             return state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnresolvedColumn, "The merge's insert names a column the table does not have.", at)));
-        var rows = InsertedRows(insert.Source, targets.Count, at, scope);
+        var rows = InsertedRows(insert.Source, targets.Count, at, scope).Values;
         return rows is null
             ? state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement, "The merge's insert values do not match its columns one to one.", at)))
             : state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(insert.Source, rows)));

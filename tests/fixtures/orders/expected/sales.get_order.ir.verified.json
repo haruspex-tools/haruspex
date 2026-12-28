@@ -58,7 +58,7 @@
             }
           ],
           "mayBeMissing": false,
-          "cardinality": "at-most-one"
+          "cardinality": "many"
         }
       ]
     }

@@ -98,3 +98,51 @@ Passes: HAR4001's message, a window `OVER (w1)` named w1 (w1), and in brief, a b
 Passes: hand over the connection, and a session at the top level.
 
 Passes: a digest (MD4 and MD5 give 16 bytes), and for MD2 NULL.
+
+History: 4k-c typed it.
+
+History: observed on Windows (first run, 4w).
+
+History: a rule (4w) of the first run.
+
+History: XQ5 typed a function from its declaration.
+
+History: amended (7 Dec 2026, XQZ18).
+
+History: Slice XQ25 observed each form.
+
+History: the spike XQ1 made it.
+
+History: ZQW3-b is planned.
+
+History: the coordinator agreed the version.
+
+History: it is provisional until the maintainer confirms it.
+
+History: settled when someone settles it at the merge.
+
+History: left for a later slice.
+
+History: observed by the slice's reviewer.
+
+History: the implementer ran it three times.
+
+History: after audit finding 12, it holds.
+
+Passes: MD5, SHA1, BASE64, LOG10, ATN2, UTF8, AVX2, CC0, CU10 and HAR4001 are terms, and U+DE00 is a code point.
+
+Passes: it took a while (3s), 2n is a bigint (2n), an empty binary (0x), and a format is provisional until 1.0.
+
+History: 6q-b typed it, and any letter may be a name's.
+
+History: after the audit findings, it holds.
+
+History: the co-ordinator agreed it.
+
+History: both reviewers of the slice observed it.
+
+Passes: the step of a decimal is 1e-s, and a slice of data has no reviewer.
+
+Passes: an audit of the server found nothing, and a reviewer reads the difference.
+
+History: V1b's rule, with one capital.

@@ -73,7 +73,7 @@ A `CASE` read in the rows kept compares as the filter did: under `Latin1_General
 - *Decide a `CASE` by a second evaluator* over the set. The three-valued logic is refinement's; a copy would drift from it.
 - *Take the decided branch's type.* The server types the expression over every result, observed.
 - *Read bounds and lengths too* (`c > 0`, `len(c) > 3`). The reader reads them for a CHECK, but no emitter takes a bound from a
-  filter yet; left for a later row.
+  filter yet.
 
 **Reason.** A filter keeps a row only when its condition is TRUE, a CHECK refuses one only when it is FALSE, and for a non-null
 value each form read is TRUE or FALSE, never UNKNOWN. So the two keep the same non-null values, compared the same way, and

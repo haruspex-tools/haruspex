@@ -1,4 +1,4 @@
--- One tab by key with its totals from an inline function applied per row: at most one row. COALESCE and ISNULL with a
+-- One tab by key with its guest, joined by a key that a scan could repeat, so many rows, and its totals from an inline function applied per row. COALESCE and ISNULL with a
 -- value never null are never null; a money total converted to decimal(19,2) may overflow (NULL only under a caller's
 -- ANSI_WARNINGS and ARITHABORT off); dates written with styles 23 and 120 are strings of the declared length.
 CREATE PROCEDURE cafe.tab_summary

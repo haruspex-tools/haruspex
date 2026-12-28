@@ -30,7 +30,10 @@ public class PackageCreationTests
 
             Assert.Equal(Keys(declared), Keys(built));
             Assert.Equal(declared.ForeignKeys.Select(k => (k.Name, string.Join(",", k.Columns), k.Referenced, k.OnDelete, k.OnUpdate)).Order(), built.ForeignKeys.Select(k => (k.Name, string.Join(",", k.Columns), k.Referenced, k.OnDelete, k.OnUpdate)).Order());
-            Assert.Equal(declared.ConstraintNames.Order(), built.ConstraintNames.Order());
+
+            // A package doesn't say where in a script a name is written.
+            Assert.Equal(declared.ConstraintNames.Select(n => n.Name).Order(), built.ConstraintNames.Select(n => n.Name).Order());
+            Assert.All(built.ConstraintNames, n => Assert.Null(n.At));
             Assert.Equal(declared.Identity, built.Identity);
         }
 
@@ -54,6 +57,39 @@ public class PackageCreationTests
         var table = Read(TestPackage.Table("dbo", "t", "id int")[..^"</Element>".Length] + said + "</Element>" + TestPackage.Check("dbo", "t", "id > 0")).FindTable(new ObjectName("dbo", "t"));
 
         Assert.Equal(notRead, table!.Creation!.NotRead);
+    }
+
+    /// <summary>A key by the columns that are left would be one of fewer columns, and a key by none would give the table one row.</summary>
+    [Theory]
+    [InlineData("SqlPrimaryKeyConstraint", "SqlTableTypePrimaryKeyConstraint")]
+    [InlineData("SqlUniqueConstraint", "SqlTableTypeUniqueConstraint")]
+    [InlineData("SqlIndex", "SqlTableTypeIndex")]
+    public void A_key_with_a_column_the_package_leaves_empty_is_none(string type, string ofType)
+    {
+        const string id = """<Entry><References Name="[dbo].[t].[id]" /></Entry>""";
+        const string empty = "<Entry />";
+
+        Assert.Equal(["id"], Assert.Single(Table(id).UniqueKeys).Columns);
+        Assert.Null(Table(id).Creation!.NotRead);
+        Assert.Equal(["id"], Assert.Single(TableType(id).UniqueKeys).Columns);
+        foreach (var columns in new[] { [id, empty], [empty, id], [empty], ["<Entry><References /></Entry>"], Array.Empty<string>() })
+        {
+            Assert.Empty(Table(columns).UniqueKeys);
+            Assert.Empty(Table(columns).PrimaryKey);
+            Assert.Equal("a key without all its columns", Table(columns).Creation!.NotRead);
+            Assert.Empty(TableType(columns).UniqueKeys);
+        }
+
+        Table Table(params string[] columns) => Read(TestPackage.Table("dbo", "t", "id int")[..^"</Element>".Length] + """<AttachedAnnotation Disambiguator="3" /></Element>"""
+            + Key(type, columns, $"""<Relationship Name="{(type == "SqlIndex" ? "IndexedObject" : "DefiningTable")}"><Entry><References Name="[dbo].[t]" /></Entry></Relationship><Annotation Type="SqlInlineConstraintAnnotation" Disambiguator="3" />"""))
+            .FindTable(new ObjectName("dbo", "t"))!;
+
+        TableType TableType(params string[] columns) => (TableType)Read(
+            """<Element Type="SqlTableType" Name="[dbo].[t]"><Relationship Name="Columns"><Entry><Element Type="SqlTableTypeSimpleColumn" Name="[dbo].[t].[id]"><Relationship Name="TypeSpecifier"><Entry><Element Type="SqlTypeSpecifier"><Relationship Name="Type"><Entry><References ExternalSource="BuiltIns" Name="[int]" /></Entry></Relationship></Element></Entry></Relationship></Element></Entry></Relationship>"""
+            + $"""<Relationship Name="Constraints"><Entry>{Key(ofType, columns, "")}</Entry></Relationship></Element>""").FindUserType(new ObjectName("dbo", "t"))!;
+
+        static string Key(string type, string[] columns, string more) =>
+            $"""<Element Type="{type}" Name="[dbo].[t].[k]">{(type.EndsWith("Index", StringComparison.Ordinal) ? """<Property Name="IsUnique" Value="True" />""" : "")}<Relationship Name="ColumnSpecifications">{string.Concat(columns.Select(c => $"""<Entry><Element Type="SqlIndexedColumnSpecification"><Relationship Name="Column">{c}</Relationship></Element></Entry>"""))}</Relationship>{more}</Element>""";
     }
 
     [Theory]

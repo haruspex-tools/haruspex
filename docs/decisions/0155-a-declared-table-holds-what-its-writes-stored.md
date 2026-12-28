@@ -60,7 +60,14 @@ A `ROLLBACK` left a table variable's rows and undid a temporary table's. A trigg
 
 - *Keep the inserted values as they are.* Wrong for every conversion above: a `char(4)` column would claim `'G'`, which it never
   holds.
-- *Track only nullability.* Sound and simpler, but it leaves the value sets the slice was asked for, and the conversion rules are
+- *Track only nullability.* Sound and simpler, but it leaves the value sets out, and the conversion rules are
   the same work for both.
 - *Treat a NULL as any other value.* The join would drop every value set as soon as one insert leaves the column out, which is the
   common case.
+
+**Amended** (27 Dec 2026). "Every row in them was put there by a write the walk reads" left out one way in: `ALTER TABLE #a SWITCH TO #t`
+moves every row of `#a` into `#t`, which must be empty, so a `#t` that had held only 1 was claimed to hold 1 when it held what came from
+`#a`. Observed on SQL Server 2025 RTM-CU10 (`A_switch_moves_every_row_of_one_temporary_table_into_another`): the same with
+`PARTITION 1`, in a procedure called and in a trigger. Through a synonym, to the table itself, and to or from a permanent table it
+fails. Both tables are unknown after it. To catch the next such statement, the walk lists the places where naming a temporary table is
+modelled, and a table named in any other is unknown after the statement (`OtherTemporaryUses`).

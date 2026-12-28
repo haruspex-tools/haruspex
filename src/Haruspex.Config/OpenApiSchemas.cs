@@ -353,6 +353,9 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
         var target = document;
         if (location.Length > 0)
         {
+            // From a document fetched, "//host/plan.json" is a URL of the same scheme (RFC 3986), never a path.
+            if (!OpenApiDocuments.IsUrl(document.Key) && SharePath.Is(Uri.UnescapeDataString(location)))
+                throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} names a share or a device, where haruspex looks only for what the config file or the command line names");
             var key = Locate(location, document);
             var at = new JsonLocation(document.Key, pointer, reference.Line, reference.Column);
 

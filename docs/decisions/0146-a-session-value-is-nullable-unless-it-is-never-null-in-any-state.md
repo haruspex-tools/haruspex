@@ -22,8 +22,8 @@ is NULL until an insert in its scope gives an identity, and again after an inser
 **How the IR says it.** A value that is NULL in some state takes the null rule `session-state`, with a detail saying which states
 ("NULL outside a CATCH"). That rule is new in IR 0.38, and a document is labelled 0.38 only when it holds one, so every other
 document keeps its version. A value NULL for an argument the server can't find (`IDENT_CURRENT` of a missing table,
-`USER_NAME` of an unknown id) keeps `out-of-range`, as `DB_NAME(id)` does. The new rule and the version are provisional: the
-coordinator agreed them on 28 Nov 2026, for Richard to confirm.
+`USER_NAME` of an unknown id) keeps `out-of-range`, as `DB_NAME(id)` does. The new rule and the version were
+agreed on 28 Nov 2026.
 
 **Reason.** A type is the part every state agrees on, so it can be claimed now; nullability that only some states rule out is
 left as it is in the worst of them, which is sound wherever the value is read.
@@ -32,4 +32,4 @@ left as it is in the worst of them, which is sound wherever the value is read.
 so a client checks for a NULL it may never see.
 
 **In the code:** the session rows of `Typer.FunctionTable.cs`, `Typer.Session.cs`, `IrNullRule.SessionState`; `FunctionTests.Session.cs`, `FunctionObservationTests.Session.cs`;
-the rules in [the inference reference](../../src/Haruspex.SqlServer.Inference/README.md#session-values).
+the rules in [Session values](../session-values.md).

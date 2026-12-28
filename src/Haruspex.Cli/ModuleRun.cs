@@ -84,7 +84,7 @@ internal static class ModuleRun
     }
 
     /// <summary>The config file and what it says; the defaults when there is none.</summary>
-    private sealed record Settings(HaruspexConfig Config, string? Path);
+    internal sealed record Settings(HaruspexConfig Config, string? Path);
 
     /// <summary>
     /// What the run is asked: the settings, the folders to read and write, the command line's patterns, and the build that runs.
@@ -148,8 +148,10 @@ internal static class ModuleRun
         public IReadOnlyCollection<ObjectName>? ByFile { get; } = byFile;
     }
 
-    /// <summary>The config file: named, or found by walking up from the working directory, or none.</summary>
-    private static Outcome<Settings> ReadConfig(RunRequest request)
+    /// <summary>The config file: named, or found by walking up from the working directory, or none. It is read once a run.</summary>
+    private static Outcome<Settings> ReadConfig(RunRequest request) => request.ConfigFile.Of(request, ReadConfigFile);
+
+    private static Outcome<Settings> ReadConfigFile(RunRequest request)
     {
         // Names are settled for TypeScript, whose reserved words are the Zod emitter's to know; the config is told them.
         var reserved = new ReservedWords(TypeScriptNames.Language, TypeScriptNames.IsReserved);
@@ -158,7 +160,10 @@ internal static class ModuleRun
             return new Succeeded<Settings>(new Settings(HaruspexConfig.None(request.WorkingDirectory, reserved), null));
         if (!File.Exists(path))
             return Refused<Settings>(CliCodes.ConfigNotFound, $"config file not found: {request.Config}");
-        return ConfigReader.Read(path, reserved, request.Deprecations).Then<Settings>(config => Acknowledgements.Refused(config).ToList() is { Count: > 0 } refused
+        var read = request.ReadsDocuments
+            ? ConfigReader.Read(path, reserved, request.Deprecations)
+            : ConfigReader.ReadWithoutDocuments(path, reserved, request.Deprecations);
+        return read.Then<Settings>(config => Acknowledgements.Refused(config).ToList() is { Count: > 0 } refused
             ? new Failed<Settings>([.. refused])
             : new Succeeded<Settings>(new Settings(config, path)));
     }
@@ -219,15 +224,37 @@ internal static class ModuleRun
             }
         }
 
-        var missing = sources.Where(s => !(SqlProject.IsPackage(s.Full) || SqlProject.IsProjectFile(s.Full) ? File.Exists(s.Full) : Directory.Exists(s.Full))).ToList();
+        var missing = sources.Select(s => (s.Given, Problem: NotASource(s.Given, s.Full))).Where(s => s.Problem is not null).ToList();
         if (missing.Count > 0)
         {
             return new Failed<SourcesRead>([.. missing.Select(s => CliCodes.SourceNotFound.At(null,
-                $"{(SqlProject.IsPackage(s.Full) || SqlProject.IsProjectFile(s.Full) ? "file" : "directory")} not found: {s.Given}"))]);
+                s.Problem ?? ""))]);
         }
 
         return new Succeeded<SourcesRead>(new SourcesRead([.. sources.Select(s => s.Full)], [.. sources.Select(s => s.Given)]));
     }
+
+    /// <summary>
+    /// Why a path isn't a source to read, or null when it is: a folder, or a project file or a package that is there. A file of any
+    /// other kind is there too, so the message says what it is rather than that a directory isn't.
+    /// </summary>
+    /// <param name="given">The path as it was given.</param>
+    /// <param name="full">The full path.</param>
+    public static string? NotASource(string given, string full)
+    {
+        if (SqlProject.IsPackage(full) || SqlProject.IsProjectFile(full))
+            return File.Exists(full) ? null : $"file not found: {given}";
+        if (Directory.Exists(full))
+            return null;
+        return File.Exists(full)
+            ? $"{given} is a file. A source is a folder of .sql files, a .sqlproj or a .dacpac: name its folder, {(Path.GetDirectoryName(given) is { Length: > 0 } folder ? DisplayPath.AtEnd(DiagnosticFormatter.PathAsShown(folder)) : DisplayPath.AtEnd("."))}."
+            : $"directory not found: {given}";
+    }
+
+    /// <summary>Whether every source is a folder with no <c>.sql</c> file in it or below it.</summary>
+    public static bool NoScripts(IEnumerable<string> sources) => sources.All(s => Directory.Exists(s)
+        && !Directory.EnumerateFiles(s, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 })
+            .Any(f => f.EndsWith(".sql", StringComparison.OrdinalIgnoreCase)));
 
     private static Outcome<string> Out(RunRequest request, Settings settings) =>
         (request.Out is { } given ? request.Resolve(given) : settings.Config.Out) is { } output
@@ -268,10 +295,11 @@ internal static class ModuleRun
         var collation = plan.Config.Collation;
         var descriptions = plan.Config.Descriptions;
         var level = plan.Config.CompatibilityLevel;
-        var project = plan.Folders ? SqlProject.LoadFolders(plan.Config.Directory, plan.Shown, collation, plan.Named.Count == plan.Sources.Count ? plan.Named : null, descriptions, level, read)
-            : package ? SqlProject.LoadPackage(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level, read)
-            : projectFile ? SqlProject.LoadProject(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level, read)
-            : SqlProject.Load(plan.Source, collation, descriptions, level, read);
+        var catalog = plan.Config.CatalogCollation;
+        var project = plan.Folders ? SqlProject.LoadFolders(plan.Config.Directory, plan.Shown, collation, plan.Named.Count == plan.Sources.Count ? plan.Named : null, descriptions, level, read, catalog)
+            : package ? SqlProject.LoadPackage(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level, read, catalog)
+            : projectFile ? SqlProject.LoadProject(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level, read, catalog)
+            : SqlProject.Load(plan.Source, collation, descriptions, level, read, catalog);
         IEnumerable<Diagnostic> unused = package || projectFile || plan.Config.References.Count == 0
             ? []
             : [CliCodes.ReferencesUnused.At(plan.Config.Location, plan.Folders
@@ -280,11 +308,14 @@ internal static class ModuleRun
         IEnumerable<Diagnostic> overruled = collation is null || string.Equals(project.DefaultCollation, collation, StringComparison.OrdinalIgnoreCase)
             ? []
             : [CliCodes.CollationOverruled.At(plan.Config.Location, $"\"collation\" is {collation}, but {Path.GetFileName(plan.Source)} records {project.DefaultCollation}, which is the one used.")];
+        IEnumerable<Diagnostic> overruledCatalog = catalog is null || project.CatalogCollation == catalog
+            ? []
+            : [CliCodes.CollationOverruled.At(plan.Config.Location, $"\"catalogCollation\" is {catalog}, but {Path.GetFileName(plan.Source)} records {project.CatalogCollation}, which is the one used.")];
         IEnumerable<Diagnostic> overruledLevel = level is null || project.CompatibilityLevel == level
             ? []
             : [CliCodes.CompatibilityLevelOverruled.At(plan.Config.Location, $"\"compatibilityLevel\" is {level}, but {Path.GetFileName(plan.Source)} records {project.CompatibilityLevel}, which is the one used.")];
         IEnumerable<Diagnostic> beside = queries is Failed<IReadOnlyList<QueryFile>> failed && project.Diagnostics.Any(d => d.IsError) ? failed.Diagnostics : [];
-        return Outcome.Of(new Loaded(plan, project, queries), [.. unused, .. overruled, .. overruledLevel, .. project.Diagnostics.Select(d => Rooted(d, project)), .. beside]);
+        return Outcome.Of(new Loaded(plan, project, queries), [.. unused, .. overruled, .. overruledCatalog, .. overruledLevel, .. project.Diagnostics.Select(d => Rooted(d, project)), .. beside]);
     }
 
     /// <summary>
@@ -317,9 +348,13 @@ internal static class ModuleRun
     {
         var plan = loaded.Plan;
         var project = loaded.Project;
+        // A source with no procedure at all is the likelier mistake than each pattern that then matches none.
+        var none = project.Procedures.Count > 0 ? null
+            : NoScripts(plan.Folders ? plan.Sources : [plan.Source]) ? $"no .sql file was found under {EnglishList.Of([.. plan.Shown.Select(DisplayPath.AtEnd)])}"
+            : "the source has no procedure";
         var selection = plan.FromCommandLine
-            ? ProcedureSelection.Select(project.Procedures, plan.Include, plan.Config)
-            : ProcedureSelection.Select(project.Procedures, plan.Config);
+            ? ProcedureSelection.Select(project.Procedures, plan.Include, plan.Config, none)
+            : ProcedureSelection.Select(project.Procedures, plan.Config, none);
 
         // The file's own selection still decides which overrides are of selected procedures; problems with its patterns are
         // left for a run without --include, which this one-off isn't about.
@@ -455,6 +490,10 @@ internal static class ModuleRun
     public static IEnumerable<Diagnostic> DeprecatedSettings(RunRequest request) =>
         ReadConfig(request).Diagnostics.Where(d => d.Code == ConfigCodes.DeprecatedSetting);
 
+    /// <summary>Why the config file <paramref name="request"/> reads can't be used, or nothing when it can, or when there is none.</summary>
+    public static EquatableArray<Diagnostic> ConfigProblems(RunRequest request) =>
+        ReadConfig(request) is Failed<Settings> { Diagnostics: var problems } ? [.. problems] : [];
+
     /// <summary>
     /// The config file <paramref name="request"/> reads, as a run would find it, or null when there is none or it can't be read,
     /// which a run itself reports: what <c>explain</c> finds the IR and the SQL by.
@@ -470,12 +509,12 @@ internal static class ModuleRun
     /// </summary>
     public static EquatableArray<NotedUnknown> Notes(EmittedModule module)
     {
-        var own = module.Baseline is null ? null : module.Database.Unknowns.Select(u => (u.Object, u.Path)).ToHashSet();
+        var said = module.Baseline is null ? null : CombinedTypes.SaidBy(module.Database);
         return
         [
             .. module.Document.Unknowns.Select(u => InferenceCodes.Of(u.Reason) is { } code
                 ? new NotedUnknown(u, Rooted(code.At(SourceLocation.TryParse(u.At, out var at) ? at : null, $"{u.Object} {u.Path}: {u.Detail}"), module.Project))
-                : new NotedUnknown(u, null) { OnlyInBaseline = own is not null && !own.Contains((u.Object, u.Path)) }),
+                : new NotedUnknown(u, null) { OnlyInBaseline = said is not null && !said(u) }),
         ];
     }
 

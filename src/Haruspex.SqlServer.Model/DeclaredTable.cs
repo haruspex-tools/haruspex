@@ -31,6 +31,12 @@ public sealed record DeclaredTable(
     public TableType? Type { get; init; }
 
     /// <summary>
+    /// What its definition declares beside its columns and <c>CHECK</c>s (<see cref="Table.Creation"/>), read as a table type's, which
+    /// takes the same clauses; null when the source doesn't give it.
+    /// </summary>
+    public TableCreation? Creation { get; init; }
+
+    /// <summary>
     /// Whether it is a table variable: one a body declares, a table-valued parameter or the table a multi-statement function
     /// returns, each named with <c>@</c>; not a temporary table, nor a CLR function's table.
     /// </summary>
@@ -42,7 +48,8 @@ public sealed record DeclaredTable(
     /// <summary>
     /// The column with this name, ignoring case, or null. Ignoring case is an assumption, which a table whose columns differ only in
     /// case would break: reading refuses one (HAR1022, decision 0119), and the binder reads either column of a pair it is given as
-    /// unknown (decision 0107).
+    /// unknown (decision 0107). Two that some change of case makes one are both read as declared; a name written as neither leaves the
+    /// table unknown (decision 0265).
     /// </summary>
     /// <param name="name">The column's name.</param>
     public Column? Column(string name) =>

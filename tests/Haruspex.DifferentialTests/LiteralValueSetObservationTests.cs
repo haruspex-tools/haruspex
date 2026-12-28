@@ -29,7 +29,7 @@ public class LiteralValueSetObservationTests(SqlServerFixture server)
         INSERT dbo.lit (id) VALUES (3);
         """;
 
-    /// <summary>Each form as a procedure's body, by name: the reviewer's probes over the table, and forms whose operands carry sets.</summary>
+    /// <summary>Each form as a procedure's body, by name: probes over the table, and forms whose operands carry sets.</summary>
     private static readonly (string Name, string Body)[] Forms =
     [
         ("bare", "SELECT 'order' AS v FROM dbo.lit"),

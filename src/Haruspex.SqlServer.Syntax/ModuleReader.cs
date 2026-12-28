@@ -49,7 +49,12 @@ public static class ModuleReader
             {
                 ReturnsNullOnNullInput = definition.Options?.Any(o => o.OptionKind == FunctionOptionKind.ReturnsNullOnNullInput) == true,
             },
-            SelectFunctionReturnType inline => new InlineFunction(name, span, parameters, inline.SelectStatement),
+            SelectFunctionReturnType inline => new InlineFunction(name, span, parameters, inline.SelectStatement)
+            {
+                Options = new(
+                    definition.Options?.Any(o => o.OptionKind == FunctionOptionKind.SchemaBinding) == true,
+                    definition.Options?.Any(o => o.OptionKind != FunctionOptionKind.SchemaBinding) == true),
+            },
             TableValuedFunctionReturnType table => new TableFunction(name, span, parameters, ReturnTable(name, table.DeclareTableVariableBody, span), Body(definition.StatementList, definition.MethodSpecifier)),
 
             // ScriptDom's three kinds of return are all T-SQL has.
@@ -68,7 +73,14 @@ public static class ModuleReader
             SyntaxReader.Name(definition.SchemaObjectName),
             SyntaxReader.Span(file, definition),
             [.. definition.Columns.Select(c => c.Value)],
-            definition.SelectStatement);
+            definition.SelectStatement)
+        {
+            Options = new(
+                definition.ViewOptions.Any(o => o.OptionKind == ViewOptionKind.SchemaBinding),
+                definition.IsMaterialized // cspell:disable-line (ScriptDom's name)
+                    || definition.ViewOptions.Any(o => o.OptionKind != ViewOptionKind.SchemaBinding),
+                definition.WithCheckOption),
+        };
     }
 
     /// <summary>
@@ -185,7 +197,14 @@ public static class ModuleReader
     public static EquatableArray<Parameter> Parameters(IEnumerable<ProcedureParameter> parameters, SourceSpan within, string? moduleSchema)
     {
         ArgumentNullException.ThrowIfNull(parameters);
-        return [.. parameters.Select(p => new Parameter(p.VariableName.Value, SyntaxReader.Type(p.DataType, moduleSchema), p.Modifier == ParameterModifier.Output, p.Value, within.At(p)) { IsReadOnly = p.Modifier == ParameterModifier.ReadOnly })];
+        return
+        [
+            .. parameters.Select(p => new Parameter(p.VariableName.Value, SyntaxReader.Type(p.DataType, moduleSchema), p.Modifier == ParameterModifier.Output, p.Value, within.At(p))
+            {
+                IsReadOnly = p.Modifier == ParameterModifier.ReadOnly,
+                IsNotNull = p.Nullable is { Nullable: false },
+            }),
+        ];
     }
 
     /// <summary>What a definition runs: its statements, a CLR method, or nothing when it has neither.</summary>

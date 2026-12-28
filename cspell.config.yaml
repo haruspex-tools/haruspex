@@ -288,6 +288,8 @@ ignoreRegExpList:
   # The compiler's API, which haruspex's own analysers (analysers/) are written against and test with.
   - /\b(?:DiagnosticAnalyzer|CompilationWithAnalyzers(?:Options)?|WithAnalyzers|GetAnalyzers|AnalyzerFileReference|IAnalyzerAssemblyLoader|AnalyzerOptions|EnforceExtendedAnalyzerRules|onAnalyzerException|logAnalyzerExecutionTime)\b/g
   - /\bInitialize\b(?=\(AnalysisContext)/g
+  # The compiler's names for what a set or an object is made with, which an architecture test reads (NameComparisonTests).
+  - /\bInitializer(?:ExpressionSyntax\b|\b(?=\.Expressions))/g
   # JavaScript's method of a Date, which the generated functions override (MssqlPrinter).
   - /\bgetTimezoneOffset\b/g
   # actionlint's option for coloured output (.github/workflows/ci.yml).
@@ -314,22 +316,36 @@ overrides:
   # them. Each file's words are listed with it, so a word is excused only where it is meant.
   # Names compared by collations: German and accented spellings that linguistic rules equate (straße and strasse), a
   # Hungarian contraction (ccs and cscs), and collations' designators as SQL Server spells them (Mapudungan, Uighur).
+  - filename: "**/docs/decisions/0265-*.md"
+    ignoreWords: [straße, strasse, cscs]
+  - filename: "**/tests/Haruspex.DifferentialTests/NameClaimObservationTests.Meeting.cs"
+    ignoreWords: [straße, strasse]
+  - filename: "**/tests/Haruspex.Tests/Inference/MeetingNamesTests.cs"
+    ignoreWords: [straße, strasse, straßen, ｃafe, cscs, épée, epee, noté]
   - filename: "**/docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md"
     ignoreWords: [straße, strasse]
   - filename: "**/src/Haruspex.SqlServer.Model/NameComparison.cs"
-    ignoreWords: [straße, strasse, Mapudungan, Uighur]
-  - filename: "**/tests/Haruspex.DifferentialTests/BindingObservationTests.Collations.cs"
-    ignoreWords: [códe, strasse, straße, cscs, сafe, FFIX]
+    ignoreWords: [straße, strasse, Mapudungan, Uighur, cscs, ddzs, dzsdzs]
+  - filename: "**/tests/Haruspex.DifferentialTests/NameCollationObservationTests.cs"
+    ignoreWords: [straße, strasse]
+  - filename: "**/tests/Haruspex.DifferentialTests/NameClaimObservationTests.cs"
+    ignoreWords: [straße, strasse, ｃard]
+  - filename: "**/tests/Haruspex.Tests/Inference/OtherSpellingTests.cs"
+    ignoreWords: [straße, strasse, côté, ｃard]
+  - filename: "**/tests/Haruspex.Tests/Model/NameMapTests.cs"
+    ignoreWords: [straße, strasse, cscs, ｉtem]
+  - filename: "**/tests/Haruspex.DifferentialTests/NameComparisonObservationTests.cs"
+    ignoreWords: [códe, strasse, straße, cscs, сafe, FFIX, dszc, glnty]
   - filename: "**/tests/Haruspex.Tests/Inference/ConstructTests.Collations.cs"
     ignoreWords: [códe]
-  # The accent table (written by BindingObservationTests from the server's answers) names every designator as SQL Server
+  # The accent table (written by NameComparisonObservationTests from the server's answers) names every designator as SQL Server
   # spells it, in quotes.
   - filename: "**/src/Haruspex.SqlServer.Model/NameComparison.Accents.g.cs"
     ignoreRegExpList: ["/\"[A-Za-z0-9_]+\"/g"]
   - filename: "**/tests/Haruspex.Tests/Model/NameComparisonTests.cs"
-    ignoreWords: [cscs, straße, strasse, Größe, groesse, FFIX, сafe, ёлка, елка, нетx, άλφα, αλφα]
+    ignoreWords: [cscs, ddzs, dzsdzs, sszs, straße, strasse, Größe, groesse, FFIX, сafe, ёлка, елка, нетx, άλφα, αλφα]
   # .NET's method for a string's canonical decomposition, from which the accent table's candidates are drawn.
-  - filename: "**/tests/Haruspex.DifferentialTests/BindingObservationTests.Accents.cs"
+  - filename: "**/tests/Haruspex.DifferentialTests/NameComparisonObservationTests.Accents.cs"
     ignoreRegExpList: ["/\\.Normalize\\(NormalizationForm\\.FormD\\)/g"]
     ignoreWords: [códe]
   - filename: "**/tests/Haruspex.DifferentialTests/CaseObservationTests.cs"
@@ -431,7 +447,6 @@ overrides:
   # The ciphers' names a column encryption key and an encrypted column are declared with.
   - filename: "**/tests/Haruspex.DifferentialTests/GuaranteeObservationTests.cs"
     ignoreWords: [hmac, oaep]
-  # The query maker's databases are named for its slice, QM1, with the prefix every database a slice makes on the shared test
-  # server takes (hxqm1_), so a leftover one is recognisable.
+  # The query maker's databases take a prefix of their own on the test server (hxqm1_), so a leftover one is recognisable.
   - filename: "**/tests/Haruspex.DifferentialTests/{QueryMaker/*,Server/QueryMakerServer.cs}"
     ignoreWords: [hxqm]

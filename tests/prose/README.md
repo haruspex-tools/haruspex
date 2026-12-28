@@ -12,12 +12,16 @@ tests/prose/check.sh spelling        # or any one of them
 |---|---|---|---|
 | Spelling, in British English | cspell | Markdown, C# (comments, strings and identifiers), workflows | `cspell.config.yaml`, `.cspell/words.txt` |
 | The house style, and British spelling in prose | Vale | Markdown, C# comments | `.vale.ini`, `.vale/styles/haruspex/` |
-| No private history (slice names, review rounds, the plan's notes) in the files Vale doesn't read, and in test names | Perl, with `haruspex.History`'s own tokens | SQL, scripts, workflows and project files; the names of C# methods, their underscores read as spaces | `.vale/styles/haruspex/History.yml` |
+| No private history (slice names, review rounds, audits, the plan's roles and notes) and no maintainer's first name alone, anywhere | Perl, with `haruspex.History`'s own tokens, and the name as `Directory.Build.props` gives it | Whole lines of every text file but the lock files and the lists of the corpora's paths, so C#'s strings and Markdown's code too; the names of C# methods, their underscores read as spaces | `.vale/styles/haruspex/History.yml` |
 | Mermaid diagrams parse | Mermaid, in Node | Markdown | `diagrams.mjs` |
 
 Each check runs first on the files in `fixtures`, which break its rules on purpose, and compares what it reports
 with the `.expected` file beside them (for the diagrams, `diagrams.mjs --self-test`). So a rule that has stopped
 matching anything fails the check rather than passing it in silence. The fixtures are left out of the real run.
+
+The style check reports what Perl and what Vale found together, so one run shows every fault. No rule can tell a figure
+measured on private code from another: that is for review, under
+[decision 0020](../../docs/decisions/0020-public-figures-come-from-public-corpora.md).
 
 ## When a check fails
 

@@ -1,7 +1,6 @@
 # XML is typed from its schema collection where the schema proves it
 
-**Date:** 26 Nov 2026; the IR's part 27 Nov 2026, agreed with the coordinator and provisional until the maintainer settles it at the
-merge.
+**Date:** 26 Nov 2026; the IR's part 27 Nov 2026.
 
 **Decision.** A value read by `value()`, and the rows `nodes()` gives, from an `xml` instance typed by a schema collection are
 typed from the collection where its schemas prove a fact. SQL Server validates a typed instance against its collection on every

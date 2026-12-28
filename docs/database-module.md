@@ -111,9 +111,9 @@ The schema checks:
   ([decision 0190](decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)).
 - **JSON inferred for a parameter** from the procedure's reads of it, taken and sent the same way. Its objects are strict
   whatever the `objects` setting, since a key no read names is one the procedure loses, and a `bigint` past 2^53 is taken only as
-  the string of its digits, since `JSON.stringify` would send such a number as another. A string, a number or a boolean is refused
-  where every read of it is as text too short to keep it. A place read both as short text and as another type, such as `varchar(3)`
-  and `int`, isn't checked for that, so the text read may still cut a number
+  the string of its digits, since `JSON.stringify` would send such a number as another. A string is refused
+  where every read of it is as text too short to keep it, and a number or a boolean where no read of it keeps it. So a key read both as `varchar(3)`
+  and as `int` takes any `int` and a number of at most three characters, and no boolean, though a longer `int` is still cut by the text read
   ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 
 Each value is then sent with the driver's type for the declared one: `nvarchar(40)` as `sql.NVarChar(40)`, a decimal of at most 15 digits with its

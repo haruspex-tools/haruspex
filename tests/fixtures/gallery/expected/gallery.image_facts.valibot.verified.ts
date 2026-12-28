@@ -57,11 +57,11 @@ export const ImageFactsRowSchema = v.object({
    */
   checksum_part: v.pipe(v.instance(Buffer), v.maxLength(4)),
   /**
-   * varchar(2) counts bytes and its collation isn't declared, so the length is at most 2 UTF-16 code units.
-   * Its type is varchar(2), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
+   * varchar(16) counts bytes and its collation isn't declared, so the length is at most 16 UTF-16 code units.
+   * Its type is varchar(16), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
    * Why: haruspex explain gallery.image_facts checksum_left
    */
-  checksum_left: v.pipe(v.string(), v.maxLength(2)),
+  checksum_left: v.pipe(v.string(), v.maxLength(16)),
   /**
    * Its type is varbinary(8000), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
    * Why: haruspex explain gallery.image_facts sha512

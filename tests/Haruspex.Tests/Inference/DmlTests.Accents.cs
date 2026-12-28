@@ -4,7 +4,7 @@ namespace Haruspex.Tests.Inference;
 
 // Under a collation that ignores accents, a letter is its base where every such collation of its designator takes it for it
 // (NameComparison's accent table, decision 0226): so a WITH naming a and á is refused there, as the server refuses it, and a CTE á
-// is the one a reference a reads. Observed: BindingObservationTests.Accents.cs.
+// is the one a reference a reads. Observed: NameComparisonObservationTests.Accents.cs.
 public partial class DmlTests
 {
     [Theory]

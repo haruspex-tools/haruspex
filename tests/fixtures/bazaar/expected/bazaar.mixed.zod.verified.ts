@@ -74,7 +74,7 @@ export type MixedResult5Row = z.infer<typeof MixedResult5RowSchema>
 export const MixedResult6RowSchema = z.object({
   /**
    * Not known (unsupported-expression); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: write it with what haruspex models, where that is as clear. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain bazaar.mixed '#6.share_or_flag'
    */
   share_or_flag: z.unknown(),

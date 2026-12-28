@@ -10,7 +10,7 @@ was never settled.
 
 **Context.** A `WITH` naming `a` and `á` was left unknown under `Latin1_General_100_CI_AI`, though SQL Server refuses it (239), and
 a CTE `á` read as `a` was bound only where nothing else could take the name. Observed on SQL Server 2025 RTM-CU11 and 2022 RTM-CU28
-(`BindingObservationTests.Accents.cs`):
+(`NameComparisonObservationTests.Accents.cs`):
 
 - Of the 1,452 characters of the Basic Multilingual Plane that decompose to one character and marks, which ones a collation that
   ignores accents takes for their base depends on its designator and version: about 600 under version 80 and 90 collations, about

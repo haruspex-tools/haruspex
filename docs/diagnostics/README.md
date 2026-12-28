@@ -68,7 +68,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 |---|---|---|
 | [HAR2001](HAR2001.md) | note | A statement that isn't modelled yet |
 | [HAR2002](HAR2002.md) | note | Results from code outside the project (retired) |
-| [HAR2003](HAR2003.md) | note | An object whose definition depends on the order of scripts |
+| [HAR2003](HAR2003.md) | note | An object defined again, or changed by another statement |
 | [HAR2004](HAR2004.md) | note | A query form that isn't modelled yet |
 | [HAR2005](HAR2005.md) | note | An expression that isn't modelled yet |
 | [HAR2006](HAR2006.md) | note | A table source that isn't modelled yet |
@@ -92,6 +92,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR2024](HAR2024.md) | note | A query file's parameter its uses don't decide |
 | [HAR2025](HAR2025.md) | note | JSON built as text |
 | [HAR2026](HAR2026.md) | note | A result set returned as FOR XML |
+| [HAR2027](HAR2027.md) | note | Refused by SQL Server, or may be |
 | [HAR2101](HAR2101.md) | warning | A write to an object the project doesn't define |
 | [HAR2102](HAR2102.md) | warning | A JSON path that never finds a value |
 | [HAR2103](HAR2103.md) | warning | The callers' UNMASK isn't applied |
@@ -102,6 +103,9 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR2108](HAR2108.md) | warning | A declared JSON parameter the procedure changes |
 | [HAR2109](HAR2109.md) | warning | An object SQL Server refuses to create |
 | [HAR2110](HAR2110.md) | warning | A column SQL Server can't find that no unknown reports |
+| [HAR2111](HAR2111.md) | warning | JSON without its array wrapper that may be several objects |
+| [HAR2112](HAR2112.md) | note | A result whose row a scan may return twice |
+| [HAR2113](HAR2113.md) | warning | A statement that fails whenever it runs |
 
 ## Reading the config file
 
@@ -226,7 +230,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR6001](HAR6001.md) | error | The command line doesn't parse |
 | [HAR6002](HAR6002.md) | error | The config file isn't there |
 | [HAR6003](HAR6003.md) | error | No source is given |
-| [HAR6004](HAR6004.md) | error | The source isn't there |
+| [HAR6004](HAR6004.md) | error | The source isn't there, or isn't a source |
 | [HAR6005](HAR6005.md) | error | No output folder is given |
 | [HAR6006](HAR6006.md) | error | An --include pattern isn't well formed |
 | [HAR6007](HAR6007.md) | error | Nothing is selected |
@@ -269,6 +273,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR6044](HAR6044.md) | error | Several sources name a project or a package |
 | [HAR6045](HAR6045.md) | error | A file haruspex would write breaks its schema |
 | [HAR6047](HAR6047.md) | warning | A deprecated name on the command line |
-| [HAR6048](HAR6048.md) | warning | Results or claims that don't hold of the baseline |
+| [HAR6048](HAR6048.md) | warning | Results, types or claims that don't hold of both databases |
 | [HAR6049](HAR6049.md) | warning | JSON a parameter's procedure sets aside or may not take |
 | [HAR6050](HAR6050.md) | warning | A compatibility level the package records otherwise |
+| [HAR6051](HAR6051.md) | warning | No SQL to show beside an explanation |

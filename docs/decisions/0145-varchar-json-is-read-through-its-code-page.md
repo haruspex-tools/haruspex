@@ -14,7 +14,7 @@ the floor. What a caller sends keeps all the schema says.
 The generated function sends a `char` or `varchar` parameter's declared JSON with every UTF-16 code unit past U+007F in a string
 value written as a JSON escape, so an emoji is its two surrogates' escapes, and checks the escaped text against the parameter's type
 (the maintainer's choice, 28 Nov 2026: "I think escaping is better"). Keys are sent as written: a path never finds a key written as
-an escape (observed by the slice's reviewer, in `nvarchar` too), so an escaped key would be lost under every collation, where sent
+an escape (observed, in `nvarchar` too), so an escaped key would be lost under every collation, where sent
 as itself a key the code page holds is found and one it lacks folds, which the reads allow for. Every collation's parameter has its
 values escaped, `_UTF8` among them: an escaped value is read back as the character there too, and the collation isn't always known.
 
@@ -32,7 +32,7 @@ outside the plane comes back as two units, and a lone surrogate as one (U+FFFD u
 changes, each is then a character of the plane, and a string of n code points, at most 2n units, comes back as at most 2n code
 points. Over a column, a parameter and an `OPENJSON … WITH` column of `varchar`, the escapes are kept and the characters written
 as themselves are not, the same for `char(n)`; a column without `COLLATE`, a parameter and an `OPENJSON … WITH` column take the
-database's collation. A key folds as a value does (observed by the slice's reviewer): `{"Ω":"x","O":1}` in a 1252 column is
+database's collation. A key folds as a value does (observed): `{"Ω":"x","O":1}` in a 1252 column is
 `{"O":"x","O":1}`, so a path to `Ω` finds nothing, a path to `O` the first of the two, and `JSON.parse` the last. A path never finds
 a key written as an escape either, so a key the code page lacks is never found by a path, whichever form was written.
 

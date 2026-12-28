@@ -236,6 +236,8 @@ public class ResultsDeclarationTests
     [InlineData("""{ "results": { "json": { "$ref": "#/$defs/a", "$defs": { "a": { "type": "array", "items": { "$ref": "#/$defs/a" } } } } }, "why": "x" }""", "inside itself: a recursive schema")]
     [InlineData("""{ "results": { "json": { "$ref": "https://example.com/a.json" } }, "why": "x" }""", "which is not a local file")]
     [InlineData("""{ "results": { "json": { "$ref": "#/$defs/a" } }, "why": "x" }""", "which names nothing")]
+    [InlineData("""{ "results": { "json": "//server.invalid/share/a.json" }, "why": "x" }""", "cannot read the schema //server.invalid/share/a.json")]
+    [InlineData("""{ "results": { "json": { "$ref": "//server/share/a.json" } }, "why": "x" }""", "names a share or a device")]
     public void A_wrong_declaration_is_an_error(string block, string expected)
     {
         var read = Read($$"""{ "procedures": { "rpt.search": {{block}} } }""");
@@ -394,7 +396,7 @@ public class ResultsDeclarationTests
 
         Assert.IsType<Succeeded<IrDocument>>(run.Applied);
         Assert.Equal(
-            ["haruspex.json: warning HAR4204: rpt.search: its result sets are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (procedures.sql:3:1) Declare them in haruspex.json under procedures[\"rpt.search\"].results, as \"none\" or a JSON Schema, or declare the results of the procedure that runs it."],
+            ["haruspex.json: warning HAR4204: rpt.search: its result sets are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (procedures.sql:3:1) Declare them in haruspex.json under procedures[\"rpt.search\"].results, as \"none\" or a JSON Schema."],
             run.Problems);
     }
 }

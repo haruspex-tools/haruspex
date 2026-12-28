@@ -18,6 +18,9 @@ internal sealed partial class Walker
     /// </summary>
     private FlowState Narrowed(FlowState state, BooleanExpression condition, bool held)
     {
+        // A condition that may lose its row takes the ELSE arm whatever it holds (Typer.Proves).
+        if (!held && typer.MayLoseRow(condition, Reading(state)) is not null)
+            return state;
         var proved = typer.Proves(condition, held, Reading(state));
         var narrowed = state;
 

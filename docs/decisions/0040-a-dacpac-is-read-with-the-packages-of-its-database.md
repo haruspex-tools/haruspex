@@ -11,7 +11,7 @@ to nothing says it may be defined in the missing package, and the IR lists the r
 two packages of one database is an error, as two definitions in a folder are.
 
 **Context.** One database is often split across projects, each building its own DACPAC and referring to the others it uses;
-a real one has more than a hundred. A build copies every referenced package into the referring project's `bin` folder, and
+a real one may have many. A build copies every referenced package into the referring project's `bin` folder, and
 records each reference with an absolute path on the build machine and, for another database, the database's name or the
 SQLCMD variable that names it.
 
@@ -56,6 +56,10 @@ connection of its own. These two beginnings are the ones .NET on Windows reads a
 drive or a folder. Testing the text rather than asking the platform keeps the rule the same everywhere, so that it is tested on
 every platform; elsewhere `//server/share/…` is a local folder, and passing it by costs only the last place, the build
 machine's. A project file's paths need no such rule: each is joined to the project's folder, so none can name a share.
+
+**Amended** (24 Dec 2026). `SECURITY.md` no longer says that haruspex opens no network connection, since a service's OpenAPI document may
+be fetched where the config file names it by URL ([decision 0156](0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md)).
+The rule above is unchanged: nothing a package records makes haruspex contact a host.
 
 **See also:** [The inputs and the model](../internals/02-the-inputs-and-the-model.md), "A DACPAC becomes the same model"; `ReferenceFinder`,
 `DacpacReader`; [HAR1003](../diagnostics/HAR1003.md).

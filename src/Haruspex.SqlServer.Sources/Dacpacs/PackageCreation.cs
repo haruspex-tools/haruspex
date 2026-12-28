@@ -114,7 +114,7 @@ internal static class PackageCreation
         var increment = Numbered(ModelXml.IdentityIncrement);
         var keys = new List<DeclaredKey>();
         var foreign = new List<ForeignKey>();
-        var names = new List<string>();
+        var names = new List<DeclaredName>();
         var notRead = NotRead(table)
             ?? own.Select(p => NotRead(p.Part)).FirstOrDefault(n => n is not null)
             ?? (owners.Keys.Except(own.SelectMany(p => p.On), StringComparer.Ordinal).Any() ? "a part of another kind" : null)
@@ -124,21 +124,26 @@ internal static class PackageCreation
         foreach (var (part, _) in own)
         {
             var name = ModelXml.NameOf(part) is { } named ? ElementName.Last(named) : null;
+            var on = KeyColumns(part) ?? [];
             switch (ModelXml.TypeOf(part))
             {
+                case ModelXml.SqlPrimaryKeyConstraint or ModelXml.SqlTableTypePrimaryKeyConstraint or ModelXml.SqlUniqueConstraint or ModelXml.SqlTableTypeUniqueConstraint
+                    or ModelXml.SqlIndex or ModelXml.SqlTableTypeIndex when on.Count == 0:
+                    notRead ??= "a key without all its columns";
+                    break;
                 case ModelXml.SqlPrimaryKeyConstraint or ModelXml.SqlTableTypePrimaryKeyConstraint:
                     // A primary key is clustered unless it says it isn't, which a table's says; a table type's says when it is.
-                    keys.Add(new DeclaredKey(name, KeyColumns(part), DeclaredKeyKind.PrimaryKey, IsUnique: true, ModelXml.Property(part, ModelXml.IsClustered) is not { } clustered ? !isType : clustered == "True"));
+                    keys.Add(new DeclaredKey(name, on, DeclaredKeyKind.PrimaryKey, IsUnique: true, ModelXml.Property(part, ModelXml.IsClustered) is not { } clustered ? !isType : clustered == "True"));
                     break;
                 case ModelXml.SqlUniqueConstraint or ModelXml.SqlTableTypeUniqueConstraint:
-                    keys.Add(new DeclaredKey(name, KeyColumns(part), DeclaredKeyKind.UniqueConstraint, IsUnique: true, ModelXml.IsTrue(part, ModelXml.IsClustered)));
+                    keys.Add(new DeclaredKey(name, on, DeclaredKeyKind.UniqueConstraint, IsUnique: true, ModelXml.IsTrue(part, ModelXml.IsClustered)));
                     break;
                 case ModelXml.SqlIndex or ModelXml.SqlTableTypeIndex:
                     var isUnique = ModelXml.IsTrue(part, ModelXml.IsUnique);
                     var included = Names(part, ModelXml.IncludedColumns);
                     if (name is null || (included.Count > 0 && ModelXml.IsTrue(part, ModelXml.IsClustered)) || (!isUnique && ModelXml.IsTrue(part, ModelXml.DoIgnoreDuplicateKey)))
                         notRead ??= "an index's clause";
-                    keys.Add(new DeclaredKey(name, KeyColumns(part), DeclaredKeyKind.Index, isUnique, ModelXml.IsTrue(part, ModelXml.IsClustered)) { Included = included });
+                    keys.Add(new DeclaredKey(name, on, DeclaredKeyKind.Index, isUnique, ModelXml.IsTrue(part, ModelXml.IsClustered)) { Included = included });
                     break;
                 case ModelXml.SqlForeignKeyConstraint when ModelXml.References(part, ModelXml.ForeignTable).FirstOrDefault() is { } referenced && referenced.Attribute("ExternalSource") is null:
                     if (Action(part, ModelXml.OnDeleteAction) is not { } onDelete || Action(part, ModelXml.OnUpdateAction) is not { } onUpdate)
@@ -156,7 +161,7 @@ internal static class PackageCreation
                     break;
                 case ModelXml.SqlCheckConstraint or ModelXml.SqlTableTypeCheckConstraint or ModelXml.SqlDefaultConstraint or ModelXml.SqlTableTypeDefaultConstraint:
                     if (name is not null)
-                        names.Add(name);
+                        names.Add(new DeclaredName(name));
                     break;
                 default:
                     notRead ??= "a part of another kind";
@@ -233,10 +238,16 @@ internal static class PackageCreation
 
     private static Collections.EquatableArray<string> Names(XElement part, string relationship) => [.. ModelXml.References(part, relationship).Select(c => ElementName.Last(ModelXml.Named(c)))];
 
-    /// <summary>The columns of a key or index, in key order.</summary>
+    /// <summary>
+    /// The columns of a key or index, in key order; null where the package leaves one empty, as one of Microsoft's <c>msdb</c> does, or lists none. By the columns that are left
+    /// it would be a key of fewer, which holds of fewer tables, and by none the table would have one row.
+    /// </summary>
     /// <param name="part">The key's or index's element.</param>
-    public static Collections.EquatableArray<string> KeyColumns(XElement part) =>
-        [.. ModelXml.Elements(part, ModelXml.ColumnSpecifications)
-            .SelectMany(spec => ModelXml.References(spec, ModelXml.Column))
-            .Select(reference => ElementName.Last(ModelXml.Named(reference)))];
+    public static Collections.EquatableArray<string>? KeyColumns(XElement part)
+    {
+        var columns = ModelXml.Elements(part, ModelXml.ColumnSpecifications)
+            .Select(spec => ModelXml.References(spec, ModelXml.Column).Select(ModelXml.NameOf).FirstOrDefault())
+            .ToList();
+        return columns.Count == 0 || columns.Contains(null) ? null : [.. columns.OfType<string>().Select(ElementName.Last)];
+    }
 }

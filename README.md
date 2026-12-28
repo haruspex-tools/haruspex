@@ -66,9 +66,9 @@ step, written by hand on them, where an absent list becomes empty, a figure gets
 
 ## Quick start
 
-`haruspex init` finds the database's files and writes a starter `haruspex.json`; `haruspex generate` writes the module. Run
-again after a change to the database, it says what changed, and nothing else (an invented kennel database, after a column
-was made nullable and a procedure added):
+`haruspex init` finds the database's files and writes a starter `haruspex.json`; `haruspex generate` writes the schemas and
+types, and with `"emit": ["zod", "mssql"]` in that file the functions too. Run again after a change to the database, it says
+what changed, and nothing else (an invented kennel database, after a column was made nullable and a procedure added):
 
 ```text
 $ haruspex generate
@@ -82,8 +82,8 @@ haruspex: 3 procedures, 1 unknown. Wrote src/db/haruspex.ir.json and src/db/haru
 ```
 
 When nothing changed, that is one line: `haruspex: nothing changed since the last run: 3 procedures, 1 unknown`. In CI,
-`haruspex check` fails when the module in the output folder, the one committed, would change, with annotations in GitHub Actions; [the command
-line](docs/command-line.md) has the rest. Keep the output folder out of your formatter: in `.prettierignore`, or as an
+`haruspex check` fails when the module in the output folder, the one committed, would change, or when what a selected procedure
+returns is unknown and not declared, with annotations in GitHub Actions; [the command line](docs/command-line.md) has the rest. Keep the output folder out of your formatter: in `.prettierignore`, or as an
 exclusion in Biome's `files.includes` (`"includes": ["**", "!src/db"]` for `src/db`). Otherwise a formatter (Prettier, Biome,
 an editor's format on save) restyles the generated files, and `haruspex check` then fails, since it compares each file with
 what haruspex writes.
@@ -189,7 +189,7 @@ Each line has its reason in the SQL. `email`, `brand` and `purchaseOrderNumber` 
 their columns allow NULL and `FOR JSON` leaves a null key out rather than writing `null`. `lines` has at least one item when
 it is there, and is absent for an order with none, because a `FOR JSON` subquery over no rows is NULL, not `[]`. The
 salesperson is always there: an inner join keeps only orders that have one. The whole result is one object or null, because
-the filter is on the primary key and `WITHOUT_ARRAY_WRAPPER` writes a single object.
+`WITHOUT_ARRAY_WRAPPER` is claimed as a single object, and no order may match.
 
 And its function, after the helpers every module of functions begins with:
 
@@ -339,7 +339,6 @@ export const GetComponentsNodeSchema = z.object({
   /**
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain GetComponentsNode components
    */
   get components() { return z.array(GetComponentsNodeSchema).min(1).optional() },
@@ -456,11 +455,21 @@ to check it where a query can.
   `SELECT name FROM sys.check_constraints WHERE is_not_trusted = 1` lists any such constraint.
 - **Every script deploys without an error**
   ([decision 0080](docs/decisions/0080-the-last-definition-in-a-script-stands.md)). A statement the server refuses leaves the
-  definition that stood before it, and haruspex describes the one in the script.
+  definition that stood before it, and haruspex describes the one in the script. The same goes for a `CREATE` that a script skips by a `RETURN` or a
+  `GOTO`. A database that already has a procedure or a trigger the script creates may run it before that `CREATE` fails, and it may
+  undo a key the script adds. A script's guard, a `SET NOEXEC ON` under an `IF` or in a `CATCH`, is
+  assumed not to have stopped it: a database where it did wasn't deployed whole. A `RETURN`, `GOTO` or `THROW` under an `IF` counts all the same, and
+  the keys the script adds after it in its batch are not claimed.
+- **Each script runs on a connection of its own**, as `sqlcmd` runs one file. A transaction that a script leaves open is then rolled back where the script ends, so what it defined
+  there is unknown ([decision 0264](docs/decisions/0264-a-definition-counts-only-where-it-is-surely-committed.md)). Where every script runs on one connection, a later script may commit it, and a script that leaves one open takes the
+  definitions of those after it with it. The same happens to what a script defines after it runs a procedure inside `TRY`, or fires a trigger, that leaves a transaction open: haruspex doesn't follow that.
 - **DDL built at run time keeps the project's definitions true.** What the project's code does to its definitions counts wherever it
-  is written: a body, a query file, a deployment script, and dynamic SQL written as literals. A `DROP`, `CREATE`, `sp_rename` or
-  `NOCHECK` in a string built when the procedure runs has no text to read, so haruspex assumes it changes nothing a claim rests on
-  ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). A test framework that fakes
+  is written: a body, a query file, a script, and dynamic SQL written as literals, the commands of `sp_MSforeachtable` included. A
+  `DROP`, `CREATE`, `sp_rename` or `NOCHECK` in a string built when the procedure or the script runs has no text to read, so haruspex assumes it changes nothing a claim rests on. Nor does it look for a
+  `ROLLBACK` or a `BEGIN TRAN` in such a string, which may take back a key or a definition that the script made before it.
+  It assumes the same of a string that is a SQLCMD variable alone, `EXEC ('$(Command)')`
+  ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). The same goes for a body's
+  `sp_rename` whose old name is in a variable ([decision 0255](docs/decisions/0255-what-a-script-renames-is-doubted-not-followed.md)). A test framework that fakes
   a table, as tSQLt's FakeTable does, makes claims untrue for the length of a test.
 - **Views and inline functions are refreshed when they are deployed, and columns are deployed in their declared order**, as
   SqlPackage does ([decision 0047](docs/decisions/0047-a-star-is-bound-against-the-tables-the-project-defines.md)).
@@ -473,7 +482,10 @@ to check it where a query can.
 - **In a folder of scripts, a name written without its schema is in `dbo`.** A script run by a user with another default schema
   creates its table there, so another table than the one described may be the one a procedure reads.
 - **A SQLCMD variable's value stands in its place as one expression.** A value that ends the statement could turn it into any
-  other ([decision 0046](docs/decisions/0046-a-sqlcmd-variable-in-a-body-is-unknown.md)).
+  other ([decision 0046](docs/decisions/0046-a-sqlcmd-variable-in-a-body-is-unknown.md)). In a name it is a part of one name, such as a
+  schema's or a table's, and not `dbo.stock`. The one exception is `sp_rename` of a column or an index, where a variable in
+  the last part of the name may hold the table's name too
+  ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
 - **A DACPAC named in `builds` was built from a project**, so its primary keys and unique constraints are enforced. Without it,
   only a package Microsoft.Build.Sql or SSDT built keeps them: an extract can't say whether a constraint's index is disabled
   ([decision 0120](docs/decisions/0120-an-extract-s-key-constraints-are-no-key.md)). A package built for a warehouse (Azure
@@ -499,15 +511,28 @@ to check it where a query can.
   ([decision 0226](docs/decisions/0226-accents-are-folded-as-each-collation-folds-them.md)). Two names in one namespace that
   differ only in case (`[Code]` and `[code]` in one table) stop the run with an error
   ([decision 0119](docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md)).
-- **In a folder of scripts, names are compared by the database's collation.** A database created with a `CATALOG_COLLATION` of its
-  own compares them by that, so `[Code]` may be the column `[code]` where haruspex takes the two for different names. To check, run
+- **The database compares its names as its source or [`catalogCollation`](docs/configuration.md#the-collation-of-the-databases-names-catalogcollation)
+  says.** Most sources don't say, and then haruspex takes one name for another only where each collation the database may have for
+  its names does ([decision 0248](docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)). That was
+  observed on SQL Server 2025 alone. To check, run
   `SELECT collation_name, catalog_collation_type_desc FROM sys.databases WHERE name = DB_NAME()`.
-- **No scan reads a row twice, or misses it, because another session moves the row while the scan runs.** At `READ COMMITTED`,
+- **No query's optimiser level is set where the source doesn't show it.** A `USE HINT` that names a level is read. A Query Store hint
+  or a plan guide that names one can't be seen. With a level below 160, a `CASE` over JSON on `IS NOT NULL` may nest as JSON
+  where text is claimed. A plan guide naming 150 or above in a database below 150 also inlines a scalar function, whose value may
+  then decide a `CASE`, so a string may be cut where all of it is claimed; a Query Store hint doesn't. To list any, run
+  `SELECT hints FROM sys.plan_guides WHERE hints LIKE '%COMPATIBILITY_LEVEL%' UNION ALL SELECT query_hint_text FROM sys.query_store_query_hints WHERE query_hint_text LIKE '%COMPATIBILITY_LEVEL%'`.
+- **No scan that the source doesn't show reads a row twice, or misses it, because another session moves the row, or gives its key to another, while the scan runs.** At `READ COMMITTED`,
   SQL Server's default level, a query that scans an index can pass a row, and meet it again when an `UPDATE` of a column the index
-  is ordered by moves the row ahead of the scan. A row moved the other way is missed. So a query by a whole unique key can return
+  is ordered by moves the row ahead of the scan. It meets another row in its place when a session deletes the row and inserts one with its key ahead of the scan, or gives the key to a row there. A row moved the other way is missed. So a query by a whole unique key can return
   two rows where haruspex claims at most one, and `WITHOUT_ARRAY_WRAPPER` then writes text that isn't JSON. The scan may be the
-  optimiser's own choice: it was seen in a `LEFT JOIN` on a unique key to a table of 400 rows, with another index that holds
-  every column the query reads. A plan guide can make one too. `READ_COMMITTED_SNAPSHOT` helps only a read that then takes no locks:
+  optimiser's own choice. It was seen where the key is compared with another table's column, so no row, and no array of one item, is claimed by such a key, in a join, an `APPLY`, a subquery or a function.
+  Some of these were never seen to repeat a row, and [the claim is given up all the same](docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md): a scalar function that reads a table under an aggregate, or `WITH INLINE = OFF`; a subquery that names the key in a condition
+  that doesn't fix it, such as `s.code + 0 = p.code`; one over a recursive CTE, a `DISTINCT` or a `UNION ALL` with a lookup in it; an aggregate over `OPENJSON` joined by a key; one that reads a view, a CTE, a derived table or a function beside any other source; and one over a view or a function with a hint inside it, even a `COUNT(*)`. A lookup in a subquery that reads `NOLOCK` or at `READ UNCOMMITTED`
+  loses its bound too, for what a page split may do to it, which the tests don't observe.
+  It was also seen where the key is compared with a variable or a literal, over a table that has a columnstore index or that an indexed view reads, and there haruspex claims no row by a key that isn't clustered, nor by one that is where the view reads another table too, but in a plain lookup:
+  a query of that table alone, with no subquery. In a plain lookup, and on other tables, the scan wasn't seen, and there haruspex assumes that the server
+  seeks the key. A plan guide can make it scan all the same. A scan that a hint asks for is seen too, and drops the claims that rest on a
+  key ([decision 0242](docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md)). `READ_COMMITTED_SNAPSHOT` helps only a read that then takes no locks:
   with it on, each such read tried at `READ COMMITTED` returned its one row. A read with `READCOMMITTEDLOCK` or `UPDLOCK`, or at
   `REPEATABLE READ`, takes locks all the same, and still missed a row. To check, run `SELECT is_read_committed_snapshot_on FROM sys.databases WHERE name = DB_NAME()`.
 - **SQL Server 2025.** The rules are observed on the version the tests run, and an earlier one may differ
@@ -516,9 +541,10 @@ to check it where a query can.
 *The caller's session*
 
 - **No caller reads uncommitted data.** A `NOLOCK` hint, or a level the procedure sets itself, is seen, and drops the claims that
-  rest on a key; the level a caller sets is not
-  ([decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md)). What such a read still claims of a `CHECK`
-  is among the gaps below.
+  rest on a key or a `CHECK`; the level a caller sets is not
+  ([decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md)).
+- **No other batch on the same connection writes a query file's temporary table while the file runs.** With MARS (multiple active result sets) on, two batches can run at once
+  in one session and share its `#t`, so what is claimed of its columns and of how many rows it has could be untrue. The generated functions don't turn it on.
 - **The caller's session sends each result whole, and no other.** `SET TEXTSIZE 10` cuts a `varchar(max)` value, or JSON in a column,
   to 10 bytes without an error. `SET FMTONLY ON` sends every result with no rows, even one of exactly one row, and `SET NOEXEC ON`
   sends none at all. `SET STATISTICS XML ON` adds a result set, the plan, after each query's own.
@@ -535,6 +561,11 @@ to check it where a query can.
 
 - **Another database whose DACPAC is given is deployed as that package declares it**
   ([decision 0042](docs/decisions/0042-a-table-of-another-database-is-read-as-its-package-declares-it.md)).
+- **The project defines each table, view, synonym, sequence and function that a name without a schema may mean.** In a module of `arch`, `stock` is `arch.stock` where the
+  database has it. Where the project defines only `dbo.stock`, haruspex reads that one. It doesn't where the project itself shows that there is an `arch.stock`: by an `ALTER TABLE` of it, a
+  `CREATE INDEX` or a trigger on it, a foreign key that references it, or a view or an inline function that reads it by that name. No other statement counts, though it fails without the table too, as
+  `TRUNCATE TABLE arch.stock` does ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). To list each name that is in `dbo` and in
+  another schema, run `SELECT name FROM sys.objects WHERE type IN ('U', 'V', 'SN', 'SO', 'IF', 'TF') GROUP BY name HAVING COUNT(*) > 1 AND MAX(IIF(schema_id = 1, 1, 0)) = 1`.
 - **No DDL trigger on the server returns results for a procedure's DDL**, unless the project has the trigger. A procedure that runs
   `ALTER TABLE … CHECK CONSTRAINT`, `CREATE TABLE`, `ALTER FULLTEXT INDEX` or `DROP LOGIN` fires the DDL triggers for it. The project's
   are read; one `ON ALL SERVER` that isn't in the project can't be seen, and what it returns would arrive among the procedure's results
@@ -543,33 +574,51 @@ to check it where a query can.
   `OUTPUT … INTO` gives the row the statement proposed, `NULL` in a `NOT NULL` column included, and haruspex describes the one the
   table would store ([decision 0246](docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md)).
   `SELECT OBJECT_NAME(parent_id), name FROM sys.triggers WHERE is_instead_of_trigger = 1` lists each with its table.
+- **A stored `vector(n)` was written by something that checks its length.** Text, `json` and a parameter are checked on the way in. One read isn't:
+  `OPENJSON(@p) WITH (x vector(2) '$.x')`, where `@p` is of the type `json`, may give an array of another length than 2, which SQL Server then
+  stores in a `vector(2)` column, and the generated schema refuses the row. That read itself is unknown, and so is the `OUTPUT inserted` of the statement that stores
+  what it gave. But haruspex doesn't follow a stored value to a later read, even one in the same procedure. To avoid it, read
+  the document as text, `OPENJSON(CAST(@p AS nvarchar(max)))`, which checks it
+  ([decision 0184](docs/decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md)).
 - **No query reads 2^63 rows**, which is why a `SUM` of a decimal of at most 19 digits is claimed never to overflow
   ([the inference](src/Haruspex.SqlServer.Inference/README.md#sum-avg-and-the-statistical-aggregates)).
 
 **Known gaps.** In each of these a claim can be wrong though the source shows why.
 
 - **`FOR JSON … WITHOUT_ARRAY_WRAPPER` over a query not proved to return one row at most** is claimed as one object. Over two rows
-  the server sends `{…},{…}`, which isn't JSON, so the generated function throws and no wrong value arrives.
-- **A read `FOR SYSTEM_TIME`** is claimed to satisfy the table's `CHECK` constraints, and `AS OF` its keys too. A history row may be
-  older than either, though SQL Server trusts the constraint, so it can hold a value outside the claimed set or range, and two rows
-  can share a key.
-- **A read of uncommitted data**, under `NOLOCK` or `READ UNCOMMITTED`, keeps what the table's `CHECK` constraints prove, though it
-  can return a row that a `CHECK` is about to refuse.
-- **A hint that makes a scan**, such as `INDEX(…)` or `HASH JOIN`, keeps every claim, though the scan can read a row twice or miss it as
-  described above. A lock that a guard holds on the row, as `HOLDLOCK` does, doesn't prevent it where the scan reads another index,
-  so a query claimed to return exactly one row can return none, and a value claimed never null, read by a subquery or into a variable, can
-  be NULL.
+  the server sends `{…},{…}`, which isn't JSON, so the generated function throws. `json_query` and `OPENJSON` in the SQL itself read the
+  first object and drop the rest without an error. Each such query gets a warning ([HAR2111](docs/diagnostics/HAR2111.md)), except where its text is
+  put in an array, or may be, or is only tested. A query by a whole key gets none, and a scan that meets its row twice makes two of it all the same.
+- **A columnstore index, an indexed view or a security policy that the source doesn't show**, because it was added on the server or by another project's scripts. Over a table with either of the
+  first two, SQL Server can scan for a key that isn't clustered, or for any key where the view reads another table too, with no hint, where the query is more than a plain lookup of that table, such as one with a subquery over another table, or where a security policy on the
+  table reads another. A row that another session moves meanwhile is then returned twice, or missed, after a guard that holds it too. Where the source shows the index or the view, haruspex claims no row by such a key; where it doesn't, the claim
+  stays. `TOP (1)` keeps the row from being returned twice, and `HOLDLOCK` on the table keeps it from being missed too. To list the tables the server has with one, run
+  `SELECT OBJECT_NAME(object_id) FROM sys.indexes WHERE type IN (5, 6)` and
+  `SELECT DISTINCT d.referenced_entity_name FROM sys.sql_expression_dependencies AS d JOIN sys.indexes AS i ON i.object_id = d.referencing_id JOIN sys.views AS v ON v.object_id = i.object_id`.
 - **A row-level security policy isn't followed.** A guard with `HOLDLOCK` proves that a row is there, and holds it. The policy can
   still hide that row from the next statement, when what its predicate reads has changed in between: the user, after an `EXECUTE AS` in
   the procedure itself, or a table that another session writes to. A value claimed never null is then NULL, and a result claimed to
-  have exactly one row has none.
-- **A constraint disabled through `sp_msforeachtable`**, or by dynamic SQL outside any procedure in a script, still counts. So does one
-  that dynamic SQL under an `IF` enables again, whether or not the `IF` runs it. The query of `sys.check_constraints` above lists each
-  one that SQL Server doesn't trust.
+  have exactly one row has none. A policy whose predicate looks up a value in a
+  scalar subquery, by a key and a column of the table, can also give a row twice, by the same scan as such a subquery in the query itself.
 - **A column encrypted with Always Encrypted** has the type it is declared with. A connection without column encryption, which is the
   `mssql` driver's default, reads it as `varbinary`.
-- **A `CatalogCollation` that a project or package records isn't read**, so names are compared by the database's collation, as they are
-  for a folder of scripts.
+- **A script that turns a check off and validates it again** has the check's claims back, though something the script runs may undo
+  the validation without an error. It may leave a transaction open, so that the script's own `ALTER TABLE … WITH CHECK CHECK CONSTRAINT` is
+  never committed, or roll the script's transaction back and begin another. It may run before the validation, or after it and before its
+  `COMMIT`, or be a trigger that the validation itself fires. Where a procedure or a trigger of the project may do so, the claims are
+  left out. These can do it too, and aren't taken into account:
+  - SQL built at run time, as in `EXEC (@s)`
+  - a module of another database, even one whose package the project references
+  - a CLR module
+  - a module that the project doesn't have, such as a trigger `ON ALL SERVER` that an administrator added
+
+  SQL Server then doesn't trust the check, and a value can be outside the claimed set or range. The query above for constraints that
+  aren't trusted lists it.
+
+  No call is followed, so a script can also lose a check's claims to a procedure it doesn't run: where it runs one inside `TRY` before the
+  validation and any procedure or trigger of the project has a `BEGIN TRAN`, and where it runs one between the validation and its `COMMIT` and any has a
+  `ROLLBACK`. To keep the claims, run the procedure outside `TRY`, and validate after everything else that the script runs in that transaction
+  ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
 - **A `FOR JSON` query that fails partway inside `TRY`**, where the `CATCH` doesn't throw, sends the JSON written before the error, and
   the call succeeds. The text doesn't parse, so the generated function throws and no wrong value arrives. `THROW` in the `CATCH`
   makes it an error of the call.

@@ -52,11 +52,11 @@ public partial class RefinementTests
     [Fact]
     public void A_for_json_subquery_that_returns_anything_has_at_least_one_item()
     {
-        // Over no rows FOR JSON gives NULL, not [], so a value that is there has an item; one fixed by key has at most one.
+        // Over no rows FOR JSON gives NULL, not [], so a value that is there has an item; one fixed by a key compared with a literal has at most one.
         var doc = Procedure("""
             SELECT t.id,
                 (SELECT u.id FROM dbo.u AS u WHERE u.t_id = t.id FOR JSON PATH) AS lines,
-                (SELECT u.id FROM dbo.u AS u WHERE u.id = t.id FOR JSON PATH) AS one
+                (SELECT u.id FROM dbo.u AS u WHERE u.id = 7 FOR JSON PATH) AS one
             FROM dbo.t AS t FOR JSON PATH;
             """);
 

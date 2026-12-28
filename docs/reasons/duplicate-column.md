@@ -8,7 +8,7 @@ Two result columns that claim the same key.
 
 ## What to do
 
-To change it, give each column a name of its own.
+To change it, give each column a name of its own. Or, for all that a procedure returns, declare the results in the config file's `"results"`.
 
 ## What it rests on
 

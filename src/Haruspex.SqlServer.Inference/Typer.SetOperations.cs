@@ -3,7 +3,6 @@ using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Inference.Typing;
-using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -30,7 +29,7 @@ internal sealed partial class Typer
         var members = new List<BoundQuery>();
         var operators = new List<BinaryQueryExpression>();
         Flatten(bound, members, operators);
-        var rows = members.Select(m => m is BoundParenthesis p ? Parenthesised(p, outer) : Query(m, outer)).ToList();
+        var rows = members.Select(m => members.Count > 1 && OwnDocument(m) is { } document ? document : m is BoundParenthesis p ? Parenthesised(p, outer) : Query(m, outer)).ToList();
         return Limited(rows.Count == 1 ? rows[0] : Combine(rows, operators, At(bound.Syntax), CombinedAtOnce(members, operators)), OffsetOf(bound.Syntax));
     }
 
@@ -47,6 +46,14 @@ internal sealed partial class Typer
             && (operators.Count < 2 || operators[0].BinaryQueryExpressionType != BinaryQueryExpressionType.Except);
     }
 
+    /// <summary>
+    /// The row of a query of a set operation that has a FOR clause for itself: created only beside an INTERSECT (<see cref="SetOperationFor"/>), where it
+    /// compares the text of a document with the other query's values. Not modelled, so its columns are unknown. Null for any other query.
+    /// </summary>
+    private Row? OwnDocument(BoundQuery member) => SetOperationFor.OfOne(member.Syntax) is { } clause
+        ? new Row([], Unsupported(IrUnknownReason.UnsupportedQuery, $"{(clause is XmlForClause ? "FOR XML" : "FOR JSON")} on a query of an INTERSECT is that query's alone, not the whole's, which is not modelled.", At(clause)))
+        : null;
+
     /// <summary>A statement's own query, bound with the names in force at <paramref name="at"/>, outside any other query.</summary>
     internal Row Outermost(QueryExpression query, ReadScope at) => Query(binder.Bind(query, null, at.Names), at);
 
@@ -56,11 +63,11 @@ internal sealed partial class Typer
     /// <summary>
     /// The FOR clause of a query expression. A set operation's ORDER BY, OFFSET and FOR belong to the whole of it, but the
     /// parser puts them on its last query when it is a subquery or a derived table, and on the set operation itself only when
-    /// it is a statement's; so they are looked for in both places. A query in parentheses keeps its own. (SQL Server refuses
-    /// FOR on a set operation anywhere but a statement, 1086, observed: A_for_json_subquery_over_a_set_operation_needs_a_derived_table;
-    /// so in a subquery this only stops the last query being read as a plain one.)
+    /// it is a statement's; so they are looked for in both places. A query in parentheses keeps its own. SQL Server refuses
+    /// FOR there on a set operation anywhere but a statement (1086, <see cref="SetOperationFor"/>), so in a subquery this only stops the
+    /// last query being read as a plain one; but after an INTERSECT it creates the module, and FOR is the last query's alone.
     /// </summary>
-    internal static ForClause? ForOf(QueryExpression query) => query.ForClause ?? (query is BinaryQueryExpression ? Last(query)?.ForClause : null);
+    internal static ForClause? ForOf(QueryExpression query) => ForClauses.OfWhole(query);
 
     /// <summary>The OFFSET clause of a query expression; see <see cref="ForOf"/>.</summary>
     /// <remarks>
@@ -80,7 +87,7 @@ internal sealed partial class Typer
     private Row Parenthesised(BoundParenthesis parenthesis, ReadScope outer) =>
         Limited(Query(parenthesis.Inner, outer), parenthesis.Parenthesis.OffsetClause);
 
-    private static Row Limited(Row row, OffsetClause? offset) => offset is null ? row : row with { Rows = Cardinality.Limited(row.Rows, offset) };
+    private static Row Limited(Row row, OffsetClause? offset) => offset is null ? row : row with { Rows = Cardinality.Limited(row.Rows, offset), AsPlain = row.AsPlain is { } plain ? Limited(plain, offset) : null };
 
     /// <summary>
     /// A set operation's row from its queries' rows (<paramref name="rows"/>) and the operators
@@ -115,7 +122,7 @@ internal sealed partial class Typer
         if (rows.Any(r => r.Columns.Count != count))
         {
             // SQL Server refuses it (205), so the procedure is never created; nothing to describe.
-            var refused = Value.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, "The queries of this set operation list different numbers of columns, which SQL Server refuses.", at));
+            var refused = Value.Unknown(Unsupported(IrUnknownReason.Refused, "The queries of this set operation list different numbers of columns, which SQL Server refuses.", at));
             return new Row([.. rows[0].Columns.Select(c => c with { Value = refused, Origin = null, Description = null, Bare = null })], null);
         }
 
@@ -154,6 +161,12 @@ internal sealed partial class Typer
 
                 // So it describes a value of the set only where every query's column gives the same description.
                 Description = rows.Select(r => r.Columns[c].Description).Aggregate(CommonDescriptions.Same),
+                Widths = rows.Select(r => r.Columns[c].Widths).Aggregate((all, one) => all.Meet(one)),
+
+                IsUntyped = rows.All(r => r.Columns[c].IsUntyped),
+                IsNullLiteral = rows.All(r => r.Columns[c].IsNullLiteral),
+                Content = rows.Any(r => r.Columns[c].Content == SentContent.Any) ? SentContent.Any : rows.Max(r => r.Columns[c].Content),
+                MayBeConstantNull = MayBeConstantNull(node, [.. rows.Select(r => r.Columns[c])]),
 
                 // A set operation takes its first query's names, so whether it has one, and what makes it have none, too.
                 Unnamed = first.Unnamed,
@@ -161,7 +174,7 @@ internal sealed partial class Typer
             });
         }
 
-        return new Row([.. columns], null, node.Rows);
+        return new Row([.. columns], null, node.Rows) { LookedUp = rows.Max(r => r.LookedUp), LookedUpInTest = rows.Max(r => r.LookedUpInTest) };
     }
 
     /// <summary>
@@ -197,6 +210,14 @@ internal sealed partial class Typer
         return NullReasons.Join(left, right);
     }
 
+    /// <summary>
+    /// Whether a set operation's column may be a constant NULL: an INTERSECT or an EXCEPT gives its left query's column, and a UNION's
+    /// is a column of its own, never one. An INTERSECT's may be one where its right
+    /// query's is never null too: one of COUNT(*) leaves the left's a constant, though one of a literal doesn't (observed: <c>A_constant_null_and_a_path_not_taken_fail_no_call_and_any_other_null_does</c>).
+    /// </summary>
+    private static bool MayBeConstantNull(SetNode node, IReadOnlyList<RowColumn> columns) =>
+        node.Left is null ? columns[node.Out[0]].MayBeConstantNull : (node.Intersect || node.Right is null) && MayBeConstantNull(node.Left, columns);
+
     /// <summary>Whether every operator of the node is UNION or UNION ALL.</summary>
     private static bool OnlyUnions(SetNode node) =>
         node.Left is null || (node.Right is not null && !node.Intersect && OnlyUnions(node.Left) && OnlyUnions(node.Right));
@@ -216,7 +237,7 @@ internal sealed partial class Typer
     /// </remarks>
     private Value SetColumn(List<RowColumn> columns, SetNode node, SourceLocation at, bool atOnce = true, string column = "This set operation's column")
     {
-        var value = SetColumnUnmasked(columns, node, at, atOnce, column);
+        var value = SetColumnUnmasked(columns, node, at, atOnce, column).MarkedAsEach([.. columns.Where(c => !c.IsNullLiteral).Select(c => c.Value)]);
         return columns.Select(c => c.Value.MaskedBy).FirstOrDefault(by => by is not null) is { } masked ? value.Masked(masked, at) : value;
     }
 
@@ -234,10 +255,9 @@ internal sealed partial class Typer
     /// <summary>One column of a set operation, as <see cref="SetColumn"/> gives it before any mask.</summary>
     private Value SetColumnUnmasked(List<RowColumn> columns, SetNode node, SourceLocation at, bool atOnce, string column)
     {
-        static bool IsNull(RowColumn c) => c.Expression is { } e && Strip(e) is NullLiteral;
-        var given = columns.Where(c => !IsNull(c)).ToList();
+        var given = columns.Where(c => !c.IsNullLiteral).ToList();
         if (given.Count == 0)
-            return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "Every query of this set operation gives NULL in this column.", at));
+            return columns[0].Value.WithNullableBecause(SetNulls(node, [.. columns.Select(c => c.Value.NullableBecause)]));
         if (given.Select(c => c.Value.AsOperand()).FirstOrDefault(v => v.Shape is UnknownShape) is { } unknown)
             return unknown;
 
@@ -248,13 +268,28 @@ internal sealed partial class Typer
         var live = given.Any(c => c.Value.IsLiveJson);
         if (live && !OnlyUnions(node))
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "Over JSON, INTERSECT and EXCEPT come out in the form of the first query's value (observed), which is not modelled.", at));
+        // But where one query's is of the type json, so is the column, which is then JSON in every row (observed:
+        // One_json_value_makes_a_case_a_coalesce_and_a_union_all_json_and_datalength_of_it_an_int).
+        var ofJson = live ? Together(given.Select(c => OfTypeJson(c.Value))) : false;
+        if (ofJson is true && HeldAsTypeJson([.. given.Select(c => (c.Expression ?? new NullLiteral(), HeldInJson(c.Value, ofJson)))], column, at) is { } held)
+        {
+            var nulls = SetNulls(node, [.. columns.Select(c => c.IsNullLiteral ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
+            return new Value(held, nulls, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
+        }
+
+        if (ofJson is not false)
+        {
+            return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "One query's JSON is, or may be, of the type json, which makes the whole column "
+                + "json and nest as JSON, and another's is not known to be of a type that converts to it, or its JSON to be of that type.", at));
+        }
+
         if (live && !given.Any(c => c.JsonNeverFolded))
         {
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "A UNION over JSON is JSON in every row when every query's JSON is "
                 + "json_query of a constant, and text in every row when one query's is built from a table's rows (observed); here neither is certain.", at));
         }
 
-        var output = node.Out.Select(i => columns[i]).Where(c => !IsNull(c)).ToList();
+        var output = node.Out.Select(i => columns[i]).Where(c => !c.IsNullLiteral).ToList();
         if (given.Any(c => IsJson(c.Value)))
         {
             var parts = output.Select(c => (c.Expression ?? new NullLiteral(), c.Value)).ToList();
@@ -262,7 +297,7 @@ internal sealed partial class Typer
             if (json && CombinedText([.. given.Select(c => (c.Expression ?? new NullLiteral(), c.Value))], at) is { } whole
                 && !MayChange(parts, whole.Type, OneCollation(given.Select(c => (c.Expression, c.HasPlainCollation, c.Origin is not null)))) && (atOnce || !MayBeCutInAStep(given)))
             {
-                var because = SetNulls(node, [.. columns.Select(c => IsNull(c) ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
+                var because = SetNulls(node, [.. columns.Select(c => c.IsNullLiteral ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
                 return new Value(JsonText(content, whole, at), because);
             }
 
@@ -277,7 +312,7 @@ internal sealed partial class Typer
         if (combined.Type is not { } type)
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{column}: {combined.Why}", at));
         var next = 0;
-        var reasons = SetNulls(node, [.. columns.Select(c => IsNull(c)
+        var reasons = SetNulls(node, [.. columns.Select(c => c.IsNullLiteral
             ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())]
             : NullReasons.Join(c.Value.NullableBecause, combined.Converted[next++]))]);
 
@@ -378,9 +413,7 @@ internal sealed partial class Typer
         if (TracedOpenJson(reference, scope, at) is { } traced)
         {
             List<string> columns = reference.SchemaDeclarationItems.Count == 0 ? ["key", "value", "type"] : [.. reference.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
-            return columns.Distinct(NameComparison.Folded).Count() != columns.Count
-                ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{name}: its column names are not distinct.", at))
-                : new LocalRelationValues([.. columns], [.. traced], null);
+            return new LocalRelationValues([.. columns], [.. traced], null) { Widths = OpenJsonWidths(reference, scope) };
         }
 
         if (reference.SchemaDeclarationItems.Count == 0)
@@ -397,11 +430,13 @@ internal sealed partial class Typer
                     Value.Computed(SqlTypes.ToConvertedShape(new ScalarType(BuiltInType.NVarChar, -1), at), [JsonValue(at)]),
                     Value.Computed(tinyint with { Type = tinyint.Type with { Facets = WithValues(tinyint.Type.Facets, type) } }, []),
                 ],
-                null);
+                null)
+            { Widths = OpenJsonWidths(reference, scope) };
         }
 
         var names = new List<string>();
         var values = new List<Value>();
+        var ofJson = DocumentOfTypeJson(reference.Variable, Expression(reference.Variable, scope), scope);
         foreach (var item in reference.SchemaDeclarationItems)
         {
             var column = item.ColumnDefinition;
@@ -413,15 +448,13 @@ internal sealed partial class Typer
                     Unsupported(IrUnknownReason.JsonShapeUnknown, $"{name}.{column.ColumnIdentifier.Value} is JSON read from a document: its shape is in the data.", where),
                     [JsonValue(where)],
                     IsLiveJson: true)
-                { IsLongJson = true });
+                { IsLongJson = true, IsTypeJson = IsJson(column.DataType) });
                 continue;
             }
 
-            values.Add(OpenJsonColumn(SyntaxReader.Type(column.DataType, search.Own), where));
+            values.Add(OpenJsonColumn(SyntaxReader.Type(column.DataType, search.Own), where, ofJson));
         }
 
-        if (names.Distinct(NameComparison.Folded).Count() != names.Count)
-            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{name}: its column names are not distinct.", at));
-        return new LocalRelationValues([.. names], [.. values], null);
+        return new LocalRelationValues([.. names], [.. values], null) { Widths = OpenJsonWidths(reference, scope) };
     }
 }

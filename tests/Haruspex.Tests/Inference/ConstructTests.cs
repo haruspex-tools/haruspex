@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Haruspex.Collections;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
@@ -139,7 +140,7 @@ public partial class ConstructTests
     [InlineData("[.a]")]
     [InlineData("[a.]")]
     public void An_invalid_for_json_path_makes_the_result_unknown(string alias) =>
-        AssertUnknown(Procedure($"SELECT t.id AS {alias} FROM dbo.t AS t FOR JSON PATH;"), "results[0]", IrUnknownReason.UnsupportedQuery);
+        AssertUnknown(Procedure($"SELECT t.id AS {alias} FROM dbo.t AS t FOR JSON PATH;"), "results[0]", IrUnknownReason.Refused);
 
     // ---- results ------------------------------------------------------------------------------------
 
@@ -371,7 +372,67 @@ public partial class ConstructTests
     {
         var doc = Infer(("tables.sql", Tables), ("change.sql", change), ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT t.code FROM dbo.t AS t;"));
 
-        AssertUnknown(doc, "results[0][].code", IrUnknownReason.UnsupportedSource);
+        AssertUnknown(doc, "results[0][].code", IrUnknownReason.Redefined);
+    }
+
+    [Theory]
+    // In another script, nothing says which runs first; in the table's own, the order is known and the change isn't applied.
+    [InlineData("", "ALTER TABLE dbo.t ALTER COLUMN code int NULL;", "dbo.t is changed by ALTER TABLE at change.sql:1:1, and which definition applies depends on the order the scripts run.")]
+    [InlineData("\nGO\nDROP TABLE dbo.t;", "", "dbo.t is changed by DROP TABLE at tables.sql:*, in the script that defines it, and haruspex doesn't apply that change.")]
+    [InlineData("", "CREATE PROCEDURE dbo.migrate AS DROP TABLE dbo.t;", "dbo.t is changed by DROP TABLE at change.sql:1:33, which may run at any time, so which definition applies isn't known.")]
+    // A body in the table's own script runs at any time too, whatever the script's order.
+    [InlineData("\nGO\nCREATE PROCEDURE dbo.migrate AS DROP TABLE dbo.t;", "", "dbo.t is changed by DROP TABLE at tables.sql:*, which may run at any time, so which definition applies isn't known.")]
+    public void A_changed_table_s_reason_says_what_isn_t_known(string after, string change, string detail)
+    {
+        var doc = InferProcedure.Infer("dbo.p", ("tables.sql", Tables + after), ("change.sql", change), ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT t.code FROM dbo.t AS t;"));
+
+        var unknown = Assert.Single(doc.Unknowns);
+        Assert.Equal(IrUnknownReason.Redefined, unknown.Reason);
+        Assert.Equal(detail, Regex.Replace(unknown.Detail, @"tables\.sql:\d+:\d+", "tables.sql:*"));
+    }
+
+    [Theory]
+    [InlineData("CREATE VIEW", "ALTER VIEW", "ALTER VIEW at v2.sql")]
+    [InlineData("ALTER VIEW", "CREATE VIEW", "ALTER VIEW at v1.sql")]
+    [InlineData("CREATE OR ALTER VIEW", "CREATE VIEW", "CREATE OR ALTER VIEW at v1.sql")]
+    [InlineData("CREATE VIEW", "CREATE VIEW", "CREATE VIEW at v2.sql")]
+    public void A_view_two_scripts_define_is_said_to_be_changed_by_the_one_that_alters_it(string first, string second, string by)
+    {
+        var doc = InferProcedure.Infer(
+            "dbo.p",
+            ("tables.sql", Tables),
+            ("v1.sql", $"{first} dbo.v AS SELECT t.code FROM dbo.t AS t;"),
+            ("v2.sql", $"{second} dbo.v AS SELECT t.id AS code FROM dbo.t AS t;"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT v.code FROM dbo.v AS v;"));
+
+        Assert.Equal($"dbo.v is changed by {by}:1:1, and which definition applies depends on the order the scripts run.", Assert.Single(doc.Unknowns).Detail);
+    }
+
+    [Fact]
+    public void A_procedure_two_scripts_alter_and_none_creates_depends_on_their_order()
+    {
+        var doc = InferProcedure.Infer(
+            "dbo.p",
+            ("a.sql", "ALTER PROCEDURE dbo.q AS SELECT 1 AS a;"),
+            ("b.sql", "ALTER PROCEDURE dbo.q AS SELECT 'x' AS a;"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS EXEC dbo.q;"));
+
+        Assert.EndsWith("dbo.q is changed by ALTER PROCEDURE at b.sql:1:1, and which definition applies depends on the order the scripts run.", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_view_changed_in_another_script_is_redefined_and_says_where()
+    {
+        var doc = InferProcedure.Infer(
+            "dbo.p",
+            ("tables.sql", Tables),
+            ("v.sql", "CREATE VIEW dbo.v AS SELECT t.code FROM dbo.t AS t;"),
+            ("v2.sql", "ALTER VIEW dbo.v AS SELECT t.id AS code FROM dbo.t AS t;"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT v.code FROM dbo.v AS v;"));
+
+        var unknown = Assert.Single(doc.Unknowns);
+        Assert.Equal(IrUnknownReason.Redefined, unknown.Reason);
+        Assert.Equal("dbo.v is changed by ALTER VIEW at v2.sql:1:1, and which definition applies depends on the order the scripts run.", unknown.Detail);
     }
 
     /// <summary>
@@ -401,7 +462,7 @@ public partial class ConstructTests
         // CREATE TABLE may run in place of the first, depending on the order the scripts run.
         var doc = InferProcedure.Infer("dbo.p", ("tables.sql", Tables), ("change.sql", string.Format(CultureInfo.InvariantCulture, nesting, change)), ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT t.code FROM dbo.t AS t;"));
 
-        AssertUnknown(doc, "results[0][].code", IrUnknownReason.UnsupportedSource);
+        AssertUnknown(doc, "results[0][].code", IrUnknownReason.Redefined);
     }
 
     [Theory]
@@ -414,7 +475,7 @@ public partial class ConstructTests
     {
         var doc = InferProcedure.Infer("dbo.p", ("tables.sql", before + Tables), ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT t.code FROM dbo.t AS t;"));
 
-        Assert.Equal(unknown, doc.Unknowns.Any(u => u.Reason == IrUnknownReason.UnsupportedSource));
+        Assert.Equal(unknown, doc.Unknowns.Any(u => u.Reason == IrUnknownReason.Redefined));
     }
 
     [Theory]
@@ -430,7 +491,7 @@ public partial class ConstructTests
             ("load.sql", "CREATE PROCEDURE dbo.load AS BEGIN ALTER TABLE dbo.rate SET (SYSTEM_VERSIONING = OFF); ALTER TABLE dbo.rate DROP PERIOD FOR SYSTEM_TIME; END"),
             ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT r.amount FROM dbo.rate AS r;"));
 
-        Assert.Equal(unknown, doc.Unknowns.Any(u => u.Reason == IrUnknownReason.UnsupportedSource));
+        Assert.Equal(unknown, doc.Unknowns.Any(u => u.Reason == IrUnknownReason.Redefined));
     }
 
     [Theory]

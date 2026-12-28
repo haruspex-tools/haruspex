@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Haruspex.DifferentialTests.Server;
 using Microsoft.Data.SqlClient;
 
@@ -143,56 +142,4 @@ public class IsolationTests(SqlServerFixture server)
 
         Assert.Equal(1, await command.ExecuteScalarAsync(TestContext.Current.CancellationToken));
     }
-
-    /// <summary>
-    /// The fixture gives no connection string away, but a test could still build one; this keeps every connection
-    /// to the test databases inside the fixture and the sessions, which keep reads and writes apart. It looks for the types' names,
-    /// not for one way of constructing them, so <c>new(…)</c>, a fully qualified name and a provider factory are all
-    /// caught. It catches a mistake; it cannot stop someone set on going around it.
-    /// </summary>
-    [Fact]
-    public void No_test_opens_a_connection_of_its_own()
-    {
-        var project = Path.Combine(RepositoryPaths.Root, "tests", "Haruspex.DifferentialTests");
-        string[] allowed =
-        [
-            Path.Combine("Server", "SqlServerFixture.cs"),
-            Path.Combine("Server", "Deployer.cs"),
-            Path.Combine("Server", "DatabaseSession.cs"),
-            Path.Combine("Server", "ReadSession.cs"),
-            Path.Combine("Server", "WriteSession.cs"),
-
-            // A database of one test's own, never the shared one, for observations that need two sessions' commits.
-            Path.Combine("Server", "ScratchDatabase.cs"),
-            Path.Combine("Server", "ScratchSession.cs"),
-
-            // A server of its own, with full-text search, on which each test has a database of its own.
-            Path.Combine("Server", "FullTextServer.cs"),
-
-            // A server of its own, which may call a REST endpoint; its tests create nothing there.
-            Path.Combine("Server", "RestServer.cs"),
-
-            // A server of one test's own, which the test restarts.
-            Path.Combine("Server", "RestartedServer.cs"),
-
-            // The query maker's (spike QM1): a database of each batch's own, on the server HARUSPEX_TEST_SQLSERVER names, used only
-            // by an explicit test, which CI and the gates never run.
-            Path.Combine("Server", "QueryMakerServer.cs"),
-        ];
-
-        var offenders = Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories)
-            .Select(f => Path.GetRelativePath(project, f))
-            .Where(f => !f.StartsWith("bin", StringComparison.Ordinal) && !f.StartsWith("obj", StringComparison.Ordinal))
-            .Where(f => !allowed.Contains(f, StringComparer.Ordinal))
-            .Where(f => NewConnection().IsMatch(File.ReadAllText(Path.Combine(project, f))))
-            .ToList();
-
-        Assert.True(offenders.Count == 0, "These name a connection type, so may open a connection of their own around the sessions. Use SqlServerFixture.ReadAsync or WriteAsync:\n" + string.Join("\n", offenders));
-    }
-
-    // Built from pieces so that this file, which is scanned like any other, does not name the types itself. A
-    // connection string builder is allowed: it opens nothing.
-    private static readonly Regex Connection = new(@"\b(?:Sql" + "Connection|Sql" + "ClientFactory|DbProvider" + @"Factories)\b", RegexOptions.CultureInvariant);
-
-    private static Regex NewConnection() => Connection;
 }

@@ -65,18 +65,18 @@ internal sealed class FunctionSummaries
     /// <summary>The results assumed for the component being solved, at the current step.</summary>
     private Dictionary<ObjectName, FunctionReturn>? assumed;
 
-    /// <summary>Whether every body is read uncommitted, so that no key of what it reads holds.</summary>
-    private readonly bool uncommitted;
+    /// <summary>How every body reads its tables.</summary>
+    private readonly RowsRead read;
 
     /// <param name="model">The model whose functions these are.</param>
-    /// <param name="uncommitted">
-    /// Whether every body is read uncommitted, for calls in a statement that reads uncommitted, so that a key inside one no
+    /// <param name="read">
+    /// How every body reads its tables, for calls in a statement that reads uncommitted or by a scan, so that a key inside one no
     /// longer holds. A recursive function is not read so: it gives its declared type only, so that its named node
     /// (<see cref="Nodes"/>, which the IR's type table holds once) comes from the committed reading alone. That only claims less.
     /// </param>
-    public FunctionSummaries(DatabaseModel model, bool uncommitted)
+    public FunctionSummaries(DatabaseModel model, RowsRead read)
     {
-        this.uncommitted = uncommitted;
+        this.read = read;
         this.model = model;
         FindComponents();
     }
@@ -103,11 +103,11 @@ internal sealed class FunctionSummaries
         if (ModuleRefusals.Of(summaries, scalar) is { } found)
         {
             var detail = found.Sure ? found.Why.Detail(name.ToString(), "function") : found.Why.Either(name.ToString(), "function", resolvedAtCreate: false);
-            return new OneOf(null, new UnknownShape(IrUnknownReason.UnsupportedQuery, detail, at));
+            return new OneOf(null, new UnknownShape(IrUnknownReason.Refused, detail, at));
         }
 
         if (scalar.Body is SqlBody { Statements: var statements } && RepeatedCte.In(statements, model.Names) is { } repeated)
-            return new OneOf(null, new UnknownShape(IrUnknownReason.UnsupportedQuery, repeated.Detail(name.ToString(), "the function cannot be created", model.Names), at));
+            return new OneOf(null, new UnknownShape(IrUnknownReason.Refused, repeated.Detail(name.ToString(), "the function cannot be created", model.Names), at));
         return new OneOf(Return(scalar, summaries), null);
     }
 
@@ -137,7 +137,7 @@ internal sealed class FunctionSummaries
             return;
         }
 
-        if (uncommitted)
+        if (read != default)
         {
             foreach (var member in members.Select(Scalar))
                 done[member.Name] = Read(member, summaries, header: true) with { Content = null, NullableBecause = [new IrNullReason(IrNullRule.FunctionResult, member.Span.ToString())] };
@@ -310,7 +310,8 @@ internal sealed class FunctionSummaries
             return HoldsAnyJson(resolved) ? declaredOnly with { Content = new NeverShape(at) } : declaredOnly;
 
         var parameters = function.Parameters.ToEquatableMap(p => new LocalName(p.Name), p => Parameter(p, nullOnNull, summaries.DeclaredParameters.Content(p, function.Span)));
-        var value = new Typer(model, function.Span, SchemaSearch.Within(function), summaries, parameters, function.AnsiNullsOff, uncommitted).Return(expression, function.Parameters);
+        var typer = new Typer(model, function.Span, SchemaSearch.Within(function), summaries, parameters, function.AnsiNullsOff, read);
+        var value = typer.HeldInJson(typer.Return(expression, function.Parameters), returnsJson);
 
         var content = !HoldsAnyJson(resolved) ? null : value switch
         {
@@ -341,13 +342,13 @@ internal sealed class FunctionSummaries
         if (content is not null)
         {
             return Typer.WithDefault(parameter, json
-                ? new Value(content, because, IsLiveJson: true) { IsLongJson = true }
+                ? new Value(content, because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true }
                 : Value.Computed(new JsonTextShape(content) { Text = SqlTypes.ToConvertedShape(model, type, at) as ScalarShape }, because));
         }
 
         // A json value nests as JSON (observed for variables and columns), and its shape is in the data.
         return json
-            ? new Value(new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"{parameter.Name} is a json parameter: its shape is in the data.", at), because, IsLiveJson: true) { IsLongJson = true }
+            ? new Value(new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"{parameter.Name} is a json parameter: its shape is in the data.", at), because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true }
             : Value.Computed(SqlTypes.ToConvertedShape(model, type, at), because);
     }
 
@@ -441,7 +442,7 @@ internal sealed class FunctionSummaries
             scalars.TryAdd(function.Name, function);
         var calls = scalar.ToDictionary(
             f => f.Name,
-            f => (f.Body is SqlBody body ? Calls(body.Statements) : []).Where(c => model.FindFunction(c) is ScalarFunction).Distinct().ToList());
+            f => (f.Body is SqlBody body ? Kept(f, body.Statements) : []).Where(c => model.FindFunction(c) is ScalarFunction).Distinct().ToList());
 
         var index = 0;
         var indexes = new Dictionary<ObjectName, int>();
@@ -494,13 +495,29 @@ internal sealed class FunctionSummaries
         }
     }
 
-    /// <summary>The functions a body calls by a schema-qualified name, as a scalar function must be called.</summary>
-    internal static IEnumerable<ObjectName> Calls(TSqlFragment body)
+    /// <summary>
+    /// The calls in each scalar function's body that name a function with its schema, or are written as one that does (<see cref="CalleeAnywhere"/>), kept from
+    /// the walk that finds the components.
+    /// </summary>
+    internal Dictionary<ObjectName, IReadOnlyList<FunctionCall>> CallsWritten { get; } = [];
+
+    private IEnumerable<ObjectName> Kept(ScalarFunction function, TSqlFragment body)
+    {
+        var written = Written(body);
+        CallsWritten.TryAdd(function.Name, written);
+        return written.Select(Callee).OfType<ObjectName>();
+    }
+
+    /// <summary>The calls in <paramref name="fragment"/> that name a function with its schema, or are written as one that does.</summary>
+    internal static IReadOnlyList<FunctionCall> Written(TSqlFragment fragment)
     {
         var visitor = new CallVisitor();
-        body.Accept(visitor);
+        fragment.Accept(visitor);
         return visitor.Calls;
     }
+
+    /// <summary>The functions a body calls by a schema-qualified name, as a scalar function must be called.</summary>
+    internal static IEnumerable<ObjectName> Calls(TSqlFragment body) => Written(body).Select(Callee).OfType<ObjectName>();
 
     /// <summary>The function a call names, when it is <c>schema.name(…)</c>.</summary>
     internal static ObjectName? Callee(FunctionCall call) =>
@@ -508,14 +525,20 @@ internal sealed class FunctionSummaries
             ? new ObjectName(schema.Value, call.FunctionName.Value)
             : null;
 
+    /// <summary>The same for a call written <c>database.schema.name(…)</c> too, with its database, which haruspex can't tell from this one.</summary>
+    internal static ObjectName? CalleeAnywhere(FunctionCall call) =>
+        call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: [var database, var schema] }
+            ? new ObjectName(schema.Value, call.FunctionName.Value) with { Database = database.Value }
+            : Callee(call);
+
     private sealed class CallVisitor : TSqlFragmentVisitor
     {
-        public List<ObjectName> Calls { get; } = [];
+        public List<FunctionCall> Calls { get; } = [];
 
         public override void Visit(FunctionCall node)
         {
-            if (Callee(node) is { } name)
-                Calls.Add(name);
+            if (CalleeAnywhere(node) is not null)
+                Calls.Add(node);
         }
     }
 }

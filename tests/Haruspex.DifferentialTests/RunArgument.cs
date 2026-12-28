@@ -7,7 +7,7 @@ namespace Haruspex.DifferentialTests;
 /// A run's argument, with the type the procedure declares for its parameter, so that it is sent as that type, as an
 /// <c>EXEC</c> with a literal converts it. Inferred from the value instead, as <c>AddWithValue</c> does, a <c>date</c> or
 /// <c>datetime2</c> argument travels as <c>datetime</c>: rounded to a three-hundredth of a second, and refused before 1753
-/// (observed with Microsoft.Data.SqlClient 7.1.1, audit finding F077).
+/// (observed with Microsoft.Data.SqlClient 7.1.1).
 /// </summary>
 /// <param name="Value">The value as the CLR type SqlClient sends as <paramref name="Type"/>; null for NULL.</param>
 /// <param name="Type">The declared type's SqlClient type.</param>

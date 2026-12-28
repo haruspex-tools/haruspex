@@ -10,7 +10,7 @@ namespace Haruspex.DifferentialTests;
 /// to its procedure: it fails the call under each session the fixture's declaration allows (<c>ANSI_WARNINGS</c> on, with
 /// <c>ARITHABORT</c> on or off), and not with both off, which is why it is warned of only under a declared session; and the remedy in the
 /// SQL lets it through under every session
-/// (docs/decisions/0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md, as amended for 6n-e). Observed on SQL Server
+/// (docs/decisions/0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md, as amended on 9 Dec 2026). Observed on SQL Server
 /// 2025 RTM-CU10.
 /// </summary>
 public partial class DeclaredRangeObservationTests(SqlServerFixture server)

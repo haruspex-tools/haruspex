@@ -3,6 +3,10 @@
     <Description>The haruspex intermediate representation: inferred result shapes, dialect-neutral.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The tests hold the table of the types one read takes from another (IrSqlTypes) to the server. -->
+    <InternalsVisibleTo Include="Haruspex.DifferentialTests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Haruspex.Collections\Haruspex.Collections.csproj" />
   </ItemGroup>
 </Project>

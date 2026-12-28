@@ -1,0 +1,16 @@
+{
+  "procedure": "silo.get_sale",
+  "runs": [
+    {
+      "run": "get_sale, a sale",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "tonnes", "type": "int" }],
+          "rows": [
+            [1, 12]
+          ]
+        }
+      ]
+    }
+  ]
+}

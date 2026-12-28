@@ -16,7 +16,7 @@ number and one that is not, and a menu item without a short code; every nullable
 
 | Procedure | Covers |
 |---|---|
-| `cafe.tab_summary` | `CROSS APPLY` of `tab_totals` on a lookup by key: at most one row; `COALESCE`, `ISNULL` with a literal, `CONVERT(decimal(19,2), …)` that may overflow, decimal subtraction, `CONVERT` of dates with styles 23 and 120 |
+| `cafe.tab_summary` | `CROSS APPLY` of `tab_totals` on a lookup by key, with a join that a scan could repeat: many rows, not at most one; `COALESCE`, `ISNULL` with a literal, `CONVERT(decimal(19,2), …)` that may overflow, decimal subtraction, `CONVERT` of dates with styles 23 and 120 |
 | `cafe.tab_receipt` | one JSON object: `CONCAT_WS`, `TRY_CAST` of a note (null when it is not a number), and in the items `CONCAT`, string `+` (null without a short code), `CAST` to `decimal(19,2)` that always fits |
 | `cafe.guest_tab_list` | `guest_tabs`: many rows; `ISNULL(CONVERT(varchar(10), …, 23), 'open')` |
 | `cafe.tab_lines_list` | `tab_lines`: its declared columns, many rows; one line by its declared key, at most one |

@@ -5,7 +5,7 @@ using Haruspex.DifferentialTests.Server;
 namespace Haruspex.DifferentialTests.QueryMaker;
 
 /// <summary>
-/// Runs batches of the query maker (spike QM1). Explicit, so neither CI's tests nor the gates run it: it is run by hand, a few
+/// Runs batches of the query maker. Explicit, so neither CI's tests nor the gates run it: it is run by hand, a few
 /// batches at a time (README.md says how). The seed of the first batch is <c>HARUSPEX_QM_SEED</c> (1 when unset),
 /// each batch after it has the next, and <see cref="RunLength"/> says how many run: <c>HARUSPEX_QM_BATCHES</c> of them, or as many
 /// as <c>HARUSPEX_QM_MINUTES</c> holds. A run that tried too little fails too (<see cref="RunTotals"/>).
@@ -43,7 +43,7 @@ public class QueryMakerBatchTests
             identity.AddRange(report.IdentityFailures.Select(f => $"seed {report.Seed}, {f}"));
             foreach (var (finding, n) in report.Findings.Select((f, n) => (f, n + 1)))
             {
-                var block = $"==== QM1 finding {n}, seed {report.Seed}: {finding.Signature}\n{finding.Script(report.Seed)}==== end of finding {n}, seed {report.Seed}\n";
+                var block = $"==== query maker finding {n}, seed {report.Seed}: {finding.Signature}\n{finding.Script(report.Seed)}==== end of finding {n}, seed {report.Seed}\n";
                 output.WriteLine(block);
                 findings.Add(block);
                 if (keep is not null)
@@ -53,7 +53,7 @@ public class QueryMakerBatchTests
             // Neither a new finding nor surely an open case: a longer run of the seed says which.
             foreach (var (finding, n) in report.NotJudged.Select((f, n) => (f, n + 1)))
             {
-                output.WriteLine($"==== QM1 not judged {n}, seed {report.Seed}: {finding.Signature}\n{finding.Script(report.Seed)}==== end of not judged {n}, seed {report.Seed}\n");
+                output.WriteLine($"==== query maker not judged {n}, seed {report.Seed}: {finding.Signature}\n{finding.Script(report.Seed)}==== end of not judged {n}, seed {report.Seed}\n");
                 if (keep is not null)
                     await File.WriteAllTextAsync(Path.Combine(keep, string.Create(CultureInfo.InvariantCulture, $"{report.Seed}-not-judged-{n}.sql")), finding.Script(report.Seed), TestContext.Current.CancellationToken);
             }

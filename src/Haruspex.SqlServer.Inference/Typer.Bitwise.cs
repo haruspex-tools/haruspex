@@ -32,6 +32,16 @@ internal sealed partial class Typer
         };
         if (symbol is null)
             return NotModelled(binary, "this operator is not modelled yet.");
+        if (IsNullLiteral(binary.FirstExpression) || IsNullLiteral(binary.SecondExpression))
+        {
+            // A shift takes no NULL without a type (8116).
+            return BesideNull(binary, binary.FirstExpression, binary.SecondExpression, scope, (type, _) => symbol switch
+            {
+                "<<" or ">>" => null,
+                "||" => type.IsString || type.IsBinary ? WithOne(type) : null,
+                _ => type.IsString || type.IsBinary ? null : Bitwise.Logical(type, type),
+            });
+        }
 
         var left = Expression(binary.FirstExpression, scope);
         var right = Expression(binary.SecondExpression, scope);

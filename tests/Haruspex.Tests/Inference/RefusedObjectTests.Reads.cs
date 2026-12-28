@@ -3,7 +3,7 @@ using Haruspex.Tests.Sources;
 namespace Haruspex.Tests.Inference;
 
 // A module that names a view or function SQL Server doesn't create, or not surely before it: the server then may defer the statement
-// that names it, so nothing says that the module is refused (observed: BindingObservationTests.RefusedReads).
+// that names it, so nothing says that the module is refused (observed: RefusedObjectObservationTests.Reads).
 public partial class RefusedObjectTests
 {
     /// <summary>Each view or function the server doesn't create, the level it is so at, a query that reads it, and the error warned of, if any.</summary>
@@ -50,13 +50,24 @@ public partial class RefusedObjectTests
     }
 
     [Theory]
-    [InlineData("CREATE FUNCTION dbo.f() RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM dbo.item); END;", "SELECT 5 AS z FROM dbo.item WHERE dbo.f() = 1 AND EXISTS (SELECT 1 FROM (SELECT 1) AS d)")]
     [InlineData("CREATE VIEW dbo.v AS SELECT id AS k FROM dbo.item;\nGO\nCREATE FUNCTION dbo.f() RETURNS TABLE AS RETURN SELECT k FROM dbo.v;", "SELECT 5 AS z FROM dbo.f() AS i CROSS JOIN (SELECT 1) AS d")]
     public void A_refused_procedure_that_reads_what_the_server_creates_is_warned_of(string definitions, string query)
     {
         var (outcome, _) = InKind("procedure", "", query, "Latin1_General_100_CI_AS", 170, definitions);
 
         Assert.StartsWith("dbo.p1: ", Assert.Single(Refusals(outcome)).Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    // The server creates each, but what a function's statements may not do isn't looked at (decision 0260).
+    [InlineData("CREATE FUNCTION dbo.f() RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM dbo.item); END;", "SELECT 5 AS z FROM dbo.item WHERE dbo.f() = 1 AND EXISTS (SELECT 1 FROM (SELECT 1) AS d)")]
+    [InlineData("CREATE FUNCTION dbo.f() RETURNS @r TABLE (k int NULL) AS BEGIN RETURN; END;", "SELECT 5 AS z FROM dbo.f() AS i CROSS JOIN (SELECT 1) AS d")]
+    public void A_refused_procedure_that_reads_a_function_with_a_body_is_not_warned_of(string definitions, string query)
+    {
+        var (outcome, reader) = InKind("procedure", "", query, "Latin1_General_100_CI_AS", 170, definitions);
+
+        Assert.Empty(Refusals(outcome));
+        Assert.Contains("(error 8155), but it also names something that may not exist", Assert.Single(outcome.Expected().Unknowns, u => u.Object == reader).Detail, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -88,15 +99,15 @@ public partial class RefusedObjectTests
 
     [Theory]
     // A table whose computed column, CHECK or DEFAULT names what the server doesn't create, or holds an operator it refuses, isn't created, so
-    // the procedure over it is.
+    // the procedure over it is. A scalar function is never sure to be created, so a table that calls one isn't either (decision 0260).
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;", "id int NOT NULL, x AS dbo.f(1)", false)]
-    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x AS dbo.f(1)", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x AS dbo.f(1)", false)]
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;", "id int NOT NULL, x int NULL DEFAULT dbo.f(1)", false)]
-    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x int NULL DEFAULT dbo.f(1)", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x int NULL DEFAULT dbo.f(1)", false)]
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;", "id int NOT NULL, CHECK (dbo.f(1) = 1)", false)]
-    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, CHECK (dbo.f(1) = 1)", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, CHECK (dbo.f(1) = 1)", false)]
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;", "id int NOT NULL CHECK (dbo.f(id) = 1)", false)]
-    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL CHECK (dbo.f(id) = 1)", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL CHECK (dbo.f(id) = 1)", false)]
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x int NULL DEFAULT NEXT VALUE FOR dbo.nowhere", false)]
     [InlineData("CREATE SEQUENCE dbo.numbers AS int START WITH 1;", "id int NOT NULL, x int NULL DEFAULT NEXT VALUE FOR dbo.numbers", true)]
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x datetime NULL DEFAULT GETDATE(), y AS (id + 1), CHECK (id > 0), z varchar(5) NULL CHECK (LEN(z) > 1 AND z LIKE 'a%')", true)]

@@ -23,4 +23,10 @@ public sealed record UniqueKey(string? Name, EquatableArray<string> Columns, boo
     /// <c>A_key_that_ignores_duplicates_drops_a_duplicate_row_a_table_valued_parameter_is_sent</c>).
     /// </summary>
     public bool IgnoresDuplicates { get; init; }
+
+    /// <summary>
+    /// Whether its index is the table's clustered row-store index, which holds the rows themselves. As declared, or else a primary key's is unless the table has another
+    /// clustered index, written anywhere. False where that can't be told, which only claims less.
+    /// </summary>
+    public bool IsClustered { get; init; }
 }

@@ -22,6 +22,9 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
     /// </summary>
     public SchemaObjectName? Named { get; init; }
 
+    /// <summary>The name the write's columns are qualified by (<see cref="KnownAs(TableReference, FromClause?, NameComparison)"/>), but for a <c>MERGE</c>'s alias.</summary>
+    public string? Known { get; init; }
+
     /// <summary>
     /// The target of a write: <paramref name="target"/> as written, an alias of a source in <paramref name="from"/>
     /// (<c>UPDATE x … FROM t AS x</c>), or a CTE of <paramref name="with"/>.
@@ -48,7 +51,7 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
             unmodelled = $"A write whose WITH names the CTE {repeated.ExpressionName.Value} after one whose name it may share is not modelled.";
         var ctes = with?.CommonTableExpressions.ToList() ?? [];
         Resolve(target, aliases: true, []);
-        return new DmlTarget([.. objects], [.. temps], direct, unmodelled) { Named = objects.Count == 1 && temps.Count == 0 && direct is null ? namedObject : null };
+        return new DmlTarget([.. objects], [.. temps], direct, unmodelled) { Named = objects.Count == 1 && temps.Count == 0 && direct is null ? namedObject : null, Known = KnownAs(target, from, names) };
 
         // The CTEs a name surely means, or else every one it may mean, and whether it may mean none of them.
         (List<CommonTableExpression> Ctes, bool OrNone) CtesNamed(string one)
@@ -151,6 +154,27 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
     }
 
     /// <summary>
+    /// Whether an <c>UPDATE</c>'s or <c>DELETE</c>'s target is surely a source of its own FROM, by its alias, or by its own name where it has none
+    /// (<c>DELETE t FROM s.t</c>), and so names no other object. A source with an alias is not known by its own name, and one in a derived
+    /// table, a CTE, what an <c>APPLY</c> reads or a subquery is out of the target's reach: the server then looks for an object of the name (observed:
+    /// A_target_that_is_an_alias_of_its_from_names_no_table, A_target_that_is_a_source_s_own_name_is_that_source,
+    /// An_alias_out_of_a_target_s_reach_leaves_it_a_table_not_there).
+    /// </summary>
+    /// <param name="from">The write's FROM, if it has one.</param>
+    /// <param name="target">The target as written.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static bool IsSourceOf(FromClause? from, TableReference target, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        return target is NamedTableReference { SchemaObject: { Identifiers.Count: 1, BaseIdentifier.Value: var one } }
+            && Sources(from?.TableReferences ?? []).Any(s => Known(s) is { } known && names.Compare(known, one) == NameMatch.Same);
+
+        // A function's call is known by the function's name too.
+        static string? Known(TableReferenceWithAlias source) =>
+            Alias(source) ?? (source as SchemaObjectFunctionTableReference)?.SchemaObject.BaseIdentifier.Value;
+    }
+
+    /// <summary>
     /// The body's own table a reference names directly as a table, as written: <c>#t</c> (not a global <c>##t</c>) or
     /// <c>@t</c>, a name of one part; null for any other. <c>OUTPUT … INTO</c> names its table so.
     /// </summary>
@@ -165,6 +189,60 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
         VariableTableReference { Variable.Name: var name } => new LocalName(name),
         _ => null,
     };
+
+    /// <summary>
+    /// The one source a write's target is: that of its <c>FROM</c> it is the alias of, or the target itself; null where the database's collation only may take the
+    /// name for an alias, or takes it for two.
+    /// </summary>
+    /// <param name="target">The target as written.</param>
+    /// <param name="from">The write's FROM, if it has one.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static TableReference? Source(TableReference target, FromClause? from, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        if (from is null || target is not NamedTableReference { SchemaObject: { SchemaIdentifier: null, DatabaseIdentifier: null, ServerIdentifier: null, BaseIdentifier.Value: var one } })
+            return target;
+        var sources = Sources(from.TableReferences).Select(s => (Source: s, Match: Alias(s) is { } alias ? names.Compare(alias, one) : NameMatch.Different)).Where(s => s.Match != NameMatch.Different).ToList();
+        return sources switch
+        {
+            [] => target,
+            [(var only, NameMatch.Same)] => only,
+            _ => null,
+        };
+    }
+
+    /// <summary>The name a write's target is known by in it: the alias it has there, or its own name without one; null where it has none, or which it is isn't sure.</summary>
+    /// <param name="target">The target as written.</param>
+    /// <param name="from">The write's FROM, if it has one.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static string? KnownAs(TableReference target, FromClause? from, NameComparison names) =>
+        Source(target, from, names) is TableReferenceWithAlias source ? Alias(source) : null;
+
+    /// <summary>The name a write's target is known by in it, a <c>MERGE</c>'s alias included.</summary>
+    /// <param name="write">The write.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static string? KnownAs(DataModificationSpecification write, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        return write is MergeSpecification { TableAlias.Value: var alias } ? alias : KnownAs(write.Target, (write as UpdateSpecification)?.FromClause, names);
+    }
+
+    /// <summary>
+    /// Whether a write is surely of a temporary table itself, by its name or an alias in its <c>FROM</c>. A CTE may have such a name, <c>#t</c>, and is then what is
+    /// written, whether or not there is a table of the name (observed: <c>UnreadAssignmentObservationTests</c>).
+    /// </summary>
+    /// <param name="target">The target as written.</param>
+    /// <param name="from">The write's FROM, if it has one.</param>
+    /// <param name="inForce">The names in force, the write's CTEs included.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static bool IsTemporary(TableReference target, FromClause? from, NameEnvironment inForce, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(inForce);
+        return Source(target, from, names) is NamedTableReference { SchemaObject: var name }
+            && Binder.Temporary(name) is not null
+            && inForce.Find(name.BaseIdentifier.Value, names) is not CommonTable
+            && inForce.MayBeCtes(name.BaseIdentifier.Value, names).Count == 0;
+    }
 
     /// <summary>The name a source's columns are qualified by: its alias, or its own name without one.</summary>
     public static string? Alias(TableReferenceWithAlias source) =>

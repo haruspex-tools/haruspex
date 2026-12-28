@@ -42,15 +42,20 @@ internal sealed partial class Typer
         // Never null: the function table reads a call as a window only when it has OVER (FunctionTable).
         var over = call.OverClause!;
 
+        // With IGNORE NULLS the server takes a NULL without a type for an int, but beside a default refuses it too (206; observed:
+        // A_window_function_takes_null_only_where_it_ignores_nulls).
+        if (call.Parameters is [var read, ..] && IsNullLiteral(read) && (!CallClauses.IgnoresNulls(call) || call.Parameters.Count > 2))
+            return NotModelled(call, "SQL Server refuses it: a window function of a NULL without a type.");
+
         // A window the query's WINDOW clause names: below 160 the server doesn't parse the clause (102), as it compiles the statement.
         if (over.WindowName is { } windowName && Lacking($"OVER {windowName.Value}, a window the query's WINDOW clause names,", NamedWindowNeeds, call) is { } lacked)
             return lacked;
 
         // OVER w takes the partition, order and frame of w's definition in the query's WINDOW clause, whose frame may be empty
         // (A_window_named_in_a_window_clause_brings_its_frame_to_every_function_over_it); NamedWindows follows the names.
-        var window = NamedWindows.Resolve(scope.Query, over);
-        if (window.Refused is { } refused)
-            return NotModelled(call, refused);
+        var window = NamedWindows.Resolve(scope.Query, over, model.Names);
+        if (window.Unresolved is { } why)
+            return NotModelled(call, why);
         EquatableArray<IrNullReason> Framed() => rule.EmptyFrame && MayBeEmpty(window.Frame) ? [new IrNullReason(IrNullRule.EmptyFrame, At(call).ToString())] : [];
         EquatableArray<IrNullReason> Sample() => rule.TooFewValues ? [new IrNullReason(IrNullRule.TooFewValues, At(call).ToString())] : [];
 
@@ -111,8 +116,14 @@ internal sealed partial class Typer
                 var argument = Expression(call.Parameters[0], rule.AnotherRow ? scope.InAnotherRow() : scope);
                 if (argument.Shape is UnknownShape)
                     return argument;
+
+                // One of the values of the type json, which nests as JSON wherever it goes. MIN and MAX of one are refused (8117), and
+                // JSON held as text may nest as text (observed:
+                // The_window_functions_that_give_a_value_back_give_json_that_nests_as_json).
+                if (argument.IsTypeJson is true && argument.IsLiveJson && rule.AnotherRow)
+                    return argument.WithNullableBecause([.. argument.NullableBecause, .. Framed()]);
                 if (argument.IsLiveJson || argument.Shape is not ScalarShape)
-                    return NotModelled(call, "a window over a value that is not a scalar is not modelled.");
+                    return NotModelled(call, "a window over a value that is not a scalar, or of the type json, is not modelled.");
 
                 // Refused when the procedure is created (8117; observed: Min_and_max_of_a_bit_are_refused_with_or_without_a_window).
                 if (rule.RefusesBit && TypeOf(argument) is { IsBit: true })
@@ -206,8 +217,10 @@ internal sealed partial class Typer
                 return value;
         }
 
-        if (value.IsLiveJson || value.Shape is not ScalarShape)
-            return NotModelled(call, "LAG or LEAD of a value that is not a scalar is not modelled.");
+        // A value of the type json nests as JSON wherever it goes; JSON held as text may nest as text.
+        var ofTypeJson = value is { IsLiveJson: true, IsTypeJson: true };
+        if (!ofTypeJson && (value.IsLiveJson || value.Shape is not ScalarShape))
+            return NotModelled(call, "LAG or LEAD of a value that is not a scalar, or of the type json, is not modelled.");
 
         EquatableArray<IrNullReason> offsetBecause = [];
         if (parameters.Count >= 2 && !itself)
@@ -218,7 +231,7 @@ internal sealed partial class Typer
             offsetBecause = offset.NullableBecause;
         }
 
-        if (parameters.Count < 3 || Strip(parameters[2]) is NullLiteral)
+        if (parameters.Count < 3 || IsNullLiteral(parameters[2]))
         {
             EquatableArray<IrNullReason> edge = itself ? [] : [new IrNullReason(IrNullRule.WindowEdge, At(call).ToString())];
             return value.WithNullableBecause([.. value.NullableBecause, .. edge, .. offsetBecause]);
@@ -227,6 +240,8 @@ internal sealed partial class Typer
         var fallback = Expression(parameters[2], scope);
         if (fallback.Shape is UnknownShape)
             return fallback;
+        if (ofTypeJson)
+            return OffsetOfTypeJson(call, value, fallback, [.. value.NullableBecause, .. offsetBecause, .. itself ? [] : fallback.NullableBecause], scope);
         if (TypeOf(value) is not { } type)
             return NotModelled(call, "LAG or LEAD of a value of this type is not modelled.");
         var fits = (LiteralOf(parameters[2]) is ({ } literal, var negative) ? Conversions.Fits(literal, type, negative) : null)
@@ -235,5 +250,24 @@ internal sealed partial class Typer
         if (itself)
             return Typed(type, because, call);
         return Typed(type, NullReasons.Join(because, ConversionReasons(summaries.Session, fallback, parameters[2], type, fits, At(call))), call);
+    }
+
+    /// <summary>
+    /// <c>LAG(j, n, default)</c> and <c>LEAD</c> of a value of the type <c>json</c>: JSON of what the value and the default hold. A default that
+    /// is a string is converted to <c>json</c>, which parses it, so what doesn't parse is an error (13609) under any options and never NULL;
+    /// any other the server refuses (observed: The_window_functions_that_give_a_value_back_give_json_that_nests_as_json,
+    /// A_text_default_of_lag_and_lead_over_json_is_parsed_or_is_an_error_and_any_other_is_refused).
+    /// </summary>
+    private Value OffsetOfTypeJson(FunctionCall call, Value value, Value fallback, EquatableArray<IrNullReason> because, ReadScope scope)
+    {
+        var written = call.Parameters[2];
+        if (OfTypeJson(written, fallback, scope) is not true && !fallback.IsLiveJson && StringOf(fallback) is null)
+            return NotModelled(call, "SQL Server refuses a default that is neither json nor a string.");
+        var (json, content) = JsonContent([(call.Parameters[0], value), (written, fallback)]);
+        if (!json && LiteralOf(written) is not null)
+            return NotModelled(call, "its default is not JSON, so SQL Server fails wherever it is taken (13609).");
+        var held = json && content is not null ? content
+            : Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(call)} is of the type json, and what its default holds is not known.", At(call));
+        return value.WithNullableBecause(because) with { Shape = held };
     }
 }

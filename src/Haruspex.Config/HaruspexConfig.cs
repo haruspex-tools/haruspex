@@ -69,6 +69,13 @@ public sealed record HaruspexConfig
     public string? Collation { get; init; }
 
     /// <summary>
+    /// The collation the database compares its names by, one of <c>CatalogCollations.Values</c>, for a source that doesn't record it,
+    /// or null when the file doesn't say: a name is then taken for another only where each collation it may be does
+    /// (<c>DatabaseModel.WithDeclaredCatalogCollation</c>, docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md).
+    /// </summary>
+    public string? CatalogCollation { get; init; }
+
+    /// <summary>
     /// The database's compatibility level (<c>compatibilityLevel</c>), one of <see cref="CompatibilityLevels"/>, for a source that
     /// doesn't record one, or null when the file doesn't say: what it decides is then claimed only where it holds at every level
     /// (<c>DatabaseModel.WithDeclaredLevel</c>, docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md).

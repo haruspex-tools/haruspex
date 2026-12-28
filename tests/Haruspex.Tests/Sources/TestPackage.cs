@@ -24,11 +24,11 @@ internal static class TestPackage
     /// <param name="elements">The <c>Element</c>s of its model, as XML.</param>
     /// <param name="collation">The database's default collation, in its <c>SqlDatabaseOptions</c>; none when null.</param>
     /// <param name="references">Its database references.</param>
-    public static void Write(string path, string elements, string? collation = "SQL_Latin1_General_CP1_CI_AS", params Reference[] references)
+    public static void Write(string path, string elements, string? collation = "SQL_Latin1_General_CP1_CI_AS", string settings = "", params Reference[] references)
     {
         var header = string.Concat(references.Select(r =>
             $"""<CustomData Category="Reference" Type="SqlSchema"><Metadata Name="FileName" Value="{r.Recorded ?? $@"C:\build\{r.Package}"}" /><Metadata Name="LogicalName" Value="{r.Package}" />{(r.Database is null ? "" : $"""<Metadata Name="ExternalParts" Value="{(r.Server is null ? "" : $"[{r.Server}].")}[{r.Database}]" />""")}</CustomData>"""));
-        var options = collation is null ? "" : $"""<Element Type="SqlDatabaseOptions"><Property Name="Collation" Value="{collation}" /></Element>""";
+        var options = collation is null ? "" : $"""<Element Type="SqlDatabaseOptions"><Property Name="Collation" Value="{collation}" />{settings}</Element>""";
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
         using (var origin = new StreamWriter(zip.CreateEntry("Origin.xml").Open(), new UTF8Encoding(false)))
         {
@@ -57,6 +57,20 @@ internal static class TestPackage
     /// <summary>A table's CHECK constraint's element, declared in the table without a name, as DacFx writes one.</summary>
     public static string Check(string schema, string table, string expression) =>
         $"""<Element Type="SqlCheckConstraint"><Property Name="CheckExpressionScript"><Value><![CDATA[{expression}]]></Value></Property><Relationship Name="DefiningTable"><Entry><References Name="[{schema}].[{table}]" /></Entry></Relationship><Annotation Type="SqlInlineConstraintAnnotation" Disambiguator="1" /></Element>""";
+
+    /// <summary>A key's or an index's element, of one column of a table.</summary>
+    /// <param name="type"><c>SqlPrimaryKeyConstraint</c>, <c>SqlUniqueConstraint</c> or <c>SqlIndex</c>, which is written as a unique one.</param>
+    /// <param name="schema">The table's schema.</param>
+    /// <param name="table">The table.</param>
+    /// <param name="name">The key's name.</param>
+    /// <param name="column">Its column.</param>
+    /// <param name="isClustered">What its <c>IsClustered</c> says; null where it isn't written.</param>
+    public static string Key(string type, string schema, string table, string name, string column, bool? isClustered = null)
+    {
+        var isIndex = type == "SqlIndex";
+        var clustered = isClustered is { } says ? $"""<Property Name="IsClustered" Value="{says}" />""" : "";
+        return $"""<Element Type="{type}" Name="[{schema}].{(isIndex ? $"[{table}]." : "")}[{name}]">{clustered}{(isIndex ? """<Property Name="IsUnique" Value="True" />""" : "")}<Relationship Name="ColumnSpecifications"><Entry><Element Type="SqlIndexedColumnSpecification"><Relationship Name="Column"><Entry><References Name="[{schema}].[{table}].[{column}]" /></Entry></Relationship></Element></Entry></Relationship><Relationship Name="{(isIndex ? "IndexedObject" : "DefiningTable")}"><Entry><References Name="[{schema}].[{table}]" /></Entry></Relationship></Element>""";
+    }
 
     /// <summary>
     /// A column's DEFAULT's element. Written in the table when <paramref name="inline"/>, as DacFx marks one, with the table's or column's

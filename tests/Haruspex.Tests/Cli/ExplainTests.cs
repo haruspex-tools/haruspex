@@ -8,7 +8,8 @@ namespace Haruspex.Tests.Cli;
 /// <summary>
 /// <c>haruspex explain</c> (<see cref="Explain"/>): why a field is what it is, read from the committed IR alone, with the line of
 /// SQL each step refers to when that SQL is at hand and the reference alone when it isn't. The example is
-/// <c>shop.order_summary</c>: a count, a sum and a <c>MAX</c> over a <c>LEFT JOIN</c> without <c>GROUP BY</c>.
+/// <c>shop.order_summary</c>: a count, a sum and a <c>MAX</c> over a <c>LEFT JOIN</c> without <c>GROUP BY</c>, in a derived table beside a column
+/// as it is declared.
 /// </summary>
 public class ExplainTests
 {
@@ -25,14 +26,15 @@ public class ExplainTests
         """;
 
     private const string OrderSummary = """
-        CREATE PROCEDURE shop.order_summary @order_id int AS
+        CREATE PROCEDURE shop.order_summary @order_id int AS SELECT s.line_count, s.total, s.last_shipped, p.placed_at FROM (
         SELECT count(l.line_id) AS line_count,
                sum(l.price) AS total,
                max(l.shipped_at) AS last_shipped,
-               o.placed_at
+               max(l.price) AS dearest
         FROM shop.customer_order AS o
         LEFT JOIN shop.order_line AS l ON l.order_id = o.order_id
-        WHERE o.order_id = @order_id;
+        WHERE o.order_id = @order_id) AS s
+        CROSS JOIN shop.customer_order AS p WHERE p.order_id = @order_id;
         """;
 
     private const string Config = """{ "source": "db", "out": "generated", "schemas": { "shop": { "include": ["*"] } } }""";
@@ -70,6 +72,20 @@ public class ExplainTests
         Assert.StartsWith("shop.order_counts [\"\"]: unknown (unnamed-column)\n  Columns 2 and 3 have no name", key, StringComparison.Ordinal);
         Assert.Contains("shop.order_counts [#2]: ", key, StringComparison.Ordinal);
         Assert.Contains("shop.order_counts [#3]: ", key, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_field_of_a_view_sql_server_refuses_is_explained_by_the_refusal_and_asks_for_no_declaration()
+    {
+        using var folder = Generated("CREATE VIEW shop.pair AS SELECT o.order_id AS id, o.order_id AS id FROM shop.customer_order AS o;\nGO\nCREATE PROCEDURE shop.read_pair AS SELECT p.id FROM shop.pair AS p;");
+
+        var (exitCode, output, _) = Run(folder, "explain", "shop.read_pair", "id");
+
+        Assert.Equal(0, exitCode);
+        Assert.StartsWith("shop.read_pair id: unknown (refused)", output, StringComparison.Ordinal);
+        Assert.Contains("unknown refused: the database refuses the SQL it comes from, or may, when that is created or when it runs", output, StringComparison.Ordinal);
+        Assert.Contains("to change it: change the SQL, or the declared compatibility level, as the unknown's detail says", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("declare the results", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -125,6 +141,7 @@ public class ExplainTests
               null empty-aggregate at procedures.sql:4:8: it is an aggregate over rows that may be none, and null over none
                 | max(l.shipped_at) AS last_shipped,
               to change it: if the data rules it out, declare it in the config file with "nullable": false and why
+                in haruspex.json: procedures["shop.order_summary"].paths["[].last_shipped"]
               page nullable-column: https://haruspex.tools/reasons/nullable-column
               page unmatched-row: https://haruspex.tools/reasons/unmatched-row
               page empty-aggregate: https://haruspex.tools/reasons/empty-aggregate
@@ -331,7 +348,7 @@ public class ExplainTests
     {
         using var folder = Generated();
         folder.File("release/db/tables.sql", Tables);
-        folder.File("release/db/procedures.sql", OrderSummary.Replace("o.placed_at\n", "o.order_id\n", StringComparison.Ordinal));
+        folder.File("release/db/procedures.sql", OrderSummary.Replace("p.placed_at", "p.order_id", StringComparison.Ordinal));
         Assert.Equal(0, Run(folder, "generate", "--baseline", "release/db").ExitCode);
 
         var (exitCode, output, _) = Run(folder, "explain", "shop.order_summary", "placed_at", "--config", "haruspex.json");
@@ -581,7 +598,7 @@ public class ExplainTests
     {
         using var folder = Generated();
         folder.File("release/db/tables.sql", Tables);
-        folder.File("release/db/procedures.sql", OrderSummary.Replace("o.placed_at\n", "o.order_id\n", StringComparison.Ordinal));
+        folder.File("release/db/procedures.sql", OrderSummary.Replace("p.placed_at", "p.order_id", StringComparison.Ordinal));
         Assert.Equal(0, Run(folder, "generate", "--baseline", "release/db").ExitCode);
 
         var output = Run(folder, "explain", "shop.order_summary", "placed_at").Output;
@@ -613,5 +630,31 @@ public class ExplainTests
 
         Assert.Contains("  both databases (release/db and db) give it exactly as it is\n", output, StringComparison.Ordinal);
         Assert.Contains("  absent: the schema a column is declared to hold doesn't require the key\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Results_that_are_declared_or_unknown_are_said_to_be_so_and_not_to_be_as_columns_declare()
+    {
+        const string Procedures = """
+            CREATE PROCEDURE shop.run_it @s nvarchar(200) AS EXEC (@s);
+            GO
+            CREATE PROCEDURE shop.told @s nvarchar(200) AS EXEC (@s);
+            GO
+            CREATE PROCEDURE shop.calls AS
+            SELECT max(l.shipped_at) AS last_shipped FROM shop.order_line AS l;
+            EXEC shop.told N'SELECT 1 AS n';
+            """;
+        using var folder = Generated(Procedures);
+        folder.File("haruspex.json", Config[..^2] + """, "procedures": { "shop.told": { "results": { "rowset": { "type": "object", "properties": { "n": { "type": "integer" } }, "required": ["n"] } }, "why": "every caller sends this" } } }""");
+        var (exitCode, _, error) = Run(folder, "generate");
+        Assert.True(exitCode == 0, error);
+        const string Where = "declared, not inferred, under procedures[\"shop.told\"].results in the config file, or in the SQL (haruspex.results)";
+
+        Assert.StartsWith("shop.run_it: its result sets are unknown.\n  unknown results (dynamic-sql) at ", Run(folder, "explain", "shop.run_it").Output, StringComparison.Ordinal);
+        Assert.Equal($"shop.told: its results are {Where}: every caller sends this\n", Run(folder, "explain", "shop.told").Output);
+        Assert.StartsWith(
+            $"shop.calls: its results include those of shop.told, {Where}.\nshop.calls: 1 field differs from what its columns declare.\n",
+            Run(folder, "explain", "shop.calls").Output,
+            StringComparison.Ordinal);
     }
 }

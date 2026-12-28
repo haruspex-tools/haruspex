@@ -1,4 +1,5 @@
 using Haruspex.Collections;
+using Haruspex.SqlServer.Model;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Semantics;
@@ -19,18 +20,31 @@ public sealed record SystemRowsetCall(SchemaObjectFunctionTableReference Syntax,
 {
     /// <summary>
     /// The system rowset a name in FROM calls: <c>sys.</c> and one of the four, or one of the four alone; null for any
-    /// other, a name with a database or server among them, which is not modelled.
+    /// other, a name with a database or server among them, which is not modelled. Where the collation isn't known, <c>SYS.</c> counts as well, though a
+    /// project may have such a schema where case tells names apart (<see cref="IsSurelySystems"/>).
     /// </summary>
-    public static BuiltInFunction? Called(SchemaObjectName name)
+    /// <param name="name">The name.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static BuiltInFunction? Called(SchemaObjectName name, NameComparison names)
     {
         ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(names);
         var system = name.ServerIdentifier is null && name.DatabaseIdentifier is null
-            && (name.SchemaIdentifier is null || name.SchemaIdentifier.Value.Equals("sys", StringComparison.OrdinalIgnoreCase));
+            && (name.SchemaIdentifier is null || names.Compare("sys", name.SchemaIdentifier.Value) != NameMatch.Different);
         return system && BuiltInFunctions.Named(name.BaseIdentifier.Value, FunctionForm.Rowset) is { } function
             && (function == RowsetFunctions.FnMyPermissions || function == RowsetFunctions.FnBuiltinPermissions || function == RowsetFunctions.FnGetAuditFile
                 || function == RowsetFunctions.FnVirtualFileStats)
             ? function
             : null;
+    }
+
+    /// <summary>Whether a name <see cref="Called"/> takes for a system rowset's is surely one: it has no schema, or surely the system's.</summary>
+    /// <param name="name">The name.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static bool IsSurelySystems(SchemaObjectName name, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return name.SchemaIdentifier is not { Value: var schema } || SystemViews.IsSystemSchema(schema, names);
     }
 
     private static EquatableArray<string>? ColumnsOf(BuiltInFunction? function) =>

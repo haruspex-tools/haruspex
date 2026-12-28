@@ -27,6 +27,9 @@ SQL Server 2025 takes eight levels, 100 to 170 (`Each_compatibility_level_the_co
 - **At each of the eight**: the differences in the tables below, each time the tests run
   (`Each_listed_difference_is_what_the_server_gives_at_every_compatibility_level`). Some other tests set the level too, to all
   eight or to a few of them, and each names the ones it sets.
+- **At each of the eight, in a query whose hint names level 100 or 170**: the same differences. Only the `CASE` on `IS NOT NULL` follows
+  the hint; the others follow the database's level
+  (`Only_the_test_of_is_not_null_among_the_listed_differences_follows_a_level_hint`).
 - **At 100 to 160**: the tests that observe the server's rules, once, on 12 Dec 2026, to find what differs. CI doesn't repeat
   that run, and some tests were no part of it
   ([decision 0200](decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md)). In the rest, a test that

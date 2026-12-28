@@ -13,9 +13,9 @@ public class ScriptParserTests
     private static TSqlScript Parsed(string text)
     {
         var problems = new List<Diagnostic>();
-        var script = ScriptParser.Parse(text, "a.sql", quotedIdentifier: true, problems);
+        var script = ScriptParser.Parse(text, "a.sql", quotedIdentifier: true, ScriptUse.Folder, problems);
         Assert.Empty(problems);
-        return Assert.IsType<TSqlScript>(script);
+        return Assert.IsType<ParsedScript>(script).Script;
     }
 
     /// <summary>A script of three runs, whose lines end with <paramref name="line"/> and whose second starts after <paramref name="after"/>, on the line of its <c>GO</c>.</summary>
@@ -69,7 +69,7 @@ public class ScriptParserTests
     public void An_error_in_a_later_run_is_placed_in_the_script()
     {
         var problems = new List<Diagnostic>();
-        Assert.Null(ScriptParser.Parse("SELECT 1;\r\nSET QUOTED_IDENTIFIER OFF\r\nGO -- 😀\r\n  SELECT FROM t;\r\nGO\r\nSELECT 2;\r\n", "a.sql", quotedIdentifier: true, problems));
+        Assert.Null(ScriptParser.Parse("SELECT 1;\r\nSET QUOTED_IDENTIFIER OFF\r\nGO -- 😀\r\n  SELECT FROM t;\r\nGO\r\nSELECT 2;\r\n", "a.sql", quotedIdentifier: true, ScriptUse.Folder, problems));
         Assert.Equal<DiagnosticLocation?>(new SourceLocation("a.sql", 4, 10), Assert.Single(problems).At);
     }
 
@@ -77,7 +77,7 @@ public class ScriptParserTests
     public void A_run_cut_short_is_an_error_at_its_own_end()
     {
         var problems = new List<Diagnostic>();
-        Assert.Null(ScriptParser.Parse("SET QUOTED_IDENTIFIER OFF\nGO\nSET QUOTED_IDENTIFIER ON\nBEGIN\n  SELECT 1;\nGO\nSELECT 2;\n", "a.sql", quotedIdentifier: true, problems));
+        Assert.Null(ScriptParser.Parse("SET QUOTED_IDENTIFIER OFF\nGO\nSET QUOTED_IDENTIFIER ON\nBEGIN\n  SELECT 1;\nGO\nSELECT 2;\n", "a.sql", quotedIdentifier: true, ScriptUse.Folder, problems));
         // The BEGIN is never ended: the run stops at the GO of line 6, and the batch after it reads by itself.
         Assert.Equal<DiagnosticLocation?>(new SourceLocation("a.sql", 6, 1), Assert.Single(problems).At);
     }

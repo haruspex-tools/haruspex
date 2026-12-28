@@ -3,7 +3,7 @@
   "source": {
     "dialect": "tsql",
     "files": {
-      "procedures/copy_at.sql": "7a640a9084d02809e023fed47f5de9eec56d038c99f4f9214c4a37d8e1c091b5",
+      "procedures/copy_at.sql": "2e433b8bd8816707cf5a9f2c89c2b1c220f9a7163e3ead434d5d786082dcf9c1",
       "tables/copy.sql": "874615cbc9ad8cb774a1c0b0bc4105fd525343c431fbab97816829330f00f70d",
       "tables/title.sql": "2f18f36e925dbe4bbb43fdd3691318663926350ff47ee394e85093ce75bab558"
     }
@@ -76,7 +76,7 @@
           },
           "mayBeAbsent": false,
           "mayBeMissing": false,
-          "cardinality": "at-most-one"
+          "cardinality": "many"
         }
       ]
     }

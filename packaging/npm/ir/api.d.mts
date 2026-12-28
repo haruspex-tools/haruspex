@@ -89,6 +89,7 @@ export type IrRowField = {
   readonly nullableBecause?: IrReasons;
   readonly description?: string;
   readonly mayBeRequired?: true;
+  readonly reads?: IrField["reads"];
   readonly from?: IrField["from"];
   readonly sides?: IrField["sides"];
 };

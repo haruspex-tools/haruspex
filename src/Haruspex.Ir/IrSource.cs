@@ -76,6 +76,19 @@ public sealed record IrSource(string Dialect)
     }
 
     /// <summary>
+    /// The database's default collation (0.49), as the source records it or else as the config file declares it, given only where the document has a
+    /// <c>char</c> or <c>varchar</c> that a caller sends and the database holds in it (<see cref="IrDatabaseCollation.IsNeeded"/>). Null in a document
+    /// that has one says that the collation isn't known, and in any other that nothing needs it; then the file leaves <c>collation</c> out. Its code
+    /// page decides which characters such text keeps, so comparing two documents (<see cref="IrComparison"/>) reports it changing.
+    /// Why: docs/decisions/0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md.
+    /// </summary>
+    public string? Collation
+    {
+        get;
+        init => field = value is not "" ? value : throw new ArgumentException("A collation that isn't known is null, never empty.", nameof(value));
+    }
+
+    /// <summary>
     /// Where the source was read from, as the config file names it (0.25): relative to the config file's folder, with <c>/</c>
     /// between its parts, so that it is the same on every machine (<c>database</c>, <c>../db/Shop.sqlproj</c>,
     /// <c>release/Shop.dacpac</c>). What <c>haruspex explain</c> labels each side of a combined field with. Null when it isn't

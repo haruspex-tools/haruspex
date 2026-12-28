@@ -135,7 +135,7 @@ deployed database returns, and the generated schema would say it of a key only t
 baseline declares its results as well. Nor, for the same reason, is a caller's claim that its results are a callee's declared
 results (made by inference, through the callee) kept where the baseline's caller makes no such claim: its callee's results are
 inferred there, so the combined results take that inference too, and the generated schema would say "declared, not inferred,
-through" the callee of a row with a key only the baseline sends. The warning names it for the caller (amended 7 Dec 2026, CM18),
+through" the callee of a row with a key only the baseline sends. The warning names it for the caller (amended 7 Dec 2026),
 whether or not the callee is selected. This closes a hole that was already there for an IR baseline written before a claim: the combined IR kept
 the claim, though the combined type had widened it away (a not-null claim on a nullable value, for one).
 
@@ -158,7 +158,7 @@ results are unknown, and HAR6048 what the combination does with them. `check --b
 (decision 0068), beside its error for results that can't be listed ([HAR6016](../diagnostics/HAR6016.md)). A plain run is
 unchanged.
 
-**Amended** (6 Dec 2026, CM20). Where the combined object lists its results, a value the baseline leaves unknown for a reason
+**Amended** (6 Dec 2026). Where the combined object lists its results, a value the baseline leaves unknown for a reason
 only a path override could settle (after a call that isn't followed, say), and the release types, is said too, with the same
 warning, once for each procedure and reason, naming the paths ([HAR6048](../diagnostics/HAR6048.md)). The summary counts it
 among what the warnings say, and until now none did: [HAR4205](../diagnostics/HAR4205.md) names the release's unknowns only. A
@@ -169,7 +169,7 @@ baseline, which is read with it, and says that it types the release's value too,
 release takes without a word. For an IR baseline it says to give the source; for either, that the value is known once the baseline
 moves on to a release that types it. `check --baseline` says the same (decision 0068). A plain run is unchanged.
 
-**Amended** (6 Dec 2026, CM21). A declaration in the config file of results the release infers, which a plain run asks to
+**Amended** (6 Dec 2026). A declaration in the config file of results the release infers, which a plain run asks to
 remove ([HAR4202](../diagnostics/HAR4202.md)), may be what lists the baseline's: a source baseline is read with it. Removing it
 would leave the combined results unlisted, so in a run with a baseline the same warning asks for it to be kept until the baseline
 moves on to a release whose results can be listed, where a source baseline's results are listed by the declaration, or an IR
@@ -183,7 +183,7 @@ baseline: an unknown with no note of its own that only the baseline has, which H
 baseline only", and the listing of what changed since the last run names a new one so too. The JSON report, which counts by
 reason, is unchanged, and so is a plain run.
 
-**Amended** (7 Dec 2026, CM22). `check --baseline` fails a selected procedure whose combined results can't be listed
+**Amended** (7 Dec 2026). `check --baseline` fails a selected procedure whose combined results can't be listed
 ([HAR6016](../diagnostics/HAR6016.md)), and its message asked for a declaration in the config file whatever the baseline was.
 That does nothing for an IR baseline, which isn't read with the config file, and where the declaration was already there it
 asked for what exists. The message now gives a remedy that works for the baseline given: where only the baseline's results can't
@@ -192,7 +192,7 @@ then takes the declaration (one already there, the procedure's or a callee's its
 as in a plain run, adding that an IR baseline still can't take it. Leaving the procedure out of the selection and the baseline's
 moving on are said beside it, so no remedy is the only one where it does nothing. A plain check is unchanged.
 
-**Amended** (7 Dec 2026, CM19). The rule of 5 Dec 2026, that an entry a source baseline can't take is left out of it and its
+**Amended** (7 Dec 2026). The rule of 5 Dec 2026, that an entry a source baseline can't take is left out of it and its
 inference stands, now covers the declarations checked before inference too. A declaration of a column's, a parameter's or a
 function's JSON that the baseline's project lacks or can't hold there ([HAR4113](../diagnostics/HAR4113.md),
 [HAR4117](../diagnostics/HAR4117.md), [HAR4118](../diagnostics/HAR4118.md)); an entry the baseline's own SQL declares otherwise,
@@ -221,3 +221,14 @@ deployed database refuses each entry as ever.
 parameter does: the combined function sends rows both types take, each column the narrower of the two and nullable only where both
 are, under every key and CHECK of either. It is bridged only when both procedures take the same type with the same columns in the
 same order and collations, since the server matches columns by place; otherwise it is unbridgeable (HAR6033).
+
+**Amended** (25 Dec 2026). A value the baseline leaves unknown inside the type of a recursive function is listed among the combined document's
+unknowns, as one anywhere else in the results is. So the count includes it, `"check": { "unknowns": "fail" }` fails on it, and
+[HAR6048](../diagnostics/HAR6048.md) names it where it has no note of its own. The type belongs to the function and not to a result, so its path begins with the function's name
+(`<bom.part_tree>.note`). The combined type may be named otherwise: another function's where the release renames it, or a result's own where the
+function no longer calls itself. The unknown, the baseline's or the release's, is listed for every procedure whose combined result holds the type, also where its own database
+lists it only for another procedure: the types that one procedure's results widen are the ones the others return. It is listed at each place in the combined document whose type takes its own, and at none that no combined result holds.
+
+**Amended** (27 Dec 2026, [decision 0261](0261-a-changed-procedure-s-parameters-have-no-type.md)). A parameter whose type only one of the two leaves unknown, since a script there changes the
+procedure after its `CREATE`, is unknown in the combined document, with a warning ([HAR6048](../diagnostics/HAR6048.md), its title now "Results, types or claims that don't hold of
+both databases"). One unknown in only one for any other reason is still unbridgeable.

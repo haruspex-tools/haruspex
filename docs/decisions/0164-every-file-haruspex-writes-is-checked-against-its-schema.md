@@ -36,7 +36,7 @@ the start of each name, reads at most three characters. So a match takes time in
 on a pattern added later, never reached today. A limit rather than none, because a check that can't end would hang the run instead
 of refusing the file.
 
-**Context.** Richard, 2 Dec 2026, asking whether haruspex has "a JSON writing system that can only write conformant files":
+**Context.** The maintainer, 2 Dec 2026, asking whether haruspex has "a JSON writing system that can only write conformant files":
 "Corvus JSON would seem useful here", then "Yes, please. In the end I'd really like to generate C# types from the JSON Schema to
 make invalid values impossible to represent." Until now nothing checked a file when it was written. The IR's conformance rested on
 tests over the fixtures, the corpora and the samples (`IrJsonSchemaTests`, `IrReaderSchemaAgreementTests`), so a writer's fault on

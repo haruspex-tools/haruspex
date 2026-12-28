@@ -93,7 +93,7 @@ model to the server on the doubles each side of each boundary and 1,200 more fro
 
 **Context.** While decision 0192 was made, it was observed that a `json` parameter rewrites `1e-11` to 0 and refuses `1e37` with error 1007, so the generated
 function took values the server changed or refused (recorded in [decision 0192](0192-a-declared-number-a-read-changes-is-warned-of.md),
-"Found in passing"). The coordinator approved this design on 10 Dec 2026: the double's meaning for large numbers, not the text's
+"Found in passing"). This design was decided on 10 Dec 2026: the double's meaning for large numbers, not the text's
 (a caller passes a double, and the type keeps that double's value, so refusing `1e+23` would refuse what the server keeps); a check
 on the text, the issue at the parameter; the note on a `json` parameter without content; no IR change.
 

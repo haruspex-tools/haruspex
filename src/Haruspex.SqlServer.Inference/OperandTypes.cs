@@ -72,6 +72,9 @@ internal sealed class OperandTypes(Summaries summaries)
     /// <summary>The functions that give a number back as the widest of its kind (<see cref="Widened"/>).</summary>
     private static readonly BuiltInFunction[] KeepNumber = [ScalarFunctions.Abs, ScalarFunctions.Ceiling, ScalarFunctions.Floor, ScalarFunctions.Round, AggregateFunctions.Sum, AggregateFunctions.Avg, WindowFunctions.Sum, WindowFunctions.Avg];
 
+    /// <summary>The type of what <c>FOR XML</c> without <c>TYPE</c>, or <c>FOR JSON</c>, gives.</summary>
+    private static readonly OperandType DocumentText = new(ScalarType.CharacterString(national: true, varying: true, -1), false);
+
     /// <summary>The functions that give their argument's own type.</summary>
     private static readonly BuiltInFunction[] KeepType = [AggregateFunctions.Min, AggregateFunctions.Max, WindowFunctions.Min, WindowFunctions.Max, WindowFunctions.FirstValue, WindowFunctions.LastValue, WindowFunctions.Lag, WindowFunctions.Lead];
 
@@ -81,7 +84,7 @@ internal sealed class OperandTypes(Summaries summaries)
     private readonly Dictionary<SchemaObject, IReadOnlyList<OperandType?>?> columnsOf = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<CommonTableExpression, BoundQuery> commonTables = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<BoundQuery, IReadOnlyList<OperandType?>?> queries = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<(BinaryExpression, QueryScope), OperandType?> results = [];
+    private readonly Dictionary<(ScalarExpression, QueryScope), OperandType?> results = [];
     private readonly HashSet<CommonTableExpression> reading = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Whether a computed column's expression is being read, in which no other computed column is.</summary>
@@ -136,7 +139,7 @@ internal sealed class OperandTypes(Summaries summaries)
         {
             BoundParenthesis parenthesis => Given(parenthesis.Inner, binder),
             BoundSetOperation set => !QueryChain.Regrouped(set) && Given(QueryChain.Of(set), binder) is { } queries ? [.. queries[0].Select((_, i) => Together([.. queries.Select(q => q[i])]))] : null,
-            BoundSpecification specification => Elements(specification, binder, nulls: true),
+            BoundSpecification { Query: var written } specification => Document(written) ?? Elements(specification, binder),
         };
     }
 
@@ -234,16 +237,43 @@ internal sealed class OperandTypes(Summaries summaries)
             ConvertCall convert => OfTarget(convert.DataType),
             TryCastCall cast => OfTarget(cast.DataType),
             TryConvertCall convert => OfTarget(convert.DataType),
+            UnaryExpression or BinaryExpression or CoalesceExpression or CaseExpression or IIfCall or NullIfExpression or FunctionCall => Result(expression, scope, binder),
+            ScalarSubquery subquery => ForClauses.Of(subquery.QueryExpression) is null && Columns(binder.Bind(subquery.QueryExpression, scope, scope.Names), binder) is [{ } only] ? AsRead(only) : null,
+            AtTimeZoneCall => new OperandType(new ScalarType(BuiltInType.DateTimeOffset, Precision: 7), false),
+            _ => Called(expression, scope, binder),
+        };
+    }
+
+    /// <summary>The type of an expression made of others, worked out once: it is asked of each part of a chain, and of the whole.</summary>
+    private OperandType? Result(ScalarExpression expression, QueryScope scope, Binder binder)
+    {
+        if (!results.TryGetValue((expression, scope), out var known))
+            results[(expression, scope)] = known = IsBareNull(expression, scope, binder) is true ? OperandType.Null : Computed(expression, scope, binder);
+        return known;
+    }
+
+    /// <summary>Whether an expression is the NULL literal to the server (<see cref="BareNull"/>), by the types of what it is made of.</summary>
+    private bool? IsBareNull(ScalarExpression expression, QueryScope scope, Binder binder)
+    {
+        return BareNull.Is(expression, part => part is null ? true : Answer(Of(part, scope, binder)), column => Answer(Of(column, scope, binder)));
+
+        static bool? Answer(OperandType? type) => type is null ? null : type.Type is null;
+    }
+
+    private OperandType? Computed(ScalarExpression expression, QueryScope scope, Binder binder)
+    {
+        return expression switch
+        {
+            // A NULL that a minus makes an int.
+            UnaryExpression unary when Of(unary.Expression, scope, binder) == OperandType.Null => new OperandType(Int, false),
             UnaryExpression unary => Of(unary.Expression, scope, binder) is { Type: not null } operand
                 && OperandPairs.Refusal(unary.UnaryExpressionType, operand.Type, null) is null ? Signed(unary.UnaryExpressionType, operand) with { Declared = false } : null,
-            BinaryExpression binary => Result(binary, scope, binder),
-            ScalarSubquery subquery => ForClauses.Of(subquery.QueryExpression) is null && Columns(binder.Bind(subquery.QueryExpression, scope, scope.Names), binder) is [{ } only] ? only : null,
+            BinaryExpression binary => Computed(binary, scope, binder),
             CoalesceExpression coalesce => Chain(coalesce.Expressions, scope, binder),
             SearchedCaseExpression searched => Chain([.. searched.WhenClauses.Select(w => w.ThenExpression), .. Given(searched.ElseExpression)], scope, binder),
             SimpleCaseExpression simple => Chain([.. simple.WhenClauses.Select(w => w.ThenExpression), .. Given(simple.ElseExpression)], scope, binder),
             IIfCall iif => Chain([iif.ThenExpression, iif.ElseExpression], scope, binder),
-            NullIfExpression nullIf => First(nullIf.FirstExpression, scope, binder),
-            AtTimeZoneCall => new OperandType(new ScalarType(BuiltInType.DateTimeOffset, Precision: 7), false),
+            NullIfExpression nullIf => Typer.SmallestInteger(nullIf.FirstExpression) is { } smallest ? new OperandType(smallest, false) : First(nullIf.FirstExpression, scope, binder),
             FunctionCall call when Called(call) is { } function => Declared(function.Returns),
             _ => Called(expression, scope, binder),
         };
@@ -254,7 +284,9 @@ internal sealed class OperandTypes(Summaries summaries)
     // ---- columns -----------------------------------------------------------------------------------------------------------
 
     /// <summary>The types of the columns a query gives, in order; null where a star in it can't be expanded.</summary>
-    private IReadOnlyList<OperandType?>? Columns(BoundQuery query, Binder binder)
+    /// <param name="query">The query.</param>
+    /// <param name="binder">The binder of the module it is in.</param>
+    public IReadOnlyList<OperandType?>? Columns(BoundQuery query, Binder binder)
     {
         if (!queries.TryGetValue(query, out var known))
             queries[query] = known = Listed(query, binder);
@@ -270,13 +302,42 @@ internal sealed class OperandTypes(Summaries summaries)
             case BoundSetOperation set:
                 if (Columns(set.First, binder) is not { } first || Columns(set.Second, binder) is not { } second || first.Count != second.Count)
                     return null;
-                return [.. first.Zip(second, (a, b) => Combined([a, b]))];
-            case BoundSpecification specification:
-                return Elements(specification, binder, nulls: false);
+                return [.. first.Zip(second, (a, b) => Beside([a, b]))];
+            case BoundSpecification { Query: var written } specification:
+                return Document(written) ?? Elements(specification, binder);
             default:
                 return null;
         }
     }
+
+    /// <summary>
+    /// The types of the columns <paramref name="query"/> selects, whether or not a FOR clause closes it, which a document is written from; null where a star in it can't
+    /// be expanded, or a set operation's queries can't be combined. A document among them is an <c>xml</c> with <c>TYPE</c>, and else an <c>nvarchar(max)</c>.
+    /// </summary>
+    /// <param name="query">The query.</param>
+    /// <param name="binder">The binder of the module it is in.</param>
+    public IReadOnlyList<OperandType?>? Selected(BoundQuery query, Binder binder)
+    {
+        ArgumentNullException.ThrowIfNull(binder);
+        return query switch
+        {
+            BoundParenthesis parenthesis => Selected(parenthesis.Inner, binder),
+            BoundSpecification specification => Elements(specification, binder, documents: true),
+            _ => Given(query, binder),
+        };
+    }
+
+    /// <summary>
+    /// What a query with <c>FOR XML</c> or <c>FOR JSON</c> gives: one column, an <c>nvarchar(max)</c>, or not known with <c>TYPE</c>, which gives an
+    /// <c>xml</c> the server refuses beside another type with an error this doesn't tell apart (observed:
+    /// <c>A_document_beside_an_intersect_is_compared_as_the_nvarchar_max_it_is</c>). Null for any other query.
+    /// </summary>
+    private static IReadOnlyList<OperandType?>? Document(QuerySpecification query) => query.ForClause switch
+    {
+        JsonForClause => [DocumentText],
+        XmlForClause xml => [xml.Options.Any(o => o.OptionKind == XmlForClauseOptions.Type) ? null : DocumentText],
+        _ => null,
+    };
 
     /// <summary>The types of the columns a star gives, null for one not known; null altogether where the star can't be expanded.</summary>
     /// <param name="star">The star.</param>
@@ -288,16 +349,19 @@ internal sealed class OperandTypes(Summaries summaries)
         return binder.Star(star, scope) is ExpandedStar { Columns: var columns } ? [.. columns.Select(c => Column(c.Column, binder))] : null;
     }
 
-    /// <summary>The types of a select list's columns, a NULL literal's kept only with <paramref name="nulls"/>: one read as a column has a type, which isn't followed.</summary>
-    private List<OperandType?>? Elements(BoundSpecification query, Binder binder, bool nulls)
+    /// <summary>The types of a select list's columns, one that is only NULL being the NULL literal to what reads it; a document's only with <paramref name="documents"/>.</summary>
+    private List<OperandType?>? Elements(BoundSpecification query, Binder binder, bool documents = false)
     {
         var columns = new List<OperandType?>();
         foreach (var element in query.Query.SelectElements)
         {
             switch (element)
             {
+                case SelectScalarExpression { Expression: ScalarSubquery { QueryExpression: var inner } } when documents && ForClauses.Of(inner) is XmlForClause or JsonForClause:
+                    columns.Add(ForClauses.Of(inner) is XmlForClause xml && xml.Options.Any(o => o.OptionKind == XmlForClauseOptions.Type) ? new OperandType(ScalarType.Of(BuiltInType.Xml), false) : DocumentText);
+                    break;
                 case SelectScalarExpression scalar:
-                    columns.Add(Of(scalar.Expression, query.Scope, binder) is { } type && (nulls || type.Type is not null) ? type : null);
+                    columns.Add(Of(scalar.Expression, query.Scope, binder));
                     break;
                 case SelectStarExpression star when Starred(star, query.Scope, binder) is { } starred:
                     columns.AddRange(starred);
@@ -310,6 +374,20 @@ internal sealed class OperandTypes(Summaries summaries)
         return columns;
     }
 
+    /// <summary>
+    /// Whether a column may be only NULL, so that the server takes it for the NULL literal (<see cref="BareNull"/>): one of a derived table, a CTE, a <c>VALUES</c> list, a
+    /// <c>PIVOT</c> or an <c>UNPIVOT</c> that is, or whose type isn't known.
+    /// </summary>
+    /// <param name="column">What the column's name resolves to.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public bool MayBeOnlyNull(Resolution column, Binder binder) =>
+        column is RelationColumn { Relation: DerivedTable or CommonTable or ValuesTable or PivotTable or UnpivotTable } && Column(column, binder) is not { Type: not null };
+
+    /// <summary>The type of the column a name resolves to; null where it isn't known.</summary>
+    /// <param name="column">What the column's name resolves to.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public OperandType? Of(Resolution column, Binder binder) => Column(column, binder);
+
     private OperandType? Column(Resolution column, Binder binder) => column switch
     {
         TableColumn { Table: var table, Column: var read } => Column(table, read, computed: true),
@@ -319,13 +397,20 @@ internal sealed class OperandTypes(Summaries summaries)
             PseudoTable { Written: { } written, Columns: { } names } => names.ElementAtOrDefault(ordinal) is { } name ? Column(written, written.Column(name), computed: true) : null,
             DerivedTable derived => ForClauses.Of(derived.Query.Syntax) is null ? Columns(derived.Query, binder)?.ElementAtOrDefault(ordinal) : null,
             CommonTable common => Column(common, ordinal, binder),
-            ValuesTable values => Combined([.. values.Syntax.RowValues.Select(r => r.ColumnValues.ElementAtOrDefault(ordinal)).Select(v => Of(v, values.Rows, binder))]),
+            ValuesTable values => Beside([.. values.Syntax.RowValues.Select(r => r.ColumnValues.ElementAtOrDefault(ordinal)).Select(v => Of(v, values.Rows, binder))]),
             ViewRelation view => ColumnsOf(view.View)?.ElementAtOrDefault(ordinal),
             TableFunctionCall { Callee: KnownCallee { Function: var function } } => ColumnsOf(function)?.ElementAtOrDefault(ordinal),
             _ => null,
         },
         _ => null,
     };
+
+    /// <summary>A column that is only NULL, as what gives it a type gives it: an <c>int</c>.</summary>
+    private static OperandType? AsRead(OperandType? column) => column == OperandType.Null ? new OperandType(Int, false) : column;
+
+    /// <summary>The type of a column of a set operation or a <c>VALUES</c> list, by each query's or row's: that of those with one, and the NULL literal where none has.</summary>
+    private static OperandType? Beside(List<OperandType?> types) =>
+        types.TrueForAll(t => t == OperandType.Null) ? OperandType.Null : Combined([.. types.Where(t => t != OperandType.Null)]);
 
     /// <summary>A column of a table: its declared type, or a computed one's expression's, read over the table's own columns.</summary>
     private OperandType? Column(ITable table, Column? column, bool computed)
@@ -367,13 +452,18 @@ internal sealed class OperandTypes(Summaries summaries)
                     query = first;
             }
 
-            return Columns(query, binder)?.ElementAtOrDefault(ordinal);
+            var column = Columns(query, binder)?.ElementAtOrDefault(ordinal);
+            return common.IsRecursive ? AsRead(column) : column;
         }
         finally
         {
             reading.Remove(common.Definition);
         }
     }
+
+    /// <summary>The query of a CTE of a statement this has bound, or null.</summary>
+    /// <param name="common">The CTE.</param>
+    public BoundQuery? QueryOf(CommonTable common) => commonTables.GetValueOrDefault(common.Definition);
 
     /// <summary>The types of a view's or table-valued function's columns.</summary>
     private IReadOnlyList<OperandType?>? ColumnsOf(SchemaObject module)
@@ -394,7 +484,7 @@ internal sealed class OperandTypes(Summaries summaries)
 
         IReadOnlyList<OperandType?>? Selected(SelectStatement select, NameEnvironment names) =>
             select.QueryExpression is { } query && ForClauses.Of(query) is null
-                ? Columns(binder.Bind(query, null, Bind(select.WithCtesAndXmlNamespaces, names, binder).Names), binder)
+                ? Columns(binder.Bind(query, null, Bind(select.WithCtesAndXmlNamespaces, names, binder).Names), binder)?.Select(AsRead).ToList()
                 : null;
     }
 
@@ -420,18 +510,27 @@ internal sealed class OperandTypes(Summaries summaries)
     }
 
     /// <summary>
-    /// What an operator of two operands gives, where the server takes them. An operand of NULL leaves it unknown. A minus before a
+    /// What an operator of two operands gives, where the server takes them. A minus before a
     /// product is the product's (<see cref="Unsigned"/>), and changes no type.
     /// </summary>
-    private OperandType? Result(BinaryExpression binary, QueryScope scope, Binder binder)
+    private OperandType? Computed(BinaryExpression binary, QueryScope scope, Binder binder)
     {
-        if (!results.TryGetValue((binary, scope), out var known))
-            results[(binary, scope)] = known = Computed(binary, scope, binder);
-        return known;
+        var (left, right) = (Of(Unsigned(binary), scope, binder), Of(binary.SecondExpression, scope, binder));
+        if (left == OperandType.Null && right == OperandType.Null)
+            return IsBareNull(binary, scope, binder) is false ? new OperandType(Int, false) : null;
+        return SignsWithin(binary) ? null
+            : left == OperandType.Null && right is not null ? BesideNull(binary.BinaryExpressionType, right)
+            : right == OperandType.Null && left is not null ? BesideNull(binary.BinaryExpressionType, left)
+            : Result(binary.BinaryExpressionType, left, right);
     }
 
-    private OperandType? Computed(BinaryExpression binary, QueryScope scope, Binder binder) =>
-        SignsWithin(binary) ? null : Result(binary.BinaryExpressionType, Of(Unsigned(binary), scope, binder), Of(binary.SecondExpression, scope, binder));
+    /// <summary>
+    /// What an operator of the NULL literal and a value of <paramref name="given"/>'s type gives: what it gives of two such values, a string's or a binary
+    /// value's NULL being of length 1 (observed: <c>An_operator_and_a_function_of_null_have_the_types_the_server_gives</c>); null where the server refuses it.
+    /// </summary>
+    private static OperandType? BesideNull(BinaryExpressionType op, OperandType given) =>
+        given.Type is not { } type || OperatorOf(op) is not { } pair || OperandPairs.Refusal(pair, null, type, null) is not null ? null
+        : Result(op, given, type.IsString ? new OperandType(ScalarType.CharacterString(national: false, varying: true, 1), false) : type.IsBinary ? new OperandType(ScalarType.ByteString(varying: true, 1), false) : given);
 
     /// <summary>
     /// The left operand the server gives a binary operator: without its sign where a product follows, since <c>-a * b</c> is
@@ -539,6 +638,17 @@ internal sealed class OperandTypes(Summaries summaries)
         };
         if (function == ScalarFunctions.DateAdd)
             return arguments is { Count: 3 } && arguments[2] is { } date && First(date, scope, binder) is { Type.IsDateOrTime: true } same ? same : null;
+        if (function == ScalarFunctions.IsNull && arguments is { Count: 2 } && Of(arguments[0], scope, binder) == OperandType.Null)
+            return First(arguments[1], scope, binder);
+        if (arguments is { Count: > 0 } && Of(arguments[0], scope, binder) == OperandType.Null)
+        {
+            return Typer.FloatOfNull.Contains(function) ? new OperandType(Float, false)
+                : KeepText.Contains(function) && function != ScalarFunctions.Substring ? new OperandType(ScalarType.CharacterString(national: false, varying: true, 1), false)
+                : null;
+        }
+
+        if (function == ScalarFunctions.Round && arguments is { Count: > 1 } && Of(arguments[1], scope, binder) == OperandType.Null)
+            return First(arguments[0], scope, binder) is { Type.IsNumber: true } ? new OperandType(Float, false) : null;
         if (arguments is not { Count: > 0 } || First(arguments[0], scope, binder) is not { Type: { } type } first)
             return null;
         if (function == ScalarFunctions.IsNull)

@@ -260,16 +260,18 @@ public static class IrJsonReader
             return;
 
         // What 0.49 added first: a document holding it is labelled 0.49 whatever else it holds. A reason of a rule it added is
-        // refused by its rule's path.
+        // refused by its rule's path, and an unknown whose SQL the database refuses by its reason's.
         if (IrDocument.FirstNewNullRule(document) is var (path, rule) && version != IrDocument.CurrentVersion)
             throw new IrFormatException(path, $"is \"{IrWireNames.Of(rule)}\", which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
+        if (IrDocument.FirstRefused(document) is { } refused && version != IrDocument.CurrentVersion)
+            throw new IrFormatException(refused, $"is \"{IrWireNames.Of(IrUnknownReason.Refused)}\", which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
         if (IrDocument.FirstInferredContent(document) is { } inferred)
             throw new IrFormatException(inferred, $"is given, which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
         if (version == IrDocument.CurrentVersion)
         {
             throw new IrFormatException(
                 "$.irVersion",
-                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, a value may be null for a key it can't use, or a source's compatibility level is declared, and in this one none does. One in which none does is labelled {document.Version}.");
+                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, a value may be null for a key it can't use, a value or a result is unknown because the database refuses its SQL, or a source's compatibility level is declared, and in this one none does. One in which none does is labelled {document.Version}.");
         }
 
         if (document.HoldsUserTypeDefinitions)
@@ -703,7 +705,7 @@ public static class IrJsonReader
         return key;
     }
 
-    /// <summary>A source's own properties: its dialect, its package and references, the packages declared builds, the compatibility level declared and the callers' session.</summary>
+    /// <summary>A source's own properties: its dialect, its package and references, the packages declared builds, the compatibility level declared, the database's collation and the callers' session.</summary>
     private static IrSource DocumentSource(IrJsonObject json)
     {
         var source = new IrSource(json.String("dialect"))
@@ -712,6 +714,7 @@ public static class IrJsonReader
             Path = json.OptionalString("path"),
             Paths = Paths(json),
             CompatibilityLevel = CompatibilityLevel(json),
+            Collation = SourceCollation(json),
             Session = Session(json.OptionalObject("session")),
             Files = Files(json.OptionalObject("files")),
             Package = Package(json),
@@ -725,6 +728,13 @@ public static class IrJsonReader
     {
         0 => throw new IrFormatException(json.PathOf("compatibilityLevel"), "is 0, which is no compatibility level: one that isn't declared is left out."),
         var level => level,
+    };
+
+    /// <summary>The database's collation (0.49), left out when it isn't known or not needed, and never empty.</summary>
+    private static string? SourceCollation(IrJsonObject json) => json.OptionalString("collation") switch
+    {
+        "" => throw new IrFormatException(json.PathOf("collation"), "is empty: a collation that isn't known is left out."),
+        var collation => collation,
     };
 
     /// <summary>The build that wrote a source's claims (0.30): its version, never empty, and its commit when it knew it.</summary>
@@ -1073,12 +1083,50 @@ public static class IrJsonReader
             Reasons(json, "nullable", "nullableBecause"))
         {
             MayBeRequired = mayBeRequired == true,
+            Reads = Reads(json, folds),
             From = From(json),
             Sides = json.OptionalObject("sides") is { } sides ? Sides(sides) : null,
             Description = Description(json),
         };
         json.End();
         return field;
+    }
+
+    /// <summary>How a key of a parameter's inferred JSON is read (0.49); none when the list is left out, and a list given is never empty.</summary>
+    private static EquatableArray<IrKeyRead> Reads(IrJsonObject json, EquatableMap<string, IrFold> folds)
+    {
+        if (!json.Has("reads"))
+            return [];
+        var reads = new List<IrKeyRead>();
+        foreach (var (item, path) in json.Array("reads").Select(r => (r.Item, r.Path)))
+        {
+            var read = KeyRead(IrJsonObject.At(item, path), folds);
+            if (reads.Any(read.Alike))
+                throw new IrFormatException(path, "is a read the list already gives: two alike but for \"certain\" are one, certain if either is.");
+            reads.Add(read);
+        }
+
+        return reads.Count > 0 ? [.. reads] : throw new IrFormatException(json.PathOf("reads"), "is empty: a key whose reads aren't given leaves it out.");
+    }
+
+    private static IrKeyRead KeyRead(IrJsonObject json, EquatableMap<string, IrFold> folds)
+    {
+        var by = json.Name<IrKeyReadBy>("by", IrWireNames.TryParse, "a way a key is read");
+        var type = json.OptionalObject("type") is { } node
+            ? Type(node, folds) as IrScalar ?? throw new IrFormatException(json.PathOf("type"), "is no scalar: a read converts a key's value to a scalar, or has no type.")
+            : null;
+        if (by == IrKeyReadBy.Object && type is not null)
+            throw new IrFormatException(json.PathOf("type"), "is given on a read that keeps the object around the key, which converts its value to no type.");
+        if (by == IrKeyReadBy.JsonValue && type is null)
+            throw new IrFormatException(json.PathOf("type"), "is missing: JSON_VALUE's type is always known.");
+        var collation = json.OptionalString("collation");
+        if (collation is not null && by != IrKeyReadBy.WithColumn)
+            throw new IrFormatException(json.PathOf("collation"), "is given on a read that is no WITH column, which is all that writes one.");
+        var certain = json.OptionalBoolean("certain");
+        if (certain == false)
+            throw new IrFormatException(json.PathOf("certain"), "is false: a read not certain to run leaves it out.");
+        json.End();
+        return new IrKeyRead(by, type) { Collation = collation, Certain = certain == true };
     }
 
     /// <summary>A field's source columns (0.25); none when the list is left out, and a list given is never empty.</summary>

@@ -1,5 +1,6 @@
 using Haruspex.Cli;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
@@ -115,7 +116,7 @@ public partial class DmlTests
     [Theory]
     [InlineData("Latin1_General_100_CI_AS", "a", "á")]
     [InlineData("Latin1_General_100_CI_AS", "strasse", "straße")]
-    [InlineData("Turkish_100_CI_AS", "a", "b")]
+    [InlineData("Finnish_Swedish_100_CI_AS", "v", "w")]
     [InlineData("Not_A_Collation", "a", "b")]
     public void A_with_whose_ctes_may_be_one_name_under_the_collation_is_unknown_with_why(string collation, string first, string second)
     {
@@ -142,13 +143,30 @@ public partial class DmlTests
         Assert.Equal(2, Fields(doc, Results(doc)[0].Type).Count);
     }
 
-    /// <summary>The document of <c>dbo.p</c>, whose body is <paramref name="query"/>, over the standard tables, under <paramref name="collation"/>.</summary>
-    private static IrDocument Under(string? collation, string query)
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", "a", "A")]
+    [InlineData("Latin1_General_100_CI_AI", "a", "á")]
+    public void A_with_whose_ctes_may_be_one_name_under_the_catalog_s_collation_alone_is_unknown_with_why(string collation, string first, string second)
+    {
+        // Two names under the one and one under the other, and nothing says which the database compares its names by.
+        var doc = Under(collation, $"WITH {first} AS (SELECT id FROM dbo.item), {second} AS (SELECT qty FROM dbo.item) SELECT * FROM {first};", null);
+
+        Assert.StartsWith(
+            $"SELECT is not typed: its WITH names the CTEs {first} and {second}, which may be one name under the collation {collation}, or the collation SQL_Latin1_General_CP1_CI_AS if the database was created with it for its catalog,",
+            ResultsUnknown(doc).Detail,
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The document of <c>dbo.p</c>, whose body is <paramref name="query"/>, over the standard tables, under <paramref name="collation"/>,
+    /// where the database compares its names by <paramref name="catalog"/>: its own unless given, and not known when null.
+    /// </summary>
+    private static IrDocument Under(string? collation, string query, string? catalog = CatalogCollations.DatabaseDefault)
     {
         using var dir = new TempDirectory();
         dir.File("tables.sql", Tables);
         dir.File("p.sql", $"CREATE PROCEDURE dbo.p AS {query}");
-        var project = SqlProject.Load(dir.Path, collation);
+        var project = SqlProject.Load(dir.Path, collation, catalogCollation: catalog);
         Assert.Empty(project.Diagnostics);
         return project.Infer(project.Select([ObjectPattern.Parse("dbo.p")]).Procedures, HaruspexConfig.None(".")).Expected();
     }

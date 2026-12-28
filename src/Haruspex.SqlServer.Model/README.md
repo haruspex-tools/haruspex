@@ -62,7 +62,7 @@ foreach (var table in model.Tables)
   then by where each object starts. The same folder gives the same model however its files are listed.
 - **Names are two-part** (`schema.name`, `ObjectName`) and compared ignoring case and trailing spaces, which finds what the
   collation finds while no two names in one namespace differ only in case, so reading refuses them. A lookup in a body compares
-  names as the collation does (`NameComparison`, `DatabaseModel.Names`) ([decision 0119](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md)).
+  names as the catalog's collation does (`NameComparison`, `DatabaseModel.Names`) ([decision 0119](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md)).
 - **Declarations are kept as written**, so a tool reading the model sees what the source says, not an interpretation.
 - **Collations are a closed list** (`CollationCatalogue`): every collation SQL Server 2025 has, with the code page its `char`
   and `varchar` data is stored in, checked against `sys.fn_helpcollations()` by a test. A name off the list is no collation's,
@@ -70,13 +70,14 @@ foreach (var table in model.Tables)
 - **What the source records of the database itself is kept, and only that.** A source that records the database's settings
   (a DACPAC does) gives its collation, compatibility level and `SET` defaults (`DatabaseSettings`); a folder of scripts
   doesn't, and `DatabaseModel.Settings` is null. The `SET` defaults are recorded, not applied: a caller's options are the
-  caller's. The collation and the level are applied, from `DatabaseModel.DefaultCollation` and
-  `DatabaseModel.CompatibilityLevel`, which hold them where the rest can't be read. What the source refers to but couldn't read, such as a referenced package that
+  caller's. The collation, the catalog's and the level are applied, from `DatabaseModel.DefaultCollation`,
+  `DatabaseModel.CatalogCollation` and `DatabaseModel.CompatibilityLevel`, which hold them where the rest can't be read. What the source refers to but couldn't read, such as a referenced package that
   wasn't found, is listed (`DatabaseModel.Unread`), so a name missing from the model can say where it may be.
 - **An object changed after its definition says so.** When the source changes an object (`ALTER TABLE`, `DROP PROCEDURE`,
   `ALTER FUNCTION`) and doesn't say which runs last, the model records a `Redefinition` rather than applying one. Within one
   script the order is the script's, so a procedure, function or view is the definition that stands once it has run. A CHECK
   constraint that a later `ALTER TABLE … NOCHECK CONSTRAINT` may disable records where (`CheckConstraint.DisabledAt`).
+  A table with a columnstore index, or one that an indexed view reads, says so (`Table.KeyScan`), since the server may scan it for a key, and whether that goes for its clustered key too (`Table.ClusteredKeyScan`).
 
 ## What it deliberately doesn't do
 

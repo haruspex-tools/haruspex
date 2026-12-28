@@ -1,7 +1,6 @@
 # A parameter's JSON may be declared
 
-**Date:** 27 Nov 2026. The IR's part (0.37) and the emitters' input are provisional until the maintainer settles them at the
-merge.
+**Date:** 27 Nov 2026
 
 **Decision.** A procedure's or function's parameter may be declared to hold JSON of a schema, in the config file
 (`parameters["shop.place_order.@order"].jsonSchema`, named so by
@@ -53,14 +52,14 @@ on a column). The declaration is a claim about every caller, not a fact, and is 
   `parameter-json` claim naming it in `via`.
 
 **Context.** Procedures that take a document (`@order nvarchar(max)`) and read it with `OPENJSON` and `JSON_VALUE` are common in
-applications that post JSON. Without a declaration, every read of it is a string of unknown content. ANN1 named a column's schema
-in the SQL and left a parameter's annotation as a warning (HAR4116) until the inference, the IR and the emitters could take it.
+applications that post JSON. Without a declaration, every read of it is a string of unknown content. A column's schema could be named
+in the SQL ([decision 0141](0141-a-column-s-json-schema-may-be-named-in-the-sql.md)), and a parameter's annotation was a warning (HAR4116) until the inference, the IR and the emitters could take it.
 
 **Alternatives.**
 - *Every read of a declared parameter nullable, whatever the schema.* Stricter than the column rule, and it would throw away what
   the declaration says where the body has proved the parameter isn't NULL. A declaration is a person's claim either way, and the
   generated code checks what it can before a call is sent.
-- *Infer the parameter's shape from the body's reads* (the roadmap's JSON parameters, 6n). That is what the procedure reads, not
+- *Infer the parameter's shape from the body's reads*. That is what the procedure reads, not
   what callers send, and it can't say what a read it doesn't understand expects. A declaration states the contract; inference from
   reads may come later and be checked against it.
 - *Under `procedures`, by parameter name.* `procedures` keys a procedure only, and a function's parameter needs declaring too. A

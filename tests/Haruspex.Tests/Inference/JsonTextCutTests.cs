@@ -35,6 +35,7 @@ public class JsonTextCutTests
     [InlineData("query_isnull_values")]
     [InlineData("query_path")]
     [InlineData("query_union")]
+    [InlineData("query_parameter_written")]
     public void Json_beside_json_query_s_that_may_cut_it_is_unknown(string form) =>
         Assert.IsType<IrUnknownType>(Field(LongJson.Infer(form), "v").Type);
 
@@ -84,6 +85,7 @@ public class JsonTextCutTests
     [InlineData("isnull_literal", "nvarchar(4000)")]
     [InlineData("isnull_national_literal", "nvarchar(4000)")]
     [InlineData("isnull_column", "varchar(100)")]
+    [InlineData("isnull_coalesce_ends_bare", "varchar(200)")]
     [InlineData("isnull_quote_literal", "varchar(100)")]
     [InlineData("isnull_quote_column", "varchar(100)")]
     [InlineData("isnull_utf8", "varchar(100)")]

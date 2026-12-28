@@ -1,3 +1,4 @@
+using Haruspex.Collections;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Typing;
 using Haruspex.SqlServer.Model;
@@ -16,7 +17,8 @@ internal sealed partial class Typer
     /// </summary>
     /// <param name="symbol">The call, bound: which function it names was resolved by binding.</param>
     /// <param name="scope">The scope its arguments are read in.</param>
-    private LocalRelationValues TableFunction(TableFunctionCall symbol, ReadScope scope)
+    /// <param name="hinted">Whether a hint has the tables it reads scanned (<see cref="Cardinality.IsScanned"/>).</param>
+    private LocalRelationValues TableFunction(TableFunctionCall symbol, ReadScope scope, RowsRead hinted)
     {
         var call = symbol.Syntax;
         var at = At(call);
@@ -25,7 +27,7 @@ internal sealed partial class Typer
         // A column list at the call is refused for a function (observed: 317), and so are table hints (a syntax error); XML's
         // nodes(), which takes one, binding tells apart (XmlNodesCall).
         if (call.Columns.Count > 0)
-            return Fails(IrUnknownReason.UnsupportedSource, "a table-valued function cannot have a column alias (317).");
+            return Fails(IrUnknownReason.Refused, "a table-valued function cannot have a column alias, which SQL Server refuses (317).");
         // Which function the call names, binding resolved; why none, it says, and the words for it are said here.
         return symbol.Callee switch
         {
@@ -56,12 +58,15 @@ internal sealed partial class Typer
             if (call.Parameters.Count != parameters.Count)
                 return Fails(IrUnknownReason.UnsupportedSource, $"{function.Name} takes {parameters.Count} arguments.");
 
+            if (UncheckedRows(call.Parameters, scope) is { } rows)
+                return LocalRelationValues.Unknown(rows);
+
             // An inline function's parameter is its argument, which the server puts in its place, so what it may compute again
             // goes with it (Projected); any other function's parameter holds the value it was given.
             var arguments = parameters.Select((p, i) => KeyValuePair.Create(
                 new LocalName(p.Name),
                 function is InlineFunction ? Projected(Argument(function, p, call.Parameters[i], scope), call.Parameters[i], scope) : Argument(function, p, call.Parameters[i], scope)));
-            return summaries.TableFunction(function, [.. arguments], ReadUncommitted(scope), source);
+            return summaries.TableFunction(function, [.. arguments], ReadAs(scope).With(hinted), source);
         }
     }
 
@@ -71,14 +76,17 @@ internal sealed partial class Typer
     /// An_argument_is_converted_to_its_parameters_type_as_an_assignment_is), null exactly when the argument may be or the
     /// conversion may overflow or round to fewer places (<see cref="Converting"/>). <c>DEFAULT</c> passes the parameter's default (observed: Default_passes_the_parameters_default).
     /// An argument of the parameter's own type keeps its facts. One not modelled is any value of the type, or null
-    /// (<c>parameter</c>), as a scalar function's parameter is.
+    /// (<c>parameter</c>), as a scalar function's parameter is. It holds the argument's mask whatever the conversion
+    /// (observed: An_inline_functions_parameter_holds_its_arguments_mask_whatever_it_is_converted_to). One of the type <c>json</c> holds live JSON
+    /// of that type, as any <c>json</c> value does.
     /// </summary>
     private Value Argument(Function function, Parameter parameter, ScalarExpression argument, ReadScope scope)
     {
         var declared = SqlTypes.ToConvertedShape(model, parameter.Type, parameter.At);
+        var json = SchemaRules.ResolveType(model, parameter.Type)?.Type == BuiltInType.Json;
         var any = Value.Computed(declared, [new IrNullReason(IrNullRule.Parameter, parameter.Name)]);
         if (declared is UnknownShape unknown)
-            return Value.Unknown(unknown);
+            return MaskAlone(argument, scope) is { } alone ? Value.Unknown(unknown).Masked(alone, At(argument)) : Value.Unknown(unknown);
 
         // A parameter declared to hold JSON of a schema holds it, as every caller is claimed to send it, null exactly when the
         // argument may be (docs/decisions/0143-a-parameter-s-json-may-be-declared.md). The function's body takes it, so the
@@ -86,7 +94,8 @@ internal sealed partial class Typer
         if (Strip(argument) is not DefaultLiteral && summaries.DeclaredParameters.Content(parameter, function.Span) is { } content)
         {
             var passed = Expression(argument, scope);
-            return Value.Computed(new JsonTextShape(content) { Text = declared as ScalarShape }, passed.Shape is UnknownShape ? any.NullableBecause : passed.NullableBecause);
+            var because = passed.Shape is UnknownShape ? any.NullableBecause : passed.NullableBecause;
+            return Holding(passed, json ? Live(content, because) : Value.Computed(new JsonTextShape(content) { Text = declared as ScalarShape }, because));
         }
 
         Value value;
@@ -94,7 +103,7 @@ internal sealed partial class Typer
         {
             // The default is read where the function is defined; a constant reads nothing there.
             if (parameter.Default is not { } fallback)
-                return any;
+                return OfItsType(any);
             value = Expression(fallback, ReadScope.Statement(NameEnvironment.Empty, scope.State));
         }
         else
@@ -103,14 +112,23 @@ internal sealed partial class Typer
         }
 
         if (value.Shape is UnknownShape || value.IsLiveJson)
-            return any;
+            return Holding(value, OfItsType(any));
         var target = (declared as ScalarShape)?.BuiltIn;
         if (TypeOf(value) is { } from && target is not null && from == target)
             return value;
         var fits = LiteralOf(argument) is ({ } literal, var negative) && target is not null
             ? Conversions.Fits(literal, target, negative)
             : null;
-        return Value.Computed(declared, Converting(value, declared, At(argument), summaries.Session, argument, fits: fits == true));
+        return Holding(value, OfItsType(Value.Computed(declared, Converting(value, declared, At(argument), summaries.Session, argument, fits: fits == true))));
+
+        // A json value nests as JSON, and its shape is in the data, as a procedure's parameter's is.
+        Value OfItsType(Value held) => json
+            ? Live(new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"{parameter.Name} is a json parameter: its shape is in the data.", parameter.At), held.NullableBecause)
+            : held;
+
+        static Value Live(Shape content, EquatableArray<IrNullReason> because) => new(content, because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
+
+        Value Holding(Value given, Value held) => given.MaskedBy is { } by ? held.Masked(by, At(argument)) : held;
     }
 
     /// <summary>
@@ -135,7 +153,7 @@ internal sealed partial class Typer
             UniqueKeys = [],
         };
         var values = declared.Columns.Zip(table.Columns, (c, original) => c.IsComputed
-            ? Value.Unknown(Unsupported(IrUnknownReason.ExternalCode, $"{name}.{c.Name} is declared as a computed column, which SQL Server refuses in a CLR function (6526).", c.At))
+            ? Value.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}.{c.Name} is declared as a computed column, which SQL Server refuses in a CLR function (6526).", c.At))
             : SqlTypes.ClrRefuses(model, c.Type, column: true, c.At) is { } refused
                 ? Value.Unknown(refused)
                 : Declared(DeclaredValue(declared, c, name, temporary: false), original));
@@ -162,10 +180,11 @@ internal sealed partial class Typer
         var names = NameEnvironment.Empty.WithDeclarations(binder.Declarations(function.Parameters));
         var at = At(select);
         LocalRelationValues Fails(string detail) => LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{function.Name}: {detail}", at));
-        if (NotCreated(function, select, resolvedAtCreate: true) is { } refused)
+        var refused = NotCreated(function, select, resolvedAtCreate: true);
+        if (refused is not null && !IsReadAllTheSame(function))
             return refused;
 
-        return WithCtes(
+        var read = WithCtes(
             select.WithCtesAndXmlNamespaces,
             ReadScope.Statement(names, FlowState.Start([])),
             scope =>
@@ -175,9 +194,25 @@ internal sealed partial class Typer
                 var bound = binder.Bind(query, null, scope.Names);
                 var row = Query(bound, scope);
                 return Holds(bound.Listed([], model.Names), row) is { } relation
-                    ? relation with { Rows = row.Rows, AtLeastOne = row.Rows == IrCardinality.One, Keys = Keys(query, row, scope) }
+                    ? WithPlain(row, r => relation with
+                    {
+                        Rows = r.Rows,
+                        CommittedRows = r.CommittedRows,
+                        CommittedKeys = r.CommittedKeys,
+                        SoughtRows = r.SoughtRows,
+                        KeylessRows = r.KeylessRows,
+
+                        // Each call gives its own parameters, so what a query with no FROM looks up by one is looked up for each row it is called for.
+                        KeylessRowsForEachRow = r.LookedUp != KeyedBy.Nothing && query is QuerySpecification { FromClause: null, TopRowFilter: null } ? IrCardinality.Many : r.KeylessRowsForEachRow,
+                        LookedUp = r.LookedUp,
+                        LookedUpInTest = r.LookedUpInTest,
+                        AtLeastOne = r.AtLeastOne,
+                        Keys = Keys(query, r, scope, ReferenceEquals(r, row) ? CountedAs.Claimed : CountedAs.Plain),
+                        SoughtKeys = Keys(query, r, scope, CountedAs.Sought),
+                    })
                     : Unlisted(function.Name.ToString(), row, at);
             },
             LocalRelationValues.Unknown);
+        return refused ?? read;
     }
 }

@@ -21,7 +21,7 @@ public sealed record IrDocument(
 {
     /// <summary>
     /// The IR format's newest version, which labels a document holding what it added: a parameter's JSON inferred from the body's
-    /// reads, or why it isn't (<see cref="HoldsInferredContent"/>). Provisional until the maintainer settles it. The IR is versioned
+    /// reads, or why it isn't (<see cref="HoldsInferredContent"/>). No release has carried it, so it may still change. The IR is versioned
     /// separately from the tool, because it is a file that other programs read: a change a reader would notice changes this. 0.46 is
     /// the format reset before haruspex's first release (<see cref="ResetVersion"/>); a later version is labelled by content, so that
     /// a reader of an earlier one goes on reading every document that uses nothing newer (<see cref="Version"/>).
@@ -70,14 +70,15 @@ public sealed record IrDocument(
 
     /// <summary>
     /// Whether a parameter holds inferred content, or why it isn't inferred, or a number is whole or has a step, or a table type's column
-    /// is JSON text, or a value may be null for a key it can't use, or its source's or baseline's compatibility level is declared (0.49).
+    /// is JSON text, or a value may be null for a key it can't use, or a value or a result is unknown because the database refuses its SQL, or its
+    /// source's or baseline's compatibility level is declared or collation is given (0.49).
     /// </summary>
     internal bool HoldsInferredContent => FirstInferredContent(this) is not null;
 
     /// <summary>
     /// The path of the first thing 0.49 added that the document holds, or null when it holds none: a parameter's inferred content or
-    /// why it isn't inferred, a key a strict read may require, a whole number, a step, a table type's column of JSON text, a declared
-    /// compatibility level, or a reason a key may not be usable.
+    /// why it isn't inferred, a key a strict read may require or whose reads are given, a whole number, a step, a table type's column of JSON text, a declared
+    /// compatibility level, a source's collation, a reason a key may not be usable, or an unknown whose reason is a refusal.
     /// </summary>
     internal static string? FirstInferredContent(IrDocument document)
     {
@@ -91,13 +92,16 @@ public sealed record IrDocument(
             }
         }
 
-        // A key a strict read may require is a key of inferred content, so it too is said only in a document labelled 0.49.
+        // A key a strict read may require, and one whose reads are given, is a key of inferred content, so each is said only in a document
+        // labelled 0.49.
         foreach (var (name, type) in document.Types)
         {
             for (var k = 0; k < type.Fields.Count; k++)
             {
                 if (type.Fields[k].MayBeRequired)
                     return $"$.types.{name}.fields[{k}].mayBeRequired";
+                if (type.Fields[k].Reads.Count > 0)
+                    return $"$.types.{name}.fields[{k}].reads";
             }
         }
 
@@ -123,9 +127,18 @@ public sealed record IrDocument(
         if (document.Source.Baseline?.CompatibilityLevel is not null)
             return "$.source.baseline.compatibilityLevel";
 
+        // The database's collation (0.49), for the source or its baseline. Why:
+        // docs/decisions/0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md.
+        if (document.Source.Collation is not null)
+            return "$.source.collation";
+        if (document.Source.Baseline?.Collation is not null)
+            return "$.source.baseline.collation";
+
         // A null rule 0.49 added. Why: docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md and
         // docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md.
-        return FirstNewNullRule(document)?.Path;
+        // An unknown whose SQL the database refuses (0.49). Why:
+        // docs/decisions/0247-a-refusal-is-an-unknown-reason-of-its-own.md.
+        return FirstNewNullRule(document)?.Path ?? FirstRefused(document);
     }
 
     /// <summary>The path of the first table type's column whose type is JSON text (0.49), to its <c>type</c>; null when none is.</summary>
@@ -149,6 +162,20 @@ public sealed record IrDocument(
     /// <summary>The first reason of a rule 0.49 added (<see cref="NewNullRules"/>), and the path of its <c>rule</c>; null when none is.</summary>
     internal static (string Path, IrNullRule Rule)? FirstNewNullRule(IrDocument document) =>
         IrDocumentReasons.Of(document).FirstOrDefault(r => NewNullRules.Contains(r.Reason.Rule)) is { Path: { } path, Reason.Rule: var rule } ? (path + ".rule", rule) : null;
+
+    /// <summary>The path of the first unknown whose reason is <see cref="IrUnknownReason.Refused"/> (0.49), a type's or a listed one's, to its <c>reason</c>; null when none is.</summary>
+    internal static string? FirstRefused(IrDocument document)
+    {
+        if (IrDocumentScalars.Nodes(document).FirstOrDefault(n => n.Node is IrUnknownType { Reason: IrUnknownReason.Refused }) is { Path: { } path })
+            return path + ".reason";
+        for (var i = 0; i < document.Unknowns.Count; i++)
+        {
+            if (document.Unknowns[i].Reason == IrUnknownReason.Refused)
+                return $"$.unknowns[{i}].reason";
+        }
+
+        return null;
+    }
 
     /// <summary>Whether it holds the definition of an <c>xml</c> schema collection, a CLR type or an assembly (0.48).</summary>
     internal bool HoldsUserTypeDefinitions => XmlSchemaCollections.Count > 0 || ClrTypes.Count > 0 || Assemblies.Count > 0;

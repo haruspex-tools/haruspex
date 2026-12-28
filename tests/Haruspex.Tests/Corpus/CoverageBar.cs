@@ -165,7 +165,7 @@ internal sealed record CoverageBar(IReadOnlyList<CoverageBar.Promise> Promises, 
                 Dated(problems, name, was.Date, now.Date);
                 var worse = now.WorseThan(was);
                 if (worse.Count > 0 && string.IsNullOrWhiteSpace(now.Reason))
-                    problems.Add($"{name}'s entry of {now.Date} lowers its bar ({string.Join(", ", worse)}) and gives no reason: a lowered bar says why, with the slice or decision.");
+                    problems.Add($"{name}'s entry of {now.Date} lowers its bar ({string.Join(", ", worse)}) and gives no reason: a lowered bar says why, with the decision or the change.");
             }
         }
 

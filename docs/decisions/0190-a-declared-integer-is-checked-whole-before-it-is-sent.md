@@ -15,9 +15,9 @@ a fraction before anything is sent, giving the declaration's own verdict on ever
 - **The IR.** A new facet, `whole` (`IrFacets.Whole`, an `IrWhole` with its source): every value is a whole number, of any size; it
   states no range. The config reader writes it, from `declared`, on a parameter's declared `integer` of no format. `int32` and
   `int64` say the number is whole already, so they don't get it. A column's, a result's, a function's and a REST response's
-  declared `integer` are unchanged: any number, as before. The facet joins IR 0.49, which is still provisional, as `callee` and
-  6n-d's marks did: a document that holds one is labelled 0.49, and one that holds none keeps its label. The schema refuses it
-  on any kind but `number`, and in a document labelled before 0.49 wherever it is. The maintainer settles 0.49 at the merge.
+  declared `integer` are unchanged: any number, as before. The facet joins IR 0.49, which no release has carried, as `callee`,
+  `mayBeRequired` and `itemsMayBeNonNull` did: a document that holds one is labelled 0.49, and one that holds none keeps its label. The schema refuses it
+  on any kind but `number`, and in a document labelled before 0.49 wherever it is.
 - **A listed value.** An `integer`'s `enum` or `const` holds only the whole numbers it lists: where the types allow `integer` and
   not `number`, a listed fraction is a value the declaration's own check refuses by its type, so the reader leaves it out, as it
   leaves out a listed string, and a list of no whole number allows nothing (HAR3105). A value set states each value exactly, so
@@ -78,7 +78,7 @@ function sends. The doubles are ±0, halves, the least subnormal doubles, whole 
 
 **Context.** 0189 checked a declared number's bounds exactly, and left integer-ness to the server, since `z.int()` would refuse
 an integer past 2^53. So a caller passing 1.5 for a declared `integer` got past the generated function, and a `decimal(p,0)`
-column stored 2. The coordinator approved this design on 9 Dec 2026, choosing the facet `whole` (not a general `step`), in 0.49,
+column stored 2. This design was decided on 9 Dec 2026, choosing the facet `whole` (not a general `step`), in 0.49,
 and `"type": "integer"` in the JSON Schema.
 
 **Alternatives.**
@@ -88,7 +88,7 @@ and `"type": "integer"` in the JSON Schema.
 - *`digits` with a scale of 0*, an existing facet. It needs a precision, which the declaration doesn't state.
 - *The facet on `int32` and `int64` too.* The format says the number is whole already; the facet would move such a document's label
   to 0.49 and add nothing.
-- *IR 0.50.* 0.49 is still provisional, so the facet joins it rather than starting a version of its own.
+- *IR 0.50.* No release has carried 0.49, so the facet joins it rather than starting a version of its own.
 
 **Reason.** The generated function now refuses, before any connection, exactly the fractions the declaration refuses, at any size,
 so a value the declaration refuses can't reach a column that would round it.

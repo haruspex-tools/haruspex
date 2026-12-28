@@ -31,7 +31,7 @@ export const GetAuthorAuthorSchema = z.object({
   bio: z.string().max(200).nullable(),
   /**
    * Not known (json-shape-unknown); the IR's unknowns say why.
-   * To change it: type it in the config file with "type" and "import".
+   * To change it: override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain pay.get_author author.profile
    */
   profile: z.unknown(),

@@ -132,8 +132,12 @@ public sealed partial class Binder
     private BoundSpecification Specification(QuerySpecification query, QueryScope? outer, NameEnvironment names)
     {
         var sources = new List<BoundSource>();
-        foreach (var reference in query.FromClause?.TableReferences ?? [])
-            AddSources(new Adding(sources, outer, names), reference, optionalSideOf: null);
+        // A hint on one join fixes the order of every join, so it counts for each source of the FROM. A statement asks the same of
+        // all of itself (ScanHint.InStatement); here it is for a view or a function, which has no statement of its own.
+        var references = query.FromClause?.TableReferences ?? [];
+        var scanned = references.Any(ScanHint.InJoins);
+        foreach (var reference in references)
+            AddSources(new Adding(sources, outer, names, scanned: scanned), reference, optionalSideOf: null);
         var scope = new QueryScope(outer, sources, names);
         return new BoundSpecification(query, scope, Names(query, scope));
     }
@@ -327,6 +331,10 @@ public sealed partial class Binder
                     return Unexpanded(BindingProblemKind.UnsupportedStar, $"{table.Name} is a graph table, whose * adds pseudo-columns named by the server when it creates the table.", star);
                 case TableTarget { Table: var table }:
                     columns.AddRange(Starred(table).Select(c => Column(c.Column.Name, table.Columns.Select(t => t.Name), table.Name.ToString(), () => new TableColumn(source, table, c.Column))));
+                    break;
+                case RelationTarget { Relation: OpenJsonCall { Columns: { } given } openJson }:
+                    // By position: two of one name are both given (observed: Openjson_gives_two_columns_of_one_name_and_a_name_reads_the_first).
+                    columns.AddRange(given.Select((name, i) => new StarColumn(name, new RelationColumn(source, openJson, i))));
                     break;
                 case RelationTarget { Relation: PseudoTable { Written: { } written } pseudo }:
                     columns.AddRange(Starred(written).Select(c => Column(c.Column.Name, written.Columns.Select(t => t.Name), pseudo.Name, () => new RelationColumn(source, pseudo, c.Ordinal))));

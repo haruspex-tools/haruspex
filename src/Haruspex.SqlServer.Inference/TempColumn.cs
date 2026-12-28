@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference;
 
@@ -30,6 +31,16 @@ internal sealed record TempColumn(string Name, Value Value, DeclaredTable? Decla
     /// </summary>
     public bool IsComputed => Declaration?.Columns.Any(c => c.IsComputed && NameComparison.Folds(c.Name, Name)) == true;
 
+    /// <summary>Whether it is computed, or was on one of the paths that met here (<see cref="Join"/>), whose declaration is then forgotten.</summary>
+    public bool MayBeComputed { get => field || IsComputed; init; }
+
+    /// <summary>
+    /// The width of a character of its string, by its collation (<c>Typer.CharacterWidths.cs</c>): a declared column's own
+    /// COLLATE, and the collation of what <c>SELECT … INTO</c> made it from; unknown for a column declared without one, whose
+    /// collation is tempdb's.
+    /// </summary>
+    public CharacterWidths Widths { get; init; } = CharacterWidths.Unknown;
+
     /// <summary>
     /// Whether a primary key added after the column was made covers it, so that it refuses NULL whatever a write tries: SQL Server
     /// adds one only over columns that don't allow NULL (8111), so the column never held one either (observed:
@@ -57,6 +68,10 @@ internal sealed record TempColumn(string Name, Value Value, DeclaredTable? Decla
             // A value stored is read as it was stored, so nothing computes it again (Value.ComputedAgain).
             var value = Json is { } slot ? slot.Read(Holds) : Holds;
             value = value.ComputedAgain is null ? value : value with { ComputedAgain = null, Digits = value.Digits, Pieces = value.Pieces };
+
+            // A stored column holds text, whatever expression gave it, which SQL Server never takes for JSON (observed: temporary_kept in
+            // RawJsonObservationTests); a computed one is computed where it is read.
+            value = MayBeComputed ? value : value.Marked(neverRaw: true, surelyJson: false);
             return RefusesNull && value.Shape is not UnknownShape ? value.WithNullableBecause([]) : value;
         }
     }
@@ -77,6 +92,8 @@ internal sealed record TempColumn(string Name, Value Value, DeclaredTable? Decla
         Identity = c.Identity == d.Identity ? c.Identity : null,
         Json = c.Json is { } x && d.Json is { } y ? JsonSlot.Join(x, y) : null,
         RefusesNull = c.RefusesNull && d.RefusesNull,
+        MayBeComputed = c.MayBeComputed || d.MayBeComputed,
+        Widths = c.Widths.Meet(d.Widths),
     }
     : c with
     {
@@ -86,5 +103,7 @@ internal sealed record TempColumn(string Name, Value Value, DeclaredTable? Decla
         Identity = c.Identity == d.Identity ? c.Identity : null,
         Json = c.Json is { } j && d.Json is { } k ? JsonSlot.Join(j, k) : null,
         RefusesNull = c.RefusesNull && d.RefusesNull,
+        MayBeComputed = c.MayBeComputed || d.MayBeComputed,
+        Widths = c.Widths.Meet(d.Widths),
     };
 }

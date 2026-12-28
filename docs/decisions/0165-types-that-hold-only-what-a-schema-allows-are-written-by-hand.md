@@ -75,11 +75,11 @@ argument by the rule above with an `OUTPUT` one's untested; a table-valued param
 table type, and any other pairing is reported and its procedure left out, as before (`IrCombinationTests`). The IR's text is
 unchanged for every document haruspex writes.
 
-**Context.** Richard, 2 Dec 2026, asking for the write-time check: "In the end I'd really like to generate C# types from the JSON
+**Context.** The maintainer, 2 Dec 2026, asking for the write-time check: "In the end I'd really like to generate C# types from the JSON
 Schema to make invalid values impossible to represent." A design the same day tried four approaches on a branch never merged:
 Corvus's source generator (A), a generator of haruspex's own (B, not built), hand-written types with checked constructors and
-closed hierarchies (C), and Richard's own, "keep our internal representation, generate the Corvus types, and have translation
-functions" (D). Richard, 2 Dec 2026, on its six choices, each recommended as above: "Accept all".
+closed hierarchies (C), and the maintainer's own, "keep our internal representation, generate the Corvus types, and have translation
+functions" (D). The maintainer, 2 Dec 2026, on its six choices, each recommended as above: "Accept all".
 
 What the branch showed:
 
@@ -109,7 +109,7 @@ What the branch showed:
   of shapes, but today's schemas have three `oneOf`, none where the IR's rules across properties are, so the schemas would first
   be rewritten as unions for it, and it is a second compiler-facing project to keep. For the IR, the schema is generated from the
   model, so a model generated from that schema would be circular.
-- *Richard's translation (D), now.* It keeps the model, which is right, but its guarantee comes from the hand-written types
+- *The maintainer's translation (D), now.* It keeps the model, which is right, but its guarantee comes from the hand-written types
   either way, and it costs the generated code, a translation the size of the writer and the reader, and Corvus's fence moved to
   where the model is. Left for later, if the compiler's hold on property names is wanted; it fits over this without changing it.
 - *Keep the files list's schema at `minLength: 1`, the type stricter.* The type would then refuse paths the schema allows, so a

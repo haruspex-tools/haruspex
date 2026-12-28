@@ -29,9 +29,9 @@ public sealed class Descriptions(IEnumerable<KeyValuePair<ObjectName, string>> o
         public static PartComparer Instance { get; } = new();
 
         public bool Equals((ObjectName Object, string Part) x, (ObjectName Object, string Part) y) =>
-            x.Object.Equals(y.Object) && StringComparer.OrdinalIgnoreCase.Equals(x.Part, y.Part);
+            x.Object.Equals(y.Object) && NameComparison.Folded.Equals(x.Part, y.Part);
 
         public int GetHashCode((ObjectName Object, string Part) obj) =>
-            HashCode.Combine(obj.Object, StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Part));
+            HashCode.Combine(obj.Object, NameComparison.Folded.GetHashCode(obj.Part));
     }
 }

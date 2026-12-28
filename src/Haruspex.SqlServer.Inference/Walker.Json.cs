@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using static Haruspex.SqlServer.Inference.Typer;
@@ -101,12 +102,15 @@ internal sealed partial class Walker
     /// <summary>
     /// Rows written to a table variable: each column stores what they put in it, converted to its type (<see cref="Typer.AsStored"/>),
     /// or what it takes when they leave it out (<see cref="Omitted"/>), and each traced column joins with the JSON they put in it.
-    /// Rows whose values or columns are not read store the declaration in every column they may write.
+    /// Rows whose values or columns are not read store the declaration in every column they may write, but leave a <c>vector(n)</c> one unknown,
+    /// which may be given a vector of another length (<see cref="Unchecked(Shape, Value)"/>).
     /// </summary>
     /// <param name="how">How the statement writes it, when its values are not read.</param>
     /// <param name="received">Whether the rows are <c>INSERT … EXEC</c>'s (<see cref="Written"/>).</param>
-    private FlowState TableVariableWritten(FlowState state, LocalName name, List<int>? targets, IReadOnlyList<IReadOnlyList<Value>>? rows, IReadOnlyList<IReadOnlyList<ScalarExpression?>>? expressions, SourceLocation at, string how = "by a statement whose values are not read", bool received = false)
+    /// <param name="count">How many rows there are; any number when the statement doesn't count them.</param>
+    private FlowState TableVariableWritten(FlowState state, LocalName name, List<int>? targets, IReadOnlyList<IReadOnlyList<Value>>? rows, IReadOnlyList<IReadOnlyList<ScalarExpression?>>? expressions, SourceLocation at, string how = "by a statement whose values are not read", bool received = false, HeldRows count = HeldRows.Many)
     {
+        state = state.WithInserted(name, count);
         if (names.TableVariable(name) is not { Declaration: { } table, Columns: { } columns })
             return state;
         foreach (var (position, key) in TracedColumns(state, name, columns).ToList())
@@ -125,7 +129,8 @@ internal sealed partial class Walker
                 continue;
             var key = new ColumnSlot(name, column.Name);
             var position = targets?.IndexOf(i) ?? -1;
-            var stored = targets is null || rows is null ? [declared[i]]
+            var stored = targets is null || rows is null
+                ? [IsVector(declared[i].Shape) ? Value.Unknown(Unsupported(IrUnknownReason.UnsupportedStatement, $"{key} is written {Text(at)} {how}, so it may hold a vector of another length than its type's.", at)) : declared[i]]
                 : position < 0 ? [Omitted(declared[i], column, column.IsIdentity, cutsPadding: false, state, at, key.ToString())]
                 : rows.Select((r, n) => typer.AsStored(r[position], expressions?[n][position], declared[i], cutsPadding: false, received, at));
             var held = stored.Aggregate(state.Stored.GetValueOrDefault(key), (all, value) => Value.JoinStored(all, value, at, key.ToString()));
@@ -141,7 +146,7 @@ internal sealed partial class Walker
     {
         if (names.TableVariable(name)?.Declaration is not { } table)
             return null;
-        var i = table.Columns.ToList().FindIndex(c => c.Name.Equals(column, StringComparison.OrdinalIgnoreCase));
+        var i = table.Columns.ToList().FindIndex(c => NameComparison.Folds(c.Name, column));
         return i < 0 || typer.TableVariableValues(table).Values is not { } values ? null : values[i];
     }
 
@@ -152,8 +157,8 @@ internal sealed partial class Walker
         var targets = spec.InsertSource is ValuesInsertSource { IsDefaultValues: true } ? [] : TableVariableTargets(name, spec.Columns);
         if (targets is null)
             return TableVariableWritten(state, name, null, null, null, at);
-        var rows = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, targets.Count, at, scope), why => [[.. targets.Select(_ => Value.Unknown(why))]]);
-        return TableVariableWritten(state, name, rows is null ? null : targets, rows, rows is null ? null : InsertedExpressions(spec.InsertSource, rows), at);
+        var (rows, count) = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, targets.Count, at, scope), why => ([[.. targets.Select(_ => Value.Unknown(why))]], HeldRows.Many));
+        return TableVariableWritten(state, name, rows is null ? null : targets, rows, rows is null ? null : InsertedExpressions(spec.InsertSource, rows), at, count: count.Limited(spec.TopRowFilter));
     }
 
     /// <summary>

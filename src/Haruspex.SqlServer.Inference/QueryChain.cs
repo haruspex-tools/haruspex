@@ -35,6 +35,22 @@ internal static class QueryChain
     }
 
     /// <summary>
+    /// Whether <paramref name="inner"/>, one of the queries of <paramref name="outer"/>, compares its values only once the outer operation has found a type for each column: where the two
+    /// are combined at once, and where each is an <c>INTERSECT</c> or an <c>EXCEPT</c> (observed: <c>RefusedClauseObservationTests</c>).
+    /// </summary>
+    /// <param name="outer">A set operation.</param>
+    /// <param name="inner">One of its two queries.</param>
+    public static bool ComparedTogether(BoundSetOperation outer, BoundQuery inner)
+    {
+        ArgumentNullException.ThrowIfNull(outer);
+        if (Continues(outer, inner) is not null)
+            return true;
+        while (inner is BoundParenthesis parenthesis)
+            inner = parenthesis.Inner;
+        return outer.Operation.BinaryQueryExpressionType != BinaryQueryExpressionType.Union && inner is BoundSetOperation { Operation.BinaryQueryExpressionType: not BinaryQueryExpressionType.Union };
+    }
+
+    /// <summary>
     /// Whether <paramref name="set"/> is, or its queries hold, an <c>INTERSECT</c> after another operation without parentheses. The server takes the
     /// <c>INTERSECT</c> first, but ScriptDom groups them left to right, so what is combined with what isn't what the tree says (observed:
     /// <c>RefusedConversionObservationTests</c>).

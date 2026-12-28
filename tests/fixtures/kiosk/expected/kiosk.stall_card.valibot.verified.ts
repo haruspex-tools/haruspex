@@ -9,14 +9,14 @@ export const StallCardRowSchema = v.object({
   /**
    * Not known (sqlcmd-variable); the IR's unknowns say why.
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: declare the results in the config file's "results".
+   * To change it: write the value in place of the variable, if every deployment gives the same. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain kiosk.stall_card labelled
    */
   labelled: v.optional(v.unknown()),
   /**
    * Not known (sqlcmd-variable); the IR's unknowns say why.
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: declare the results in the config file's "results".
+   * To change it: write the value in place of the variable, if every deployment gives the same. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain kiosk.stall_card origin
    */
   origin: v.optional(v.unknown()),

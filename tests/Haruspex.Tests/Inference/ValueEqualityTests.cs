@@ -99,6 +99,7 @@ public class ValueEqualityTests
                 value with { JsonWhy = value.JsonWhy is null ? new UnknownShape(IrUnknownReason.JsonShapeUnknown, "a", Generator.Places[0]) : null, Digits = value.Digits },
                 value with { IsLiveJson = !value.IsLiveJson, Digits = value.Digits },
                 value with { IsLongJson = !value.IsLongJson, Digits = value.Digits },
+                value with { IsTypeJson = value.IsTypeJson is null ? true : null, Digits = value.Digits },
                 value with { NullableBecause = [.. value.NullableBecause, new IrNullReason(IrNullRule.Variable, "@x")], Digits = value.Digits },
                 value with { Shape = Generator.Changed(value.Shape), Digits = value.Digits },
             ];

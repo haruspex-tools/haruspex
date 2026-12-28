@@ -26,6 +26,13 @@ public sealed record SourceSpan(string File, int Line, int Column, int EndLine, 
     /// <param name="column">The 1-based column.</param>
     public SourceLocation At(int line, int column) => new(File, line, column);
 
+    /// <summary>Whether a position is in the span: in its file, from its start and before its end.</summary>
+    public bool Holds(SourceLocation at)
+    {
+        ArgumentNullException.ThrowIfNull(at);
+        return at.File == File && (at.Line, at.Column).CompareTo((Line, Column)) >= 0 && (at.Line, at.Column).CompareTo((EndLine, EndColumn)) < 0;
+    }
+
     /// <summary>
     /// Orders spans as their objects appear in the source: by file, ordinally, then by where they start. It is the order the
     /// model keeps its objects in.

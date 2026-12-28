@@ -47,6 +47,7 @@ public class IrWireNamesTests
     public void Reasons_not_inferred_keep_their_names_and_read_back()
     {
         Assert.Equal(["other-use", "isjson-test", "path-not-read", "callee"], Names<IrNotInferredBecause>(IrWireNames.Of));
+        Assert.Equal(["with-column", "json-value", "object"], Names<IrKeyReadBy>(IrWireNames.Of));
         Assert.All(Enum.GetValues<IrNotInferredBecause>(), because =>
         {
             Assert.True(IrWireNames.TryParse(IrWireNames.Of(because), out IrNotInferredBecause read));
@@ -76,7 +77,7 @@ public class IrWireNamesTests
 
     [Fact]
     public void Unknown_reasons_keep_their_names() => Assert.Equal(
-        ["unsupported-statement", "external-code", "redefined", "unsupported-query", "unsupported-expression", "unsupported-source", "unsupported-sql-type", "unresolved-table", "unresolved-column", "unnamed-column", "duplicate-column", "unresolved-recursion", "json-shape-unknown", "caller-temp-table", "varying-results", "dynamic-sql", "procedure-variable", "system-procedure", "missing-procedure", "ambiguous-procedure", "trigger-results", "hidden-column", "encrypted-definition", "sqlcmd-variable", "undecided-parameter"],
+        ["unsupported-statement", "external-code", "redefined", "unsupported-query", "unsupported-expression", "unsupported-source", "unsupported-sql-type", "unresolved-table", "unresolved-column", "unnamed-column", "duplicate-column", "unresolved-recursion", "json-shape-unknown", "caller-temp-table", "varying-results", "dynamic-sql", "procedure-variable", "system-procedure", "missing-procedure", "ambiguous-procedure", "trigger-results", "hidden-column", "encrypted-definition", "sqlcmd-variable", "undecided-parameter", "refused"],
         Names<IrUnknownReason>(IrWireNames.Of));
 
     [Fact]

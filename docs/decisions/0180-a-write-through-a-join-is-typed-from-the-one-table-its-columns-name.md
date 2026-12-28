@@ -21,7 +21,7 @@ and `deleted` are typed from that table's declared columns, as for one table. Th
    description of the result set, `sys.dm_exec_describe_first_result_set`, says such a column is not null while the rows
    hold null in it; sqlcmd fails reading that result set.
 
-**Context.** Slice P26 observed every form on SQL Server 2025 RTM-CU10 at levels 160 and 170, with the same results
+**Context.** Every form was observed on SQL Server 2025 RTM-CU10 at levels 160 and 170, with the same results
 (`DmlObservationTests`' OutputThroughJoin part). Rule 3's metadata finding is
 `An_outer_join_never_nulls_the_written_tables_columns_but_may_null_the_others_where_described_not_null`: under `OUTER APPLY`
 the description gives `qty int` not null, and `OUTPUT … INTO` a table variable holds null in it.
@@ -29,7 +29,7 @@ the description gives `qty int` not null, and `OUTPUT … INTO` a table variable
 **Alternatives.**
 - *Type another source's column in `deleted` from its declared column, nullable under an outer join.* Sound if the join's
   null extension is followed through every level, but no corpus reads such a column, and rule 3's finding shows that the
-  server's metadata can't be the check for it. A later slice that types it must take nullability from the join, never
+  server's metadata can't be the check for it. A rule that types it must take nullability from the join, never
   from the description.
 - *Choose the table from the source's columns alone.* A CTE may list both tables' columns, and the write takes the one its
   `SET` names, so the columns listed don't decide it.

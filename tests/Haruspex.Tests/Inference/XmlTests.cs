@@ -163,6 +163,67 @@ public class XmlTests
         Assert.Equal("number int", Typed(doc, "a"));
     }
 
+    // An_xml_method_s_name_is_matched_exactly_in_lower_case, in the three below.
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AS", "spec.value('(/a)[1]', 'int')", "number int")]
+    [InlineData("Latin1_General_100_CI_AS", "spec.[value]('(/a)[1]', 'int')", "number int")]
+    [InlineData("Latin1_General_100_CI_AS", "spec.Value('(/a)[1]', 'int')", "string nvarchar(7)")]
+    [InlineData("Latin1_General_100_CI_AS", "spec.VALUE('(/a)[1]', 'int')", "string nvarchar(7)")]
+    [InlineData("Latin1_General_100_CI_AS", "spec.[Value]('(/a)[1]', 'int')", "string nvarchar(7)")]
+    [InlineData("Latin1_General_100_CS_AS", "spec.Value('(/a)[1]', 'int')", "string nvarchar(7)")]
+    [InlineData("Latin1_General_100_CI_AS", "spec.Exist('/a')", "number int")]
+    [InlineData("Latin1_General_100_CI_AS", "spec.Query('/a')", "number int")]
+    [InlineData("Latin1_General_100_CI_AS", "spec.nodes('/a')", "number int")]
+    public void A_call_beside_a_column_is_the_function_s_where_no_method_has_that_exact_name(string collation, string call, string type)
+    {
+        Assert.All((string[])["shop.product", "(SELECT spec FROM shop.product) AS d"], from =>
+        {
+            var doc = InferProcedure.InferUnder(collation, "shop.p", ("tables.sql", Tables),
+                ("f.sql", """
+                    CREATE SCHEMA spec;
+                    GO
+                    CREATE FUNCTION spec.Value (@a varchar(20), @b varchar(20)) RETURNS nvarchar(7) AS BEGIN RETURN N'x'; END
+                    GO
+                    CREATE FUNCTION spec.Exist (@a varchar(20)) RETURNS int AS BEGIN RETURN 1; END
+                    GO
+                    CREATE FUNCTION spec.Query (@a varchar(20)) RETURNS int AS BEGIN RETURN 1; END
+                    GO
+                    CREATE FUNCTION spec.nodes (@a varchar(20)) RETURNS int AS BEGIN RETURN 1; END
+                    """),
+                ("p.sql", $"CREATE PROCEDURE shop.p AS SELECT {call} AS a FROM {from};"));
+
+            Assert.Equal(type, Typed(doc, "a"));
+        });
+    }
+
+    [Theory]
+    [InlineData("p.spec.Value('(/a)[1]', 'int')")]
+    [InlineData("(p.spec).VALUE('(/a)[1]', 'int')")]
+    [InlineData("@draft.Exist('/a')")]
+    [InlineData("CAST(N'<a/>' AS xml).Query('/a')")]
+    [InlineData("spec.Value('(/a)[1]', 'int')")]
+    public void A_method_named_in_another_case_is_unknown(string call)
+    {
+        // The server refuses it (227).
+        var doc = Procedure("@draft xml", $"SELECT {call} AS a FROM shop.product AS p;");
+
+        Assert.StartsWith("unknown: ", Typed(doc, "a"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("shop.product AS p CROSS APPLY p.spec.{0}('/a') AS n(c)")]
+    [InlineData("shop.product AS p CROSS APPLY spec.{0}('/a') AS n(c)")]
+    [InlineData("@draft.{0}('/a') AS n(c)")]
+    public void Nodes_in_another_case_is_no_source(string from)
+    {
+        // The server refuses it (317).
+        Assert.Equal("number int", Typed(In("nodes"), "a"));
+        Assert.Equal("number int", Typed(In("[nodes]"), "a"));
+        Assert.StartsWith("unknown: ", Typed(In("Nodes"), "a"), StringComparison.Ordinal);
+
+        IrDocument In(string name) => Procedure("@draft xml", $"SELECT n.c.value('(/a)[1]', 'int') AS a FROM {string.Format(System.Globalization.CultureInfo.InvariantCulture, from, name)};");
+    }
+
     [Theory]
     [InlineData("int", "int")]
     [InlineData(" INT ", "int")]

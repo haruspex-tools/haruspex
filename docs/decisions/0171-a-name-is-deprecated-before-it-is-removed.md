@@ -42,7 +42,7 @@ warned of it, and only at the next major version.
 
 **Context.** The promise of 1.0 includes a stable config schema and a stable command line, "with deprecation warnings before
 anything is removed". Diagnostic codes already had a rule (0036), and the IR and the generated names had 0168 and 0169; nothing
-marked a key or an option as deprecated. No release had been made, so nothing yet needed it. Richard decided the six questions
+marked a key or an option as deprecated. No release had been made, so nothing yet needed it. The maintainer decided the six questions
 on 4 Dec 2026, taking every recommendation.
 
 **How it works.** An old key or value is renamed in the parsed config file before the reader checks it, so the reader sees only

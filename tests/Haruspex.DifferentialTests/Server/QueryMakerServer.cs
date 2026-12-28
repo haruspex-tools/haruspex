@@ -1,13 +1,14 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using Haruspex.DifferentialTests.QueryMaker;
 using Microsoft.Data.SqlClient;
 using Testcontainers.MsSql;
 
 namespace Haruspex.DifferentialTests.Server;
 
 /// <summary>
-/// The server the query maker's batches run on (spike QM1, <c>QueryMaker/README.md</c>): the one <c>HARUSPEX_TEST_SQLSERVER</c>
+/// The server the query maker's batches run on (<c>QueryMaker/README.md</c>): the one <c>HARUSPEX_TEST_SQLSERVER</c>
 /// names, or a container of the run's own where it names none (<see cref="StartAsync"/>). Each batch has a database of
 /// its own, named <c>hxqm1_</c> with its seed, which it creates and drops; it never touches the shared test database.
 /// </summary>
@@ -16,7 +17,7 @@ internal static class QueryMakerServer
     /// <summary>The prefix of every database a batch creates, so a leftover one is recognisable.</summary>
     public const string DatabasePrefix = "hxqm1_";
 
-    /// <summary>Names another prefix, so a reviewer's databases are told from the implementer's: <c>hx</c>, then letters, digits or underscores.</summary>
+    /// <summary>Names another prefix, so that two people's databases on one server are told apart: <c>hx</c>, then letters, digits or underscores.</summary>
     public const string PrefixVariable = "HARUSPEX_QM_PREFIX";
 
     /// <summary>The prefix this run uses: <see cref="PrefixVariable"/>'s, or <see cref="DatabasePrefix"/>.</summary>
@@ -82,7 +83,7 @@ internal static class QueryMakerServer
         {
             if (running is null)
             {
-                running = new RunDatabases(name => ExecuteOnMasterAsync(server, $"CREATE DATABASE [{name}];"), name => DropAsync(server, name));
+                running = new RunDatabases(name => ExecuteOnMasterAsync(server, $"CREATE DATABASE [{name}] COLLATE {Inference.Collation};"), name => DropAsync(server, name));
 #pragma warning disable CA2000 // Disposed at process exit, below: a registration that is collected ends its own.
                 var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ => running.StopOnExit());
 #pragma warning restore CA2000

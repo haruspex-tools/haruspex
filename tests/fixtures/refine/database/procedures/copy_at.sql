@@ -1,4 +1,4 @@
--- A copy by its two-column key, with its title joined by the title's key: still at most one row.
+-- A copy by its two-column key, with its title joined by the title's key. A scan of the titles could meet one twice, so nothing bounds the rows.
 CREATE PROCEDURE lend.copy_at
     @branch_id int,
     @copy_no int

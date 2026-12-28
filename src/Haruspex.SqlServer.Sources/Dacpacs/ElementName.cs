@@ -42,6 +42,9 @@ internal static class ElementName
         ? new ObjectName(schema, objectName)
         : throw new FormatException($"'{name}' names no object in a schema.");
 
+    /// <summary>A schema object's name, as <see cref="Object"/> gives it; null for one with no schema, and for none.</summary>
+    public static ObjectName? ObjectOrNull(string? name) => name is not null && Parts(name) is [var schema, var objectName, ..] ? new ObjectName(schema, objectName) : null;
+
     /// <summary>The last part of a name: a column's, a parameter's, a type's.</summary>
     public static string Last(string name) => Parts(name)[^1];
 

@@ -827,10 +827,10 @@ internal sealed class DeclaredSchema
         if (location.Length > 0)
         {
             // Relative to the folder of the document it is written in: a schema file's, or the config file's.
-            var file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(document.File) ?? "", Uri.UnescapeDataString(location)));
-            if (files.Load(file, new JsonLocation(document.File, refPath, reference.Value.Line, reference.Value.Column), location) is not { } loaded)
+            var at = new JsonLocation(document.File, refPath, reference.Value.Line, reference.Value.Column);
+            if (files.Load(Path.GetDirectoryName(document.File) ?? "", Uri.UnescapeDataString(location), at, location, byUser: false) is not { } loaded)
                 return null;
-            read.Add(file);
+            read.Add(loaded.File);
             document = loaded;
         }
 

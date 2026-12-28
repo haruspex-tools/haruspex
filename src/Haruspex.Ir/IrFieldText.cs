@@ -17,6 +17,28 @@ public static class IrFieldText
     public const string KeyLeftOutWhenNull = "FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null";
 
     /// <summary>
+    /// Why a key of a number, or a key after it, is left out of JSON of SQL Server's type <c>json</c>, which writes a <c>float</c> as a decimal: the key then has the
+    /// reason <c>arithmetic-overflow</c>, and may be null as well where a NULL is written.
+    /// </summary>
+    public const string JsonLeavesOutANumber = "SQL Server's type json leaves out a number past its range, and the keys after it, where the caller's ANSI_WARNINGS and ARITHABORT are off";
+
+    /// <summary>
+    /// Why JSON in a parameter's inferred content (0.49) is any JSON, and what gives it a type. The IR doesn't record which read left it
+    /// so, and it is true of each: one that keeps the value whole, one of an array's elements themselves, and one of what holds it.
+    /// </summary>
+    public const string NotSaidByTheReads = "The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type.";
+
+    /// <summary>
+    /// The note on <paramref name="json"/>: which JSON it takes, and, in a parameter's inferred content (<paramref name="inferred"/>), why it
+    /// has no more of a type than that (<see cref="NotSaidByTheReads"/>).
+    /// </summary>
+    public static string AnyJson(IrAnyJson json, bool inferred)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        return (json.ObjectOrArray ? "Any JSON object or array." : "Any JSON value.") + (inferred ? " " + NotSaidByTheReads : "");
+    }
+
+    /// <summary>
     /// Why <paramref name="field"/>, a key that may be left out whatever its value (<see cref="IrPresence.Optional"/>), may be, in
     /// the words every emitter and <c>haruspex explain</c> use. In a document of one database, or for a combined field both
     /// databases give exactly as it is, it is a cause of that database's own: (0.28) the schema a column is declared with doesn't
@@ -32,7 +54,11 @@ public static class IrFieldText
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(field);
-        return document.Source.Baseline is not null && field.Sides is { } sides ? Combined(document, sides) : string.Join("; or ", Declared(document, fallback: true));
+        return document.Source.Baseline is not null && field.Sides is { } sides ? Combined(document, sides) : string.Join("; or ", Causes());
+
+        // The IR doesn't say which cause a key has, so each that the document allows is given; an overflow is the field's own reason.
+        IEnumerable<string> Causes() =>
+            field.NullableBecause.Any(r => r.Rule == IrNullRule.ArithmeticOverflow) ? [JsonLeavesOutANumber, .. Declared(document, fallback: false)] : Declared(document, fallback: true);
     }
 
     /// <summary>
@@ -127,9 +153,9 @@ public static class IrFieldText
 
         var lines = new List<string>();
         var ways = new List<string>();
-        // An unknown's code is already in the note every emitter writes on it; its way out is this comment's to give.
-        if (field.Type is IrUnknownType unknown)
-            ways.Add(IrReasons.WayOut(unknown.Reason));
+        // An unknown's code is already in the note every emitter writes on it; its ways out are this comment's to give, on one line.
+        if (IrWaysOut.OfType(document, typeName, field) is { Count: > 0 } typed)
+            ways.Add(IrWaysOut.Sentence(typed));
 
         if (IrSurprises.TypeDiffers(field) && field.Type is IrScalar { Sql: { } sql })
         {
@@ -148,8 +174,7 @@ public static class IrFieldText
             // What made it so, where a reason says (a JSON path's steps, 0.29), once each.
             var details = reasons.Where(r => r.Rule == rule && r.Detail is not null).Select(r => r.Detail).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
             lines.Add($"May be null: {IrReasons.Text(rule)} ({IrWireNames.Of(rule)}){(details.Count > 0 ? ": " + string.Join("; ", details) : "")}.");
-            if (IrReasons.WayOut(rule) is { } way)
-                ways.Add(way);
+            ways.AddRange(IrWaysOut.OfNull(document, typeName, field, rule).Select(w => IrWaysOut.Sentence([w])));
         }
 
         if (field.Presence == IrPresence.Optional)
@@ -157,7 +182,7 @@ public static class IrFieldText
         else if (IrSurprises.AbsentWhenNull(field))
             lines.Add($"Left out when null, as {KeyLeftOutWhenNull}.");
 
-        lines.AddRange(ways.Distinct(StringComparer.Ordinal).Select(w => "To change it: " + w + "."));
+        lines.AddRange(ways.Distinct(StringComparer.Ordinal).Select(w => "To change it: " + w));
         lines.Add("Why: " + IrFieldPlaces.Command(document, typeName, field));
         return lines;
     }
@@ -200,8 +225,11 @@ public static class IrFieldText
         var lines = new List<string>();
         if (obj.Results is not { } results)
         {
-            foreach (var unknown in document.Unknowns.Where(u => u.Object == obj.Id && u.Path == "results").Select(u => u.Reason).Distinct())
-                lines.Add($"Its result sets can't be listed: {IrReasons.Text(unknown)} ({IrWireNames.Of(unknown)}). To change it: {IrReasons.WayOut(unknown)}.");
+            foreach (var unknown in document.Unknowns.Where(u => u.Object == obj.Id && u.Path == "results").DistinctBy(u => u.Reason))
+            {
+                var ways = IrWaysOut.Of(document, unknown);
+                lines.Add($"Its result sets can't be listed: {IrReasons.Text(unknown.Reason)} ({IrWireNames.Of(unknown.Reason)}).{(ways.Count > 0 ? " To change it: " + IrWaysOut.Sentence(ways) : "")}");
+            }
         }
         else
         {

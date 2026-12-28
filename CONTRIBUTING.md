@@ -58,8 +58,9 @@ dotnet format
 ```
 
 CI builds and runs the unit tests on Windows, macOS and Linux, since haruspex must write the same bytes on each; the
-differential tests run on Linux alone, where SQL Server's container does. It also compiles the command line ahead of time for
-each platform (Native AOT, `-p:HaruspexNativeAot=true`), so a change that breaks trimming or AOT fails there, runs each
+differential tests run on Linux alone, where SQL Server's container does, in three parts at once, each with a server of its
+own. A new test class runs in the third part unless `ci.yml` lists it for another. CI also compiles the command line ahead of
+time for each platform (Native AOT, `-p:HaruspexNativeAot=true`), so a change that breaks trimming or AOT fails there, runs each
 binary once on the example application, checks that each Linux binary needs no newer glibc and no higher x86-64 level than
 [packaging/npm](packaging/npm/README.md) says, and keeps it, with the licences that go with it, as an artifact of the run. From
 those binaries it packs the npm tarballs ([packaging/npm](packaging/npm/README.md)), installs them into an empty project on
@@ -176,7 +177,7 @@ refreshed is in [tests/corpus/README.md](tests/corpus/README.md).
 
 **A change that lowers a figure below the coverage bar says why, or doesn't merge.** `CoverageBarTests` holds every corpus to
 its floor in `tests/corpus/coverage-bar.json`, and the corpora written as applications' databases to 1.0's promise, whatever
-the pages say. To lower a floor, append an entry with the new counts and a reason naming the slice or decision; lowering the
+the pages say. To lower a floor, append an entry with the new counts and a reason naming the decision or the change; lowering the
 promise needs a decision of its own. When a change types more, raise the floors it passes in the same commit
 ([decision 0172](docs/decisions/0172-a-coverage-bar-that-can-t-fall-unnoticed.md);
 [how](tests/corpus/README.md#the-coverage-bar)).
@@ -188,7 +189,7 @@ rewritten harvest are the whole change.
 
 1. **Check its licence.** It must be public, and its licence or terms must allow downloading it for analysis. A repository
    with no licence is a pause, not a yes: all rights are reserved, and publishing counts from it is the project's act, so ask
-   the maintainer first. A copyleft licence is fine, since nothing from the corpus is committed.
+   the maintainer first. A copyleft licence is fine, since none of the corpus's code is committed.
 2. **Add its entry** to `tests/corpus/fetched.json`, in the format
    [the corpus README](tests/corpus/README.md#the-manifest) gives: an `id`, its name and kind, the repository, the licence
    and its notices, the paths to take, how to read it, and what it is. Leave `commit`, `committed` and `files` empty.
@@ -204,8 +205,9 @@ rewritten harvest are the whole change.
 5. **Rewrite the harvest** with `HARUSPEX_ACCEPT=1 dotnet test --filter CorpusHarvestTests`, and read it. The page heads each
    corpus with its name, so if `tests/prose/check.sh` flags the name, add it to `.cspell/words.txt` and to the heading
    exceptions in `.vale/styles/haruspex/Headings.yml`, beside the other corpora's, since it is a name.
-6. **Commit the entry and the page together.** Nothing else from the corpus is committed: not its code, not a name from it,
-   not the IR or Zod haruspex makes of it. A gap it shows becomes a fixture of invented SQL, never a copy of its code.
+6. **Commit the entry and the page together.** Nothing else from the corpus is committed: not its code, nor
+   the IR or Zod haruspex makes of it. A name from it is committed only in the manifest's file paths and, for a corpus under a
+   permissive licence, in the `reason` of a lowered floor that needs it. A gap it shows becomes a fixture of invented SQL, never a copy of its code.
 
 ## Writing
 
@@ -255,35 +257,42 @@ split into parts along the constructs it covers. The families today:
 | Family | Unit tests | Observation tests | Fixture | Reference section |
 |---|---|---|---|---|
 | Statement flow | `StatementFlowTests` | `StatementFlowObservationTests` | `tests/fixtures/flow` | "The state", "Result sets are positional", "CTEs" |
-| Calls | `ExecTests` | `ExecObservationTests` | `tests/fixtures/calls` | "Calls" |
+| Calls | `ExecTests` | `ExecObservationTests`, `ResultSetGridTests` | `tests/fixtures/calls` | "Calls" |
 | Numbered procedures | `NumberedProcedureTests` | `NumberedProcedureObservationTests` | none | "Calls", [decision 0213](docs/decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md) |
 | Refinement | `RefinementTests` | `RefinementObservationTests` | `tests/fixtures/refine` | "Refinement" |
 | Writes | `DmlTests` | `DmlObservationTests`, `DdlTriggerObservationTests` | `tests/fixtures/dml` | "DML", "Triggers", "Cursors" |
 | APPLY and views | `ApplyViewTests` | `ApplyViewObservationTests` | `tests/fixtures/apply` | "APPLY", "Views" |
-| PIVOT and UNPIVOT | `PivotTests` | `PivotObservationTests` | `tests/fixtures/pivots` | "PIVOT and UNPIVOT" |
+| PIVOT and UNPIVOT | `PivotTests`, `LostRowTests` | `PivotObservationTests`, `LostRowObservationTests` | `tests/fixtures/pivots` | "PIVOT and UNPIVOT" |
 | Expressions | `ExpressionTests`, with `LineContinuationTests` in `tests/Haruspex.Tests/Syntax` | `ExpressionObservationTests`, `BitwiseGridTests`, `OperatorGroupingObservationTests`, `LineContinuationObservationTests` | `tests/fixtures/tabs` | "Expressions", "Literals" |
 | Numbers | `NumericTests` | `NumericObservationTests`, `ArithmeticGridTests` | `tests/fixtures/ledger` | "Decimal arithmetic", "Numeric functions" |
-| Compound assignments | `CompoundAssignmentTests` | `CompoundAssignmentObservationTests`, `ColumnCompoundAssignmentObservationTests` | `tests/fixtures/flow` | "A compound assignment", [decision 0224](docs/decisions/0224-a-compound-assignment-is-its-operation-converted-to-the-variable-s-type.md), [decision 0227](docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md) |
-| Objects the server refuses to create | `RefusedObjectTests` | `BindingObservationTests` (`BindingObservationTests.RefusedObjects.cs`, `BindingObservationTests.RefusedDerivedTables.cs`, `BindingObservationTests.RefusedReads.cs`, `BindingObservationTests.RefusedParsed.cs`, `BindingObservationTests.RefusedDocuments.cs`), `RefusedOperatorObservationTests`, `RefusedConversionObservationTests`, `RefusedTableObservationTests`, `RefusedTypeObservationTests`, `RefusedScriptObservationTests`, `OperandPairGridTests`, `OperandTypeObservationTests`, `CastGridTests`, `ArgumentTypeGridTests`, `ComparedTypeObservationTests`, `RefusedExpressionObservationTests` | none | "Objects the server refuses to create", [decision 0225](docs/decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md), [decision 0232](docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md), [decision 0233](docs/decisions/0233-an-operator-the-server-refuses-refuses-its-module.md), [decision 0234](docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md), [decision 0235](docs/decisions/0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md), [decision 0236](docs/decisions/0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md) |
+| Compound assignments | `CompoundAssignmentTests` | `CompoundAssignmentObservationTests`, `ColumnCompoundAssignmentObservationTests`, `SetColumnObservationTests` | `tests/fixtures/flow` | "A compound assignment", [decision 0224](docs/decisions/0224-a-compound-assignment-is-its-operation-converted-to-the-variable-s-type.md), [decision 0227](docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md) |
+| Statements that always fail | `FailingStatementTests` | `FailingStatementObservationTests` | none | "The state", [decision 0263](docs/decisions/0263-a-statement-that-always-fails-is-warned-of.md) |
+| Objects the server refuses to create | `RefusedObjectTests` | `RefusedObjectObservationTests`, `RefusedDerivedTableObservationTests`, `RefusedParseObservationTests`, `RefusedDocumentObservationTests`, `RefusedOperatorObservationTests`, `RefusedConversionObservationTests`, `RefusedTableObservationTests`, `RefusedQueryObservationTests`, `RefusedTypeObservationTests`, `RefusedScriptObservationTests`, `OperandPairGridTests`, `OperandTypeObservationTests`, `CastGridTests`, `ArgumentTypeGridTests`, `ComparedTypeObservationTests`, `RefusedExpressionObservationTests`, `RefusedClauseObservationTests`, `RefusedXmlDocumentObservationTests`, `RefusedWriteObservationTests`, `RefusedCollationObservationTests`, `CollationSweepObservationTests` | none | "Objects the server refuses to create", [decision 0225](docs/decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md), [decision 0232](docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md), [decision 0233](docs/decisions/0233-an-operator-the-server-refuses-refuses-its-module.md), [decision 0234](docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md), [decision 0235](docs/decisions/0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md), [decision 0236](docs/decisions/0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md), [decision 0257](docs/decisions/0257-strings-whose-collations-conflict-refuse-their-module.md) |
 | CASE and its kin | `CaseTests` | `CaseObservationTests` | `tests/fixtures/cases` | "CASE, IIF, CHOOSE and NULLIF", "COALESCE and ISNULL over JSON" |
-| What the server folds | `FoldingTests` | `FoldingObservationTests` | `tests/fixtures/folds` | "What the server folds" |
+| A column that is only `NULL` | `NullColumnTests` | `NullColumnObservationTests`, `OperandTypeObservationTests` | none | "A column that is only NULL" |
+| What the server folds | `FoldingTests`, `QueryLevelTests` | `FoldingObservationTests` | `tests/fixtures/folds` | "What the server folds" |
 | Built-in functions | `FunctionTests` | `FunctionObservationTests` | `tests/fixtures/funcs` | "Built-in functions", "Window functions" |
+| How long a string cut by characters is | `CharacterWidthTests` | `CutStringObservationTests` | `tests/fixtures/funcs` | "Lengths counted in characters", [decision 0243](docs/decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md) |
 | A call's clauses, and `COLLATE` | `FunctionTests` (`FunctionTests.Clauses.cs`), `ClauseTableTests` | `ClauseObservationTests` | `tests/fixtures/funcs` | "Clauses" |
+| Functions of a type haruspex has no scalar model of | `OpaqueFunctionTests` | `OpaqueFunctionObservationTests` | none | "Built-in functions", "Window functions" |
 | Table-valued functions | `TableFunctionTests` | `TableFunctionObservationTests` | `tests/fixtures/tabs` | "Table-valued functions" |
 | CLR functions | `ClrFunctionTests` | `ClrFunctionObservationTests` | none | "CLR functions", [decision 0148](docs/decisions/0148-a-clr-function-is-typed-from-its-declaration.md) |
-| A value the server may compute again | `ComputedAgainTests` | `ComputedAgainObservationTests` | none | "CLR functions", [decision 0150](docs/decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) |
+| A value the server may compute again | `ComputedAgainTests`, `UnreadCalleeTests`, `UnreadSourceTests` | `ComputedAgainObservationTests` | none | "CLR functions", [decision 0150](docs/decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) |
 | What a filter proves of a column's value | `FilterValueTests` | `FilterValueObservationTests` | `tests/fixtures/sets` | "Refinement", [decision 0153](docs/decisions/0153-a-filter-proves-the-values-it-compares-a-column-with.md) |
 | Parameters a guard refuses NULL | `NullArgumentTests` | `StatementFlowObservationTests` (`StatementFlowObservationTests.Refusals.cs`, `StatementFlowObservationTests.Raises.cs`), `MssqlDriverObservationTests` | `tests/fixtures/wicket` | "Parameters a guard refuses NULL", "Conditions that can't raise", [decision 0158](docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md), [decision 0161](docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md) |
 | What a declared temporary table or table variable holds | `StoredFactsTests` | `StoredFactsObservationTests` | `tests/fixtures/scopes`, `tests/fixtures/sets` | "What a declared column stores", [decision 0155](docs/decisions/0155-a-declared-table-holds-what-its-writes-stored.md) |
+| How many rows a body's own table has | `OneRowTableTests`, `HeldRowsTests` | `OneRowTableObservationTests`, `GuaranteeObservationTests` | none | "How many rows a body's own table has", [decision 0262](docs/decisions/0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md) |
 | Full-text table functions | `FullTextTests` | `FullTextObservationTests` | `tests/fixtures/glossary` | "Full-text table functions", [decision 0135](docs/decisions/0135-a-full-text-search-s-key-is-its-key-column-s-type-and-its-rank-is-nullable.md) |
 | Set operations and joins | `SetJoinTests` | `SetJoinObservationTests` | `tests/fixtures/sets` | "Set operations", "CROSS JOIN and FULL OUTER JOIN", "OPENJSON" |
 | Combining types | `SetTypeTests` | `SetTypeObservationTests`, `SetTypeGridTests` | `tests/fixtures/bazaar` | "Combining types" |
 | JSON traced | `JsonTracingTests` | `JsonTracingObservationTests` | `tests/fixtures/kits` | "JSON built here, traced", "OPENJSON" |
 | JSON keys and JSON and XML paths without `N` | `JsonOtherTextTests`, `XmlSchemaTests` | `JsonTracingObservationTests`, `XmlSchemaObservationTests` | none | "Paths into JSON", "XML values" |
 | JSON text that is cut | `JsonTextCutTests` | `JsonTextCutObservationTests` | none | "JSON text that is cut" |
+| Text written raw into JSON | `RawJsonTests` | `RawJsonObservationTests` | none | "Text written raw into JSON", [decision 0249](docs/decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md) |
 | JSON assembled as text | `JsonAssembledTests` | `JsonAssembledObservationTests` | `tests/fixtures/beads` | "JSON assembled as text" |
 | `FOR JSON AUTO` and `ROOT` | `ForJsonAutoTests` | `ForJsonObservationTests` (`ForJsonObservationTests.Auto.cs`) | `tests/fixtures/nests` | "FOR JSON AUTO and ROOT", [decision 0144](docs/decisions/0144-for-json-auto-is-typed-from-observed-nesting.md) |
 | JSON constructors | `JsonConstructorTests` | `JsonConstructorObservationTests` | `tests/fixtures/payloads` | "JSON constructors" |
+| The type of JSON | `JsonConstructorTests` | `JsonTypeObservationTests` | none | "The type of JSON" |
 | Functions that return JSON | `JsonFunctionTests` | `JsonFunctionObservationTests` | `tests/fixtures/trees` | the guide's [Summaries and recursion](docs/internals/07-summaries-and-recursion.md) |
 | JSON declared for a column | `DeclaredColumnTests` | `DeclaredColumnObservationTests` | `tests/fixtures/parcels` | "JSON declared for a column", [decision 0093](docs/decisions/0093-a-column-s-json-is-part-of-its-type-completed-by-the-config.md) |
 | Calls to REST endpoints | `RestEndpointTests` | `RestEndpointObservationTests` | `tests/fixtures/tariffs` | "Calls to REST endpoints", [decision 0140](docs/decisions/0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md) |
@@ -301,27 +310,38 @@ split into parts along the constructs it covers. The families today:
 | JSON in `varchar` text, through its code page | `CodePageReadTests`, `CodePageTextTests` | `CodePageObservationTests` | none | "JSON declared for a column", [decision 0145](docs/decisions/0145-varchar-json-is-read-through-its-code-page.md) |
 | A key a writer may escape, read by a path | `EscapedKeyTests`, `KeySpellingTests` | `EscapedKeyObservationTests` | none | "Paths into JSON", [decision 0147](docs/decisions/0147-a-key-a-writer-may-escape-may-be-missing-from-a-path.md) |
 | Read uncommitted | `ReadUncommittedTests` | `ReadUncommittedObservationTests` | `tests/fixtures/tabs` | [decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md) |
+| Rows no constraint judged | `RowsNotJudgedTests` | `GuaranteeObservationTests` | `tests/fixtures/apply` | [decision 0251](docs/decisions/0251-a-row-no-constraint-judged-keeps-its-columns-types.md) |
+| Reads by a scan | `ScannedReadTests`, `RepeatedLookupTests`, `WrappedLookupTests`, `RepeatedRowsTests`, `KeyScanTests`, `KeyScansTests`, `HintedCteTests`, `CalledByDatabaseTests` | `GuaranteeObservationTests` | `tests/fixtures/apply`, `tests/fixtures/silo` | [decision 0242](docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md) |
+| The type that reads a key of a parameter's JSON, compared with a baseline's | `IrFitTests` (`IrFitTests.KeyReads.cs`) | `KeyReadTypeObservationTests`, `KeyReadValueObservationTests`, `BaselineFitTests` (`BaselineFitTests.Content.cs`) | none | [decision 0185](docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md), [decision 0241](docs/decisions/0241-a-type-fits-only-where-the-server-keeps-every-value.md) |
+| The database's collation in the IR, compared with a baseline's | `IrDatabaseCollationTests`, `IrFitTests` (`IrFitTests.KeyReads.cs`) | none | none | [decision 0254](docs/decisions/0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md) |
 | The compatibility level | `SqlProjectReaderTests`, `DeclaredLevelTests`, `LevelRefusalTests` | `CompatibilityLevelObservationTests`, `LevelDifferenceObservationTests` | | "What a compatibility level refuses", [decision 0200](docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md), [decision 0201](docs/decisions/0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md), [decision 0231](docs/decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md) |
 | The callers' session | `SessionTests` | `SessionObservationTests` | `tests/fixtures/meters` | "The callers' session" |
 | Masked columns | `MaskingTests` | `MaskingObservationTests` | `tests/fixtures/fittings` | "Masked columns", [decision 0118](docs/decisions/0118-a-masked-column-claims-only-its-type-nullability-and-greatest-length.md) |
 | Precision lost | `PrecisionLossTests` | `PrecisionLossObservationTests`, `PrecisionLossGridTests` | `tests/fixtures/assays` | "Precision lost" |
 | Binary values | `BinaryTests` | `BinaryObservationTests` | `tests/fixtures/gallery` | "Binary values", [decision 0081](docs/decisions/0081-binary-values-are-a-kind-of-their-own-counted-in-bytes.md) |
 | XML values | `XmlTests`, `XmlExpressionTests`, `XmlSchemaTests` | `XmlObservationTests`, `XmlExpressionObservationTests`, `XmlSchemaObservationTests` | `tests/fixtures/loom` | "XML values", [decision 0133](docs/decisions/0133-an-xml-value-is-a-kind-of-its-own-a-branded-string.md), [decision 0137](docs/decisions/0137-xml-s-nodes-query-for-xml-and-openxml-are-typed-as-the-server-gives-them.md), [decision 0139](docs/decisions/0139-xml-is-typed-from-its-schema-collection-where-the-schema-proves-it.md) |
-| Vectors | `VectorTests`, `ParameterTests.JsonColumns.cs` | `VectorObservationTests`, `VectorParameterObservationTests`, `TableTypeJsonObservationTests` | | "Vectors", "Table-valued parameters", [decision 0184](docs/decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md), [decision 0188](docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md), [decision 0196](docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md), [decision 0231](docs/decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md) |
+| Vectors | `VectorTests`, `VectorFromJsonTests`, `ParameterTests.JsonColumns.cs` | `VectorObservationTests`, `VectorParameterObservationTests`, `TableTypeJsonObservationTests` | | "Vectors", "Table-valued parameters", [decision 0184](docs/decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md), [decision 0188](docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md), [decision 0196](docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md), [decision 0231](docs/decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md) |
 | Graph tables | `GraphIdTests` | `GraphTableObservationTests` | `tests/fixtures/routes` | "Graph tables" and "Shortest paths", [decision 0186](docs/decisions/0186-a-graph-id-is-json-text-holding-its-object.md), [decision 0191](docs/decisions/0191-a-shortest-path-s-aggregate-is-the-ordinary-aggregate-over-at-least-one-step.md), [binding](docs/internals/03-binding.md) |
 | Canonical value sets | `CanonicalValueSetTests` | `CanonicalValueSetObservationTests`, `CollationFoldGridTests` | `tests/fixtures/tannery` | [decision 0043](docs/decisions/0043-a-value-set-is-canonical-by-a-fold-observed-from-the-server.md) |
 | A literal's own value set, and sets converted through expressions | `LiteralValueSetTests` | `LiteralValueSetObservationTests` | `tests/fixtures/bazaar` | "Closed value sets through expressions", [decision 0229](docs/decisions/0229-a-literal-is-its-own-value-and-an-operand-s-set-is-converted-with-it.md) |
-| SQLCMD variables | `SqlcmdVariableTests` | `SqlcmdVariableObservationTests` | `tests/fixtures/kiosk` | [decision 0046](docs/decisions/0046-a-sqlcmd-variable-in-a-body-is-unknown.md) |
+| A name that a script gives to another object | `ReplacedNamesTests` | `VariableNameObservationTests` | none | [decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md) |
+| `GO` with a count or a `;` | `BatchCountTests`, `JoinedBatchTests` | `RepeatedBatchObservationTests`, `JoinedBatchObservationTests` | none | [decision 0259](docs/decisions/0259-go-with-a-count-runs-its-batch-that-often.md) |
+| A key that a script adds to a table | `SkippedKeyTests` | `SkippedKeyObservationTests`, `GuardedCommitObservationTests` | none | [decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md) |
+| A definition in a transaction that may not be committed | `UncommittedDefinitionTests` | `UncommittedDefinitionObservationTests` | none | [decision 0264](docs/decisions/0264-a-definition-counts-only-where-it-is-surely-committed.md) |
+| SQLCMD variables | `SqlcmdVariableTests`, `VariableNamesTests`, `StringsWithVariablesTests` | `SqlcmdVariableObservationTests`, `VariableNameObservationTests`, `StringWithVariableObservationTests` | `tests/fixtures/kiosk` | [decision 0046](docs/decisions/0046-a-sqlcmd-variable-in-a-body-is-unknown.md) |
 | Result columns without a name | `UnnamedColumnTests` | `UnnamedColumnObservationTests`, with the driver's in `MssqlDriverObservationTests` (`MssqlDriverObservationTests.UnnamedColumns.cs`) | `tests/fixtures/tallies` | "A select list's names", [decision 0159](docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md) |
-| Columns SQL Server can't find | `ColumnNotFoundTests` | `BindingObservationTests` (`BindingObservationTests.ColumnsNotFound.cs`) | none | "Columns SQL Server can't find", [decision 0230](docs/decisions/0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md) |
+| Columns SQL Server can't find | `ColumnNotFoundTests` | `BindingObservationTests` (`BindingObservationTests.ColumnsNotFound.cs`, `BindingObservationTests.ColumnsNotFoundInTriggers.cs`, `BindingObservationTests.Properties.cs`), `UnreadAssignmentObservationTests` | none | "Columns SQL Server can't find", [decision 0230](docs/decisions/0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md), [decision 0260](docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md) |
 | `SELECT *` | `SelectStarTests` | `SelectStarObservationTests` | `tests/fixtures/haberdashery` | "`SELECT *`", [decision 0047](docs/decisions/0047-a-star-is-bound-against-the-tables-the-project-defines.md) |
 | Parameters | `ParameterTests` | `ParameterObservationTests` | `tests/fixtures/till` | "Parameters" |
+| Parameters of a procedure a script changes | `ChangedParameterTests` | `ChangedParameterObservationTests` | none | "Parameters", [decision 0261](docs/decisions/0261-a-changed-procedure-s-parameters-have-no-type.md) |
 | Descriptions | `DescriptionTests`, with `DescriptionFinderTests` and `ExtendedPropertyCallsTests` in `tests/Haruspex.Tests/Sources` | `DescriptionObservationTests` | `tests/fixtures/lectern` | "Descriptions", [decision 0128](docs/decisions/0128-a-column-s-description-reaches-the-fields-that-are-that-column.md) |
-| Binding | `BinderTests`, in `tests/Haruspex.Tests/Semantics` | `BindingObservationTests` | `tests/fixtures/scopes` | the Semantics README's "How data flows through it" |
+| Binding | `BinderTests`, in `tests/Haruspex.Tests/Semantics` | `BindingObservationTests`, `NameComparisonObservationTests`, `NameCharacterObservationTests` | `tests/fixtures/scopes` | the Semantics README's "How data flows through it" |
+| The collation names are compared by | `NameComparisonTests`, `NameMapTests`, `OtherSpellingTests`, `MeetingNamesTests`, `ConstructTests` (`ConstructTests.Collations.cs`) | `NameCollationObservationTests`, `NameClaimObservationTests`, `RefusedNameObservationTests` | none | [decision 0220](docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md), [decision 0248](docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md), [decision 0265](docs/decisions/0265-a-name-that-may-be-another-s-in-another-case-is-unknown.md) |
 | Names a body may change | `NameChangeTests`, `QueryFileChangeTests` | `BindingObservationTests` (`BindingObservationTests.NameChanges.cs`) | none | "Flow statements", [binding](docs/internals/03-binding.md) |
+| Objects a statement renames or moves | `RenamedObjectTests`, and `ObjectNameTextTests` in `tests/Haruspex.Tests/Sources` | `RenamedObjectObservationTests` | none | [binding](docs/internals/03-binding.md) |
 | Query files | `QueryFileTests` | `QueryParameterObservationTests`, `QueryTextObservationTests` | the invented shop in `InferQuery.Shop` (`tests/Shared`) | "Query files", [decision 0059](docs/decisions/0059-a-query-file-s-parameters-are-typed-from-their-uses.md) |
 
-Fourteen classes are named otherwise, for what they cover across families: `ConstructTests` (queries, results and sources
+Seventeen classes are named otherwise, for what they cover across families: `ConstructTests` (queries, results and sources
 in general, with `FOR JSON`'s rules in `ForJsonObservationTests` and `tests/fixtures/orders`), `FactFlowTests` (facts a
 value carries through expressions), `ValueEqualityTests` (the laws equality of values and shapes keeps, over a generated
 sample), `LatticeLawTests` (the laws of each fact's lattice and of the join of values, over a generated sample), `FixedPointTests`
@@ -331,7 +351,9 @@ the server), `OpaqueSweepTests` (a value of no type haruspex models through ever
 running each claim on the server), `TypePairTests` (every type beside every other, in each construct that gives its values one type), `ConversionsTests` (the table of conversions as
 data, each row observed in `ConversionObservationTests`), `FunctionTableTests` (the table of built-in functions as data: a row
 for each function of the catalogue, each observed), `GuaranteeObservationTests` (what the README's assumptions and known gaps
-say SQL Server does) and, in Semantics, `BuiltInTypeObservationTests` (the
+say SQL Server does), `SeveralObjectsTests`, `SeveralObjectsLocalTableTests`, `HeldRowsTests` and `SeveralObjectsNamedKeyTests` (the warning for
+`WITHOUT_ARRAY_WRAPPER` over several rows, over a body's own table filled once, and over a name filtered by its key, observed in
+`SeveralObjectsObservationTests`) and, in Semantics, `BuiltInTypeObservationTests` (the
 catalogue of built-in types, row by row, against the server) and `SchemaFactsTests` (what types, alias types and CHECK constraints
 guarantee, observed in `CheckConstraintObservationTests` on `tests/fixtures/checks`). `OPENJSON` belongs to two families: as
 a source of rows with its `WITH` columns (`SetJoinTests.OpenJson.cs`), and reading JSON a procedure built and traced
@@ -450,7 +472,7 @@ dictionary of common misspellings is CC BY-SA 4.0, and `elkjs`, a layout engine 
 never calls, is EPL-2.0. Both would matter only to someone redistributing them, which this repository does not.
 
 The corpora are data, not dependencies. The fetched ones are never in the repository: each is under its own licence, named
-in `tests/corpus/fetched.json`, and only counts made from it are committed. Every file in the repository that isn't
+in `tests/corpus/fetched.json`, and only counts made from it and the manifest's file paths are committed, with a name in a lowered floor's reason. Every file in the repository that isn't
 haruspex's own is in this list, with its licence beside it and a record of where it came from. A new one is added to the list
 with both.
 

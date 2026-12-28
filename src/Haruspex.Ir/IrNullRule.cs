@@ -229,7 +229,7 @@ public enum IrNullRule
     NullAccepted,
 
     /// <summary>
-    /// It is encrypted, decrypted or signed with a key that may not be usable (in provisional 0.49), and gives NULL then rather than
+    /// It is encrypted, decrypted or signed with a key that may not be usable (in 0.49), and gives NULL then rather than
     /// an error: in SQL Server, a symmetric key not open in the session (<c>ENCRYPTBYKEY</c>, <c>DECRYPTBYKEY</c>), or a key,
     /// passphrase, password or authenticator that doesn't fit the bytes it is given (bytes that are another key's ciphertext or no
     /// ciphertext at all, a wrong passphrase, a protected private key's missing password, or a certificate's wrong one). Where it is

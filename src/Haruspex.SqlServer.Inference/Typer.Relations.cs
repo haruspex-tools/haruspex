@@ -46,6 +46,7 @@ internal sealed partial class Typer
         return new([.. definition.Columns.Select(c => c.Name)], [.. definition.Columns.Select(c => DeclaredValue(definition, c, named, temporary: false))], null)
         {
             Keys = [.. TableKeys(definition)],
+            Widths = [.. definition.Columns.Select(c => DeclaredWidths(c, DatabaseWidths))],
             From = definition.Type is { } type ? [.. type.Columns.Select(c => (EquatableArray<IrSourceColumn>)[TypeColumn(type, c)])] : null,
         };
     }
@@ -99,8 +100,14 @@ internal sealed partial class Typer
         // A cursor's query takes its variables as they were when its DECLARE ran (observed:
         // A_cursors_query_takes_its_variables_as_they_are_when_it_is_declared), not where the FETCH reads it: any value of
         // the variable's declared type, which every assignment converts to, or null.
+        // A vector there may be one that was never checked against its type (Unchecked).
         if (scope.Fetched && DeclaredShape(resolved) is { } declared)
+        {
+            if (IsVector(declared))
+                return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"a cursor's query takes {name} as it was when the cursor was declared, which is not followed, so it may be a vector of another length than its type's.", At(variable)));
+
             return Value.Computed(declared, Because(IrNullRule.Variable, name, declared), value.IsLiveJson) with { IsLongJson = value.IsLongJson };
+        }
 
         // A variable holding JSON built here holds it as text.
         return scope.State.Json.TryGetValue(new VariableSlot(name), out var slot) ? slot.Read(value) : value;
@@ -190,9 +197,9 @@ internal sealed partial class Typer
         }
 
         if (!column.IsComputed && SchemaRules.ResolveType(model, column.Type)?.Type == BuiltInType.Json)
-            return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{where} is a json column: its shape is in the data.", column.At), because, IsLiveJson: true) { IsLongJson = true };
+            return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{where} is a json column: its shape is in the data.", column.At), because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
         if (!column.IsComputed && VectorShape(SchemaRules.ResolveType(model, column.Type)?.Scalar, column.At) is { } vector)
-            return new Value(vector, because, IsLiveJson: true);
+            return new Value(vector, because, IsLiveJson: true) { IsTypeJson = false };
 
         var shape = ColumnShape(table, table.Name, column);
         return shape is UnknownShape unknown ? Value.Unknown(unknown) : Value.Computed(shape, because);
@@ -219,13 +226,31 @@ internal sealed partial class Typer
         // No reader reaches this with a repeated name today: the walker blocks such a statement first (Walker.Blocked), and a view
         // or function gives its own reason first (NotCreated). It stays, so that a new reader can't let the later CTE win.
         if (CommonTables.Repeated(with, model.Names) is var (repeated, why))
-            return failed(Unsupported(IrUnknownReason.UnsupportedQuery, $"This query is not typed: {why}.", At(repeated)));
+            return failed(Unsupported(IrUnknownReason.Refused, $"This query is not typed: {why}.", At(repeated)));
 
         var bound = binder.BindWith(with, at.Names);
         var scope = at.In(QueryScope.Empty(null, bound.Names));
         foreach (var cte in bound.Ctes)
-            scope = scope.Naming(cte.Symbol, Cte(cte, scope));
+        {
+            // Read here without a hint, and again for a hint on its name where a source has one (NamedRelation).
+            var before = scope;
+            var relation = new NamedRelation(hint => Hinted(cte, before, hint));
+            _ = relation.Values;
+            scope = scope.Naming(cte.Symbol, relation);
+        }
+
         return body(scope);
+    }
+
+    /// <summary>
+    /// What a CTE holds where its name has a hint. One that is scanned keeps the count of rows it would have if every key were
+    /// sought, which no scan changes, so that HAR2112 can say what the scan costs: an inline function in it is read under a scan
+    /// as one read uncommitted is, which takes that count away too.
+    /// </summary>
+    private LocalRelationValues Hinted(BoundCommonTable cte, ReadScope before, NameHint hint)
+    {
+        var holds = Cte(cte, before.Under(hint));
+        return hint.Scans ? holds with { SoughtRows = Cte(cte, before.Under(hint with { Scans = false })).SoughtRows } : holds;
     }
 
     /// <param name="bound">The CTE, bound.</param>
@@ -240,7 +265,9 @@ internal sealed partial class Typer
         if (!symbol.IsRecursive)
         {
             var row = Query(bound.Query, scope);
-            return ForXmlRelation(symbol, symbol.Definition.QueryExpression, symbol.Definition.Columns, row) ?? Holds(symbol, row) ?? Unlisted(name, row, at);
+            return ForXmlRelation(symbol, symbol.Definition.QueryExpression, symbol.Definition.Columns, row) ?? (Holds(symbol, row) is { } relation
+                ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, CommittedKeys = r.CommittedKeys, SoughtRows = r.SoughtRows, KeylessRows = r.KeylessRows, KeylessRowsForEachRow = r.KeylessRowsForEachRow, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
+                : Unlisted(name, row, at));
         }
 
         // A recursive CTE is an anchor member, then recursive members, each joined by UNION ALL; SQL Server refuses any
@@ -269,11 +296,14 @@ internal sealed partial class Typer
 
         // A recursive member's row is a value of the CTE too, so a column keeps a description only where every member's gives the same.
         var described = current.Descriptions?.ToList() ?? [];
+
+        // The server refuses a member's string of another collation than the anchor's, as it does one of another type, so the
+        // widths are the anchor's.
         var iteration = FixedPoint.Iterate(
             anchor,
             values =>
             {
-                var pass = scope.Naming(symbol, current with { Values = values });
+                var pass = scope.Naming(symbol, new NamedRelation(current with { Values = values }));
                 var next = values.ToList();
                 foreach (var member in members.Skip(1).Cast<BoundSpecification>())
                 {
@@ -297,11 +327,15 @@ internal sealed partial class Typer
 
         return iteration.End switch
         {
-            IterationEnd.Settled => current with { Values = iteration.Last, Descriptions = current.Descriptions is null ? null : [.. described] },
+            IterationEnd.Settled => current with { Values = iteration.Last, LookedUp = cardinality.LookedUp(bound.Query, scope, isRelation: true), LookedUpInTest = cardinality.LookedUp(bound.Query, scope, isTest: true, isRelation: true), Descriptions = current.Descriptions is null ? null : [.. described] },
             IterationEnd.Stopped => failed!, // Never null: the step stops only after setting it.
             _ => Fails(IrUnknownReason.UnresolvedRecursion, $"its columns reached no fixed point in {FixedPoint.MostPasses} passes."),
         };
     }
+
+    /// <summary>What a relation is by its query's row, and by the row as a plain lookup reads it where that differs (<see cref="Row.AsPlain"/>).</summary>
+    private static LocalRelationValues WithPlain(Row row, Func<Row, LocalRelationValues> by) =>
+        row.AsPlain is { } plain ? by(row) with { AsPlain = by(plain) } : by(row);
 
     /// <summary>
     /// What a relation over a query holds: the query's values under the names binding gave the relation (its column list, or
@@ -323,6 +357,9 @@ internal sealed partial class Typer
         {
             From = [.. row.Columns.Select(c => c.From)],
             Descriptions = [.. row.Columns.Select(c => c.Description)],
+            Widths = [.. row.Columns.Select(c => c.Widths)],
+            Untyped = [.. row.Columns.Select(c => c.IsUntyped)],
+            NullLiterals = [.. row.Columns.Select(c => c.IsNullLiteral)],
         };
     }
 
@@ -358,7 +395,7 @@ internal sealed partial class Typer
 
         // Reported where it is read, as a binding problem is; the detail names the statement that caused it.
         var value = values.Why is { } why
-            ? Value.Unknown(why with { At = at })
+            ? values.MaskedBy is { } by ? Value.Unknown(why with { At = at }).Masked(by, at) : Value.Unknown(why with { At = at })
             : ordinal >= 0 && values.Values is { } all ? all[ordinal]
             : throw new InvalidOperationException($"Binding could not list the columns of {Text(source.Syntax)}, whose values are known.");
         if (value.Shape is not UnknownShape && ordinal >= 0 && scope.Facts.Proved(source, new RelationColumnKey(ordinal)) != Facts.Proof.None)
@@ -393,7 +430,7 @@ internal sealed partial class Typer
         if (ForXmlRelation(derived, derived.Syntax.QueryExpression, derived.Syntax.Columns, row) is { } built)
             return built;
         return Holds(derived, row) is { } relation
-            ? relation with { Rows = row.Rows, AtLeastOne = row.Rows == IrCardinality.One }
+            ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, CommittedKeys = r.CommittedKeys, SoughtRows = r.SoughtRows, KeylessRows = r.KeylessRows, KeylessRowsForEachRow = r.KeylessRowsForEachRow, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
             : Unlisted(name, row, at);
     }
 

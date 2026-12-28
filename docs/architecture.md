@@ -185,7 +185,7 @@ schema rules (`SchemaRules.IsNeverNull`, `ColumnFacts`) apply to it unchanged.
 Every join is bound, `APPLY`, `CROSS JOIN` and the outer joins among them: the binder gives an `APPLY`'s right side a scope
 of its left input's sources and records which side a source is on (a `RIGHT JOIN`'s left side is optional, as a `LEFT
 JOIN`'s right side is), and Inference attaches what each relation holds, a view's read from its definition, as for derived
-tables. A permanent table changed by `ALTER TABLE` is reported with the reason `unsupported-source`, because which definition applies
-depends on the order the scripts run. The forms that can't make a column nullable, change its type, or add or remove one
+tables. A permanent table changed by `ALTER TABLE` is reported with the reason `redefined`: haruspex doesn't apply the change, and
+between two scripts nothing says which runs first. The forms that can't make a column nullable, change its type, or add or remove one
 are the exceptions: adding a constraint, checking or disabling constraints, rebuilding, and switching triggers or change
 tracking (`WeakeningStatements.OnlyTightens`).

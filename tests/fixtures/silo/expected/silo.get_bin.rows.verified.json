@@ -1,0 +1,16 @@
+{
+  "procedure": "silo.get_bin",
+  "runs": [
+    {
+      "run": "get_bin, a bin",
+      "results": [
+        {
+          "columns": [{ "name": "bin_id", "type": "int" }, { "name": "tonnes", "type": "int" }, { "name": "deliveries", "type": "int" }],
+          "rows": [
+            [1, 120, 3]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -6,7 +6,7 @@ using Haruspex.SqlServer.Semantics;
 namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
-/// A declared JSON parameter whose declaration allows a number a <c>WITH</c> column certain to run can't hold (6n-h, HAR2108): the call
+/// A declared JSON parameter whose declaration allows a number a <c>WITH</c> column certain to run can't hold (HAR2108): the call
 /// goes on with another number. Why: docs/decisions/0192-a-declared-number-a-read-changes-is-warned-of.md.
 /// </summary>
 /// <remarks>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Haruspex.Collections;
 
 namespace Haruspex.Ir;
 
@@ -110,6 +111,26 @@ public static class IrClaimText
     }
 
     /// <summary>
+    /// How a key of a parameter's JSON is read: <c>varchar(3) by a WITH column (certain to run) or part of an object kept whole</c>, or
+    /// <c>not said</c> where the document doesn't give its reads.
+    /// </summary>
+    public static string Reads(EquatableArray<IrKeyRead> reads)
+    {
+        ArgumentNullException.ThrowIfNull(reads);
+        return reads.Count == 0 ? "not said" : string.Join(" or ", reads.Select(One));
+
+        static string One(IrKeyRead read) => read.By switch
+        {
+            IrKeyReadBy.WithColumn => $"{(read.Type is { } type ? As(type) : "an unknown type")}{(read.Collation is { } collation ? " collated " + collation : "")} by a WITH column",
+            IrKeyReadBy.JsonValue => $"{(read.Type is { } type ? As(type) : "text")} by JSON_VALUE",
+            IrKeyReadBy.Object => "part of an object kept whole",
+        } + (read.Certain ? " (certain to run)" : "");
+
+        // The SQL type says all of it but the encoding a length in bytes is counted in, which the collation decides.
+        static string As(IrScalar type) => (type.Sql ?? Type(type)) + (type.Facets?.Length is { Encoding: not IrByteEncoding.Unknown } length ? $", {Length(length)}" : "");
+    }
+
+    /// <summary>
     /// A length: <c>at most 50</c>, <c>exactly 10</c>, with the unit when it is bytes and their encoding when it is known
     /// (<c>at most 20 bytes (utf8)</c>); <c>none</c> when there is none.
     /// </summary>
@@ -176,6 +197,9 @@ public static class IrClaimText
 
     /// <summary>The compatibility level declared: <c>120</c>, or <c>none declared</c>.</summary>
     public static string Level(int? level) => level is { } declared ? Count(declared) : "none declared";
+
+    /// <summary>A database's collation, by its name, or that it isn't known.</summary>
+    public static string Collation(string? collation) => collation ?? "one not known";
 
     /// <summary>A fold: how many characters it ignores and how many classes it has, or <c>none</c>.</summary>
     public static string Fold(IrFold? fold) => fold is null

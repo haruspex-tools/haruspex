@@ -1,3 +1,4 @@
+using Haruspex.SqlServer.Model;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Semantics;
@@ -50,6 +51,18 @@ public sealed class QueryScope
         ArgumentNullException.ThrowIfNull(names);
         return new(null, [row], names);
     }
+
+    /// <summary>Whether each of the sources has a name, and no two may have one between them (1011, 1012, 1013).</summary>
+    /// <param name="names">How the database compares names.</param>
+    public bool SourcesDiffer(NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        return Sources.All(s => !string.IsNullOrEmpty(s.Alias)) && names.AllDiffer([.. Sources.Select(s => s.Alias).OfType<string>()]);
+    }
+
+    /// <summary>This scope as a join's <c>ON</c> reads it: with the sources of that join alone, since one further on isn't there yet (4104).</summary>
+    /// <param name="join">A join of this scope's FROM.</param>
+    public QueryScope Under(TableReference join) => new(Parent, SourcesUnder(join), Names);
 
     /// <summary>The sources of this scope that a table reference binds: those of every table source in it, through its joins.</summary>
     /// <param name="reference">A table reference of this scope's FROM, or one inside it.</param>

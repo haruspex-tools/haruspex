@@ -466,6 +466,27 @@ public partial class ColumnDeclarationTests
         Assert.Single(hashes.Distinct());
     }
 
+    [Theory]
+    [InlineData("//server/share/settings.json")]
+    [InlineData("%5C%5C10.0.0.1/share/settings.json")]
+    public void A_reference_to_a_schema_on_a_share_is_refused_and_never_looked_for(string location)
+    {
+        using var dir = new TempDirectory();
+
+        Assert.Equal(
+            [$"schemas/settings.schema.json:1:11: error HAR3112: $ref: refers to {location}, which names a share or a device: haruspex looks there only where the config file or the command line names it, so keep a copy with your own files and refer to that."],
+            Problems(dir, $$"""{ "$ref": "{{location}}" }"""));
+    }
+
+    [Fact]
+    public void A_schema_the_config_file_itself_names_on_a_share_is_looked_for()
+    {
+        // The user wrote it. No platform has the file: on Linux and macOS the path is a folder's that isn't there.
+        using var dir = new TempDirectory();
+
+        Assert.Contains("error HAR3001", Assert.Single(Problems(dir, Read(dir, "//server.invalid/share/settings.json"))), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_column_s_json_on_the_network_is_refused_as_a_reference_to_one_is()
     {

@@ -48,7 +48,7 @@ internal sealed class QueryFiles(DatabaseModel model, Summaries summaries)
         // sp_executesql compiles the whole text before it runs any of it, so what refuses a module refuses the file, after a RETURN
         // too, and no result set comes back (ModuleRefusals, decision 0232). Where the walk reached a WITH that repeats a name, its
         // block already says why, naming the statement, as for a procedure (ProcedureCalls.NotCreated).
-        UnknownShape Unknown(string detail) => new(IrUnknownReason.UnsupportedQuery, detail, file.Span.Start);
+        UnknownShape Unknown(string detail) => new(IrUnknownReason.Refused, detail, file.Span.Start);
         var found = ModuleRefusals.Of(summaries, file, [.. parameters.Where(p => !undecided.ContainsKey(new LocalName(p.Name)))]);
         if (found is { Why.RepeatsCte: false } || (found is not null && walked.Blocker is null))
             walked = new Walked(null, [], Unknown(found.Sure ? found.Why.Detail(file.Path, "file") : found.Why.Either(file.Path, "file", resolvedAtCreate: false)), walked.Declared);
@@ -81,7 +81,7 @@ internal sealed class QueryFiles(DatabaseModel model, Summaries summaries)
                 continue;
             }
 
-            var types = uses.Where(u => u.Name == name).ToList();
+            var types = uses.Found.Where(u => u.Name == name).ToList();
             var distinct = types.Select(u => u.Type).Distinct().ToList();
             if (distinct is [var type])
             {
@@ -90,7 +90,7 @@ internal sealed class QueryFiles(DatabaseModel model, Summaries summaries)
             }
 
             parameters.Add(new Parameter(first.Name, null, IsOutput: false, Default: null, at));
-            undecided[name] = new UnknownShape(IrUnknownReason.UndecidedParameter, Undecided(first.Name, types), at);
+            undecided[name] = new UnknownShape(IrUnknownReason.UndecidedParameter, Undecided(first.Name, types, uses.Doubt(name)), at);
         }
 
         return (parameters, undecided);
@@ -100,7 +100,7 @@ internal sealed class QueryFiles(DatabaseModel model, Summaries summaries)
     /// What the uses of the file's undeclared variables say of their types, read in a walk where they are undeclared. Its
     /// declared parameters are declared there, so that what they hold types what they are used with.
     /// </summary>
-    private IReadOnlyList<ParameterUses.ParameterUse> Uses(QueryFile file)
+    private ParameterUses Uses(QueryFile file)
     {
         // The walk reads a copy of the statement list: what a body declares is bound once for each list (Bindings), and the walk
         // of what runs declares more of it.
@@ -110,16 +110,22 @@ internal sealed class QueryFiles(DatabaseModel model, Summaries summaries)
 
         var uses = new ParameterUses(model, file.Span, summaries.Bindings.For(file.Span, SchemaSearch.Caller));
         new Walker(model, file.Span, SchemaSearch.Caller, summaries, context: CallContext.Top, uses: uses).Walk(file.Declared, copy);
-        return uses.Found;
+
+        // A key compared with a parameter that has no type yet fixes no row, so what this walk says of the file's rows isn't kept: the walk
+        // of what runs says it again, with the types.
+        summaries.Several.RemoveWhere(at => at.File == file.Span.Start.File);
+        return uses;
     }
 
-    /// <summary>Why a parameter is unknown: no use decides it, or its uses decide it differently, each named with where.</summary>
-    private static string Undecided(string name, List<ParameterUses.ParameterUse> uses)
+    /// <summary>Why a parameter is unknown: no use decides it, one passed to a changed object among them, or its uses decide it differently, each named with where.</summary>
+    private static string Undecided(string name, List<ParameterUses.ParameterUse> uses, string? doubt)
     {
         var declare = $"Declare it in the file: -- @param {name} <type>.";
         if (uses.Count == 0)
         {
-            return $"No use of {name} decides its type: none is one that haruspex infers a type from. {declare}";
+            return doubt is null
+                ? $"No use of {name} decides its type: none is one that haruspex infers a type from. {declare}"
+                : $"No use of {name} decides its type: {doubt} {declare}";
         }
 
         var each = uses.GroupBy(u => u.Type).Select(g => $"{g.Key} where it is {g.First().How} ({g.First().At})");

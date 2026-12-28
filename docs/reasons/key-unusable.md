@@ -4,7 +4,7 @@ A null rule, `IrNullRule.KeyUnusable` in the IR's model. A value may be null bec
 
 ## What it means
 
-It is encrypted, decrypted or signed with a key the call may not be able to use (in 0.49, provisional), and SQL Server gives NULL
+It is encrypted, decrypted or signed with a key the call may not be able to use (in 0.49), and SQL Server gives NULL
 then rather than an error: `ENCRYPTBYKEY` and `DECRYPTBYKEY` when the symmetric key isn't open in the session; every decryption
 (`DECRYPTBYKEY`, `DECRYPTBYPASSPHRASE`, `DECRYPTBYCERT`, `DECRYPTBYASYMKEY`, `DECRYPTBYKEYAUTOCERT`, `DECRYPTBYKEYAUTOASYMKEY`) for
 bytes that are another key's ciphertext or no ciphertext at all, a wrong passphrase, or an authenticator that is wrong, missing or
