@@ -509,6 +509,12 @@ internal sealed class FunctionSummaries
             ? new ObjectName(schema.Value, call.FunctionName.Value)
             : null;
 
+    /// <summary>The same for a call written <c>database.schema.name(…)</c> too, with its database, which haruspex can't tell from this one.</summary>
+    internal static ObjectName? CalleeAnywhere(FunctionCall call) =>
+        call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: [var database, var schema] }
+            ? new ObjectName(schema.Value, call.FunctionName.Value) with { Database = database.Value }
+            : Callee(call);
+
     private sealed class CallVisitor : TSqlFragmentVisitor
     {
         public List<ObjectName> Calls { get; } = [];

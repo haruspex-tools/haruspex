@@ -84,12 +84,17 @@ internal sealed partial class Typer
         public override void Visit(FunctionCall node)
         {
             MayDiffer |= !(node.CallTarget is null && node.OverClause is null && (IsAggregate(node) || TypingOf(node) is { ReadsOnlyItsArguments: true }));
-            if (Again is null && FunctionSummaries.Callee(node) is { } callee)
+            if (Again is not null)
+                return;
+            if (FunctionSummaries.Callee(node) is { } callee && typer.model.FindFunction(callee) is not null)
             {
-                var callers = typer.summaries.ClrCallers;
-                var reaches = callers.Of(callee) ?? (typer.model.FindFunction(callee) is null ? callers.Named(callee.Name) : null);
-                if (reaches is not null)
+                if (typer.summaries.ClrCallers.Of(callee) is { } reaches)
                     Again = new ComputedAgain(Text(node), typer.At(node), reaches == callee.ToString() ? null : reaches);
+            }
+            else if (FunctionSummaries.CalleeAnywhere(node) is { } unread && typer.cardinality.MayCallFunction(node, scope, subqueries == 0 ? scope?.Bound : null))
+            {
+                // The source doesn't hold it, so it may be a CLR function, in this database or in another.
+                Again = new ComputedAgain(Text(node), typer.At(node), typer.summaries.ClrCallers.Named(unread.Name)) { IsUnread = true };
             }
         }
 

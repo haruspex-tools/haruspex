@@ -2404,7 +2404,7 @@ compared by reference, since one table read twice is two sources.
   inside its aggregates, over the rows kept, so `WHERE` and `ON` facts about them hold; an enclosing query's column is read
   as it is, so no `WHERE` or `ON` fact about it is kept (nor a row fact). `HAVING` filters the one row, so its facts are
   kept. Whether a query aggregates errs towards yes: `HAVING`, a built-in aggregate in its select list or `ORDER BY`, or a
-  call of a function the project does not show to be scalar (it may be a CLR aggregate).
+  call of a function the project does not show to be scalar, with its database's name or not (it may be a CLR aggregate).
 - `ROLLUP`, `CUBE` and `GROUPING SETS` (and `WITH ROLLUP`, `WITH CUBE`) add super-aggregate rows in which the rolled-up
   columns are NULL (`Rollup_cube_and_grouping_sets_add_rows_whose_grouped_columns_are_null`). Every column of such a query's
   own sources read outside its aggregates gets `subtotal-row`, which no filter removes, and the query returns many rows.

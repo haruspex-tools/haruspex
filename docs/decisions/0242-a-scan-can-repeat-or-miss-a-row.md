@@ -93,6 +93,10 @@ whenever its query has another source or a condition names a column of it, and a
 the same query written out, and `WrappedLookupTests` holds every kind of lookup to it, wrapped up to two deep. Two things keep a claim without being listed as safe: a table whose key no condition names, and one whose key is compared with a column
 of which there may be many rows.
 
+A scalar function called with its database's name, `far.dbo.f(p.code)`, is inlined as one called by its schema is, from this database or another, and returned the caller's row twice (`A_scalar_function_called_with_a_databases_name_gives_the_callers_row_twice`).
+What this database is called isn't known, and the functions of another aren't read, so any such call loses the claim. A call is taken for a column's method, which reads no row, only where the name before it is surely a column's whose type has that method
+(`Cardinality.MayCallFunction`). Called by a synonym, the function wasn't inlined and the row came back once, but the claim is dropped there too, as it was before.
+
 **Claims given up.** Some forms lose their bound though none was seen to repeat a row: a scalar function that reads a table under an aggregate, an `IF`, a `WHILE`, an `ISNULL` or a `TOP (1)`, by `SELECT @v = …`, or `WITH INLINE = OFF`; an `EXISTS` over a
 table-valued function given a column; an inner join inside a scalar subquery by a column of the outer row; a condition that names a key and doesn't fix it, such as `s.code + 0 = p.code`, a `LIKE` or a `CASE`; a recursive CTE, or a relation with
 `DISTINCT` or `UNION ALL`, that has a lookup in it; an aggregate over `OPENJSON` or another rowset function joined by a key; a subquery that reads a view, a CTE, a derived table or a function beside any

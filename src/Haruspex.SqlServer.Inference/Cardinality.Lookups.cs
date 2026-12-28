@@ -35,7 +35,7 @@ internal sealed partial class Cardinality
         return finder.Found.Find(f => f.Node switch
         {
             ScalarSubquery subquery => ForClauses.Of(subquery.QueryExpression) is null && LookedUp(binder.Bind(subquery.QueryExpression, scope.Bound, scope.Names), scope, f.IsTest) == KeyedBy.Column,
-            FunctionCall call => IsByColumn(LookedUpBy(call, scope), call.Parameters),
+            FunctionCall call => IsByColumn(LookedUpBy(call, scope, scope.Bound), call.Parameters),
             _ => false,
         }).Node;
     }
@@ -71,10 +71,17 @@ internal sealed partial class Cardinality
     /// A_scalar_function_whose_value_is_a_lookup_gives_the_callers_row_twice). <see cref="KeyedBy.Variable"/> where that is its parameters alone, so by what a call gives it, and
     /// <see cref="KeyedBy.Column"/> where it is so whatever it is given (observed: A_scalar_function_with_a_lookup_of_its_own_gives_the_callers_row_twice_whatever_it_is_given), or can't be told.
     /// </summary>
-    private KeyedBy LookedUpBy(FunctionCall call, ReadScope scope)
+    /// <param name="call">The call.</param>
+    /// <param name="scope">What the statement reads under.</param>
+    /// <param name="bound">Where the call is written, which may be a query nested in the statement's.</param>
+    private KeyedBy LookedUpBy(FunctionCall call, ReadScope scope, QueryScope bound)
     {
-        if (FunctionSummaries.Callee(call) is not { } callee || XmlMethods.Named(call.FunctionName.Value) is not null)
+        if (!MayCallFunction(call, scope, bound))
             return KeyedBy.Nothing;
+
+        // Called with its database's name, it is inlined alike, and which database that is isn't known (observed: A_scalar_function_called_with_a_databases_name_gives_the_callers_row_twice).
+        if (FunctionSummaries.Callee(call) is not { } callee)
+            return KeyedBy.Column;
         var uncommitted = ReadsUncommitted(scope);
         return summaries.LookedUpBy(callee, uncommitted, () => model.FindFunction(callee) switch
         {
@@ -83,6 +90,31 @@ internal sealed partial class Cardinality
                 new Typer(model, function.Span, SchemaSearch.Within(function), summaries, read: new RowsRead(Uncommitted: uncommitted), ansiNullsOff: function.AnsiNullsOff).BodyLookedUp(function, statements),
             _ => KeyedBy.Column,
         });
+    }
+
+    /// <summary>
+    /// Whether a call written <c>schema.name(…)</c> or <c>database.schema.name(…)</c> may be a function's, as it is unless the name before it is surely a column's whose type has the method
+    /// (observed: A_method_hides_a_function_only_by_its_exact_name_and_arguments).
+    /// </summary>
+    /// <param name="call">The call.</param>
+    /// <param name="scope">What the statement's sources hold.</param>
+    /// <param name="bound">Where the call is written; null where that isn't bound, and a method's name is then taken for one unless the schema is <c>dbo</c>.</param>
+    internal bool MayCallFunction(FunctionCall call, ReadScope? scope, QueryScope? bound)
+    {
+        if (call.CallTarget is not MultiPartIdentifierCallTarget { MultiPartIdentifier: { Count: 1 or 2 } parts } || Typer.AsColumn(parts) is not { } column)
+            return false;
+        if (bound is null)
+            return model.Names.Compare(parts[^1].Value, "dbo") != NameMatch.Different || !(Has(TypeMethods.Xml) || TypeMethods.Listed.Any(m => Has(m.Type)));
+        var named = binder.Resolve(column, bound);
+        return named is Unresolved || !DefinitionReads.IsSurely(named, column, model) || !Has(named switch
+        {
+            TableColumn { Column.Type: { } type } => TypeMethods.Of(type),
+            RelationColumn { Relation: XmlNodesCall } => TypeMethods.Xml,
+            RelationColumn { Ordinal: >= 0 and var at, Source: var source } when scope is not null && scope.Sources.TryGetValue(source, out var held) && held.Values is { } values && at < values.Count => Typer.TypeWithMethods(values[at]),
+            _ => summaries.OperandTypes.Of(named, binder)?.Type?.Type == BuiltInType.Xml ? TypeMethods.Xml : null,
+        });
+
+        bool Has(string? type) => TypeMethods.Has(type, call.FunctionName.Value, call.Parameters.Count);
     }
 
     /// <summary>The same for a body's statements, whose queries and calls are each asked; a FOR JSON or FOR XML query among them looks up nothing for the caller's row.</summary>
@@ -107,7 +139,7 @@ internal sealed partial class Cardinality
         foreach (var call in body.Calls)
         {
             // Outside the queries: a variable of the body's own may hold what a query found.
-            var by = LookedUpBy(call, scope);
+            var by = LookedUpBy(call, scope, scope.Bound);
             level = Greater(level, by == KeyedBy.Variable && body.HasQuery && call.Parameters.Any(ReadsOwnVariable) ? KeyedBy.Column : by);
         }
 

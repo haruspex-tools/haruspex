@@ -28,7 +28,7 @@ internal sealed partial class Typer
     {
         if (Exists(condition, held) is not { Subquery.QueryExpression: QuerySpecification query } exists
             || query is not { TopRowFilter: null, OffsetClause: null }
-            || MayAggregateWithoutGrouping(query))
+            || MayAggregateWithoutGrouping(query, null))
         {
             return null;
         }

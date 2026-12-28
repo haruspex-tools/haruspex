@@ -18,7 +18,7 @@ internal static class RepeatedRows
     public static Diagnostic? Note((BoundSource? Source, KeyScanCause? Because, TSqlFragment? Subquery) by, Func<TSqlFragment, SourceLocation> at) => by switch
     {
         ({ } source, var cause, _) => InferenceCodes.RepeatedRow.At(at(source.Syntax), Message(Read(source) + Because(cause))),
-        (_, _, FunctionCall call) => InferenceCodes.RepeatedRow.At(at(call), Message($"the row that {FunctionSummaries.Callee(call)} reads may be looked up by a scan")),
+        (_, _, FunctionCall call) => InferenceCodes.RepeatedRow.At(at(call), Message($"the row that {FunctionSummaries.CalleeAnywhere(call)} reads may be looked up by a scan")),
         (_, _, { } subquery) => InferenceCodes.RepeatedRow.At(at(subquery), Message("this subquery's row may be looked up by a scan")),
         _ => null,
     };

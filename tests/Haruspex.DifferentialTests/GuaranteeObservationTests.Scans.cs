@@ -809,6 +809,44 @@ public partial class GuaranteeObservationTests
         Assert.Equal(Each(once, Once), await Looked(once, waits: false, setup: setup));
     }
 
+    /// <summary>
+    /// The server inlines the function where the call names its database too, the caller's own or another. The function and the table it looks up are in one database, whose table the other
+    /// session writes. Called by a synonym, it isn't inlined, and reads the row on its own.
+    /// </summary>
+    [Theory]
+    [InlineData(160, false)]
+    [InlineData(170, false)]
+    [InlineData(160, true)]
+    [InlineData(170, true)]
+    public async Task A_scalar_function_called_with_a_databases_name_gives_the_callers_row_twice(int level, bool another)
+    {
+        const string body = "(@code int) RETURNS int {0} AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @code); END;";
+        await using var holds = await Stock(versions: false);
+        await using var other = another ? await Stock(versions: false) : null;
+        var calls = other ?? holds;
+        string[] functions =
+        [
+            $"CREATE FUNCTION dbo.qty_by {body.Replace("{0}", "", StringComparison.Ordinal)}",
+            $"CREATE FUNCTION dbo.qty_apart {body.Replace("{0}", "WITH INLINE = OFF", StringComparison.Ordinal)}",
+        ];
+        foreach (var statement in At(level, functions))
+            await holds.ExecuteAsync(statement, Token);
+        foreach (var statement in other is null ? [] : At(level))
+            await calls.ExecuteAsync(statement, Token);
+        await calls.ExecuteAsync($"CREATE SYNONYM dbo.qty_named FOR [{holds.Name}].dbo.qty_by;", Token);
+
+        Assert.Equal(Same, await Returned($"[{holds.Name}].dbo.qty_by(p.code) > 0", waits: true));
+        Assert.Equal(Once, await Returned("dbo.qty_named(p.code) > 0", waits: false));
+        Assert.Equal(Once, await Returned($"[{holds.Name}].dbo.qty_apart(p.code) > 0", waits: false));
+
+        async Task<string> Returned(string condition, bool waits)
+        {
+            await holds.ExecuteAsync("UPDATE dbo.stock SET qty = id * 10 WHERE id <= 3;", Token);
+            await calls.ExecuteAsync($"CREATE OR ALTER PROCEDURE dbo.look AS SET NOCOUNT ON; SET XACT_ABORT ON; {JoinedOn(condition)};", Token);
+            return await MovedDuring(holds, waits, $"EXEC [{calls.Name}].dbo.look;");
+        }
+    }
+
     [Theory]
     [InlineData(160)]
     [InlineData(170)]

@@ -100,7 +100,7 @@ internal sealed partial class Typer
     /// The type a column's value surely is whose methods are known, as <see cref="TypeMethods.Of"/> gives it; null for any other. One of a type that isn't modelled is so only as the column gives it (an <see cref="OpaqueShape"/>): what an
     /// expression makes of it has its reason and may be of another type.
     /// </summary>
-    private static string? TypeWithMethods(Value column) =>
+    internal static string? TypeWithMethods(Value column) =>
         TypeOf(column)?.Type == BuiltInType.Xml ? TypeMethods.Xml : column.Shape is OpaqueShape { Why.ClrType: { } type } ? type : null;
 
     /// <summary>The masked column <paramref name="operand"/> comes from, read for that alone (<see cref="UnreadMask"/>); null when none.</summary>
