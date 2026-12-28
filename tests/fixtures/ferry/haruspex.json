@@ -1,0 +1,12 @@
+// The config file of an invented ferry line that accepts the rare result with two rows for one key: a project, so that the
+// setting is read as the command reads it.
+{
+  "$schema": "../../../schemas/haruspex.schema.json",
+  "source": "database",
+  "out": "generated",
+  "emit": ["zod", "json-schema", "mssql"],
+  "schemas": {
+    "ferry": { "include": ["*"] },
+  },
+  "assume": { "scansFindEachKeyOnce": true },
+}

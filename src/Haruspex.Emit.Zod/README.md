@@ -51,7 +51,7 @@ in: seconds always, and a fraction of exactly its scale or none. A value set tha
 arrives may differ in case or trailing spaces. When the IR records the options the callers' sessions were declared to set
 (`source.session`: `ansiWarnings`, `arithAbort`, `concatNullYieldsNull`, `numericRoundAbort`), the header says them too, since
 the schemas are true only for callers that set them; with none declared, it says nothing, as nothing was assumed. So it is with a
-declared compatibility level (`source.compatibilityLevel`) and the packages declared builds (`source.builds`).
+declared compatibility level (`source.compatibilityLevel`), the packages declared builds (`source.builds`) and what the config file has the tool assume (`source.assumptions`).
 
 What a value looks like depends on how it arrives, and the module follows what actually arrives:
 

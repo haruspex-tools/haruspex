@@ -209,6 +209,9 @@ public enum IrChangeKind
     /// <summary>The compatibility level the database is declared to have in the config file changed, or is now or no longer declared (0.49).</summary>
     CompatibilityLevelChanged,
 
+    /// <summary>What the config file has the tool assume of the database changed (0.49), so claims rest on something else.</summary>
+    AssumptionsChanged,
+
     /// <summary>
     /// The database's collation changed, or became or is no longer known (0.49), where both documents have text a caller sends that is held in it
     /// (<see cref="IrDatabaseCollation"/>): other characters of it may be kept.

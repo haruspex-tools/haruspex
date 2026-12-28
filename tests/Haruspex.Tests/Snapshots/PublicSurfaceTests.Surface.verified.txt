@@ -3,6 +3,8 @@ config key acknowledge
 config key acknowledge[].code
 config key acknowledge[].subject
 config key acknowledge[].why
+config key assume
+config key assume.scansFindEachKeyOnce
 config key baseline
 config key builds
 config key catalogCollation

@@ -271,7 +271,7 @@ public static class IrJsonReader
         {
             throw new IrFormatException(
                 "$.irVersion",
-                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, a value may be null for a key it can't use, a value or a result is unknown because the database refuses its SQL, or a source's compatibility level is declared, and in this one none does. One in which none does is labelled {document.Version}.");
+                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, a value may be null for a key it can't use, a value or a result is unknown because the database refuses its SQL, or a source's compatibility level is declared, its collation is given or something is assumed of it, and in this one none does. One in which none does is labelled {document.Version}.");
         }
 
         if (document.HoldsUserTypeDefinitions)
@@ -705,7 +705,7 @@ public static class IrJsonReader
         return key;
     }
 
-    /// <summary>A source's own properties: its dialect, its package and references, the packages declared builds, the compatibility level declared, the database's collation and the callers' session.</summary>
+    /// <summary>A source's own properties: its dialect, its package and references, the packages declared builds, the compatibility level declared, the database's collation, what is assumed and the callers' session.</summary>
     private static IrSource DocumentSource(IrJsonObject json)
     {
         var source = new IrSource(json.String("dialect"))
@@ -715,6 +715,7 @@ public static class IrJsonReader
             Paths = Paths(json),
             CompatibilityLevel = CompatibilityLevel(json),
             Collation = SourceCollation(json),
+            Assumptions = Assumptions(json),
             Session = Session(json.OptionalObject("session")),
             Files = Files(json.OptionalObject("files")),
             Package = Package(json),
@@ -736,6 +737,27 @@ public static class IrJsonReader
         "" => throw new IrFormatException(json.PathOf("collation"), "is empty: a collation that isn't known is left out."),
         var collation => collation,
     };
+
+    /// <summary>What the config file has the tool assume (0.49), each named once; left out when nothing is, and never empty.</summary>
+    private static EquatableArray<string> Assumptions(IrJsonObject json)
+    {
+        if (json.Optional("assumptions") is null)
+            return [];
+        var names = new List<string>();
+        foreach (var (item, path) in json.Array("assumptions"))
+        {
+            var name = IrJsonObject.AsString(item, path);
+            if (name.Length == 0)
+                throw new IrFormatException(path, "is empty, which names no assumption.");
+            if (names.Contains(name, StringComparer.Ordinal))
+                throw new IrFormatException(path, $"is \"{name}\", which is listed already.");
+            names.Add(name);
+        }
+
+        if (names.Count == 0)
+            throw new IrFormatException(json.PathOf("assumptions"), "is empty: leave it out when nothing is assumed.");
+        return [.. names];
+    }
 
     /// <summary>The build that wrote a source's claims (0.30): its version, never empty, and its commit when it knew it.</summary>
     private static IrBuild Build(IrJsonObject json)

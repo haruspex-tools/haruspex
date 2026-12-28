@@ -110,6 +110,9 @@ internal static class BaselineCheck
         if (finding.Verdict == IrFitVerdict.Ignored && finding.Change.Kind == IrChangeKind.CollationChanged)
             return At(module, obj, CliCodes.BaselineContentNotRefused, $"{finding.Change}, and {finding.Why}. It isn't refused: make sure the database keeps what the application already running sends.");
 
+        if (finding.Change.Kind == IrChangeKind.AssumptionsChanged)
+            return At(module, obj, CliCodes.BaselineIgnored, $"{finding.Change}, and {finding.Why}. See \"assume\" in the config file.");
+
         return finding.Verdict == IrFitVerdict.Refused
             ? At(module, obj, CliCodes.BaselineRefused, $"{finding.Change}, and {finding.Why}. The application already running, built against the baseline, would fail: ship a change it can take first, and this one once it is redeployed.{ExplainPointer.Of(module, finding.Change)}")
             : At(module, obj, CliCodes.BaselineIgnored, $"{finding.Change}, and {finding.Why}. The application already running sets it aside until it is redeployed.");

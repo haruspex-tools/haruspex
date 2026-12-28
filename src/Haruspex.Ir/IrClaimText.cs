@@ -198,6 +198,13 @@ public static class IrClaimText
     /// <summary>The compatibility level declared: <c>120</c>, or <c>none declared</c>.</summary>
     public static string Level(int? level) => level is { } declared ? Count(declared) : "none declared";
 
+    /// <summary>What is assumed of a database, by name, or <c>none declared</c>.</summary>
+    public static string Assumptions(IEnumerable<string> names)
+    {
+        var assumed = string.Join(", ", names);
+        return assumed.Length == 0 ? "none declared" : assumed;
+    }
+
     /// <summary>A database's collation, by its name, or that it isn't known.</summary>
     public static string Collation(string? collation) => collation ?? "one not known";
 

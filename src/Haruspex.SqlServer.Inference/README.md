@@ -2664,7 +2664,8 @@ makes none of its lookups plain. Since a view or a function doesn't know which q
 `SELECT @v = …`, takes the second; everything else takes the first, a query in a function's body and one that writes into a table among them. A form that nothing carries the second count through so loses its claim and doesn't gain one.
 
 One method says whether a scan of a source can repeat or miss a row at all (`Cardinality.RowsMayMove`): not where the rows are the session's own, or stay locked, or are read as they were at one
-moment. Each rule above, and each on hints, asks it.
+moment. Each rule above, and each on hints, asks it. A project that sets `assume.scansFindEachKeyOnce` has it answer no for every source but one that may read uncommitted data or history, or that can't be read (`Cardinality.IsAssumedToStay`, `UncommittedReaders`;
+[decision 0245](../../docs/decisions/0245-a-team-can-accept-a-rare-race-by-name.md)).
 
 **The note.** HAR2112 says where a scan costs a result its bound, since the SQL doesn't show it (`RepeatedRows`). `Cardinality.Of` counts the rows a second time as though the server sought every key
 (`CountedAs.Sought`), and the note is given where the two counts differ, at the first source the scan leaves unfixed, or else at the subquery or the function call (`Cardinality.RepeatedBy`). A view and an inline

@@ -27,8 +27,15 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="parameters">The procedures' and functions' parameters declared to hold JSON of a schema.</param>
 /// <param name="declaredFunctions">The CLR functions' values and table functions' columns declared to return JSON of a schema.</param>
 /// <param name="queries">The query files the document types.</param>
-internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectName, DeclaredResults> declarations, List<Diagnostic> warnings, SessionOptions session, IReadOnlyList<DeclaredColumn> columns, IReadOnlyList<DeclaredEndpoint> endpoints, IReadOnlyList<DeclaredParameter> parameters, IReadOnlyList<DeclaredFunction> declaredFunctions, IReadOnlyList<QueryFile> queries)
+/// <param name="assumed">What the config file has haruspex assume.</param>
+internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectName, DeclaredResults> declarations, List<Diagnostic> warnings, SessionOptions session, IReadOnlyList<DeclaredColumn> columns, IReadOnlyList<DeclaredEndpoint> endpoints, IReadOnlyList<DeclaredParameter> parameters, IReadOnlyList<DeclaredFunction> declaredFunctions, IReadOnlyList<QueryFile> queries, Assumptions assumed)
 {
+    /// <summary>What the config file has haruspex assume, for every body alike.</summary>
+    public Assumptions Assumed { get; } = assumed;
+
+    /// <summary>Which objects may read a row other than as it is committed now, of which nothing is assumed (<see cref="Assumed"/>).</summary>
+    public UncommittedReaders UncommittedReaders { get; } = new(model);
+
     /// <summary>
     /// The options the callers' connections are declared to set, which every body runs under: a procedure, the procedures it
     /// calls, and the functions, views and triggers they reach all run in the caller's session.
