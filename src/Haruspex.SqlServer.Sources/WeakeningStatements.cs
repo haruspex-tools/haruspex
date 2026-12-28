@@ -63,8 +63,8 @@ internal static class WeakeningStatements
     /// script a batch's <c>CREATE TABLE</c> is the table's definition, which <see cref="ScriptReader"/> reads.
     /// </param>
     /// <param name="counted">The batches whose <c>GO</c> gives a count other than 1; none for a script without separators.</param>
-    /// <returns>The statements that add a key the script surely leaves (<see cref="ScriptProgress.Keys"/>).</returns>
-    public static IReadOnlyDictionary<TSqlStatement, KeyRuns> Read(TSqlScript script, string file, SchemaDeclarations into, bool deployment, IReadOnlyList<CountedBatch> counted)
+    /// <returns>What the script leaves of the keys it adds and of its definitions (<see cref="ScriptProgress.Keys"/>, <see cref="ScriptProgress.Definitions"/>).</returns>
+    public static ScriptProgress Read(TSqlScript script, string file, SchemaDeclarations into, bool deployment, IReadOnlyList<CountedBatch> counted)
     {
         ArgumentNullException.ThrowIfNull(script);
         ArgumentNullException.ThrowIfNull(into);
@@ -88,6 +88,10 @@ internal static class WeakeningStatements
         Read(query.Statements, query.Statements.Statements, query.Path, into, deployment: true, caller: true, []);
     }
 
+    /// <summary>Whether a statement gives an object a definition that a transaction may take back. An <c>ALTER TABLE</c> isn't one: it leaves the table unknown, or changes its mask.</summary>
+    private static bool Defines(TSqlStatement statement) => statement is ProcedureStatementBody or FunctionStatementBody or ViewStatementBody or CreateTableStatement or CreateTypeStatement
+        or CreateSynonymStatement or CreateSequenceStatement or CreateXmlSchemaCollectionStatement or CreateAssemblyStatement or AlterTableAlterColumnStatement;
+
     /// <param name="root">The script, or a query file's statements, walked at any depth.</param>
     /// <param name="statements">Its batches' own statements.</param>
     /// <param name="file">Its file, which every location names.</param>
@@ -101,7 +105,7 @@ internal static class WeakeningStatements
     /// <param name="run">How it is run, when it is the text of dynamic SQL; null for a script itself.</param>
     /// <param name="runs">What has been met of the script that runs it, when it is dynamic SQL that isn't in a body: the session and its transactions are the same.</param>
     /// <param name="module">The kind of module whose body runs it, when it is dynamic SQL in one.</param>
-    private static IReadOnlyDictionary<TSqlStatement, KeyRuns> Read(TSqlFragment root, IEnumerable<TSqlStatement> statements, string file, SchemaDeclarations into, bool deployment, bool caller, IReadOnlyList<CountedBatch> counted, DynamicRun? run = null, ScriptProgress? runs = null, ModuleKind? module = null)
+    private static ScriptProgress Read(TSqlFragment root, IEnumerable<TSqlStatement> statements, string file, SchemaDeclarations into, bool deployment, bool caller, IReadOnlyList<CountedBatch> counted, DynamicRun? run = null, ScriptProgress? runs = null, ModuleKind? module = null)
     {
         List<TSqlStatement> written = [.. statements];
         var batches = written.ToHashSet<object>(ReferenceEqualityComparer.Instance);
@@ -128,6 +132,9 @@ internal static class WeakeningStatements
                 into.ModuleTransactions.AddRemoved(names, file);
         }
 
+        // Where each change of a mask is recorded, whose transaction is known only at the end.
+        List<(int Index, TSqlStatement Statement)> masked = [];
+
         // Where the script surely creates each module that is met, for the keys it adds before (ModuleTransactions).
         var places = new Dictionary<TSqlStatement, ModulePlace>(ReferenceEqualityComparer.Instance);
         foreach (var statement in found.Statements)
@@ -151,6 +158,8 @@ internal static class WeakeningStatements
             into.ModuleTransactions.AddRemoved(RemovedNames.Of(statement), file);
             if (run is null && batches.Contains(statement) && statement is AlterTableAddTableElementStatement or CreateIndexStatement { Unique: true })
                 progress.AddKey(statement);
+            if (run is null && !deployment && holder is null && (statement is DropObjectsStatement || (batches.Contains(statement) && Defines(statement))))
+                progress.AddDefinition(statement, At);
 
             switch (statement)
             {
@@ -173,6 +182,7 @@ internal static class WeakeningStatements
 
             if (statement is AlterTableAlterColumnStatement masking && ChangesOnlyMask(masking) && !IsTemporary(masking.SchemaObjectName))
             {
+                masked.Add((into.MaskChanges.Count, masking));
                 into.MaskChanges.Add(new MaskChange(
                     NameOf(masking.SchemaObjectName),
                     HasSchema(masking.SchemaObjectName),
@@ -254,7 +264,13 @@ internal static class WeakeningStatements
         }
 
         progress.End();
-        return progress.Keys;
+        foreach (var (index, masking) in masked)
+        {
+            if (progress.Definitions.TryGetValue(masking, out var within))
+                into.MaskChanges[index] = into.MaskChanges[index] with { Within = within };
+        }
+
+        return progress;
     }
 
     /// <summary>

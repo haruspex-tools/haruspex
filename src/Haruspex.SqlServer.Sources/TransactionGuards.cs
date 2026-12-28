@@ -113,7 +113,7 @@ internal sealed class TransactionGuards
                 break;
             default:
                 // A procedure or a string may keep an error to itself too.
-                mayHaveKept |= LiteralDynamicSql.Run(statement) is not null;
+                mayHaveKept |= ModuleTransactions.RunsProjectCode(statement);
                 break;
         }
     }

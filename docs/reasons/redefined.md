@@ -12,7 +12,8 @@ An object that a statement other than its definition may change, in a way harusp
 - an `sp_rename`, an `sp_changeobjectowner` or an `ALTER SCHEMA … TRANSFER`, in any script, of the object or a part of it, or that may give its name
   to another object;
 - one of those in a script that takes the name from a variable, which may be the name of any object;
-- a deployment script that names the object and can't be read.
+- a deployment script that names the object and can't be read;
+- the transaction it is defined in, where nothing shows that the script commits it ([decision 0264](../decisions/0264-a-definition-counts-only-where-it-is-surely-committed.md)).
 
 A procedure or a view that one script creates and then alters is read as that script leaves it ([decision 0080](../decisions/0080-the-last-definition-in-a-script-stands.md)).
 

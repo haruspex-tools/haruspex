@@ -114,17 +114,37 @@ internal sealed class ModuleTransactions
         _ => TransactionEffects.None,
     };
 
+    /// <summary>
+    /// Whether a statement runs a procedure or a string that may run the project's code. The procedures that write extended properties, which a schema comparison puts in the
+    /// transaction with the definitions, run none of it but a trigger on the database, which every definition may fire anyway. SQL Server runs its own procedure of such a
+    /// name, whatever the project has.
+    /// </summary>
+    /// <param name="statement">The statement.</param>
+    public static bool RunsProjectCode(TSqlStatement statement) =>
+        LiteralDynamicSql.Run(statement) is { } run
+        && run is not ExecutableProcedureReference
+        {
+            ProcedureReference.ProcedureReference.Name: { ServerIdentifier: null, DatabaseIdentifier: null, SchemaIdentifier: null or { Value: "sys" }, BaseIdentifier.Value: "sp_addextendedproperty" or "sp_updateextendedproperty" or "sp_dropextendedproperty" },
+        };
+
     /// <summary>What a statement of a script may run.</summary>
     /// <param name="statement">The statement; one that holds others answers for itself alone.</param>
     /// <param name="isTried">Whether it is inside the script's <c>TRY</c>.</param>
     public static ModuleRuns RunsOf(TSqlStatement statement, bool isTried) =>
-        (LiteralDynamicSql.Run(statement) is null ? ModuleRuns.None : isTried ? ModuleRuns.Procedure | ModuleRuns.TriedProcedure : ModuleRuns.Procedure)
+        (!RunsProjectCode(statement) ? ModuleRuns.None : isTried ? ModuleRuns.Procedure | ModuleRuns.TriedProcedure : ModuleRuns.Procedure)
         | (statement is DataModificationStatement or BulkInsertBase ? ModuleRuns.Write : ModuleRuns.None);
 
     /// <summary>Whether a procedure or a trigger of the project may undo a validation without an error.</summary>
     /// <param name="before">What the script may have run before it, itself included.</param>
     /// <param name="uncommitted">What the script may have run since, itself included, while it wasn't committed.</param>
     public bool MayUndo(ModuleRuns before, ModuleRuns uncommitted) => MayUndo(before, uncommitted, [.. modules, .. unreadModules]);
+
+    /// <summary>
+    /// Whether a procedure or a trigger of the project may undo a definition that a script makes in a transaction, or after something that may leave one open, without an error.
+    /// Nothing the script creates is left out, as it is for a key: an <c>ALTER</c> finds the module it creates there when it is run again.
+    /// </summary>
+    /// <param name="runs">What the script may have run around the definition.</param>
+    public bool MayUndo(KeyRuns runs) => (runs.RestsOnError && MaySetError) || MayUndo(runs.Before, runs.Uncommitted);
 
     /// <summary>Whether a procedure or a trigger of the project may undo a key without an error, which one that its script creates afterwards can't.</summary>
     /// <param name="key">The key.</param>

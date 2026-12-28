@@ -226,6 +226,7 @@ no record was deleted to make them.
 | [0259](0259-go-with-a-count-runs-its-batch-that-often.md) | 26 Dec 2026 | `GO` with a count runs its batch that often |
 | [0260](0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md) | 26 Dec 2026 | A refusal is said only over what the server surely creates |
 | [0261](0261-a-changed-procedure-s-parameters-have-no-type.md) | 26 Dec 2026 | A changed procedure's parameters have no type |
+| [0264](0264-a-definition-counts-only-where-it-is-surely-committed.md) | 28 Dec 2026 | A definition counts only where it is surely committed |
 
 ## Writing a record
 

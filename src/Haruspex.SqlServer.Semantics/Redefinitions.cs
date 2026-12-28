@@ -1,3 +1,4 @@
+using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
 
 namespace Haruspex.SqlServer.Semantics;
@@ -14,10 +15,16 @@ public static class Redefinitions
             ? $"{redefinition.Name} is named in a deployment script at {redefinition.At} that haruspex can't read, so what it does to it isn't known."
             : redefinition.Statement == RedefiningStatement.UnreadString
             ? $"{redefinition.Name} is named in a string at {redefinition.At} that can't be read, since nothing sets a SQLCMD variable in it, so what it does to it isn't known."
+            : redefinition.Statement == RedefiningStatement.Transaction
+            ? InTransaction(redefinition.Name.ToString(), redefinition.At)
             : redefinition.IsThroughVariable
             ? $"{redefinition.Name} may be changed by {Statement(redefinition.Statement)} at {redefinition.At}: a SQLCMD variable that nothing sets is part of one of the two names, so which definition applies isn't known."
             : $"{redefinition.Name} {(redefinition.IsOfAny ? "may be" : "is")} changed by {Statement(redefinition.Statement)} at {redefinition.At}, {(redefinition.IsOfAny ? NotLiteral : "")}{Consequence(redefinition.Timing)}";
     }
+
+    /// <summary>What follows where the script may roll back the definition it makes.</summary>
+    private static string InTransaction(string name, SourceLocation at) =>
+        $"{name} is defined or dropped in a transaction that begins at {at}, and nothing shows that the script commits it, so which definition applies isn't known.";
 
     /// <summary>Why a statement may be about an object it doesn't name.</summary>
     private const string NotLiteral = "which takes a name that isn't written as a literal, ";
@@ -37,6 +44,8 @@ public static class Redefinitions
     public static string Why(string written, NameChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
+        if (change.Move == RedefiningStatement.Transaction)
+            return InTransaction(written, change.At);
         if (change.IsNeeded)
             return $"{written} may mean another object: the {change.Statement} at {change.At} needs {change.Schema}.{change.Name}, which the project doesn't define.";
         var what = change.Name is null ? (change.Appears ? "an object of any name" : "any object") + (change.Schema is { } schema ? $" in {schema}" : "")
@@ -71,5 +80,6 @@ public static class Redefinitions
         RedefiningStatement.Rename => "sp_rename",
         RedefiningStatement.Transfer => "ALTER SCHEMA … TRANSFER",
         RedefiningStatement.ChangeOwner => "sp_changeobjectowner",
+        RedefiningStatement.Transaction => "BEGIN TRANSACTION",
     };
 }

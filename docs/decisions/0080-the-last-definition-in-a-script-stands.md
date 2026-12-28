@@ -9,7 +9,8 @@ second. A second `CREATE` of a name that stands is refused by the server, so the
 ([HAR1002](../diagnostics/HAR1002.md)), as across scripts. A function's kind (scalar, inline or multi-statement) can't change
 in place: an `ALTER` or `CREATE OR ALTER` of another kind is refused, and the earlier definition stands. A drop under any other condition may not run (`OBJECT_ID` with a type finds only an object of that type, observed, so `N'FN'`
 guarding the drop of an inline function never drops it), so a `CREATE` after
-it leaves which definition stands in doubt, recorded as a `Redefinition`.
+it leaves which definition stands in doubt, recorded as a `Redefinition`. So does a definition or a drop in a transaction that the script may not commit
+([decision 0264](0264-a-definition-counts-only-where-it-is-surely-committed.md)).
 
 Across scripts nothing changes: a folder doesn't say the order its scripts run in, so a definition in one and an `ALTER` or
 `DROP` in another is a doubt, and two definitions are HAR1002. **One exception:** an `ALTER PROCEDURE` (or `ALTER VIEW`) that
