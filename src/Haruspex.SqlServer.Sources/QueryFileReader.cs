@@ -47,9 +47,10 @@ public static partial class QueryFileReader
         // runs it; ANSI_NULLS too is set on, as the walk takes it
         // (docs/decisions/0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md).
         var separators = Separators(text, relative);
-        using var reader = new StringReader(separators?.Text ?? text);
+        var parsed = separators?.Text ?? text;
+        using var reader = new StringReader(parsed);
         if (ServerReading.AsServer(new TSql170Parser(initialQuotedIdentifiers: true).Parse(reader, out var errors)) is not TSqlScript script || errors.Count > 0)
-            return new Failed<QueryFile>([.. errors.Select(e => new Diagnostic(SourceCodes.ParseError, e.Message, new SourceLocation(relative, e.Line, e.Column)))]);
+            return new Failed<QueryFile>([.. SyntaxErrors.Shown(errors, parsed).Select(e => new Diagnostic(SourceCodes.ParseError, e.Message, new SourceLocation(relative, e.Error.Line, e.Error.Column)))]);
 
         if (script.Batches is not [var batch])
         {
@@ -98,7 +99,7 @@ public static partial class QueryFileReader
 
         var end = SyntaxReader.Span(relative, batch);
         var span = new SourceSpan(relative, 1, 1, end.EndLine, end.EndColumn);
-        return new Succeeded<QueryFile>(new QueryFile(relative, span, Sent(separators?.Text ?? text, batch), statements, [.. declared]) { Sets = sets?.Names, SetsAt = sets?.At, Module = module?.Name, ModuleAt = module?.At });
+        return new Succeeded<QueryFile>(new QueryFile(relative, span, Sent(parsed, batch), statements, [.. declared]) { Sets = sets?.Names, SetsAt = sets?.At, Module = module?.Name, ModuleAt = module?.At });
     }
 
     /// <summary>

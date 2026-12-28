@@ -245,6 +245,10 @@ public partial class ParameterReadTests
         Assert.Equal(IrNotInferredBecause.OtherUse, Assert.IsType<IrContentNotInferred>(Parameter(Infer(body)).ContentNotInferred).Because);
     }
 
+    [Fact]
+    public void Text_that_is_no_path_is_not_shown() =>
+        Assert.StartsWith("The path '…' isn't read: ", Parameter(Infer("SELECT JSON_VALUE(@p, 'secret') AS a;")).ContentNotInferred?.Detail, StringComparison.Ordinal);
+
     [Theory]
     [InlineData("DECLARE @path nvarchar(20) = N'$.a'; SELECT JSON_VALUE(@p, @path) AS a;")]
     [InlineData("SELECT JSON_VALUE(@p, '$.a[0]') AS a;")]

@@ -52,8 +52,8 @@ public class DeclaredContradictionTests
 
         Assert.Equal(
             [
-                "dbo.p's @p is declared to allow [{}], which the procedure fails on: OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku', qty int '$.qty') reads $[].sku strict, and the declaration leaves \"sku\" optional there. Add \"sku\" to \"required\" in the declaration, or make that read lax if the procedure can do without it.",
-                "dbo.p's @p is declared to allow [{\"sku\":\"\",\"qty\":true}], which the procedure fails on: OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku', qty int '$.qty') converts $[].qty to int, which fails on a boolean, a string that doesn't convert to int, a number with a fraction and a number written with an exponent, and the declaration allows them there. Declare $[].qty as \"integer\" with \"minimum\": -2147483648 and \"maximum\": 2147483647, or read it as a string type and convert it with TRY_CONVERT.",
+                "dbo.p's @p is declared to allow [{}], which the procedure fails on: OPENJSON(@p) WITH (sku varchar(20) '…', qty int '…') reads $[].sku strict, and the declaration leaves \"sku\" optional there. Add \"sku\" to \"required\" in the declaration, or make that read lax if the procedure can do without it.",
+                "dbo.p's @p is declared to allow [{\"sku\":\"\",\"qty\":true}], which the procedure fails on: OPENJSON(@p) WITH (sku varchar(20) '…', qty int '…') converts $[].qty to int, which fails on a boolean, a string that doesn't convert to int, a number with a fraction and a number written with an exponent, and the declaration allows them there. Declare $[].qty as \"integer\" with \"minimum\": -2147483648 and \"maximum\": 2147483647, or read it as a string type and convert it with TRY_CONVERT.",
             ],
             Refused(run));
         Assert.All(run.Diagnostics.Where(d => d.Code.ToString() == "HAR2107"), d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
@@ -153,38 +153,38 @@ public class DeclaredContradictionTests
     [Fact]
     public void A_strict_json_value_a_set_assigns_is_certain_to_run() =>
         Assert.StartsWith(
-            "dbo.p's @p is declared to allow {}, which the procedure fails on: JSON_VALUE(@p, 'strict $.depot') reads $.depot strict",
+            "dbo.p's @p is declared to allow {}, which the procedure fails on: JSON_VALUE(@p, '…') reads $.depot strict",
             Only("CREATE PROCEDURE dbo.p @p nvarchar(max) AS DECLARE @d nvarchar(20); SET @d = JSON_VALUE(@p, 'strict $.depot'); SELECT @d AS d;", """{ "type": "object", "properties": { "depot": { "type": "string" } } }"""));
 
     [Fact]
     public void An_object_where_a_strict_scalar_column_reads_is_warned_of() =>
         // The second warning: the first is 1e-7, a number written with an exponent, which decimal(9,3) refuses too.
         Assert.StartsWith(
-            "dbo.p's @p is declared to allow {\"w\":{}}, which the procedure fails on: OPENJSON(@p) WITH (w decimal(9,3) 'strict $.w') reads $.w strict, which fails on an object",
+            "dbo.p's @p is declared to allow {\"w\":{}}, which the procedure fails on: OPENJSON(@p) WITH (w decimal(9,3) '…') reads $.w strict, which fails on an object",
             Refused(Run("CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT w FROM OPENJSON(@p) WITH (w decimal(9,3) 'strict $.w');", """{ "type": "object", "properties": { "w": { "type": ["number", "object"] } }, "required": ["w"] }"""))[1]);
 
     [Fact]
     public void Null_at_a_strict_row_path_is_warned_of() =>
         Assert.StartsWith(
-            "dbo.p's @p is declared to allow {\"s\":null}, which the procedure fails on: OPENJSON(@p, 'strict $.s') WITH (c char(3) '$.c') reads $.s strict, which fails on null",
+            "dbo.p's @p is declared to allow {\"s\":null}, which the procedure fails on: OPENJSON(@p, '…') WITH (c char(3) '…') reads $.s strict, which fails on null",
             Only("CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT c FROM OPENJSON(@p, 'strict $.s') WITH (c char(3) '$.c');", """{ "type": "object", "properties": { "s": { "type": ["array", "null"] } }, "required": ["s"] }"""));
 
     [Fact]
     public void A_scalar_at_a_strict_json_query_is_warned_of() =>
         Assert.StartsWith(
-            "dbo.p's @p is declared to allow {\"t\":true}, which the procedure fails on: JSON_QUERY(@p, 'strict $.t') reads $.t strict, which fails on a boolean, a number and a string",
+            "dbo.p's @p is declared to allow {\"t\":true}, which the procedure fails on: JSON_QUERY(@p, '…') reads $.t strict, which fails on a boolean, a number and a string",
             Only("CREATE PROCEDURE dbo.p @p nvarchar(max) AS DECLARE @t nvarchar(max) = JSON_QUERY(@p, 'strict $.t'); SELECT @t AS t;", """{ "type": "object", "properties": { "t": {} }, "required": ["t"] }"""));
 
     [Fact]
     public void An_array_at_the_top_where_a_strict_path_starts_with_a_key_is_warned_of() =>
         Assert.StartsWith(
-            "dbo.p's @p is declared to allow [], which the procedure fails on: JSON_VALUE(@p, 'strict $.d') reads $ strict, which fails on an array",
+            "dbo.p's @p is declared to allow [], which the procedure fails on: JSON_VALUE(@p, '…') reads $ strict, which fails on an array",
             Only("CREATE PROCEDURE dbo.p @p nvarchar(max) AS DECLARE @d nvarchar(20) = JSON_VALUE(@p, 'strict $.d'); SELECT @d AS d;", """{ "type": ["object", "array"], "properties": { "d": { "type": "string" } }, "required": ["d"] }"""));
 
     [Fact]
     public void A_scalar_at_the_top_is_warned_of_at_any_read() =>
         Assert.Equal(
-            "dbo.p's @p is declared to allow \"x\", which the procedure fails on: JSON_VALUE(@p, '$.r') fails on any value that isn't an object or an array (13609), and the declaration allows a string at its top. Declare an object or an array there.",
+            "dbo.p's @p is declared to allow \"x\", which the procedure fails on: JSON_VALUE(@p, '…') fails on any value that isn't an object or an array (13609), and the declaration allows a string at its top. Declare an object or an array there.",
             Only("CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT JSON_VALUE(@p, '$.r') AS r;", """{ "type": ["object", "string"] }"""));
 
     [Theory]
@@ -203,7 +203,7 @@ public class DeclaredContradictionTests
     [InlineData("smallmoney", "\"string\"", "{\"c\":\"x\"}", "a string that doesn't convert to smallmoney", "\"anyOf\": [{\"const\": 0}, {\"type\": \"number\", \"minimum\": 1e-6, \"maximum\": 214748.3647}, {\"type\": \"number\", \"minimum\": -214748.3648, \"maximum\": -1e-6}]")]
     public void A_value_a_with_column_can_t_convert_is_warned_of(string column, string type, string witness, string fails, string suggestion) =>
         Assert.Equal(
-            $"dbo.p's @p is declared to allow {witness}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '$.c') converts $.c to {column}, which fails on {fails}, and the declaration allows them there. Declare $.c as {suggestion}, or read it as a string type and convert it with TRY_CONVERT.",
+            $"dbo.p's @p is declared to allow {witness}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '…') converts $.c to {column}, which fails on {fails}, and the declaration allows them there. Declare $.c as {suggestion}, or read it as a string type and convert it with TRY_CONVERT.",
             Only($"CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT c FROM OPENJSON(@p) WITH (c {column} '$.c');", $$"""{ "type": "object", "properties": { "c": { "type": {{type}} } } }"""));
 
     /// <summary>
@@ -222,7 +222,7 @@ public class DeclaredContradictionTests
     [InlineData("vector(2)", """{ "type": ["string", "boolean", "number", "object"] }""", "{\"c\":true}", "a boolean, a number, an object and a string that doesn't convert to vector(2)", 2)]
     public void A_value_a_vector_column_can_t_convert_is_warned_of(string column, string schema, string witness, string fails, int n) =>
         Assert.Equal(
-            $"dbo.p's @p is declared to allow {witness}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '$.c') converts $.c to {column}, which fails on {fails}, and the declaration allows them there. Declare $.c as \"array\" with \"items\": {{\"type\": \"number\"}}, \"minItems\": {n} and \"maxItems\": {n}, or read it as nvarchar(max) AS JSON and convert it with TRY_CONVERT.",
+            $"dbo.p's @p is declared to allow {witness}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '…') converts $.c to {column}, which fails on {fails}, and the declaration allows them there. Declare $.c as \"array\" with \"items\": {{\"type\": \"number\"}}, \"minItems\": {n} and \"maxItems\": {n}, or read it as nvarchar(max) AS JSON and convert it with TRY_CONVERT.",
             Only($"CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT c FROM OPENJSON(@p) WITH (c {column} '$.c');", $$"""{ "type": "object", "properties": { "c": {{schema}} } }"""));
 
     [Theory]
@@ -243,8 +243,8 @@ public class DeclaredContradictionTests
             $$"""{ "type": "object", "properties": { "c": {{Declared}}, "d": {{Declared}} }, "required": ["c", "d"] }""")).ToList();
         Assert.Collection(
             found,
-            m => Assert.StartsWith($"dbo.p's @p is declared to allow {{\"d\":{zeros},\"c\":{zeros}}}, which the procedure fails on: OPENJSON(@p) WITH (c vector(8) '$.c', d vector(8) '$.d') converts $.c to vector(8)", m, StringComparison.Ordinal),
-            m => Assert.StartsWith($"dbo.p's @p is declared to allow {{\"c\":{zeros},\"d\":{zeros}}}, which the procedure fails on: OPENJSON(@p) WITH (c vector(8) '$.c', d vector(8) '$.d') converts $.d to vector(8)", m, StringComparison.Ordinal));
+            m => Assert.StartsWith($"dbo.p's @p is declared to allow {{\"d\":{zeros},\"c\":{zeros}}}, which the procedure fails on: OPENJSON(@p) WITH (c vector(8) '…', d vector(8) '…') converts $.c to vector(8)", m, StringComparison.Ordinal),
+            m => Assert.StartsWith($"dbo.p's @p is declared to allow {{\"c\":{zeros},\"d\":{zeros}}}, which the procedure fails on: OPENJSON(@p) WITH (c vector(8) '…', d vector(8) '…') converts $.d to vector(8)", m, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public class DeclaredContradictionTests
     [Fact]
     public void A_string_of_a_least_length_is_padded_with_a_letter_that_never_converts() =>
         Assert.StartsWith(
-            "dbo.p's @p is declared to allow {\"c\":\"xxx\"}, which the procedure fails on: OPENJSON(@p) WITH (c int '$.c') converts $.c to int",
+            "dbo.p's @p is declared to allow {\"c\":\"xxx\"}, which the procedure fails on: OPENJSON(@p) WITH (c int '…') converts $.c to int",
             Only("CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT c FROM OPENJSON(@p) WITH (c int '$.c');", """{ "type": "object", "properties": { "c": { "type": "string", "minLength": 3 } } }"""));
 
     [Fact]
@@ -272,7 +272,7 @@ public class DeclaredContradictionTests
     [Fact]
     public void A_strict_read_in_a_procedure_called_for_certain_is_warned_of_through_the_call() =>
         Assert.Equal(
-            "dbo.p's @p is declared to allow [{}], which the procedure fails on: EXEC dbo.q @l = @p, which passes it to dbo.q, whose OPENJSON(@l) WITH (sku varchar(20) 'strict $.sku') reads $[].sku strict, and the declaration leaves \"sku\" optional there. Add \"sku\" to \"required\" in the declaration, or make that read lax if the procedure can do without it.",
+            "dbo.p's @p is declared to allow [{}], which the procedure fails on: EXEC dbo.q @l = @p, which passes it to dbo.q, whose OPENJSON(@l) WITH (sku varchar(20) '…') reads $[].sku strict, and the declaration leaves \"sku\" optional there. Add \"sku\" to \"required\" in the declaration, or make that read lax if the procedure can do without it.",
             Only(
                 """
                 CREATE PROCEDURE dbo.q @l nvarchar(max) AS SELECT sku FROM OPENJSON(@l) WITH (sku varchar(20) 'strict $.sku');
@@ -285,7 +285,7 @@ public class DeclaredContradictionTests
     public void A_key_an_open_object_lacks_is_warned_of_where_a_strict_read_requires_it() =>
         // Open: the object may lack the key, as it may hold anything there.
         Assert.StartsWith(
-            "dbo.p's @p is declared to allow {}, which the procedure fails on: JSON_VALUE(@p, 'strict $.b') reads $.b strict, and the declaration leaves \"b\" optional there.",
+            "dbo.p's @p is declared to allow {}, which the procedure fails on: JSON_VALUE(@p, '…') reads $.b strict, and the declaration leaves \"b\" optional there.",
             Refused(Run("CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT JSON_VALUE(@p, 'strict $.b') AS b;", """{ "type": "object", "properties": { "a": { "type": "string" } } }"""))[0]);
 
     private const string Accented = """{ "type": "array", "items": { "type": "object", "properties": { "sku": { "type": "string" }, "sk\u016d": { "type": "string" } }, "required": ["sk\u016d"] } }""";
@@ -385,7 +385,7 @@ public class DeclaredContradictionTests
     [InlineData("smallmoney", "\"number\"", "214748.36475", "\"anyOf\": [{\"const\": 0}, {\"type\": \"number\", \"minimum\": 1e-6, \"maximum\": 214748.3647}, {\"type\": \"number\", \"minimum\": -214748.3648, \"maximum\": -1e-6}]")]
     public void A_number_past_the_columns_range_is_warned_of_where_the_session_makes_the_overflow_an_error(string column, string type, string witness, string suggestion)
     {
-        var expected = $"dbo.p's @p is declared to allow {{\"c\":{witness}}}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '$.c') converts $.c to {column}, which fails on a number past {column}'s range and a number written with an exponent, and the declaration allows them there. Declare $.c as {suggestion}, or read it as a string type and convert it with TRY_CONVERT.";
+        var expected = $"dbo.p's @p is declared to allow {{\"c\":{witness}}}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '…') converts $.c to {column}, which fails on a number past {column}'s range and a number written with an exponent, and the declaration allows them there. Declare $.c as {suggestion}, or read it as a string type and convert it with TRY_CONVERT.";
         var schema = Number($$"""{ "type": {{type}} }""");
         Assert.Equal(expected, Assert.Single(Refused(Run(Column(column), schema, session: """{ "ansiWarnings": true }"""))));
         Assert.Equal(expected, Assert.Single(Refused(Run(Column(column), schema, session: """{ "arithAbort": true }"""))));
@@ -395,7 +395,7 @@ public class DeclaredContradictionTests
     [Fact]
     public void A_number_past_reals_range_is_warned_of_where_the_session_makes_the_overflow_an_error() =>
         Assert.Equal(
-            "dbo.p's @p is declared to allow {\"c\":3.4028236e38}, which the procedure fails on: OPENJSON(@p) WITH (c real '$.c') converts $.c to real, which fails on a number past real's range, and the declaration allows them there. Declare $.c as \"number\" with \"minimum\": -3.4028235e38 and \"maximum\": 3.4028235e38, or read it as a string type and convert it with TRY_CONVERT.",
+            "dbo.p's @p is declared to allow {\"c\":3.4028236e38}, which the procedure fails on: OPENJSON(@p) WITH (c real '…') converts $.c to real, which fails on a number past real's range, and the declaration allows them there. Declare $.c as \"number\" with \"minimum\": -3.4028235e38 and \"maximum\": 3.4028235e38, or read it as a string type and convert it with TRY_CONVERT.",
             Assert.Single(Refused(Run(Column("real"), Number("""{ "type": "number" }"""), session: """{ "ansiWarnings": true }"""))));
 
     [Theory]
@@ -421,7 +421,7 @@ public class DeclaredContradictionTests
     [InlineData("money", "\"number\"", "1e-7", "\"anyOf\": [{\"const\": 0}, {\"type\": \"number\", \"minimum\": 1e-6, \"maximum\": 922337203685477.5807}, {\"type\": \"number\", \"minimum\": -922337203685477.5808, \"maximum\": -1e-6}]")]
     public void A_number_written_with_an_exponent_is_warned_of_whatever_the_session(string column, string type, string witness, string suggestion) =>
         Assert.Equal(
-            $"dbo.p's @p is declared to allow {{\"c\":{witness}}}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '$.c') converts $.c to {column}, which fails on a number written with an exponent, and the declaration allows them there. Declare $.c as {suggestion}, or read it as a string type and convert it with TRY_CONVERT.",
+            $"dbo.p's @p is declared to allow {{\"c\":{witness}}}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '…') converts $.c to {column}, which fails on a number written with an exponent, and the declaration allows them there. Declare $.c as {suggestion}, or read it as a string type and convert it with TRY_CONVERT.",
             Assert.Single(Refused(Run(Column(column), Number($$"""{ "type": {{type}} }""")))));
 
     [Fact]
@@ -439,7 +439,7 @@ public class DeclaredContradictionTests
     {
         var found = Refused(Run(Column("real"), Number(schema), session: """{ "ansiWarnings": true }"""));
         if (warned)
-            Assert.StartsWith("dbo.p's @p is declared to allow {\"c\":3.4028236e38}, which the procedure fails on: OPENJSON(@p) WITH (c real '$.c') converts $.c to real, which fails on a number past real's range", Assert.Single(found));
+            Assert.StartsWith("dbo.p's @p is declared to allow {\"c\":3.4028236e38}, which the procedure fails on: OPENJSON(@p) WITH (c real '…') converts $.c to real, which fails on a number past real's range", Assert.Single(found));
         else
             Assert.Empty(found);
     }
@@ -461,7 +461,7 @@ public class DeclaredContradictionTests
         if (witness is null)
             Assert.Empty(found);
         else
-            Assert.StartsWith($"dbo.p's @p is declared to allow {{\"c\":{witness}}}, which the procedure fails on: OPENJSON(@p) WITH (c tinyint '$.c') converts $.c to tinyint, which fails on a number past tinyint's range, and", Assert.Single(found));
+            Assert.StartsWith($"dbo.p's @p is declared to allow {{\"c\":{witness}}}, which the procedure fails on: OPENJSON(@p) WITH (c tinyint '…') converts $.c to tinyint, which fails on a number past tinyint's range, and", Assert.Single(found));
     }
 
     [Theory]
@@ -530,7 +530,7 @@ public class DeclaredContradictionTests
     [Fact]
     public void A_number_written_with_an_exponent_is_still_warned_of_where_the_body_sets_the_options_off() =>
         Assert.StartsWith(
-            "dbo.p's @p is declared to allow {\"c\":1e+21}, which the procedure fails on: OPENJSON(@p) WITH (c tinyint '$.c') converts $.c to tinyint, which fails on a number written with an exponent,",
+            "dbo.p's @p is declared to allow {\"c\":1e+21}, which the procedure fails on: OPENJSON(@p) WITH (c tinyint '…') converts $.c to tinyint, which fails on a number written with an exponent,",
             Assert.Single(Refused(Run("CREATE PROCEDURE dbo.p @p nvarchar(max) AS SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; SELECT c FROM OPENJSON(@p) WITH (c tinyint '$.c');", Number("""{ "type": "integer" }"""), session: """{ "ansiWarnings": true }"""))));
 
     [Theory]
@@ -552,7 +552,7 @@ public class DeclaredContradictionTests
     [Fact]
     public void A_number_past_the_range_through_a_json_parameter_is_warned_of_under_the_session() =>
         Assert.StartsWith(
-            "dbo.p's @p is declared to allow {\"c\":2147483648}, which the procedure fails on: OPENJSON(@p) WITH (c int '$.c') converts $.c to int, which fails on a number past int's range, and",
+            "dbo.p's @p is declared to allow {\"c\":2147483648}, which the procedure fails on: OPENJSON(@p) WITH (c int '…') converts $.c to int, which fails on a number past int's range, and",
             Assert.Single(Refused(Run("CREATE PROCEDURE dbo.p @p json AS SELECT c FROM OPENJSON(@p) WITH (c int '$.c');", Number("""{ "type": "integer" }"""), session: """{ "ansiWarnings": true }"""))));
 
     [Theory]
@@ -562,7 +562,7 @@ public class DeclaredContradictionTests
     [InlineData("decimal(38,16)")]
     public void A_number_of_1e21_is_warned_of_at_a_decimal_whose_range_holds_it(string column) =>
         Assert.StartsWith(
-            $"dbo.p's @p is declared to allow {{\"c\":1e+21}}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '$.c') converts $.c to {column}, which fails on a number written with an exponent,",
+            $"dbo.p's @p is declared to allow {{\"c\":1e+21}}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '…') converts $.c to {column}, which fails on a number written with an exponent,",
             Assert.Single(Refused(Run(Column(column), Number("""{ "type": "number", "minimum": 1 }""")))));
 
     [Theory]
@@ -587,7 +587,7 @@ public class DeclaredContradictionTests
     [InlineData("smallmoney", "\"number\"", "-214748.36485")]
     public void A_number_past_the_least_end_is_warned_of_where_only_that_side_is_allowed(string column, string type, string witness) =>
         Assert.StartsWith(
-            $"dbo.p's @p is declared to allow {{\"c\":{witness}}}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '$.c') converts $.c to {column}, which fails on a number past {column}'s range",
+            $"dbo.p's @p is declared to allow {{\"c\":{witness}}}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '…') converts $.c to {column}, which fails on a number past {column}'s range",
             Assert.Single(Refused(Run(Column(column), Number($$"""{ "type": {{type}}, "maximum": 0 }"""), session: """{ "ansiWarnings": true }"""))));
 
     // ---- the remedies -------------------------------------------------------------------------------------------------

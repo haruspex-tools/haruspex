@@ -95,7 +95,8 @@ public class RawJsonTests
         var unknown = Assert.Single(Advised(value).Unknowns);
 
         // A long expression is named by its start.
-        Assert.StartsWith(value[..Math.Min(40, value.Length)], unknown.Detail, StringComparison.Ordinal);
+        var shown = Shown(value);
+        Assert.StartsWith(shown[..Math.Min(40, shown.Length)], unknown.Detail, StringComparison.Ordinal);
         Assert.Contains(Reason, unknown.Detail, StringComparison.Ordinal);
         Assert.DoesNotContain("into the JSON as it is", unknown.Detail, StringComparison.Ordinal);
     }
@@ -133,7 +134,7 @@ public class RawJsonTests
         var unknown = Assert.Single(RawJson.InferProcedure("advised", $"CREATE PROCEDURE dbo.advised AS SELECT JSON_MODIFY(N'{{}}', '$.a', {value}) AS v {RawJson.Typed}").Unknowns);
 
         Assert.StartsWith(
-            value + Cause + "To write JSON, make every value it may give a JSON object or array, and put json_query(CAST(... AS nvarchar(max))) around the whole. ",
+            Shown(value) + Cause + "To write JSON, make every value it may give a JSON object or array, and put json_query(CAST(... AS nvarchar(max))) around the whole. ",
             unknown.Detail,
             StringComparison.Ordinal);
     }
@@ -143,7 +144,7 @@ public class RawJsonTests
     {
         var unknown = Assert.Single(Advised($"CAST({RawJson.Beside("text", "case", "none")} AS nvarchar(max))").Unknowns);
 
-        Assert.StartsWith("CAST(CASE WHEN c.i = 2 THEN 'abc'", unknown.Detail, StringComparison.Ordinal);
+        Assert.StartsWith("CAST(CASE WHEN c.i = 2 THEN '…'", unknown.Detail, StringComparison.Ordinal);
         Assert.Contains(Reason, unknown.Detail, StringComparison.Ordinal);
     }
 

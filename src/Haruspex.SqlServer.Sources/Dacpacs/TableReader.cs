@@ -282,10 +282,11 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
     private T? Parse<T>(string script, SourceLocation at, Func<TSqlParser, TextReader, (T? Fragment, IList<ParseError> Errors)> parse)
         where T : TSqlFragment
     {
-        using var reader = new StringReader(new string('\n', at.Line - 1) + script);
+        var padded = new string('\n', at.Line - 1) + script;
+        using var reader = new StringReader(padded);
         var (fragment, errors) = parse(new TSql170Parser(initialQuotedIdentifiers: true), reader);
-        foreach (var error in errors)
-            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, error.Message, new SourceLocation(at.File, error.Line, error.Column)));
+        foreach (var (error, message) in SyntaxErrors.Shown(errors, padded))
+            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, message, new SourceLocation(at.File, error.Line, error.Column)));
         return errors.Count == 0 ? ServerReading.AsServer(fragment) : null;
     }
 

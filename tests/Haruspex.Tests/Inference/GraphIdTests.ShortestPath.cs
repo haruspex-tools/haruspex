@@ -127,7 +127,7 @@ public partial class GraphIdTests
     [InlineData("f.id", "SQL Server refuses f.id outside an aggregate WITHIN GROUP (GRAPH PATH), since it is a FOR PATH table's (13961).")]
     [InlineData("COUNT(f.id)", "SQL Server refuses f.id outside an aggregate WITHIN GROUP (GRAPH PATH), since it is a FOR PATH table's (13961).")]
     public void What_the_server_refuses_over_a_path_is_unknown(string expression, string detail) =>
-        Assert.Equal("unknown: " + detail, Over(expression).Replace("unknown: " + expression + ": ", "unknown: ", StringComparison.Ordinal));
+        Assert.Equal("unknown: " + detail, Over(expression).Replace("unknown: " + Shown(expression) + ": ", "unknown: ", StringComparison.Ordinal));
 
     [Theory]
     // A_graph_path_aggregate_of_an_id_is_the_id_only_in_last_value: LAST_VALUE gives the last step's id; COUNT counts ids; any

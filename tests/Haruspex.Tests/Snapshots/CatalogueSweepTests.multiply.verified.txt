@@ -34,8 +34,8 @@ bt * j -> unknown refused: dbo.p32: bt * j has operands of bit and json, which S
 bt * 1 -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 bt * 12345 -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 bt * 2.50 -> numeric(7,4) number/decimal {digits=7,4 [-999.9999 999.9999]}
-bt * 'ab' -> unknown refused: dbo.p36: bt * 'ab' has operands of bit and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-bt * N'ab' -> unknown refused: dbo.p37: bt * N'ab' has operands of bit and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+bt * 'ab' -> unknown refused: dbo.p36: bt * '…' has operands of bit and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+bt * N'ab' -> unknown refused: dbo.p37: bt * N'…' has operands of bit and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 bt * 1e0 -> float number/float null:arithmetic-overflow
 bt * $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 ti * bt -> tinyint number/uint8 null:arithmetic-overflow {[0 255]}
@@ -74,8 +74,8 @@ ti * j -> unknown refused: dbo.p72: ti * j has operands of tinyint and json, whi
 ti * 1 -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 ti * 12345 -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 ti * 2.50 -> numeric(7,2) number/decimal {digits=7,2 [-99999.99 99999.99]}
-ti * 'ab' -> unknown unsupported-expression: ti * 'ab': arithmetic on these types is not modelled yet.
-ti * N'ab' -> unknown unsupported-expression: ti * N'ab': arithmetic on these types is not modelled yet.
+ti * 'ab' -> unknown unsupported-expression: ti * '…': arithmetic on these types is not modelled yet.
+ti * N'ab' -> unknown unsupported-expression: ti * N'…': arithmetic on these types is not modelled yet.
 ti * 1e0 -> float number/float null:arithmetic-overflow
 ti * $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 si * bt -> smallint number/int16 null:arithmetic-overflow {[-32768 32767]}
@@ -114,8 +114,8 @@ si * j -> unknown refused: dbo.p112: si * j has operands of smallint and json, w
 si * 1 -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 si * 12345 -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 si * 2.50 -> numeric(9,2) number/decimal {digits=9,2 [-9999999.99 9999999.99]}
-si * 'ab' -> unknown unsupported-expression: si * 'ab': arithmetic on these types is not modelled yet.
-si * N'ab' -> unknown unsupported-expression: si * N'ab': arithmetic on these types is not modelled yet.
+si * 'ab' -> unknown unsupported-expression: si * '…': arithmetic on these types is not modelled yet.
+si * N'ab' -> unknown unsupported-expression: si * N'…': arithmetic on these types is not modelled yet.
 si * 1e0 -> float number/float null:arithmetic-overflow
 si * $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 i * bt -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
@@ -154,8 +154,8 @@ i * j -> unknown refused: dbo.p152: i * j has operands of int and json, which SQ
 i * 1 -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 i * 12345 -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 i * 2.50 -> numeric(14,2) number/decimal {digits=14,2 [-999999999999.99 999999999999.99]}
-i * 'ab' -> unknown unsupported-expression: i * 'ab': arithmetic on these types is not modelled yet.
-i * N'ab' -> unknown unsupported-expression: i * N'ab': arithmetic on these types is not modelled yet.
+i * 'ab' -> unknown unsupported-expression: i * '…': arithmetic on these types is not modelled yet.
+i * N'ab' -> unknown unsupported-expression: i * N'…': arithmetic on these types is not modelled yet.
 i * 1e0 -> float number/float null:arithmetic-overflow
 i * $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 bi * bt -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
@@ -194,8 +194,8 @@ bi * j -> unknown refused: dbo.p192: bi * j has operands of bigint and json, whi
 bi * 1 -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 bi * 12345 -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 bi * 2.50 -> numeric(23,2) number/decimal {digits=23,2 [-999999999999999999999.99 999999999999999999999.99]}
-bi * 'ab' -> unknown unsupported-expression: bi * 'ab': arithmetic on these types is not modelled yet.
-bi * N'ab' -> unknown unsupported-expression: bi * N'ab': arithmetic on these types is not modelled yet.
+bi * 'ab' -> unknown unsupported-expression: bi * '…': arithmetic on these types is not modelled yet.
+bi * N'ab' -> unknown unsupported-expression: bi * N'…': arithmetic on these types is not modelled yet.
 bi * 1e0 -> float number/float null:arithmetic-overflow
 bi * $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 d52 * bt -> decimal(11,4) number/decimal {digits=11,4 [-9999999.9999 9999999.9999]}
@@ -234,8 +234,8 @@ d52 * j -> unknown refused: dbo.p232: d52 * j has operands of decimal(5,2) and j
 d52 * 1 -> decimal(7,2) number/decimal {digits=7,2 [-99999.99 99999.99]}
 d52 * 12345 -> decimal(11,2) number/decimal {digits=11,2 [-999999999.99 999999999.99]}
 d52 * 2.50 -> numeric(9,4) number/decimal {digits=9,4 [-99999.9999 99999.9999]}
-d52 * 'ab' -> unknown unsupported-expression: d52 * 'ab': arithmetic on these types is not modelled yet.
-d52 * N'ab' -> unknown unsupported-expression: d52 * N'ab': arithmetic on these types is not modelled yet.
+d52 * 'ab' -> unknown unsupported-expression: d52 * '…': arithmetic on these types is not modelled yet.
+d52 * N'ab' -> unknown unsupported-expression: d52 * N'…': arithmetic on these types is not modelled yet.
 d52 * 1e0 -> float number/float null:arithmetic-overflow
 d52 * $1 -> decimal(25,6) number/decimal {digits=25,6 [-9999999999999999999.999999 9999999999999999999.999999]}
 d380 * bt -> decimal(38,0) number/decimal null:arithmetic-overflow {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
@@ -274,8 +274,8 @@ d380 * j -> unknown refused: dbo.p272: d380 * j has operands of decimal(38,0) an
 d380 * 1 -> decimal(38,0) number/decimal null:arithmetic-overflow {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
 d380 * 12345 -> decimal(38,0) number/decimal null:arithmetic-overflow {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
 d380 * 2.50 -> numeric(38,2) number/decimal null:arithmetic-overflow {digits=38,2 [-999999999999999999999999999999999999.99 999999999999999999999999999999999999.99]}
-d380 * 'ab' -> unknown unsupported-expression: d380 * 'ab': arithmetic on these types is not modelled yet.
-d380 * N'ab' -> unknown unsupported-expression: d380 * N'ab': arithmetic on these types is not modelled yet.
+d380 * 'ab' -> unknown unsupported-expression: d380 * '…': arithmetic on these types is not modelled yet.
+d380 * N'ab' -> unknown unsupported-expression: d380 * N'…': arithmetic on these types is not modelled yet.
 d380 * 1e0 -> float number/float null:arithmetic-overflow
 d380 * $1 -> decimal(38,4) number/decimal null:arithmetic-overflow {digits=38,4 [-9999999999999999999999999999999999.9999 9999999999999999999999999999999999.9999]}
 d3838 * bt -> decimal(38,37) number/decimal null:arithmetic-overflow,precision-loss {digits=38,37 [-9.9999999999999999999999999999999999999 9.9999999999999999999999999999999999999]}
@@ -314,8 +314,8 @@ d3838 * j -> unknown refused: dbo.p312: d3838 * j has operands of decimal(38,38)
 d3838 * 1 -> decimal(38,36) number/decimal null:precision-loss {digits=38,36 [-99.999999999999999999999999999999999999 99.999999999999999999999999999999999999]}
 d3838 * 12345 -> decimal(38,32) number/decimal null:precision-loss {digits=38,32 [-999999.99999999999999999999999999999999 999999.99999999999999999999999999999999]}
 d3838 * 2.50 -> numeric(38,36) number/decimal null:precision-loss {digits=38,36 [-99.999999999999999999999999999999999999 99.999999999999999999999999999999999999]}
-d3838 * 'ab' -> unknown unsupported-expression: d3838 * 'ab': arithmetic on these types is not modelled yet.
-d3838 * N'ab' -> unknown unsupported-expression: d3838 * N'ab': arithmetic on these types is not modelled yet.
+d3838 * 'ab' -> unknown unsupported-expression: d3838 * '…': arithmetic on these types is not modelled yet.
+d3838 * N'ab' -> unknown unsupported-expression: d3838 * N'…': arithmetic on these types is not modelled yet.
 d3838 * 1e0 -> float number/float null:arithmetic-overflow
 d3838 * $1 -> decimal(38,22) number/decimal null:precision-loss {digits=38,22 [-9999999999999999.9999999999999999999999 9999999999999999.9999999999999999999999]}
 n102 * bt -> numeric(21,4) number/decimal {digits=21,4 [-99999999999999999.9999 99999999999999999.9999]}
@@ -354,8 +354,8 @@ n102 * j -> unknown refused: dbo.p352: n102 * j has operands of numeric(10,2) an
 n102 * 1 -> numeric(12,2) number/decimal {digits=12,2 [-9999999999.99 9999999999.99]}
 n102 * 12345 -> numeric(16,2) number/decimal {digits=16,2 [-99999999999999.99 99999999999999.99]}
 n102 * 2.50 -> numeric(14,4) number/decimal {digits=14,4 [-9999999999.9999 9999999999.9999]}
-n102 * 'ab' -> unknown unsupported-expression: n102 * 'ab': arithmetic on these types is not modelled yet.
-n102 * N'ab' -> unknown unsupported-expression: n102 * N'ab': arithmetic on these types is not modelled yet.
+n102 * 'ab' -> unknown unsupported-expression: n102 * '…': arithmetic on these types is not modelled yet.
+n102 * N'ab' -> unknown unsupported-expression: n102 * N'…': arithmetic on these types is not modelled yet.
 n102 * 1e0 -> float number/float null:arithmetic-overflow
 n102 * $1 -> numeric(30,6) number/decimal {digits=30,6 [-999999999999999999999999.999999 999999999999999999999999.999999]}
 m * bt -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
@@ -394,8 +394,8 @@ m * j -> unknown refused: dbo.p392: m * j has operands of money and json, which 
 m * 1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 m * 12345 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 m * 2.50 -> numeric(23,6) number/decimal {digits=23,6 [-99999999999999999.999999 99999999999999999.999999]}
-m * 'ab' -> unknown unsupported-expression: m * 'ab': arithmetic on these types is not modelled yet.
-m * N'ab' -> unknown unsupported-expression: m * N'ab': arithmetic on these types is not modelled yet.
+m * 'ab' -> unknown unsupported-expression: m * '…': arithmetic on these types is not modelled yet.
+m * N'ab' -> unknown unsupported-expression: m * N'…': arithmetic on these types is not modelled yet.
 m * 1e0 -> float number/float null:arithmetic-overflow
 m * $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 sm * bt -> smallmoney number/decimal null:arithmetic-overflow {digits=10,4 [-214748.3648 214748.3647]}
@@ -434,8 +434,8 @@ sm * j -> unknown refused: dbo.p432: sm * j has operands of smallmoney and json,
 sm * 1 -> smallmoney number/decimal null:arithmetic-overflow {digits=10,4 [-214748.3648 214748.3647]}
 sm * 12345 -> smallmoney number/decimal null:arithmetic-overflow {digits=10,4 [-214748.3648 214748.3647]}
 sm * 2.50 -> numeric(14,6) number/decimal {digits=14,6 [-99999999.999999 99999999.999999]}
-sm * 'ab' -> unknown unsupported-expression: sm * 'ab': arithmetic on these types is not modelled yet.
-sm * N'ab' -> unknown unsupported-expression: sm * N'ab': arithmetic on these types is not modelled yet.
+sm * 'ab' -> unknown unsupported-expression: sm * '…': arithmetic on these types is not modelled yet.
+sm * N'ab' -> unknown unsupported-expression: sm * N'…': arithmetic on these types is not modelled yet.
 sm * 1e0 -> float number/float null:arithmetic-overflow
 sm * $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 f * bt -> float number/float null:arithmetic-overflow
@@ -474,8 +474,8 @@ f * j -> unknown refused: dbo.p472: f * j has operands of float and json, which 
 f * 1 -> float number/float null:arithmetic-overflow
 f * 12345 -> float number/float null:arithmetic-overflow
 f * 2.50 -> float number/float null:arithmetic-overflow
-f * 'ab' -> unknown unsupported-expression: f * 'ab': arithmetic on these types is not modelled yet.
-f * N'ab' -> unknown unsupported-expression: f * N'ab': arithmetic on these types is not modelled yet.
+f * 'ab' -> unknown unsupported-expression: f * '…': arithmetic on these types is not modelled yet.
+f * N'ab' -> unknown unsupported-expression: f * N'…': arithmetic on these types is not modelled yet.
 f * 1e0 -> float number/float null:arithmetic-overflow
 f * $1 -> float number/float null:arithmetic-overflow
 r * bt -> real number/float null:arithmetic-overflow
@@ -514,8 +514,8 @@ r * j -> unknown refused: dbo.p512: r * j has operands of real and json, which S
 r * 1 -> real number/float null:arithmetic-overflow
 r * 12345 -> real number/float null:arithmetic-overflow
 r * 2.50 -> real number/float null:arithmetic-overflow
-r * 'ab' -> unknown unsupported-expression: r * 'ab': arithmetic on these types is not modelled yet.
-r * N'ab' -> unknown unsupported-expression: r * N'ab': arithmetic on these types is not modelled yet.
+r * 'ab' -> unknown unsupported-expression: r * '…': arithmetic on these types is not modelled yet.
+r * N'ab' -> unknown unsupported-expression: r * N'…': arithmetic on these types is not modelled yet.
 r * 1e0 -> float number/float null:arithmetic-overflow
 r * $1 -> real number/float null:arithmetic-overflow
 f24 * bt -> real number/float null:arithmetic-overflow
@@ -554,8 +554,8 @@ f24 * j -> unknown refused: dbo.p552: f24 * j has operands of real and json, whi
 f24 * 1 -> real number/float null:arithmetic-overflow
 f24 * 12345 -> real number/float null:arithmetic-overflow
 f24 * 2.50 -> real number/float null:arithmetic-overflow
-f24 * 'ab' -> unknown unsupported-expression: f24 * 'ab': arithmetic on these types is not modelled yet.
-f24 * N'ab' -> unknown unsupported-expression: f24 * N'ab': arithmetic on these types is not modelled yet.
+f24 * 'ab' -> unknown unsupported-expression: f24 * '…': arithmetic on these types is not modelled yet.
+f24 * N'ab' -> unknown unsupported-expression: f24 * N'…': arithmetic on these types is not modelled yet.
 f24 * 1e0 -> float number/float null:arithmetic-overflow
 f24 * $1 -> real number/float null:arithmetic-overflow
 f25 * bt -> float number/float null:arithmetic-overflow
@@ -594,8 +594,8 @@ f25 * j -> unknown refused: dbo.p592: f25 * j has operands of float and json, wh
 f25 * 1 -> float number/float null:arithmetic-overflow
 f25 * 12345 -> float number/float null:arithmetic-overflow
 f25 * 2.50 -> float number/float null:arithmetic-overflow
-f25 * 'ab' -> unknown unsupported-expression: f25 * 'ab': arithmetic on these types is not modelled yet.
-f25 * N'ab' -> unknown unsupported-expression: f25 * N'ab': arithmetic on these types is not modelled yet.
+f25 * 'ab' -> unknown unsupported-expression: f25 * '…': arithmetic on these types is not modelled yet.
+f25 * N'ab' -> unknown unsupported-expression: f25 * N'…': arithmetic on these types is not modelled yet.
 f25 * 1e0 -> float number/float null:arithmetic-overflow
 f25 * $1 -> float number/float null:arithmetic-overflow
 c3 * bt -> unknown refused: dbo.p600: c3 * bt has operands of char(3) and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
@@ -634,8 +634,8 @@ c3 * j -> unknown refused: dbo.p632: c3 * j has operands of char(3) and json, wh
 c3 * 1 -> unknown unsupported-expression: c3 * 1: arithmetic on these types is not modelled yet.
 c3 * 12345 -> unknown unsupported-expression: c3 * 12345: arithmetic on these types is not modelled yet.
 c3 * 2.50 -> unknown unsupported-expression: c3 * 2.50: arithmetic on these types is not modelled yet.
-c3 * 'ab' -> unknown refused: dbo.p636: c3 * 'ab' has operands of char(3) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-c3 * N'ab' -> unknown refused: dbo.p637: c3 * N'ab' has operands of char(3) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+c3 * 'ab' -> unknown refused: dbo.p636: c3 * '…' has operands of char(3) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+c3 * N'ab' -> unknown refused: dbo.p637: c3 * N'…' has operands of char(3) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 c3 * 1e0 -> unknown unsupported-expression: c3 * 1e0: arithmetic on these types is not modelled yet.
 c3 * $1 -> unknown unsupported-expression: c3 * $1: arithmetic on these types is not modelled yet.
 v10 * bt -> unknown refused: dbo.p640: v10 * bt has operands of varchar(10) and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
@@ -674,8 +674,8 @@ v10 * j -> unknown refused: dbo.p672: v10 * j has operands of varchar(10) and js
 v10 * 1 -> unknown unsupported-expression: v10 * 1: arithmetic on these types is not modelled yet.
 v10 * 12345 -> unknown unsupported-expression: v10 * 12345: arithmetic on these types is not modelled yet.
 v10 * 2.50 -> unknown unsupported-expression: v10 * 2.50: arithmetic on these types is not modelled yet.
-v10 * 'ab' -> unknown refused: dbo.p676: v10 * 'ab' has operands of varchar(10) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-v10 * N'ab' -> unknown refused: dbo.p677: v10 * N'ab' has operands of varchar(10) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+v10 * 'ab' -> unknown refused: dbo.p676: v10 * '…' has operands of varchar(10) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+v10 * N'ab' -> unknown refused: dbo.p677: v10 * N'…' has operands of varchar(10) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 v10 * 1e0 -> unknown unsupported-expression: v10 * 1e0: arithmetic on these types is not modelled yet.
 v10 * $1 -> unknown unsupported-expression: v10 * $1: arithmetic on these types is not modelled yet.
 vx * bt -> unknown refused: dbo.p680: vx * bt has operands of varchar(max) and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
@@ -714,8 +714,8 @@ vx * j -> unknown refused: dbo.p712: vx * j has operands of varchar(max) and jso
 vx * 1 -> unknown unsupported-expression: vx * 1: arithmetic on these types is not modelled yet.
 vx * 12345 -> unknown unsupported-expression: vx * 12345: arithmetic on these types is not modelled yet.
 vx * 2.50 -> unknown unsupported-expression: vx * 2.50: arithmetic on these types is not modelled yet.
-vx * 'ab' -> unknown refused: dbo.p716: vx * 'ab' has operands of varchar(max) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-vx * N'ab' -> unknown refused: dbo.p717: vx * N'ab' has operands of varchar(max) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+vx * 'ab' -> unknown refused: dbo.p716: vx * '…' has operands of varchar(max) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+vx * N'ab' -> unknown refused: dbo.p717: vx * N'…' has operands of varchar(max) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 vx * 1e0 -> unknown unsupported-expression: vx * 1e0: arithmetic on these types is not modelled yet.
 vx * $1 -> unknown unsupported-expression: vx * $1: arithmetic on these types is not modelled yet.
 nc3 * bt -> unknown refused: dbo.p720: nc3 * bt has operands of nchar(3) and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
@@ -754,8 +754,8 @@ nc3 * j -> unknown refused: dbo.p752: nc3 * j has operands of nchar(3) and json,
 nc3 * 1 -> unknown unsupported-expression: nc3 * 1: arithmetic on these types is not modelled yet.
 nc3 * 12345 -> unknown unsupported-expression: nc3 * 12345: arithmetic on these types is not modelled yet.
 nc3 * 2.50 -> unknown unsupported-expression: nc3 * 2.50: arithmetic on these types is not modelled yet.
-nc3 * 'ab' -> unknown refused: dbo.p756: nc3 * 'ab' has operands of nchar(3) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-nc3 * N'ab' -> unknown refused: dbo.p757: nc3 * N'ab' has operands of nchar(3) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+nc3 * 'ab' -> unknown refused: dbo.p756: nc3 * '…' has operands of nchar(3) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+nc3 * N'ab' -> unknown refused: dbo.p757: nc3 * N'…' has operands of nchar(3) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 nc3 * 1e0 -> unknown unsupported-expression: nc3 * 1e0: arithmetic on these types is not modelled yet.
 nc3 * $1 -> unknown unsupported-expression: nc3 * $1: arithmetic on these types is not modelled yet.
 nv10 * bt -> unknown refused: dbo.p760: nv10 * bt has operands of nvarchar(10) and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
@@ -794,8 +794,8 @@ nv10 * j -> unknown refused: dbo.p792: nv10 * j has operands of nvarchar(10) and
 nv10 * 1 -> unknown unsupported-expression: nv10 * 1: arithmetic on these types is not modelled yet.
 nv10 * 12345 -> unknown unsupported-expression: nv10 * 12345: arithmetic on these types is not modelled yet.
 nv10 * 2.50 -> unknown unsupported-expression: nv10 * 2.50: arithmetic on these types is not modelled yet.
-nv10 * 'ab' -> unknown refused: dbo.p796: nv10 * 'ab' has operands of nvarchar(10) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-nv10 * N'ab' -> unknown refused: dbo.p797: nv10 * N'ab' has operands of nvarchar(10) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+nv10 * 'ab' -> unknown refused: dbo.p796: nv10 * '…' has operands of nvarchar(10) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+nv10 * N'ab' -> unknown refused: dbo.p797: nv10 * N'…' has operands of nvarchar(10) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 nv10 * 1e0 -> unknown unsupported-expression: nv10 * 1e0: arithmetic on these types is not modelled yet.
 nv10 * $1 -> unknown unsupported-expression: nv10 * $1: arithmetic on these types is not modelled yet.
 nvx * bt -> unknown refused: dbo.p800: nvx * bt has operands of nvarchar(max) and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
@@ -834,8 +834,8 @@ nvx * j -> unknown refused: dbo.p832: nvx * j has operands of nvarchar(max) and 
 nvx * 1 -> unknown unsupported-expression: nvx * 1: arithmetic on these types is not modelled yet.
 nvx * 12345 -> unknown unsupported-expression: nvx * 12345: arithmetic on these types is not modelled yet.
 nvx * 2.50 -> unknown unsupported-expression: nvx * 2.50: arithmetic on these types is not modelled yet.
-nvx * 'ab' -> unknown refused: dbo.p836: nvx * 'ab' has operands of nvarchar(max) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-nvx * N'ab' -> unknown refused: dbo.p837: nvx * N'ab' has operands of nvarchar(max) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+nvx * 'ab' -> unknown refused: dbo.p836: nvx * '…' has operands of nvarchar(max) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+nvx * N'ab' -> unknown refused: dbo.p837: nvx * N'…' has operands of nvarchar(max) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 nvx * 1e0 -> unknown unsupported-expression: nvx * 1e0: arithmetic on these types is not modelled yet.
 nvx * $1 -> unknown unsupported-expression: nvx * $1: arithmetic on these types is not modelled yet.
 dt * bt -> unknown refused: dbo.p840: dt * bt has operands of date and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
@@ -874,8 +874,8 @@ dt * j -> unknown refused: dbo.p872: dt * j has operands of date and json, which
 dt * 1 -> unknown refused: dbo.p873: dt * 1 has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dt * 12345 -> unknown refused: dbo.p874: dt * 12345 has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dt * 2.50 -> unknown refused: dbo.p875: dt * 2.50 has operands of date and numeric, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-dt * 'ab' -> unknown refused: dbo.p876: dt * 'ab' has operands of date and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-dt * N'ab' -> unknown refused: dbo.p877: dt * N'ab' has operands of date and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+dt * 'ab' -> unknown refused: dbo.p876: dt * '…' has operands of date and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+dt * N'ab' -> unknown refused: dbo.p877: dt * N'…' has operands of date and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
 dt * 1e0 -> unknown refused: dbo.p878: dt * 1e0 has operands of date and float, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dt * $1 -> unknown refused: dbo.p879: dt * $1 has operands of date and money, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 tm3 * bt -> unknown refused: dbo.p880: tm3 * bt has operands of time(3) and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
@@ -914,8 +914,8 @@ tm3 * j -> unknown refused: dbo.p912: tm3 * j has operands of time(3) and json, 
 tm3 * 1 -> unknown refused: dbo.p913: tm3 * 1 has operands of time(3) and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 tm3 * 12345 -> unknown refused: dbo.p914: tm3 * 12345 has operands of time(3) and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 tm3 * 2.50 -> unknown refused: dbo.p915: tm3 * 2.50 has operands of time(3) and numeric, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-tm3 * 'ab' -> unknown refused: dbo.p916: tm3 * 'ab' has operands of time(3) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-tm3 * N'ab' -> unknown refused: dbo.p917: tm3 * N'ab' has operands of time(3) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+tm3 * 'ab' -> unknown refused: dbo.p916: tm3 * '…' has operands of time(3) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+tm3 * N'ab' -> unknown refused: dbo.p917: tm3 * N'…' has operands of time(3) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
 tm3 * 1e0 -> unknown refused: dbo.p918: tm3 * 1e0 has operands of time(3) and float, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 tm3 * $1 -> unknown refused: dbo.p919: tm3 * $1 has operands of time(3) and money, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dtm * bt -> unknown refused: dbo.p920: dtm * bt has operands of datetime and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
@@ -954,8 +954,8 @@ dtm * j -> unknown refused: dbo.p952: dtm * j has operands of datetime and json,
 dtm * 1 -> unknown refused: dbo.p953: dtm * 1 has operands of datetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dtm * 12345 -> unknown refused: dbo.p954: dtm * 12345 has operands of datetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dtm * 2.50 -> unknown refused: dbo.p955: dtm * 2.50 has operands of datetime and numeric, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-dtm * 'ab' -> unknown refused: dbo.p956: dtm * 'ab' has operands of datetime and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-dtm * N'ab' -> unknown refused: dbo.p957: dtm * N'ab' has operands of datetime and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+dtm * 'ab' -> unknown refused: dbo.p956: dtm * '…' has operands of datetime and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+dtm * N'ab' -> unknown refused: dbo.p957: dtm * N'…' has operands of datetime and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dtm * 1e0 -> unknown refused: dbo.p958: dtm * 1e0 has operands of datetime and float, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dtm * $1 -> unknown refused: dbo.p959: dtm * $1 has operands of datetime and money, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dt23 * bt -> unknown refused: dbo.p960: dt23 * bt has operands of datetime2(3) and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
@@ -994,8 +994,8 @@ dt23 * j -> unknown refused: dbo.p992: dt23 * j has operands of datetime2(3) and
 dt23 * 1 -> unknown refused: dbo.p993: dt23 * 1 has operands of datetime2(3) and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dt23 * 12345 -> unknown refused: dbo.p994: dt23 * 12345 has operands of datetime2(3) and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dt23 * 2.50 -> unknown refused: dbo.p995: dt23 * 2.50 has operands of datetime2(3) and numeric, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-dt23 * 'ab' -> unknown refused: dbo.p996: dt23 * 'ab' has operands of datetime2(3) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-dt23 * N'ab' -> unknown refused: dbo.p997: dt23 * N'ab' has operands of datetime2(3) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+dt23 * 'ab' -> unknown refused: dbo.p996: dt23 * '…' has operands of datetime2(3) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+dt23 * N'ab' -> unknown refused: dbo.p997: dt23 * N'…' has operands of datetime2(3) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
 dt23 * 1e0 -> unknown refused: dbo.p998: dt23 * 1e0 has operands of datetime2(3) and float, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dt23 * $1 -> unknown refused: dbo.p999: dt23 * $1 has operands of datetime2(3) and money, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 sdt * bt -> unknown refused: dbo.p1000: sdt * bt has operands of smalldatetime and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
@@ -1034,8 +1034,8 @@ sdt * j -> unknown refused: dbo.p1032: sdt * j has operands of smalldatetime and
 sdt * 1 -> unknown refused: dbo.p1033: sdt * 1 has operands of smalldatetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 sdt * 12345 -> unknown refused: dbo.p1034: sdt * 12345 has operands of smalldatetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 sdt * 2.50 -> unknown refused: dbo.p1035: sdt * 2.50 has operands of smalldatetime and numeric, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-sdt * 'ab' -> unknown refused: dbo.p1036: sdt * 'ab' has operands of smalldatetime and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-sdt * N'ab' -> unknown refused: dbo.p1037: sdt * N'ab' has operands of smalldatetime and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+sdt * 'ab' -> unknown refused: dbo.p1036: sdt * '…' has operands of smalldatetime and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+sdt * N'ab' -> unknown refused: dbo.p1037: sdt * N'…' has operands of smalldatetime and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 sdt * 1e0 -> unknown refused: dbo.p1038: sdt * 1e0 has operands of smalldatetime and float, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 sdt * $1 -> unknown refused: dbo.p1039: sdt * $1 has operands of smalldatetime and money, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dto3 * bt -> unknown refused: dbo.p1040: dto3 * bt has operands of datetimeoffset(3) and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
@@ -1074,8 +1074,8 @@ dto3 * j -> unknown refused: dbo.p1072: dto3 * j has operands of datetimeoffset(
 dto3 * 1 -> unknown refused: dbo.p1073: dto3 * 1 has operands of datetimeoffset(3) and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dto3 * 12345 -> unknown refused: dbo.p1074: dto3 * 12345 has operands of datetimeoffset(3) and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dto3 * 2.50 -> unknown refused: dbo.p1075: dto3 * 2.50 has operands of datetimeoffset(3) and numeric, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-dto3 * 'ab' -> unknown refused: dbo.p1076: dto3 * 'ab' has operands of datetimeoffset(3) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-dto3 * N'ab' -> unknown refused: dbo.p1077: dto3 * N'ab' has operands of datetimeoffset(3) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+dto3 * 'ab' -> unknown refused: dbo.p1076: dto3 * '…' has operands of datetimeoffset(3) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+dto3 * N'ab' -> unknown refused: dbo.p1077: dto3 * N'…' has operands of datetimeoffset(3) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
 dto3 * 1e0 -> unknown refused: dbo.p1078: dto3 * 1e0 has operands of datetimeoffset(3) and float, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 dto3 * $1 -> unknown refused: dbo.p1079: dto3 * $1 has operands of datetimeoffset(3) and money, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 u * bt -> unknown refused: dbo.p1080: u * bt has operands of uniqueidentifier and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
@@ -1114,8 +1114,8 @@ u * j -> unknown refused: dbo.p1112: u * j has operands of uniqueidentifier and 
 u * 1 -> unknown refused: dbo.p1113: u * 1 has operands of uniqueidentifier and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 u * 12345 -> unknown refused: dbo.p1114: u * 12345 has operands of uniqueidentifier and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 u * 2.50 -> unknown refused: dbo.p1115: u * 2.50 has operands of uniqueidentifier and numeric, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-u * 'ab' -> unknown refused: dbo.p1116: u * 'ab' has operands of uniqueidentifier and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-u * N'ab' -> unknown refused: dbo.p1117: u * N'ab' has operands of uniqueidentifier and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+u * 'ab' -> unknown refused: dbo.p1116: u * '…' has operands of uniqueidentifier and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+u * N'ab' -> unknown refused: dbo.p1117: u * N'…' has operands of uniqueidentifier and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
 u * 1e0 -> unknown refused: dbo.p1118: u * 1e0 has operands of uniqueidentifier and float, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 u * $1 -> unknown refused: dbo.p1119: u * $1 has operands of uniqueidentifier and money, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 bin4 * bt -> unknown refused: dbo.p1120: bin4 * bt has operands of binary(4) and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
@@ -1154,8 +1154,8 @@ bin4 * j -> unknown refused: dbo.p1152: bin4 * j has operands of binary(4) and j
 bin4 * 1 -> unknown unsupported-expression: bin4 * 1: arithmetic on these types is not modelled yet.
 bin4 * 12345 -> unknown unsupported-expression: bin4 * 12345: arithmetic on these types is not modelled yet.
 bin4 * 2.50 -> unknown unsupported-expression: bin4 * 2.50: arithmetic on these types is not modelled yet.
-bin4 * 'ab' -> unknown refused: dbo.p1156: bin4 * 'ab' has operands of binary(4) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-bin4 * N'ab' -> unknown refused: dbo.p1157: bin4 * N'ab' has operands of binary(4) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+bin4 * 'ab' -> unknown refused: dbo.p1156: bin4 * '…' has operands of binary(4) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+bin4 * N'ab' -> unknown refused: dbo.p1157: bin4 * N'…' has operands of binary(4) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 bin4 * 1e0 -> unknown refused: dbo.p1158: bin4 * 1e0 has operands of binary(4) and float, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 bin4 * $1 -> unknown unsupported-expression: bin4 * $1: arithmetic on these types is not modelled yet.
 vb10 * bt -> unknown refused: dbo.p1160: vb10 * bt has operands of varbinary(10) and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
@@ -1194,8 +1194,8 @@ vb10 * j -> unknown refused: dbo.p1192: vb10 * j has operands of varbinary(10) a
 vb10 * 1 -> unknown unsupported-expression: vb10 * 1: arithmetic on these types is not modelled yet.
 vb10 * 12345 -> unknown unsupported-expression: vb10 * 12345: arithmetic on these types is not modelled yet.
 vb10 * 2.50 -> unknown unsupported-expression: vb10 * 2.50: arithmetic on these types is not modelled yet.
-vb10 * 'ab' -> unknown refused: dbo.p1196: vb10 * 'ab' has operands of varbinary(10) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-vb10 * N'ab' -> unknown refused: dbo.p1197: vb10 * N'ab' has operands of varbinary(10) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+vb10 * 'ab' -> unknown refused: dbo.p1196: vb10 * '…' has operands of varbinary(10) and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+vb10 * N'ab' -> unknown refused: dbo.p1197: vb10 * N'…' has operands of varbinary(10) and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 vb10 * 1e0 -> unknown refused: dbo.p1198: vb10 * 1e0 has operands of varbinary(10) and float, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 vb10 * $1 -> unknown unsupported-expression: vb10 * $1: arithmetic on these types is not modelled yet.
 x * bt -> unknown refused: dbo.p1200: x * bt has operands of xml and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
@@ -1234,8 +1234,8 @@ x * j -> unknown refused: dbo.p1232: x * j has operands of xml and json, which S
 x * 1 -> unknown refused: dbo.p1233: x * 1 has operands of xml and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 x * 12345 -> unknown refused: dbo.p1234: x * 12345 has operands of xml and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 x * 2.50 -> unknown refused: dbo.p1235: x * 2.50 has operands of xml and numeric, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-x * 'ab' -> unknown refused: dbo.p1236: x * 'ab' has operands of xml and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-x * N'ab' -> unknown refused: dbo.p1237: x * N'ab' has operands of xml and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+x * 'ab' -> unknown refused: dbo.p1236: x * '…' has operands of xml and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+x * N'ab' -> unknown refused: dbo.p1237: x * N'…' has operands of xml and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
 x * 1e0 -> unknown refused: dbo.p1238: x * 1e0 has operands of xml and float, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 x * $1 -> unknown refused: dbo.p1239: x * $1 has operands of xml and money, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 sv * bt -> unknown refused: dbo.p1240: sv * bt has operands of sql_variant and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
@@ -1274,8 +1274,8 @@ sv * j -> unknown refused: dbo.p1272: sv * j has operands of sql_variant and jso
 sv * 1 -> unknown refused: dbo.p1273: sv * 1 has operands of sql_variant and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 sv * 12345 -> unknown refused: dbo.p1274: sv * 12345 has operands of sql_variant and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 sv * 2.50 -> unknown refused: dbo.p1275: sv * 2.50 has operands of sql_variant and numeric, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-sv * 'ab' -> unknown refused: dbo.p1276: sv * 'ab' has operands of sql_variant and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-sv * N'ab' -> unknown refused: dbo.p1277: sv * N'ab' has operands of sql_variant and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+sv * 'ab' -> unknown refused: dbo.p1276: sv * '…' has operands of sql_variant and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+sv * N'ab' -> unknown refused: dbo.p1277: sv * N'…' has operands of sql_variant and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 sv * 1e0 -> unknown refused: dbo.p1278: sv * 1e0 has operands of sql_variant and float, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 sv * $1 -> unknown refused: dbo.p1279: sv * $1 has operands of sql_variant and money, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 j * bt -> unknown refused: dbo.p1280: j * bt has operands of json and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
@@ -1314,8 +1314,8 @@ j * j -> unknown refused: dbo.p1312: j * j has operands of json and json, which 
 j * 1 -> unknown refused: dbo.p1313: j * 1 has operands of json and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 j * 12345 -> unknown refused: dbo.p1314: j * 12345 has operands of json and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 j * 2.50 -> unknown refused: dbo.p1315: j * 2.50 has operands of json and numeric, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-j * 'ab' -> unknown refused: dbo.p1316: j * 'ab' has operands of json and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-j * N'ab' -> unknown refused: dbo.p1317: j * N'ab' has operands of json and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+j * 'ab' -> unknown refused: dbo.p1316: j * '…' has operands of json and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+j * N'ab' -> unknown refused: dbo.p1317: j * N'…' has operands of json and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
 j * 1e0 -> unknown refused: dbo.p1318: j * 1e0 has operands of json and float, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 j * $1 -> unknown refused: dbo.p1319: j * $1 has operands of json and money, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 1 * bt -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
@@ -1354,8 +1354,8 @@ j * $1 -> unknown refused: dbo.p1319: j * $1 has operands of json and money, whi
 1 * 1 -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 1 * 12345 -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 1 * 2.50 -> numeric(5,2) number/decimal {digits=5,2 [-999.99 999.99]}
-1 * 'ab' -> unknown unsupported-expression: 1 * 'ab': arithmetic on these types is not modelled yet.
-1 * N'ab' -> unknown unsupported-expression: 1 * N'ab': arithmetic on these types is not modelled yet.
+1 * 'ab' -> unknown unsupported-expression: 1 * '…': arithmetic on these types is not modelled yet.
+1 * N'ab' -> unknown unsupported-expression: 1 * N'…': arithmetic on these types is not modelled yet.
 1 * 1e0 -> float number/float null:arithmetic-overflow
 1 * $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 12345 * bt -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
@@ -1394,8 +1394,8 @@ j * $1 -> unknown refused: dbo.p1319: j * $1 has operands of json and money, whi
 12345 * 1 -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 12345 * 12345 -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 12345 * 2.50 -> numeric(9,2) number/decimal {digits=9,2 [-9999999.99 9999999.99]}
-12345 * 'ab' -> unknown unsupported-expression: 12345 * 'ab': arithmetic on these types is not modelled yet.
-12345 * N'ab' -> unknown unsupported-expression: 12345 * N'ab': arithmetic on these types is not modelled yet.
+12345 * 'ab' -> unknown unsupported-expression: 12345 * '…': arithmetic on these types is not modelled yet.
+12345 * N'ab' -> unknown unsupported-expression: 12345 * N'…': arithmetic on these types is not modelled yet.
 12345 * 1e0 -> float number/float null:arithmetic-overflow
 12345 * $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 2.50 * bt -> numeric(7,4) number/decimal {digits=7,4 [-999.9999 999.9999]}
@@ -1434,90 +1434,90 @@ j * $1 -> unknown refused: dbo.p1319: j * $1 has operands of json and money, whi
 2.50 * 1 -> numeric(5,2) number/decimal {digits=5,2 [-999.99 999.99]}
 2.50 * 12345 -> numeric(9,2) number/decimal {digits=9,2 [-9999999.99 9999999.99]}
 2.50 * 2.50 -> numeric(7,4) number/decimal {digits=7,4 [-999.9999 999.9999]}
-2.50 * 'ab' -> unknown unsupported-expression: 2.50 * 'ab': arithmetic on these types is not modelled yet.
-2.50 * N'ab' -> unknown unsupported-expression: 2.50 * N'ab': arithmetic on these types is not modelled yet.
+2.50 * 'ab' -> unknown unsupported-expression: 2.50 * '…': arithmetic on these types is not modelled yet.
+2.50 * N'ab' -> unknown unsupported-expression: 2.50 * N'…': arithmetic on these types is not modelled yet.
 2.50 * 1e0 -> float number/float null:arithmetic-overflow
 2.50 * $1 -> numeric(23,6) number/decimal {digits=23,6 [-99999999999999999.999999 99999999999999999.999999]}
-'ab' * bt -> unknown refused: dbo.p1440: 'ab' * bt has operands of varchar and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-'ab' * ti -> unknown unsupported-expression: 'ab' * ti: arithmetic on these types is not modelled yet.
-'ab' * si -> unknown unsupported-expression: 'ab' * si: arithmetic on these types is not modelled yet.
-'ab' * i -> unknown unsupported-expression: 'ab' * i: arithmetic on these types is not modelled yet.
-'ab' * bi -> unknown unsupported-expression: 'ab' * bi: arithmetic on these types is not modelled yet.
-'ab' * d52 -> unknown unsupported-expression: 'ab' * d52: arithmetic on these types is not modelled yet.
-'ab' * d380 -> unknown unsupported-expression: 'ab' * d380: arithmetic on these types is not modelled yet.
-'ab' * d3838 -> unknown unsupported-expression: 'ab' * d3838: arithmetic on these types is not modelled yet.
-'ab' * n102 -> unknown unsupported-expression: 'ab' * n102: arithmetic on these types is not modelled yet.
-'ab' * m -> unknown unsupported-expression: 'ab' * m: arithmetic on these types is not modelled yet.
-'ab' * sm -> unknown unsupported-expression: 'ab' * sm: arithmetic on these types is not modelled yet.
-'ab' * f -> unknown unsupported-expression: 'ab' * f: arithmetic on these types is not modelled yet.
-'ab' * r -> unknown unsupported-expression: 'ab' * r: arithmetic on these types is not modelled yet.
-'ab' * f24 -> unknown unsupported-expression: 'ab' * f24: arithmetic on these types is not modelled yet.
-'ab' * f25 -> unknown unsupported-expression: 'ab' * f25: arithmetic on these types is not modelled yet.
-'ab' * c3 -> unknown refused: dbo.p1455: 'ab' * c3 has operands of varchar and char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-'ab' * v10 -> unknown refused: dbo.p1456: 'ab' * v10 has operands of varchar and varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-'ab' * vx -> unknown refused: dbo.p1457: 'ab' * vx has operands of varchar and varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-'ab' * nc3 -> unknown refused: dbo.p1458: 'ab' * nc3 has operands of varchar and nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-'ab' * nv10 -> unknown refused: dbo.p1459: 'ab' * nv10 has operands of varchar and nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-'ab' * nvx -> unknown refused: dbo.p1460: 'ab' * nvx has operands of varchar and nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-'ab' * dt -> unknown refused: dbo.p1461: 'ab' * dt has operands of varchar and date, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-'ab' * tm3 -> unknown refused: dbo.p1462: 'ab' * tm3 has operands of varchar and time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-'ab' * dtm -> unknown refused: dbo.p1463: 'ab' * dtm has operands of varchar and datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-'ab' * dt23 -> unknown refused: dbo.p1464: 'ab' * dt23 has operands of varchar and datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-'ab' * sdt -> unknown refused: dbo.p1465: 'ab' * sdt has operands of varchar and smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-'ab' * dto3 -> unknown refused: dbo.p1466: 'ab' * dto3 has operands of varchar and datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-'ab' * u -> unknown refused: dbo.p1467: 'ab' * u has operands of varchar and uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-'ab' * bin4 -> unknown refused: dbo.p1468: 'ab' * bin4 has operands of varchar and binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-'ab' * vb10 -> unknown refused: dbo.p1469: 'ab' * vb10 has operands of varchar and varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-'ab' * x -> unknown refused: dbo.p1470: 'ab' * x has operands of varchar and xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-'ab' * sv -> unknown refused: dbo.p1471: 'ab' * sv has operands of varchar and sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-'ab' * j -> unknown refused: dbo.p1472: 'ab' * j has operands of varchar and json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-'ab' * 1 -> unknown unsupported-expression: 'ab' * 1: arithmetic on these types is not modelled yet.
-'ab' * 12345 -> unknown unsupported-expression: 'ab' * 12345: arithmetic on these types is not modelled yet.
-'ab' * 2.50 -> unknown unsupported-expression: 'ab' * 2.50: arithmetic on these types is not modelled yet.
-'ab' * 'ab' -> unknown refused: dbo.p1476: 'ab' * 'ab' has operands of varchar and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-'ab' * N'ab' -> unknown refused: dbo.p1477: 'ab' * N'ab' has operands of varchar and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-'ab' * 1e0 -> unknown unsupported-expression: 'ab' * 1e0: arithmetic on these types is not modelled yet.
-'ab' * $1 -> unknown unsupported-expression: 'ab' * $1: arithmetic on these types is not modelled yet.
-N'ab' * bt -> unknown refused: dbo.p1480: N'ab' * bt has operands of nvarchar and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-N'ab' * ti -> unknown unsupported-expression: N'ab' * ti: arithmetic on these types is not modelled yet.
-N'ab' * si -> unknown unsupported-expression: N'ab' * si: arithmetic on these types is not modelled yet.
-N'ab' * i -> unknown unsupported-expression: N'ab' * i: arithmetic on these types is not modelled yet.
-N'ab' * bi -> unknown unsupported-expression: N'ab' * bi: arithmetic on these types is not modelled yet.
-N'ab' * d52 -> unknown unsupported-expression: N'ab' * d52: arithmetic on these types is not modelled yet.
-N'ab' * d380 -> unknown unsupported-expression: N'ab' * d380: arithmetic on these types is not modelled yet.
-N'ab' * d3838 -> unknown unsupported-expression: N'ab' * d3838: arithmetic on these types is not modelled yet.
-N'ab' * n102 -> unknown unsupported-expression: N'ab' * n102: arithmetic on these types is not modelled yet.
-N'ab' * m -> unknown unsupported-expression: N'ab' * m: arithmetic on these types is not modelled yet.
-N'ab' * sm -> unknown unsupported-expression: N'ab' * sm: arithmetic on these types is not modelled yet.
-N'ab' * f -> unknown unsupported-expression: N'ab' * f: arithmetic on these types is not modelled yet.
-N'ab' * r -> unknown unsupported-expression: N'ab' * r: arithmetic on these types is not modelled yet.
-N'ab' * f24 -> unknown unsupported-expression: N'ab' * f24: arithmetic on these types is not modelled yet.
-N'ab' * f25 -> unknown unsupported-expression: N'ab' * f25: arithmetic on these types is not modelled yet.
-N'ab' * c3 -> unknown refused: dbo.p1495: N'ab' * c3 has operands of nvarchar and char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-N'ab' * v10 -> unknown refused: dbo.p1496: N'ab' * v10 has operands of nvarchar and varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-N'ab' * vx -> unknown refused: dbo.p1497: N'ab' * vx has operands of nvarchar and varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-N'ab' * nc3 -> unknown refused: dbo.p1498: N'ab' * nc3 has operands of nvarchar and nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-N'ab' * nv10 -> unknown refused: dbo.p1499: N'ab' * nv10 has operands of nvarchar and nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-N'ab' * nvx -> unknown refused: dbo.p1500: N'ab' * nvx has operands of nvarchar and nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-N'ab' * dt -> unknown refused: dbo.p1501: N'ab' * dt has operands of nvarchar and date, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-N'ab' * tm3 -> unknown refused: dbo.p1502: N'ab' * tm3 has operands of nvarchar and time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-N'ab' * dtm -> unknown refused: dbo.p1503: N'ab' * dtm has operands of nvarchar and datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-N'ab' * dt23 -> unknown refused: dbo.p1504: N'ab' * dt23 has operands of nvarchar and datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-N'ab' * sdt -> unknown refused: dbo.p1505: N'ab' * sdt has operands of nvarchar and smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-N'ab' * dto3 -> unknown refused: dbo.p1506: N'ab' * dto3 has operands of nvarchar and datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-N'ab' * u -> unknown refused: dbo.p1507: N'ab' * u has operands of nvarchar and uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-N'ab' * bin4 -> unknown refused: dbo.p1508: N'ab' * bin4 has operands of nvarchar and binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-N'ab' * vb10 -> unknown refused: dbo.p1509: N'ab' * vb10 has operands of nvarchar and varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-N'ab' * x -> unknown refused: dbo.p1510: N'ab' * x has operands of nvarchar and xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-N'ab' * sv -> unknown refused: dbo.p1511: N'ab' * sv has operands of nvarchar and sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-N'ab' * j -> unknown refused: dbo.p1512: N'ab' * j has operands of nvarchar and json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
-N'ab' * 1 -> unknown unsupported-expression: N'ab' * 1: arithmetic on these types is not modelled yet.
-N'ab' * 12345 -> unknown unsupported-expression: N'ab' * 12345: arithmetic on these types is not modelled yet.
-N'ab' * 2.50 -> unknown unsupported-expression: N'ab' * 2.50: arithmetic on these types is not modelled yet.
-N'ab' * 'ab' -> unknown refused: dbo.p1516: N'ab' * 'ab' has operands of nvarchar and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-N'ab' * N'ab' -> unknown refused: dbo.p1517: N'ab' * N'ab' has operands of nvarchar and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-N'ab' * 1e0 -> unknown unsupported-expression: N'ab' * 1e0: arithmetic on these types is not modelled yet.
-N'ab' * $1 -> unknown unsupported-expression: N'ab' * $1: arithmetic on these types is not modelled yet.
+'ab' * bt -> unknown refused: dbo.p1440: '…' * bt has operands of varchar and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+'ab' * ti -> unknown unsupported-expression: '…' * ti: arithmetic on these types is not modelled yet.
+'ab' * si -> unknown unsupported-expression: '…' * si: arithmetic on these types is not modelled yet.
+'ab' * i -> unknown unsupported-expression: '…' * i: arithmetic on these types is not modelled yet.
+'ab' * bi -> unknown unsupported-expression: '…' * bi: arithmetic on these types is not modelled yet.
+'ab' * d52 -> unknown unsupported-expression: '…' * d52: arithmetic on these types is not modelled yet.
+'ab' * d380 -> unknown unsupported-expression: '…' * d380: arithmetic on these types is not modelled yet.
+'ab' * d3838 -> unknown unsupported-expression: '…' * d3838: arithmetic on these types is not modelled yet.
+'ab' * n102 -> unknown unsupported-expression: '…' * n102: arithmetic on these types is not modelled yet.
+'ab' * m -> unknown unsupported-expression: '…' * m: arithmetic on these types is not modelled yet.
+'ab' * sm -> unknown unsupported-expression: '…' * sm: arithmetic on these types is not modelled yet.
+'ab' * f -> unknown unsupported-expression: '…' * f: arithmetic on these types is not modelled yet.
+'ab' * r -> unknown unsupported-expression: '…' * r: arithmetic on these types is not modelled yet.
+'ab' * f24 -> unknown unsupported-expression: '…' * f24: arithmetic on these types is not modelled yet.
+'ab' * f25 -> unknown unsupported-expression: '…' * f25: arithmetic on these types is not modelled yet.
+'ab' * c3 -> unknown refused: dbo.p1455: '…' * c3 has operands of varchar and char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+'ab' * v10 -> unknown refused: dbo.p1456: '…' * v10 has operands of varchar and varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+'ab' * vx -> unknown refused: dbo.p1457: '…' * vx has operands of varchar and varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+'ab' * nc3 -> unknown refused: dbo.p1458: '…' * nc3 has operands of varchar and nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+'ab' * nv10 -> unknown refused: dbo.p1459: '…' * nv10 has operands of varchar and nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+'ab' * nvx -> unknown refused: dbo.p1460: '…' * nvx has operands of varchar and nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+'ab' * dt -> unknown refused: dbo.p1461: '…' * dt has operands of varchar and date, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+'ab' * tm3 -> unknown refused: dbo.p1462: '…' * tm3 has operands of varchar and time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+'ab' * dtm -> unknown refused: dbo.p1463: '…' * dtm has operands of varchar and datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+'ab' * dt23 -> unknown refused: dbo.p1464: '…' * dt23 has operands of varchar and datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+'ab' * sdt -> unknown refused: dbo.p1465: '…' * sdt has operands of varchar and smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+'ab' * dto3 -> unknown refused: dbo.p1466: '…' * dto3 has operands of varchar and datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+'ab' * u -> unknown refused: dbo.p1467: '…' * u has operands of varchar and uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+'ab' * bin4 -> unknown refused: dbo.p1468: '…' * bin4 has operands of varchar and binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+'ab' * vb10 -> unknown refused: dbo.p1469: '…' * vb10 has operands of varchar and varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+'ab' * x -> unknown refused: dbo.p1470: '…' * x has operands of varchar and xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+'ab' * sv -> unknown refused: dbo.p1471: '…' * sv has operands of varchar and sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+'ab' * j -> unknown refused: dbo.p1472: '…' * j has operands of varchar and json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+'ab' * 1 -> unknown unsupported-expression: '…' * 1: arithmetic on these types is not modelled yet.
+'ab' * 12345 -> unknown unsupported-expression: '…' * 12345: arithmetic on these types is not modelled yet.
+'ab' * 2.50 -> unknown unsupported-expression: '…' * 2.50: arithmetic on these types is not modelled yet.
+'ab' * 'ab' -> unknown refused: dbo.p1476: '…' * '…' has operands of varchar and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+'ab' * N'ab' -> unknown refused: dbo.p1477: '…' * N'…' has operands of varchar and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+'ab' * 1e0 -> unknown unsupported-expression: '…' * 1e0: arithmetic on these types is not modelled yet.
+'ab' * $1 -> unknown unsupported-expression: '…' * $1: arithmetic on these types is not modelled yet.
+N'ab' * bt -> unknown refused: dbo.p1480: N'…' * bt has operands of nvarchar and bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+N'ab' * ti -> unknown unsupported-expression: N'…' * ti: arithmetic on these types is not modelled yet.
+N'ab' * si -> unknown unsupported-expression: N'…' * si: arithmetic on these types is not modelled yet.
+N'ab' * i -> unknown unsupported-expression: N'…' * i: arithmetic on these types is not modelled yet.
+N'ab' * bi -> unknown unsupported-expression: N'…' * bi: arithmetic on these types is not modelled yet.
+N'ab' * d52 -> unknown unsupported-expression: N'…' * d52: arithmetic on these types is not modelled yet.
+N'ab' * d380 -> unknown unsupported-expression: N'…' * d380: arithmetic on these types is not modelled yet.
+N'ab' * d3838 -> unknown unsupported-expression: N'…' * d3838: arithmetic on these types is not modelled yet.
+N'ab' * n102 -> unknown unsupported-expression: N'…' * n102: arithmetic on these types is not modelled yet.
+N'ab' * m -> unknown unsupported-expression: N'…' * m: arithmetic on these types is not modelled yet.
+N'ab' * sm -> unknown unsupported-expression: N'…' * sm: arithmetic on these types is not modelled yet.
+N'ab' * f -> unknown unsupported-expression: N'…' * f: arithmetic on these types is not modelled yet.
+N'ab' * r -> unknown unsupported-expression: N'…' * r: arithmetic on these types is not modelled yet.
+N'ab' * f24 -> unknown unsupported-expression: N'…' * f24: arithmetic on these types is not modelled yet.
+N'ab' * f25 -> unknown unsupported-expression: N'…' * f25: arithmetic on these types is not modelled yet.
+N'ab' * c3 -> unknown refused: dbo.p1495: N'…' * c3 has operands of nvarchar and char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+N'ab' * v10 -> unknown refused: dbo.p1496: N'…' * v10 has operands of nvarchar and varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+N'ab' * vx -> unknown refused: dbo.p1497: N'…' * vx has operands of nvarchar and varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+N'ab' * nc3 -> unknown refused: dbo.p1498: N'…' * nc3 has operands of nvarchar and nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+N'ab' * nv10 -> unknown refused: dbo.p1499: N'…' * nv10 has operands of nvarchar and nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+N'ab' * nvx -> unknown refused: dbo.p1500: N'…' * nvx has operands of nvarchar and nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+N'ab' * dt -> unknown refused: dbo.p1501: N'…' * dt has operands of nvarchar and date, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+N'ab' * tm3 -> unknown refused: dbo.p1502: N'…' * tm3 has operands of nvarchar and time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+N'ab' * dtm -> unknown refused: dbo.p1503: N'…' * dtm has operands of nvarchar and datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+N'ab' * dt23 -> unknown refused: dbo.p1504: N'…' * dt23 has operands of nvarchar and datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+N'ab' * sdt -> unknown refused: dbo.p1505: N'…' * sdt has operands of nvarchar and smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+N'ab' * dto3 -> unknown refused: dbo.p1506: N'…' * dto3 has operands of nvarchar and datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+N'ab' * u -> unknown refused: dbo.p1507: N'…' * u has operands of nvarchar and uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+N'ab' * bin4 -> unknown refused: dbo.p1508: N'…' * bin4 has operands of nvarchar and binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+N'ab' * vb10 -> unknown refused: dbo.p1509: N'…' * vb10 has operands of nvarchar and varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+N'ab' * x -> unknown refused: dbo.p1510: N'…' * x has operands of nvarchar and xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+N'ab' * sv -> unknown refused: dbo.p1511: N'…' * sv has operands of nvarchar and sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+N'ab' * j -> unknown refused: dbo.p1512: N'…' * j has operands of nvarchar and json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `*` takes.
+N'ab' * 1 -> unknown unsupported-expression: N'…' * 1: arithmetic on these types is not modelled yet.
+N'ab' * 12345 -> unknown unsupported-expression: N'…' * 12345: arithmetic on these types is not modelled yet.
+N'ab' * 2.50 -> unknown unsupported-expression: N'…' * 2.50: arithmetic on these types is not modelled yet.
+N'ab' * 'ab' -> unknown refused: dbo.p1516: N'…' * '…' has operands of nvarchar and varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+N'ab' * N'ab' -> unknown refused: dbo.p1517: N'…' * N'…' has operands of nvarchar and nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+N'ab' * 1e0 -> unknown unsupported-expression: N'…' * 1e0: arithmetic on these types is not modelled yet.
+N'ab' * $1 -> unknown unsupported-expression: N'…' * $1: arithmetic on these types is not modelled yet.
 1e0 * bt -> float number/float null:arithmetic-overflow
 1e0 * ti -> float number/float null:arithmetic-overflow
 1e0 * si -> float number/float null:arithmetic-overflow
@@ -1554,8 +1554,8 @@ N'ab' * $1 -> unknown unsupported-expression: N'ab' * $1: arithmetic on these ty
 1e0 * 1 -> float number/float null:arithmetic-overflow
 1e0 * 12345 -> float number/float null:arithmetic-overflow
 1e0 * 2.50 -> float number/float null:arithmetic-overflow
-1e0 * 'ab' -> unknown unsupported-expression: 1e0 * 'ab': arithmetic on these types is not modelled yet.
-1e0 * N'ab' -> unknown unsupported-expression: 1e0 * N'ab': arithmetic on these types is not modelled yet.
+1e0 * 'ab' -> unknown unsupported-expression: 1e0 * '…': arithmetic on these types is not modelled yet.
+1e0 * N'ab' -> unknown unsupported-expression: 1e0 * N'…': arithmetic on these types is not modelled yet.
 1e0 * 1e0 -> float number/float null:arithmetic-overflow
 1e0 * $1 -> float number/float null:arithmetic-overflow
 $1 * bt -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
@@ -1594,7 +1594,7 @@ $1 * j -> unknown refused: dbo.p1592: $1 * j has operands of money and json, whi
 $1 * 1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 $1 * 12345 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 $1 * 2.50 -> numeric(23,6) number/decimal {digits=23,6 [-99999999999999999.999999 99999999999999999.999999]}
-$1 * 'ab' -> unknown unsupported-expression: $1 * 'ab': arithmetic on these types is not modelled yet.
-$1 * N'ab' -> unknown unsupported-expression: $1 * N'ab': arithmetic on these types is not modelled yet.
+$1 * 'ab' -> unknown unsupported-expression: $1 * '…': arithmetic on these types is not modelled yet.
+$1 * N'ab' -> unknown unsupported-expression: $1 * N'…': arithmetic on these types is not modelled yet.
 $1 * 1e0 -> float number/float null:arithmetic-overflow
 $1 * $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}

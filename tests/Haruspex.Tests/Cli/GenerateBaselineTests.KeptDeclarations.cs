@@ -60,7 +60,7 @@ public partial class GenerateBaselineTests
         Assert.Equal(0, exitCode);
         Assert.Equal(
             $"{Agrees} Keep the declaration while the baseline's result sets can't be listed: the baseline release/haruspex.ir.json is an IR file, to which the config file isn't applied, but given as its source (a .dacpac, a .sqlproj or a folder), it is read with the declaration, which lists them. Remove it once the baseline moves on to a release whose results can be listed.\n"
-            + "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: its result sets can't be listed, since the baseline's can't (dynamic-sql at procedures.sql:2:1: EXEC (N'SELECT order_id FROM shop.orders;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known), so the combined function hands over every result set as it arrives, unchecked. They are known once the baseline lists them.\n",
+            + "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: its result sets can't be listed, since the baseline's can't (dynamic-sql at procedures.sql:2:1: EXEC (N'…') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known), so the combined function hands over every result set as it arrives, unchecked. They are known once the baseline lists them.\n",
             error);
         Assert.Contains("  1  unknown in the baseline only, as the warnings say\n", output, StringComparison.Ordinal);
         Assert.DoesNotContain("only a declaration can give", output, StringComparison.Ordinal);

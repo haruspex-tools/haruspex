@@ -120,8 +120,8 @@ SUM(j) OVER () -> unknown refused: dbo.p118: SUM(j) OVER () is given json, which
 SUM(1) OVER () -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 SUM(12345) OVER () -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 SUM(2.50) OVER () -> numeric(38,2) number/decimal {digits=38,2 [-999999999999999999999999999999999999.99 999999999999999999999999999999999999.99]}
-SUM('ab') OVER () -> unknown refused: dbo.p122: SUM('ab') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
-SUM(N'ab') OVER () -> unknown refused: dbo.p123: SUM(N'ab') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+SUM('ab') OVER () -> unknown refused: dbo.p122: SUM('…') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+SUM(N'ab') OVER () -> unknown refused: dbo.p123: SUM(N'…') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
 SUM(1e0) OVER () -> float number/float null:arithmetic-overflow
 SUM($1) OVER () -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 AVG(bt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown refused: dbo.p126: AVG(bt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
@@ -160,8 +160,8 @@ AVG(j) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown re
 AVG(1) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> int number/int32 null:arithmetic-overflow,empty-frame {[-2147483648 2147483647]}
 AVG(12345) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> int number/int32 null:arithmetic-overflow,empty-frame {[-2147483648 2147483647]}
 AVG(2.50) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> numeric(38,6) number/decimal null:precision-loss,empty-frame {digits=38,6 [-99999999999999999999999999999999.999999 99999999999999999999999999999999.999999]}
-AVG('ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown refused: dbo.p162: AVG('ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
-AVG(N'ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown refused: dbo.p163: AVG(N'ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+AVG('ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown refused: dbo.p162: AVG('…') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+AVG(N'ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown refused: dbo.p163: AVG(N'…') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
 AVG(1e0) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> float number/float null:arithmetic-overflow,empty-frame
 AVG($1) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> money number/decimal null:arithmetic-overflow,empty-frame {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 STDEV(bt) OVER () -> unknown refused: dbo.p166: STDEV(bt) OVER () is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
@@ -200,8 +200,8 @@ STDEV(j) OVER () -> unknown refused: dbo.p198: STDEV(j) OVER () is given json, w
 STDEV(1) OVER () -> float number/float null:too-few-values
 STDEV(12345) OVER () -> float number/float null:too-few-values
 STDEV(2.50) OVER () -> float number/float null:too-few-values
-STDEV('ab') OVER () -> unknown refused: dbo.p202: STDEV('ab') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
-STDEV(N'ab') OVER () -> unknown refused: dbo.p203: STDEV(N'ab') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEV('ab') OVER () -> unknown refused: dbo.p202: STDEV('…') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEV(N'ab') OVER () -> unknown refused: dbo.p203: STDEV(N'…') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
 STDEV(1e0) OVER () -> float number/float null:too-few-values,arithmetic-overflow
 STDEV($1) OVER () -> float number/float null:too-few-values
 STDEVP(bt) OVER () -> unknown refused: dbo.p206: STDEVP(bt) OVER () is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
@@ -240,8 +240,8 @@ STDEVP(j) OVER () -> unknown refused: dbo.p238: STDEVP(j) OVER () is given json,
 STDEVP(1) OVER () -> float number/float
 STDEVP(12345) OVER () -> float number/float
 STDEVP(2.50) OVER () -> float number/float
-STDEVP('ab') OVER () -> unknown refused: dbo.p242: STDEVP('ab') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
-STDEVP(N'ab') OVER () -> unknown refused: dbo.p243: STDEVP(N'ab') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+STDEVP('ab') OVER () -> unknown refused: dbo.p242: STDEVP('…') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+STDEVP(N'ab') OVER () -> unknown refused: dbo.p243: STDEVP(N'…') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
 STDEVP(1e0) OVER () -> float number/float null:arithmetic-overflow
 STDEVP($1) OVER () -> float number/float
 VAR(bt) OVER () -> unknown refused: dbo.p246: VAR(bt) OVER () is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
@@ -280,8 +280,8 @@ VAR(j) OVER () -> unknown refused: dbo.p278: VAR(j) OVER () is given json, which
 VAR(1) OVER () -> float number/float null:too-few-values
 VAR(12345) OVER () -> float number/float null:too-few-values
 VAR(2.50) OVER () -> float number/float null:too-few-values
-VAR('ab') OVER () -> unknown refused: dbo.p282: VAR('ab') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
-VAR(N'ab') OVER () -> unknown refused: dbo.p283: VAR(N'ab') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VAR('ab') OVER () -> unknown refused: dbo.p282: VAR('…') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VAR(N'ab') OVER () -> unknown refused: dbo.p283: VAR(N'…') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
 VAR(1e0) OVER () -> float number/float null:too-few-values,arithmetic-overflow
 VAR($1) OVER () -> float number/float null:too-few-values
 VARP(bt) OVER () -> unknown refused: dbo.p286: VARP(bt) OVER () is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
@@ -320,8 +320,8 @@ VARP(j) OVER () -> unknown refused: dbo.p318: VARP(j) OVER () is given json, whi
 VARP(1) OVER () -> float number/float
 VARP(12345) OVER () -> float number/float
 VARP(2.50) OVER () -> float number/float
-VARP('ab') OVER () -> unknown refused: dbo.p322: VARP('ab') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
-VARP(N'ab') OVER () -> unknown refused: dbo.p323: VARP(N'ab') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+VARP('ab') OVER () -> unknown refused: dbo.p322: VARP('…') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+VARP(N'ab') OVER () -> unknown refused: dbo.p323: VARP(N'…') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 VARP(1e0) OVER () -> float number/float null:arithmetic-overflow
 VARP($1) OVER () -> float number/float
 MIN(bt) OVER () -> unknown refused: dbo.p326: MIN(bt) OVER () is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
@@ -600,8 +600,8 @@ PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY j) OVER () -> unknown unsupported-ex
 PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 1) OVER () -> unknown unsupported-expression: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 1) OVER (): SQL Server refuses a percentile ordered by a constant.
 PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 12345) OVER () -> unknown unsupported-expression: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 12345) OVER (): SQL Server refuses a percentile ordered by a constant.
 PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 2.50) OVER () -> unknown unsupported-expression: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 2.50) OVER (): SQL Server refuses a percentile ordered by a constant.
-PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 'ab') OVER () -> unknown unsupported-expression: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 'ab') OVER (): SQL Server refuses a percentile ordered by a constant.
-PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY N'ab') OVER () -> unknown unsupported-expression: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY N'ab') OVER (): SQL Server refuses a percentile ordered by a constant.
+PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 'ab') OVER () -> unknown unsupported-expression: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY '…') OVER (): SQL Server refuses a percentile ordered by a constant.
+PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY N'ab') OVER () -> unknown unsupported-expression: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY N'…') OVER (): SQL Server refuses a percentile ordered by a constant.
 PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 1e0) OVER () -> unknown unsupported-expression: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 1e0) OVER (): SQL Server refuses a percentile ordered by a constant.
 PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY $1) OVER () -> unknown unsupported-expression: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY $1) OVER (): SQL Server refuses a percentile ordered by a constant.
 PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY bt) OVER () -> bit boolean
@@ -640,8 +640,8 @@ PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY j) OVER () -> unknown unsupported-ex
 PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 1) OVER () -> unknown unsupported-expression: PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 1) OVER (): SQL Server refuses a percentile ordered by a constant.
 PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 12345) OVER () -> unknown unsupported-expression: PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 12345) OVER (): SQL Server refuses a percentile ordered by a constant.
 PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 2.50) OVER () -> unknown unsupported-expression: PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 2.50) OVER (): SQL Server refuses a percentile ordered by a constant.
-PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 'ab') OVER () -> unknown unsupported-expression: PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 'ab') OVER (): SQL Server refuses a percentile ordered by a constant.
-PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY N'ab') OVER () -> unknown unsupported-expression: PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY N'ab') OVER (): SQL Server refuses a percentile ordered by a constant.
+PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 'ab') OVER () -> unknown unsupported-expression: PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY '…') OVER (): SQL Server refuses a percentile ordered by a constant.
+PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY N'ab') OVER () -> unknown unsupported-expression: PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY N'…') OVER (): SQL Server refuses a percentile ordered by a constant.
 PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 1e0) OVER () -> unknown unsupported-expression: PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 1e0) OVER (): SQL Server refuses a percentile ordered by a constant.
 PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY $1) OVER () -> unknown unsupported-expression: PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY $1) OVER (): SQL Server refuses a percentile ordered by a constant.
 PRODUCT(bt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown refused: dbo.p646: PRODUCT(bt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
@@ -680,7 +680,7 @@ PRODUCT(j) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknow
 PRODUCT(1) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> int number/int32 null:arithmetic-overflow,empty-frame {[-2147483648 2147483647]}
 PRODUCT(12345) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> int number/int32 null:arithmetic-overflow,empty-frame {[-2147483648 2147483647]}
 PRODUCT(2.50) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> numeric(38,6) number/decimal null:arithmetic-overflow,precision-loss,empty-frame {digits=38,6 [-99999999999999999999999999999999.999999 99999999999999999999999999999999.999999]}
-PRODUCT('ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown refused: dbo.p682: PRODUCT('ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
-PRODUCT(N'ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown refused: dbo.p683: PRODUCT(N'ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
+PRODUCT('ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown refused: dbo.p682: PRODUCT('…') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
+PRODUCT(N'ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown refused: dbo.p683: PRODUCT(N'…') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
 PRODUCT(1e0) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> float number/float null:arithmetic-overflow,empty-frame
 PRODUCT($1) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> money number/decimal null:arithmetic-overflow,empty-frame {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
