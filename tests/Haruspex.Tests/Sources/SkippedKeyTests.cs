@@ -160,12 +160,81 @@ public class SkippedKeyTests
     [InlineData("BEGIN TRAN; +\nGO\nBEGIN TRY COMMIT; END TRY BEGIN CATCH ROLLBACK; RAISERROR ('said', 10, 1); END CATCH;")]
     [InlineData("SET XACT_ABORT ON; BEGIN TRAN; +\nGO\nBEGIN TRY SELECT 1; END TRY BEGIN CATCH END CATCH; IF XACT_STATE() = 1 COMMIT; ELSE ROLLBACK;")]
     [InlineData("SET XACT_ABORT ON; BEGIN TRAN; +\nGO\nEXEC dbo.load; IF XACT_STATE() = 1 COMMIT; ELSE ROLLBACK;")]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN; +\nGO\nDECLARE @i int = 2; WHILE @i > 0 BEGIN IF XACT_STATE() = -1 ROLLBACK; EXEC dbo.load; SET @i -= 1; END\nGO\nCOMMIT;")]
     [InlineData("SET IMPLICIT_TRANSACTIONS ON;\nGO\n+\nGO\nCOMMIT;")]
     [InlineData("BEGIN TRAN; + SAVE TRAN x; ROLLBACK TRAN x; COMMIT;")]
     [InlineData("EXEC ('BEGIN TRAN');\nGO\n+\nGO\nCOMMIT;")]
     [InlineData("BEGIN TRAN; + EXEC ('COMMIT');")]
     [InlineData("WHILE @@TRANCOUNT < 2 BEGIN TRAN;\nGO\n+\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
     public void A_key_whose_commit_no_guard_makes_sure_is_no_key(string script) => Assert.False(HasKey(script));
+
+    /// <summary>
+    /// A <c>CATCH</c> that keeps an error to itself: a guard in it, or that runs after it, is taken by what the error left, though no error reaches the script's caller
+    /// (<c>GuardedCommitObservationTests</c>).
+    /// </summary>
+    [Theory]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH IF @@ERROR <> 0 ROLLBACK; END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH IF XACT_STATE() = -1 ROLLBACK; END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH IF XACT_STATE() <> 1 ROLLBACK; END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH ROLLBACK; THROW; END CATCH; END TRY BEGIN CATCH PRINT 'kept'; END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH ROLLBACK; RAISERROR ('again', 16, 1); END CATCH; END TRY BEGIN CATCH PRINT 'kept'; END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY BEGIN TRY BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH ROLLBACK; THROW; END CATCH; END TRY BEGIN CATCH THROW; END CATCH; END TRY BEGIN CATCH PRINT 'kept'; END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN;\nGO\n+\nGO\nDECLARE @i int = 2; WHILE @i > 0 BEGIN IF XACT_STATE() = -1 ROLLBACK; IF @i = 2 BEGIN BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH END CATCH; END SET @i -= 1; END\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN;\nGO\n+\nGO\nDECLARE @i int = 0; again: IF XACT_STATE() = -1 ROLLBACK; IF @i = 0 BEGIN SET @i = 1; BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH END CATCH; GOTO again; END\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN;\nGO\n+\nGO\nDECLARE @i int = 3; a: IF XACT_STATE() = -1 ROLLBACK; b: SET @i -= 1; IF @i = 0 GOTO a; IF @i > 0 BEGIN BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH END CATCH; GOTO b; END\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH RETURN; END CATCH;\nGO\nIF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH DECLARE @n int; BEGIN GOTO done; END END CATCH; done: IF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nWHILE 1 = 1 BEGIN BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH BREAK; END CATCH; END IF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nEXEC ('BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH RETURN; END CATCH;'); IF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    public void A_key_that_a_guard_on_a_kept_error_may_take_back_is_no_key(string script) => Assert.False(HasKey(script));
+
+    [Theory]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH END CATCH; IF @@ERROR <> 0 ROLLBACK; ELSE COMMIT;")]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH PRINT 'kept'; RETURN; END CATCH;\nGO\nIF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH IF 1 = 0 PRINT 'none'; GOTO done; END CATCH; done: IF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY BEGIN TRY SELECT 1; END TRY BEGIN CATCH ROLLBACK; THROW; END CATCH; END TRY BEGIN CATCH THROW; END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN;\nGO\n+\nGO\nIF XACT_STATE() = -1 ROLLBACK; BEGIN TRY SELECT 1; END TRY BEGIN CATCH END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN;\nGO\n+\nGO\nDECLARE @i int = 2; WHILE @i > 0 BEGIN IF XACT_STATE() = -1 ROLLBACK; SET @i -= 1; END BEGIN TRY SELECT 1; END TRY BEGIN CATCH END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    public void A_key_that_no_kept_error_takes_back_is_the_tables(string script) => Assert.True(HasKey(script));
+
+    /// <summary>A module that leaves its <c>CATCH</c> at once leaves the error's number, unless something sets <c>@@ERROR</c> again first.</summary>
+    [Theory]
+    [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH RETURN; END CATCH;", false)]
+    [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH DECLARE @n int; GOTO done; END CATCH; done:", false)]
+    [InlineData("INSERT INTO dbo.tray VALUES (1); ", "CREATE TRIGGER dbo.fired ON dbo.tray AFTER INSERT AS SET XACT_ABORT OFF; BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH RETURN; END CATCH;", false)]
+    [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH RETURN 1; END CATCH;", true)]
+    [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH DECLARE @n int = 1; RETURN; END CATCH;", true)]
+    [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH PRINT 'kept'; RETURN; END CATCH;", true)]
+    [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH END CATCH; RETURN;", true)]
+    public void A_module_that_leaves_its_catch_at_once_leaves_the_error(string run, string module, bool hasKey)
+    {
+        Assert.Equal(hasKey, HasKey($"BEGIN TRAN;\nGO\n+\nGO\n{run}IF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", module));
+        Assert.True(HasKey($"BEGIN TRAN;\nGO\n+\nGO\n{run}IF @@TRANCOUNT > 0 COMMIT;", module));
+    }
+
+    /// <summary>What a <c>CATCH</c> may do before it is left with <c>@@ERROR</c> still set, and what sets it to 0 again.</summary>
+    [Theory]
+    [InlineData("DECLARE @t TABLE (a int);", false)]
+    [InlineData("here:", false)]
+    [InlineData("EXEC (N'');", false)]
+    [InlineData("EXEC dbo.load;", false)]
+    [InlineData("BEGIN DECLARE @n int; END", false)]
+    [InlineData("BEGIN SET NOCOUNT ON; END", true)]
+    [InlineData("IF 1 = 0 PRINT 'none';", true)]
+    [InlineData("BEGIN TRY DECLARE @n int; END TRY BEGIN CATCH THROW; END CATCH;", true)]
+    public void What_a_catch_does_before_it_is_left_may_set_the_error_again(string first, bool hasKey) => Assert.Equal(
+        hasKey,
+        HasKey($"BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH {first} RETURN; END CATCH;\nGO\nIF @@ERROR <> 0 ROLLBACK;\nGO\nCOMMIT;"));
+
+    /// <summary>A module that doesn't parse may leave the error where its text has the words for it.</summary>
+    [Theory]
+    [InlineData("CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT FROM; END TRY BEGIN CATCH RETURN; END CATCH;", false)]
+    [InlineData("CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT FROM; END TRY BEGIN CATCH GOTO done; END CATCH; done:", false)]
+    [InlineData("CREATE PROCEDURE dbo.load AS WHILE 1 = 1 BEGIN BEGIN TRY SELECT FROM; END TRY BEGIN CATCH BREAK; END CATCH; END", false)]
+    [InlineData("CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT FROM; END TRY BEGIN CATCH END CATCH;", true)]
+    [InlineData("CREATE PROCEDURE dbo.load AS SELECT FROM; RETURN;", true)]
+    public void A_module_that_does_not_parse_leaves_the_error_by_its_words(string module, bool hasKey) =>
+        Assert.Equal(hasKey, HasKey("BEGIN TRAN;\nGO\n+\nGO\nIF @@ERROR <> 0 ROLLBACK;\nGO\nCOMMIT;", module));
 
     /// <summary>What a module does to <c>@@ERROR</c> without an error counts wherever it is, since a trigger that nothing names may fire.</summary>
     [Theory]

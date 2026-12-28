@@ -89,6 +89,66 @@ public partial class GuardedCommitObservationTests(SqlServerFixture server)
     [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; COMMIT; END TRY BEGIN CATCH ROLLBACK; END CATCH;", "", false)]
     public async Task What_no_error_reports_may_keep_a_guarded_commit_from_running(string script, string before, bool has) => Assert.Equal((has, false), await RunAsync(script, before));
 
+    /// <summary>A <c>CATCH</c> that keeps an error to itself: what a guard in it, or one that runs after it, finds.</summary>
+    [Theory]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH IF @@ERROR <> 0 ROLLBACK; END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", false)]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH IF XACT_STATE() = -1 ROLLBACK; END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", false)]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH IF XACT_STATE() <> 1 ROLLBACK; END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", false)]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH ROLLBACK; THROW; END CATCH; END TRY BEGIN CATCH PRINT 'kept'; END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", false)]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH ROLLBACK; RAISERROR ('again', 16, 1); END CATCH; END TRY BEGIN CATCH PRINT 'kept'; END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", false)]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY BEGIN TRY BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH ROLLBACK; THROW; END CATCH; END TRY BEGIN CATCH THROW; END CATCH; END TRY BEGIN CATCH PRINT 'kept'; END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", false)]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN;\nGO\n+\nGO\nDECLARE @i int = 2; WHILE @i > 0 BEGIN IF XACT_STATE() = -1 ROLLBACK; IF @i = 2 BEGIN BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH END CATCH; END SET @i -= 1; END\nGO\nIF @@TRANCOUNT > 0 COMMIT;", false)]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN;\nGO\n+\nGO\nDECLARE @i int = 0; again: IF XACT_STATE() = -1 ROLLBACK; IF @i = 0 BEGIN SET @i = 1; BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH END CATCH; GOTO again; END\nGO\nIF @@TRANCOUNT > 0 COMMIT;", false)]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN;\nGO\n+\nGO\nDECLARE @i int = 3; a: IF XACT_STATE() = -1 ROLLBACK; b: SET @i -= 1; IF @i = 0 GOTO a; IF @i > 0 BEGIN BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH END CATCH; GOTO b; END\nGO\nIF @@TRANCOUNT > 0 COMMIT;", false)]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH RETURN; END CATCH;\nGO\nIF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", false)]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH DECLARE @n int; BEGIN GOTO done; END END CATCH; done: IF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", false)]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nWHILE 1 = 1 BEGIN BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH BREAK; END CATCH; END IF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", false)]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nEXEC ('BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH RETURN; END CATCH;'); IF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", false)]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH END CATCH; IF @@ERROR <> 0 ROLLBACK; ELSE COMMIT;", true)]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH PRINT 'kept'; RETURN; END CATCH;\nGO\nIF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", true)]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH IF 1 = 0 PRINT 'none'; GOTO done; END CATCH; done: IF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", true)]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nBEGIN TRY BEGIN TRY SELECT 1; END TRY BEGIN CATCH ROLLBACK; THROW; END CATCH; END TRY BEGIN CATCH THROW; END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", true)]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN;\nGO\n+\nGO\nIF XACT_STATE() = -1 ROLLBACK; BEGIN TRY SELECT 1; END TRY BEGIN CATCH END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", true)]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN;\nGO\n+\nGO\nDECLARE @i int = 2; WHILE @i > 0 BEGIN IF XACT_STATE() = -1 ROLLBACK; SET @i -= 1; END BEGIN TRY SELECT 1; END TRY BEGIN CATCH END CATCH;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", true)]
+    public async Task A_guard_finds_the_error_a_catch_kept(string script, bool has) => Assert.Equal((has, false), await RunAsync(script));
+
+    /// <summary>
+    /// An exit from a <c>CATCH</c> leaves <c>@@ERROR</c> at the error's number, for whatever runs next, unless a statement of the <c>CATCH</c> or the value of the <c>RETURN</c> set it again.
+    /// </summary>
+    [Theory]
+    [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH RETURN; END CATCH;", false)]
+    [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH DECLARE @n int; GOTO done; END CATCH; done:", false)]
+    [InlineData("INSERT INTO dbo.tray VALUES (1); ", "CREATE TRIGGER dbo.fired ON dbo.tray AFTER INSERT AS SET XACT_ABORT OFF; BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH RETURN; END CATCH;", false)]
+    [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH RETURN 1; END CATCH;", true)]
+    [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH DECLARE @n int = 1; RETURN; END CATCH;", true)]
+    [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH PRINT 'kept'; RETURN; END CATCH;", true)]
+    [InlineData("EXEC dbo.load; ", "CREATE PROCEDURE dbo.load AS BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH END CATCH; RETURN;", true)]
+    public async Task An_error_a_catch_leaves_at_once_is_still_the_last_one(string run, string before, bool has) =>
+        Assert.Equal((has, false), await RunAsync($"BEGIN TRAN;\nGO\n+\nGO\n{run}IF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;", before));
+
+    /// <summary>A <c>CONTINUE</c> goes back to the loop's test, which sets <c>@@ERROR</c> to 0 again.</summary>
+    [Fact]
+    public async Task A_continue_out_of_a_catch_leaves_no_error() => Assert.Equal((true, false), await RunAsync(
+        "BEGIN TRAN;\nGO\n+\nGO\nDECLARE @i int = 2; WHILE @i > 0 BEGIN IF @@ERROR <> 0 ROLLBACK; SET @i -= 1; BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH CONTINUE; END CATCH; END IF @@ERROR <> 0 ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;"));
+
+    /// <summary>What a <c>CATCH</c> may do before it is left with <c>@@ERROR</c> still set, and what sets it to 0 again.</summary>
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("DECLARE @n int;", true)]
+    [InlineData("DECLARE @t TABLE (a int);", true)]
+    [InlineData("here:", true)]
+    [InlineData("EXEC (N'');", true)]
+    [InlineData("DECLARE @n int = 1;", false)]
+    [InlineData("DECLARE @n int; SET @n = 1;", false)]
+    [InlineData("IF @@TRANCOUNT > 0 ROLLBACK;", false)]
+    [InlineData("WHILE 1 = 0 PRINT 'none';", false)]
+    [InlineData("BEGIN TRY DECLARE @n int; END TRY BEGIN CATCH THROW; END CATCH;", false)]
+    [InlineData("SET NOCOUNT ON;", false)]
+    [InlineData("INSERT INTO dbo.tray SELECT 1 WHERE 1 = 0;", false)]
+    [InlineData("RAISERROR ('said', 10, 1);", false)]
+    public async Task What_a_catch_does_before_it_is_left_may_set_the_error_again(string first, bool isKept) =>
+        Assert.Equal((!isKept, false), await RunAsync($"BEGIN TRY SELECT 1 / 0; END TRY BEGIN CATCH {first} RETURN; END CATCH;\nGO\nIF @@ERROR = 0 BEGIN TRAN;\nGO\nIF @@TRANCOUNT > 0 BEGIN + COMMIT; END"));
+
     /// <summary>A string that ends with another number of open transactions than it began with raises error 266, whatever it leaves.</summary>
     [Theory]
     [InlineData("EXEC ('BEGIN TRAN');\nGO\n+\nGO\nCOMMIT;", true)]

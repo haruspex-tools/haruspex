@@ -73,7 +73,7 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
 
     // Which statements surely run, or surely don't, where the script raises no error; whether one that raises an error surely ran, after which that says nothing; and
     // whether a transaction was taken to have ended because @@ERROR was 0.
-    private readonly TransactionGuards guarding = new(Batched(batches, own));
+    private readonly TransactionGuards guarding = new(Batched(batches, own), Repeated(outside));
     private bool hasRaised;
     private bool restsOnError;
 

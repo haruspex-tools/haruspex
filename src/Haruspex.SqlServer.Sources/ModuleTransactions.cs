@@ -96,7 +96,7 @@ internal sealed class ModuleTransactions
         | (May(text, "TRAN") ? TransactionEffects.Begins : TransactionEffects.None)
         | (May(text, "ROLLBACK") ? TransactionEffects.RollsBack : TransactionEffects.None)
         | (May(text, "EXEC") ? TransactionEffects.RunsProcedure : TransactionEffects.None)
-        | (May(text, "SETERROR") ? TransactionEffects.SetsError : TransactionEffects.None);
+        | (May(text, "SETERROR") || (May(text, "CATCH") && (May(text, "RETURN") || May(text, "GOTO") || May(text, "BREAK"))) ? TransactionEffects.SetsError : TransactionEffects.None);
 
     /// <summary>Whether a text may say a word: a SQLCMD variable in it may stand for any.</summary>
     private static bool May(string? text, string word) =>
@@ -109,7 +109,7 @@ internal sealed class ModuleTransactions
         BeginTransactionStatement => TransactionEffects.Begins,
         RollbackTransactionStatement => TransactionEffects.RollsBack,
         PredicateSetStatement set when ScriptProgress.BeginsImplicitly(set) => TransactionEffects.SetsImplicit,
-        _ when TransactionGuards.SetsError(statement) => TransactionEffects.SetsError,
+        _ when TransactionGuards.SetsError(statement) || TransactionGuards.LeavesError(statement) => TransactionEffects.SetsError,
         _ when LiteralDynamicSql.Run(statement) is not null => TransactionEffects.RunsProcedure,
         _ => TransactionEffects.None,
     };

@@ -22,8 +22,8 @@ haruspex described the script's definition: `ALTER PROCEDURE` in such a script g
   file left open would put every later one in doubt, and a later file's `COMMIT` would keep it.
 - **Whether the statement runs at all** stays the README's assumption: "**Every script deploys without an error** … The same goes for a `CREATE` that a script skips by a `RETURN` or a
   `GOTO`". The sentence went on "or rolls back", and no longer does. It covers a `ROLLBACK` that runs only after an error, as in `IF @@ERROR <> 0 ROLLBACK`, and one in a `CATCH`
-  that raises the error again. It says nothing of a `CATCH` that keeps the error to itself, so what is around such a one is in doubt.
-- **Outside a transaction of the script's own,** a procedure that the script ran before is taken to have left one open only where the project's code turns `IMPLICIT_TRANSACTIONS` on. A trigger, or a
+  that raises the error again to the script's caller. It says nothing of a `CATCH` that keeps the error to itself, or of one inside a `TRY` that does, so what is around such a one is in doubt.
+- **What ran before the definition** may have left a transaction open, outside one of the script's own or inside it, where the script's `COMMIT` then ends one level of two. A procedure is taken to have done so only where the project's code turns `IMPLICIT_TRANSACTIONS` on. A trigger, or a
   procedure run inside `TRY`, that has a `BEGIN TRAN` may leave it open with no error too. It nearly always commits it, and nothing tells the two apart. To count it would cost every definition after an `INSERT` in
   AdventureWorks, 8 of its 10 procedures. So it isn't followed, and the README says so.
 - **What claims less counts wherever it is,** rolled back or not: `NOCHECK`, `ADD MASKED`, an `ALTER TABLE` that changes a column, a foreign key with an action, a trigger.
