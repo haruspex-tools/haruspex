@@ -163,10 +163,10 @@ public class QueryOnlyScriptsTests
     ];
 
     /// <summary>The records that only cast doubt on what the others hold, which aren't counted: a script of <c>SELECT … INTO</c> may be a query, and what a <c>CREATE OR ALTER</c> defines and a key a script adds count by themselves.</summary>
-    private static readonly string[] OnlyDoubts = ["CreatedOrAltered", "DroppedSchemas", "GivenKeys", "KeyScans", "ModuleTransactions", "NeededTables", "OtherNames", "TakenAway", "VariableNames"];
+    private static readonly string[] OnlyDoubts = ["CreatedOrAltered", "Doubted", "DroppedSchemas", "GivenKeys", "KeyScans", "ModuleTransactions", "NeededTables", "OtherNames", "TakenAway", "VariableNames"];
 
     private static IEnumerable<string> RecordNames() =>
-        typeof(SchemaDeclarations).GetProperties().Select(p => p.Name).Except([nameof(SchemaDeclarations.IsEmpty), nameof(SchemaDeclarations.Names), .. OnlyDoubts]);
+        typeof(SchemaDeclarations).GetProperties().Select(p => p.Name).Except([nameof(SchemaDeclarations.IsEmpty), nameof(SchemaDeclarations.Names), nameof(SchemaDeclarations.Spellings), .. OnlyDoubts]);
 
     /// <summary>
     /// Every record of <c>SchemaDeclarations</c> is one <see cref="SchemaDeclarations.IsEmpty"/> counts. A record added there

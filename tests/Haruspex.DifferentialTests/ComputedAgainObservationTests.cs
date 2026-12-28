@@ -325,4 +325,193 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
         foreach (var (selected, found) in new[] { ("i.id", 0), ("rep.value(i.id)", 1) })
             Assert.Equal($"found: {found}", (await clr.CallAsync($"SELECT IIF(EXISTS (SELECT {selected} FROM dbo.item AS i WHERE i.id = -1), 1, 0) AS found;")).ToString());
     }
+
+    /// <summary>However a T-SQL function comes to a CLR function of another database: by its name, a synonym, a view, an inline function, another function or a body that can't be read, or by a view, inline function or table there. A computed column can call only one of its own database.</summary>
+    [Fact]
+    public async Task A_function_that_calls_a_clr_function_of_another_database_is_computed_again()
+    {
+        await using var clr = await Database();
+        await using var far = await ClrDatabase.CreateAsync(server);
+        await far.ExecuteAsync("CREATE FUNCTION dbo.marked(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;");
+        await far.ExecuteAsync("CREATE FUNCTION dbo.twice(@a int) RETURNS int AS BEGIN RETURN @a * 2; END;");
+        await clr.ExecuteAsync($"CREATE SYNONYM dbo.far_named FOR [{far.Name}].dbo.marked;");
+        await clr.ExecuteAsync($"CREATE VIEW dbo.far_view AS SELECT i.id, [{far.Name}].dbo.marked(i.id) AS g FROM dbo.item AS i;");
+        await clr.ExecuteAsync($"CREATE FUNCTION dbo.far_rows(@a int) RETURNS TABLE AS RETURN SELECT [{far.Name}].dbo.marked(@a) AS g;");
+        await far.ExecuteAsync("CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, g AS dbo.marked(id)); INSERT dbo.t (id) SELECT value FROM GENERATE_SERIES(1, 2000);");
+        await far.ExecuteAsync("CREATE VIEW dbo.v AS SELECT t.id, dbo.marked(t.id) AS g FROM dbo.t AS t;");
+        await far.ExecuteAsync("CREATE FUNCTION dbo.i(@a int) RETURNS TABLE AS RETURN SELECT dbo.marked(@a) AS g;");
+        await clr.ExecuteAsync($"CREATE SYNONYM dbo.far_view_named FOR [{far.Name}].dbo.v;");
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.far_named_here(@a int) RETURNS int AS BEGIN RETURN dbo.far_named(@a); END;");
+        await clr.ExecuteAsync("CREATE TABLE dbo.counted (id int NOT NULL PRIMARY KEY, g AS dbo.marked(id)); INSERT dbo.counted (id) SELECT i.id FROM dbo.item AS i;");
+        foreach (var called in new[] { $"[{far.Name}].dbo.marked(id)", "dbo.far_named(id)" })
+            await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(() => clr.ExecuteAsync($"CREATE TABLE dbo.refused (id int NOT NULL PRIMARY KEY, g AS {called});"));
+        var bodies = new[]
+        {
+            ("RETURN (SELECT c.g FROM dbo.counted AS c WHERE c.id = @a);", "", 1),
+            ("RETURN [far].dbo.marked(@a);", "", 1),
+            ("RETURN [far].dbo.marked(@a);", " WITH ENCRYPTION", 1),
+            ("RETURN dbo.far_named(@a);", "", 1),
+            ("RETURN (SELECT v.g FROM dbo.far_view AS v WHERE v.id = @a);", "", 1),
+            ("RETURN (SELECT r.g FROM dbo.far_rows(@a) AS r);", "", 1),
+            ("RETURN dbo.far_named_here(@a);", "", 1),
+            ("RETURN (SELECT v.g FROM [far].dbo.v AS v WHERE v.id = @a);", "", 1),
+            ("RETURN (SELECT v.g FROM dbo.far_view_named AS v WHERE v.id = @a);", "", 1),
+            ("RETURN (SELECT r.g FROM [far].dbo.i(@a) AS r);", "", 1),
+            ("RETURN (SELECT t.g FROM [far].dbo.t AS t WHERE t.id = @a);", "", 1),
+            ("RETURN [far].dbo.twice(@a);", "", 0),
+            ("RETURN LEN(sys.fn_varbintohexstr(CAST(@a AS varbinary(4))));", "", 0),
+            ("RETURN geometry::Point(@a, 2, 0).STNumPoints();", "", 0),
+        };
+        foreach (var ((body, option, nulls), at) in bodies.Select((b, at) => (b, at)))
+        {
+            await clr.ExecuteAsync($"CREATE FUNCTION dbo.wrap{at}(@a int) RETURNS int{option} AS BEGIN {body.Replace("[far]", $"[{far.Name}]", StringComparison.Ordinal)} END;");
+            Assert.Equal((body, option, $"nulls: {nulls}"), (body, option, await AnyNull(clr, $"SELECT x.v FROM (SELECT dbo.wrap{at}(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL")));
+        }
+    }
+
+    // {0} is what is read.
+    private const string Derived = "SELECT x.v FROM (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM {0}) AS x WHERE x.v IS NOT NULL";
+
+    /// <summary>A database whose view, table and inline function each give a marked CLR function's value, and whose other table stores one, persisted.</summary>
+    private async Task<ClrDatabase> Far()
+    {
+        var far = await ClrDatabase.CreateAsync(server);
+        try
+        {
+            foreach (var batch in Computed)
+                await far.ExecuteAsync(batch);
+            return far;
+        }
+        catch
+        {
+            await far.DisposeAsync();
+            throw;
+        }
+    }
+
+    private static readonly string[] Computed =
+    [
+        "CREATE FUNCTION dbo.given(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;",
+        "CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, g AS dbo.given(id)); INSERT dbo.t (id) SELECT value FROM GENERATE_SERIES(1, 2000);",
+        "CREATE TABLE dbo.kept (id int NOT NULL PRIMARY KEY, g AS dbo.given(id) PERSISTED); INSERT dbo.kept (id) SELECT value FROM GENERATE_SERIES(1, 2000);",
+        "CREATE TABLE dbo.stored (id int NOT NULL PRIMARY KEY, g int NULL); INSERT dbo.stored (id, g) SELECT value, NULLIF(value % 2, 0) FROM GENERATE_SERIES(1, 2000);",
+        "CREATE VIEW dbo.v AS SELECT t.id, dbo.given(t.id) AS g FROM dbo.t AS t;",
+        "CREATE FUNCTION dbo.i(@a int) RETURNS TABLE AS RETURN SELECT dbo.given(@a) AS g;",
+    ];
+
+    /// <summary>
+    /// A view, inline function or table read with no function between is no different, whether it is of this database, of another or behind a synonym, and by whichever route its value comes.
+    /// </summary>
+    [Theory]
+    [InlineData(Derived)]
+    [InlineData("SELECT x.v FROM (SELECT r.g AS v FROM {0}) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("WITH x AS (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM {0}) SELECT x.v FROM x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM (SELECT CASE WHEN q.g = 1 THEN 1 END AS v FROM (SELECT r.* FROM {0}) AS q) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM (SELECT TOP (2000) CASE WHEN r.g = 1 THEN 1 END AS v FROM {0} ORDER BY id) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT NULLIF(COALESCE(x.v, -1), 1) AS v FROM (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM {0}) AS x WHERE COALESCE(x.v, -1) = 1")]
+    public async Task A_clr_functions_value_read_from_another_database_is_computed_again(string query)
+    {
+        await using var clr = await Database();
+        await using var far = await Far();
+        foreach (var batch in Computed)
+            await clr.ExecuteAsync(batch);
+        await clr.ExecuteAsync($"CREATE SYNONYM dbo.v_named FOR [{far.Name}].dbo.v;");
+        await clr.ExecuteAsync($"CREATE SYNONYM dbo.t_named FOR [{far.Name}].dbo.t;");
+
+        foreach (var from in new[]
+        {
+            $"[{far.Name}].dbo.v AS r", $"[{far.Name}].dbo.t AS r", $"dbo.item AS i CROSS APPLY [{far.Name}].dbo.i(i.id) AS r",
+            "dbo.v_named AS r", "dbo.t_named AS r", "dbo.v AS r", "dbo.t AS r", "dbo.item AS i CROSS APPLY dbo.i(i.id) AS r",
+        })
+        {
+            Assert.Equal((from, "nulls: 1"), (from, await AnyNull(clr, query.Replace("{0}", from, StringComparison.Ordinal))));
+        }
+    }
+
+    /// <summary>So is a value a subquery looks up, a row at a time.</summary>
+    [Fact]
+    public async Task A_clr_functions_value_a_subquery_reads_from_another_database_is_computed_again()
+    {
+        await using var clr = await Database();
+        await using var far = await Far();
+
+        foreach (var source in new[] { "t", "v" })
+            Assert.Equal((source, "nulls: 1"), (source, await AnyNull(clr, $"SELECT x.v FROM (SELECT (SELECT CASE WHEN r.g = 1 THEN 1 END FROM [{far.Name}].dbo.{source} AS r WHERE r.id = z.id) AS v FROM dbo.item AS z) AS x WHERE x.v IS NOT NULL")));
+    }
+
+    /// <summary>
+    /// None of these let a NULL through: a persisted column with no other column of its expression beside it, which
+    /// <see cref="A_filter_proves_nothing_of_a_computed_column_over_a_marked_clr_function_persisted_or_not"/> shows isn't always so, a stored one, <c>ISNULL</c> and
+    /// a <c>PIVOT</c>'s aggregate.
+    /// </summary>
+    [Fact]
+    public async Task A_persisted_columns_value_and_one_read_once_were_not_computed_again()
+    {
+        await using var clr = await Database();
+        await using var far = await Far();
+
+        foreach (var query in new[]
+        {
+            Derived.Replace("{0}", $"[{far.Name}].dbo.kept AS r", StringComparison.Ordinal),
+            Derived.Replace("{0}", $"[{far.Name}].dbo.stored AS r", StringComparison.Ordinal),
+            $"SELECT NULLIF(ISNULL(x.v, -1), 0) AS v FROM (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM [{far.Name}].dbo.v AS r) AS x",
+            $"SELECT x.v FROM (SELECT CASE WHEN p.[1] = 1 THEN 1 END AS v FROM (SELECT r.id, r.g, 1 AS k FROM [{far.Name}].dbo.v AS r) AS q PIVOT (MAX(g) FOR k IN ([1])) AS p) AS x WHERE x.v IS NOT NULL",
+        })
+        {
+            Assert.Equal((query, "nulls: 0"), (query, await AnyNull(clr, query)));
+        }
+    }
+
+    /// <summary>
+    /// An object of another server is no different when it is read by its name, in four parts or in <c>OPENROWSET</c>. A query sent there as text gives its rows once, which the filter
+    /// then tests.
+    /// </summary>
+    [Fact]
+    public async Task A_value_from_another_server_is_computed_again_unless_its_query_is_sent_as_text()
+    {
+        // The test's own server, linked to itself, since a linked server is the whole server's (the shared one is never changed).
+        await server.RequireAsync();
+        Assert.SkipWhen(ClrAssembly.WhyNotCompiled is not null, ClrAssembly.WhyNotCompiled ?? "");
+        var token = TestContext.Current.CancellationToken;
+        await using var own = await RestartedServer.StartAsync(TestContext.Current.SendDiagnosticMessage, token);
+        var assembly = ClrAssembly.Compile();
+        await own.ReadAsync("EXEC sys.sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sys.sp_configure 'clr enabled', 1; EXEC sys.sp_configure 'Ad Hoc Distributed Queries', 1; RECONFIGURE;", token);
+        await own.ReadAsync($"EXEC sys.sp_add_trusted_assembly {assembly.Hash}, N'shelf'; CREATE ASSEMBLY Shelf FROM {assembly.Literal} WITH PERMISSION_SET = SAFE;", token);
+        foreach (var batch in Computed)
+            await own.ReadAsync(batch, token);
+        await own.ReadAsync(
+            """
+            DECLARE @password nvarchar(60) = CONVERT(nvarchar(36), NEWID()) + N'Aa1!';
+            EXECUTE (N'CREATE LOGIN obs_far WITH PASSWORD = N''' + @password + N''', CHECK_POLICY = OFF; ALTER SERVER ROLE sysadmin ADD MEMBER obs_far;');
+            EXECUTE sp_addlinkedserver N'elsewhere', N'', N'MSOLEDBSQL', N'localhost', NULL, N'Encrypt=Optional;TrustServerCertificate=Yes';
+            EXECUTE sp_addlinkedsrvlogin N'elsewhere', N'false', NULL, N'obs_far', @password;
+            DECLARE @link nvarchar(300) = N'''MSOLEDBSQL'', ''Server=localhost;UID=obs_far;PWD=' + @password + N';Encrypt=Optional;TrustServerCertificate=yes''';
+            EXECUTE (N'CREATE VIEW dbo.by_name AS SELECT o.g FROM OPENROWSET(' + @link + N', master.dbo.v) AS o;');
+            EXECUTE (N'CREATE VIEW dbo.by_text AS SELECT o.g FROM OPENROWSET(' + @link + N', ''SELECT v.g FROM master.dbo.v AS v'') AS o;');
+            """.Replace("\'", "'", StringComparison.Ordinal),
+            token);
+
+        foreach (var (from, nulls) in new[]
+        {
+            ("elsewhere.master.dbo.v AS r", 1),
+            ("elsewhere.master.dbo.t AS r", 1),
+            ("dbo.by_name AS r", 1),
+            ("OPENQUERY(elsewhere, 'SELECT v.g FROM master.dbo.v AS v') AS r", 0),
+            ("dbo.by_text AS r", 0),
+        })
+        {
+            Assert.Equal((from, $"nulls: {nulls}"), (from, await own.ReadAsync(
+                $"SELECT y.v INTO #seen FROM ({Derived.Replace("{0}", from, StringComparison.Ordinal)}) AS y; SELECT IIF(COUNT(*) > COUNT(v), 1, 0) AS nulls FROM #seen;", token)));
+        }
+    }
+
+    /// <summary>So the server copies no call of a function in <c>sys</c>: it has CLR functions of its own there, none marked deterministic, and lets nobody make another.</summary>
+    [Fact]
+    public async Task The_servers_own_clr_functions_are_not_marked_deterministic()
+    {
+        await using var clr = await Database();
+
+        Assert.Equal("functions,marked: 1,0", (await clr.CallAsync("SELECT IIF(COUNT(*) > 0, 1, 0) AS functions, COUNT(NULLIF(OBJECTPROPERTYEX(o.object_id, 'IsDeterministic'), 0)) AS marked FROM sys.all_objects AS o WHERE o.schema_id = SCHEMA_ID(N'sys') AND o.type = 'FS';")).ToString());
+        await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(() => clr.ExecuteAsync("CREATE FUNCTION sys.marked(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;"));
+    }
 }

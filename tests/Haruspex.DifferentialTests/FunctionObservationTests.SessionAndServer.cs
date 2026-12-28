@@ -342,7 +342,7 @@ public partial class FunctionObservationTests
         // and so does PUBLISHINGSERVERNAME().
         await server.RequireAsync();
         var token = TestContext.Current.CancellationToken;
-        await using var own = await RestartedServer.StartAsync(TestContext.Current.SendDiagnosticMessage);
+        await using var own = await RestartedServer.StartAsync(TestContext.Current.SendDiagnosticMessage, token);
         Task<string> Read(string batch) => own.ReadAsync(batch, token);
 
         // Each value the startup procedure reads is kept as it is, and @@SERVICENAME beside them (not typed: a named instance's

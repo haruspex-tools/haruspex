@@ -456,13 +456,17 @@ to check it where a query can.
 - **Every script deploys without an error**
   ([decision 0080](docs/decisions/0080-the-last-definition-in-a-script-stands.md)). A statement the server refuses leaves the
   definition that stood before it, and haruspex describes the one in the script. The same goes for a `CREATE` that a script skips by a `RETURN` or a
-  `GOTO`, or rolls back. A database that already has a procedure or a trigger the script creates may run it before that `CREATE` fails, and it may
+  `GOTO`. A database that already has a procedure or a trigger the script creates may run it before that `CREATE` fails, and it may
   undo a key the script adds. A script's guard, a `SET NOEXEC ON` under an `IF` or in a `CATCH`, is
   assumed not to have stopped it: a database where it did wasn't deployed whole. A `RETURN`, `GOTO` or `THROW` under an `IF` counts all the same, and
   the keys the script adds after it in its batch are not claimed.
+- **Each script runs on a connection of its own**, as `sqlcmd` runs one file. A transaction that a script leaves open is then rolled back where the script ends, so what it defined
+  there is unknown ([decision 0264](docs/decisions/0264-a-definition-counts-only-where-it-is-surely-committed.md)). Where every script runs on one connection, a later script may commit it, and a script that leaves one open takes the
+  definitions of those after it with it. The same happens to what a script defines after it runs a procedure inside `TRY`, or fires a trigger, that leaves a transaction open: haruspex doesn't follow that.
 - **DDL built at run time keeps the project's definitions true.** What the project's code does to its definitions counts wherever it
   is written: a body, a query file, a script, and dynamic SQL written as literals, the commands of `sp_MSforeachtable` included. A
-  `DROP`, `CREATE`, `sp_rename` or `NOCHECK` in a string built when the procedure runs has no text to read, so haruspex assumes it changes nothing a claim rests on.
+  `DROP`, `CREATE`, `sp_rename` or `NOCHECK` in a string built when the procedure or the script runs has no text to read, so haruspex assumes it changes nothing a claim rests on. Nor does it look for a
+  `ROLLBACK` or a `BEGIN TRAN` in such a string, which may take back a key or a definition that the script made before it.
   It assumes the same of a string that is a SQLCMD variable alone, `EXEC ('$(Command)')`
   ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). The same goes for a body's
   `sp_rename` whose old name is in a variable ([decision 0255](docs/decisions/0255-what-a-script-renames-is-doubted-not-followed.md)). A test framework that fakes

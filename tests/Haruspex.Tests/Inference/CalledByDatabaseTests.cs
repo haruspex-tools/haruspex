@@ -114,17 +114,18 @@ public class CalledByDatabaseTests
             Assert.False(Field(Procedure(Filtered(call)), "v").Nullable, call);
     }
 
-    /// <summary>The query under an <c>UNPIVOT</c> isn't found among the subquery's own, so a call in it is a function's whatever its name.</summary>
+    /// <summary>A call in the query under an <c>UNPIVOT</c> is told from a method's as one beside it is.</summary>
     [Theory]
-    [InlineData("rep.query(p.id)")]
-    [InlineData("p.place.STNumPoints()")]
-    public void A_call_in_a_query_that_is_not_bound_is_taken_for_a_functions(string call)
+    [InlineData("rep.query(p.id)", true)]
+    [InlineData("p.place.STNumPoints()", false)]
+    public void A_call_in_a_query_that_is_unpivoted_is_a_methods_where_its_column_has_one(string call, bool again)
     {
         var doc = Procedure($"""
             SELECT x.v FROM (SELECT (SELECT CASE WHEN MAX(u.r) = 1 THEN 1 END FROM (SELECT {call} AS a, 1 AS b) AS d UNPIVOT (r FOR n IN (a, b)) AS u) AS v FROM dbo.pick AS p) AS x WHERE x.v IS NOT NULL;
             """);
 
-        Assert.Contains(Field(doc, "v").NullableBecause, r => r.Rule == IrNullRule.ComputedAgain);
+        Assert.Equal(again, Field(doc, "v").NullableBecause.Any(r => r.Rule == IrNullRule.ComputedAgain));
+        Assert.Equal(again, Field(doc, "v").Nullable);
     }
 
     [Theory]

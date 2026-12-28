@@ -210,7 +210,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         // Which body runs depends on the order the scripts run, so the results are withdrawn, as the parameters' types are (Typer.Parameters).
         if (procedure.Redefinition is { } redefinition)
             return new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(redefinition), redefinition.At);
-        return procedure.Body is SqlBody { Statements: var statements } && SharedSpelling.In(procedure.Parameters, statements, []) is { } shared
+        return procedure.Body is SqlBody { Statements: var statements } && SharedSpelling.In(procedure.Parameters, statements, [], []) is { } shared
             ? new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{shared.Why}, and the procedure's result sets cannot be listed.", procedure.Span.At(shared.At))
             : null;
     }

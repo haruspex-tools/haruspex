@@ -303,7 +303,7 @@ public partial class FunctionObservationTests
         // The test's own server, linked to itself, since a linked server is the whole server's (the shared one is never changed).
         await server.RequireAsync();
         var token = TestContext.Current.CancellationToken;
-        await using var own = await RestartedServer.StartAsync(TestContext.Current.SendDiagnosticMessage);
+        await using var own = await RestartedServer.StartAsync(TestContext.Current.SendDiagnosticMessage, token);
         Assert.Equal("pointer: v", await own.ReadAsync(
             """
             CREATE TABLE dbo.obs_far (tn text NOT NULL);

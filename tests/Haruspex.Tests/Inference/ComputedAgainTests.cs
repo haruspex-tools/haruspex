@@ -183,7 +183,7 @@ public class ComputedAgainTests
     [Fact]
     public void An_encrypted_scalar_function_may_reach_a_clr_scalar_function()
     {
-        // Its body isn't in the source, so it may call one when the model has any; when it has none, it can't.
+        // Its body isn't in the source, so it may call one, of another database where this one has none.
         static IrDocument Hidden(bool clr)
         {
             using var dir = new TempDirectory();
@@ -206,9 +206,11 @@ public class ComputedAgainTests
             return IrInference.Infer(hidden, [.. hidden.Procedures.Select(p => p.Name)]).Value;
         }
 
-        ComputedAgain(Hidden(clr: true), "r", "inv.hidden(m.id)");
-        Assert.Contains("isn't in the source", Assert.Single(Field(Hidden(clr: true), "r").NullableBecause, r => r.Rule == IrNullRule.ComputedAgain).Detail, StringComparison.Ordinal);
-        Assert.DoesNotContain(IrNullRule.ComputedAgain, Rules(Hidden(clr: false), "r"));
+        foreach (var clr in new[] { true, false })
+        {
+            ComputedAgain(Hidden(clr), "r", "inv.hidden(m.id)");
+            Assert.Contains("reaches the body of inv.hidden, which the source doesn't hold", Assert.Single(Field(Hidden(clr), "r").NullableBecause, r => r.Rule == IrNullRule.ComputedAgain).Detail, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

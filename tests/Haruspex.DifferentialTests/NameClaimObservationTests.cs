@@ -10,7 +10,7 @@ namespace Haruspex.DifferentialTests;
 /// Claims that rest on which name another one is: what a procedure returns in a database of each collation, beside what haruspex says
 /// of it. Each was claimed wrongly while names were compared by a rule of their own. Observed on SQL Server 2025.
 /// </summary>
-public class NameClaimObservationTests(SqlServerFixture server)
+public partial class NameClaimObservationTests(SqlServerFixture server)
 {
     private const string Catalog = "SQL_Latin1_General_CP1_CI_AS";
 
@@ -207,14 +207,14 @@ public class NameClaimObservationTests(SqlServerFixture server)
 
     private static string ReadsK(string table) => $"CREATE PROCEDURE dbo.p AS SELECT k FROM dbo.{table};";
 
-    public static TheoryData<string> Names => [.. Cases.Keys];
+    public static TheoryData<string> Names => [.. Cases.Keys, .. Meeting.Keys];
 
     [Theory]
     [MemberData(nameof(Names))]
     public async Task What_is_said_of_a_procedure_holds_of_what_it_returns(string name)
     {
         var token = TestContext.Current.CancellationToken;
-        var (collation, catalog, returned, batches) = Cases[name];
+        var (collation, catalog, returned, batches) = Cases.GetValueOrDefault(name) ?? Meeting[name];
         await using var scratch = await server.ScratchAsync(collation, catalog);
         foreach (var batch in batches)
             await scratch.ExecuteAsync(batch, token);

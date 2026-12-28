@@ -5,7 +5,8 @@ namespace Haruspex.SqlServer.Model;
 /// (<c>[$(Ledger)].ledger.entry</c>). Compared ignoring case, which is an assumption: the database's collation decides how
 /// SQL Server compares an object's name, and a case-sensitive one tells <c>dbo.Item</c> from <c>dbo.ITEM</c>. The two ways agree
 /// for every project that deploys unless it defines two objects whose names differ only in case, which reading refuses
-/// (HAR1002, HAR1022, decision 0119).
+/// (HAR1002, HAR1022, decision 0119), or two that some change of case makes one, as <c>Cafe</c> may be <c>Café</c> beside
+/// <c>cafe</c>: neither is known where the project writes a name that is neither's (decision 0265).
 /// </summary>
 /// <param name="Schema">The schema, such as <c>dbo</c>.</param>
 /// <param name="Name">The object's name within its schema.</param>
@@ -24,6 +25,11 @@ public readonly record struct ObjectName(string Schema, string Name, string? Dat
     /// <summary>A hash code consistent with <see cref="Equals(ObjectName)"/>.</summary>
     public override int GetHashCode() =>
         HashCode.Combine(Comparer.GetHashCode(Schema ?? ""), Comparer.GetHashCode(Name ?? ""), Comparer.GetHashCode(Database ?? ""));
+
+    /// <summary>Whether <paramref name="other"/> is written as this name is, but for spaces after a part.</summary>
+    /// <param name="other">A name of this database.</param>
+    public bool IsWritten(ObjectName other) =>
+        Schema.TrimEnd(' ') == other.Schema.TrimEnd(' ') && Name.TrimEnd(' ') == other.Name.TrimEnd(' ');
 
     /// <summary>
     /// The name as the IR writes it, bracketing a part only where it must be (empty, a dot or bracket in it, or a space at its end), and

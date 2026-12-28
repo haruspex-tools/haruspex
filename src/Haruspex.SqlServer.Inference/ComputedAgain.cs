@@ -17,7 +17,7 @@ namespace Haruspex.SqlServer.Inference;
 /// </param>
 internal sealed record ComputedAgain(string Call, SourceLocation At, string? Reaches)
 {
-    /// <summary>Whether the source doesn't hold the function called, which may then be a CLR function.</summary>
+    /// <summary>Whether the source doesn't hold the function called, or the one reached, which may then be a CLR function.</summary>
     public bool IsUnread { get; init; }
 
     /// <summary>The reason a value tested by a filter, a branch or <c>COALESCE</c> is still nullable, naming the call.</summary>
@@ -25,6 +25,8 @@ internal sealed record ComputedAgain(string Call, SourceLocation At, string? Rea
     {
         Detail = Reaches is null && IsUnread
             ? $"{Call} calls a function the source doesn't hold, which may be a CLR function. SQL Server may run one again after a filter or test of the value, so the test proves nothing of what is read."
+            : IsUnread
+            ? $"{Call} reaches {Reaches}. SQL Server may run one again after a filter or test of the value, so the test proves nothing of what is read."
             : Reaches is null
             ? $"{Call} calls a CLR function, which SQL Server may run again after a filter or test of the value, so the test proves nothing of what is read."
             : $"{Call} reaches the CLR function {Reaches}, which SQL Server may run again after a filter or test of the value, so the test proves nothing of what is read.",
