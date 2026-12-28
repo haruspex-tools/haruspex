@@ -18,15 +18,16 @@ anything of it ran, 46,468 with the same first error. A database that makes para
 message names. For the other 837 it gives another first, such as 206 before 5335 where the types of a set operation clash, and the procedure of the same text has the same warning and the same first error. They are gaps in the
 checks themselves (`ComparedTypeObservationTests`, [decision 0257](0257-strings-whose-collations-conflict-refuse-their-module.md)), not of files.
 
-**What refuses a file and not a procedure.** Three kinds of statement are created in a procedure and fail as they run, but refuse a file:
+**What refuses a file and not a procedure.** Four kinds of statement are created in a procedure and fail as they run, but refuse a file:
 
 - **Its own `FOR JSON` or `FOR XML`**, the document it returns (13600, 13601, 13603, 13605, 6800, 6801, 6809, 6810, 6829, 6852 and others). The checks were there for a document in a subquery, so a file is warned of these as well. `FOR JSON AUTO` on a
   set operation isn't checked, so nothing is said of it. The results of such a file are what they were before; only the warning is new.
 - **A write through a CTE or view that can't take it** (4403, 4405, 4406, 4426, 4427). It isn't checked.
 - **A fault in a table it creates**, by `CREATE TABLE #t` or `SELECT … INTO` (2705, 529). It isn't checked.
+- **A hint its plan can't follow** (307, 308, 362, 8622), such as `WITH (INDEX(name))` where there is no such index, or a join hint without an equality. A procedure is planned when it's called, and a file before any of it runs. It isn't checked.
 
 The server goes through a file statement by statement, so an earlier one of these gives its error first, and a later one doesn't. Before the refused statement only kinds of statement that were seen to be refused alike in both may
-stand (`RefusedFiles`): a query, a write of a table named outright, a call, and those that set variables, branch, print, raise or end a transaction. After any other, and after an own `FOR JSON` or `FOR XML`, nothing is said.
+stand (`RefusedFiles`): a query, a write of a table named outright, a call, and those that set variables, branch, print, raise or end a transaction. After any other, after an own `FOR JSON` or `FOR XML`, and after a hint that isn't a lock's, `RECOMPILE`, `MAXDOP` or `FAST`, nothing is said. A hint of the refused statement's own comes after its error.
 
 **Where else nothing is said:**
 

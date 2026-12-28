@@ -239,6 +239,29 @@ public class QueryFileRefusalObservationTests(SqlServerFixture server)
         (null, "INSERT dbo.v (id, d) VALUES (1, NULL); SELECT CAST(1 AS date) AS y", "refused 529", null),
         (null, "UPDATE STATISTICS dbo.item; SELECT CAST(1 AS date) AS y", "refused 529", null),
         (null, "SELECT CAST(1 AS date) AS y; CREATE TABLE #t (a int, a int)", "refused 529", "529"),
+        // A file is planned too, so a hint is refused before the statement after it, and after what the statement itself is refused for.
+        (null, "SELECT id FROM dbo.item WITH (INDEX(nope)); SELECT CAST(1 AS date) AS y", "refused 308", null),
+        (null, "SELECT id FROM dbo.item WITH (INDEX(99)); SELECT CAST(1 AS date) AS y", "refused 307", null),
+        (null, "SELECT id FROM dbo.item WITH (FORCESEEK); SELECT CAST(1 AS date) AS y", "refused 8622", null),
+        (null, "SELECT id FROM dbo.item WITH (FORCESEEK (nope (id))); SELECT CAST(1 AS date) AS y", "refused 308", null),
+        (null, "SELECT a.id FROM dbo.item AS a INNER HASH JOIN dbo.item AS b ON a.id < b.id; SELECT CAST(1 AS date) AS y", "refused 8622", null),
+        (null, "SELECT a.id FROM dbo.item AS a JOIN dbo.item AS b ON a.id < b.id OPTION (MERGE JOIN); SELECT CAST(1 AS date) AS y", "refused 8622", null),
+        (null, "IF EXISTS (SELECT 1 FROM dbo.item WITH (INDEX(nope))) PRINT 'a'; SELECT CAST(1 AS date) AS y", "refused 308", null),
+        (null, "DECLARE @n int = (SELECT MAX(id) FROM dbo.item WITH (INDEX(nope))); SELECT CAST(1 AS date) AS y", "refused 308", null),
+        (null, "UPDATE i SET qty = 1 FROM dbo.item AS i WITH (INDEX(nope)); SELECT CAST(1 AS date) AS y", "refused 308", null),
+        (null, "WITH c AS (SELECT id FROM dbo.item WITH (INDEX(nope))) DELETE dbo.item WHERE id IN (SELECT id FROM c); SELECT CAST(1 AS date) AS y", "refused 308", null),
+        (null, "MERGE dbo.item AS t USING dbo.item AS s ON t.id < s.id WHEN MATCHED THEN DELETE OPTION (HASH JOIN); SELECT CAST(1 AS date) AS y", "refused 8622", null),
+        (null, "IF 1 = 0 SELECT id FROM dbo.item WITH (INDEX(nope)); SELECT CAST(1 AS date) AS y", "refused 308", null),
+        (null, "SELECT id FROM dbo.item WITH (NOLOCK); SELECT CAST(1 AS date) AS y", "refused 529", "529"),
+        (null, "SELECT id FROM dbo.item WITH (UPDLOCK, HOLDLOCK); SELECT CAST(1 AS date) AS y", "refused 529", "529"),
+        (null, "SELECT id FROM dbo.item WITH (READCOMMITTED, ROWLOCK, XLOCK, NOWAIT); SELECT id FROM dbo.item WITH (READCOMMITTEDLOCK, PAGLOCK); SELECT id FROM dbo.item WITH (TABLOCKX, REPEATABLEREAD); SELECT id FROM dbo.item WITH (TABLOCK, SERIALIZABLE); SELECT id FROM dbo.item WITH (READUNCOMMITTED); SELECT CAST(1 AS date) AS y", "refused 529", "529"), // cspell:disable-line (the server's names for its hints)
+        (null, "SELECT id FROM dbo.item OPTION (RECOMPILE); SELECT CAST(1 AS date) AS y", "refused 529", "529"),
+        (null, "SELECT id FROM dbo.item OPTION (MAXDOP 1, FAST 5); SELECT CAST(1 AS date) AS y", "refused 529", "529"),
+        (null, "SELECT CAST(1 AS date) AS y; SELECT id FROM dbo.item WITH (INDEX(nope))", "refused 529", "529"),
+        (null, "SELECT CAST(1 AS date) AS y FROM dbo.item WITH (INDEX(nope))", "refused 529", "529"),
+        (null, "SELECT i.id + 1 FROM dbo.item AS i WITH (INDEX(nope)) FOR JSON PATH", "refused 13605", "13605"),
+        (null, "SELECT i.id, i.id FROM dbo.item AS i WITH (INDEX(nope)) FOR XML RAW", "refused 6810", "6810"),
+        (null, "SELECT i.x AS [@x] FROM dbo.item AS i WITH (INDEX(nope)) FOR XML PATH", "refused 6851", "6851"),
     ];
 
     [Fact]

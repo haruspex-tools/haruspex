@@ -12,8 +12,8 @@ namespace Haruspex.SqlServer.Inference;
 /// </summary>
 /// <remarks>
 /// The message names the first error the server gives, and it goes through the file statement by statement (observed: <c>QueryFileRefusalObservationTests</c>). A file is refused for
-/// more than a procedure is: what a write through a CTE can't do, a fault in a table it creates, and its own <c>FOR JSON</c> and <c>FOR XML</c>. Only the last is checked
-/// here, so nothing is said where a statement of another kind stands before the refused one.
+/// more than a procedure is: what a write through a CTE can't do, a fault in a table it creates, a hint its plan can't follow, and its own <c>FOR JSON</c> and <c>FOR XML</c>. Only the
+/// last is checked here, so nothing is said where a statement of another kind, or one with such a hint, stands before the refused one.
 /// </remarks>
 internal static class RefusedFiles
 {
@@ -53,7 +53,7 @@ internal static class RefusedFiles
 
     /// <summary>
     /// Whether a statement of a file that starts at or before the refused one may be refused in a file for what no check here finds: any but those of the kinds listed, a statement whose
-    /// own <c>FOR JSON</c> or <c>FOR XML</c> isn't the refused one's, and a write of anything but a table named outright.
+    /// own <c>FOR JSON</c> or <c>FOR XML</c> isn't the refused one's, a write of anything but a table named outright, and a hint that a plan may not be able to follow.
     /// </summary>
     private sealed class Earlier(DatabaseModel model, Binder binder, SourceSpan span, SourceLocation refused) : TSqlFragmentVisitor
     {
@@ -62,7 +62,7 @@ internal static class RefusedFiles
         public override void Visit(TSqlStatement node)
         {
             var at = span.At(node);
-            if (at.Line > refused.Line || (at.Line == refused.Line && at.Column > refused.Column))
+            if (at != refused && !IsBefore(at))
                 return;
             MayBeRefused |= node switch
             {
@@ -81,6 +81,22 @@ internal static class RefusedFiles
 
         // A write whose OUTPUT is read as rows.
         public override void Visit(DataModificationTableReference node) => MayBeRefused = true;
+
+        // The server plans each statement of a file as it compiles it, and gives an error for an index that isn't there (307, 308, 362) or a plan the hints rule out (8622). The refused statement's
+        // own hints come after its error.
+        public override void Visit(TableHint node) =>
+            MayBeRefused |= !IsOfALock(node.HintKind) && IsBefore(span.At(node));
+
+        public override void Visit(QualifiedJoin node) => MayBeRefused |= node.JoinHint != JoinHint.None && IsBefore(span.At(node));
+
+        public override void Visit(OptimizerHint node) =>
+            MayBeRefused |= node.HintKind is not (OptimizerHintKind.Recompile or OptimizerHintKind.MaxDop or OptimizerHintKind.Fast) && IsBefore(span.At(node)); // cspell:disable-line (ScriptDom's names)
+
+        private static bool IsOfALock(TableHintKind hint) => hint is TableHintKind.NoLock or TableHintKind.ReadUncommitted or TableHintKind.ReadCommitted or TableHintKind.ReadCommittedLock
+            or TableHintKind.RepeatableRead or TableHintKind.Serializable or TableHintKind.HoldLock or TableHintKind.UpdLock or TableHintKind.XLock or TableHintKind.Rowlock
+            or TableHintKind.PagLock or TableHintKind.TabLock or TableHintKind.TabLockX or TableHintKind.NoWait;
+
+        private bool IsBefore(SourceLocation at) => at.Line < refused.Line || (at.Line == refused.Line && at.Column < refused.Column);
 
         private bool IsOfATable(DataModificationSpecification write, FromClause? from, WithCtesAndXmlNamespaces? with) =>
             DmlTarget.Of(write.Target, from, with, model.Names) is { Unmodelled: null } target

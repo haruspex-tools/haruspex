@@ -18,6 +18,12 @@ public partial class RefusedObjectTests
     [InlineData("RETURN;\n" + Doubled + ";", 2, 1)]
     [InlineData("UPDATE i SET qty = 1 FROM dbo.item AS i;\n" + Doubled + ";", 2, 1)]
     [InlineData(Doubled + "; USE elsewhere;", 1, 1)]
+    [InlineData("SELECT id FROM dbo.item WITH (NOLOCK);\n" + Doubled + ";", 2, 1)]
+    [InlineData("SELECT id FROM dbo.item WITH (UPDLOCK, HOLDLOCK);\n" + Doubled + ";", 2, 1)]
+    [InlineData("SELECT id FROM dbo.item OPTION (RECOMPILE);\n" + Doubled + ";", 2, 1)]
+    [InlineData("SELECT id FROM dbo.item OPTION (MAXDOP 1, FAST 5);\n" + Doubled + ";", 2, 1)]
+    [InlineData(Doubled + "; SELECT id FROM dbo.item WITH (INDEX(nope));", 1, 1)]
+    [InlineData("SELECT q.a FROM (SELECT 1 AS a, 2 AS a) AS q CROSS JOIN dbo.item WITH (INDEX(nope));", 1, 1)]
     [InlineData(Doubled + "; SELECT 1 FOR JSON PATH;", 1, 1)]
     public void A_query_file_is_warned_of_at_the_statement_the_server_refuses(string file, int line, int column)
     {
@@ -57,6 +63,19 @@ public partial class RefusedObjectTests
     [InlineData("SELECT 1 AS a UNION SELECT 2 FOR JSON AUTO;")]
     [InlineData("USE elsewhere; " + Doubled + ";")]
     [InlineData("SELECT id FROM dbo.item WHERE missing = 1; " + Doubled + ";")]
+    // A plan may not be able to follow a hint.
+    [InlineData("SELECT id FROM dbo.item WITH (INDEX(nope)); " + Doubled + ";")]
+    [InlineData("SELECT id FROM dbo.item WITH (INDEX(99)); " + Doubled + ";")]
+    [InlineData("SELECT id FROM dbo.item WITH (FORCESEEK); " + Doubled + ";")]
+    [InlineData("SELECT id FROM dbo.item WITH (FORCESEEK (nope (id))); " + Doubled + ";")]
+    [InlineData("SELECT a.id FROM dbo.item AS a INNER HASH JOIN dbo.item AS b ON a.id < b.id; " + Doubled + ";")]
+    [InlineData("SELECT a.id FROM dbo.item AS a JOIN dbo.item AS b ON a.id < b.id OPTION (MERGE JOIN); " + Doubled + ";")]
+    [InlineData("IF EXISTS (SELECT 1 FROM dbo.item WITH (INDEX(nope))) PRINT 'a'; " + Doubled + ";")]
+    [InlineData("DECLARE @n int = (SELECT MAX(id) FROM dbo.item WITH (INDEX(nope))); " + Doubled + ";")]
+    [InlineData("UPDATE i SET qty = 1 FROM dbo.item AS i WITH (INDEX(nope)); " + Doubled + ";")]
+    [InlineData("WITH c AS (SELECT id FROM dbo.item WITH (INDEX(nope))) DELETE dbo.item WHERE id IN (SELECT id FROM c); " + Doubled + ";")]
+    [InlineData("MERGE dbo.item AS t USING dbo.item AS s ON t.id < s.id WHEN MATCHED THEN DELETE OPTION (HASH JOIN); " + Doubled + ";")]
+    [InlineData("IF 1 = 0 SELECT id FROM dbo.item WITH (INDEX(nope)); " + Doubled + ";")]
     // So may a parameter.
     [InlineData("-- @param @p dbo.missing\nSELECT @p AS p; " + Doubled + ";")]
     [InlineData("-- @param @p nvarchar(9000)\nSELECT @p AS p; " + Doubled + ";")]
