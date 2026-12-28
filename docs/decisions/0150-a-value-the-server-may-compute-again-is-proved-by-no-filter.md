@@ -69,8 +69,18 @@ that means another object only marks more. On both vendored corpora and every fe
 name, by a synonym of another database's function, or missing from the project. The server was observed to compute a marked CLR
 function again when it is called with its database's name or by a synonym
 (`A_clr_function_or_aggregate_called_with_its_databases_name_is_as_one_called_without_it`). Its name says nothing: `rep.query(i.id)`
-is a method's call only where `rep` is a column of a type that has it (`A_clr_function_or_aggregate_named_as_a_method_is_as_any_other`). One gap is known. A T-SQL function that
-calls such a function is not marked, though the server computed one again.
+is a method's call only where `rep` is a column of a type that has it (`A_clr_function_or_aggregate_named_as_a_method_is_as_any_other`).
+
+So does a T-SQL function that calls one, by its name, a synonym, a view, an inline function or another function, by a computed column (which can call only its own database's), or
+whose own body can't be read, which may call one (`A_function_that_calls_a_clr_function_of_another_database_is_computed_again`). The reason names the function
+that couldn't be read. A function the server supplies in `sys` counts as none of these: the server's own CLR functions there aren't marked
+deterministic, and nobody can make another (`The_servers_own_clr_functions_are_not_marked_deterministic`).
+
+- **How to get the claim back:** add the missing function to the source. For one in another database that isn't enough: haruspex reads no
+  function's body from a referenced database, so a T-SQL function there loses the claim though the reference holds its body
+  and it calls no CLR function. That is a known loss.
+- **Also lost:** a call of `master.dbo` counts as any other database's, and a method of a spatial or `hierarchyid` column read through a
+  derived table counts as a function's, since that column's type isn't known there.
 
 **Notes.** A persisted computed column with an index on it, and an indexed view read `WITH (NOEXPAND)`, held in every run: the
 plan read what the index stored. Both are marked all the same, as the computed column and the view are without an index or the

@@ -273,6 +273,9 @@ examples of what 0.1.0 does, not all of it:
   - **A scalar function called with its database's name**, `Ledger.dbo.f(p.code)`, may look a row up by a scan, so a query that calls one may have any
     number of rows ([decision 0242](decisions/0242-a-scan-can-repeat-or-miss-a-row.md)). It may also be a CLR function or aggregate, so a filter may not
     prove a value beside it to be never null.
+  - **A T-SQL function that calls a function the source doesn't hold**, missing or in another database, may reach a CLR function, so a filter no longer proves its value never
+    null. The reason `computed-again` names the function to add; adding a reference to its database isn't enough
+    ([decision 0150](decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md)).
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and

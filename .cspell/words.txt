@@ -231,6 +231,7 @@ updateextendedproperty
 updlock
 userdatatype
 varbinary
+varbintohexstr
 varchar
 varp
 vectorproperty
