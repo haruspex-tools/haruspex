@@ -51,9 +51,9 @@ public sealed partial class Binder
                 if (surely.Count > 1)
                     return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, Repeated(qualifier), at));
                 if (surely.Count == 1)
-                    return FromSource(surely[0].Source, name, at);
+                    return FromNamed(surely[0].Source, qualifier, name, scope, at);
                 if (named.Count == 1 && !Further(s.Parent, x => SourcesNamedBy(qualifier, x.Sources).Any(n => QualifierOutranks(qualifier, named[0], n))))
-                    return FromSource(named[0].Source, name, at);
+                    return FromNamed(named[0].Source, qualifier, name, scope, at);
                 if (named.Count > 0)
                     return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, Unsettled(string.Join('.', qualifier.Select(i => i.Value)), named.Select(n => n.Source.Alias ?? "a source")), at));
                 continue;
@@ -285,6 +285,46 @@ public sealed partial class Binder
     /// <summary>Why a name is unknown that the collation may or may not take for each of <paramref name="candidates"/>.</summary>
     private string Unsettled(string name, IEnumerable<string> candidates) =>
         $"{name} may be {string.Join(" or ", candidates)}, or a column of another source, beside it or further out: which depends on how {Model.Names.Describe} compares names, which haruspex doesn't model.";
+
+    /// <summary>
+    /// The column of the source a qualifier names. Where that source hasn't it, SQL Server looks for a column by the qualifier instead, in any source in scope, and reads
+    /// its property: <c>g.STSrid</c>, where <c>g</c> is a table's alias and a column of another (observed:
+    /// <c>A_name_that_is_a_source_and_a_column_is_read_as_the_columns_property</c>). So the name is given no error where such a column may be there.
+    /// </summary>
+    private Resolution FromNamed(BoundSource source, List<Identifier> qualifier, string name, QueryScope scope, SourceLocation at)
+    {
+        if (FromSource(source, name, at) is not MissingColumn missing)
+            return FromSource(source, name, at);
+        var column = qualifier[^1].Value;
+        return Further(scope, s => (qualifier.Count == 1 ? s.Sources : SourcesNamedBy([qualifier[0]], s.Sources).Select(n => n.Source)).Any(x => MayHaveProperty(x, column, name)))
+            ? new MissingColumn(missing.Problem with { Detail = $"{missing.Problem.Detail.TrimEnd('.')}, but it may be a property of a column named {column}." }) { Owner = source }
+            : missing;
+    }
+
+    /// <summary>The properties of <c>geometry</c>, <c>geography</c> and <c>hierarchyid</c>, which SQL Server compares by case whatever the collation (observed: <c>The_properties_of_a_system_clr_type</c>).</summary>
+    private static readonly HashSet<string> SystemProperties = new(StringComparer.Ordinal) { "STX", "STY", "Lat", "Long", "STSrid", "HasZ", "HasM", "IsNull", "Z", "M" };
+
+    /// <summary>
+    /// Whether a source may have a column of a type with properties, by the name <paramref name="column"/>. A column of <c>xml</c> has none, but is refused for that and
+    /// not as missing (227). One whose type isn't known may be of such a type. So may one of a source whose columns aren't known, which counts only where a system type
+    /// has the property or the project has a CLR type: almost any name would count otherwise.
+    /// </summary>
+    private bool MayHaveProperty(BoundSource source, string column, string property)
+    {
+        if (IsUnlisted(source))
+            return SystemProperties.Contains(property) || Model.UserTypes.Any(t => t is ClrType);
+        if (Match(source, column) == NameMatch.Different)
+            return false;
+        var table = source.Target switch
+        {
+            TableTarget { Table: var own } => own,
+            RelationTarget { Relation: TableVariable { Declaration: var declared } } => declared,
+            RelationTarget { Relation: PseudoTable { Written: var written } } => written,
+            _ => null,
+        };
+        var names = NamesOf(source);
+        return table is null || table.Columns.Any(c => names.Compare(c.Name, column) != NameMatch.Different && SchemaRules.ResolveType(Model, c.Type) is not { BuiltIn.Kind: SqlTypeKind.BuiltIn });
+    }
 
     private Resolution FromSource(BoundSource source, string name, SourceLocation at)
     {
