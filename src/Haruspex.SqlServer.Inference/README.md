@@ -1762,7 +1762,7 @@ operators, with no difference; that took 14 minutes, so the grid kept as a test 
   `bigint` (19,0)), an integer literal one of its own digits (`2` is (1,0), `00012` (2,0)), but a negative one of five
   digits one of six (`-70000` is (6,0), `-9999` (4,0) and `-100000` (6,0) as their own, `IntDigits.CountOf`; observed in every
   operator and at every compatibility level, `A_negative_int_literal_counts_its_own_digits_but_six_when_it_has_five`),
-  and `MAX(3)`, `LAG(3)` and the like their type's (`What_an_aggregate_or_a_window_picks_counts_its_types_digits_though_every_row_has_one_literal`),
+  and `MAX(3)`, `LAG(3)` and the like their type's (`What_an_aggregate_or_a_window_picks_counts_its_types_digits_though_every_row_has_one_literal`), as an `UNPIVOT`'s value does (`The_value_of_an_unpivot_counts_its_types_digits_but_a_literal_it_keeps_its_own`),
   `money` (19,4), `smallmoney` (10,4); a decimal literal is `numeric` of its own digits (`1.0` is `numeric(2,1)`, `-1.0` and
   `-70000.0` too: the sign is not a digit). A sign binds more loosely than `*`, `/` and `%`, so `-70000 * d` is
   `-(70000 * d)` on the server, counting five, where the parser gives `(-70000) * d`; `Typer.SignedProduct` types the product

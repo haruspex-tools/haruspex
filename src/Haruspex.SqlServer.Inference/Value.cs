@@ -226,9 +226,10 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     public Value WithNullableBecause(EquatableArray<IrNullReason> because) => this with { NullableBecause = because, Digits = Digits, Pieces = Pieces };
 
     /// <summary>
-    /// The value of one of the rows an aggregate or a window reads, null for these reasons. It keeps every fact but the
-    /// digits: it is no constant, even over a literal that is the same in every row, so an <c>int</c> counts its type's
-    /// (observed: What_an_aggregate_or_a_window_picks_counts_its_types_digits_though_every_row_has_one_literal).
+    /// The value of one of the rows an aggregate or a window reads, or of a column UNPIVOT lists, null for these reasons. It
+    /// keeps every fact but the digits: it is no constant, even over a literal that is the same in every row, so an
+    /// <c>int</c> counts its type's (observed:
+    /// What_an_aggregate_or_a_window_picks_counts_its_types_digits_though_every_row_has_one_literal).
     /// </summary>
     public Value PickedFromRows(EquatableArray<IrNullReason> because) => this with { NullableBecause = because, Digits = IntDigits.OfType, Pieces = Pieces };
 

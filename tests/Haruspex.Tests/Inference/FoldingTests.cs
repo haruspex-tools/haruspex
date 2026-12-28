@@ -99,6 +99,35 @@ public partial class FoldingTests
         Assert.StartsWith("decimal(38,28)", Typed(Procedure($"SELECT s.frac AS v FROM dbo.sale AS s UNION ALL SELECT w.v FROM (SELECT {picked} AS v {From}) AS w;")), StringComparison.Ordinal);
     }
 
+    [Theory]
+    // The_value_of_an_unpivot_counts_its_types_digits_but_a_literal_it_keeps_its_own: beside decimal(38,38), n digits give decimal(38, 38 - n).
+    // Whether the IIF is folded isn't told, so it is unknown where the server gives decimal(38,28).
+    [InlineData("", "u.n FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,28)")]
+    [InlineData("", "u.n FROM (SELECT 3 AS a) AS s UNPIVOT (n FOR c IN (a)) AS u", "decimal(38,28)")]
+    [InlineData("", "u.n FROM (SELECT -70000 AS a, -70000 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,28)")]
+    [InlineData("", "u.n FROM (SELECT x.a, x.b FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS x) AS s UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,28)")]
+    [InlineData("WITH s AS (SELECT 3 AS a, 4 AS b) ", "u.n FROM s UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,28)")]
+    [InlineData("", "u.n FROM (VALUES (3, 4)) AS s(a, b) UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,28)")]
+    [InlineData("", "u.n FROM (SELECT 1 AS one) AS o CROSS APPLY (VALUES (3, 4)) AS s(a, b) UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,28)")]
+    [InlineData("", "w.n FROM (SELECT u.n FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u) AS w", "decimal(38,28)")]
+    [InlineData("", "IIF(1 = 1, u.n, 2) FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u", "unknown")]
+    [InlineData("", "COALESCE(u.n, 2) FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,28)")]
+    [InlineData("", "u.k FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,37)")]
+    [InlineData("", "q.k FROM (SELECT 7 AS k, 1 AS y, 3 AS v) AS s PIVOT (MAX(v) FOR y IN ([1], [2])) AS q", "decimal(38,37)")]
+    [InlineData("", "q.[1] FROM (SELECT 7 AS k, 1 AS y, 3 AS v) AS s PIVOT (MAX(v) FOR y IN ([1], [2])) AS q", "decimal(38,28)")]
+    [InlineData("", "q.[1] FROM (SELECT 7 AS k, 1 AS y, 3 AS v) AS s PIVOT (SUM(v) FOR y IN ([1], [2])) AS q", "decimal(38,28)")]
+    [InlineData("", "q.[1] FROM (SELECT 7 AS k, 1 AS y, 3 AS v) AS s PIVOT (COUNT(v) FOR y IN ([1], [2])) AS q", "decimal(38,28)")]
+    [InlineData("", "t.n FROM (VALUES (3)) AS t(n)", "decimal(38,37)")]
+    [InlineData("", "t.n FROM (VALUES (3), (4)) AS t(n)", "decimal(38,28)")]
+    [InlineData("", "t.n FROM (SELECT 1 AS one) AS o CROSS APPLY (VALUES (3)) AS t(n)", "decimal(38,37)")]
+    [InlineData("", "t.n FROM (SELECT 1 AS one) AS o CROSS APPLY (VALUES (3), (4)) AS t(n)", "decimal(38,28)")]
+    [InlineData("", "t.n FROM (SELECT 1 AS one) AS o OUTER APPLY (VALUES (3)) AS t(n)", "decimal(38,37)")]
+    [InlineData("", "w.n FROM (SELECT t.n FROM (VALUES (3)) AS t(n)) AS w", "decimal(38,37)")]
+    [InlineData("", "w.n FROM (SELECT 3 AS n UNION ALL SELECT 4) AS w", "decimal(38,28)")]
+    [InlineData("WITH w AS (SELECT 3 AS n) ", "w.n FROM w", "decimal(38,37)")]
+    public void The_value_of_an_unpivot_counts_its_types_digits_but_a_literal_it_keeps_its_own(string with, string query, string type) =>
+        Assert.StartsWith(type, Typed(Procedure($"{with}SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT {query};")), StringComparison.Ordinal);
+
     [Fact]
     public void The_greatest_of_one_literal_divides_to_the_scale_the_server_gives() =>
         // numeric(7,6), which it was before, refuses the .333333333333 the server returns.

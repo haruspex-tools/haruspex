@@ -266,6 +266,40 @@ public partial class FoldingObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task The_value_of_an_unpivot_counts_its_types_digits_but_a_literal_it_keeps_its_own()
+    {
+        // Beside decimal(38,38) in a UNION, an int of n digits gives decimal(38, 38 - n).
+        (string Query, string Type)[] expected =
+        [
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT u.n FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT u.n FROM (SELECT 3 AS a) AS s UNPIVOT (n FOR c IN (a)) AS u{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT u.n FROM (SELECT -70000 AS a, -70000 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT u.n FROM (SELECT x.a, x.b FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS x) AS s UNPIVOT (n FOR c IN (a, b)) AS u{0}", "decimal(38,28)"),
+            ("WITH s AS (SELECT 3 AS a, 4 AS b) SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT u.n FROM s UNPIVOT (n FOR c IN (a, b)) AS u{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT u.n FROM (VALUES (3, 4)) AS s(a, b) UNPIVOT (n FOR c IN (a, b)) AS u{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT u.n FROM (SELECT 1 AS one) AS o CROSS APPLY (VALUES (3, 4)) AS s(a, b) UNPIVOT (n FOR c IN (a, b)) AS u{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT w.n FROM (SELECT u.n FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u) AS w{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT IIF(1 = 1, u.n, 2) FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(u.n, 2) FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT u.k FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.k FROM (SELECT 7 AS k, 1 AS y, 3 AS v) AS s PIVOT (MAX(v) FOR y IN ([1], [2])) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.[1] FROM (SELECT 7 AS k, 1 AS y, 3 AS v) AS s PIVOT (MAX(v) FOR y IN ([1], [2])) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.[1] FROM (SELECT 7 AS k, 1 AS y, 3 AS v) AS s PIVOT (SUM(v) FOR y IN ([1], [2])) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.[1] FROM (SELECT 7 AS k, 1 AS y, 3 AS v) AS s PIVOT (COUNT(v) FOR y IN ([1], [2])) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT t.n FROM (VALUES (3)) AS t(n){0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT t.n FROM (VALUES (3), (4)) AS t(n){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT t.n FROM (SELECT 1 AS one) AS o CROSS APPLY (VALUES (3)) AS t(n){0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT t.n FROM (SELECT 1 AS one) AS o CROSS APPLY (VALUES (3), (4)) AS t(n){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT t.n FROM (SELECT 1 AS one) AS o OUTER APPLY (VALUES (3)) AS t(n){0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT w.n FROM (SELECT t.n FROM (VALUES (3)) AS t(n)) AS w{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT w.n FROM (SELECT 3 AS n UNION ALL SELECT 4) AS w{0}", "decimal(38,28)"),
+            ("WITH w AS (SELECT 3 AS n) SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT w.n FROM w{0}", "decimal(38,37)"),
+        ];
+        var others = expected.Zip(await Everywhere(Described, [.. expected.Select(e => e.Query)])).Where(a => a.First.Type != a.Second).Select(a => $"{a.First.Query}: {a.Second}").ToList();
+        Assert.True(others.Count == 0, string.Join("\n", others));
+    }
+
+    [Fact]
     public async Task Nullif_of_two_literals_is_folded_inside_arithmetic_but_not_beside_other_values()
     {
         // NULLIF(1, 0) is tinyint, and as a UNION's query, or beside a COALESCE's or a CASE's other values, counts tinyint's 3
