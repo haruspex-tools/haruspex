@@ -32,8 +32,8 @@ left out with the caller's `ANSI_WARNINGS` and `ARITHABORT` off, so there the ar
 converts either way (529). `vector(n, float16)` needs `PREVIEW_FEATURES` on RTM-CU10 and stays unknown.
 
 *A vector SQL Server didn't check.* One read gives a `vector(n)` that may not hold n numbers: a column of `OPENJSON … WITH` over a
-document of the type `json`. For the document `{"x":[]}` or `{"x":{}}`, `OPENJSON(@p) WITH (x vector(2) '$.x')` gives `[]`, and the column may
-hold an array of another length too (seen on SQL Server 2025 RTM-CU10 and RTM-CU11, 17.0.5035.5 and 17.0.5065.9). No test in the
+document of the type `json`. For the document `{"x":[]}` or `{"x":{}}`, `OPENJSON(@p) WITH (x vector(2) '$.x')` gives `[]` (seen on SQL Server 2025
+RTM-CU10 and RTM-CU11, 17.0.5035.5 and 17.0.5065.9), and the column may hold an array of another length too (seen on RTM-CU11). No test in the
 repository runs that read, since the server doesn't do the same each time. So the column is unknown. Over a document held as text the
 server checks the column, which is n numbers or NULL (observed:
 `A_vector_column_takes_an_array_of_its_dimensions_or_a_string_that_holds_one`).
@@ -51,7 +51,10 @@ give its parameter or its function's rows.
   results, and there the parameter is what the call passes.
 - *A stored column keeps its claim*, as an assumption the project's [README](../../README.md#what-it-guarantees-and-what-it-cant-see)
   states. What writes a table's column checks its length, except where the value came from that one read: SQL Server refuses to store `[]`, but stores an
-  array of another length. Doubting every stored vector for it would leave the type with no claim at all.
+  array of another length. Doubting every stored vector for it would leave the type with no claim at all. A stored value isn't followed to a later read,
+  even one in the same procedure.
+- *An `OUTPUT` is no later read.* `inserted` holds what its own statement stored, so a column the statement gives a vector that isn't known to hold
+  n is unknown there (`Walker.GivenBack`), and in the table an `OUTPUT … INTO` fills. `deleted` holds what the table held before, and keeps the claim.
 
 *`AI_GENERATE_CHUNKS`' columns are claimed never NULL*, though SQL Server's `sp_describe_first_result_set` says each may be.
 The describe says what the column's type allows, not what the function writes: a NULL or empty source gives no rows, and every

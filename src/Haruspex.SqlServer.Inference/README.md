@@ -3909,6 +3909,8 @@ surely JSON (`Typer.Unchecked`), for that value's reason:
 - **A variable**, by any assignment, and one a cursor's query reads, which holds what it did when the cursor was declared.
 - **A column of a temporary table or table variable**, by any write (`Typer.AsStored`, `Value.Held`), one whose values aren't read among them for a table
   variable, and so of a multi-statement function's rows, whose column is unknown too where its body isn't followed.
+- **A column of `inserted`**, in the `OUTPUT` of the statement that writes it (`Walker.GivenBack`), by whichever name a CTE
+  or derived table gives that column.
 - **A callee's parameter**, by the call (`CallContext.Unchecked`), and the columns of a table-valued one; a function given a table variable that
   holds such a vector is unknown as a whole.
 - **A variable passed `OUTPUT`**, by what the callee left in its parameter, and where the callee isn't followed, unless its parameter is of another type.

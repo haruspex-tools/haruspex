@@ -20,6 +20,10 @@ public class VectorFromJsonTests
         GO
         CREATE TABLE shop.note (kept json NULL, body nvarchar(max) NULL, parsed AS CAST(body AS json));
         GO
+        CREATE TABLE shop.spot (id int NOT NULL PRIMARY KEY, v vector(2) NULL, w vector(2) NULL DEFAULT ('[1,2]'), again AS v);
+        GO
+        CREATE TABLE shop.pin (id int NOT NULL IDENTITY PRIMARY KEY, w vector(2) NULL, v vector(2) NULL);
+        GO
         CREATE TABLE shop.wide (far vector(3) NULL);
         GO
         CREATE TYPE shop.places AS TABLE (n int NOT NULL, x vector(2) NULL);
@@ -342,6 +346,82 @@ public class VectorFromJsonTests
         Assert.IsType<IrJsonText>(Parameter("shop.echo", "@x"));
         Assert.IsType<IrJsonText>(Parameter("shop.descend", "@x"));
     }
+
+    /// <summary>
+    /// A write's OUTPUT gives back what the statement stored, so a vector it stored without a check is unknown there, in whatever takes
+    /// the OUTPUT's rows too. The column itself keeps its claim (decision 0184).
+    /// </summary>
+    [Theory]
+    [InlineData("INSERT shop.spot (id, v) OUTPUT inserted.v AS x SELECT 1, x FROM " + Read + ";")]
+    [InlineData("INSERT shop.spot OUTPUT inserted.v AS x SELECT 1, x, NULL FROM " + Read + ";")]
+    [InlineData("INSERT shop.pin OUTPUT inserted.v AS x SELECT '[1,2]', x FROM " + Read + ";")]
+    [InlineData("INSERT shop.spot (id, v) OUTPUT inserted.v AS x VALUES (1, '[1,2]'), (2, (SELECT x FROM " + Read + "));")]
+    [InlineData("INSERT shop.spot (id, v) OUTPUT CAST(inserted.v AS vector(2)) AS x SELECT 1, x FROM " + Read + ";")]
+    [InlineData("WITH r AS (SELECT x FROM " + Read + ") INSERT shop.spot (id, v) OUTPUT inserted.v AS x SELECT 1, x FROM r;")]
+    [InlineData("WITH s AS (SELECT id AS n, v AS place FROM shop.spot) INSERT s (n, place) OUTPUT inserted.place AS x SELECT 1, x FROM " + Read + ";")]
+    [InlineData("DECLARE @x vector(2) = (SELECT x FROM " + Read + "); UPDATE shop.spot SET v = @x OUTPUT inserted.v AS x;")]
+    [InlineData("UPDATE s SET v = r.x OUTPUT inserted.v AS x FROM shop.spot AS s CROSS JOIN " + Read + " AS r;")]
+    [InlineData("DECLARE @y vector(2); UPDATE s SET @y = v = r.x OUTPUT inserted.v AS x FROM shop.spot AS s CROSS JOIN " + Read + " AS r;")]
+    [InlineData("WITH s AS (SELECT id, v AS place FROM shop.spot) UPDATE s SET place = r.x OUTPUT inserted.place AS x FROM s CROSS JOIN " + Read + " AS r;")]
+    [InlineData("MERGE shop.spot AS s USING " + Read + " AS r ON s.id = 1 WHEN MATCHED THEN UPDATE SET v = r.x OUTPUT inserted.v AS x;")]
+    [InlineData("MERGE shop.spot AS s USING " + Read + " AS r ON s.id = 1 WHEN MATCHED THEN UPDATE SET v = '[1,2]' WHEN NOT MATCHED THEN INSERT (id, v) VALUES (1, r.x) OUTPUT inserted.v AS x;")]
+    [InlineData("DECLARE @t TABLE (x vector(2) NULL); INSERT shop.spot (id, v) OUTPUT inserted.v INTO @t SELECT 1, x FROM " + Read + "; SELECT x FROM @t;")]
+    [InlineData("CREATE TABLE #t (x vector(2) NULL); INSERT shop.spot (id, v) OUTPUT inserted.v INTO #t (x) SELECT 1, x FROM " + Read + "; SELECT x FROM #t;")]
+    [InlineData("CREATE TABLE #t (x vector(2) NULL); MERGE shop.spot AS s USING " + Read + " AS r ON s.id = 1 WHEN MATCHED THEN UPDATE SET v = r.x OUTPUT inserted.v INTO #t (x); SELECT x FROM #t;")]
+    public void A_vector_an_output_gives_back_as_its_statement_stored_it_is_unknown_where_it_was_not_checked(string body) => Assert.Equal(Unchecked, Typed(Procedure(body), "x"));
+
+    /// <summary>
+    /// A CTE or derived table may give one column of the table two names, and a write to either is given back by both. A name of another
+    /// column keeps its claim.
+    /// </summary>
+    [Theory]
+    [InlineData("WITH s AS (SELECT id, v AS a, v AS b FROM shop.spot) UPDATE s SET a = r.x OUTPUT inserted.b AS x FROM s CROSS JOIN " + Read + " AS r;")]
+    [InlineData("WITH s AS (SELECT id, v AS a, v AS b FROM shop.spot) INSERT s (id, a) OUTPUT inserted.b AS x SELECT 1, x FROM " + Read + ";")]
+    [InlineData("WITH s AS (SELECT id, v AS a, v AS b FROM shop.spot) MERGE s USING " + Read + " AS r ON s.id = 1 WHEN MATCHED THEN UPDATE SET a = r.x OUTPUT inserted.b AS x;")]
+    [InlineData("UPDATE s SET a = r.x OUTPUT inserted.b AS x FROM (SELECT id, v AS a, v AS b FROM shop.spot) AS s CROSS JOIN " + Read + " AS r;")]
+    public void A_vector_an_output_gives_back_by_another_name_of_the_column_written_is_unknown(string body) => Assert.Equal(Unchecked, Typed(Procedure(body), "x"));
+
+    /// <inheritdoc cref="A_vector_an_output_gives_back_by_another_name_of_the_column_written_is_unknown"/>
+    [Theory]
+    [InlineData("WITH s AS (SELECT id, v AS a, w AS b FROM shop.spot) UPDATE s SET a = r.x OUTPUT inserted.b AS x FROM s CROSS JOIN " + Read + " AS r;")]
+    [InlineData("WITH s AS (SELECT id, v AS a, w AS b FROM shop.spot) INSERT s (id, a) OUTPUT inserted.b AS x SELECT 1, x FROM " + Read + ";")]
+    [InlineData("WITH s AS (SELECT id, v AS a, w AS b FROM shop.spot) MERGE s USING " + Read + " AS r ON s.id = 1 WHEN MATCHED THEN UPDATE SET a = r.x OUTPUT inserted.b AS x;")]
+    [InlineData("UPDATE s SET a = r.x OUTPUT inserted.b AS x FROM (SELECT id, v AS a, w AS b FROM shop.spot) AS s CROSS JOIN " + Read + " AS r;")]
+    public void A_vector_an_output_gives_back_of_another_column_than_the_one_written_keeps_its_dimensions(string body) => Assert.Equal("2", Typed(Procedure(body), "x"));
+
+    /// <summary>An INSERT of the rows a nested write's OUTPUT gives isn't followed, so nothing is claimed of a procedure with one.</summary>
+    [Theory]
+    [InlineData("INSERT @t (x) SELECT d.v")]
+    [InlineData("INSERT shop.spot (id, v) OUTPUT inserted.v INTO @t (x) SELECT 1, d.v")]
+    public void A_procedure_that_inserts_a_nested_write_s_unchecked_vector_has_unknown_results(string insert) =>
+        Assert.Null(Procedure($"DECLARE @t TABLE (x vector(2) NULL); {insert} FROM (UPDATE s SET v = r.x OUTPUT inserted.v FROM shop.spot AS s CROSS JOIN {Read} AS r) AS d; SELECT x FROM @t;").Objects[0].Results);
+
+    /// <summary>Where which value goes to which column isn't known, any vector column may hold an unchecked one.</summary>
+    [Theory]
+    [InlineData("INSERT shop.spot OUTPUT inserted.v AS x SELECT * FROM shop.elsewhere;")]
+    [InlineData("INSERT shop.spot (id, v) OUTPUT inserted.v AS x SELECT 1, x, 2 FROM " + Read + ";")]
+    public void A_vector_an_output_gives_back_is_unknown_where_what_its_statement_writes_is_not_followed(string body) =>
+        Assert.StartsWith("unknown", Typed(Procedure(body), "x"), StringComparison.Ordinal);
+
+    /// <summary>A computed column that holds a vector is unknown wherever it is read, so an OUTPUT claims nothing of one either.</summary>
+    [Fact]
+    public void A_computed_vector_column_an_output_gives_back_is_unknown() =>
+        Assert.StartsWith("unknown", Typed(Procedure("INSERT shop.spot (id, v) OUTPUT inserted.again AS x SELECT 1, x FROM " + Read + ";"), "x"), StringComparison.Ordinal);
+
+    /// <summary>A vector the statement checked, didn't write, or read before it wrote is still claimed.</summary>
+    [Theory]
+    [InlineData("INSERT shop.spot (id, v) OUTPUT inserted.v AS x VALUES (1, '[1,2]'), (2, NULL), (3, @p), (4, DEFAULT);")]
+    [InlineData("INSERT shop.spot (id, v) OUTPUT inserted.v AS x SELECT 1, place FROM shop.product;")]
+    [InlineData("INSERT shop.spot (id, v) OUTPUT inserted.w AS x SELECT 1, x FROM " + Read + ";")]
+    [InlineData("INSERT shop.spot OUTPUT inserted.v AS x DEFAULT VALUES;")]
+    [InlineData("INSERT shop.pin OUTPUT inserted.w AS x SELECT '[1,2]', x FROM " + Read + ";")]
+    [InlineData("UPDATE shop.spot SET v = DEFAULT, id = 2 OUTPUT inserted.v AS x;")]
+    [InlineData("UPDATE s SET w = r.x OUTPUT inserted.v AS x FROM shop.spot AS s CROSS JOIN " + Read + " AS r;")]
+    [InlineData("UPDATE s SET v = r.x OUTPUT deleted.v AS x FROM shop.spot AS s CROSS JOIN " + Read + " AS r;")]
+    [InlineData("MERGE shop.spot AS s USING " + Read + " AS r ON s.id = 1 WHEN MATCHED THEN UPDATE SET v = r.x OUTPUT deleted.v AS x;")]
+    [InlineData("DELETE s OUTPUT deleted.v AS x FROM shop.spot AS s CROSS JOIN " + Read + " AS r;")]
+    [InlineData("INSERT shop.spot (id, v) SELECT 1, x FROM " + Read + "; SELECT v AS x FROM shop.spot;")]
+    public void A_vector_an_output_gives_back_keeps_its_dimensions_where_its_statement_did_not_store_an_unchecked_one(string body) => Assert.Equal("2", Typed(Procedure(body), "x"));
 
     /// <summary>A module whose body isn't in the source may give back a vector it was given without a check.</summary>
     [Fact]
