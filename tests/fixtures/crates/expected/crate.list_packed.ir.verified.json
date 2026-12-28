@@ -37,7 +37,7 @@
                   {
                     "rule": "parameter",
                     "at": "functions/packed.sql:7:30",
-                    "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', packing nvarchar(max) ... reads JSON null as NULL."
+                    "detail": "OPENJSON(@lines) WITH (sku varchar(20) '…', packing nvarchar(max) '…' AS JSON) reads JSON null as NULL."
                   }
                 ],
                 "itemsMayBeNonNull": true
@@ -103,7 +103,7 @@
             {
               "rule": "parameter",
               "at": "functions/packed.sql:7:30",
-              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', packing nvarchar(max) ... reads JSON null as NULL."
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) '…', packing nvarchar(max) '…' AS JSON) reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -135,7 +135,7 @@
             {
               "rule": "parameter",
               "at": "functions/packed.sql:7:30",
-              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', packing nvarchar(max) ... reads JSON null as NULL."
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) '…', packing nvarchar(max) '…' AS JSON) reads JSON null as NULL."
             }
           ]
         }
@@ -179,7 +179,7 @@
             {
               "rule": "parameter",
               "at": "functions/packed.sql:7:30",
-              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', packing nvarchar(max) ... reads JSON null as NULL."
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) '…', packing nvarchar(max) '…' AS JSON) reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -211,7 +211,7 @@
             {
               "rule": "parameter",
               "at": "functions/packed.sql:7:30",
-              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', packing nvarchar(max) ... reads JSON null as NULL."
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) '…', packing nvarchar(max) '…' AS JSON) reads JSON null as NULL."
             }
           ]
         }

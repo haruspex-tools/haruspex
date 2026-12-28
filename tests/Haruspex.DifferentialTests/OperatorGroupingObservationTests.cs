@@ -65,7 +65,7 @@ public class OperatorGroupingObservationTests(SqlServerFixture server)
         BinaryExpression binary => $"({Grouped(binary.FirstExpression)} {Symbol(binary.BinaryExpressionType)} {Grouped(binary.SecondExpression)})",
         UnaryExpression unary => $"({(unary.UnaryExpressionType == UnaryExpressionType.BitwiseNot ? "~" : "-")}{Grouped(unary.Expression)})",
         ParenthesisExpression inner => $"({Grouped(inner.Expression)})",
-        { } other => FragmentText.OneLine(other),
+        { } other => FragmentText.Normalised(other),
         null => "",
     };
 

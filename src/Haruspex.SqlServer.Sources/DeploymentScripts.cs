@@ -182,7 +182,7 @@ internal static class DeploymentScripts
             return;
         }
 
-        var (why, place) = refused is [{ Message: var said, At: SourceLocation first }, ..] ? (said, first) : (errors[0].Message, new SourceLocation(file, errors[0].Line, errors[0].Column));
+        var (why, place) = refused is [{ Message: var said, At: SourceLocation first }, ..] ? (said, first) : (SyntaxErrors.Shown(errors, sent).First().Message, new SourceLocation(file, errors[0].Line, errors[0].Column));
         var names = LiteralDynamicSql.NamesIn(sent);
         var identifiers = names.Any(Unnamed) ? null : names;
         NotRead(

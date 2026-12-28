@@ -80,7 +80,7 @@
             {
               "rule": "parameter",
               "at": "procedures/note_label.sql:4:8",
-              "detail": "JSON_VALUE(@note, '$.text') reads JSON null as NULL."
+              "detail": "JSON_VALUE(@note, '…') reads JSON null as NULL."
             }
           ],
           "reads": [

@@ -248,7 +248,7 @@ public partial class FoldingTests
         Assert.Equal("varchar(11)", KindType("COALESCE(@s, k.kind_name)"));
         Assert.Equal("nvarchar(40)", KindType("COALESCE(k.serial, 'ab', k.note)"));
         Assert.Equal("nvarchar(40)", KindType("COALESCE(ISNULL('ab', k.serial), k.note)"));
-        Assert.Contains("its type depends on whether SQL Server folds NULLIF('ab', 'a')", KindType("COALESCE(NULLIF('ab', 'a'), k.kind_name)"), StringComparison.Ordinal);
+        Assert.Contains("its type depends on whether SQL Server folds NULLIF('…', '…')", KindType("COALESCE(NULLIF('ab', 'a'), k.kind_name)"), StringComparison.Ordinal);
 
         // A cast of a literal first may be folded; haruspex doesn't say to what.
         Assert.StartsWith("unknown: ", KindType("COALESCE(CAST(0x01 AS binary(2)), CAST(0x01 AS varbinary(5)))"), StringComparison.Ordinal);

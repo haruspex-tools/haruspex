@@ -168,6 +168,10 @@ examples of what 0.1.0 does, not all of it:
 - **A parameter written `= DEFAULT`** has NULL as its default. So where the procedure refuses NULL, the parameter must now be given, as one written
   `= NULL` must. A call that leaves it out no longer compiles, and it always failed on the server
   ([decision 0161](decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)).
+- **An unknown's reason shows `'…'` in place of a string of your SQL,** and a syntax error does too, since a string may be a password
+  ([decision 0267](decisions/0267-a-message-shows-no-string-the-sql-holds.md)). No type changes, but the reasons in a committed `haruspex.ir.json` and
+  `haruspex.jsonschema.json` do. Search the ones you committed before for passwords, in the login of an `OPENROWSET` or an argument of an `EXEC`. If you find
+  one, change the password in SQL Server: the file's history keeps the old one, and so may CI's logs. Generate the file again before you use it as a baseline, since `check` repeats the reasons in it.
 - **A numbered procedure** is read as its number 1 alone, and each other number (`get_order;2`) gives a warning ([HAR1025](diagnostics/HAR1025.md),
   [decision 0213](decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md)).
   - **One whose number 1 isn't in the source** has no function now. It had one with another number's parameters and results. Add the script that creates number 1.

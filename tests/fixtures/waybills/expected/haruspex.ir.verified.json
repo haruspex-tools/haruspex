@@ -1627,7 +1627,7 @@
             {
               "rule": "parameter",
               "at": "procedures/load_lines.sql:3:17",
-              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') reads JSON null as NULL."
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) '…') reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -1695,7 +1695,7 @@
             {
               "rule": "parameter",
               "at": "procedures/load_lines.sql:3:17",
-              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') reads JSON null as NULL."
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) '…') reads JSON null as NULL."
             }
           ],
           "reads": [

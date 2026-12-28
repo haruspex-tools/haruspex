@@ -1154,8 +1154,8 @@ ISNULL(bin4, j) -> unknown refused: dbo.p1152: ISNULL(bin4, j) converts json to 
 ISNULL(bin4, 1) -> binary(4) bytes {length=4}
 ISNULL(bin4, 12345) -> binary(4) bytes {length=4}
 ISNULL(bin4, 2.50) -> binary(4) bytes {length=4}
-ISNULL(bin4, 'ab') -> unknown refused: dbo.p1156: ISNULL(bin4, 'ab') converts varchar to binary(4) implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to binary(4) with CAST or CONVERT.
-ISNULL(bin4, N'ab') -> unknown refused: dbo.p1157: ISNULL(bin4, N'ab') converts nvarchar to binary(4) implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to binary(4) with CAST or CONVERT.
+ISNULL(bin4, 'ab') -> unknown refused: dbo.p1156: ISNULL(bin4, '…') converts varchar to binary(4) implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to binary(4) with CAST or CONVERT.
+ISNULL(bin4, N'ab') -> unknown refused: dbo.p1157: ISNULL(bin4, N'…') converts nvarchar to binary(4) implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to binary(4) with CAST or CONVERT.
 ISNULL(bin4, 1e0) -> binary(4) bytes {length=4}
 ISNULL(bin4, $1) -> binary(4) bytes {length=4}
 ISNULL(vb10, bt) -> varbinary(10) bytes {length<=10}
@@ -1194,8 +1194,8 @@ ISNULL(vb10, j) -> unknown refused: dbo.p1192: ISNULL(vb10, j) converts json to 
 ISNULL(vb10, 1) -> varbinary(10) bytes {length<=10}
 ISNULL(vb10, 12345) -> varbinary(10) bytes {length<=10}
 ISNULL(vb10, 2.50) -> varbinary(10) bytes {length<=10}
-ISNULL(vb10, 'ab') -> unknown refused: dbo.p1196: ISNULL(vb10, 'ab') converts varchar to varbinary(10) implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to varbinary(10) with CAST or CONVERT.
-ISNULL(vb10, N'ab') -> unknown refused: dbo.p1197: ISNULL(vb10, N'ab') converts nvarchar to varbinary(10) implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to varbinary(10) with CAST or CONVERT.
+ISNULL(vb10, 'ab') -> unknown refused: dbo.p1196: ISNULL(vb10, '…') converts varchar to varbinary(10) implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to varbinary(10) with CAST or CONVERT.
+ISNULL(vb10, N'ab') -> unknown refused: dbo.p1197: ISNULL(vb10, N'…') converts nvarchar to varbinary(10) implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to varbinary(10) with CAST or CONVERT.
 ISNULL(vb10, 1e0) -> varbinary(10) bytes {length<=10}
 ISNULL(vb10, $1) -> varbinary(10) bytes {length<=10}
 ISNULL(x, bt) -> unknown refused: dbo.p1200: ISNULL(x, bt) converts bit to xml implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to xml.
@@ -1468,9 +1468,9 @@ ISNULL('ab', dto3) -> varchar(2) string {length<=2}
 ISNULL('ab', u) -> varchar(2) string {length<=2}
 ISNULL('ab', bin4) -> varchar(2) string {length<=2}
 ISNULL('ab', vb10) -> varchar(2) string {length<=2}
-ISNULL('ab', x) -> unknown refused: dbo.p1470: ISNULL('ab', x) converts xml to varchar implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to varchar with CAST or CONVERT.
-ISNULL('ab', sv) -> unknown refused: dbo.p1471: ISNULL('ab', sv) converts sql_variant to varchar implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to varchar with CAST or CONVERT.
-ISNULL('ab', j) -> unknown refused: dbo.p1472: ISNULL('ab', j) converts json to varchar implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to varchar with CAST or CONVERT.
+ISNULL('ab', x) -> unknown refused: dbo.p1470: ISNULL('…', x) converts xml to varchar implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to varchar with CAST or CONVERT.
+ISNULL('ab', sv) -> unknown refused: dbo.p1471: ISNULL('…', sv) converts sql_variant to varchar implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to varchar with CAST or CONVERT.
+ISNULL('ab', j) -> unknown refused: dbo.p1472: ISNULL('…', j) converts json to varchar implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to varchar with CAST or CONVERT.
 ISNULL('ab', 1) -> varchar(2) string {length<=2}
 ISNULL('ab', 12345) -> varchar(2) string {length<=2}
 ISNULL('ab', 2.50) -> varchar(2) string {length<=2}
@@ -1508,9 +1508,9 @@ ISNULL(N'ab', dto3) -> nvarchar(2) string {length<=2}
 ISNULL(N'ab', u) -> nvarchar(2) string {length<=2}
 ISNULL(N'ab', bin4) -> nvarchar(2) string {length<=2}
 ISNULL(N'ab', vb10) -> nvarchar(2) string {length<=2}
-ISNULL(N'ab', x) -> unknown refused: dbo.p1510: ISNULL(N'ab', x) converts xml to nvarchar implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to nvarchar with CAST or CONVERT.
-ISNULL(N'ab', sv) -> unknown refused: dbo.p1511: ISNULL(N'ab', sv) converts sql_variant to nvarchar implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to nvarchar with CAST or CONVERT.
-ISNULL(N'ab', j) -> unknown refused: dbo.p1512: ISNULL(N'ab', j) converts json to nvarchar implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to nvarchar with CAST or CONVERT.
+ISNULL(N'ab', x) -> unknown refused: dbo.p1510: ISNULL(N'…', x) converts xml to nvarchar implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to nvarchar with CAST or CONVERT.
+ISNULL(N'ab', sv) -> unknown refused: dbo.p1511: ISNULL(N'…', sv) converts sql_variant to nvarchar implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to nvarchar with CAST or CONVERT.
+ISNULL(N'ab', j) -> unknown refused: dbo.p1512: ISNULL(N'…', j) converts json to nvarchar implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to nvarchar with CAST or CONVERT.
 ISNULL(N'ab', 1) -> nvarchar(2) string {length<=2}
 ISNULL(N'ab', 12345) -> nvarchar(2) string {length<=2}
 ISNULL(N'ab', 2.50) -> nvarchar(2) string {length<=2}

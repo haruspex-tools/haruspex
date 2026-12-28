@@ -72,7 +72,7 @@ public class JsonOtherTextTests
 
         Assert.Null(parameter.InferredContent);
         Assert.Equal(IrNotInferredBecause.PathNotRead, parameter.ContentNotInferred?.Because);
-        Assert.Contains("write N'$.", parameter.ContentNotInferred?.Detail, StringComparison.Ordinal);
+        Assert.Contains("write N'…'", parameter.ContentNotInferred?.Detail, StringComparison.Ordinal);
         Assert.NotNull(Assert.Single(Under(Western, body.Replace("{0}", "N", StringComparison.Ordinal), "@p nvarchar(max)").Objects.Single(o => o.Id == "dbo.p").Parameters).InferredContent);
     }
 

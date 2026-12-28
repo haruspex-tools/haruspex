@@ -114,7 +114,7 @@ public partial class RefinementTests
         "MAX(CASE WHEN t.name <> 'a value long enough to fill what a message shows of it' AND t.n = 2 THEN t.name END)")]
     public void Having_proves_no_aggregate_that_differs_only_in_a_literal(string proved, string other)
     {
-        // Messages cut a long text; an aggregate is matched by the whole of its text, or HAVING would prove another one.
+        // Messages hide a literal and cut a long text; an aggregate is matched by the whole of its text, or HAVING would prove another one.
         var doc = Procedure($"SELECT {proved} AS same, {other} AS another FROM dbo.t AS t GROUP BY t.n HAVING {proved} IS NOT NULL;");
 
         Assert.False(Field(doc, "same").Nullable);
