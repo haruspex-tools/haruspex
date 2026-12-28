@@ -325,4 +325,72 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
         foreach (var (selected, found) in new[] { ("i.id", 0), ("rep.value(i.id)", 1) })
             Assert.Equal($"found: {found}", (await clr.CallAsync($"SELECT IIF(EXISTS (SELECT {selected} FROM dbo.item AS i WHERE i.id = -1), 1, 0) AS found;")).ToString());
     }
+
+    /// <summary>However a T-SQL function comes to a CLR function of another database: by its name, a synonym, a view, an inline function, another function or a body that can't be read, or by a view, inline function or table there. A computed column can call only one of its own database.</summary>
+    [Fact]
+    public async Task A_function_that_calls_a_clr_function_of_another_database_is_computed_again()
+    {
+        await using var clr = await Database();
+        await using var far = await ClrDatabase.CreateAsync(server);
+        await far.ExecuteAsync("CREATE FUNCTION dbo.marked(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;");
+        await far.ExecuteAsync("CREATE FUNCTION dbo.twice(@a int) RETURNS int AS BEGIN RETURN @a * 2; END;");
+        await clr.ExecuteAsync($"CREATE SYNONYM dbo.far_named FOR [{far.Name}].dbo.marked;");
+        await clr.ExecuteAsync($"CREATE VIEW dbo.far_view AS SELECT i.id, [{far.Name}].dbo.marked(i.id) AS g FROM dbo.item AS i;");
+        await clr.ExecuteAsync($"CREATE FUNCTION dbo.far_rows(@a int) RETURNS TABLE AS RETURN SELECT [{far.Name}].dbo.marked(@a) AS g;");
+        await far.ExecuteAsync("CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, g AS dbo.marked(id)); INSERT dbo.t (id) SELECT value FROM GENERATE_SERIES(1, 2000);");
+        await far.ExecuteAsync("CREATE VIEW dbo.v AS SELECT t.id, dbo.marked(t.id) AS g FROM dbo.t AS t;");
+        await far.ExecuteAsync("CREATE FUNCTION dbo.i(@a int) RETURNS TABLE AS RETURN SELECT dbo.marked(@a) AS g;");
+        await clr.ExecuteAsync($"CREATE SYNONYM dbo.far_view_named FOR [{far.Name}].dbo.v;");
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.far_named_here(@a int) RETURNS int AS BEGIN RETURN dbo.far_named(@a); END;");
+        await clr.ExecuteAsync("CREATE TABLE dbo.counted (id int NOT NULL PRIMARY KEY, g AS dbo.marked(id)); INSERT dbo.counted (id) SELECT i.id FROM dbo.item AS i;");
+        foreach (var called in new[] { $"[{far.Name}].dbo.marked(id)", "dbo.far_named(id)" })
+            await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(() => clr.ExecuteAsync($"CREATE TABLE dbo.refused (id int NOT NULL PRIMARY KEY, g AS {called});"));
+        var bodies = new[]
+        {
+            ("RETURN (SELECT c.g FROM dbo.counted AS c WHERE c.id = @a);", "", 1),
+            ("RETURN [far].dbo.marked(@a);", "", 1),
+            ("RETURN [far].dbo.marked(@a);", " WITH ENCRYPTION", 1),
+            ("RETURN dbo.far_named(@a);", "", 1),
+            ("RETURN (SELECT v.g FROM dbo.far_view AS v WHERE v.id = @a);", "", 1),
+            ("RETURN (SELECT r.g FROM dbo.far_rows(@a) AS r);", "", 1),
+            ("RETURN dbo.far_named_here(@a);", "", 1),
+            ("RETURN (SELECT v.g FROM [far].dbo.v AS v WHERE v.id = @a);", "", 1),
+            ("RETURN (SELECT v.g FROM dbo.far_view_named AS v WHERE v.id = @a);", "", 1),
+            ("RETURN (SELECT r.g FROM [far].dbo.i(@a) AS r);", "", 1),
+            ("RETURN (SELECT t.g FROM [far].dbo.t AS t WHERE t.id = @a);", "", 1),
+            ("RETURN [far].dbo.twice(@a);", "", 0),
+            ("RETURN LEN(sys.fn_varbintohexstr(CAST(@a AS varbinary(4))));", "", 0),
+            ("RETURN geometry::Point(@a, 2, 0).STNumPoints();", "", 0),
+        };
+        foreach (var ((body, option, nulls), at) in bodies.Select((b, at) => (b, at)))
+        {
+            await clr.ExecuteAsync($"CREATE FUNCTION dbo.wrap{at}(@a int) RETURNS int{option} AS BEGIN {body.Replace("[far]", $"[{far.Name}]", StringComparison.Ordinal)} END;");
+            Assert.Equal((body, option, $"nulls: {nulls}"), (body, option, await AnyNull(clr, $"SELECT x.v FROM (SELECT dbo.wrap{at}(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL")));
+        }
+    }
+
+    /// <summary>A view, inline function or table of another database read with no function between is no different.</summary>
+    [Fact]
+    public async Task A_clr_functions_value_read_from_another_database_is_computed_again()
+    {
+        await using var clr = await Database();
+        await using var far = await ClrDatabase.CreateAsync(server);
+        await far.ExecuteAsync("CREATE FUNCTION dbo.marked(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;");
+        await far.ExecuteAsync("CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, g AS dbo.marked(id)); INSERT dbo.t (id) SELECT value FROM GENERATE_SERIES(1, 2000);");
+        await far.ExecuteAsync("CREATE VIEW dbo.v AS SELECT t.id, dbo.marked(t.id) AS g FROM dbo.t AS t;");
+        await far.ExecuteAsync("CREATE FUNCTION dbo.i(@a int) RETURNS TABLE AS RETURN SELECT dbo.marked(@a) AS g;");
+
+        foreach (var from in new[] { $"[{far.Name}].dbo.v AS r", $"[{far.Name}].dbo.t AS r", $"dbo.item AS i CROSS APPLY [{far.Name}].dbo.i(i.id) AS r" })
+            Assert.Equal((from, "nulls: 1"), (from, await AnyNull(clr, $"SELECT x.v FROM (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM {from}) AS x WHERE x.v IS NOT NULL")));
+    }
+
+    /// <summary>So the server copies no call of a function in <c>sys</c>: it has CLR functions of its own there, none marked deterministic, and lets nobody make another.</summary>
+    [Fact]
+    public async Task The_servers_own_clr_functions_are_not_marked_deterministic()
+    {
+        await using var clr = await Database();
+
+        Assert.Equal("functions,marked: 1,0", (await clr.CallAsync("SELECT IIF(COUNT(*) > 0, 1, 0) AS functions, COUNT(NULLIF(OBJECTPROPERTYEX(o.object_id, 'IsDeterministic'), 0)) AS marked FROM sys.all_objects AS o WHERE o.schema_id = SCHEMA_ID(N'sys') AND o.type = 'FS';")).ToString());
+        await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(() => clr.ExecuteAsync("CREATE FUNCTION sys.marked(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;"));
+    }
 }

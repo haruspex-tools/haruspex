@@ -86,7 +86,7 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public bool AnyMask => MasksApply && maskedReaders.Any;
 
     /// <summary>Which functions, views, tables and synonyms may reach a CLR scalar function's call (<see cref="Inference.ClrCallers"/>).</summary>
-    public ClrCallers ClrCallers { get; } = new(model);
+    public ClrCallers ClrCallers => field ??= new(this, functions);
 
     /// <summary>The level each query is optimised at, which its hints may set apart from the database's.</summary>
     public QueryLevels Levels { get; } = new(model, queries);
