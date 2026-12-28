@@ -55,10 +55,10 @@ internal sealed class ScriptDefinitions<T>(NameComparison names, List<Diagnostic
     {
         var state = Of(name);
         var match = Match(state, name);
-        if (match != NameMatch.Same && state.Within is { IsCommitted: false } undone && (match == NameMatch.Different || (orAlter ?? state.MaybeDropped) is null))
+        if (match != NameMatch.Same && (state.MaybeUndone ?? (state.Within is { IsCommitted: false } open ? open : null)) is { } undone && (match == NameMatch.Different || (orAlter ?? state.MaybeDropped) is null))
         {
             // Rolled back, the earlier one leaves this alone, and otherwise there may be two. Whatever replaces either later may leave the other.
-            Set(name, state with { Name = name, Standing = definition, At = at, Established = true, MaybeUndone = state.MaybeUndone ?? undone, MaybeDropped = null, Within = within });
+            Set(name, state with { Name = name, Standing = definition, At = at, Established = true, MaybeUndone = undone, MaybeDropped = null, Within = within });
         }
         else if (match == NameMatch.Different)
         {

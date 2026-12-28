@@ -300,6 +300,8 @@ public class UncommittedDefinitionTests
     [InlineData("CREATE PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER PROCEDURE dbo.x AS SELECT 2 AS a;")]
     [InlineData("CREATE PROCEDURE dbo.x AS SELECT 1 AS a;")]
     [InlineData("CREATE OR ALTER PROCEDURE dbo.x AS SELECT 1 AS a;")]
+    [InlineData("CREATE PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nDROP PROCEDURE IF EXISTS dbo.x;\nGO\nCREATE PROCEDURE dbo.X AS SELECT 2 AS a;")]
+    [InlineData("CREATE OR ALTER PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nDROP PROCEDURE IF EXISTS dbo.x;\nGO\nCREATE PROCEDURE dbo.X AS SELECT 2 AS a;")]
     public void A_name_in_another_case_than_one_rolled_back_is_in_doubt_and_no_error_where_case_counts(string later)
     {
         using var dir = new TempDirectory();

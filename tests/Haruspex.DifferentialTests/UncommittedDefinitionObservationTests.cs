@@ -52,6 +52,7 @@ public partial class UncommittedDefinitionObservationTests(SqlServerFixture serv
     [InlineData("CREATE PROCEDURE dbo.X AS SELECT 9 AS a;", "+\nGO\nCREATE PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER PROCEDURE dbo.X AS SELECT 2 AS a;", "ALTER PROCEDURE dbo.X AS SELECT 0 AS a;", "X x")]
     [InlineData("", RolledBack + "CREATE PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER PROCEDURE dbo.x AS SELECT 2 AS a;", "CREATE PROCEDURE dbo.X AS SELECT 0 AS a;", "x")]
     [InlineData("", RolledBack + "CREATE OR ALTER PROCEDURE dbo.x AS SELECT 2 AS a;", "CREATE PROCEDURE dbo.X AS SELECT 0 AS a;", "x")]
+    [InlineData("", RolledBack + "CREATE PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nDROP PROCEDURE IF EXISTS dbo.x;\nGO\nCREATE PROCEDURE dbo.X AS SELECT 2 AS a;", "CREATE PROCEDURE dbo.X AS SELECT 0 AS a;", "X")]
     public async Task A_name_in_another_case_than_one_rolled_back_is_one_object_or_two_with_no_error_where_case_counts(string before, string script, string first, string left)
     {
         var token = TestContext.Current.CancellationToken;
