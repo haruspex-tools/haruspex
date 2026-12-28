@@ -74,4 +74,10 @@ public enum RedefiningStatement
 
     /// <summary><c>sp_changeobjectowner</c>, which transfers the object to the schema it names.</summary>
     ChangeOwner,
+
+    /// <summary>
+    /// A <c>BEGIN TRANSACTION</c>, or what may leave a transaction open, where the script may roll back the definition it makes after it: whether that one stands, or what stood
+    /// before, isn't known.
+    /// </summary>
+    Transaction,
 }

@@ -427,6 +427,9 @@ examples of what 0.1.0 does, not all of it:
   declared under the name it is given. Before, both were claimed from their `CREATE`, which was wrong once the script had run. Write the change into
   the `CREATE`. Where the old name is in a variable, everything in the project is unknown: write it as a literal
   ([decision 0255](decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
+- **An object that a script defines in a transaction** is unknown where nothing shows that the script commits it, as where the `COMMIT` is missing or is under a variable. Before, it was
+  claimed from the script, though SQL Server rolls back what is open when the script's connection ends. A mask that `DROP MASKED` takes away in such a transaction stays. End the
+  transaction with a `COMMIT` ([HAR2003](diagnostics/HAR2003.md), [decision 0264](decisions/0264-a-definition-counts-only-where-it-is-surely-committed.md)).
 - **The parameters of a procedure that a script renames, moves, drops or alters after its `CREATE`** have no type, as its results already had none
   where another script altered it. The schemas take any value for them, and the function sends one as the type the driver picks for it. Before, both
   had the type in the `CREATE`, so a longer string could be cut with no error. Where such a procedure has an `OUTPUT` parameter without a default, it has no

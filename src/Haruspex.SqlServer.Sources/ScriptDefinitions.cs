@@ -18,6 +18,11 @@ namespace Haruspex.SqlServer.Sources;
 /// definition stands is in doubt, and the doubt is recorded. A statement that names an object this script hasn't defined yet is
 /// about what stands before the script, which only the folder's other scripts can say; <see cref="DefinitionsInEffect"/> settles
 /// that once every script is read.
+/// <para>
+/// <b>In a transaction</b> that isn't surely committed, a definition or a drop may be rolled back, and what stood before it stands (decision 0264). The last one that runs is
+/// kept, with what the script says of the transaction, until one that surely stands replaces it. A <c>CREATE</c> doesn't replace one that may have been rolled back: it is
+/// refused where that stood.
+/// </para>
 /// </remarks>
 /// <typeparam name="T">A procedure, a function, a view's definition, or a synonym.</typeparam>
 /// <param name="diagnostics">Where a second <c>CREATE</c> in the script is reported.</param>
@@ -39,12 +44,12 @@ internal sealed class ScriptDefinitions<T>(List<Diagnostic> diagnostics, Func<T,
     private readonly Dictionary<ObjectName, State> objects = [];
 
     /// <summary>A <c>CREATE</c>, or with <paramref name="orAlter"/> a <c>CREATE OR ALTER</c>, of <paramref name="name"/>.</summary>
-    public void Create(ObjectName name, T definition, SourceLocation at, bool orAlter)
+    public void Create(ObjectName name, T definition, SourceLocation at, bool orAlter, DefinitionRuns? within = null)
     {
         var state = Of(name);
         if (state.Standing is null || (orAlter && sameKind(state.Standing, definition)))
         {
-            Set(name, state with { Standing = definition, At = at, Established = true, Dropped = false, Doubt = null, MaybeDropped = null });
+            Set(name, state with { Standing = definition, At = at, Established = true, Dropped = false, Doubt = null, MaybeDropped = null, Within = within });
         }
         else if (state.MaybeDropped is { } maybe)
         {
@@ -56,6 +61,10 @@ internal sealed class ScriptDefinitions<T>(List<Diagnostic> diagnostics, Func<T,
             // Only altered so far: if the ALTER ran, the CREATE is refused; if it didn't, the CREATE stands.
             Set(name, state with { Established = true, Doubt = state.Why });
         }
+        else if (!orAlter && state.Within is { IsCommitted: false })
+        {
+            // Rolled back, the earlier one leaves the name to this CREATE, as a script without an error has it. The model keeps the doubt.
+        }
         else if (!orAlter)
         {
             diagnostics.Add(SchemaDeclarations.Twice(name, at, objects.Keys.First(k => k.Equals(name)), state.At));
@@ -65,7 +74,7 @@ internal sealed class ScriptDefinitions<T>(List<Diagnostic> diagnostics, Func<T,
     }
 
     /// <summary>An <c>ALTER</c> of <paramref name="name"/>, which <paramref name="why"/> records.</summary>
-    public void Alter(ObjectName name, T definition, SourceLocation at, Redefinition why)
+    public void Alter(ObjectName name, T definition, SourceLocation at, Redefinition why, DefinitionRuns? within = null)
     {
         var state = Of(name);
 
@@ -74,7 +83,7 @@ internal sealed class ScriptDefinitions<T>(List<Diagnostic> diagnostics, Func<T,
             return;
 
         // Whatever stood, or may have, the ALTER replaces it; if nothing did, it is refused and there is none. So it stands.
-        Set(name, state with { Standing = definition, At = at, Why = state.Why ?? why, Doubt = null, MaybeDropped = null });
+        Set(name, state with { Standing = definition, At = at, Why = state.Why ?? why, Doubt = null, MaybeDropped = null, Within = within });
     }
 
     /// <summary>
@@ -82,14 +91,23 @@ internal sealed class ScriptDefinitions<T>(List<Diagnostic> diagnostics, Func<T,
     /// object exists, false when it is under a condition that may be false. <paramref name="finds"/>, when given, is the test an
     /// <c>OBJECT_ID</c> with a type makes of what stands, which must find it for the drop to be certain.
     /// </summary>
-    public void Drop(ObjectName name, Redefinition why, bool certain, Func<T, bool>? finds = null)
+    public void Drop(ObjectName name, Redefinition why, bool certain, Func<T, bool>? finds = null, DefinitionRuns? within = null)
     {
+        // Rolled back, it leaves what stood, which is unknown until something surely replaces it. Of a name this script hasn't defined, it is a change of another's.
+        if (within is { IsCommitted: false })
+        {
+            var left = Of(name);
+            if (left.Standing is not null || certain)
+                Set(name, left with { Why = left.Why ?? why, Within = within });
+            return;
+        }
+
         if (certain && finds is not null && (objects.GetValueOrDefault(name)?.Standing is not { } standing || !finds(standing)))
             certain = false;
         if (certain)
         {
             var state = Of(name);
-            Set(name, state with { Standing = null, Dropped = true, Established = true, Why = state.Why ?? why, Doubt = null, MaybeDropped = null });
+            Set(name, state with { Standing = null, Dropped = true, Established = true, Why = state.Why ?? why, Doubt = null, MaybeDropped = null, Within = within });
         }
         else if (objects.TryGetValue(name, out var state) && state.Standing is not null)
         {
@@ -100,9 +118,9 @@ internal sealed class ScriptDefinitions<T>(List<Diagnostic> diagnostics, Func<T,
 
     /// <summary>What the script leaves of each object it names, in the order it first names them.</summary>
     public IEnumerable<ScriptOutcome<T>> Outcomes =>
-        objects.Select(o => new ScriptOutcome<T>(o.Key, o.Value.Standing, o.Value.At, o.Value.Established, o.Value.Doubt ?? (o.Value.Established && o.Value.Standing is not null ? null : o.Value.Why)));
+        objects.Select(o => new ScriptOutcome<T>(o.Key, o.Value.Standing, o.Value.At, o.Value.Established, o.Value.Doubt ?? (o.Value.Established && o.Value.Standing is not null ? null : o.Value.Why), o.Value.Within));
 
-    private State Of(ObjectName name) => objects.GetValueOrDefault(name) ?? new State(null, null, false, false, null, null, null);
+    private State Of(ObjectName name) => objects.GetValueOrDefault(name) ?? new State(null, null, false, false, null, null, null, null);
 
     private void Set(ObjectName name, State state) => objects[name] = state;
 
@@ -117,5 +135,6 @@ internal sealed class ScriptDefinitions<T>(List<Diagnostic> diagnostics, Func<T,
     /// <param name="Why">The script's first <c>ALTER</c> or drop of it, which the folder's pass records when another script changes it too.</param>
     /// <param name="Doubt">The statement that leaves which definition stands in doubt, or null when none does.</param>
     /// <param name="MaybeDropped">A drop under a condition that may be false since the last definition, or null.</param>
-    private sealed record State(T? Standing, SourceLocation? At, bool Established, bool Dropped, Redefinition? Why, Redefinition? Doubt, Redefinition? MaybeDropped);
+    /// <param name="Within">The transaction the last definition or drop is in, which may be rolled back; null for none.</param>
+    private sealed record State(T? Standing, SourceLocation? At, bool Established, bool Dropped, Redefinition? Why, Redefinition? Doubt, Redefinition? MaybeDropped, DefinitionRuns? Within);
 }

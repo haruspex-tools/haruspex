@@ -16,5 +16,6 @@ namespace Haruspex.SqlServer.Sources;
 /// For a definition the script made, the statement that leaves it in doubt, or null; for one it only altered, its first
 /// <c>ALTER</c>; for none, its first drop.
 /// </param>
-internal sealed record ScriptOutcome<T>(ObjectName Name, T? Standing, SourceLocation? At, bool Established, Redefinition? Why)
+/// <param name="Within">What the script says of the transaction that the last definition or drop is in; null where it is in none.</param>
+internal sealed record ScriptOutcome<T>(ObjectName Name, T? Standing, SourceLocation? At, bool Established, Redefinition? Why, DefinitionRuns? Within)
     where T : class;

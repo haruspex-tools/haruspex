@@ -228,6 +228,7 @@ no record was deleted to make them.
 | [0261](0261-a-changed-procedure-s-parameters-have-no-type.md) | 26 Dec 2026 | A changed procedure's parameters have no type |
 | [0262](0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md) | 27 Dec 2026 | A body's own table filled once with one row has one at most |
 | [0263](0263-a-statement-that-always-fails-is-warned-of.md) | 27 Dec 2026 | A statement that always fails is warned of |
+| [0264](0264-a-definition-counts-only-where-it-is-surely-committed.md) | 28 Dec 2026 | A definition counts only where it is surely committed |
 | [0265](0265-a-name-that-may-be-another-s-in-another-case-is-unknown.md) | 28 Dec 2026 | A name that may be another's in another case is unknown |
 
 ## Writing a record

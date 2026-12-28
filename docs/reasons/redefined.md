@@ -14,6 +14,7 @@ An object that a statement other than its definition may change, in a way harusp
 - one of those in a script that takes the name from a variable, which may be the name of any object;
 - a deployment script that names the object and can't be read;
 - a name written as neither of two objects was created, which the collation may take for either: `[Cafe]` beside `[cafe]` and `[Café]`.
+- the transaction it is defined in, where nothing shows that the script commits it ([decision 0264](../decisions/0264-a-definition-counts-only-where-it-is-surely-committed.md)).
 
 A procedure or a view that one script creates and then alters is read as that script leaves it ([decision 0080](../decisions/0080-the-last-definition-in-a-script-stands.md)).
 

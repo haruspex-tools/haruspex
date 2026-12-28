@@ -31,6 +31,7 @@ public class RedefinitionsTests
         [RedefiningStatement.Rename] = "sp_rename",
         [RedefiningStatement.Transfer] = "ALTER SCHEMA … TRANSFER",
         [RedefiningStatement.ChangeOwner] = "sp_changeobjectowner",
+        [RedefiningStatement.Transaction] = "BEGIN TRANSACTION",
     };
 
     public static TheoryData<RedefiningStatement> Statements { get; } = [.. Enum.GetValues<RedefiningStatement>()];
