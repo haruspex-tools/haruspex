@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests.Server;
@@ -54,6 +55,57 @@ public sealed class ScratchDatabase : IAsyncDisposable
         await using var command = new SqlCommand(batch, connection);
 #pragma warning restore CA2100
         await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+    }
+
+    /// <summary>A new session in the database, opened as a login that the test made.</summary>
+    internal async Task<SqlConnection> OpenAsAsync(string login, string password, CancellationToken token)
+    {
+        var connection = new SqlConnection(new SqlConnectionStringBuilder(connectionString) { UserID = login, Password = password }.ConnectionString);
+        try
+        {
+            await connection.OpenAsync(token).ConfigureAwait(false);
+            return connection;
+        }
+        catch
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Ends the one <c>EXECUTE AS LOGIN</c> that a batch of <paramref name="connection"/> began, whether or not its own <c>REVERT</c> ran. An error that ends the batch skips
+    /// that, and the server refuses to drop a login that a session still impersonates (15434). Closing the connection isn't enough, since the server may end the session only after
+    /// the client has gone on (observed on 28 Dec 2026: 4 drops of 60 were refused, and none after a <c>REVERT</c>). With none begun, <c>REVERT</c> does nothing.
+    /// </summary>
+    public static async Task RevertAsync(DbConnection connection)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        if (connection.State != System.Data.ConnectionState.Open)
+            return;
+        await using var revert = connection.CreateCommand();
+        revert.CommandText = "REVERT;";
+        await revert.ExecuteNonQueryAsync(CancellationToken.None).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Drops a login that the test made and connected as, once the server has ended its sessions: it may do so only after their client has closed them, and refuses the drop until
+    /// then (15434). The caller has closed them. It ends none itself, and a drop refused after 30 seconds is an error.
+    /// </summary>
+    /// <param name="login">The login, of letters, digits and underscores.</param>
+    public async Task DropLoginAsync(string login)
+    {
+        await using var connection = await OpenAsync(CancellationToken.None).ConfigureAwait(false);
+        await using var sessions = new SqlCommand("SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE login_name = @login OR original_login_name = @login;", connection);
+        sessions.Parameters.Add(new SqlParameter("@login", System.Data.SqlDbType.NVarChar, 128) { Value = login });
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (await sessions.ExecuteScalarAsync().ConfigureAwait(false) is > 0 && clock.Elapsed < TimeSpan.FromSeconds(30))
+            await Task.Delay(TimeSpan.FromMilliseconds(10)).ConfigureAwait(false);
+
+#pragma warning disable CA2100 // A name the test made.
+        await using var drop = new SqlCommand($"IF USER_ID(N'{login}') IS NOT NULL DROP USER {login}; IF SUSER_ID(N'{login}') IS NOT NULL DROP LOGIN {login};", connection);
+#pragma warning restore CA2100
+        await drop.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 
     /// <summary>The session a connection runs in, to watch it from another (<see cref="InItsWaitforAsync"/>).</summary>
