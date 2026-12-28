@@ -34,12 +34,13 @@ internal static class RefusedFiles
     /// <param name="summaries">The run's summaries.</param>
     /// <param name="file">A query file.</param>
     /// <param name="parameters">Its parameters whose types are decided, each declared to the call with that type.</param>
-    public static ModuleRefusal? Of(Summaries summaries, QueryFile file, IReadOnlyList<Parameter> parameters)
+    /// <param name="first">What <see cref="ModuleRefusals.WithItsDocuments"/> finds first in the file.</param>
+    public static ModuleRefusal? Of(Summaries summaries, QueryFile file, IReadOnlyList<Parameter> parameters, FoundRefusal first)
     {
         ArgumentNullException.ThrowIfNull(summaries);
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(parameters);
-        if (ModuleRefusals.WithItsDocuments(summaries, file, parameters) is not { Sure: true, IsForAnother: false, Why: var why })
+        if (first is not { Sure: true, IsForAnother: false, Why: var why })
             return null;
         var binder = summaries.Bindings.For(file.Span, SchemaSearch.Caller);
         if (FileSettings.IsOnlyParsed(file.Statements) || FileSettings.IsReadOtherwise(file.Statements) || !binder.TakesTypesOf(parameters, summaries.Created.ForAFile))

@@ -71,7 +71,7 @@ internal static class ModuleRefusals
 
     /// <summary>
     /// The first refusal of <paramref name="file"/>, or null, a statement's own <c>FOR JSON</c> and <c>FOR XML</c> among what may be refused. The server checks those as it compiles a
-    /// file, and as it creates a module it doesn't. Only the warning says so (<see cref="RefusedFiles"/>): the results of such a file are read as they are written.
+    /// file, and as it creates a module it doesn't. Only the warnings say so (<see cref="RefusedFiles"/>, <see cref="NotFoundColumns"/>): the results of such a file are read as they are written.
     /// </summary>
     /// <param name="summaries">The run's summaries.</param>
     /// <param name="file">A query file.</param>
