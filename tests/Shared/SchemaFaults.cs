@@ -27,6 +27,8 @@ public static class SchemaFaults
         ("CREATE TABLE gone.x (a int IDENTITY DEFAULT 1)", 1754, true),
         ("CREATE TABLE gone.x (a char(8000), b char(100))", 1701, false),
         ("CREATE TABLE gone.x (a char(1800) UNIQUE)", 1944, false),
+        ("CREATE TABLE gone.x (a int, INDEX i (a) INCLUDE (zz))", 1911, false),
+        ("CREATE TYPE gone.x AS TABLE (a int, INDEX i (a) INCLUDE (zz))", 1911, false),
         ("CREATE TABLE gone.x (k int, a int REFERENCES gone.x (k))", 1776, false),
     ];
 }

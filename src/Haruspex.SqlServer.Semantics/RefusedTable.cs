@@ -15,7 +15,7 @@ namespace Haruspex.SqlServer.Semantics;
 /// <b>The order.</b> The server goes through a definition in stages, and a fault of an earlier one is reported whatever stands before it in the
 /// text: a column that says <c>NULL</c> or <c>NOT NULL</c> twice; constraints written twice, clustered twice or of one name, and a foreign key's
 /// number of columns; each column's name and type; the computed columns; each key's columns; the <c>CHECK</c>s, <c>DEFAULT</c>s and foreign keys' own
-/// columns; the row's size; the keys' sizes; and the foreign keys against the tables they reference. Within a stage the first in the text
+/// columns; the row's size; for each key, the columns it only includes and then its size; and the foreign keys against the tables they reference. Within a stage the first in the text
 /// is reported, but for keys: the clustered one, and then the last.
 /// </para>
 /// <para>
@@ -314,25 +314,21 @@ public sealed class RefusedTable
                 return Refused($"declares the column {column.Name} of its primary key NULL", 8111, "make it NOT NULL");
         }
 
-        foreach (var name in key.Included)
-        {
-            if (Missing(name) is { } missing)
-                return missing;
-            if (facts.Find(name) is not { IsComputed: false } column || facts.TypeOf(column) is not { } type || !(TableFacts.IsKeyType(type) || type.IsMax))
-                return Unsaid;
-        }
-
-        return null;
-
-        // A pseudo column of a graph table is read as one without a name.
-        Fault? Missing(string name) =>
-            facts.Find(name) is not null ? null
-            : name.Length == 0 || table.Columns.Any(c => facts.MayBe(c.Name, name)) ? Unsaid
-            : Refused($"has a key or index over the column {name}, which it doesn't have", 1911, "name one of its columns");
+        // One the table doesn't have is refused only as the key is made, with its size.
+        return key.Included.Select(facts.Find).OfType<Column>().All(c => !c.IsComputed && facts.TypeOf(c) is { } type && (TableFacts.IsKeyType(type) || type.IsMax)) ? null : Unsaid;
     }
+
+    /// <summary>The refusal of a key or index over a column the table doesn't have; null where it has it.</summary>
+    /// <param name="name">The column. A pseudo column of a graph table is read as one without a name.</param>
+    private Fault? Missing(string name) =>
+        facts.Find(name) is not null ? null
+        : name.Length == 0 || table.Columns.Any(c => facts.MayBe(c.Name, name)) ? Unsaid
+        : Refused($"has a key or index over the column {name}, which it doesn't have", 1911, "name one of its columns");
 
     private Fault? OfSize(DeclaredKey key)
     {
+        if (key.Included.Select(Missing).FirstOrDefault(f => f is not null) is { } missing)
+            return missing;
         var most = IsClustered(key) ? MostClusteredKeyBytes : MostKeyBytes;
         var bytes = key.Columns.Select(facts.Find).OfType<Column>().Select(facts.TypeOf).OfType<ScalarType>().Sum(t => Bytes(t, ofAKey: true));
         return bytes <= most ? null

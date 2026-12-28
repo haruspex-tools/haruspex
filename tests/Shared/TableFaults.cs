@@ -9,6 +9,9 @@ public static class TableFaults
     /// <summary>The stage in which the server goes through the keys, from the last to the first.</summary>
     private const int OfKeys = 6;
 
+    /// <summary>The stage in which it makes the keys, in the same order, and finds one too long or a column that isn't there to include.</summary>
+    private const int OfMadeKeys = 10;
+
     /// <summary>What makes another fault where two have it.</summary>
     private static readonly string[] Shared = ["PRIMARY KEY", " CLUSTERED", "IDENTITY", "(zz)", "char(8000)"];
 
@@ -66,7 +69,9 @@ public static class TableFaults
         new(1701, 9, "j3 char(8000), j4 char(100), j5 int, INDEX ij CLUSTERED (j5)"),
         new(1975, 9, "j6 int PRIMARY KEY, j7 char(8000), j8 char(100)"),
         new(1975, 9, "j9 int UNIQUE CLUSTERED, j0 char(8000), jj char(100)"),
-        new(1944, 10, "k1 char(1800) UNIQUE"),
+        new(1944, OfMadeKeys, "k1 char(1800) UNIQUE"),
+        new(1911, OfMadeKeys, "INDEX iz (k) INCLUDE (zy)"),
+        new(1911, OfMadeKeys, "k2 char(1800), INDEX iy (k2) INCLUDE (zy)"),
         new(2714, 11, "l1 int CONSTRAINT taken CHECK (l1 > 1)") { IsUnsaid = true },
         new(1767, 11, "l2 int REFERENCES dbo.gone (k)") { IsUnsaid = true },
         new(1770, 11, "l3 int REFERENCES dbo.par (zz)"),
@@ -97,7 +102,7 @@ public static class TableFaults
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(second);
         return first.Stage != second.Stage ? (first.Stage < second.Stage ? first : second)
-            : first.Stage != OfKeys ? first
+            : first.Stage is not (OfKeys or OfMadeKeys) ? first
             : first.Sql.Contains("PRIMARY KEY", StringComparison.Ordinal) ? first
             : second;
     }

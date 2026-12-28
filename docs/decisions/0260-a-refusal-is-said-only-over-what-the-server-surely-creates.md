@@ -53,7 +53,7 @@ of faults (`RefusedTable`, `RefusedType`), each observed.
 - A stage that may hold a fault that isn't modelled ends the search. A length past its range is one (131), as it comes before all the others.
 - So does a computed column, `CHECK` or `DEFAULT` that isn't on the list of accepted forms and has no refusal known. Many are refused as the text is parsed, before every stage (`LEN(a, a)`, 174), so a
   table with one is warned of only for another expression's fault. It costs true warnings beside a sound expression of a form that isn't listed, a call of a scalar function being one.
-- The schema is looked for (2760) before anything a sequence says and most of what an alias type does, and in a table before its row's size, its keys' sizes and its foreign keys. Where the project doesn't
+- The schema is looked for (2760) before anything a sequence says and most of what an alias type does, and in a table before its row's size, the columns an index includes, its keys' sizes and its foreign keys. Where the project doesn't
   create the schema, those are left unsaid.
 - A type the project lacks (2715), a foreign key to a table it lacks (1767) and a name that is taken (2714) are left unsaid: the fix is in another file, or the
   object may be created elsewhere, as [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) has it for a view over a refused one.
