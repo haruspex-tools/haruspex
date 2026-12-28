@@ -236,4 +236,37 @@ public class UncommittedDefinitionTests
 
         Assert.NotNull(model.FindTable(new ObjectName("dbo", "m"))!.Column("a")!.Mask);
     }
+
+    private static Redefinition? OfPUnder(string? collation, string change, string end)
+    {
+        using var dir = new TempDirectory();
+        dir.File("a.sql", $"{First}\nGO\nBEGIN TRANSACTION;\nGO\n{change}\nGO\n{end}");
+        var read = SqlScriptFolder.Read(dir.Path, collation: collation, catalogCollation: collation is null ? null : CatalogCollations.DatabaseDefault);
+        Assert.Empty(read.Diagnostics);
+        return Assert.Single(read.Model.Procedures).Redefinition;
+    }
+
+    // A name in another case than the procedure's, in a transaction (decisions 0119 and 0264): the two doubts are apart, and either may be left without the other.
+    [Theory]
+    [InlineData("CREATE OR ALTER PROCEDURE dbo.P AS SELECT N'x' AS b;")]
+    [InlineData("DROP PROCEDURE IF EXISTS dbo.P;\nGO\nCREATE PROCEDURE dbo.P AS SELECT N'x' AS b;")]
+    public void A_definition_in_another_case_and_in_a_transaction_keeps_each_doubt(string change)
+    {
+        const string ignores = "Latin1_General_100_CI_AS";
+
+        Assert.Null(OfPUnder(ignores, change, "COMMIT;"));
+        Assert.Equal(RedefiningStatement.Transaction, OfPUnder(ignores, change, "ROLLBACK;")?.Statement);
+        Assert.Equal("dbo.p", OfPUnder(null, change, "COMMIT;")?.InAnotherCaseThan?.ToString());
+        Assert.NotNull(OfPUnder(null, change, "ROLLBACK;"));
+    }
+
+    [Fact]
+    public void A_drop_in_a_transaction_of_a_name_in_another_case_is_no_doubt_where_case_counts()
+    {
+        const string drop = "DROP PROCEDURE IF EXISTS dbo.P;";
+
+        Assert.Null(OfPUnder("Latin1_General_100_CS_AS", drop, "ROLLBACK;"));
+        Assert.Equal(RedefiningStatement.Transaction, OfPUnder("Latin1_General_100_CI_AS", drop, "ROLLBACK;")?.Statement);
+        Assert.Equal(RedefiningStatement.Transaction, OfPUnder(null, drop, "ROLLBACK;")?.Statement);
+    }
 }
