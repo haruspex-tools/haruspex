@@ -363,8 +363,8 @@ no result is listed for a path that reaches it because no such call ends well, n
 a temporary table is made with two columns of one name (2705, `Walker.MakesTwice`), though the server fails every call of such a procedure, reached or not: decision
 0234 records the gap. A temporary table's string
 column has tempdb's collation or its query's, which the project doesn't give, so the variable is unknown unless the column is declared with the database's (`COLLATE DATABASE_DEFAULT`). A MERGE refuses both
-forms when it is compiled (10723). A SET list that sets one column twice is refused the same way (264), whichever form sets it
-(`Walker.SetTwice`; [decision
+forms when it is compiled (10723). A SET list that sets one column twice is refused the same way (264), whichever form sets it,
+a property of the column (`g.STSrid`) and its `.WRITE` or `.modify` included (`SetColumns`, `Walker.SetTwice`; [decision
 0227](../../docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)), and so is a column
 list that names one twice (`Walker.NamedTwice`; [decision
 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). For a table a write surely names, one of the project's or a table variable, a graph pseudo column of the

@@ -311,9 +311,10 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         Output(merge, null, null, names);
     }
 
-    private void Assignments(IList<SetClause> clauses, QueryScope bound, TableReference target, FromClause? from, DataModificationSpecification write, bool known = true)
+    private void Assignments(IList<SetClause> clauses, QueryScope bound, TableReference target, FromClause? from, DataModificationSpecification write, bool followed = true)
     {
-        var scope = new CreateScope(bound, binder, types, binder.WrittenTable(target, from, bound.Names));
+        var known = DmlTarget.KnownAs(write, collation);
+        var scope = new CreateScope(bound, binder, types, binder.WrittenTable(target, from, bound.Names), known, collation);
         var visitor = new Nodes(this, scope);
         foreach (var clause in clauses)
         {
@@ -323,8 +324,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 conversions.Variable(set, scope, write as MergeSpecification, found);
         }
 
-        if (known)
-            conversions.Stored(clauses, stored.Of(target, from, [.. ConversionRefusals.Setting(clauses).Select(c => c.Column)], bound.Names, binder), scope, write, found);
+        if (followed)
+            conversions.Stored(clauses, stored.Of(target, from, [.. ConversionRefusals.Setting(clauses).Select(c => c.Column)], bound.Names, binder, known), scope, write, found);
     }
 
     /// <summary>
@@ -362,7 +363,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 var query = binder.BindOutput(write, clause, list, from, where, names, columns, columns, written).Query;
                 Expressions(query.Scope, [.. list]);
                 if (clause is OutputIntoClause into)
-                    conversions.Stored(into, types.Given(query, binder), WrittenColumns.OfOutput(into, names, binder), into.IntoTableColumns, "the OUTPUT's value", null, found);
+                    conversions.Stored(into, types.Given(query, binder), stored.OfOutput(into, names, binder), into.IntoTableColumns, "the OUTPUT's value", null, found);
             }
         }
     }
@@ -561,7 +562,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         collations.Check(node, scope.Bound, found);
     }
 
-    private CreateScope At(QueryScope bound) => new(bound, binder, types, null);
+    private CreateScope At(QueryScope bound) => new(bound, binder, types, null, null, collation);
 
     /// <summary>Gives the checks each node in one scope; a subquery is bound in a scope of its own, inside this one.</summary>
     private sealed class Nodes(ExpressionsAtCreate pass, CreateScope scope) : TSqlFragmentVisitor

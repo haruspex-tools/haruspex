@@ -115,7 +115,7 @@ internal sealed partial class Typer
                 continue;
             var name = clause switch
             {
-                AssignmentSetClause { Column: { } column } when Binder.IsNamed(column) => Binder.WrittenColumn(column),
+                AssignmentSetClause { Column: { } column } when Binder.IsNamed(column) => SetColumns.OfProperty(column, DmlTarget.KnownAs(spec, model.Names), [.. columns.Select(c => c.Name)], model.Names)?.Value ?? Binder.WrittenColumn(column),
                 FunctionCallSetClause mutation => Binder.MutatedColumn(mutation),
                 _ => null,
             };

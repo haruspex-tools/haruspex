@@ -32,21 +32,35 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     /// <param name="columns">The columns it names, or none.</param>
     /// <param name="names">The names in force, its CTEs included.</param>
     /// <param name="binder">The binder of the module.</param>
-    public IReadOnlyList<StoredColumn>? Of(TableReference target, FromClause? from, IList<ColumnReferenceExpression> columns, NameEnvironment names, Binder binder)
+    /// <param name="known">For a <c>SET</c>, the name the target is known by; null for a list of columns.</param>
+    public IReadOnlyList<StoredColumn>? Of(TableReference target, FromClause? from, IList<ColumnReferenceExpression> columns, NameEnvironment names, Binder binder, string? known = null)
     {
         ArgumentNullException.ThrowIfNull(binder);
-        return binder.WrittenTable(target, from, names) is { } table ? OfTable(table, columns) : Through(target, from, columns, names, binder);
+        return binder.WrittenTable(target, from, names) is { } table ? OfTable(table, columns, known) : Through(target, from, columns, names, binder, stored: true, known);
+    }
+
+    /// <summary>
+    /// Every column of what a write writes, by the name it has there, with the table's column it is, null for an expression's; or null where which they are isn't known.
+    /// </summary>
+    /// <param name="target">What it writes.</param>
+    /// <param name="from">Its <c>FROM</c>, whose alias the target may be.</param>
+    /// <param name="names">The names in force, its CTEs included.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public IReadOnlyList<(string Name, Column? Column)>? Named(TableReference target, FromClause? from, NameEnvironment names, Binder binder)
+    {
+        ArgumentNullException.ThrowIfNull(binder);
+        return binder.WrittenTable(target, from, names) is { } table ? [.. table.Columns.Select(c => (c.Name, (Column?)c))] : Exposed(target, from, names, binder)?.ConvertAll(c => (c.Name, c.Plain?.Column));
     }
 
     /// <summary>The columns an <c>OUTPUT INTO</c> names, as <see cref="Of"/> gives a write's, but only of a table: through a view it is refused for that (330).</summary>
     /// <param name="into">The clause.</param>
     /// <param name="names">The names in force.</param>
     /// <param name="binder">The binder of the module.</param>
-    public static IReadOnlyList<StoredColumn>? OfOutput(OutputIntoClause into, NameEnvironment names, Binder binder)
+    public IReadOnlyList<StoredColumn>? OfOutput(OutputIntoClause into, NameEnvironment names, Binder binder)
     {
         ArgumentNullException.ThrowIfNull(into);
         ArgumentNullException.ThrowIfNull(binder);
-        return binder.WrittenTable(into.IntoTable, null, names) is { } table ? OfTable(table, into.IntoTableColumns) : null;
+        return binder.WrittenTable(into.IntoTable, null, names) is { } table ? OfTable(table, into.IntoTableColumns, known: null) : null;
     }
 
     /// <summary>
@@ -79,10 +93,10 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         return write switch
         {
             UpdateSpecification { SetClauses: var clauses } => ConversionRefusals.Setting(clauses).Select(c => c.Column).ToList() is { Count: > 0 } set
-                ? Through(write.Target, from, set, names, binder) is not null
+                ? Through(write.Target, from, set, names, binder, stored: false, DmlTarget.KnownAs(write, model.Names)) is not null
                 : AnyPlain(target, names, binder),
-            InsertSpecification insert => Through(write.Target, from, insert.Columns, names, binder) is not null,
-            MergeSpecification merge => OfMerge(merge, names, binder) is { } columns && (columns.Count > 0 || AnyPlain(target, names, binder)),
+            InsertSpecification insert => Through(write.Target, from, insert.Columns, names, binder, stored: true, known: null) is not null,
+            MergeSpecification merge => OfMerge(merge, names, binder, stored: false) is { } columns && (columns.Count > 0 || AnyPlain(target, names, binder)),
             _ => OneTable(source, binder),
         };
     }
@@ -123,17 +137,20 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     /// <param name="merge">The write.</param>
     /// <param name="names">The names in force, its CTEs included.</param>
     /// <param name="binder">The binder of the module.</param>
-    public IReadOnlyList<StoredColumn>? OfMerge(MergeSpecification merge, NameEnvironment names, Binder binder)
+    public IReadOnlyList<StoredColumn>? OfMerge(MergeSpecification merge, NameEnvironment names, Binder binder) => OfMerge(merge, names, binder, stored: true);
+
+    private List<StoredColumn>? OfMerge(MergeSpecification merge, NameEnvironment names, Binder binder, bool stored)
     {
         ArgumentNullException.ThrowIfNull(merge);
         ArgumentNullException.ThrowIfNull(binder);
+        var known = DmlTarget.KnownAs(merge, model.Names);
         var named = new List<ColumnReferenceExpression>();
         foreach (var action in merge.ActionClauses.Select(c => c.Action))
         {
             var columns = Named(action);
             if (columns is null || (columns.Count == 0 && action is UpdateMergeAction))
                 continue;
-            if (Through(merge.Target, null, columns, names, binder) is not { } stored || stored.Select(c => c.Column).Distinct(ReferenceEqualityComparer.Instance).Count() != stored.Count)
+            if (Through(merge.Target, null, columns, names, binder, stored, known) is not { } found || found.Select(c => c.Column).Distinct(ReferenceEqualityComparer.Instance).Count() != found.Count)
                 return null;
             named.AddRange(columns);
         }
@@ -142,7 +159,7 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
             return [];
 
         // Two actions may store one column by one name, and not by two names a view gives it.
-        return Through(merge.Target, null, named, names, binder) is { } all && all.GroupBy(c => c.Column, ReferenceEqualityComparer.Instance).All(g => g.Select(c => c.Name).Distinct(StringComparer.Ordinal).Count() == 1)
+        return Through(merge.Target, null, named, names, binder, stored, known) is { } all && all.GroupBy(c => c.Column, ReferenceEqualityComparer.Instance).All(g => g.Select(c => c.Name).Distinct(StringComparer.Ordinal).Count() == 1)
             ? all
             : null;
 
@@ -198,20 +215,27 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         Written(query) is { Scope.Sources: [var first, ..], Query: var written } && Selected(query, binder) is { } columns
         && (columns.Any(c => c is not null) || !Calls.In(written)) && TakesWrites(first, binder);
 
-    private static List<StoredColumn>? OfTable(ITable table, IList<ColumnReferenceExpression> columns)
+    private List<StoredColumn>? OfTable(ITable table, IList<ColumnReferenceExpression> columns, string? known)
     {
         if (columns.Count == 0)
             return table.IsGraph || table.Columns.Any(c => c.IsHidden || c.IsColumnSet) ? null : [.. table.Columns.Where(c => !c.IsComputed && !c.IsIdentity).Select(c => new StoredColumn(c.Name, table, c))];
-        var written = columns.Select(c => Binder.AssignedColumn(table, c)).OfType<Column>().ToList();
+        var written = columns.Select(c => Binder.AssignedColumn(table, c, known, model.Names)).OfType<Column>().ToList();
         return written.Count == columns.Count ? [.. written.Select(c => new StoredColumn(c.Name, table, c))] : null;
     }
 
-    private List<StoredColumn>? Through(TableReference target, FromClause? from, IList<ColumnReferenceExpression> columns, NameEnvironment names, Binder binder)
+    /// <summary>The columns of what a write writes through, or null where it can't be read.</summary>
+    private List<(string Name, Plain? Plain)>? Exposed(TableReference target, FromClause? from, NameEnvironment names, Binder binder) =>
+        DmlTarget.Source(target, from, model.Names) is { } source && Source(source, names, binder) is { } read && binder.Star(new SelectStarExpression(), read) is ExpandedStar { Columns: var all }
+            ? [.. all.Select(c => (c.Name, Follow(c.Column, binder)))]
+            : null;
+
+    /// <param name="stored">Whether the columns are asked for the values stored in them: a property's value isn't, so a list that sets one gives none.</param>
+    /// <param name="known">For a <c>SET</c>, the name the target is known by; null for a list of columns.</param>
+    private List<StoredColumn>? Through(TableReference target, FromClause? from, IList<ColumnReferenceExpression> columns, NameEnvironment names, Binder binder, bool stored, string? known)
     {
-        if (DmlTarget.Source(target, from, model.Names) is not { } source || Source(source, names, binder) is not { } read || binder.Star(new SelectStarExpression(), read) is not ExpandedStar { Columns: var all })
+        if (Exposed(target, from, names, binder) is not { } plain)
             return null;
 
-        var plain = all.Select(c => (c.Name, Plain: Follow(c.Column, binder))).ToList();
         var named = new List<(string Name, Plain? Plain)>();
         if (columns.Count == 0)
         {
@@ -222,8 +246,12 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         {
             if (!columns.All(Binder.IsNamed))
                 return null;
-            foreach (var name in columns.Select(Binder.WrittenColumn))
+            foreach (var column in columns)
             {
+                var property = known is null ? null : SetColumns.OfProperty(column, known, [.. plain.Select(p => p.Name)], model.Names);
+                if (stored && property is not null)
+                    return null;
+                var name = property?.Value ?? Binder.WrittenColumn(column);
                 if (plain.Where(c => model.Names.Compare(c.Name, name) != NameMatch.Different).ToList() is not [var only] || model.Names.Compare(only.Name, name) != NameMatch.Same)
                     return null;
                 named.Add(only);
@@ -231,17 +259,17 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         }
 
         // One table read twice is two sources, so that a write of both is refused as one of two tables is.
-        var stored = new List<StoredColumn>();
+        var found = new List<StoredColumn>();
         Plain? first = null;
         foreach (var (name, column) in named)
         {
             first ??= column;
             if (column is null or { TakesNoWrite: true } || first is null || !column.Path.SequenceEqual(first.Path, ReferenceEqualityComparer.Instance))
                 return null;
-            stored.Add(new StoredColumn(name, column.Table, column.Column));
+            found.Add(new StoredColumn(name, column.Table, column.Column));
         }
 
-        return stored;
+        return found;
     }
 
     /// <summary>The scope a source is read in alone.</summary>
