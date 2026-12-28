@@ -471,6 +471,8 @@ examples of what 0.1.0 does, not all of it:
   through that write list none. A list that also holds a name the server refuses for another reason, such as `SET a = 1, a = 2, n.b = 1` where `n` is no source, isn't checked any more, so its procedure has results
   again, though SQL Server still refuses it. `check` reports each such procedure once, until `generate` is run, and keeps failing where the results are unknown until the `SET` is put right
   ([decision 0227](decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)).
+- **A statement that fails whenever it runs**, such as `CREATE TABLE #d (a int, a int)` in a procedure, is warned of, with the error and which calls fail. Nothing generated changes, and neither does
+  an exit code ([HAR2113](diagnostics/HAR2113.md)).
 - **What follows `GO` on its line** must be a count, a comment or nothing. `GO x`, and in a folder `GO SELECT 1`, were accepted, a name after `GO` as a call of a procedure in the next batch, and are an error now, as
   both versions of `sqlcmd` report one. Move what follows to the next line. `GO;` is a separator as before, but in a folder's script it is an error in the few places where `sqlcmd` would have the server read `GO` as a name and
   deploy something else, such as after `SELECT 1` at the end of a procedure. Delete the `;`. `GO 0` is an error too, since one version runs the batch and the other doesn't. `GO 2`, which stopped the run, is read

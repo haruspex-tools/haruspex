@@ -280,13 +280,13 @@ rowset function's. At a level outside those, nothing is said.
 **A gap in what a failing call lists.** SQL Server fails every call of a procedure that makes a temporary table with two columns of one name (2705), by `CREATE TABLE` or `SELECT … INTO`, before the call sends
 anything, even where the statement is never reached (observed at levels 100, 160 and 170: `A_temporary_table_made_with_a_column_twice_fails_every_call_before_it_sends_anything_reached_or_not`).
 The walk ends only the path that reaches the statement, so results may be listed for a procedure none of whose calls ends well. The same holds of a `SELECT` that sets variables and ends in
-`FOR XML` or `FOR JSON` (6819), above.
+`FOR XML` or `FOR JSON` (6819), above. By `SELECT … INTO`, and for 6819, only a call that reaches the statement fails where the statement names something that may not be there, such as a temporary table.
 
 Only the procedure that makes the table sends nothing. One that calls it without a `TRY` sends what comes before the call, the error, and then what comes after it; no result of the caller is listed, as for any call
 that ends in an error. A caller's `CATCH` runs, and its results are listed.
 
-Nor does anything say why no result is listed where such a path ends, for 2705 or for a temporary table's column that a write names twice (264): the module is created, so there is no warning, and no
-result is there to be unknown.
+A warning says so, and which calls fail, there and where a write names a temporary table's column twice (264)
+([decision 0263](0263-a-statement-that-always-fails-is-warned-of.md)).
 
 **Left out.** `FOR XML EXPLICIT` with column names it can't read (6802, 6803, 6820, 6824), `FOR XML PATH` with a name that is no path (6846, 6849, 6850, 6854),
 a row's or a root's name that is no XML name (6850, 6861), a `geography` or `geometry` in either (6865), an `XMLSCHEMA` that has no place or no type for a column (6847, 6855, 6863), a binary column in `FOR XML AUTO` (6830, 6831), a name

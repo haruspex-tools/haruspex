@@ -47,6 +47,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// <summary>The columns SQL Server can't find, wherever a walk binds them, which the warning HAR2110 reports (<see cref="NotFoundColumns"/>).</summary>
     public NotFoundColumns NotFound => field ??= new(model, () => procedures.Walking, Created, Bindings, OperandTypes, new WrittenColumns(this, OperandTypes));
 
+    /// <summary>The statements that fail whenever they run, which the warning HAR2113 reports.</summary>
+    public FailingStatements Failing => field ??= new(this);
+
     /// <summary>
     /// A module or a DDL trigger that runs as another user than its caller (<see cref="Module.RunsAsAnother"/>), of this database or
     /// another the source holds, by its name and where it is; null when none does. Its body, and whatever it calls, reads with that user's permissions, so the callers'

@@ -87,6 +87,12 @@ public static class InferenceCodes
     /// </summary>
     public static DiagnosticCode RepeatedRow { get; } = new(2112, DiagnosticSeverity.Note, "A result whose row a scan may return twice");
 
+    /// <summary>
+    /// A statement that fails whenever it runs, in a module the server creates (<see cref="FailingStatements"/>), such as a temporary table made with a column twice. A path that meets it returns
+    /// nothing, so a procedure whose every path does lists no result set, and the message says why.
+    /// </summary>
+    public static DiagnosticCode FailingStatement { get; } = new(2113, DiagnosticSeverity.Warning, "A statement that fails whenever it runs");
+
     /// <summary>An unknown for <see cref="IrUnknownReason.UnsupportedStatement"/>.</summary>
     public static DiagnosticCode UnsupportedStatement { get; } = Unknown(2001, "A statement that isn't modelled yet");
 

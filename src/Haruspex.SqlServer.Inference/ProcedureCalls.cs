@@ -223,6 +223,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         // Only a procedure Unwalkable passes is run.
         var statements = procedure.Body is SqlBody body ? body.Statements : throw new ArgumentException($"{procedure.Name} has no T-SQL body to walk.", nameof(procedure));
 
+        summaries.Failing.Read(procedure);
         var frame = new Frame(procedure.Name, context);
         stack.Add(frame);
         try
@@ -252,6 +253,8 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
                     return Pass<Assumption>.To(new Assumption(frame.Widened ? null : walked.End?.Results, frame.Context));
                 });
 
+            if (walked.Blocker is not null || iteration.End == IterationEnd.Unsettled)
+                summaries.Failing.Stopped(procedure);
             if (iteration.End != IterationEnd.Unsettled)
             {
                 walked = NotCreated(procedure, statements, walked, summaries);

@@ -360,8 +360,9 @@ order through `ModuleRefusals`, "Objects the server refuses to create"); a
 temporary table's when the statement runs, so every call that reaches it fails there, and the walk's path ends at it
 (`Walker.FailsWhenRun`), as it does where a list names a temporary table's column twice. A call that reaches the write sends the results before it and then the error, and one that misses it ends well, so
 no result is listed for a path that reaches it because no such call ends well, not because none is sent. The path ends too where
-a temporary table is made with two columns of one name (2705, `Walker.MakesTwice`), though the server fails every call of such a procedure, reached or not: decision
-0234 records the gap. A temporary table's string
+a temporary table is made with two columns of one name (2705, `Walker.MakesTwice`), though the server may fail every call of such a procedure, reached or not: decision
+0234 records the gap. `FailingStatements` warns of each such statement, and of others that fail whenever they run, HAR2113 ([decision
+0263](../../docs/decisions/0263-a-statement-that-always-fails-is-warned-of.md)). A temporary table's string
 column has tempdb's collation or its query's, which the project doesn't give, so the variable is unknown unless the column is declared with the database's (`COLLATE DATABASE_DEFAULT`). A MERGE refuses both
 forms when it is compiled (10723). A SET list that sets one column twice is refused the same way (264), whichever form sets it,
 a property of the column (`g.STSrid`) and its `.WRITE` or `.modify` included (`SetColumns`, `Walker.SetTwice`; [decision

@@ -18,6 +18,11 @@ internal sealed record Walked(FlowState? End, EquatableArray<FlowState> Escapes,
     public UnknownShape? Unread { get; init; }
 
     /// <summary>
+    /// Under <c>INSERT … EXEC</c>, what ends every path of the body, at any depth of calls, where nothing else ends one; then the <c>INSERT</c> always fails. None otherwise.
+    /// </summary>
+    public InsertingRefusals RefusedInserting { get; init; }
+
+    /// <summary>
     /// Why SQL Server refuses to create the body, found from the types it declares, reached or not: a variable set beside a column
     /// it can't hold (<c>Walker.NotCreated</c>). Null when nothing found so. The caller applies it after the walk, with a repeated
     /// CTE name (<c>ProcedureCalls.NotCreated</c>), so that one place says why a body is not created.

@@ -123,6 +123,21 @@ internal sealed partial class Walker
     /// <summary>The procedure's statements, while it is walked.</summary>
     private StatementList? body;
 
+    /// <summary>What ended a path under <c>INSERT … EXEC</c>, itself or in a call.</summary>
+    private InsertingRefusals refusedInserting;
+
+    /// <summary>Whether the last statement walked ended its path so, and whether any path ended for something else.</summary>
+    private bool endsInserting;
+    private bool endsOtherwise;
+
+    /// <summary>A path that ends for what <c>INSERT … EXEC</c> refuses.</summary>
+    private Outcome Refused(InsertingRefusals why)
+    {
+        refusedInserting |= why;
+        endsInserting = true;
+        return Outcome.Ends;
+    }
+
     /// <summary>For each TRY being walked, innermost on top, every state an error inside it can reach its CATCH with.</summary>
     private readonly Stack<List<FlowState>> catchEntries = new();
 
@@ -264,7 +279,7 @@ internal sealed partial class Walker
         // An error after the last statement's results were sent leaves with all of them.
         if (end is not null)
             escapes?.Add(end);
-        return new Walked(end, escapes is null ? [] : [.. escapes], null, declaredUsed) { Unread = unread, NotCreated = refused };
+        return new Walked(end, escapes is null ? [] : [.. escapes], null, declaredUsed) { Unread = unread, NotCreated = refused, RefusedInserting = end is null && !endsOtherwise ? refusedInserting : InsertingRefusals.None };
     }
 
     // ---- statements ---------------------------------------------------------------------------------------------
@@ -309,13 +324,22 @@ internal sealed partial class Walker
             if (outcome.Next is { } next)
                 outcome = outcome with { Next = UsedOtherwise(statement, next) };
 
+            // A path that ends here for anything but what INSERT … EXEC refuses, but for one that returns: then the callee may fail for that instead.
+            if (outcome is { Next: null, Breaks: null, Continues: null } && !endsInserting && statement is not (IfStatement or WhileStatement or BeginEndBlockStatement or BeginEndAtomicBlockStatement or TryCatchStatement))
+                endsOtherwise = true;
+            endsInserting = false;
+
             // A built-in rowset function the declared level doesn't find defers the statement, which fails when it runs: a call ends
             // there, with nothing of the statement's own, and doesn't reach CATCH (observed:
             // A_view_or_inline_function_over_a_rowset_the_level_lacks_is_refused_and_any_other_module_fails_when_it_reaches_it).
             // The statement is still read, for what is warned of in it. A block's statements are each walked; an IF's or WHILE's
             // own text is its condition.
             if (statement is not (BeginEndBlockStatement or BeginEndAtomicBlockStatement or TryCatchStatement) && NotFound(Own(statement), model).Count > 0)
+            {
                 outcome = Outcome.Ends;
+                endsOtherwise = true;
+            }
+
             breaks = FlowState.Join(breaks, outcome.Breaks, At(statement));
             continues = FlowState.Join(continues, outcome.Continues, At(statement));
             state = outcome.Next?.WithScans(false);
@@ -325,7 +349,7 @@ internal sealed partial class Walker
     }
 
     /// <summary>The text a statement runs itself, not its inner statements': an IF's or WHILE's condition, or the whole statement.</summary>
-    private static TSqlFragment Own(TSqlStatement statement) => statement switch
+    internal static TSqlFragment Own(TSqlStatement statement) => statement switch
     {
         IfStatement branch => branch.Predicate,
         WhileStatement loop => loop.Predicate,
@@ -460,11 +484,11 @@ internal sealed partial class Walker
                 return Try(attempt, state);
 
             // Under INSERT … EXEC a FOR JSON query fails when it runs (13602), and so does another INSERT … EXEC (8164), both
-            // observed: the path ends there.
-            case SelectStatement { Into: null } forJson when context.Inserting && ForOf(forJson.QueryExpression) is JsonForClause:
-                return Outcome.Ends;
+            // observed: the path ends there. One that sets variables fails for that first (6819), below.
+            case SelectStatement { Into: null, QueryExpression: not QuerySpecification { SelectElements: [SelectSetVariable, ..] } } forJson when context.Inserting && ForOf(forJson.QueryExpression) is JsonForClause:
+                return Refused(InsertingRefusals.ForJson);
             case InsertStatement { InsertSpecification.InsertSource: ExecuteInsertSource } when context.Inserting:
-                return Outcome.Ends;
+                return Refused(InsertingRefusals.Nested);
 
             // A SELECT that sets variables and ends in FOR XML or FOR JSON is created in a procedure, and every call of it fails, without reaching
             // CATCH (6819). A scalar function's gives the variables their values as if it had none where the server writes the function into the query

@@ -1,0 +1,166 @@
+using System.Globalization;
+using Haruspex.Cli;
+using Haruspex.DifferentialTests.Server;
+
+namespace Haruspex.DifferentialTests;
+
+/// <summary>
+/// A statement that fails whenever it runs, in a module the server creates (HAR2113, decision 0263). Each is put in a procedure and in a trigger, reached and after a <c>RETURN</c>, so that
+/// "whether or not it reaches this statement" is said only where the server fails the call that doesn't.
+/// </summary>
+public class FailingStatementObservationTests(SqlServerFixture server)
+{
+    private const string Schema = """
+        CREATE TABLE dbo.crate (id int NOT NULL PRIMARY KEY);
+        GO
+        INSERT INTO dbo.crate VALUES (1);
+        GO
+        CREATE TABLE dbo.fired (id int);
+        GO
+        CREATE VIEW dbo.shown AS SELECT id FROM dbo.crate;
+        GO
+        CREATE FUNCTION dbo.listed() RETURNS TABLE AS RETURN SELECT id FROM dbo.crate;
+        GO
+        CREATE SYNONYM dbo.other FOR dbo.crate;
+        GO
+        CREATE PROCEDURE dbo.sends AS SELECT 1 AS a FOR JSON PATH;
+        GO
+        CREATE PROCEDURE dbo.nests AS DECLARE @t TABLE (a int); INSERT INTO @t EXEC (N'SELECT 1');
+        GO
+        CREATE PROCEDURE dbo.assigns AS DECLARE @x int; SELECT @x = 1 FOR JSON PATH;
+        GO
+        CREATE PROCEDURE dbo.through AS EXEC dbo.sends;
+        GO
+        CREATE PROCEDURE dbo.recovers AS BEGIN TRY SELECT 1 AS a FOR JSON PATH END TRY BEGIN CATCH SELECT N'b' AS a END CATCH;
+        GO
+        CREATE PROCEDURE dbo.throws AS IF EXISTS (SELECT 1 FROM dbo.crate) THROW 50001, N'no', 1; SELECT 1 AS a FOR JSON PATH;
+        """;
+
+    private const string Table = "CREATE TABLE #t (a int, g geometry); ";
+
+    private const string Received = "CREATE TABLE #r (a nvarchar(max)); ";
+
+    /// <summary>Each statement, what goes before it, the error, and what is said: every call, each that reaches it, the statement alone, or nothing.</summary>
+    private static readonly (string Before, string Statement, string Error, string Said)[] Statements =
+    [
+        ("", "CREATE TABLE #d (a int, a int);", "2705", "every"),
+        ("", "CREATE TABLE ##haruspex_failing (a int, a int);", "2705", "every"),
+        ("", "CREATE TABLE dbo.made (a int, a int);", "2705", "every"),
+        ("", "SELECT 1 AS a, 2 AS a INTO #d;", "2705", "every"),
+        ("", "SELECT 1 AS a, 2 AS a INTO #d UNION ALL SELECT 3, 4;", "2705", "every"),
+        ("", "SELECT id, id INTO #d FROM dbo.crate;", "2705", "every"),
+        ("", "SELECT c.id, s.id INTO #d FROM dbo.crate AS c JOIN dbo.shown AS s ON s.id = c.id;", "2705", "every"),
+        ("", "SELECT id, id INTO #d FROM dbo.listed();", "2705", "every"),
+        ("", "SELECT id, id INTO #d FROM dbo.crate OPTION (RECOMPILE);", "2705", "reached"),
+        ("", "SELECT 1 AS a, 2 AS a INTO #d OPTION (HASH JOIN, RECOMPILE);", "2705", "reached"),
+        ("", "SELECT id, id INTO #d FROM dbo.crate OPTION (MAXDOP 1);", "2705", "every"),
+        ("DECLARE @x int; ", "SELECT @x = 1 FOR JSON PATH OPTION (RECOMPILE);", "6819", "reached"),
+        (Table, "SELECT a, a INTO #d FROM #t;", "2705", "reached"),
+        ("DECLARE @x int; ", "SELECT @x = id FROM dbo.crate FOR XML PATH;", "6819", "every"),
+        ("DECLARE @x int; ", "SELECT @x = 1 FOR JSON PATH;", "6819", "every"),
+        (Table + "DECLARE @x int; ", "SELECT @x = a FROM #t FOR XML PATH;", "6819", "reached"),
+        (Table, "INSERT INTO #t (a, a) VALUES (1, 2);", "264", "reached"),
+        (Table, "UPDATE #t SET a = 1, a = 2;", "264", "reached"),
+        (Table, "UPDATE #t SET g = NULL, g.STSrid = 2;", "264", "reached"),
+        (Table, "UPDATE dbo.crate SET id = 1 OUTPUT inserted.id, 2 INTO #t (a, a);", "264", "reached"),
+        (Table, "MERGE #t AS t USING dbo.crate AS c ON c.id = t.a WHEN MATCHED THEN UPDATE SET a = 1, a = 2;", "264", "reached"),
+        (Table + "DECLARE @i tinyint; ", "UPDATE #t SET @i = a = 5;", "425", "reached"),
+        (Received, "INSERT INTO #r EXEC dbo.sends;", "13602", "statement"),
+        (Received, "INSERT INTO #r EXEC dbo.through;", "13602", "statement"),
+        (Received, "INSERT INTO #r EXEC dbo.nests;", "8164", "statement"),
+        (Received, "INSERT INTO #r EXEC dbo.assigns;", "6819", "nothing"),
+        (Received, "INSERT INTO #r EXEC dbo.throws;", "50001", "nothing"),
+        (Received, "INSERT INTO #r EXEC dbo.recovers;", "3930", "nothing"),
+        ("DECLARE @i tinyint, @n int = 0; CREATE TABLE #t (a int); ", "WHILE @n < 2 BEGIN IF @n = 1 UPDATE #t SET @i = a = 5; ALTER TABLE #t ALTER COLUMN a tinyint; SET @n += 1 END;", "", "nothing"),
+        ("DECLARE @i tinyint, @n int = 0; CREATE TABLE #t (a int); ", "again: IF @n = 1 UPDATE #t SET @i = a = 5; ALTER TABLE #t ALTER COLUMN a tinyint; SET @n += 1; IF @n < 2 GOTO again;", "", "nothing"),
+        (Table, "UPDATE #t SET a = 1;", "", "nothing"),
+        (Table + "INSERT INTO #t VALUES (1, NULL); ", "UPDATE t SET g.STSrid = 1, a = 2 FROM #t AS t JOIN dbo.crate AS g ON g.id = 2;", "", "nothing"),
+        ("", "CREATE TABLE #d (a int, b int);", "", "nothing"),
+        (Table, "SELECT g.STX, g.STY INTO #d FROM #t;", "1038", "nothing"),
+    ];
+
+    private static readonly (string Before, string Statement, string Error, string Said)[] Below130 =
+    [
+        ("DECLARE @n int; ", "SELECT @n = COUNT(*) FROM STRING_SPLIT(N'a', N',');", "208", "reached"),
+        ("DECLARE @n int; ", "IF EXISTS (SELECT 1 FROM STRING_SPLIT(N'a', N',')) SET @n = 1;", "208", "reached"),
+    ];
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(120)]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_statement_said_to_fail_does_and_every_call_only_where_one_that_misses_it_fails_too(int level)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+        foreach (var batch in Schema.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        var cases = level < 130 ? [.. Statements, .. Below130] : Statements;
+        var differences = new List<string>();
+        foreach (var inTrigger in new[] { false, true })
+        {
+            var said = Said([.. cases.Select(c => c.Before + c.Statement)], level, inTrigger);
+            foreach (var (i, (before, statement, error, expected)) in cases.Index())
+            {
+                var reached = await Runs(before + statement);
+                var missed = await Runs(before + "IF 1 = 1 RETURN; " + statement);
+                if (reached != error || missed != (expected == "every" ? error : "") || said[i] != (inTrigger && NeedsTheWalk(statement) ? "nothing" : expected))
+                    differences.Add($"{(inTrigger ? "in a trigger, " : "")}{before}{statement} reached {reached}, missed {missed}, haruspex says {said[i]}");
+            }
+
+            async Task<string> Runs(string body)
+            {
+                var (create, call, drop) = inTrigger
+                    ? ($"CREATE TRIGGER dbo.fires ON dbo.fired AFTER INSERT AS {body}", "INSERT INTO dbo.fired VALUES (1);", "DROP TRIGGER dbo.fires;")
+                    : ($"CREATE PROCEDURE dbo.fails AS {body}", "EXEC dbo.fails;", "DROP PROCEDURE dbo.fails;");
+                await scratch.ExecuteAsync(create, token);
+                var error = await RefusedModules.FirstError(session, call, token);
+                await scratch.ExecuteAsync(drop, token);
+                return error ?? "";
+            }
+        }
+
+        Assert.True(differences.Count == 0, string.Create(CultureInfo.InvariantCulture, $"{differences.Count} differ at {level}:\n") + string.Join('\n', differences));
+    }
+
+    /// <summary>What is found by the types a walk follows, or by what a call does: a trigger isn't walked, so nothing is said there.</summary>
+    private static bool NeedsTheWalk(string statement) =>
+        statement.Contains("EXEC", StringComparison.Ordinal) || statement.Contains("@i =", StringComparison.Ordinal) || statement.Contains("g.STSrid", StringComparison.Ordinal);
+
+    /// <summary>What haruspex says of each body: that every call fails, each that reaches the statement, the statement whenever it runs, or nothing.</summary>
+    private static List<string> Said(IReadOnlyList<string> bodies, int level, bool inTrigger)
+    {
+        var dir = Directory.CreateTempSubdirectory("haruspex-fails-");
+        try
+        {
+            File.WriteAllText(Path.Join(dir.FullName, "schema.sql"), Schema);
+            for (var i = 0; i < bodies.Count; i++)
+            {
+                var n = i.ToString("000", CultureInfo.InvariantCulture);
+                File.WriteAllText(
+                    Path.Join(dir.FullName, $"m{n}.sql"),
+                    inTrigger
+                        ? $"CREATE TABLE dbo.t{n} (id int);\nGO\nCREATE TRIGGER dbo.g{n} ON dbo.t{n} AFTER INSERT AS {bodies[i]}\nGO\nCREATE PROCEDURE dbo.p{n} AS INSERT INTO dbo.t{n} VALUES (1);"
+                        : $"CREATE PROCEDURE dbo.p{n} AS {bodies[i]}");
+            }
+
+            var project = SqlProject.Load(dir.FullName, "Latin1_General_100_CI_AS", compatibilityLevel: level);
+            var warnings = project.Infer(project.Procedures).Diagnostics.Where(d => d.Code.ToString() == "HAR2113").ToList();
+            return [.. bodies.Select((_, i) => warnings.SingleOrDefault(w => w.At!.ToString().Contains($"m{i.ToString("000", CultureInfo.InvariantCulture)}.sql:", StringComparison.Ordinal))?.Message switch
+            {
+                null => "nothing",
+                var m when m.StartsWith("Every ", StringComparison.Ordinal) => "every",
+                var m when m.StartsWith("Each ", StringComparison.Ordinal) => "reached",
+                _ => "statement",
+            })];
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+}

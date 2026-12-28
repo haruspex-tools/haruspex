@@ -280,6 +280,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         var events = remaining;
         var fires = model.TriggersOn(name).Where(t => (t.Events & events) != 0).ToList();
         fires.ForEach(summaries.NotFound.Fired);
+        fires.ForEach(summaries.Failing.Read);
         foreach (var trigger in fires)
         {
             var refused = Refused(trigger, name);
