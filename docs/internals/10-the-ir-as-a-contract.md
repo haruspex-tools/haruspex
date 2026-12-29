@@ -17,7 +17,7 @@ end. The price is that the IR must be able to say everything every front end kno
 that belongs to only one of them.
 
 The same shape, on a smaller scale, is haruspex's. A front end reads one SQL dialect (SQL Server's, today) and infers what
-each procedure returns; an emitter writes one target, and there are three: Zod, JSON Schema, and the database module's
+each procedure returns; an emitter writes one target, such as Zod, Valibot, plain types, JSON Schema or the database module's
 functions over the mssql driver ([Emitting code](11-emitting-code.md)). The IR between them is small and closed: a node
 per idea (a scalar, an array, a tuple, a record, a union, JSON held as text, a reference to a named type, a type the application
 already has, and an unknown), each fact with where it came from, and every unknown with its reason. It is not JSON
@@ -29,11 +29,11 @@ flowchart LR
     tsql["front end: SQL Server"] --> file["haruspex.ir.json"]
     pg["front end: another dialect"] -.-> file
     file --> reader["IrJsonReader"]
-    reader --> zod["emitter: Zod"]
+    reader --> zod["emitters: Zod, Valibot, plain types"]
     reader --> jsonSchema["emitter: JSON Schema"]
     reader --> mssql["emitter: mssql functions"]
     reader -.-> other["emitter: a lint, a CI check"]
-    schema["schemas/ir/0.39.schema.json"] -.->|checks| file
+    schema["schemas/ir, the file of its version"] -.->|checks| file
 ```
 
 Two rules keep the IR honest. **Emitters see only the IR**: if an emitter needs a fact, the IR must carry it, so no emitter
@@ -215,7 +215,9 @@ newer reader would. A correction can go the other way, as
 [decision 0095](../decisions/0095-a-length-is-the-server-s-and-a-target-claims-the-fewest-code-points-it-can-hold.md)'s did: an
 older file claimed more than is true, under a label no fix moved. From 0.30 a correction to a rule doesn't move the version; the
 build that wrote a document records it ([decision 0117](../decisions/0117-an-ir-document-names-the-build-that-made-its-claims.md)).
-The version moves when the format does: a property or a value added, or what one means changed.
+The version moves when the format does: a property or a value added, or what one means changed. A version no release has carried is
+the exception: it may change in place, and [the changelog](../../src/Haruspex.Ir/README.md#changelog) says when it did
+([decision 0163](../decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
 
 The other half of the rule is on the writer's side: **a document is labelled with the oldest version that says all it says**
 ([decision 0072](../decisions/0072-a-document-written-with-a-baseline-is-the-combined-one-and-says-so.md)). A version that adds
