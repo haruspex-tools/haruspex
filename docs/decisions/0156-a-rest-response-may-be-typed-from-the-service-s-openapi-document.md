@@ -49,8 +49,12 @@ the document doesn't give for every status, or gives in a form haruspex can't re
   - OpenAPI 3.0's `nullable: true` allows null, also beside `$ref` or `allOf`: 3.0 says the siblings of `$ref` don't apply, but a
     service whose document writes `nullable` there may send null, and allowing it is wider than the document, never narrower.
   - A 3.0 `type` is one name; anything else is unknown. 3.0 has no `const`.
-  - A key that is `writeOnly` is sent in a request, not a reply, so a reply may leave it out whatever `required` says, in an
-    `allOf` too, where one branch may say it is only written and another require it.
+  - A key that is `writeOnly` is sent in a request, not a reply, so a reply may leave it out whatever `required` says. Any
+    schema that applies to the key may say so, so each schema is rewritten with the others that apply to the same value beside it (`OpenApiSchemas.Applying`): what a `$ref` names, each branch of
+    `allOf`, `anyOf` and `oneOf`, and what is under `if`, `then`, `else` and `dependentSchemas`, whether or not its condition holds. What is under `not` says nothing. One branch of a
+    union says nothing of another's keys, since each is a type of its own. A schema under `patternProperties` speaks for every key, since a pattern isn't matched with a name: haruspex
+    doesn't read ECMA-262's regular expressions, and .NET's differ from them. That is wider than the document, never narrower.
+    A `discriminator` is not followed: where a reply declared as a base type may be a subtype, a key that only the subtype marks `writeOnly` is still required, though the reply leaves it out.
   - `readOnly`, `discriminator`, `example`, `xml`, `externalDocs`, `deprecated` and `x-` extensions are annotations: they change
     no value's validity.
   - `allOf` is one object of its branches' keys where each branch is an object schema of `properties` and `required` alone, and

@@ -175,6 +175,8 @@ examples of what 0.1.0 does, not all of it:
 - **A call to a service with an OpenAPI document** may now be unknown where it was typed. An operation that couldn't be read was left out, such as one behind a `$ref` that leads to nothing, so a call
   of it took the response of another path that matched. The unknown's reason says what couldn't be read. Correct the document, or declare the call in `endpoints`
   ([decision 0278](decisions/0278-an-operation-that-can-t-be-read-answers-for-its-url.md)).
+- **A key of a REST response that its document says is `writeOnly`** is optional wherever the document says so: in a branch of an `anyOf`, under `then` or in `patternProperties`, for example. Before, only the key's own schema,
+  what its `$ref` names and an `allOf` were read, so such a key was always there, and a reply without it failed the generated validator.
 - **A numbered procedure** is read as its number 1 alone, and each other number (`get_order;2`) gives a warning ([HAR1025](diagnostics/HAR1025.md),
   [decision 0213](decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md)).
   - **One whose number 1 isn't in the source** has no function now. It had one with another number's parameters and results. Add the script that creates number 1.

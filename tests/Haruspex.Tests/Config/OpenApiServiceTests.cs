@@ -345,6 +345,107 @@ public class OpenApiServiceTests
         Assert.Equal(IrPresence.Always, Key(declared, "name").Presence);
     }
 
+    [Theory]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "$ref": "#/components/schemas/Two" }, "name": { "type": "string" } } }""", """{ "W": { "type": "string", "writeOnly": true }, "Two": { "$ref": "#/components/schemas/W" }, "Says": { "properties": { "secret": { "writeOnly": true } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "allOf": [{ "type": "string" }, { "writeOnly": true }] }, "name": { "type": "string" } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "allOf": [{ "$ref": "#/components/schemas/W" }] }, "name": { "type": "string" } } }""", """{ "W": { "type": "string", "writeOnly": true }, "Two": { "$ref": "#/components/schemas/W" }, "Says": { "properties": { "secret": { "writeOnly": true } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "anyOf": [{ "type": "string", "writeOnly": true }, { "type": "integer" }] }, "name": { "type": "string" } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "oneOf": [{ "type": "string" }, { "type": "integer", "writeOnly": true }] }, "name": { "type": "string" } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string", "if": { "minLength": 1 }, "then": { "writeOnly": true } }, "name": { "type": "string" } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string", "else": { "writeOnly": true } }, "name": { "type": "string" } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string", "if": { "writeOnly": true } }, "name": { "type": "string" } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } }, "patternProperties": { "^s": { "writeOnly": true } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } }, "then": { "properties": { "secret": { "writeOnly": true } } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } }, "else": { "properties": { "secret": { "writeOnly": true } } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } }, "if": { "properties": { "secret": { "writeOnly": true } } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } }, "dependentSchemas": { "name": { "properties": { "secret": { "writeOnly": true } } } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } }, "then": { "$ref": "#/components/schemas/Says" } }""", """{ "W": { "type": "string", "writeOnly": true }, "Two": { "$ref": "#/components/schemas/W" }, "Says": { "properties": { "secret": { "writeOnly": true } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } }, "dependentSchemas": { "name": { "allOf": [{ "properties": { "secret": { "writeOnly": true } } }] } } }""", """{}""")]
+    [InlineData("""{ "$ref": "#/components/schemas/Plan", "properties": { "secret": { "type": "string", "writeOnly": true } } }""", """{ "Plan": { "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } } } }""")]
+    [InlineData("""{ "properties": { "secret": { "writeOnly": true } }, "anyOf": [{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } } }] }""", """{}""")]
+    [InlineData("""{ "patternProperties": { "x": { "writeOnly": true } }, "oneOf": [{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } } }] }""", """{}""")]
+    [InlineData("""{ "additionalProperties": { "writeOnly": true }, "anyOf": [{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } } }] }""", """{}""")]
+    [InlineData("""{ "unevaluatedProperties": { "writeOnly": true }, "anyOf": [{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } } }] }""", """{}""")]
+    public void A_key_any_schema_that_applies_to_it_says_is_only_written_may_be_left_out(string schema, string components)
+    {
+        using var dir = new TempDirectory();
+
+        var declared = Operation(dir, Answering(schema, "3.1.0", components));
+
+        Assert.Null(declared.Unknown);
+        Assert.Equal(IrPresence.Optional, Key(declared, "secret").Presence);
+    }
+
+    [Theory]
+    [InlineData("""{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "not": { "writeOnly": true } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } }, "not": { "properties": { "name": { "writeOnly": true } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } }, "additionalProperties": { "writeOnly": true } }""")]
+    [InlineData("""{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "secret": { "writeOnly": true } } }""")]
+    [InlineData("""{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "writeOnly": false } }, "then": { "properties": { "secret": { "writeOnly": true } } } }""")]
+    public void A_key_no_schema_that_applies_to_it_says_is_only_written_is_always_there(string schema)
+    {
+        using var dir = new TempDirectory();
+
+        Assert.Equal(IrPresence.Always, Key(Operation(dir, Answering(schema, "3.1.0")), "name").Presence);
+    }
+
+    [Fact]
+    public void One_branch_of_a_union_says_nothing_of_a_key_of_another()
+    {
+        using var dir = new TempDirectory();
+
+        var declared = Operation(dir, Answering("""
+            { "oneOf": [
+              { "type": "object", "required": ["name", "a"], "properties": { "name": { "type": "string" }, "a": { "type": "string" } } },
+              { "type": "object", "required": ["name", "b"], "properties": { "name": { "type": "string", "writeOnly": true }, "b": { "type": "string" } } }] }
+            """, "3.1.0"));
+
+        var presences = Assert.IsType<IrUnion>(declared.Content).Variants.Select(v => declared.Types[Assert.IsType<IrRef>(v).Name].Fields.Single(f => f.Name == "name").Presence);
+        Assert.Equal([IrPresence.Always, IrPresence.Optional], presences);
+    }
+
+    [Theory]
+    [InlineData("""{ "type": "object", "required": ["in"], "properties": { "in": INNER }, "then": { "properties": { "in": SAYS } } }""")]
+    [InlineData("""{ "type": "object", "required": ["in"], "properties": { "in": { "type": "array", "items": INNER } }, "then": { "properties": { "in": { "items": SAYS } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["in"], "properties": { "in": { "type": "array", "items": INNER } }, "then": { "properties": { "in": { "prefixItems": [SAYS] } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["in"], "properties": { "in": { "type": "object", "additionalProperties": INNER } }, "then": { "properties": { "in": { "properties": { "k": SAYS } } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["in"], "properties": { "in": { "$ref": "#/components/schemas/Inner" } }, "patternProperties": { "": SAYS } }""")]
+    public void A_schema_that_applies_to_a_value_inside_speaks_for_its_keys_too(string schema)
+    {
+        const string Inner = """{ "type": "object", "required": ["secret"], "properties": { "secret": { "type": "string" } } }""";
+        const string Says = """{ "properties": { "secret": { "writeOnly": true } } }""";
+        using var dir = new TempDirectory();
+
+        var declared = Operation(dir, Answering(schema.Replace("INNER", Inner, StringComparison.Ordinal).Replace("SAYS", Says, StringComparison.Ordinal), "3.1.0", $$"""{ "Inner": {{Inner}} }"""));
+
+        Assert.Null(declared.Unknown);
+        Assert.Equal(IrPresence.Optional, Assert.Single(declared.Types.Values.SelectMany(t => t.Fields), f => f.Name == "secret").Presence);
+    }
+
+    [Theory]
+    [InlineData("""{ "$ref": "#/components/schemas/Gone" }""", "names nothing")]
+    [InlineData("""{ "$ref": 1 }""", "names a schema haruspex can't find")]
+    [InlineData("""{ "$dynamicRef": "#plan" }""", "names a schema haruspex can't find")]
+    public void A_schema_under_a_condition_that_can_t_be_found_leaves_the_response_unknown(string then, string why)
+    {
+        using var dir = new TempDirectory();
+
+        var declared = Operation(dir, Answering($$"""{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } }, "then": {{then}} }""", "3.1.0"));
+
+        Assert.Contains(why, declared.Unknown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_schema_under_a_condition_may_refer_to_itself()
+    {
+        using var dir = new TempDirectory();
+
+        var declared = Operation(dir, Answering("""{ "$ref": "#/components/schemas/Plan" }""", "3.1.0",
+            """{ "Plan": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } }, "then": { "$ref": "#/components/schemas/Plan" } } }"""));
+
+        Assert.Equal(IrPresence.Always, Key(declared, "name").Presence);
+    }
+
     [Fact]
     public void All_of_objects_is_one_object_of_their_keys()
     {
