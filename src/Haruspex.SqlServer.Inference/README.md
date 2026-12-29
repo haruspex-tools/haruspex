@@ -1465,7 +1465,7 @@ of any table, so a write to that name has unknown results.
 
 `Typer.Expressions.cs` reads them, `ScalarType.cs` computes their types. Every rule is observed in
 `ExpressionObservationTests`, mostly as SQL Server describes a query's columns (`sys.dm_exec_describe_first_result_set`), and
-`DescribedTypeTests` compares the type of every rowset column of every fixture with the server's description. A value
+`DescribedTypeTests` compares the type of each column of a procedure's first rowset, in every fixture, with the server's description. A value
 computed by an expression is any value of its type: it has the type's facets, not the CHECK set or bounds of a column it
 read, except where it is that value unchanged (a conversion to its own type, `ISNULL` of a value never null).
 
