@@ -258,14 +258,7 @@ internal sealed partial class Walker
             // enforces, but for some NULLs (DeclaredUnread). What it did to the caller's tables is not known either way: the declaration says nothing of them.
             if (declared is not null)
             {
-                ResultTrack? stated = null;
-                if (name is { } calledName && summaries.Declared(calledName) is var (declaredName, declaration))
-                {
-                    declaredUsed = Walked.Union(declaredUsed, [declaredName]);
-                    stated = Declared(declaration, declaredName, at);
-                }
-
-                declared = DeclaredUnread(declared, stated, Text(execute), at);
+                declared = DeclaredUnread(declared, Stated(name, at), Text(execute), at);
                 var forgotten = Forgotten(state, new UnknownShape(why.Reason, $"the call declares its result sets, but what it does to temporary tables is not known: {why.Detail}", why.At), at);
                 if (needEscapes)
                     Escaped([forgotten.WithResults(undone ? state.Results : state.Results.Then(declared.Prefixes()))]);
@@ -289,7 +282,7 @@ internal sealed partial class Walker
         declaredUsed = Walked.Union(declaredUsed, walked.Declared);
         var own = target is ProcedureCall call ? Created(call.Procedure) : [];
         if (declared is not null)
-            return CallDeclared(walked, declared, state, own, undone, needEscapes, Text(execute), name?.ToString() ?? Text(execute), at);
+            return CallDeclared(walked, declared, walked.Unread is null ? null : Stated(name, at), state, own, undone, needEscapes, Text(execute), name?.ToString() ?? Text(execute), at);
         if (needEscapes)
         {
             Escaped([.. walked.Escapes.Select(e =>
@@ -315,6 +308,15 @@ internal sealed partial class Walker
         }
 
         return new Called(Returned(state, end, own, at), end.Results, null) { Left = end.Variables };
+    }
+
+    /// <summary>The results declared for a procedure that isn't all read, by the config file or its own <c>haruspex.results</c>; null where none are.</summary>
+    private ResultTrack? Stated(ObjectName? name, SourceLocation at)
+    {
+        if (name is not { } called || summaries.Declared(called) is not var (procedure, results))
+            return null;
+        declaredUsed = Walked.Union(declaredUsed, [procedure]);
+        return Declared(results, procedure, at);
     }
 
     /// <summary>

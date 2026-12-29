@@ -460,6 +460,29 @@ public class ResultsAnnotationTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_declaration_of_never_null_stands_under_insert_exec_where_the_procedure_runs_dynamic_sql(bool annotated)
+    {
+        // The declared results speak for the procedure whose dynamic SQL isn't read, and a call's own NOT NULL proves nothing over it.
+        var run = Run("dir.stored", annotated ? On("dynamic") : "", files: ("db/stored.sql", """
+            CREATE PROCEDURE dir.dynamic AS EXEC (N'SELECT 1, ''add'', NULL');
+            GO
+            CREATE PROCEDURE dir.renamed AS EXEC dir.dynamic WITH RESULT SETS ((id int NOT NULL, done varchar(10) NOT NULL, failure nvarchar(100) NOT NULL));
+            GO
+            CREATE PROCEDURE dir.stored AS
+            DECLARE @n TABLE (id int, done varchar(10), failure nvarchar(100));
+            INSERT @n EXEC dir.renamed;
+            SELECT n.id, n.done, n.failure FROM @n AS n;
+            """));
+
+        var row = Row(run.Expected(), "dir.stored");
+        Assert.True(row.Fields[2].Nullable);
+        Assert.DoesNotContain(run.Diagnostics, d => d.Code.ToString() == "HAR2105");
+        Assert.Equal(annotated, run.Expected().Overrides.Any(o => o.Object == "dir.stored"));
+    }
+
+    [Theory]
     [InlineData(1, true)]
     [InlineData(2, true)]
     [InlineData(1, false)]

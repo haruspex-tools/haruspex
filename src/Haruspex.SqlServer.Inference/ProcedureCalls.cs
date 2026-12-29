@@ -43,9 +43,9 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
 {
     /// <summary>
     /// What a recursive procedure's walk assumes: the result sets its calls of itself return (none: they never return), those they may have sent when an
-    /// error ends them, and the tables it starts from.
+    /// error ends them, why some of either aren't known (<see cref="Walked.Unread"/>), and the tables it starts from.
     /// </summary>
-    private sealed record Assumption(ResultTrack? Results, ResultTrack Sent, CallContext Context);
+    private sealed record Assumption(ResultTrack? Results, ResultTrack Sent, UnknownShape? Unread, CallContext Context);
 
     private sealed class Frame(ObjectName name, CallContext context)
     {
@@ -238,7 +238,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
             // Never null: as read, since FixedPoint.Iterate takes at least one pass, and each sets it first.
             Walked walked = null!;
             var iteration = FixedPoint.Iterate(
-                new Assumption(null, ResultTrack.None, context),
+                new Assumption(null, ResultTrack.None, null, context),
                 assumption =>
                 {
                     assumed[procedure.Name] = assumption;
@@ -253,8 +253,8 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
                     // the call's. When a call widened the tables, what was assumed was read from narrower ones, so the next
                     // walk assumes nothing again, from the wider ones.
                     return Pass<Assumption>.To(frame.Widened
-                        ? new Assumption(null, ResultTrack.None, frame.Context)
-                        : new Assumption(walked.End?.Results, walked.Escapes.Aggregate(ResultTrack.None, (sent, e) => sent.Join(e.Results)), frame.Context));
+                        ? new Assumption(null, ResultTrack.None, null, frame.Context)
+                        : new Assumption(walked.End?.Results, walked.Escapes.Aggregate(ResultTrack.None, (sent, e) => sent.Join(e.Results)), walked.Unread, frame.Context));
                 });
 
             if (walked.Blocker is not null || iteration.End == IterationEnd.Unsettled)
@@ -324,7 +324,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         var assumption = assumed[callee.Name];
         var track = assumption.Results;
         IReadOnlyList<FlowState> escapes = context.Escapes ? [state.WithResults((track ?? ResultTrack.None).Join(assumption.Sent).Prefixes())] : [];
-        return new Walked(track is null ? null : state.WithResults(track), [.. escapes], null, []);
+        return new Walked(track is null ? null : state.WithResults(track), [.. escapes], null, []) { Unread = assumption.Unread };
     }
 
     /// <summary>

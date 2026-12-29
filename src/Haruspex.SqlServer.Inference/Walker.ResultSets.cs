@@ -42,14 +42,16 @@ internal sealed partial class Walker
     /// or the declaration's, leaves after any number of the declared sets, so each path the callee leaves or returns from
     /// reaches a CATCH that way.
     /// </summary>
+    /// <param name="stated">Where the callee isn't all read (<see cref="Walked.Unread"/>), the results declared for it, if any are.</param>
     /// <param name="undone">Whether the call is an <c>INSERT … EXEC</c>'s own, whose rows an error takes with it.</param>
-    private Called CallDeclared(Walked walked, ResultTrack declared, FlowState state, ImmutableHashSet<LocalName> own, bool undone, bool needEscapes, string call, string callee, SourceLocation at)
+    private Called CallDeclared(Walked walked, ResultTrack declared, ResultTrack? stated, FlowState state, ImmutableHashSet<LocalName> own, bool undone, bool needEscapes, string call, string callee, SourceLocation at)
     {
         var end = walked.End;
 
         // The callee's own columns say which NULLs the declaration lets through, on the paths that fail too, whose rows were sent before the error.
         var returned = walked.Escapes.Concat(end is null ? [] : [end]).Select(e => e.Results).ToList();
-        var given = declared.Changed((i, set) => LettingThrough(set, field => Reasons(returned.SelectMany(r => i < r.Positions.Count ? r.Positions[i] : ProducedList.Empty), field, set, call, at)));
+        // Where a part of it isn't read, which column lands in which declared one isn't known either.
+        var given = walked.Unread is not null ? DeclaredUnread(declared, stated, call, at) : declared.Changed((i, set) => LettingThrough(set, field => Reasons(returned.SelectMany(r => i < r.Positions.Count ? r.Positions[i] : ProducedList.Empty), field, set, call, at)));
         if (needEscapes)
         {
             var sent = state.Results.Then(given.Prefixes());
@@ -60,7 +62,7 @@ internal sealed partial class Walker
             })]);
         }
 
-        if (end is null || NeverMatches(end.Results, declared, call, callee, at))
+        if (end is null || NeverMatches(end.Results, walked.Unread is not null, declared, call, callee, at))
             return new Called(null, ResultTrack.None, null);
         return new Called(Returned(state, end, own, at), given, null) { Left = end.Variables };
     }
@@ -138,11 +140,22 @@ internal sealed partial class Walker
     /// Whether the callee's results never match the declared ones, so every call fails, warned of
     /// (<see cref="InferenceCodes.DeclaredSetsNeverMatch"/>): no path of it returns as many sets as declared, or at some position
     /// every set it may return there is of another width. Each declared column narrower than the callee's is warned of on the way
-    /// (<see cref="InferenceCodes.NarrowerDeclaredColumn"/>).
+    /// (<see cref="InferenceCodes.NarrowerDeclaredColumn"/>). Where a part of the callee isn't read (<paramref name="partly"/>), that part may send any
+    /// number of sets at any place, so only more sets than declared on every path are sure to fail.
     /// </summary>
-    private bool NeverMatches(ResultTrack returned, ResultTrack declared, string call, string callee, SourceLocation at)
+    private bool NeverMatches(ResultTrack returned, bool partly, ResultTrack declared, string call, string callee, SourceLocation at)
     {
         var count = declared.Counts.Single();
+        if (partly)
+        {
+            if (returned.Counts.Min <= count)
+                return false;
+            summaries.Warn(InferenceCodes.DeclaredSetsNeverMatch.At(
+                at,
+                $"{call} WITH RESULT SETS declares {Sets(count)}, but {callee} returns at least {returned.Counts.Min}, so every call fails (11535). Declare the sets it returns."));
+            return true;
+        }
+
         if (!returned.Counts.Contains(count))
         {
             summaries.Warn(InferenceCodes.DeclaredSetsNeverMatch.At(

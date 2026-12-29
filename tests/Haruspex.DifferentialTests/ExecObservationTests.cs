@@ -264,6 +264,24 @@ public partial class ExecObservationTests(SqlServerFixture server)
         Assert.Equal(stored, (await Run(setup, "CREATE TABLE #obs_t (v varchar(100) NULL); INSERT #obs_t EXEC dbo.obs_declares; SELECT t.v FROM #obs_t AS t ORDER BY t.v;")).ToString());
     }
 
+    [Theory]
+    [InlineData("EXEC (N'SELECT ''a'' AS v');", "((v varchar(10) NOT NULL))", "n: 1")]
+    [InlineData("EXEC sp_executesql N'SELECT ''a'' AS v';", "((v varchar(10) NOT NULL))", "n: 1")]
+    [InlineData("SELECT 'a' AS v; EXEC (N'SELECT ''a'' AS v');", "((v varchar(10) NOT NULL), (v varchar(10) NOT NULL))", "n: 2")]
+    [InlineData("EXEC (N'SELECT ''a'' AS v'); SELECT 'a' AS v;", "((v varchar(10) NOT NULL), (v varchar(10) NOT NULL))", "n: 2")]
+    [InlineData("SELECT 'a' AS v; EXEC (N'SELECT ''a'' AS v');", "((v varchar(10) NOT NULL))", "11535")]
+    [InlineData("EXEC (N'SELECT ''a'' AS v');", "((v varchar(10) NOT NULL), (v varchar(10) NOT NULL))", "11536")]
+    [InlineData("EXEC (N'SELECT ''a'' AS v, ''b'' AS w');", "((v varchar(10) NOT NULL))", "11537")]
+    [InlineData("EXEC (N'SELECT ''a'' AS v');", "NONE", "11535")]
+    public async Task A_declaration_over_dynamic_sql_is_held_to_what_it_sends_under_insert_exec(string sent, string declared, string expected)
+    {
+        string[] setup = [$"CREATE PROCEDURE dbo.obs_sent AS {sent}", $"CREATE PROCEDURE dbo.obs_declares AS EXEC dbo.obs_sent WITH RESULT SETS {declared};"];
+
+        var outcome = await Run(setup, "CREATE TABLE #obs_t (v varchar(100) NULL); INSERT #obs_t EXEC dbo.obs_declares; SELECT COUNT(*) AS n FROM #obs_t AS t;");
+
+        Assert.Equal(expected, outcome.Error is { } error ? error.ToString(System.Globalization.CultureInfo.InvariantCulture) : outcome.ToString());
+    }
+
     // ---- nesting and recursion ---------------------------------------------------------------------------------------
 
     [Fact]

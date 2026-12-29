@@ -1087,7 +1087,10 @@ is observed in `tests/Haruspex.DifferentialTests/ExecObservationTests.ResultSets
 
 **When the callee is known**, its results are checked against the declaration. A call that can never match it, because no
 path of the callee returns as many sets, or every set it may return at a position is of another width, fails every time: no
-path continues past it, and it is reported (`HAR2105`, a warning). A declared column narrower than the callee's is a lint
+path continues past it, and it is reported (`HAR2105`, a warning). Under `INSERT … EXEC` a part of the callee may not be read (`Walked.Unread`); it may send any number of
+sets at any place, so only more sets read than declared, on every path, are sure to fail, and no width or column is compared
+([decision 0270](../../docs/decisions/0270-a-callee-not-all-read-can-only-send-more-sets.md),
+`A_declaration_over_dynamic_sql_is_held_to_what_it_sends_under_insert_exec`). A declared column narrower than the callee's is a lint
 (`HAR2104`, a warning; the declaration still types the call): a string or binary value cut short, a number that may not fit
 (written `*` where the rule above says so, otherwise an error), text that may not be XML, a type the callee's doesn't convert to without a
 `CAST`, and `NOT NULL` over a column that may be null, which may also let the NULL through. A decimal rounded to fewer places, a date or time to fewer fractional digits, and national text into a code page that

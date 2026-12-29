@@ -200,6 +200,8 @@ examples of what 0.1.0 does, not all of it:
   and nothing is written. Give the function another name in the config file ([HAR5201](diagnostics/HAR5201.md)).
 - **A parameter the caller may leave out, named as a member every object inherits**, such as `@constructor = 1` or `@toString OUTPUT`,
   is refused, and nothing is written. Every call that left it out was refused before. Rename the parameter ([HAR5010](diagnostics/HAR5010.md)).
+- **`INSERT … EXEC` of a procedure that runs dynamic SQL under `WITH RESULT SETS`** is no longer warned of as failing every call ([HAR2105](diagnostics/HAR2105.md)), nor typed as if nothing after it
+  ran. SQL Server ran it and stored the rows ([decision 0270](decisions/0270-a-callee-not-all-read-can-only-send-more-sets.md)).
 - **The warning of a declared result column that is too narrow** ([HAR2104](diagnostics/HAR2104.md)) says what SQL Server does with each pair of types. No type changes. It
   no longer says that JSON text is cut by a declared type as long as its own, or that a `money` or a `float` may not fit a string long enough for it.
   It is new where a call that returns such a column fails, rows or none: a `json`, `xml` or `sql_variant` value sent to a string, a string sent to a `varbinary`, or a date sent to a number (11538).
