@@ -1203,9 +1203,11 @@ With a document whose `GET /plans/{id}` answers `200` with a `Plan` and `default
 - **The schemas** are read as [any declared JSON Schema](#the-json-schemas-a-declaration-reads) is, after OpenAPI's own forms are
   rewritten exactly: 3.0's `nullable` allows null (beside a `$ref` too), a `writeOnly` key may be left out of a reply (below),
   `discriminator`, `example`, `readOnly` and `x-` extensions change nothing, and `allOf` of objects is one object of their
-  keys. 3.1's schemas are JSON Schema 2020-12 as they are. Every `$ref` is followed, to another file or a URL too, which is
+  keys. 3.1's schemas are JSON Schema 2020-12 as they are, or OpenAPI 3.1's own
+  dialect of it. Every `$ref` is followed, to another file or a URL too, which is
   fetched. What can't be rewritten exactly makes the operation's response unknown, saying why: an `allOf` that isn't of
-  objects, a recursive schema, a `$id` inside the document, a reference to `http` from a document that isn't on this machine, one to
+  objects, a recursive schema, a `$id` inside the document, a `jsonSchemaDialect` or a `$schema` that names any
+  other dialect, a reference to `http` from a document that isn't on this machine, one to
   a share or a device (`\\server\share\…`), or
   a keyword neither JSON Schema nor OpenAPI has, which may allow values the type would refuse (`nullable` in 3.1 is one). An assertion that only refuses values, such as `minimum` or `pattern`, isn't checked, and is warned
   of once (HAR3151): the type is wider than the document's, never narrower.

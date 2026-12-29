@@ -21,10 +21,10 @@ namespace Haruspex.Config;
 /// </remarks>
 /// <param name="documents">The documents read, which each reference to another reads through.</param>
 /// <param name="open">
-/// Opens a document a reference names (a full path or a URL), given whether the document referring to it is OpenAPI 3.0, whose
-/// version one that declares none is read in.
+/// Opens a document a reference names (a full path or a URL), given the document referring to it, whose version one that declares
+/// none is read in.
 /// </param>
-internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, DiagnosticLocation, bool, OpenApiDocument?> open)
+internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, DiagnosticLocation, OpenApiDocument, OpenApiDocument?> open)
 {
     /// <summary>Keywords that change no value's validity, left out.</summary>
     private static readonly HashSet<string> Annotations = new(StringComparer.Ordinal)
@@ -96,6 +96,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
 
     private JsonValue Object(JsonObjectValue schema, OpenApiDocument document, string pointer, IReadOnlyList<Applied> beside)
     {
+        Check(schema, document, pointer);
         var members = schema.Members.ToDictionary(m => m.Name, StringComparer.Ordinal);
         var nullable = false;
         if (document.Is30 && members.TryGetValue("nullable", out var nullableMember))
@@ -148,7 +149,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             if (member.Name == "$id")
             {
                 if (pointer.Length > 0)
-                    throw new UntranslatableSchemaException($"\"$id\" at {Place(document, pointer)} gives the schema an address of its own, which changes how a reference inside it resolves, and haruspex doesn't follow that");
+                    throw OwnAddress(document, pointer);
                 continue;
             }
 
@@ -222,6 +223,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             if (!seen.Add(schema))
                 continue;
             all.Add(applied);
+            Check(schema, document, pointer);
             foreach (var member in schema.Members)
             {
                 var at = Child(pointer, member.Name);
@@ -488,14 +490,50 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             // refers to it: a document from elsewhere can't send haruspex to a port of this machine.
             if (OpenApiDocuments.IsUrl(key) && new Uri(key).Scheme == Uri.UriSchemeHttp && !(OpenApiDocuments.IsUrl(document.Key) && new Uri(document.Key) is { Scheme: "http", IsLoopback: true }))
                 throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} names {key}, over http, which haruspex fetches only where the config file names it");
-            target = open(key, at, document.Is30) ?? throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} names a document that can't be read");
+            target = open(key, at, document) ?? throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} names a document that can't be read");
         }
 
-        if (JsonPointer.Resolve(target.Root, "", fragment) is not var (value, _))
+        var passed = new List<(JsonValue Value, string Pointer)>();
+        if (JsonPointer.Resolve(target.Root, "", fragment, passed) is not var (value, _))
             throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} names nothing");
         Files.Add(target.Key);
+        Through(target, passed);
         return (value, target, fragment);
     }
+
+    /// <summary>
+    /// Refuses a schema whose own words say it can't be read as the document's others are: an <c>$id</c>, or a <c>$schema</c> of a dialect
+    /// haruspex doesn't read. The document's own are its address and its dialect (<see cref="OpenApiDocument.DialectProblem"/>). 3.0 has neither keyword.
+    /// </summary>
+    private void Check(JsonObjectValue schema, OpenApiDocument document, string pointer)
+    {
+        if (document.Is30)
+            return;
+        if (document.DialectProblem is { } problem)
+            throw new UntranslatableSchemaException(problem);
+        if (pointer.Length == 0)
+            return;
+        if (schema.Members.Any(m => m.Name == "$id"))
+            throw OwnAddress(document, pointer);
+        if (!document.IsSchemaFile && OpenApiDocument.Problem(schema.Members.LastOrDefault(m => m.Name == "$schema"), Place(document, pointer)) is { } dialect)
+            throw new UntranslatableSchemaException(dialect);
+    }
+
+    /// <summary>
+    /// Refuses a pointer that leads into a schema <see cref="Check"/> refuses, since what is inside is read in its dialect and resolved against its address.
+    /// An object on the way may be no schema, such as one of properties, one of which may be named <c>$id</c>: only a string is the keyword.
+    /// </summary>
+    private void Through(OpenApiDocument document, List<(JsonValue Value, string Pointer)> passed)
+    {
+        foreach (var (value, pointer) in passed)
+        {
+            if (value is JsonObjectValue schema)
+                Check(schema with { Members = [.. schema.Members.Where(m => m.Name is "$id" or "$schema" && m.Value is JsonStringValue)] }, document, pointer);
+        }
+    }
+
+    private UntranslatableSchemaException OwnAddress(OpenApiDocument document, string pointer) =>
+        new($"\"$id\" at {Place(document, pointer)} gives the schema an address of its own, which changes how a reference inside it resolves, and haruspex doesn't follow that");
 
     /// <summary>A location a reference writes, as a key: a URL resolved against a document fetched, or a full path against a file's folder.</summary>
     public static string Locate(string location, OpenApiDocument document)

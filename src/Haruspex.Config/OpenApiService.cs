@@ -38,9 +38,6 @@ internal sealed class OpenApiService(OpenApiDocuments documents, SchemaFiles fil
         if (Open(documentKey, documentAt, top: true) is not { } document)
             return endpoints;
         var root = (JsonObjectValue)document.Root;
-        var dialect = Member(root, "jsonSchemaDialect") is { } d && !document.Is30 && d.Value is not JsonStringValue { Value: "https://json-schema.org/draft/2020-12/schema" }
-            ? $"the document's jsonSchemaDialect is not JSON Schema 2020-12, which is the only one haruspex reads"
-            : null;
         if (Member(root, "paths")?.Value is not JsonObjectValue paths)
             return endpoints;
 
@@ -53,7 +50,7 @@ internal sealed class OpenApiService(OpenApiDocuments documents, SchemaFiles fil
             var pathUnread = PathProblem(path.Name);
             var address = url + (pathUnread is null ? Named(path.Name) : path.Name.StartsWith('/') ? path.Name : "/" + path.Name);
             var (items, itemUnknown) = IsAnyPath(path.Name) ? ([], pathUnread) : PathItems(path.Value, document, pathPointer, path.Name);
-            var pathUnknown = dialect ?? pathUnread ?? itemUnknown
+            var pathUnknown = pathUnread ?? itemUnknown
                 ?? (items.Any(i => Member(i.Item, "servers") is not null) ? $"the path {path.Name} names servers of its own, so it may not be under {url}" : null);
             foreach (var method in Methods)
             {
@@ -240,16 +237,18 @@ internal sealed class OpenApiService(OpenApiDocuments documents, SchemaFiles fil
     private static string Keyword(Diagnostic warning) =>
         warning.At is JsonLocation { Path: var path } && path.LastIndexOf('.') is var dot and >= 0 ? path[(dot + 1)..] : (warning.At as JsonLocation)?.Path ?? "";
 
-    private OpenApiSchemas Schemas() => new(documents, (key, at, is30) => Open(key, at, top: false, inherits30: is30));
+    private OpenApiSchemas Schemas() => new(documents, (key, at, from) => Open(key, at, top: false, from: from));
 
     /// <summary>
     /// A document, read once: the service's (<paramref name="top"/>), which must be OpenAPI 3.0 or 3.1, or one a reference reaches,
     /// read in the version it declares, or else in the version of the document that refers to it, as OpenAPI reads a schema it
     /// refers to; a schema file <c>unlisted</c> names is JSON Schema 2020-12.
     /// </summary>
-    private OpenApiDocument? Open(string key, DiagnosticLocation at, bool top, bool schemaFile = false, bool inherits30 = false)
+    private OpenApiDocument? Open(string key, DiagnosticLocation at, bool top, bool schemaFile = false, OpenApiDocument? from = null)
     {
-        var cacheKey = (inherits30 ? "3.0 " : "") + key;
+        var inherits30 = from is { Is30: true };
+        var isSchemaFile = schemaFile || from is { IsSchemaFile: true };
+        var cacheKey = (inherits30 ? "3.0 " : isSchemaFile ? "schema " : "") + key;
         if (opened.TryGetValue(cacheKey, out var known))
             return known;
         OpenApiDocument? document = null;
@@ -258,13 +257,25 @@ internal sealed class OpenApiService(OpenApiDocuments documents, SchemaFiles fil
             var version = root is JsonObjectValue obj ? Member(obj, "openapi")?.Value as JsonStringValue : null;
             var swagger = root is JsonObjectValue o2 && Member(o2, "swagger") is not null;
             if (version is { Value: var v } && (v.StartsWith("3.0.", StringComparison.Ordinal) || v.StartsWith("3.1.", StringComparison.Ordinal)) && !schemaFile)
-                document = new OpenApiDocument(key, root, v.StartsWith("3.0.", StringComparison.Ordinal));
+            {
+                document = new OpenApiDocument(key, root, v.StartsWith("3.0.", StringComparison.Ordinal)) { DialectProblem = OpenApiDocument.Problem(Member((JsonObjectValue)root, "jsonSchemaDialect"), documents.Shown(key)) };
+            }
             else if (top && swagger)
+            {
                 problems.Add(ConfigCodes.NotOpenApi.At(at, $"{documents.Shown(key)} is Swagger 2.0, which haruspex doesn't read: convert it to OpenAPI 3.0 or 3.1, which the tools that write Swagger also write."));
+            }
             else if (top)
+            {
                 problems.Add(ConfigCodes.NotOpenApi.At(at, $"{documents.Shown(key)} is not an OpenAPI 3.0 or 3.1 document: its \"openapi\" must be 3.0.x or 3.1.x."));
+            }
             else
-                document = new OpenApiDocument(key, root, Is30: inherits30 && !schemaFile);
+            {
+                document = new OpenApiDocument(key, root, Is30: inherits30 && !schemaFile)
+                {
+                    DialectProblem = root is JsonObjectValue schema && !isSchemaFile ? OpenApiDocument.Problem(Member(schema, "$schema"), documents.Shown(key)) : null,
+                    IsSchemaFile = isSchemaFile,
+                };
+            }
         }
 
         opened[cacheKey] = document;

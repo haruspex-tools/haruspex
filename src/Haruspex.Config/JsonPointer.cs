@@ -13,15 +13,22 @@ internal static class JsonPointer
     /// The value <paramref name="pointer"/> names in <paramref name="root"/>, with its place as problems write it from
     /// <paramref name="rootPath"/>; null when it names nothing, or is not a pointer (it doesn't start with <c>/</c>).
     /// </summary>
-    public static (JsonValue Value, string Path)? Resolve(JsonValue root, string rootPath, string pointer)
+    /// <param name="root">The value the pointer starts from.</param>
+    /// <param name="rootPath">Its place.</param>
+    /// <param name="pointer">The pointer.</param>
+    /// <param name="passed">Takes each value between <paramref name="root"/> and the one named, with the pointer to it.</param>
+    public static (JsonValue Value, string Path)? Resolve(JsonValue root, string rootPath, string pointer, ICollection<(JsonValue Value, string Pointer)>? passed = null)
     {
         if (pointer.Length == 0)
             return (root, rootPath);
         if (pointer[0] != '/')
             return null;
-        var (value, path) = (root, rootPath);
+        var (value, path, at) = (root, rootPath, "");
         foreach (var raw in Uri.UnescapeDataString(pointer)[1..].Split('/'))
         {
+            if (at.Length > 0)
+                passed?.Add((value, at));
+            at += "/" + raw;
             var token = raw.Replace("~1", "/", StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
             switch (value)
             {

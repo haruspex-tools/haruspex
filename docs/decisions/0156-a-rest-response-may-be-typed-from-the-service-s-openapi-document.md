@@ -59,7 +59,10 @@ the document doesn't give for every status, or gives in a form haruspex can't re
     no value's validity.
   - `allOf` is one object of its branches' keys where each branch is an object schema of `properties` and `required` alone, and
     a key two branches give has the same schema in both. Any other `allOf` is unknown.
-  - OpenAPI 3.1 is JSON Schema 2020-12 as it is, with the same `allOf`, and a `jsonSchemaDialect` of any other dialect is unknown.
+  - OpenAPI 3.1 is JSON Schema 2020-12 as it is, with the same `allOf`, and a schema in any other dialect is unknown.
+    A 3.1 document names its dialect in `jsonSchemaDialect`, a schema file it refers to in `$schema`, and a schema may name its own. OpenAPI 3.1's own dialect
+    (`https://spec.openapis.org/oas/3.1/dialect/base`) is read too, since it adds only annotations. In an older one a keyword may mean something else: in draft 7, what stands beside a `$ref` doesn't apply.
+    What a pointer reaches inside a schema that names a dialect, or has an `$id`, is read in that dialect and resolved against that address, so it is unknown too.
     `nullable` is no keyword of 3.1.
   - Every `$ref` is followed and written in place: within the document, to another file relative to it, or to a URL, fetched. A
     file that declares no OpenAPI version is read in the version of the document that refers to it. A schema that refers to

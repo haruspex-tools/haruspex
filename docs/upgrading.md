@@ -177,6 +177,8 @@ examples of what 0.1.0 does, not all of it:
   ([decision 0278](decisions/0278-an-operation-that-can-t-be-read-answers-for-its-url.md)).
 - **A key of a REST response that its document says is `writeOnly`** is optional wherever the document says so: in a branch of an `anyOf`, under `then` or in `patternProperties`, for example. Before, only the key's own schema,
   what its `$ref` names and an `allOf` were read, so such a key was always there, and a reply without it failed the generated validator.
+- **A REST response whose schema is in another dialect of JSON Schema** than 2020-12 or OpenAPI 3.1's own is unknown, wherever the dialect is named: in the `jsonSchemaDialect` of any document read, or in a `$schema`. Before,
+  only the service's document was looked at. One that names OpenAPI 3.1's own dialect was unknown and now has its type.
 - **A numbered procedure** is read as its number 1 alone, and each other number (`get_order;2`) gives a warning ([HAR1025](diagnostics/HAR1025.md),
   [decision 0213](decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md)).
   - **One whose number 1 isn't in the source** has no function now. It had one with another number's parameters and results. Add the script that creates number 1.

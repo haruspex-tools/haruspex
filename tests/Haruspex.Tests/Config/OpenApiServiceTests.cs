@@ -212,6 +212,69 @@ public class OpenApiServiceTests
         Assert.Equal(IrPresence.Always, Key(declared, "name").Presence);
     }
 
+    private const string Name = """{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } }""";
+
+    [Theory]
+    [InlineData("3.1.0", "\"https://json-schema.org/draft/2020-12/schema\"", true)]
+    [InlineData("3.1.0", "\"https://spec.openapis.org/oas/3.1/dialect/base\"", true)]
+    [InlineData("3.1.0", "\"https://json-schema.org/draft/2020-12/schema#\"", true)]
+    [InlineData("3.1.0", "\"http://json-schema.org/draft-07/schema#\"", false)]
+    [InlineData("3.1.0", "1", false)]
+    [InlineData("3.0.3", "\"http://json-schema.org/draft-07/schema#\"", true)]
+    public void A_3_1_document_s_schemas_are_read_only_in_a_dialect_haruspex_knows(string version, string dialect, bool read)
+    {
+        // 3.0 has no jsonSchemaDialect: its schemas are its own.
+        using var dir = new TempDirectory();
+
+        var unknown = Operation(dir, Answering(Name, version).Replace("\"info\"", $"\"jsonSchemaDialect\": {dialect}, \"info\"", StringComparison.Ordinal)).Unknown;
+
+        if (read)
+            Assert.Null(unknown);
+        else
+            Assert.Contains("\"jsonSchemaDialect\" at openapi/billing.json names a dialect haruspex doesn't read: it reads https://json-schema.org/draft/2020-12/schema and https://spec.openapis.org/oas/3.1/dialect/base", unknown, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{ "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object" }""", "{}", null)]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-07/schema#", "type": "object" }""", "{}", "\"$schema\"")]
+    [InlineData("""{ "$ref": "#/components/schemas/Old" }""", """{ "Old": { "$schema": "http://json-schema.org/draft-07/schema#", "type": "object" } }""", "\"$schema\"")]
+    [InlineData("""{ "$ref": "#/components/schemas/Old/$defs/In" }""", """{ "Old": { "$schema": "http://json-schema.org/draft-07/schema#", "$defs": { "In": { "type": "object" } } } }""", "\"$schema\"")]
+    [InlineData("""{ "$ref": "#/components/schemas/Old%2F$defs%2FIn" }""", """{ "Old": { "$schema": "http://json-schema.org/draft-07/schema#", "$defs": { "In": { "type": "object" } } } }""", "\"$schema\"")]
+    [InlineData("""{ "type": "object", "then": { "$schema": "http://json-schema.org/draft-07/schema#" } }""", "{}", "\"$schema\"")]
+    [InlineData("""{ "$ref": "#/components/schemas/Own/$defs/In" }""", """{ "Own": { "$id": "https://billing.example/own", "$defs": { "In": { "$ref": "#/$defs/Other" }, "Other": { "type": "object" } } }, "Other": { "type": "array" } }""", "\"$id\"")]
+    [InlineData("""{ "type": "object", "then": { "$id": "https://billing.example/own", "$ref": "#/components/schemas/Other" } }""", """{ "Other": { "type": "object" } }""", "\"$id\"")]
+    [InlineData("""{ "$ref": "#/components/schemas/Map/properties/$schema" }""", """{ "Map": { "properties": { "$schema": { "type": "object" }, "$id": { "type": "string" } } } }""", null)]
+    public void A_schema_in_a_dialect_or_with_an_address_of_its_own_is_unknown_and_so_is_what_is_inside_it(string schema, string components, string? why)
+    {
+        using var dir = new TempDirectory();
+
+        var unknown = Operation(dir, Answering(schema, "3.1.0", components)).Unknown;
+
+        if (why is null)
+            Assert.Null(unknown);
+        else
+            Assert.Contains(why, unknown, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-07/schema#", "Plan": PLAN }""", false)]
+    [InlineData("""{ "$schema": "https://json-schema.org/draft/2020-12/schema", "Plan": PLAN }""", true)]
+    [InlineData("""{ "Plan": PLAN }""", true)]
+    [InlineData("""{ "openapi": "3.1.0", "jsonSchemaDialect": "http://json-schema.org/draft-07/schema#", "Plan": PLAN }""", false)]
+    [InlineData("""{ "openapi": "3.1.0", "$schema": "https://spec.openapis.org/oas/3.1/schema/2022-10-07", "Plan": PLAN }""", true)]
+    public void Another_document_s_schemas_are_read_only_in_a_dialect_haruspex_knows(string shared, bool read)
+    {
+        // An OpenAPI document's own $schema is an editor's, naming the schema of the document and not its schemas' dialect.
+        using var dir = new TempDirectory();
+        dir.File("openapi/shared.json", shared.Replace("PLAN", Name, StringComparison.Ordinal));
+
+        var unknown = Operation(dir, Answering("""{ "$ref": "shared.json#/Plan" }""", "3.1.0")).Unknown;
+
+        Assert.Equal(read, unknown is null);
+        if (!read)
+            Assert.Contains("at openapi/shared.json names a dialect haruspex doesn't read", unknown, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void An_id_inside_a_document_is_unknown_since_it_changes_how_references_resolve()
     {
