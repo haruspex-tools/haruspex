@@ -400,7 +400,7 @@
   },
   "$defs": {
     "service": {
-      "description": "An external REST service and its OpenAPI document (3.0 or 3.1, in JSON).",
+      "description": "An external REST service and its OpenAPI document (3.0 or 3.1, in JSON or YAML).",
       "type": "object",
       "properties": {
         "url": {
