@@ -42,4 +42,22 @@ public class JsonSchemaMetaSchemaTests
             $"A generated JSON Schema is not a valid 2020-12 schema ({why}):\n{output}");
         Assert.Contains($"{written} document(s), 0 failed", output, StringComparison.Ordinal);
     }
+
+    /// <summary>A fault in a definition nothing refers to, as a procedure's own is, fails the check: a document's root refers to none, so compiling the root compiles no definition.</summary>
+    [Theory]
+    [InlineData("""{ "type": "string", "kind": "string" }""", "strict mode: unknown keyword: \"kind\"")]
+    [InlineData("""{ "type": "string", "format": "no-such-format" }""", "unknown format \"no-such-format\"")]
+    [InlineData("""{ "type": "string", "pattern": "^(" }""", "Invalid regular expression")]
+    [InlineData("""{ "$ref": "#/$defs/Nowhere" }""", "can't resolve reference #/$defs/Nowhere")]
+    public void A_fault_in_a_definition_fails_the_check(string definition, string error)
+    {
+        EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the check of generated JSON Schema was not checked");
+        using var folder = new TempDirectory();
+        folder.File("faulty.json", $$"""{ "$schema": "https://json-schema.org/draft/2020-12/schema", "$defs": { "Sound": { "type": "string" }, "Faulty": {{definition}} } }""");
+
+        EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
+        Assert.False(EmitCheckPackage.TryRun("node", [Path.Combine("src", "meta-schema.mjs"), folder.Path], RepositoryPaths.EmitCheck, out var output, out _));
+        Assert.Contains($"faulty.json#/$defs/Faulty: {error}", output, StringComparison.Ordinal);
+        Assert.Contains("1 document(s), 1 failed", output, StringComparison.Ordinal);
+    }
 }
