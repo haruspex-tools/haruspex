@@ -40,7 +40,8 @@ There are three reasons:
   compiler stops you from using one as a number by accident. A count, such as a length, is a JavaScript number.
 - **A file of another version must be refused.** `readIr` checks the version before anything else, and refuses one it doesn't
   read, newer or older. A backend that read on would miss a claim it doesn't know, and write code that says more or less
-  than the IR does ([decision 0168](decisions/0168-from-1-0-a-minor-version-of-the-ir-only-adds.md)).
+  than the IR does. `readIr` knows what your version of the package knows, which may be more than your backend does
+  ([when the IR changes](#when-the-ir-changes)) ([decision 0168](decisions/0168-from-1-0-a-minor-version-of-the-ir-only-adds.md)).
 - **A broken file must be refused.** `readIr` checks every rule of the format, those a JSON Schema can't say included, and
   throws an `IrFormatError` that names the place: `$.types.OrderRow.fields[2].type.ref is "Line", which names no type in
   $.types.` Past it, your code can rely on every reference and every flag.
@@ -55,10 +56,14 @@ and to give a reason where it says unknown. Code written from the IR keeps that 
 2. **Say what you widened, in the code you write.** A reader of the output can't tell a claim you dropped from one haruspex
    never made unless a comment says so. Go through every property of a type, not only those you use.
 3. **Never drop a kind of type you don't handle.** End a `switch` over `type.kind` with every kind named, or with an error. In
-   TypeScript the compiler tells you which kinds are left.
+   TypeScript the compiler tells you which kinds are left, if no `default` takes them.
 4. **An unknown is an unknown.** Write the target's widest type for it, with its reason beside it.
-5. **Escape every name you write.** A column's name may hold a quote or a line break. `JSON.stringify` makes it safe inside a
-   string, and nothing makes it safe in a comment but taking the line breaks out: what follows one is code, and runs.
+5. **Escape every text the database gives you**, names and descriptions alike. Either may hold a quote, a line break or `*/`, and what
+   follows the end of a string or a comment is code, and runs. How to escape depends on the place:
+   - in a JavaScript or JSON string in double quotes, `JSON.stringify` makes a text safe
+   - in another language's string, or a template literal, use that language's own escapes, those of `${…}` and the like included
+   - in a line comment, take out everything the language reads as a line break
+   - in a block comment, break the closing mark too, as haruspex does by writing `*/` as `*\/`.
 6. **Write the same output for the same IR.** A document's parts are in a fixed order, so going through them in order is
    enough. Add no date and no path of your machine.
 
@@ -118,8 +123,11 @@ One function goes through a type. Its `switch` names every kind the IR has, and 
       throw new Error(`${at} is of the kind ${type.kind}, which this backend doesn't know.`);
 ```
 
-Nulls are never part of a type. Whatever holds the type says whether the value may be null: a field's `nullable`, an array's
-`itemsNullable`, a record's `valuesNullable`, a tuple element's `nullable`. A field also says whether its key is always there
+Whatever holds a type says whether the value may be null: a field's `nullable`, an array's
+`itemsNullable`, a record's `valuesNullable`, a tuple element's `nullable`. Two kinds of type let a null through whatever their holder
+says. Any JSON (`any-json` without `objectOrArray`) may itself be the JSON `null`, and an `unknown` claims nothing, so it doesn't
+exclude null either: `rowFields` gives one, not nullable, for several columns without a name. The example writes `true` for both, which
+no null fails. A field also says whether its key is always there
 (`presence`): `FOR JSON` leaves out a key whose value is null, unless the query says otherwise.
 
 ### A number
@@ -135,6 +143,11 @@ This is where a backend is most likely to claim too much:
 
 The bounds are rounded here on purpose, because the value was: both went through the same rounding, which keeps their order. A
 target that holds the value exactly, such as a `decimal` in C#, must take the bound from its text instead.
+
+That holds only of a number `JSON.parse` made. In a rowset the mssql driver works a decimal out by arithmetic of its own, and one of
+more than 15 digits may arrive past its bound: the greatest `decimal(16, 2)`, 99999999999999.99, arrives as 100000000000000,
+and `Number` of its text is 99999999999999.98. So a check of a rowset leaves out the bounds of a decimal of more than 15 digits, and
+says so, as haruspex's own Zod does.
 
 ### A string, and a value set
 
@@ -161,8 +174,8 @@ none.
 ## Check it against SQL Server
 
 A backend can read every claim and still be wrong about a value: a `bigint` the driver hands over as a string, a column that is null
-in one row of a thousand. The package holds what SQL Server returned for 330 procedures of haruspex's own test databases, 714
-runs in all, each procedure with its IR. `conformance` runs your backend over them, with no server and no network:
+in one row of a thousand. The package holds what SQL Server returned for over 300 procedures of haruspex's own test databases, more than
+700 runs in all, each procedure with its IR. `conformance` runs your backend over them, with no server and no network:
 
 ```js examples/backend/conformance.mjs
 import { conformance } from "@haruspex.tools/ir/conformance";
@@ -194,11 +207,16 @@ with `issues`, as the `validate` of a [Standard Schema](https://standardschema.d
 it is. A Promise is waited for. A `check` that throws, or answers with neither, fails.
 
 `view` says what the value is. `"mssql"` is what that driver hands a Node application: a `Date`, a `Buffer`, JSON already parsed,
-and a `decimal` as the driver works it out, which can be a last digit away from the nearest number. One thing differs: a `varchar`
+and a `decimal` as the driver works it out, which can be a last digit away from the nearest number, and so [past its bound](#a-number).
+JSON is parsed only by a pool made with `parseJSON: true`, and there the value is `recordset[0]`. Without that option it is a row holding the text, which is empty when
+no rows matched ([the database module](database-module.md) shows how to read both). One thing differs: a `varchar`
 byte that its code page gives no character arrives from the driver as U+FFFD, and is a control character here.
 `"json"` is the text of the results as JSON, with every digit the server wrote, for a backend whose code runs in another
 language. There a number handed back as a bigint or as text must have all its digits; a JavaScript number may be the nearest one,
-which is what `JSON.parse` gives. In both views, columns with no name share the key `""`, as that driver gives them.
+which is what `JSON.parse` gives. What `check` hands back in this view is values, not text: a backend that runs in another process
+parses what that process wrote. Parsing the text the kit gave and handing that back would pass, and show nothing of your backend.
+In both views, columns with no name share the key `""`, as that driver's `execute()` gives them, which haruspex's own functions call:
+of several, it drops the nulls before the first value. Its `query()` and `batch()` keep them.
 
 ### What a target can't refuse
 
@@ -231,6 +249,7 @@ A pass isn't a proof, and a passing report ends by saying so. The kit never send
 
 - a value that breaks a bound, a length, a number of digits, a value set or a type, so a backend that writes none of those checks,
   or lets a string through for a number, still passes
+- the greatest or least value of a `decimal` that the driver hands over past its bound, so a backend that refuses one still passes
 - a list or a rowset with more or fewer items than `minItems`, `maxItems` or `cardinality` allows
 - a null where `FOR JSON` would leave the key out
 - a key that the type doesn't list.
@@ -264,5 +283,18 @@ such as "at least one item". The comment above the type names them, and `readIr`
 
 The package reads the versions its own version of haruspex reads, so take both from one release. `readableVersions` lists
 them. Until 1.0 any release may change the format; from 1.0 a minor version only adds to it
-([what an upgrade can change](versioning.md)). An addition may be a new kind of type or a new reason, so a backend meets it
-when it takes a newer version of the package: the compiler stops at each `switch` that doesn't name it.
+([what an upgrade can change](versioning.md)). An addition may be a new kind of type, a new reason, or an optional property that weakens
+what the others claim. A backend meets it when it takes a newer version of the package, whose `readIr` then reads documents the
+backend wasn't written for.
+
+The compiler shows only some of it. In TypeScript it stops at a `switch` that names every kind and has no `default`, and nowhere
+for a new optional property. So have the backend say which versions it was written for, and stop at any other. A document is
+labelled with a new version only when it holds something that version added, so this refuses no document that holds nothing new:
+
+```ts
+const known: Record<IrDocument["irVersion"], true> = { "0.46": true, "0.47": true, "0.48": true, "0.49": true };
+if (!Object.hasOwn(known, document.irVersion)) throw new Error(`This backend wasn't written for IR ${document.irVersion}.`);
+```
+
+The type of `known` also stops the compiler when a newer package adds a version. Read [the changelog](../src/Haruspex.Ir/README.md#changelog),
+handle what the version added, then add its label. In JavaScript, the second line and a plain object do the same without the compiler.

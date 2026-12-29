@@ -15,7 +15,7 @@ view (4511) and `SELECT … INTO` (1038), unless a column list names it. A `UNIO
 query's alias names nothing. No column may be named `""`: an empty alias is refused (1038).
 
 **What the mssql driver does** (12.7.14, `lib/tedious/request.js`, and its other back end alike; observed in
-`MssqlDriverObservationTests.UnnamedColumns.cs`). It keys a row by column name, so every unnamed column lands on the key `""`. A
+`MssqlDriverObservationTests.UnnamedColumns.cs`), called through `execute()`, as the generated functions call it. It keys a row by column name, so every unnamed column lands on the key `""`. A
 column whose key already holds a value that is neither null nor undefined joins it in an array; otherwise it takes the key,
 overwriting a null. So:
 
@@ -24,6 +24,9 @@ overwriting a null. So:
   always all of them;
 - when the first may be NULL, a NULL before the first value is lost: `""` holds a value in one row and an array of fewer in
   another, and which column a value came from can't be told.
+
+`query()` and `batch()` differ in one way: they keep a NULL before the first value, so several are always an array of every one (read
+in the driver's source, and seen on a server). The types below hold under either rule.
 
 `recordset.columns` is keyed by name too, so it describes only the last unnamed column. SqlClient (7.1.1) reads each column as
 `""`, and `GetOrdinal("")` gives the first; what a mapper by name makes of them is its own choice, which haruspex doesn't model.

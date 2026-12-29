@@ -114,6 +114,7 @@ const length = (value, fewest, most) => [
   ...(fewest == null ? [] : [`${value}.length >= ${fewest}`]),
   ...(most == null ? [] : [`${value}.length <= ${most}`]),
 ];
+// A check of "true" lets a null through already, whatever its holder says: any JSON may be the JSON null, and an unknown anything.
 const orNull = (check, value, nullable) => (nullable && check !== "true" ? `(${value} === null || ${check})` : check);
 const all = (checks) => (checks.length === 1 ? checks[0] : `(${checks.join(" && ")})`);
 

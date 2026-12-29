@@ -95,7 +95,7 @@ export type IrRowField = {
 };
 
 /**
- * A row's fields as a reader that keys a row by column name receives them, as the mssql driver does. Every column without a name
+ * A row's fields as a reader that keys a row by column name receives them, as the mssql driver's `execute()` does. Every column without a name
  * comes under the key `""`: one as itself; several as a tuple of them all when the first is never null; and as an unknown (of
  * the reason `unnamed-column`) when the first may be null, since the driver then drops nulls and what arrives changes row by
  * row. The fields of a type without such a column come back as they are.
