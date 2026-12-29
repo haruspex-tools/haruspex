@@ -234,6 +234,7 @@ no record was deleted to make them.
 | [0266](0266-a-query-file-sql-server-refuses-to-run-is-warned-of.md) | 28 Dec 2026 | A query file SQL Server refuses to run is warned of |
 | [0267](0267-a-message-shows-no-string-the-sql-holds.md) | 28 Dec 2026 | A message shows no string the SQL holds |
 | [0268](0268-a-declared-not-null-holds-only-where-the-server-checks-it.md) | 29 Dec 2026 | A declared `NOT NULL` holds only where the server checks it |
+| [0277](0277-ansi-nulls-off-is-read-by-each-form-s-own-rule.md) | 29 Dec 2026 | ANSI_NULLS off is read by each form's own rule |
 
 ## Writing a record
 
