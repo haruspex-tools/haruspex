@@ -16,8 +16,12 @@ namespace Haruspex.SqlServer.Inference;
 /// </summary>
 internal sealed partial class Typer
 {
-    /// <summary>Why a column read in <paramref name="scope"/> may be NULL in a super-aggregate row (<see cref="Facts.Rolled"/>).</summary>
+    /// <summary>Why a column read in <paramref name="scope"/> may be NULL in a super-aggregate row (<see cref="Facts.Rolled(BoundSource, IReadOnlyList{QuerySpecification?})"/>).</summary>
     private static IrNullReason? Rolled(BoundSource source, ReadScope scope) => scope.Facts.Rolled(source, scope.Aggregating);
+
+    /// <summary>A value that is NULL too in the super-aggregate rows that total over the whole expression (<see cref="GroupedExpressions"/>).</summary>
+    private static Value TotalledOver(Value value, IrNullReason[] rolled) =>
+        rolled.Length == 0 || value.Shape is UnknownShape ? value : value.WithNullableBecause(NullReasons.Join(value.NullableBecause, [.. rolled]));
 
     /// <summary>Whether HAVING, or a branch read in its row, tests this aggregate of the query whose select list is being read, and passes only where it isn't null.</summary>
     private static bool TestedAggregate(FunctionCall call, ReadScope scope) => scope.Facts.Proved(scope.Query, AggregateKey.Of(call));
@@ -37,9 +41,11 @@ internal sealed partial class Typer
     /// <summary>What a query's filters prove of the rows it keeps, for reading its select list.</summary>
     private Facts.Found Filters(QuerySpecification query, ReadScope scope)
     {
+        var rolled = SuperAggregate(query) ? query.GroupByClause : null;
         var found = new Facts.Found(Facts.Proof.WhereTheRowIsThere, query, scope.Bound.Sources)
         {
-            Rolled = SuperAggregate(query) ? new IrNullReason(IrNullRule.SubtotalRow, At(query.GroupByClause).ToString()) : null,
+            Rolled = rolled is null ? null : new IrNullReason(IrNullRule.SubtotalRow, At(rolled).ToString()),
+            Expressions = rolled is null ? null : new GroupedExpressions(rolled, scope.Bound, binder),
         };
 
         // A query that aggregates without GROUP BY returns its one row even when WHERE and ON removed every row (observed:

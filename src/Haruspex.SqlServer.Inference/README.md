@@ -2431,6 +2431,8 @@ compared by reference, since one table read twice is two sources.
 - `ROLLUP`, `CUBE` and `GROUPING SETS` (and `WITH ROLLUP`, `WITH CUBE`) add super-aggregate rows in which the rolled-up
   columns are NULL (`Rollup_cube_and_grouping_sets_add_rows_whose_grouped_columns_are_null`). Every column of such a query's
   own sources read outside its aggregates gets `subtotal-row`, which no filter removes, and the query returns many rows.
+  A grouped expression is NULL there as a whole, so one that has a column neither grouped alone nor inside a smaller grouped
+  expression gets it too (`GroupedExpressions`, [decision 0269](../../docs/decisions/0269-a-grouped-expression-is-null-in-a-subtotal-row.md)).
   This also corrects a claim older than refinement: a `NOT NULL` grouped column was non-null there.
 
 `HAVING` also proves aggregates non-null: one compared there (`MAX(c) > 0`) is non-null in every group kept, matched in the

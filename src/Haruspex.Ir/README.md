@@ -682,7 +682,7 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `arithmetic-overflow` | it is arithmetic or a conversion that can overflow or divide by zero, and the engine or the caller's session may make that null |
 | `precision-loss` | it is a decimal that may be rounded to fewer places, and the engine or the caller's session may make that null |
 | `failed-conversion` | it is a conversion that gives null rather than an error when the value doesn't convert |
-| `subtotal-row` | it is a grouped column, and the query adds subtotal rows, which total over it and hold null in it |
+| `subtotal-row` | it is a grouped column or expression, and the query adds subtotal rows, which total over it and hold null in it |
 | `missing-for-action` | it is a column a statement taking several actions reports, which some of the actions don't set |
 | `proposed-row` | (0.49) it is a column of a row a statement proposed, where other code runs in place of storing it, so the table never checked it: SQL Server's `INSTEAD OF` trigger |
 | `no-branch-matched` | it is a choice with no branch for when none of its conditions holds |

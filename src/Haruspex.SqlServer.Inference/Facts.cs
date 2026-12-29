@@ -109,6 +109,15 @@ internal sealed class Facts
         frames.FirstOrDefault(f => f.Rolled is not null && f.Own.Contains(source) && !aggregating.Any(q => ReferenceEquals(q, f.Query)))?.Rolled;
 
     /// <summary>
+    /// Why an expression read now may be NULL as a whole in a super-aggregate row: it may be one that its query, or one around it, is grouped by (<see cref="GroupedExpressions"/>), read
+    /// outside that query's aggregates.
+    /// </summary>
+    public IEnumerable<IrNullReason> Rolled(ScalarExpression expression, QueryScope scope, IReadOnlyList<QuerySpecification?> aggregating) =>
+        from frame in frames
+        where frame.Rolled is not null && frame.Grouped is { } grouped && !aggregating.Any(q => ReferenceEquals(q, frame.Query)) && grouped.MayBe(expression, scope)
+        select frame.Rolled;
+
+    /// <summary>
     /// What one query's filters or one branch's conditions proved, as <see cref="Found"/> gathered it. Its sources are sets by
     /// identity, and the environment is read, never compared, so nothing compares two frames.
     /// </summary>
@@ -117,6 +126,7 @@ internal sealed class Facts
         QuerySpecification? query,
         ImmutableHashSet<BoundSource> own,
         IrNullReason? rolled,
+        GroupedExpressions? grouped,
         ImmutableDictionary<BoundSource, ImmutableHashSet<ColumnKey>> values,
         ImmutableHashSet<BoundSource> rows,
         ImmutableHashSet<LocalName> variables,
@@ -135,6 +145,8 @@ internal sealed class Facts
 
         public IrNullReason? Rolled { get; } = rolled;
 
+        public GroupedExpressions? Grouped { get; } = grouped;
+
         public ImmutableDictionary<BoundSource, ImmutableHashSet<ColumnKey>> Values { get; } = values;
 
         public ImmutableHashSet<BoundSource> Rows { get; } = rows;
@@ -151,6 +163,7 @@ internal sealed class Facts
             Query,
             Own,
             Rolled,
+            Grouped,
             ImmutableDictionary.Create<BoundSource, ImmutableHashSet<ColumnKey>>(ReferenceEqualityComparer.Instance),
             ImmutableHashSet.Create<BoundSource>(ReferenceEqualityComparer.Instance),
             Variables,
@@ -182,6 +195,9 @@ internal sealed class Facts
         /// columns (observed: Rollup_cube_and_grouping_sets_add_rows_whose_grouped_columns_are_null); null otherwise.
         /// </summary>
         public IrNullReason? Rolled { get; init; }
+
+        /// <summary>What such a query is grouped by, for the expressions that are NULL as a whole in those rows.</summary>
+        public GroupedExpressions? Expressions { get; init; }
 
         /// <summary>A column proved non-null, by its source and its key among the source's columns.</summary>
         public void Value(BoundSource source, ColumnKey key)
@@ -234,6 +250,7 @@ internal sealed class Facts
             query,
             Own,
             Rolled,
+            Expressions,
             values.ToImmutableDictionary<KeyValuePair<BoundSource, HashSet<ColumnKey>>, BoundSource, ImmutableHashSet<ColumnKey>>(p => p.Key, p => [.. p.Value], ReferenceEqualityComparer.Instance),
             ImmutableHashSet.CreateRange<BoundSource>(ReferenceEqualityComparer.Instance, rows),
             [.. variables],

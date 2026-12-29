@@ -233,6 +233,7 @@ no record was deleted to make them.
 | [0265](0265-a-name-that-may-be-another-s-in-another-case-is-unknown.md) | 28 Dec 2026 | A name that may be another's in another case is unknown |
 | [0266](0266-a-query-file-sql-server-refuses-to-run-is-warned-of.md) | 28 Dec 2026 | A query file SQL Server refuses to run is warned of |
 | [0267](0267-a-message-shows-no-string-the-sql-holds.md) | 28 Dec 2026 | A message shows no string the SQL holds |
+| [0269](0269-a-grouped-expression-is-null-in-a-subtotal-row.md) | 29 Dec 2026 | A grouped expression is null in a subtotal row |
 
 ## Writing a record
 

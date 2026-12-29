@@ -99,6 +99,40 @@ internal sealed class ColumnReads(OperandTypes types, Binder binder) : ICreateCh
         _ => false,
     };
 
+    /// <summary>
+    /// Whether the server may read a column as the expression that gives it, so that it is one with that expression written out: a computed column is, and so is one of an <c>APPLY</c>'s query or of a
+    /// <c>VALUES</c> list of one row, which may read only what is outside it. One of a view, a CTE, a function or a derived table that isn't applied isn't (observed: <c>GroupedExpressionObservationTests</c>).
+    /// </summary>
+    /// <remarks>Said of more than the server does it for, such as an <c>OUTER APPLY</c> and a <c>UNION</c>, which only claims less.</remarks>
+    /// <param name="column">What the column binds to.</param>
+    public static bool IsReadThrough(Resolution column) => column switch
+    {
+        TableColumn { Column.IsComputed: true } => true,
+        RelationColumn { Relation: TableVariable { Declaration.Columns: var columns }, Ordinal: >= 0 and var ordinal } => columns[ordinal].IsComputed,
+        RelationColumn { Relation: DerivedTable { Query: var query } } => MayBeApplied(query),
+        RelationColumn { Relation: ValuesTable { Syntax.RowValues.Count: 1 } or PseudoTable } => true,
+        _ => false,
+    };
+
+    /// <summary>Whether a derived table's query may read what is outside it: a scope around it has sources, or it has no <c>FROM</c>.</summary>
+    private static bool MayBeApplied(BoundQuery query) => query switch
+    {
+        BoundSpecification specification => specification.Query.FromClause is null || HasSourcesAround(specification.Scope),
+        BoundParenthesis { Inner: var inner } => MayBeApplied(inner),
+        BoundSetOperation { First: var first, Second: var second } => MayBeApplied(first) || MayBeApplied(second),
+    };
+
+    private static bool HasSourcesAround(QueryScope scope)
+    {
+        for (var around = scope.Parent; around is not null; around = around.Parent)
+        {
+            if (around.Sources.Count > 0)
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>The index of the first column read at <paramref name="offset"/> or after it.</summary>
     private int From(int offset)
     {
