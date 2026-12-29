@@ -44,7 +44,7 @@ that handle SQL syntax; the IR and the emitters never see SQL; Model, Syntax, Se
 zips or XML; and Semantics never sees the IR.
 
 **Why these lines:**
-- **Model, Syntax and Sources are the "read a SQL Server project without DacFx" library** the SQL Server world lacks,
+- **Model, Syntax and Sources are a library that reads a SQL Server project** from its files alone,
   useful to linters, diff tools and documentation generators. Nothing in them may lean on inference. They are the
   packable layers, with Diagnostics because `SourceLocation` is in their public API (and Collections, because the model's
   records hold its lists), and each has a `README.md`

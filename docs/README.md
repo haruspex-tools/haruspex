@@ -127,7 +127,7 @@ A few words have a fixed meaning everywhere in the documentation.
 
 | Page | What it is for |
 |---|---|
-| [README](../README.md) | What haruspex is, what an application gets from it, examples on Microsoft's samples (two procedures and a query file), its advanced features in a list, what it guarantees, its status and roadmap, how to install and run it, and who it is not for. |
+| [README](../README.md) | What haruspex is, what an application gets from it, examples on Microsoft's samples (two procedures and a query file), its advanced features in a list, what it guarantees, its status and roadmap, how to install and run it, who it is not for, and other tools to consider. |
 | [Five minutes with AdventureWorks](quick-start.md) | A first run, from a fresh clone, that a test runs as written. |
 | [The database module](database-module.md) | The generated functions: calling a procedure, what comes back, the parameters' checks, the three failures and where they run; and reading results with the schemas alone. |
 | [The application's own types](layers.md) | The three layers: the generated function calls, the generated schema checks, and a thin step written by hand makes the application's types; and the mapping helper, with which that step accounts for every key of a row. |

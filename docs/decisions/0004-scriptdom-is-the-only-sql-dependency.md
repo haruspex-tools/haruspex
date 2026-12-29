@@ -14,7 +14,7 @@ DacFx is not used, and a DACPAC is to be read directly from its `model.xml`.
 - *A parser of our own.* T-SQL's grammar is large and changes with each release; matching SQL Server's own reading of it is
   ScriptDom's whole purpose.
 
-**Reason.** An indemnity is a personal liability that no maintainer of a free tool should take on. ScriptDom reads T-SQL as
+**Reason.** An indemnity would be a personal liability of haruspex's maintainer, who gives the tool away and doesn't take one on. ScriptDom reads T-SQL as
 SQL Server does, under a licence with no such term. A DACPAC is a zip holding XML, which can be read without DacFx.
 
 **In the code:** [`src/Haruspex.SqlServer.Sources/README.md`](../../src/Haruspex.SqlServer.Sources/README.md), "What it

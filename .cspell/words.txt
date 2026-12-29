@@ -256,7 +256,7 @@ subpatterns
 
 # Products, tools and their names (sqldb: SSDT's MSBuild property SQLDBExtensionsRefPath; netsdk: the .NET SDK's error codes,
 # NETSDK1022; msdb: SQL Server's system database msdb, which has a DACPAC package of its own, as master has; graphile, hasura,
-# kysely, pgtyped, sqlc, codegen (of kysely-codegen): the other tools the README names for the cases haruspex doesn't fit;
+# kysely, pgtyped, sqlc, sqllens, codegen (of kysely-codegen): the other tools the README names for the cases haruspex doesn't fit; trino: an SQL engine one of them reads;
 # mklink: the Windows command that makes a junction; chcp: the Windows command that sets and shows a console's code page;
 # realpath: the POSIX call that reads a path as it is on disk; libc: the C library, as npm's package.json field names it;
 # readelf: the binutils tool that reads an ELF binary's notes; objdump: the binutils tool that lists a binary's dynamic
@@ -289,9 +289,11 @@ slnx
 sqlc
 sqlclient
 sqldb
+sqllens
 sqlproj
 ssdt
 ssms
+trino
 xunit
 Yaron
 zizmor
