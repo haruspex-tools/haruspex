@@ -29,15 +29,15 @@ internal static class ConstraintTrust
 
         var checks = table.Checks.Select(check =>
         {
-            var disabled = relevant.FirstOrDefault(d => !d.Validates && d.MayName(check, table, objects) && !ValidatedLater(d, check, table, relevant, objects.Names, modules));
+            var disabled = relevant.FirstOrDefault(d => !d.Validates && d.MayName(check, table, objects) && !ValidatedLater(d, check, table, relevant, objects, modules));
             return disabled is null ? check : check with { DisabledAt = disabled.At };
         });
         return table with { Checks = [.. checks], UniqueKeys = keys };
     }
 
     /// <summary>Whether a <c>WITH CHECK CHECK CONSTRAINT</c> certainly runs after <paramref name="disable"/> on the check (see the remarks).</summary>
-    private static bool ValidatedLater(Enforcement disable, CheckConstraint check, Table table, List<Enforcement> relevant, NameComparison names, ModuleTransactions modules) =>
-        disable.TopLevel && relevant.Any(v => v.Validates && v.TopLevel && v.Qualified && v.Table == table.Name && v.SurelyNames(check, names)
+    private static bool ValidatedLater(Enforcement disable, CheckConstraint check, Table table, List<Enforcement> relevant, ObjectsMeant objects, ModuleTransactions modules) =>
+        disable.TopLevel && relevant.Any(v => v.Validates && v.TopLevel && v.Qualified && objects.Surely(v.Table, table.Name) && v.SurelyNames(check, objects.Names)
             && v.At.File == disable.At.File && v.Order > disable.Order && v.CertainSince <= disable.Order && !modules.MayUndo(v.Before, v.Uncommitted)
             && IsSame(v.Database, disable.Database));
 

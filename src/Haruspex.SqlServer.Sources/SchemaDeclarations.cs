@@ -292,7 +292,7 @@ internal sealed class SchemaDeclarations
         {
             if (outcome.Standing is not { } standing)
                 continue;
-            var definition = outcome.Established && outcome.Why is { } doubt ? standing with { View = standing.View with { Redefinition = doubt } } : standing;
+            var definition = outcome.Why is { } doubt && (outcome.Established || doubt.InAnotherCaseThan is not null) ? standing with { View = standing.View with { Redefinition = doubt } } : standing;
             if (!Views.TryGetValue(outcome.Name, out var definitions))
                 Views[outcome.Name] = definitions = [];
             definitions.Add(definition);
@@ -416,7 +416,7 @@ internal sealed class SchemaDeclarations
         foreach (var table in Tables.Values)
         {
             var name = table.Name.Name;
-            var trusted = scanned(ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(table, masks(name), meant), added(name)), enforced(name), disabled(name), meant, ModuleTransactions));
+            var trusted = scanned(ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(table, masks(name), meant), added(name), meant), enforced(name), disabled(name), meant, ModuleTransactions));
             List<FullTextKey> keys = [.. fullText(name).Where(k => k.Table == table.Name).Select(k => k.Key)];
             yield return keys.Count == 0 ? trusted : trusted with { FullTextKeys = [.. trusted.FullTextKeys, .. keys] };
         }
@@ -517,7 +517,7 @@ internal sealed class SchemaDeclarations
             Unread = [.. unread ?? []],
             Databases = databases ?? new Dictionary<string, DatabaseModel>(),
             ExtendedProperties = [.. ExtendedProperties.Select(p => Dacpacs.PackageProperties.Settle(p, ColumnOwner, ParameterOwner))],
-            XmlSchemaCollections = [.. XmlSchemaCollections.Values.Select(WithAdditions)],
+            XmlSchemaCollections = [.. XmlSchemaCollections.Values.Select(c => WithAdditions(c, meant))],
             Sequences = [.. Sequences.Values.Select(AsLeft)],
             Schemas = [.. Schemas.Where(s => !DroppedSchemas.Any(d => MayBe(d, s.Name)))],
             OtherNames = [.. AddedConstraints, .. OtherNames],
@@ -742,11 +742,13 @@ internal sealed class SchemaDeclarations
     /// all, compiled together; none known when any of its schemas is not a literal. An addition to a collection the source doesn't
     /// define adds to nothing the model holds.
     /// </summary>
-    private XmlSchemaCollection WithAdditions(XmlSchemaCollection collection)
+    private XmlSchemaCollection WithAdditions(XmlSchemaCollection collection, ObjectsMeant meant)
     {
         // One that writes another name the database may take for this collection's may add to it, so what it holds isn't known.
-        var additions = XmlSchemaAdditions.Where(a => a.Collection.Equals(collection.Name)).ToList();
-        var added = additions.Select(a => a.Schema)
+        // In another case it adds to a second collection, which may have stood before the script, where case counts, and may do where that isn't known.
+        var additions = XmlSchemaAdditions.Where(a => a.Collection.Equals(collection.Name) && Names.Compare(a.Collection.Schema, collection.Name.Schema) != NameMatch.Different
+            && Names.Compare(a.Collection.Name, collection.Name.Name) != NameMatch.Different).ToList();
+        var added = additions.Select(a => meant.Surely(a.Collection, collection.Name) ? a.Schema : null)
             .Concat(XmlSchemaAdditions.Where(a => !XmlSchemaCollections.ContainsKey(a.Collection) && Names.May(a.Collection.Name, collection.Name.Name) && Names.May(a.Collection.Schema, collection.Name.Schema)).Select(_ => (string?)null))
             .ToList();
         var whole = added.Count == 0 ? collection

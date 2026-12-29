@@ -364,6 +364,11 @@ public class DefinitionsInEffectTests
         { "create or alter procedure shop.Item as select 1 as v;", "create or alter procedure shop.item as select 'a' as v;" },
         { "create view shop.Item as select 1 as v;", "create or alter view shop.item as select 'a' as v;" },
         { "create function shop.Item() returns int as begin return 1 end;", "create or alter function shop.item() returns varchar(5) as begin return 'a' end;" },
+        { "create procedure shop.Item as select 1 as v;", "alter procedure shop.item as select 'a' as v;" },
+        { "alter procedure shop.Item as select 1 as v;", "alter procedure shop.item as select 'a' as v;" },
+        { "create view shop.Item as select 1 as v;", "alter view shop.item as select 'a' as v;" },
+        { "alter view shop.Item as select 1 as v;", "alter view shop.item as select 'a' as v;" },
+        { "create function shop.Item() returns int as begin return 1 end;", "alter function shop.item() returns varchar(5) as begin return 'a' end;" },
         { "create procedure shop.Item as select 1 as v;", "drop procedure if exists shop.item;\nGO\ncreate procedure shop.item as select 'a' as v;" },
         { "create view shop.Item as select 1 as v;", "if object_id('shop.item') is not null drop view shop.item;\nGO\ncreate view shop.item as select 'a' as v;" },
     };
@@ -404,13 +409,42 @@ public class DefinitionsInEffectTests
 
     [Theory]
     [InlineData("drop procedure if exists shop.item;\nGO\ncreate procedure shop.Item as select 1 as v;")]
-    [InlineData("create procedure shop.Item as return 0;\nGO\nalter procedure shop.item as select 1 as v;")]
-    public void A_name_in_another_case_that_the_server_would_refuse_or_that_finds_nothing_is_no_doubt(string script)
+    public void A_name_in_another_case_that_finds_nothing_is_no_doubt(string script)
     {
         var read = ReadUnder(null, script);
 
         Assert.Empty(read.Diagnostics);
         Assert.Null(Item(read).Redefinition);
+    }
+
+    [Theory]
+    [InlineData("alter table shop.item add constraint pk_item primary key (id);")]
+    [InlineData("create unique index ux_item on shop.item (id);")]
+    public void A_key_added_to_a_table_in_another_case_is_the_tables_only_where_case_is_ignored(string added)
+    {
+        var script = $"create table shop.Item (id int not null);\nGO\n{added}";
+
+        Assert.Single(Assert.Single(ReadUnder(Ignores, script).Model.Tables).UniqueKeys);
+        Assert.Empty(Assert.Single(ReadUnder(Counts, script).Model.Tables).UniqueKeys);
+        Assert.Empty(Assert.Single(ReadUnder(null, script).Model.Tables).UniqueKeys);
+        Assert.Single(Assert.Single(ReadUnder(null, script.Replace("item (id)", "Item (id)", StringComparison.Ordinal).Replace("shop.item", "shop.Item", StringComparison.Ordinal)).Model.Tables).UniqueKeys);
+    }
+
+    [Fact]
+    public void A_check_validated_or_a_mask_dropped_through_a_name_in_another_case_counts_only_where_case_is_ignored()
+    {
+        const string script = "create table shop.Item (s varchar(9) masked with (function = 'default()') null, constraint ck_s check (s in ('a', 'b')));\nGO\n"
+            + "alter table shop.Item nocheck constraint all;\nGO\nalter table shop.item with check check constraint all;\nGO\nalter table shop.item alter column s drop masked;";
+
+        var ignored = Assert.Single(ReadUnder(Ignores, script).Model.Tables);
+        Assert.Null(Assert.Single(ignored.Checks).DisabledAt);
+        Assert.Null(Assert.Single(ignored.Columns).Mask);
+        foreach (var collation in new[] { Counts, null })
+        {
+            var table = Assert.Single(ReadUnder(collation, script).Model.Tables);
+            Assert.NotNull(Assert.Single(table.Checks).DisabledAt);
+            Assert.NotNull(Assert.Single(table.Columns).Mask);
+        }
     }
 
     /// <summary>A definition, and a string that makes an object of its name in another case.</summary>
@@ -484,7 +518,14 @@ public class DefinitionsInEffectTests
         // The altered object may stand before the script, which shows nothing of it, so an ALTER doesn't say that the string's object is its own.
         foreach (var collation in new[] { Counts, null })
         {
+            // Where the script's own statements define both names and case counts, that is an error, as any two such definitions are.
             var read = ReadUnder(collation, script);
+            if (collation is not null && read.Diagnostics.Count > 0)
+            {
+                Assert.All(read.Diagnostics, d => Assert.Equal(SourceCodes.DefinedTwice, d.Code));
+                continue;
+            }
+
             Assert.Empty(read.Diagnostics);
             Assert.NotNull(Item(read).Redefinition?.InAnotherCaseThan);
         }

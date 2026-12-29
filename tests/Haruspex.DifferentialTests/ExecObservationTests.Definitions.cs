@@ -1,5 +1,7 @@
 using System.Globalization;
 using Haruspex.DifferentialTests.Server;
+using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Sources;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
@@ -146,9 +148,39 @@ public partial class ExecObservationTests
     }
 
     [Theory]
+    [InlineData("PROCEDURE dbo.{0} AS SELECT {1} AS v;", "EXEC dbo.obs_Item;")]
+    [InlineData("VIEW dbo.{0} AS SELECT {1} AS v;", "SELECT v FROM dbo.obs_Item;")]
+    [InlineData("FUNCTION dbo.{0}() RETURNS varchar(5) AS BEGIN RETURN {1} END;", "SELECT dbo.obs_Item();")]
+    public async Task An_alter_in_another_case_changes_an_object_that_stood_before_the_script_where_case_counts(string definition, string read)
+    {
+        string As(string verb, string name, string value) => $"{verb} {string.Format(CultureInfo.InvariantCulture, definition, name, value)}";
+        var (created, altered, other) = (As("CREATE", "obs_Item", "1"), As("ALTER", "obs_Item", "1"), As("ALTER", "obs_item", "'a'"));
+
+        // The other stood before. The script then creates the first, or alters one that stood too, and no statement fails.
+        var stood = As("CREATE", "obs_item", "0");
+        Assert.Equal("1", await ReadUnder("Latin1_General_100_CS_AS", $"{stood}\nGO\n{created}\nGO\n{other}", read));
+        Assert.Equal("1", await ReadUnder("Latin1_General_100_CS_AS", $"{stood}\nGO\n{As("CREATE", "obs_Item", "0")}\nGO\n{altered}\nGO\n{other}", read));
+
+        // Where case is ignored there is one object, which each ALTER replaces.
+        Assert.Equal("a", await ReadUnder("Latin1_General_100_CI_AS", $"{created}\nGO\n{other}", read));
+        Assert.Equal("a", await ReadUnder("Latin1_General_100_CI_AS", $"{stood}\nGO\n{altered}\nGO\n{other}", read));
+
+        // haruspex is given the script alone. An altered function is unknown in any case (decision 0080).
+        foreach (var script in new[] { $"{created}\nGO\n{other}", $"{altered}\nGO\n{other}" })
+        {
+            using var dir = new TempDirectory();
+            dir.File("a.sql", script);
+            Assert.Equal(SourceCodes.DefinedTwice, Assert.Single(SqlScriptFolder.Read(dir.Path, collation: "Latin1_General_100_CS_AS", catalogCollation: CatalogCollations.DatabaseDefault).Diagnostics).Code);
+            var either = SqlScriptFolder.Read(dir.Path);
+            Assert.Empty(either.Diagnostics);
+            Assert.NotNull(Assert.Single([.. either.Model.Procedures.Select(p => p.Redefinition), .. either.Model.Functions.Select(f => f.Redefinition), .. either.Model.Views.Select(v => v.Redefinition)]));
+        }
+    }
+
+    [Theory]
     [InlineData("ALTER PROCEDURE dbo.obs_item AS SELECT 'a' AS v;", 208)]
     [InlineData("DROP PROCEDURE dbo.obs_item;", 3701)]
-    public async Task An_alter_or_a_drop_in_another_case_is_refused_where_case_counts(string statement, int refused)
+    public async Task An_alter_or_a_drop_in_another_case_is_refused_where_case_counts_and_no_other_object_stands(string statement, int refused)
     {
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CS_AS");
         var token = TestContext.Current.CancellationToken;

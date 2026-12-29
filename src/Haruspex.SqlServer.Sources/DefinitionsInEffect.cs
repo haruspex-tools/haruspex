@@ -49,7 +49,7 @@ internal static class DefinitionsInEffect
         {
             if (created.ContainsKey(name))
                 continue;
-            if (alterAloneStands && each is [{ Altered: { } only }] && otherwise(name) is null && made(name) is null)
+            if (alterAloneStands && each is [{ Altered: { } only, Why.InAnotherCaseThan: null }] && otherwise(name) is null && made(name) is null)
                 yield return only;
             else if (each[0].Altered is { } altered)
                 yield return changed(altered, each.Count > 1 ? each[1].Why : otherwise(name) ?? made(name) ?? each[0].Why);

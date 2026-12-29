@@ -42,6 +42,15 @@ internal sealed class ObjectsMeant(NameComparison names, IEnumerable<ObjectName>
     }
 
     /// <summary>
+    /// Whether <paramref name="written"/>, with its schema, is surely <paramref name="named"/>: written in another case it may be a second object's, which stood before the script,
+    /// unless the collation is known to ignore case. What adds a claim asks this.
+    /// </summary>
+    /// <param name="written">The name as the statement writes it.</param>
+    /// <param name="named">An object the source declares.</param>
+    public bool Surely(ObjectName written, ObjectName named) =>
+        written == named && Names.Compare(written.Schema, named.Schema) == NameMatch.Same && Names.Compare(written.Name, named.Name) == NameMatch.Same;
+
+    /// <summary>
     /// Whether one part of a name as written, or a column's or a constraint's, may be <paramref name="name"/>: the database may take one for the other, or
     /// some value of a SQLCMD variable in either makes them one (<see cref="WrittenName"/>).
     /// </summary>

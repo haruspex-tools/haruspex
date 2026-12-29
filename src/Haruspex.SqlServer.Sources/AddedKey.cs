@@ -27,9 +27,9 @@ internal sealed record AddedKey(ObjectName Table, UniqueKey Key, KeyRuns Runs)
     /// The table with the keys added to it. One that names a column the table lacks is passed over, since SQL Server refuses it;
     /// a primary key is the table's primary key, unless it declares one already, which SQL Server refuses too.
     /// </summary>
-    public static Table Into(Table table, IEnumerable<AddedKey> added)
+    public static Table Into(Table table, IEnumerable<AddedKey> added, ObjectsMeant objects)
     {
-        var keys = added.Where(a => a.Table == table.Name && a.Key.Columns.All(c => table.Column(c) is not null)).Select(a => a.Key).ToList();
+        var keys = added.Where(a => objects.Surely(a.Table, table.Name) && a.Key.Columns.All(c => table.Column(c) is not null)).Select(a => a.Key).ToList();
         if (keys.Count == 0)
             return table;
         var primary = table.PrimaryKey.Count == 0 && keys.FirstOrDefault(k => k.IsPrimaryKey) is { } key ? key.Columns : table.PrimaryKey;
