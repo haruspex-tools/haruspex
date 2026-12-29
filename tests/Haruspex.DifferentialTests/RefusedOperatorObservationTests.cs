@@ -215,6 +215,26 @@ public partial class RefusedOperatorObservationTests(SqlServerFixture server)
         return modules;
     }
 
+    /// <summary>What a product may start with, and what may follow it: the type of the whole decides whether a <c>~</c> before a sign is refused.</summary>
+    private static readonly string[] Signs = ["~-", "~+", "~- -", "~", "-~", "-~-", "-", "~-~-", "1 + ~-", "1 - ~", "2 * ~", "2 * -"];
+
+    private static readonly string[] First = ["g.i", "3", "1.5", "g.dc", "g.f", "g.d", "(g.i)", "(-g.i)", "(g.i / 1.5)", "CAST(g.i AS tinyint)", "CAST(g.i AS bit)", "NULL", "2147483647"];
+
+    private static readonly string[] Follows = ["", "/ 1.5", "* 2", "% 7", "/ g.dc", "* g.f", "* CAST(3 AS tinyint)", "* 2 / 1.5", "/ 1.5 * 2", "+ 1.5", "& 1", "* 2 & g.f", "* NULL"];
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_bit_not_before_a_sign_is_refused_by_the_type_of_the_product(int level)
+    {
+        // The server reads ~-a / 1.5 as ~(-(a / 1.5)), which is a numeric, and refuses it (8117). ~a / 1.5 is (~a) / 1.5, and is created. Left out are a sign after an operand and
+        // before another product, and a string beside a number, whose result has no known type: what is refused for either goes unsaid.
+        var forms = Signs.SelectMany(s => First.SelectMany(a => Follows.Select(b => $"{s}{a} {b}".TrimEnd())))
+            .Where(f => !(f.StartsWith("2 * ", StringComparison.Ordinal) && Follows.Skip(1).Any(b => b[0] is '/' or '*' or '%' && f.EndsWith(b, StringComparison.Ordinal))));
+        await RefusedModules.Compared(server, Schema[..Schema.LastIndexOf("\nGO", StringComparison.Ordinal)], [.. forms.Select(f => $"SELECT {f} AS z FROM dbo.g AS g;")], level, 100);
+    }
+
     private static async Task<string?> Created(DatabaseSession session, string definition, CancellationToken token)
     {
         await using var command = session.Command(definition);

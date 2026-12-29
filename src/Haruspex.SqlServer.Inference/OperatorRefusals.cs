@@ -13,7 +13,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="level">The database's compatibility level, or null where it isn't known.</param>
 internal sealed class OperatorRefusals(int? level) : ICreateCheck
 {
-    /// <summary>Each sign that a product takes from its first operand, and that product (<see cref="OperandTypes.Unsigned"/>).</summary>
+    /// <summary>Each sign and <c>~</c> that is of a product and not of its first operand, and that product (<see cref="OperandTypes.Signs"/>).</summary>
     private readonly Dictionary<TSqlFragment, BinaryExpression> signed = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The products with a sign inside them, which the server groups otherwise than the parser does (<see cref="OperandTypes.SignsWithin"/>).</summary>
@@ -95,12 +95,9 @@ internal sealed class OperatorRefusals(int? level) : ICreateCheck
             return;
 
         // The outermost product comes first, and is what a sign before the chain is of.
-        var left = OperandTypes.Unsigned(binary);
-        if (!ReferenceEquals(left, binary.FirstExpression))
-            signed.TryAdd(binary.FirstExpression, binary);
-        else if (OperandTypes.IsProduct(binary))
+        if (OperandTypes.IsProduct(binary))
             SignedChain(binary);
-        if (scope.TypeOf(left) is { } l && scope.TypeOf(binary.SecondExpression) is { } r && OperandPairs.Refusal(op, l.Type, r.Type, level) is { } error)
+        if (scope.TypeOf(OperandTypes.Unsigned(binary)) is { } l && scope.TypeOf(binary.SecondExpression) is { } r && OperandPairs.Refusal(op, l.Type, r.Type, level) is { } error)
         {
             var symbol = Symbol(binary.BinaryExpressionType);
             Add(found, binary, new ModuleRefusal($"{Text(binary)} has operands of {l.Text} and {r.Text}, which SQL Server refuses (error {error})", Remedy(op, $"`{symbol}`", l, r)));
@@ -144,14 +141,14 @@ internal sealed class OperatorRefusals(int? level) : ICreateCheck
         }
     }
 
-    /// <summary>Records that the sign before a chain of products is of the whole chain, not of the first product in it.</summary>
+    /// <summary>Records that the signs before a chain of products are of the whole chain, not of the first product in it.</summary>
     private void SignedChain(BinaryExpression outermost)
     {
         var first = outermost.FirstExpression;
         while (first is BinaryExpression inner && OperandTypes.IsProduct(inner))
             first = inner.FirstExpression;
-        if (first is UnaryExpression { UnaryExpressionType: not UnaryExpressionType.BitwiseNot })
-            signed.TryAdd(first, outermost);
+        foreach (var sign in OperandTypes.Signs(first))
+            signed.TryAdd(sign, outermost);
     }
 
     private bool Pair(TSqlFragment whole, PairOperator op, ScalarExpression left, ScalarExpression right, CreateScope scope, List<PlacedRefusal> found) =>

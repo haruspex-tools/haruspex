@@ -511,17 +511,19 @@ internal sealed class OperandTypes(Summaries summaries)
 
     /// <summary>
     /// What an operator of two operands gives, where the server takes them. A minus before a
-    /// product is the product's (<see cref="Unsigned"/>), and changes no type.
+    /// product is the product's (<see cref="Unsigned"/>), and makes a <c>smallint</c> of a <c>tinyint</c>.
+    /// Whether the server takes a <c>~</c> before a sign and the product is for <see cref="OperatorRefusals"/> to say.
     /// </summary>
     private OperandType? Computed(BinaryExpression binary, QueryScope scope, Binder binder)
     {
         var (left, right) = (Of(Unsigned(binary), scope, binder), Of(binary.SecondExpression, scope, binder));
         if (left == OperandType.Null && right == OperandType.Null)
             return IsBareNull(binary, scope, binder) is false ? new OperandType(Int, false) : null;
-        return SignsWithin(binary) ? null
+        var result = SignsWithin(binary) ? null
             : left == OperandType.Null && right is not null ? BesideNull(binary.BinaryExpressionType, right)
             : right == OperandType.Null && left is not null ? BesideNull(binary.BinaryExpressionType, left)
             : Result(binary.BinaryExpressionType, left, right);
+        return result is not null && IsProduct(binary) && Signs(binary.FirstExpression).Any(s => s.UnaryExpressionType == UnaryExpressionType.Negative) ? Signed(UnaryExpressionType.Negative, result) : result;
     }
 
     /// <summary>
@@ -533,13 +535,42 @@ internal sealed class OperandTypes(Summaries summaries)
         : Result(op, given, type.IsString ? new OperandType(ScalarType.CharacterString(national: false, varying: true, 1), false) : type.IsBinary ? new OperandType(ScalarType.ByteString(varying: true, 1), false) : given);
 
     /// <summary>
-    /// The left operand the server gives a binary operator: without its sign where a product follows, since <c>-a * b</c> is
+    /// The left operand the server gives a binary operator: without its signs where a product follows, since <c>-a * b</c> is
     /// <c>-(a * b)</c> to the server, though ScriptDom parses it as <c>(-a) * b</c> (observed:
     /// <c>A_sign_before_a_product_negates_the_product</c>).
     /// </summary>
     /// <param name="binary">The operator.</param>
     internal static ScalarExpression Unsigned(BinaryExpression binary) =>
-        IsProduct(binary) && binary.FirstExpression is UnaryExpression { UnaryExpressionType: not UnaryExpressionType.BitwiseNot, Expression: var operand } ? operand : binary.FirstExpression;
+        IsProduct(binary) && Signs(binary.FirstExpression).LastOrDefault() is { } innermost ? innermost.Expression : binary.FirstExpression;
+
+    /// <summary>
+    /// What stands before <paramref name="operand"/> and is of the whole product that follows it to the server, from the outside in: each sign, and a <c>~</c> with a sign after it. <c>~a * b</c>
+    /// is <c>(~a) * b</c>, but <c>~-a * b</c> is <c>~(-(a * b))</c> (observed: <c>A_bit_not_before_a_sign_is_refused_by_the_type_of_the_product</c>).
+    /// </summary>
+    /// <param name="operand">An operand with a product after it.</param>
+    internal static IEnumerable<UnaryExpression> Signs(ScalarExpression operand)
+    {
+        for (var next = operand as UnaryExpression; next is not null && TakesProduct(next); next = next.Expression as UnaryExpression)
+            yield return next;
+
+        static bool TakesProduct(UnaryExpression unary)
+        {
+            var last = unary;
+            while (last is { UnaryExpressionType: UnaryExpressionType.BitwiseNot, Expression: UnaryExpression inner })
+                last = inner;
+            return last.UnaryExpressionType != UnaryExpressionType.BitwiseNot;
+        }
+    }
+
+    /// <summary>Whether a <c>~</c> before the first operand of a chain of products is of the whole chain (<see cref="Signs"/>).</summary>
+    /// <param name="product">The chain.</param>
+    internal static bool HasBitNotBefore(ScalarExpression product)
+    {
+        var first = product;
+        while (first is BinaryExpression inner && IsProduct(inner))
+            first = inner.FirstExpression;
+        return Signs(first).Any(s => s.UnaryExpressionType == UnaryExpressionType.BitwiseNot);
+    }
 
     /// <summary>
     /// Whether <paramref name="binary"/> ends a chain of products with a sign after its first operand: <c>a * -b * c</c> is
@@ -550,7 +581,7 @@ internal sealed class OperandTypes(Summaries summaries)
     {
         for (var inner = binary; IsProduct(inner) && inner.FirstExpression is BinaryExpression before && IsProduct(before); inner = before)
         {
-            if (before.SecondExpression is UnaryExpression { UnaryExpressionType: not UnaryExpressionType.BitwiseNot })
+            if (Signs(before.SecondExpression).Any())
                 return true;
         }
 

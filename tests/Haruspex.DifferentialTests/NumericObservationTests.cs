@@ -134,6 +134,21 @@ public class NumericObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task A_bit_not_before_a_sign_is_of_the_product()
+    {
+        // ~-ti * ti is ~(-(ti * ti)): the minus makes a smallint. ~ti * ti is (~ti) * ti, a tinyint, and a plus changes no type.
+        Assert.Equal(
+            "a smallint, b tinyint, c tinyint, d smallint, e int, f int",
+            await Describe($"SELECT ~-ti * ti AS a, ~ti * ti AS b, ~+ti * ti AS c, -~-ti * ti AS d, ~-ti * 2 AS e, ~-i % 7 AS f FROM {Row}"));
+        Assert.Equal(8117, await DescribeError($"SELECT ~-i / d AS a FROM {Row}"));
+
+        // -(1 / 2) is 0, whose bits turned are -1; (~-1) / 2 would be 0.
+        var outcome = await Run("SELECT CONCAT(~-1 / 2, ' ', ~-4 * 3, ' ', (~-4) * 3) AS c;");
+        Assert.Null(outcome.Error);
+        Assert.Equal("c: -1 11 9", outcome.Sets[0]);
+    }
+
+    [Fact]
     public async Task A_negative_decimal_literal_counts_its_own_digits()
     {
         // Only an int literal counts one more: a decimal literal is numeric of its own digits, negated or not.

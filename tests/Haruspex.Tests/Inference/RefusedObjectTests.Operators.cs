@@ -142,4 +142,27 @@ public partial class RefusedObjectTests
             }
         }
     }
+
+    [Theory]
+    // A ~ before a sign is of the product after it to the server: ~-a / 1.5 is ~(-(a / 1.5)). Without a sign, or with parentheses, it is a's.
+    [InlineData("~-w.id / 1.5", "~-w.id / 1.5 has an operand of numeric")]
+    [InlineData("~+w.id / 1.5", "~+w.id / 1.5 has an operand of numeric")]
+    [InlineData("-~-w.id / 1.5", "-~-w.id / 1.5 has an operand of numeric")]
+    [InlineData("~-w.id * 2 / 1.5", "~-w.id * 2 / 1.5 has an operand of numeric")]
+    [InlineData("~w.id / 1.5", null)]
+    [InlineData("(~-w.id) / 1.5", null)]
+    [InlineData("~(-w.id) / 1.5", null)]
+    [InlineData("~-w.id * 2", null)]
+    [InlineData("~-w.id + 1.5", null)]
+    [InlineData("2 * ~-w.id", null)]
+    [InlineData("2 * ~-w.id / 1.5", null)]
+    public void A_bit_not_before_a_sign_is_of_the_product(string expression, string? refusal)
+    {
+        var (outcome, _) = InKind("procedure", "", $"SELECT {expression} AS z FROM dbo.w AS w", "Latin1_General_100_CI_AS", 170, Typed);
+        var found = Refusals(outcome).Select(r => r.Message).ToList();
+        if (refusal is null)
+            Assert.Empty(found);
+        else
+            Assert.Contains(refusal, Assert.Single(found), StringComparison.Ordinal);
+    }
 }

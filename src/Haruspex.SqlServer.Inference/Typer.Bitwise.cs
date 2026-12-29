@@ -82,15 +82,14 @@ internal sealed partial class Typer
         operand.Type.IsString ? ConversionReasons(summaries.Session, value, expression, to, Conversions.Converts(operand, to), At(at)) : [];
 
     /// <summary><c>~a</c>: a's type, an integer or a bit, null when a is; any other type is refused (8117), so unknown.</summary>
-    private Value BitwiseNot(UnaryExpression unary, ReadScope scope)
+    private Value BitwiseNot(Value operand, ScalarExpression at)
     {
-        var operand = Expression(unary.Expression, scope);
         if (operand.Shape is UnknownShape)
             return operand;
         if (TypeOf(operand) is not { } type)
-            return NotModelled(unary, "an operand of this type is not modelled yet.");
+            return NotModelled(at, "an operand of this type is not modelled yet.");
         return Bitwise.Not(type) is { } not
-            ? Typed(not, operand.NullableBecause, unary)
-            : NotModelled(unary, $"SQL Server refuses ~ of {type.Text}.");
+            ? Typed(not, operand.NullableBecause, at)
+            : NotModelled(at, $"SQL Server refuses ~ of {type.Text}.");
     }
 }

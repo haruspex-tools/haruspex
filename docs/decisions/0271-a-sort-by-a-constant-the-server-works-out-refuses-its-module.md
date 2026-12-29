@@ -21,8 +21,8 @@
 | `IIF` and `CASE` whose conditions, up to the one that holds, compare two | the highest of its results' |
 
 - **A step whose own type doesn't hold its result is kept,** and the module is created: `2147483647 + 1 - 1`, or two of `tinyint` that add up to 300. So is a division by 0.
-- **A sign before a product is worked out after it,** as the server reads `-a * b`. `-CAST(200 AS tinyint) * CAST(2 AS tinyint)` is created: 400 is no `tinyint`, though -400 is a `smallint`. Nothing is said of a sign
-  inside a chain of products, or of `~` before a sign and a product.
+- **A sign before a product is worked out after it,** as the server reads `-a * b`. `-CAST(200 AS tinyint) * CAST(2 AS tinyint)` is created: 400 is no `tinyint`, though -400 is a `smallint`. A `~` before such a sign is
+  worked out after the product too. Nothing is said of a sign inside a chain of products.
 - **5308 is for an `int` from 1,** which could be a column's position. Any other constant gets 5309: `0`, a `NULL`, a `bigint`, and `NULLIF(300, 1)`, which is a `smallint`.
 - **A choice may have a column or a variable in it,** where it isn't the one taken: `COALESCE(1, id)` is a constant. Its type still counts, so `COALESCE(1, b)` gets 5309 where `b` is a `bigint`.
 - **The rest reads something:** `id * 0`, `@v + 1`, `(SELECT 1)` and a derived table's column that is a literal are created.

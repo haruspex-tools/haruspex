@@ -1767,7 +1767,9 @@ operators, with no difference; that took 14 minutes, so the grid kept as a test 
   `-70000.0` too: the sign is not a digit). A sign binds more loosely than `*`, `/` and `%`, so `-70000 * d` is
   `-(70000 * d)` on the server, counting five, where the parser gives `(-70000) * d`; `Typer.SignedProduct` types the product
   and negates it, and a sign inside a chain, `d * -7 * 1`, which the server reads as `d * -(7 * 1)`, is unknown
-  (`A_sign_before_a_product_negates_the_product`).
+  (`A_sign_before_a_product_negates_the_product`). A `~` before a sign goes with it: `~-a / 1.5` is `~(-(a / 1.5))`, which is refused
+  (8117), and `~a / 1.5` is `(~a) / 1.5` (`A_bit_not_before_a_sign_is_refused_by_the_type_of_the_product`,
+  `A_bit_not_before_a_sign_is_of_the_product`). A value signed more than once before a product, such as `- -a % b` or `~-~-a / b`, is unknown.
   A `bit` beside another number is converted to that number's own type, a decimal's precision and scale too (`bit * decimal(10,2)`
   is `decimal(21,4)`, that is `decimal(10,2) * decimal(10,2)`); two bits are an error (402), and so is negating one (8117)
   (`A_bit_beside_a_number_takes_the_numbers_type_and_two_bits_are_an_error`; it does not count as `decimal(1,0)`). The result is `numeric` when either operand is.

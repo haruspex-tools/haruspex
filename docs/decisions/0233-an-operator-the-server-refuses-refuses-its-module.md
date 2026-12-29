@@ -33,7 +33,7 @@ particular, unknown are:
 - a `hierarchyid`, `geometry` or `geography`: haruspex doesn't model these types ([HAR2007](../diagnostics/HAR2007.md)), so though the table has their
   answers, no operand of one is refused yet;
 - any column of a `PIVOT` or an `UNPIVOT`;
-- a sign inside a chain of products, `a * -b * c`, which the server reads as `a * -(b * c)`;
+- a sign inside a chain of products, `a * -b * c`, which the server reads as `a * -(b * c)`, or a `~` with a sign after it there;
 - a column of a view or function that takes part in a cycle, so that the answer is the same whichever module is asked about first.
 
 A column that is only `NULL`, through a derived table, a `VALUES` list, a set operation or a CTE, is the `NULL` literal, as it is to the server

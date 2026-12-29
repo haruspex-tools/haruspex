@@ -98,14 +98,9 @@ internal sealed record WorkedConstant(BuiltInType Type, long? Value)
                 first = step.FirstExpression;
             }
 
-            var negative = false;
-            while (first is UnaryExpression { UnaryExpressionType: not UnaryExpressionType.BitwiseNot } sign)
-            {
-                negative ^= sign.UnaryExpressionType == UnaryExpressionType.Negative;
-                first = sign.Expression;
-            }
-
-            if (OperandTypes.SignsWithin(whole) || Over(first) || steps.Any(s => Over(s.SecondExpression)) || Read(first) is not { Type: var type, Value: { } value })
+            var signs = OperandTypes.Signs(first).ToList();
+            first = signs.LastOrDefault()?.Expression ?? first;
+            if (OperandTypes.SignsWithin(whole) || Read(first) is not { Type: var type, Value: { } value })
                 return null;
             foreach (var step in steps)
             {
@@ -117,11 +112,15 @@ internal sealed record WorkedConstant(BuiltInType Type, long? Value)
                 value = next;
             }
 
-            return !negative ? new WorkedConstant(type, value) : Held(type == BuiltInType.TinyInt ? BuiltInType.SmallInt : type, -(Int128)value);
+            foreach (var sign in Enumerable.Reverse(signs))
+            {
+                type = sign.UnaryExpressionType == UnaryExpressionType.Negative && type == BuiltInType.TinyInt ? BuiltInType.SmallInt : type;
+                if (Held(type, Signed(sign.UnaryExpressionType, value, type)) is not { Value: { } next })
+                    return null;
+                value = next;
+            }
 
-            // The server takes the bits of the product too where a sign follows the ~.
-            static bool Over(ScalarExpression operand) =>
-                operand is UnaryExpression { UnaryExpressionType: UnaryExpressionType.BitwiseNot, Expression: UnaryExpression sign } && (sign.UnaryExpressionType != UnaryExpressionType.BitwiseNot || Over(sign));
+            return new WorkedConstant(type, value);
         }
 
         /// <summary>A step's result where its type holds it.</summary>

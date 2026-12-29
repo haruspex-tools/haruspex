@@ -109,7 +109,7 @@ internal static class BareNull
             BinaryExpressionType.BitwiseAnd or BinaryExpressionType.BitwiseOr or BinaryExpressionType.BitwiseXor or BinaryExpressionType.LeftShift or BinaryExpressionType.RightShift => null,
 
             // A minus before a product is before what the product gives.
-            _ => !(OperandTypes.IsProduct(binary) && binary.FirstExpression is UnaryExpression { UnaryExpressionType: UnaryExpressionType.Negative }),
+            _ => !(OperandTypes.IsProduct(binary) && OperandTypes.Signs(binary.FirstExpression).Any(s => s.UnaryExpressionType == UnaryExpressionType.Negative)),
         };
     }
 }

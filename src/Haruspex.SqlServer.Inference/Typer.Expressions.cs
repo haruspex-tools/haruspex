@@ -684,9 +684,11 @@ internal sealed partial class Typer
         // is the server's grouping's (observed: A_sign_before_a_product_negates_the_product).
         if (op is '*' or '/' or '%')
         {
-            if (binary.FirstExpression is UnaryExpression { UnaryExpressionType: UnaryExpressionType.Negative or UnaryExpressionType.Positive } sign)
+            if (OperandTypes.Signs(binary.FirstExpression).FirstOrDefault() is { } sign)
                 return SignedProduct(binary, sign, op, scope);
-            if (binary.FirstExpression is BinaryExpression { BinaryExpressionType: BinaryExpressionType.Multiply or BinaryExpressionType.Divide or BinaryExpressionType.Modulo, SecondExpression: UnaryExpression { UnaryExpressionType: UnaryExpressionType.Negative or UnaryExpressionType.Positive } })
+            if (OperandTypes.HasBitNotBefore(binary))
+                return NotModelled(binary, "a ~ before a sign takes in the whole chain of *, / and % after it on the server, which is not modelled.");
+            if (binary.FirstExpression is BinaryExpression before && OperandTypes.IsProduct(before) && OperandTypes.Signs(before.SecondExpression).Any())
                 return NotModelled(binary, "a sign inside a chain of *, / and % takes in the rest of the chain on the server, which is not modelled.");
         }
 
@@ -695,10 +697,13 @@ internal sealed partial class Typer
 
     /// <summary>
     /// <c>-a * b</c>, <c>-a / b</c> or <c>-a % b</c> as the server groups it, <c>-(a * b)</c>: the product of <c>a</c> and
-    /// <c>b</c>, negated (<see cref="Negated"/>). A sign that negates nothing, <c>+</c>, leaves the product as it is.
+    /// <c>b</c>, negated (<see cref="Negated"/>). A sign that negates nothing, <c>+</c>, leaves the product as it is. A <c>~</c> before
+    /// the sign is of the signed product (observed: <c>A_bit_not_before_a_sign_is_of_the_product</c>).
     /// </summary>
     private Value SignedProduct(BinaryExpression binary, UnaryExpression sign, char op, ReadScope scope)
     {
+        if (sign is { UnaryExpressionType: UnaryExpressionType.BitwiseNot, Expression: UnaryExpression inner })
+            return BitwiseNot(SignedProduct(binary, inner, op, scope), binary);
         if (Strip(sign.Expression) is UnaryExpression)
             return NotModelled(binary, "a value signed more than once before a product is not modelled.");
         var product = Operation(binary, sign.Expression, binary.SecondExpression, op, scope);
@@ -769,7 +774,7 @@ internal sealed partial class Typer
     private Value Unary(UnaryExpression unary, ReadScope scope)
     {
         if (unary.UnaryExpressionType == UnaryExpressionType.BitwiseNot)
-            return BitwiseNot(unary, scope);
+            return BitwiseNot(Expression(unary.Expression, scope), unary);
         // A literal signed twice, -(-2147483648), is numeric(38,0) on the server, whichever way the parser splits the signs
         // (observed, A_literals_type_is_its_own_digits_or_characters), and is not modelled.
         if (Strip(unary.Expression) is UnaryExpression && LiteralOf(unary) is not null)
