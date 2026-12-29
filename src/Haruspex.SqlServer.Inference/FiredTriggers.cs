@@ -48,6 +48,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     private TriggerRefusal? Refused(Trigger trigger, ObjectName name) => ModuleRefusals.Of(summaries, trigger) switch
     {
         { Sure: true, Why: var sure } => new($"SQL Server refuses to create the project's trigger {trigger.Name} on {name} ({trigger.Span}): {sure.Why}", Sure: true),
+        { Why.Doubt: { } doubt } => new($"of the project's trigger {trigger.Name} on {name} ({trigger.Span}): {doubt}", Sure: false),
         { Why: var refused } => new($"the project's trigger {trigger.Name} on {name} ({trigger.Span}) is either refused by SQL Server or fails when it reaches {refused.Reached}: {refused.Why}", Sure: false),
         null => null,
     };
@@ -69,7 +70,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
                 Warn(written, at, visited);
             foreach (var name in resolved)
             {
-                if (Reaches(name, events, binder, at, visited) is { } why)
+                if (Reaches(name, events, binder, at, visited, target.MayBeAlias.Contains(written)) is { } why)
                     return Fired.None with { Why = new UnknownShape(IrUnknownReason.TriggerResults, $"The write at {at} {why}", at) };
             }
         }
@@ -128,7 +129,11 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
 
     /// <summary>How writing <paramref name="name"/> fires a trigger that may return results, as words; null when it fires none.</summary>
     /// <param name="binder">The binder of the body the write is in, which resolves the names written underneath too.</param>
-    private string? Reaches(ObjectName name, DmlEvents events, Binder binder, SourceLocation at, HashSet<Visit> visited)
+    /// <param name="mayBeAlias">
+    /// Whether the name may be an alias or a CTE of the write (<see cref="DmlTarget.MayBeAlias"/>), so that the project may lack nothing where it defines no such object. What the
+    /// alias stands for is looked at beside it. Where it isn't the alias, the statement fails or writes what isn't seen, and it counts as that without a warning.
+    /// </param>
+    private string? Reaches(ObjectName name, DmlEvents events, Binder binder, SourceLocation at, HashSet<Visit> visited, bool mayBeAlias = false)
     {
         // A rename or a move brings the object's triggers with it (observed: A_renamed_object_returns_what_is_written_beside_what_is_said_of_it).
         foreach (var (origin, move) in Origins(name))
@@ -137,11 +142,11 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
                 return $"writes {name}, which the {move.Statement} at {move.At} may make of {origin}, and {why}";
         }
 
-        return ReachesAsNamed(name, events, binder, at, visited);
+        return ReachesAsNamed(name, events, binder, at, visited, mayBeAlias);
     }
 
     /// <summary>As <see cref="Reaches"/>, of the object the source declares under <paramref name="name"/> alone.</summary>
-    private string? ReachesAsNamed(ObjectName name, DmlEvents events, Binder binder, SourceLocation at, HashSet<Visit> visited)
+    private string? ReachesAsNamed(ObjectName name, DmlEvents events, Binder binder, SourceLocation at, HashSet<Visit> visited, bool mayBeAlias = false)
     {
         // A script that can't be read may create a trigger on it, of any kind, which may return results: on a view, an INSTEAD OF trigger, which returns
         // its results in place of the write. It may create the table too, where the project defines none.
@@ -202,7 +207,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         }
 
         var view = model.FindReadable(name) as View;
-        if (!visited.Add(new WriteVisit(name, events)))
+        if (!visited.Add(new WriteVisit(name, events) { MayBeAlias = mayBeAlias }))
             return null;
 
         var under = events;
@@ -258,7 +263,10 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         // (observed: A_write_to_a_table_that_the_project_only_alters_or_drops_fires_a_trigger_that_it_lacks).
         if (isKnown)
             return null;
-        Warn(name.ToString(), Subject(name), at, visited);
+        if (mayBeAlias)
+            visited.Add(new UnseenVisit());
+        else
+            Warn(name.ToString(), Subject(name), at, visited);
         foreach (var other in model.Tables.Select(t => t.Name).Concat(model.Views.Select(v => v.Name)).Where(o => model.MayBeNamed(name, o)))
         {
             if (Reaches(other, events, binder, at, visited) is { } why)
@@ -284,6 +292,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         var events = remaining;
         var fires = model.TriggersOn(name).Where(t => (t.Events & events) != 0).ToList();
         fires.ForEach(summaries.NotFound.Fired);
+        fires.ForEach(summaries.Failing.Read);
         foreach (var trigger in fires)
         {
             var refused = Refused(trigger, name);
@@ -468,7 +477,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
                 Warn(written, at, visited);
             foreach (var name in resolved)
             {
-                if (Reaches(name, events, binder, at, visited) is { } why)
+                if (Reaches(name, events, binder, at, visited, target.MayBeAlias.Contains(written)) is { } why)
                     return $"writes at {at}, which {why}";
             }
         }
@@ -553,7 +562,11 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     private sealed record SynonymVisit(ObjectName Synonym, DmlEvents Events) : Visit;
 
     /// <summary>A table or view written as these statements, whose triggers for them were followed.</summary>
-    private sealed record WriteVisit(ObjectName Target, DmlEvents Events) : Visit;
+    private sealed record WriteVisit(ObjectName Target, DmlEvents Events) : Visit
+    {
+        /// <summary>Whether the write only may be of this object, so that one surely of it is still warned of.</summary>
+        public bool MayBeAlias { get; init; }
+    }
 
     /// <summary>A script that can't be read, whose foreign keys were followed to every table it may name.</summary>
     private sealed record KeysVisit(SourceLocation At) : Visit;

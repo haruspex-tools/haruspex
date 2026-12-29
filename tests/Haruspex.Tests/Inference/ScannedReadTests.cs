@@ -47,7 +47,12 @@ public class ScannedReadTests
     private static IrDocument Infer(string body) =>
         InferProcedure.Infer("dbo.p", ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p @code int AS\n{body}"));
 
-    private static IrCardinality Rows(string body) => (Infer(body).Objects[0].Results ?? throw new InvalidOperationException("Unknown results."))[^1].Cardinality;
+    private static IrCardinality Rows(string body)
+    {
+        var rows = (Infer(body).Objects[0].Results ?? throw new InvalidOperationException("Unknown results."))[^1].Cardinality;
+        AssumedScans.ComesBack(rows, ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p @code int AS\n{body}"));
+        return rows;
+    }
 
     private static void Bounded(bool bounded, string body) => Assert.Equal(bounded ? IrCardinality.AtMostOne : IrCardinality.Many, Rows(body));
 

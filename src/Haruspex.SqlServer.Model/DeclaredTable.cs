@@ -31,6 +31,12 @@ public sealed record DeclaredTable(
     public TableType? Type { get; init; }
 
     /// <summary>
+    /// What its definition declares beside its columns and <c>CHECK</c>s (<see cref="Table.Creation"/>), read as a table type's, which
+    /// takes the same clauses; null when the source doesn't give it.
+    /// </summary>
+    public TableCreation? Creation { get; init; }
+
+    /// <summary>
     /// Whether it is a table variable: one a body declares, a table-valued parameter or the table a multi-statement function
     /// returns, each named with <c>@</c>; not a temporary table, nor a CLR function's table.
     /// </summary>

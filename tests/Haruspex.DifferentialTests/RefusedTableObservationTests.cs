@@ -1,7 +1,6 @@
 using System.Globalization;
 using Haruspex.Cli;
 using Haruspex.DifferentialTests.Server;
-using Haruspex.SqlServer.Inference;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
@@ -50,6 +49,35 @@ public class RefusedTableObservationTests(SqlServerFixture server)
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
     }
 
+    [Theory]
+    [MemberData(nameof(Levels))]
+    public async Task Of_two_faults_of_a_table_the_server_reports_the_one_listed_and_each_refuses_what_holds_it(int level)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var before in TableFaults.Before)
+            Assert.Null(await RunAsync(session, before, token));
+        List<(int? Error, string Sql)> cases =
+        [
+            .. TableFaults.All.Select(f => ((int?)f.Error, TableFaults.Table("dbo.t", 0, f))),
+            .. TableFaults.Pairs.Select(p => ((int?)TableFaults.Reported(p.First, p.Second).Error, TableFaults.Table("dbo.t", 0, p.First, p.Second))),
+            .. TableFaults.All.Where(f => f is { IsOfAnyTable: true, IsUnsaid: false }).SelectMany(f => TableFaults.Held(f, "dbo.t")),
+        ];
+        var wrong = new List<string>();
+        foreach (var (error, sql) in cases)
+        {
+            var given = await RunAsync(session, sql, token);
+            if (given != error?.ToString(CultureInfo.InvariantCulture))
+                wrong.Add($"{sql}: {given ?? "created"}, not {error}");
+            if (given is null)
+                await RunAsync(session, $"DROP {sql.Split(' ')[1]} dbo.t;", token);
+        }
+
+        Assert.True(wrong.Count == 0, $"{wrong.Count} of {cases.Count}\n{string.Join("\n", wrong)}");
+    }
+
     /// <summary>
     /// Every table haruspex takes as created is, among tables made at random: <c>HARUSPEX_TABLES_COUNT</c> of them (300 when unset) from
     /// the seed <c>HARUSPEX_TABLES_SEED</c> (236 when unset). One it takes as created and the server refuses is a hole in its list.
@@ -67,7 +95,7 @@ public class RefusedTableObservationTests(SqlServerFixture server)
         var (count, seed) = (Setting("HARUSPEX_TABLES_COUNT", 300), Setting("HARUSPEX_TABLES_SEED", 236));
         var next = maker(new Random(seed));
         List<string> tables = [.. Enumerable.Range(0, count).Select(_ => next())];
-        var sure = Sure(definitions, tables);
+        var (sure, warned) = Said(definitions, tables);
 
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
@@ -79,31 +107,29 @@ public class RefusedTableObservationTests(SqlServerFixture server)
         {
             var refused = await RunAsync(session, tables[i], token);
             created += refused is null ? 1 : 0;
-            both += refused is null && sure.Contains(i) ? 1 : 0;
-            if (refused is not null && sure.Contains(i))
+            both += refused is null && sure.ContainsKey(i) ? 1 : 0;
+            if (refused is not null && sure.ContainsKey(i))
                 holes.Add($"{refused}: {tables[i]}");
+            if (warned.TryGetValue(i, out var said) && !RefusalsSaid.IsRight(tables[i], said, refused))
+                holes.Add($"{refused ?? "created"}, not {said}: {tables[i]}");
         }
 
-        TestContext.Current.TestOutputHelper?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"seed {seed}: {count} tables, {created} created, {both} of them surely"));
+        TestContext.Current.TestOutputHelper?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"seed {seed}: {count} tables, {created} created, {both} of them surely, and {warned.Count} said to be refused"));
         Assert.True(holes.Count == 0, string.Create(CultureInfo.InvariantCulture, $"seed {seed}, {holes.Count} of {sure.Count}:\n") + string.Join("\n", holes));
 
         // Were it sure of few, this would say little.
         Assert.True(both * 2 > created, string.Create(CultureInfo.InvariantCulture, $"sure of {both} of the {created} created"));
     }
 
-    /// <summary>The places of the tables haruspex takes as created: those a procedure over which, with an error of its own, it warns of.</summary>
-    private static HashSet<int> Sure(IReadOnlyList<string> definitions, List<string> tables)
+    /// <summary>The places of the tables haruspex takes as created, and of those it says are refused, with the error. One is taken as created where it warns of a procedure over it that has an error of its own.</summary>
+    private static (Dictionary<int, string> Created, Dictionary<int, string> Refused) Said(IReadOnlyList<string> definitions, List<string> tables)
     {
         using var dir = new TempDirectory();
         dir.File("tables.sql", string.Join("\nGO\n", [.. definitions, .. tables]));
         dir.File("procedures.sql", string.Join("\nGO\n", tables.Select((_, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS SELECT 5 AS z FROM dbo.t{i} AS q CROSS JOIN (SELECT 1) AS d;"))));
         var project = SqlProject.Load(dir.Path, "Latin1_General_100_CI_AS", compatibilityLevel: 170);
         Assert.Empty(project.Diagnostics);
-        return
-        [
-            .. project.Infer(project.Procedures).Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject)
-                .Select(d => int.Parse(d.Message["dbo.p".Length..d.Message.IndexOf(':', StringComparison.Ordinal)], CultureInfo.InvariantCulture)),
-        ];
+        return (RefusalsSaid.Of(project, 'p'), RefusalsSaid.Of(project, 't'));
     }
 
     /// <summary>Runs a batch, and gives the number of its first error, or null where it has none.</summary>

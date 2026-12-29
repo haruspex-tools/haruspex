@@ -233,10 +233,10 @@ internal static class AutoPlacement
             ? null
             : System.Text.RegularExpressions.Regex.Replace(expression, @"\bA\.(n|nn|id)\b", "t.id").Replace("B.n", "t.n", StringComparison.Ordinal);
 
-    /// <summary>Each list's forms over <c>t</c>'s identity column (<see cref="OverIdentity"/>), with the list's name.</summary>
+    /// <summary>Each list's forms over <c>t</c>'s identity column (<see cref="OverIdentity"/>), with the list's name. Each is given once, though several of a list's may become one.</summary>
     public static IEnumerable<(string List, string Form)> FormsOverIdentity() =>
         new[] { (nameof(Flat), Flat), (nameof(FlatGrouped), FlatGrouped), (nameof(BecomesTheColumn), BecomesTheColumn), (nameof(FlatButNotKept), FlatButNotKept) }
-            .SelectMany(l => l.Item2.Select(OverIdentity).OfType<string>().Select(f => (l.Item1, f)));
+            .SelectMany(l => l.Item2.Select(OverIdentity).OfType<string>().Distinct(StringComparer.Ordinal).Select(f => (l.Item1, f)));
 
     /// <summary>Forms of no kept kind that read columns of <c>t</c> other than its identity column, which they can only become.</summary>
     public static readonly string[] OverOtherColumns = ["IIF(1=1, t.n, 0)", "CAST(t.n AS int)", "NULLIF(t.k, NULL)", "CASE WHEN 1=1 THEN t.n END", "+t.n", "COALESCE(NULL, t.k)"];

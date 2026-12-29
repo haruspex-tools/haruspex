@@ -94,6 +94,17 @@ public partial class GraphTableObservationTests
     }
 
     [Fact]
+    public async Task A_graph_paths_last_value_counts_the_digits_of_what_its_argument_folds_to_but_min_and_max_their_types() =>
+        // IIF(1 = 1, 3, f.id) is folded to 3 in arithmetic, and LAST_VALUE of it is the last step's, still folded: 1.0 / x is
+        // numeric(7,6). MIN and MAX of it are ints of 10 digits, as LAST_VALUE of a column is.
+        Assert.Equal(
+            ["numeric(7,6)", "numeric(13,12)", "numeric(13,12)", "numeric(13,12)"],
+            (await DescribedAtBothLevels(
+                [Kinds],
+                [.. ((string[])["LAST_VALUE(IIF(1 = 1, 3, f.id))", "MIN(IIF(1 = 1, 3, f.id))", "MAX(IIF(1 = 1, 3, f.id))", "LAST_VALUE(f.id)"]).Select(e =>
+                    $"SELECT 1.0 / {e} WITHIN GROUP (GRAPH PATH) AS v FROM dbo.obs_kind AS p, dbo.obs_hop FOR PATH AS h, dbo.obs_kind FOR PATH AS f WHERE MATCH(SHORTEST_PATH(p(-(h)->f)+))")])).Select(t => t.Split(' ')[0]));
+
+    [Fact]
     public async Task A_graph_path_aggregate_is_null_only_where_its_argument_is()
     {
         // Over a NOT NULL column never NULL, on paths of one step and of two, with + and with {1,3}: a quantifier starts at 1

@@ -1,3 +1,4 @@
+using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
@@ -24,7 +25,7 @@ internal static class ModuleRefusals
     /// <summary>The first refusal of <paramref name="module"/>, or null.</summary>
     /// <param name="summaries">The run's summaries, whose model's declared level counts and whose bindings are used.</param>
     /// <param name="module">
-    /// A view, function, procedure or trigger; or a table, whose own expressions alone are looked at, and only so that what reads it is known to be deferred.
+    /// A view, function, procedure, trigger, table, type or sequence.
     /// </param>
     public static FoundRefusal? Of(Summaries summaries, SchemaObject module)
     {
@@ -33,19 +34,26 @@ internal static class ModuleRefusals
         var model = summaries.Model;
         var binder = summaries.Bindings.For(module.Span, SchemaSearch.Within(module));
         var (writes, parsed) = Writes(summaries, module);
-        var (expressions, unread, skipped) = Expressions(summaries, module, binder);
-        IReadOnlyList<PlacedRefusal> placed = [.. writes.Where(w => !unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(model, Definition(module), module.Span)];
+        var (expressions, pass) = Expressions(summaries, module, binder);
+        IReadOnlyList<PlacedRefusal> placed = [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(model, Definition(module), module.Span)];
         bool Created(SchemaObject named) => summaries.Created.Before(named, module);
-        var found = Parsed(model, Definition(module), parsed, (module as TableFunction)?.Returns) ?? module switch
+        var text = Definition(module);
+        var found = Parsed(model, text, parsed, module is TableFunction { Returns: var returns } ? returns : module as ITable)
+            ?? (text is null ? null : binder.RefusedForADeclaredType(module, text, type => IsRefused(summaries, type)));
+        found ??= module switch
         {
             View view => binder.Refused(view, Created, [.. NotFound(model, Definition(view)), .. placed]),
             InlineFunction inline => binder.Refused(inline, Created, [.. NotFound(model, Definition(inline)), .. placed]),
-            Function function => binder.Refused(function, Created, placed, skipped),
-            Procedure procedure => binder.Refused(procedure, Created, placed, skipped),
-            Trigger trigger => binder.Refused(trigger, Created, placed, skipped),
-            Table when placed is [var first, ..] => new FoundRefusal(first.Why, Sure: true),
+            Function function => binder.Refused(function, Created, placed, pass.Skipped),
+            Procedure procedure => binder.Refused(procedure, Created, placed, pass.Skipped),
+            Trigger trigger => binder.Refused(trigger, Created, placed, pass.Skipped),
+            Table or TableType when placed is [var first, ..] => new FoundRefusal(first.Why, Sure: true),
+            AliasType alias when RefusedType.Of(model, alias) is { } why => new FoundRefusal(why, Sure: true),
+            Sequence sequence when RefusedType.Of(model, sequence, Created) is { } why => new FoundRefusal(why, Sure: true),
             _ => null,
         };
+        if (found is null && text is not null)
+            found = binder.RefusedForACastsType(module, text, Created, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs]);
         summaries.Refusals[module] = found;
         return found;
     }
@@ -56,17 +64,35 @@ internal static class ModuleRefusals
     /// <param name="parameters">Its parameters whose types are decided.</param>
     public static FoundRefusal? Of(Summaries summaries, QueryFile file, IReadOnlyList<Parameter> parameters)
     {
-        if (summaries.Refusals.TryGetValue(file, out var known))
-            return known;
+        if (!summaries.Refusals.TryGetValue(file, out var known))
+            summaries.Refusals[file] = known = Of(summaries, file, parameters, own: false);
+        return known;
+    }
+
+    /// <summary>
+    /// The first refusal of <paramref name="file"/>, or null, a statement's own <c>FOR JSON</c> and <c>FOR XML</c> among what may be refused. The server checks those as it compiles a
+    /// file, and as it creates a module it doesn't. Only the warnings say so (<see cref="RefusedFiles"/>, <see cref="NotFoundColumns"/>): the results of such a file are read as they are written.
+    /// </summary>
+    /// <param name="summaries">The run's summaries.</param>
+    /// <param name="file">A query file.</param>
+    /// <param name="parameters">Its parameters whose types are decided.</param>
+    public static FoundRefusal? WithItsDocuments(Summaries summaries, QueryFile file, IReadOnlyList<Parameter> parameters) =>
+        ForQueries.Of(file.Statements, own: true).Count == ForQueries.Of(file.Statements).Count ? Of(summaries, file, parameters) : Of(summaries, file, parameters, own: true);
+
+    private static FoundRefusal? Of(Summaries summaries, QueryFile file, IReadOnlyList<Parameter> parameters, bool own)
+    {
         var (writes, parsed) = new Walker(summaries.Model, file.Span, SchemaSearch.Caller, summaries).RefusalsAtCreate(parameters, file.Statements, null);
         var binder = summaries.Bindings.For(file.Span, SchemaSearch.Caller);
-        var pass = Pass(summaries, binder, file.Span, inFunction: false, returns: null);
-        var expressions = pass.Of(file.Statements, NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters, file.Statements)));
-        var found = Parsed(summaries.Model, file.Statements, parsed, returns: null)
-            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span)], pass.Skipped);
-        summaries.Refusals[file] = found;
-        return found;
+        var pass = Pass(summaries, binder, file.Span, summaries.Created.ForAFile, inFunction: false, returns: null);
+        var expressions = pass.Of(file.Statements, NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters, file.Statements)), own);
+        return Parsed(summaries.Model, file.Statements, parsed, table: null)
+            ?? binder.RefusedForADeclaredType(null, file.Statements, type => IsRefused(summaries, type))
+            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span, own)], pass.Skipped, own)
+            ?? binder.RefusedForACastsType(null, file.Statements, summaries.Created.ForAFile, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs]);
     }
+
+    /// <summary>Whether SQL Server surely refuses to create <paramref name="type"/>, so that a module that names it is refused as well.</summary>
+    private static bool IsRefused(Summaries summaries, UserType type) => RefusedObjects.IsAsWritten(type) && Of(summaries, type) is { Sure: true };
 
     /// <summary>
     /// The first of what SQL Server refuses as it parses <paramref name="definition"/>, before anything is bound and in the text's
@@ -74,13 +100,14 @@ internal static class ModuleRefusals
     /// refuses (<see cref="Typer.RefusedAtCreate"/>), a MERGE that sets a variable beside a column (10723) or takes one action twice
     /// (10714) (<paramref name="merge"/>), FOR XML or FOR JSON on a query of a set operation (1086, <see cref="SetOperationFor.First"/>), a WITH on
     /// a SELECT of values alone (422, <see cref="ConstantSelect.First"/>), a minus before a string or binary literal (403, <see cref="SignedLiteral.First"/>), which
-    /// the table a function returns may hold too (<paramref name="returns"/>), a FOR BROWSE out of place (<see cref="BrowseClause.First"/>), FOR XML or FOR JSON
+    /// a table, or the one a function returns, may hold too (<paramref name="table"/>), a FOR BROWSE out of place (<see cref="BrowseClause.First"/>), a call by a name in brackets (<see cref="BracketedCall.First"/>), FOR XML or FOR JSON
     /// where rows are taken (6819, 13602, <see cref="DocumentForRows.First"/>) and a subquery in a PRINT or an OUTPUT (<see cref="MisplacedSubquery.First"/>).
-    /// Sure whatever the definition names.
+    /// Sure whatever the definition names, but for a call by a name in brackets that may be two statements.
     /// </summary>
-    private static FoundRefusal? Parsed(DatabaseModel model, TSqlFragment? definition, PlacedRefusal? merge, DeclaredTable? returns)
+    private static FoundRefusal? Parsed(DatabaseModel model, TSqlFragment? definition, PlacedRefusal? merge, ITable? table)
     {
         var found = new List<(int Offset, ModuleRefusal Why)>();
+        (FoundRefusal Found, int Offset)? bracketed = null;
         if (Level(model, definition) is { } level)
             found.Add(level);
         if (merge is not null)
@@ -91,7 +118,7 @@ internal static class ModuleRefusals
         if (ModuleRefusal.ObservedAt(model.CompatibilityLevel))
         {
             // Before a 422 whose statement ends with it.
-            List<TSqlFragment?> held = [definition, .. (returns?.Columns ?? []).SelectMany(c => new[] { c.ComputedExpression, c.Default }), .. (returns?.Checks ?? []).Select(c => c.Expression)];
+            List<TSqlFragment?> held = [definition, .. (table?.Columns ?? []).SelectMany(c => new[] { c.ComputedExpression, c.Default }), .. (table?.Checks ?? []).Select(c => c.Expression), .. Defaults(table).Select(d => d.Expression)];
             foreach (var fragment in held.OfType<TSqlFragment>())
             {
                 if (SignedLiteral.First(fragment) is var (sign, ends))
@@ -104,12 +131,29 @@ internal static class ModuleRefusals
                 found.Add((end, unread));
             if (definition is not null && BrowseClause.First(definition) is var (browse, clause))
                 found.Add((clause, browse));
+            if (definition is not null && BracketedCall.First(definition, table as DeclaredTable, model.CompatibilityLevel) is { } call)
+            {
+                bracketed = call;
+                found.Add((call.Offset, call.Found.Why));
+            }
+
             if (definition is not null && MisplacedSubquery.First(definition) is var (misplaced, start))
                 found.Add((start, misplaced));
         }
 
-        return found.Count == 0 ? null : new FoundRefusal(found.MinBy(f => f.Offset).Why, Sure: true);
+        if (found.Count == 0)
+            return null;
+        var first = found.MinBy(f => f.Offset).Why;
+        return bracketed is { } possible && ReferenceEquals(first, possible.Found.Why) ? possible.Found : new FoundRefusal(first, Sure: true);
     }
+
+    /// <summary>The <c>DEFAULT</c>s a table keeps beside its columns.</summary>
+    private static EquatableArray<ColumnDefault> Defaults(ITable? table) => table switch
+    {
+        Table permanent => permanent.Defaults,
+        TableType type => type.Defaults,
+        _ => [],
+    };
 
     /// <summary>What refuses a body among its writes (<see cref="Walker.RefusalsAtCreate"/>); nothing for a view or inline function, which can't write.</summary>
     private static (IReadOnlyList<PlacedRefusal> Placed, PlacedRefusal? Parsed) Writes(Summaries summaries, SchemaObject module)
@@ -127,10 +171,10 @@ internal static class ModuleRefusals
             : ([], null);
     }
 
-    /// <summary>What refuses a module for its expressions (<see cref="ExpressionsAtCreate"/>), wherever they stand in it, and what of its writes the server doesn't read.</summary>
-    private static (IReadOnlyList<PlacedRefusal> Placed, IReadOnlySet<TSqlFragment> Unread, IReadOnlySet<TSqlFragment> Skipped) Expressions(Summaries summaries, SchemaObject module, Binder binder)
+    /// <summary>What refuses a module for its expressions (<see cref="ExpressionsAtCreate"/>), wherever they stand in it, and the pass, which knows what of its writes the server doesn't read.</summary>
+    private static (IReadOnlyList<PlacedRefusal> Placed, ExpressionsAtCreate Pass) Expressions(Summaries summaries, SchemaObject module, Binder binder)
     {
-        var pass = Pass(summaries, binder, module.Span, inFunction: module is Function, returns: module switch
+        var pass = Pass(summaries, binder, module.Span, named => summaries.Created.Before(named, module), inFunction: module is Function, returns: module switch
         {
             ScalarFunction function => summaries.OperandTypes.Of(function.Returns),
             Procedure => new OperandType(ScalarType.Of(BuiltInType.Int), true),
@@ -147,13 +191,13 @@ internal static class ModuleRefusals
             ScalarFunction { Redefinition: null, Body: SqlBody { Statements: var body } } scalar => pass.Of(body, none.WithDeclarations(binder.Declarations(scalar.Parameters, body))),
             Procedure { Redefinition: null, Body: SqlBody { Statements: var body } } procedure => pass.Of(body, none.WithDeclarations(binder.Declarations(procedure.Parameters, body))),
             Trigger { Body: SqlBody { Statements: var body } } trigger => pass.Of(body, binder.WithChangedRows(trigger, none.WithDeclarations(binder.Declarations([], body)))),
-            Table table => pass.Of(table),
+            ITable table => pass.Of(table),
             _ => [],
         };
-        return ([.. defaults, .. held], pass.Unread, pass.Skipped);
+        return ([.. defaults, .. held], pass);
     }
 
-    private static ExpressionsAtCreate Pass(Summaries summaries, Binder binder, SourceSpan span, bool inFunction, OperandType? returns)
+    private static ExpressionsAtCreate Pass(Summaries summaries, Binder binder, SourceSpan span, Func<SchemaObject, bool> created, bool inFunction, OperandType? returns)
     {
         var reads = new ColumnReads(summaries.OperandTypes, binder);
         return new(
@@ -168,6 +212,7 @@ internal static class ModuleRefusals
             new CollationRefusals(summaries.OperandCollations, summaries.OperandTypes, binder, summaries.Model),
             reads,
             summaries.Model.Names,
+            new DefinitionRefusals(summaries.OperandTypes, binder, summaries.Model, created),
             [new OperatorRefusals(summaries.Model.CompatibilityLevel), new CastRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new ArgumentRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new CallRefusals(binder, summaries.Model.CompatibilityLevel)]);
     }
 
@@ -202,10 +247,10 @@ internal static class ModuleRefusals
     /// what its query holds. A rowset function the declared level doesn't find is a missing object there (208), so where one is
     /// all it reads and the level lacks it, or isn't known, nothing is said.
     /// </summary>
-    private static IReadOnlyList<PlacedRefusal> AutoWithoutTable(DatabaseModel model, TSqlFragment? definition, SourceSpan span) =>
+    private static IReadOnlyList<PlacedRefusal> AutoWithoutTable(DatabaseModel model, TSqlFragment? definition, SourceSpan span, bool own = false) =>
         definition is null || !ModuleRefusal.ObservedAt(model.CompatibilityLevel)
             ? []
-            : [.. ForQueries.Of(definition)
+            : [.. ForQueries.Of(definition, own)
                 .Where(q => !q.Combined && ForQueries.IsAuto(q.Clause) && ForQueries.NoTables(q.Query) is { } rowsets
                     && rowsets.All(r => model.CompatibilityLevel is { } level && !Typer.NotFoundAt(r, level)))
                 .Select(q => new PlacedRefusal(

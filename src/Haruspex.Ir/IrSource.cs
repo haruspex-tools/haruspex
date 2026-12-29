@@ -4,7 +4,7 @@ namespace Haruspex.Ir;
 
 /// <summary>
 /// Where the shapes were inferred from: the dialect, the package they were read from when there is one, and what the callers'
-/// sessions are declared to set, which packages are declared builds and which compatibility level the database is declared to have; and, for a document combining two databases, where the other was read from.
+/// sessions are declared to set, which packages are declared builds, which compatibility level the database is declared to have and what the tool is told to assume; and, for a document combining two databases, where the other was read from.
 /// </summary>
 /// <param name="Dialect">The SQL dialect of the source, such as <c>tsql</c>.</param>
 public sealed record IrSource(string Dialect)
@@ -87,6 +87,19 @@ public sealed record IrSource(string Dialect)
         get;
         init => field = value is not "" ? value : throw new ArgumentException("A collation that isn't known is null, never empty.", nameof(value));
     }
+
+    /// <summary>
+    /// What the config file has the tool assume of the database, though the server doesn't promise it (<c>assume</c>, 0.49), by the
+    /// dialect's name for each, such as <c>scansFindEachKeyOnce</c>, sorted. Empty when nothing is, and then the file leaves
+    /// <c>assumptions</c> out. A claim that rests on one is not marked, so comparing two documents (<see cref="IrComparison"/>) reports the list
+    /// changing, and each emitter says it (<see cref="IrSourceText.Assumptions"/>).
+    /// Why: docs/decisions/0245-a-team-can-accept-a-rare-race-by-name.md.
+    /// </summary>
+    public EquatableArray<string> Assumptions
+    {
+        get;
+        init => field = [.. (value ?? throw new ArgumentNullException(nameof(value))).Order(StringComparer.Ordinal)];
+    } = [];
 
     /// <summary>
     /// Where the source was read from, as the config file names it (0.25): relative to the config file's folder, with <c>/</c>

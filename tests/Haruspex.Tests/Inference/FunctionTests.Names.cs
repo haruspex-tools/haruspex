@@ -32,8 +32,8 @@ public partial class FunctionTests
         InferProcedure.Infer("dbo.p", ("t.sql", $"CREATE TABLE dbo.t (n int, s varchar(9), c AS {call}, d int DEFAULT {call}, CHECK ({call} > 1));"), ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT c, d FROM dbo.t;"));
 
         var doc = Procedure($"SELECT 5 AS five, {call} AS a FROM dbo.t;");
-        Unknown(doc, "a");
-        Assert.EndsWith($"SQL Server refuses a call by a name in brackets or quotes without a schema (error 102); write {name} without them.", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+        Assert.Null(doc.Objects[0].Results);
+        Assert.StartsWith($"dbo.p: it calls {call[..(name.Length + 2)]} by a name in brackets or quotes without a schema, which SQL Server refuses (error 102)", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
     }
 
     [Fact]

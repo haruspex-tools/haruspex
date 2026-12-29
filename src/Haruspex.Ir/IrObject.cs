@@ -27,7 +27,7 @@ public sealed record IrObject(
     EquatableArray<IrResult>? Results)
 {
     /// <summary>
-    /// What a query file runs, as one batch (0.22): its text as read, with LF line endings. Null for a procedure, which is run by
+    /// What a query file runs, as one batch (0.22): its text as read, with LF line endings and without a <c>GO</c> before or after the batch. Null for a procedure, which is run by
     /// its name. A query's parameters are declared to the call by their names and their types' <c>sql</c>, as its function sends them.
     /// </summary>
     public string? Text { get; init; }

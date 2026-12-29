@@ -36,14 +36,14 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <param name="query">The query.</param>
     /// <param name="scope">Its scope, with what each of its sources holds attached.</param>
     /// <param name="readUncommitted">Whether the statement may read uncommitted rows, so that no key holds (<see cref="Fixed"/>).</param>
-    /// <param name="counted">What to take the server to do with a key; a claim rests on <see cref="CountedAs.Claimed"/>, or on <see cref="CountedAs.Plain"/> for a statement's own plain lookup.</param>
+    /// <param name="counted">What to take the server to do with a key; a claim rests on <see cref="CountedAs.Claimed"/>, or on <see cref="CountedAs.Plain"/> or <see cref="CountedAs.Statement"/> for a statement's own query.</param>
     /// <param name="whateverRepeats">Whether to leave out that a subquery may repeat a row, which takes none away (<see cref="Row.AtLeastOne"/>).</param>
     public IrCardinality Of(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted = CountedAs.Claimed, bool whateverRepeats = false)
     {
         var rows = Unlimited(query, scope, readUncommitted, counted);
         if (counted == CountedAs.KeylessForEachRow && rows != IrCardinality.Many && RepeatedBySubquery(query, scope, isForEachRow: true) is not null)
             rows = IrCardinality.Many;
-        if (!whateverRepeats && counted is CountedAs.Claimed or CountedAs.Plain && rows != IrCardinality.Many && RepeatedBySubquery(query, scope) is not null)
+        if (!whateverRepeats && counted is CountedAs.Claimed or CountedAs.Plain or CountedAs.Statement && rows != IrCardinality.Many && RepeatedBySubquery(query, scope, isStatement: counted == CountedAs.Statement) is not null)
             rows = IrCardinality.Many;
 
         rows = Limited(Limited(rows, query.TopRowFilter), query.OffsetClause);
@@ -232,7 +232,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// </param>
     private HashSet<BoundSource>? Fixed(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted, bool alone, List<BoundSource>? order = null, BoundSource? given = null)
     {
-        var (claimed, committed) = (counted is CountedAs.Claimed or CountedAs.Plain, counted == CountedAs.Committed);
+        var (claimed, committed) = (counted is CountedAs.Claimed or CountedAs.Plain or CountedAs.Statement, counted == CountedAs.Committed);
         if (scope.Bound.Sources.Count == 0)
             return null;
 
@@ -252,10 +252,11 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         foreach (var source in scope.Bound.Sources)
         {
             // For the warning alone, a lookup AS OF by a whole key is one row, though a race may repeat it: advice to compare a key would be no use.
-            if ((committed ? source.HasVersions || read.Versions : MayBeHistory(source)) || (!committed && (source.Uncommitted || readUncommitted)) || (claimed && IsScanned(source, scope)))
+            if ((committed ? source.HasVersions || read.Versions : MayBeHistory(source)) || (!committed && !source.IsTheSessionsOwn && (source.Uncommitted || readUncommitted)) || (claimed && IsScanned(source, scope)))
             {
                 // Read uncommitted (a NOLOCK or READUNCOMMITTED hint, or the procedure's isolation level), a scan can return a
-                // row twice, so no key holds either; the same rule as history.
+                // row twice, so no key holds either; the same rule as history. A body's own table isn't written by any other session, so
+                // it is read as at any level (observed: A_read_at_any_level_gives_the_one_row).
                 // History rows repeat every key, and AS OF may give a row twice by one too (MayBeHistory). A view was read as its
                 // reader reads it, so the rows it has under FOR SYSTEM_TIME stand: a TOP (1) bounds them and a key in its WHERE
                 // doesn't. Read uncommitted, only one of exactly one row (an ungrouped aggregate, no FROM) stays so.
@@ -286,10 +287,10 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             else if (source.Target is TableTarget { Table: var table })
             {
                 // A hint that names one index leaves the key that index is of, whose matches keep their place in it.
-                var index = claimed && RowsMayMove(source, scope.State) ? source.Scan?.Index : null;
+                var index = claimed && RowsMayMove(source, scope) ? source.Scan?.Index : null;
                 keys[source] = [.. SchemaRules.EnforcedKeys(table)
                     .Where(k => index is null || IsNamed(k, index))
-                    .Where(k => !claimed || !MayBeScannedForAKey(source, k, counted == CountedAs.Plain, scope.State))
+                    .Where(k => !claimed || !MayBeScannedForAKey(source, k, counted == CountedAs.Plain, scope))
                     .Select(k => k.Columns
                     .Select(c => new KeyColumn(c, -1, SchemaRules.ResolveType(model, table.Column(c)?.Type)?.Type)).ToList())];
             }
@@ -340,7 +341,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             foreach (var source in scope.Bound.Sources.Where(s => !fixedSources.Contains(s) && (!waiting.TryGetValue(s, out var left) || left.TrueForAll(fixedSources.Contains))))
             {
                 // A hint that names the key's own index keeps it here too: the keys of the others are gone already.
-                var mayScan = claimed && source.Scan?.Index is null && RowsMayMove(source, scope.State);
+                var mayScan = claimed && source.Scan?.Index is null && RowsMayMove(source, scope);
                 if (isOneForEach.Contains(source) || keys[source].Any(key => key.All(column => conditions.Any(c => Fixes(c, source, column, scope, fixedSources, committed) && !(mayScan && JoinsColumns(c.Condition, scope))))))
                 {
                     fixedSources.Add(source);
@@ -365,7 +366,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         var claimed = Fixed(query, scope, readUncommitted, counted, alone: false);
         var keyless = Fixed(query, scope, readUncommitted, CountedAs.Keyless, alone: false);
         if (sought.Find(s => claimed?.Contains(s) != true && keyless?.Contains(s) != true) is not { } source)
-            return (null, null, RepeatedBySubquery(query, scope));
+            return (null, null, RepeatedBySubquery(query, scope, isStatement: counted == CountedAs.Statement));
         var because = source.Target is TableTarget { Table: { KeyScan: not null } table } && Fixed(query, scope, readUncommitted, CountedAs.Plain, alone: false)?.Contains(source) == true
             ? table.ClusteredKeyScan ?? table.KeyScan
             : null;
@@ -395,8 +396,36 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// Whether a scan of <paramref name="source"/> may meet a row of it twice, or miss one, since another session may move it meanwhile. Every rule that lets
     /// a scan take a key away asks this, and nothing else decides it: a hint that scans (<see cref="IsScanned"/>), a lookup the server may make by a scan
     /// (<see cref="LookedUp(BoundQuery, ReadScope, bool, bool, bool)"/>), and a view's <c>TOP</c> (<see cref="Typer"/>'s <c>ViewKeys</c>).
+    /// None does where the config file has haruspex assume so (<see cref="IsAssumedToStay"/>).
     /// </summary>
-    internal static bool RowsMayMove(BoundSource source, FlowState state) => !source.IsTheSessionsOwn && !HoldsWhatItReads(source, state);
+    internal bool RowsMayMove(BoundSource source, ReadScope scope) => !IsHeld(source, scope) && !IsAssumedToStay(source, scope);
+
+    /// <summary>Whether no other session can move a row of <paramref name="source"/> while it is read.</summary>
+    private static bool IsHeld(BoundSource source, ReadScope scope) => source.IsTheSessionsOwn || HoldsWhatItReads(source, scope.State);
+
+    /// <summary>
+    /// Whether the config file's <c>assume.scansFindEachKeyOnce</c> has a scan of <paramref name="source"/> meet each key once
+    /// (docs/decisions/0245-a-team-can-accept-a-rare-race-by-name.md). It is declared of rows as they are committed now, so not of a source that is read uncommitted or as it was,
+    /// or that may read anything so (<see cref="UncommittedReaders"/>), nor of one whose reads aren't known.
+    /// </summary>
+    private bool IsAssumedToStay(BoundSource source, ReadScope scope)
+    {
+        if (!summaries.Assumed.ScansFindEachKeyOnce || source.Uncommitted || ReadsUncommitted(scope) || MayBeHistory(source))
+            return false;
+        var readers = summaries.UncommittedReaders;
+        return source.Target switch
+        {
+            TableTarget { Table: Table table } => !readers.May(table),
+            RelationTarget { Relation: ViewRelation { View: var view } } => !readers.May(view),
+            RelationTarget { Relation: TableFunctionCall { Callee: KnownCallee { Function: var function } } } => !readers.May(function),
+            RelationTarget { Relation: DerivedTable derived } => !readers.May(derived.Syntax) && Specifications(derived.Query).All(q => q.Scope.Sources.All(s => IsAssumedToStay(s, scope))),
+
+            // One CTE may read another, so all in scope are asked.
+            RelationTarget { Relation: CommonTable } => !scope.Named.Keys.OfType<CommonTable>().Any(c => readers.May(c.Definition)),
+            RelationTarget { Relation: var relation } => relation is TableVariable or TemporaryTable or ValuesTable or OpenJsonCall or OpenXmlCall or XmlNodesCall or SplitCall or SeriesCall or RegexpTableCall or ChunksCall or PseudoTable,
+            _ => false,
+        };
+    }
 
     /// <summary>
     /// Whether a row read of <paramref name="source"/> may be one its table held once: under <c>FOR SYSTEM_TIME</c>, in any form, its own or that of what reads
@@ -432,12 +461,12 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <param name="source">The source.</param>
     /// <param name="key">The key.</param>
     /// <param name="isPlain">Whether the query is a plain lookup and a statement's own, or is read by a name in one that is (<see cref="CountedAs.Plain"/>).</param>
-    /// <param name="state">What the statement reads under.</param>
-    internal bool MayBeScannedForAKey(BoundSource source, UniqueKey key, bool isPlain, FlowState state) =>
+    /// <param name="scope">What the statement reads under.</param>
+    internal bool MayBeScannedForAKey(BoundSource source, UniqueKey key, bool isPlain, ReadScope scope) =>
         !isPlain
         && source.Target is TableTarget { Table: var table }
         && (key.IsClustered ? table.ClusteredKeyScan : table.KeyScan) is not null
-        && RowsMayMove(source, state)
+        && RowsMayMove(source, scope)
         && !(source.Scan?.Index is { } index && IsNamed(key, index));
 
     /// <summary>
@@ -458,12 +487,12 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// Whether a hint has <paramref name="source"/> read by a scan that can return a row twice, or miss it (<see cref="ScanHint"/>,
     /// <see cref="RowsMayMove"/>). A hint that names one index is not one here for a table, whose key by that index still holds.
     /// </summary>
-    internal static bool IsScanned(BoundSource source, ReadScope scope) =>
+    internal bool IsScanned(BoundSource source, ReadScope scope) =>
         (scope.State.Scans || (source.Scan is { } scan && (scan.Index is null || source.Target is not TableTarget)))
-        && RowsMayMove(source, scope.State);
+        && RowsMayMove(source, scope);
 
     /// <summary>What a hint on <paramref name="source"/>, or on the statement, has every table under it read by.</summary>
-    internal static NameHint HintOn(BoundSource source, ReadScope scope) =>
+    internal NameHint HintOn(BoundSource source, ReadScope scope) =>
         new(source.Syntax is NamedTableReference { TableHints.Count: > 0 }, source.Uncommitted, IsScanned(source, scope));
 
     /// <summary>

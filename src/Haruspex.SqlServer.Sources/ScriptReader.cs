@@ -24,6 +24,9 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     // The statements that add a key the script surely leaves.
     private IReadOnlyDictionary<TSqlStatement, KeyRuns> keys = new Dictionary<TSqlStatement, KeyRuns>();
 
+    // The statements that define or drop an object in a transaction, or after something that may leave one open.
+    private IReadOnlyDictionary<TSqlStatement, DefinitionRuns> within = new Dictionary<TSqlStatement, DefinitionRuns>();
+
     /// <summary>
     /// Whether <c>ANSI_NULLS</c> is off at this point of the script. A procedure, function or view keeps the setting in force
     /// when it was created (observed), so a SET before its definition in the same file is the one it runs with. Another
@@ -61,7 +64,9 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     {
         ArgumentNullException.ThrowIfNull(parsed);
         var script = parsed.Script;
-        keys = WeakeningStatements.Read(script, file, into, deployment: false, parsed.Counted);
+        var progress = WeakeningStatements.Read(script, file, into, deployment: false, parsed.Counted);
+        keys = progress.Keys;
+        within = progress.Definitions;
         creations = new ScriptCreations(script);
         into.TakenAway.AddRange(creations.TakenAway);
         into.OtherNames.AddRange(creations.OtherNames);
@@ -116,10 +121,14 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             if (outcome is not { Standing: { } made, Established: true, At: { } at })
                 continue;
             into.Define(into.Synonyms, outcome.Name, made, at);
+            into.Doubt(NameSet.Objects, outcome.Name, outcome.Within);
             if (outcome.Why is { } doubt)
                 into.Diagnostics.Add(new Diagnostic(SourceCodes.DefinedTwice, $"{outcome.Name} is created again after a drop that may not run, so which definition stands isn't known.", doubt.At));
         }
     }
+
+    /// <summary>What the script says of the transaction a statement is in; null where it is in none.</summary>
+    private DefinitionRuns? Within(TSqlStatement statement) => within.GetValueOrDefault(statement);
 
     /// <summary>Where the batch of a definition starts, when it defines another table, type or sequence too.</summary>
     private SourceLocation? SharedBatch(TSqlStatement definition) => creations?.SharedBatch(definition) is { } first ? At(first) : null;
@@ -172,6 +181,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                         WithoutN = collection.Expression is StringLiteral { IsNational: false, Value: var plain } ? [plain] : [],
                     },
                     At(collection));
+                into.Doubt(NameSet.XmlSchemaCollections, collectionName, Within(collection));
                 break;
             case CreateSequenceStatement sequence:
                 var sequenceName = SyntaxReader.Name(sequence.Name);
@@ -181,13 +191,15 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                     sequenceName,
                     new Sequence(sequenceName, SyntaxReader.Span(file, sequence), declared is null ? Sequence.Undeclared : SyntaxReader.Type(declared)) { Creation = TableCreationReader.Read(sequence), MayNotStand = creations?.Doubt(sequence), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(sequence) },
                     At(sequence));
+                into.Doubt(NameSet.Objects, sequenceName, Within(sequence));
                 break;
             case AlterXmlSchemaCollectionStatement addition:
                 into.XmlSchemaAdditions.Add((SyntaxReader.Name(addition.Name), addition.Expression is StringLiteral { Value: var added } ? added : null, addition.Expression is StringLiteral { IsNational: true }));
                 break;
             case CreateTypeTableStatement table:
-                var tableType = SyntaxReader.TableType(SyntaxReader.Name(table.Name), table.Definition, SyntaxReader.Span(file, table)) with { Creation = TableCreationReader.Read(table), MayNotStand = creations?.Doubt(table), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(table) };
+                var tableType = SyntaxReader.TableType(SyntaxReader.Name(table.Name), table.Definition, SyntaxReader.Span(file, table)) with { Creation = TableCreationReader.Read(table, SyntaxReader.Span(file, table)), MayNotStand = creations?.Doubt(table), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(table) };
                 into.Define(into.UserTypes, tableType.Name, tableType, At(table));
+                into.Doubt(NameSet.Types, tableType.Name, Within(table));
                 break;
             case ProcedureStatementBody numbered when OtherNumber.Of(numbered, file) is { } other:
                 into.OtherNumbers.Add(other);
@@ -196,27 +208,27 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                 var procedure = ModuleReader.Procedure((ProcedureStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff };
                 var procedureOrAlter = statement is CreateOrAlterProcedureStatement ? Changed(procedure.Name, RedefiningStatement.CreateOrAlterProcedure, statement) : null;
                 into.VariableNames.Define(procedure.Name);
-                procedures.Create(procedure.Name, procedure, At(statement), procedureOrAlter);
+                procedures.Create(procedure.Name, procedure, At(statement), procedureOrAlter, Within(statement));
                 if (procedureOrAlter is not null)
                     into.CreatedOrAltered.Add(procedureOrAlter);
                 break;
             case AlterProcedureStatement alter:
                 var altered = ModuleReader.Procedure(alter, file) with { AnsiNullsOff = ansiNullsOff };
                 into.VariableNames.Define(altered.Name);
-                procedures.Alter(altered.Name, altered, At(alter), Changed(altered.Name, RedefiningStatement.AlterProcedure, alter));
+                procedures.Alter(altered.Name, altered, At(alter), Changed(altered.Name, RedefiningStatement.AlterProcedure, alter), Within(alter));
                 break;
             case CreateFunctionStatement or CreateOrAlterFunctionStatement:
                 var function = ModuleReader.Function((FunctionStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff, MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true };
                 var functionOrAlter = statement is CreateOrAlterFunctionStatement ? Changed(function.Name, RedefiningStatement.CreateOrAlterFunction, statement) : null;
                 into.VariableNames.Define(function.Name);
-                functions.Create(function.Name, function, At(statement), functionOrAlter);
+                functions.Create(function.Name, function, At(statement), functionOrAlter, Within(statement));
                 if (functionOrAlter is not null)
                     into.CreatedOrAltered.Add(functionOrAlter);
                 break;
             case AlterFunctionStatement alter:
                 var alteredFunction = ModuleReader.Function(alter, file) with { AnsiNullsOff = ansiNullsOff, MayNotStand = creations?.Doubt(alter), IsGuarded = creations?.IsGuarded == true };
                 into.VariableNames.Define(alteredFunction.Name);
-                functions.Alter(alteredFunction.Name, alteredFunction, At(alter), Changed(alteredFunction.Name, RedefiningStatement.AlterFunction, alter));
+                functions.Alter(alteredFunction.Name, alteredFunction, At(alter), Changed(alteredFunction.Name, RedefiningStatement.AlterFunction, alter), Within(alter));
                 break;
             case DropProcedureStatement or DropFunctionStatement or DropViewStatement or DropSynonymStatement:
                 ReadModuleDrop((DropObjectsStatement)statement, certain: true);
@@ -229,7 +241,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                 break;
             case CreateSynonymStatement synonym:
                 var standsFor = ModuleReader.Synonym(synonym, file);
-                synonyms.Create(standsFor.Name, standsFor, At(synonym));
+                synonyms.Create(standsFor.Name, standsFor, At(synonym), within: Within(synonym));
                 break;
             case TriggerStatementBody trigger when ModuleReader.Trigger(trigger, file) is { } dml:
                 into.Triggers.Add(dml);
@@ -255,16 +267,16 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             switch (drop)
             {
                 case DropProcedureStatement:
-                    procedures.Drop(name, Changed(name, RedefiningStatement.DropProcedure, drop), certain, type is null ? null : p => Is(p.Body is ClrBody ? "PC" : "P"));
+                    procedures.Drop(name, Changed(name, RedefiningStatement.DropProcedure, drop), certain, type is null ? null : p => Is(p.Body is ClrBody ? "PC" : "P"), Within(drop));
                     break;
                 case DropFunctionStatement:
-                    functions.Drop(name, Changed(name, RedefiningStatement.DropFunction, drop), certain, type is null ? null : f => Is(TypeOf(f)));
+                    functions.Drop(name, Changed(name, RedefiningStatement.DropFunction, drop), certain, type is null ? null : f => Is(TypeOf(f)), Within(drop));
                     break;
                 case DropViewStatement:
-                    views.Drop(name, Changed(name, RedefiningStatement.DropView, drop), certain, type is null ? null : _ => Is("V"));
+                    views.Drop(name, Changed(name, RedefiningStatement.DropView, drop), certain, type is null ? null : _ => Is("V"), Within(drop));
                     break;
                 case DropSynonymStatement:
-                    synonyms.Drop(name, Changed(name, RedefiningStatement.DropSynonym, drop), certain, type is null ? null : _ => Is("SN"));
+                    synonyms.Drop(name, Changed(name, RedefiningStatement.DropSynonym, drop), certain, type is null ? null : _ => Is("SN"), Within(drop));
                     break;
             }
         }
@@ -337,6 +349,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             name,
             new ClrType(name, SyntaxReader.Span(file, clr)) { Assembly = clr.AssemblyName?.Name?.Value, Class = clr.AssemblyName?.ClassName?.Value },
             At(clr));
+        into.Doubt(NameSet.Types, name, Within(clr));
     }
 
     /// <summary>
@@ -357,6 +370,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             ? ClrAssemblyImage.Read(name, bytes, set)
             : null;
         into.Define(new ClrAssembly(name, SyntaxReader.Span(file, assembly), definition));
+        into.Doubt(null, new ObjectName("", name), Within(assembly));
     }
 
     /// <summary>
@@ -378,8 +392,9 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         var read = SyntaxReader.Table(name, statement.Definition ?? new TableDefinition(), SyntaxReader.Span(file, statement), statement.AsNode ? GraphKind.Node : statement.AsEdge ? GraphKind.Edge : GraphKind.None);
 
         // Its computed columns compare with NULL by the setting in force when it is created, as a module's body does.
-        var table = read with { AnsiNullsOff = ansiNullsOff, Creation = TableCreationReader.Read(statement, into.Names), MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(statement) };
+        var table = read with { AnsiNullsOff = ansiNullsOff, Creation = TableCreationReader.Read(statement, read.Span, into.Names), MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(statement) };
         into.Define(into.Tables, name, table, At(statement));
+        into.Doubt(NameSet.Objects, name, Within(statement));
         into.CascadingKeys.AddRange(CascadingKeys.Of(statement, file, caller: false, into.Names));
     }
 
@@ -399,9 +414,9 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         var definition = new ViewDefinition(view, kind);
         into.VariableNames.Define(view.Name);
         if (kind == RedefiningStatement.AlterView)
-            views.Alter(view.Name, definition, At(statement), Changed(view.Name, kind, statement));
+            views.Alter(view.Name, definition, At(statement), Changed(view.Name, kind, statement), Within(statement));
         else
-            views.Create(view.Name, definition, At(statement), kind == RedefiningStatement.CreateOrAlterView ? Changed(view.Name, kind, statement) : null);
+            views.Create(view.Name, definition, At(statement), kind == RedefiningStatement.CreateOrAlterView ? Changed(view.Name, kind, statement) : null, Within(statement));
     }
 
     private void ReadAliasType(CreateTypeUddtStatement alias, SqlType baseType)
@@ -410,6 +425,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         var nullability = alias.NullableConstraint is null ? DeclaredNullability.NotDeclared
             : alias.NullableConstraint.Nullable ? DeclaredNullability.Null : DeclaredNullability.NotNull;
         into.Define(into.UserTypes, name, new AliasType(name, SyntaxReader.Span(file, alias), baseType, nullability) { MayNotStand = creations?.Doubt(alias), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(alias) }, At(alias));
+        into.Doubt(NameSet.Types, name, Within(alias));
     }
 
     /// <summary>

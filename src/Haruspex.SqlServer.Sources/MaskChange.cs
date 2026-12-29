@@ -18,7 +18,7 @@ namespace Haruspex.SqlServer.Sources;
 /// <b>Which is followed.</b> A mask claims less, so an <c>ADD MASKED</c> that may run masks the column, wherever it is: under
 /// <c>IF</c>, in a body, in another script or in a deployment script. A <c>DROP MASKED</c> claims more, so it is followed only when
 /// it certainly runs after every mask the column may have: a batch's own statement in the script that defines the table, after
-/// the definition, naming the table with its schema, with every <c>ADD MASKED</c> of the column a batch's own statement before it
+/// the definition, surely committed (decision 0264), naming the table with its schema, with every <c>ADD MASKED</c> of the column a batch's own statement before it
 /// in the same script. A folder doesn't say the order its scripts run in, and whether a body runs isn't knowable, so any other
 /// drop leaves the mask, which only claims less. This is how <see cref="ConstraintTrust"/> follows a check validated again.
 /// </para>
@@ -31,11 +31,18 @@ namespace Haruspex.SqlServer.Sources;
 /// <param name="TopLevel">Whether it is a statement of a batch, rather than inside IF, a block, or a body.</param>
 internal sealed record MaskChange(ObjectName Table, bool Qualified, string Column, string? Mask, SourceLocation At, bool TopLevel)
 {
+    /// <summary>What the script says of the transaction it is in; null where it is in none (<see cref="SchemaDeclarations.MayBeUndone"/>).</summary>
+    public DefinitionRuns? Within { get; init; }
+
     /// <summary>
     /// The table with each column's mask as the changes that may name it leave it (see the remarks). A change that names a column
     /// the table lacks counts for each whose name may be the one written, and otherwise is passed over, since SQL Server refuses it.
     /// </summary>
-    public static Table Applied(Table table, IEnumerable<MaskChange> changes, ObjectsMeant objects)
+    /// <param name="table">The table.</param>
+    /// <param name="changes">The changes, in the order read.</param>
+    /// <param name="objects">Which object a name written may be.</param>
+    /// <param name="mayBeUndone">Whether what a script leaves in a transaction may be rolled back.</param>
+    public static Table Applied(Table table, IEnumerable<MaskChange> changes, ObjectsMeant objects, Func<DefinitionRuns?, bool> mayBeUndone)
     {
         var relevant = changes.Where(c => objects.May(c.Table, c.Qualified, table.Name)).ToList();
         if (relevant.Count == 0)
@@ -46,7 +53,7 @@ internal sealed record MaskChange(ObjectName Table, bool Qualified, string Colum
             var named = relevant.Where(c => NameComparison.Folds(c.Column, column.Name) || (table.Column(c.Column) is null && objects.MayBe(c.Column, column.Name))).ToList();
             var added = named.Where(c => c.Mask is not null).ToList();
             var mask = added.Count > 0 ? added[^1].Mask : column.Mask;
-            if (mask is not null && named.Any(drop => drop.Mask is null && NameComparison.Folds(drop.Column, column.Name) && drop.CertainlyLast(table, added, objects)))
+            if (mask is not null && named.Any(drop => drop.Mask is null && NameComparison.Folds(drop.Column, column.Name) && drop.CertainlyLast(table, added, objects) && !mayBeUndone(drop.Within)))
                 mask = null;
             return mask == column.Mask ? column : column with { Mask = mask };
         });

@@ -114,7 +114,7 @@ internal static class PackageCreation
         var increment = Numbered(ModelXml.IdentityIncrement);
         var keys = new List<DeclaredKey>();
         var foreign = new List<ForeignKey>();
-        var names = new List<string>();
+        var names = new List<DeclaredName>();
         var notRead = NotRead(table)
             ?? own.Select(p => NotRead(p.Part)).FirstOrDefault(n => n is not null)
             ?? (owners.Keys.Except(own.SelectMany(p => p.On), StringComparer.Ordinal).Any() ? "a part of another kind" : null)
@@ -161,7 +161,7 @@ internal static class PackageCreation
                     break;
                 case ModelXml.SqlCheckConstraint or ModelXml.SqlTableTypeCheckConstraint or ModelXml.SqlDefaultConstraint or ModelXml.SqlTableTypeDefaultConstraint:
                     if (name is not null)
-                        names.Add(name);
+                        names.Add(new DeclaredName(name));
                     break;
                 default:
                     notRead ??= "a part of another kind";

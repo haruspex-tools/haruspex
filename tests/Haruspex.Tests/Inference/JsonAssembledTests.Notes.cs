@@ -24,7 +24,7 @@ public partial class JsonAssembledTests
         var notes = Notes($"SELECT N'[' + coalesce({LineIds}, N'') + N']' AS ids FROM dbo.[order] AS o;");
 
         var note = Assert.Single(notes);
-        Assert.StartsWith("p.sql:2:8: N'[' + coalesce((SELECT string_agg", note, StringComparison.Ordinal);
+        Assert.StartsWith("p.sql:2:8: N'…' + coalesce((SELECT string_agg", note, StringComparison.Ordinal);
     }
 
     [Fact]

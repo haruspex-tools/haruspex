@@ -52,7 +52,23 @@ over a missing table, in a temporary table's definition, or after an operator th
 warning could name another error. Before `*`, `/` or `%` the sign is the product's, `-'2' * 3` being `-('2' * 3)`, and is taken. Before any other value of the type, a
 literal with a `COLLATE` included, it is an operator that doesn't take its operand (8117), and so it is before an ODBC time, `{t '10:00:00'}` (`SignedLiteral`, `RefusedOperatorObservationTests`).
 
-**The order.** A minus before a literal counts where it ends, a `FOR BROWSE` where it stands, and a `SELECT` of values alone where its statement ends, since the server
+**A call by a name in brackets.** `[LEN]('a')` or `"LEN"('a')`, without a schema, is refused as the text is parsed, whatever has the name, over a missing table or beside any fault that is found later. The
+warning named that later fault, or there was none. The server takes the name for a column's, so where a statement may end there the parenthesis starts another. The error depends on where the call stands (`BracketedCall`, observed: `A_call_by_a_name_in_brackets_is_refused_for_where_it_stands`):
+
+| Where | Error |
+|---|---|
+| In a `PRINT` or a `DEFAULT` | 128 |
+| In the first value of a condition, `WHERE 1 + [LEN]('a') = 1`, unless a parenthesis stands right before the condition or around the value | 4145 |
+| In what a `MERGE` sets or puts out, outside a parenthesis or a `CASE` | 10713 |
+| Where a statement may end, before a first argument that starts with a keyword, `SELECT [ISNULL](NULL, 1)` | 156, or 325 for `TRY_CONVERT` below 110 |
+| Anywhere else, as in a parenthesis, a `CASE` or what a `BETWEEN` starts from, and anywhere in a view or inline function, whose query is its only statement | 102 |
+
+Where a statement may end and the one argument is a subquery, the server may refuse nothing: `SELECT a FROM t WHERE a = [b]((SELECT 1))` is two statements to it. Nothing is warned of
+then, and what the module gives is unknown. In a view or inline function no other statement may start, so there it is refused (102).
+
+A table's own definition with such a call is still left unsaid (decision 0260).
+
+**The order.** A minus before a literal counts where it ends, a call by a name in brackets where it starts, a `FOR BROWSE` where it stands, and a `SELECT` of values alone where its statement ends, since the server
 finds it only once it has read the statement (observed: `An_unread_cte_or_for_browse_is_reported_in_the_text_s_order`). Another
 error of the parse inside such a statement comes first; for one haruspex doesn't check, `PARSE` into a type it doesn't take (10761),
 the warning names 422 and the module is refused all the same. So too for a `FOR BROWSE` after a set operation that sets a variable,
@@ -264,13 +280,13 @@ rowset function's. At a level outside those, nothing is said.
 **A gap in what a failing call lists.** SQL Server fails every call of a procedure that makes a temporary table with two columns of one name (2705), by `CREATE TABLE` or `SELECT … INTO`, before the call sends
 anything, even where the statement is never reached (observed at levels 100, 160 and 170: `A_temporary_table_made_with_a_column_twice_fails_every_call_before_it_sends_anything_reached_or_not`).
 The walk ends only the path that reaches the statement, so results may be listed for a procedure none of whose calls ends well. The same holds of a `SELECT` that sets variables and ends in
-`FOR XML` or `FOR JSON` (6819), above.
+`FOR XML` or `FOR JSON` (6819), above. By `SELECT … INTO`, and for 6819, only a call that reaches the statement fails where the statement names something that may not be there, such as a temporary table.
 
 Only the procedure that makes the table sends nothing. One that calls it without a `TRY` sends what comes before the call, the error, and then what comes after it; no result of the caller is listed, as for any call
 that ends in an error. A caller's `CATCH` runs, and its results are listed.
 
-Nor does anything say why no result is listed where such a path ends, for 2705 or for a temporary table's column that a write names twice (264): the module is created, so there is no warning, and no
-result is there to be unknown.
+A warning says so, and which calls fail, there and where a write names a temporary table's column twice (264)
+([decision 0263](0263-a-statement-that-always-fails-is-warned-of.md)).
 
 **Left out.** `FOR XML EXPLICIT` with column names it can't read (6802, 6803, 6820, 6824), `FOR XML PATH` with a name that is no path (6846, 6849, 6850, 6854),
 a row's or a root's name that is no XML name (6850, 6861), a `geography` or `geometry` in either (6865), an `XMLSCHEMA` that has no place or no type for a column (6847, 6855, 6863), a binary column in `FOR XML AUTO` (6830, 6831), a name

@@ -174,6 +174,7 @@ public sealed class DatabaseModel
             Sequences = Sequences,
             Schemas = Schemas,
             OtherNames = OtherNames,
+            GivenKeys = GivenKeys,
             NamesMade = NamesMade,
             Assemblies = Assemblies,
             DdlTriggers = DdlTriggers,
@@ -224,6 +225,12 @@ public sealed class DatabaseModel
     /// before a table that uses it is created.
     /// </summary>
     public IReadOnlyList<ObjectName> OtherNames { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = [];
+
+    /// <summary>
+    /// The tables a statement of any script, query file or module body gives a unique key after their definition, as each names them: a
+    /// foreign key to one may find the key there, whose order beside it the source doesn't say.
+    /// </summary>
+    public IReadOnlyList<ObjectName> GivenKeys { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = [];
 
     /// <summary>The sequences, in source order: what <c>NEXT VALUE FOR</c> names.</summary>
     public IReadOnlyList<Sequence> Sequences

@@ -142,14 +142,6 @@ public static class StatementNames
         return select.Into?.BaseIdentifier.Value.StartsWith('#') == true;
     }
 
-    /// <summary>A table variable's name and its columns', each as written, or null for one of a table type.</summary>
-    /// <param name="declare">Its declaration.</param>
-    public static (string Name, IReadOnlyList<string> Columns)? TableVariable(DeclareTableVariableStatement declare)
-    {
-        ArgumentNullException.ThrowIfNull(declare);
-        return declare.Body is { VariableName.Value: var name, Definition.ColumnDefinitions: { } columns } ? (name, [.. columns.Select(c => c.ColumnIdentifier.Value)]) : null;
-    }
-
     /// <summary>The column a reference names, its last part as written.</summary>
     /// <param name="reference">The reference.</param>
     public static string Column(ColumnReferenceExpression reference)

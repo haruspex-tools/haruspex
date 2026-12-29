@@ -51,20 +51,20 @@ internal static class JsonLiterals
         }
         catch (JsonException)
         {
-            return NotJson(text, at, "is not valid JSON");
+            return NotJson(at, "is not valid JSON");
         }
 
         using (document)
         {
             if (document.RootElement.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array))
-                return NotJson(text, at, "is a bare JSON scalar, which json_query, OPENJSON and JSON_VALUE refuse (13609)");
+                return NotJson(at, "is a bare JSON scalar, which json_query, OPENJSON and JSON_VALUE refuse (13609)");
             if (!national && !CodePages.Holds(collation: null, text))
-                return NotJson(text, at, "is not an N'' literal and has a character that is not ASCII, which the database's code page may change");
+                return NotJson(at, "is not an N'' literal and has a character that is not ASCII, which the database's code page may change");
             if (HasEscapedKey(text))
-                return NotJson(text, at, "has a key written with an escape, which a path never finds though OPENJSON gives it");
+                return NotJson(at, "has a key written with an escape, which a path never finds though OPENJSON gives it");
             var why = new string?[1];
             // Never null: Of gives null only after writing why.
-            return Of(document.RootElement, at, why) ?? NotJson(text, at, why[0]!);
+            return Of(document.RootElement, at, why) ?? NotJson(at, why[0]!);
         }
     }
 
@@ -106,11 +106,8 @@ internal static class JsonLiterals
     /// <summary>Whether a literal is valid JSON of an object or array (its shape is not an unknown).</summary>
     public static bool IsDocument(Shape parsed) => parsed is not UnknownShape;
 
-    private static UnknownShape NotJson(string text, SourceLocation at, string why)
-    {
-        var shown = text.Length > 40 ? text[..40] + "…" : text;
-        return new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"The literal '{shown}' {why}, so it is not read as JSON here.", at);
-    }
+    private static UnknownShape NotJson(SourceLocation at, string why) =>
+        new(IrUnknownReason.JsonShapeUnknown, $"The literal '…' {why}, so it is not read as JSON here.", at);
 
     /// <summary>A JSON value's shape; null when it is not read, <paramref name="why"/>[0] saying why.</summary>
     private static Shape? Of(JsonElement element, SourceLocation at, string?[] why)

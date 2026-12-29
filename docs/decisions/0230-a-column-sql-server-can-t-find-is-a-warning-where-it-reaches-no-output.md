@@ -12,6 +12,10 @@ refuses the name, over sources whose columns are surely known; elsewhere nothing
 unknown ([decision 0223](0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)) and isn't warned of again;
 a second such column in the same expression, which no unknown names, is warned of.
 
+A query file that the server only parses gets no warning (`FileSettings`; observed: `QueryFileRefusalObservationTests`). After a `SET PARSEONLY ON`, wherever it
+stands in the file, even in a branch that never runs, the call succeeds and returns nothing. `SET NOEXEC` and `SET FMTONLY` change nothing: the server compiles the
+whole file first and refuses it.
+
 An object is *there* when the server has surely created it, not merely when the project defines it:
 
 - A table of the project is there only where SQL Server surely creates it, by the question HAR2109 asks
@@ -52,6 +56,14 @@ whose columns only a walk knows. `UPDATE(column)` anywhere else, in a DDL trigge
 itself, and a missing column isn't reported, so nothing is said there (observed:
 `Update_of_a_column_outside_a_triggers_table_refuses_the_module_for_itself`).
 
+**After another refusal** (28 Dec 2026). The server stops at some errors and gives none after them: a variable set beside a column it can't hold (425, 426, 4187, 42204), any
+error inside a CTE or a `MERGE`, and 109, 205 and 529. After a 264, and most others, it goes on and gives the column's 207 too (observed:
+`Some_refusals_hide_the_error_of_a_later_column`). The warning says "error 207, unless it finds another error first" wherever haruspex finds a refusal of the module
+at or before the column's statement (`ModuleRefusals`), or anywhere in it where that statement may wait until it runs, since the server then passes over it. It does so without telling the two kinds apart: which errors end the check is observed for some only, and the sentence is true of both.
+HAR2109 doesn't name the other refusal there, as it is given only where every name is there.
+A refusal haruspex doesn't look for isn't allowed for, so the 207 stands alone there though the server gives the other error: an `INSERT`'s count of values (109, 110, 120, 121), a variable not
+declared or declared twice (137, 134) and a function given the wrong number of arguments (174) are among them.
+
 **What an `UPDATE` sets** (27 Dec 2026). The server reads the `SET` only where the target can take the write. Through a view, an inline function or a CTE that
 can't, a `DISTINCT` one for example, it creates the module and each call fails for the target (4403, 4406, 4426, 4427). Through a derived table
 that can't, or a table read `FOR SYSTEM_TIME`, it refuses the module for that (4418, 4421, 4417). A column it can't find in the `SET` has no
@@ -66,6 +78,15 @@ refused, or fail as they run, for the column, and nothing is said:
 - one that sets a column its view, function, CTE or derived table hasn't, which the server can't find either
 - one of `inserted` or `deleted`, which the server refuses for that too (286)
 - a name with no qualifier, or one two sources have, where the target is itself an inline function's call.
+
+A name whose qualifier is a source that hasn't the column may still be found: SQL Server looks for a column by the qualifier next, in any source in scope,
+and reads its property, so `g.STSrid` is right where `g` is one table's alias and another's `geometry` column. Nothing is said where such a column may be there: one of a
+CLR type, of the server's or the project's, or of a type haruspex doesn't know (a computed column's, or a view's, a CTE's or a temporary table's). An `xml` column has no
+properties, but the server refuses the name for that (227). The warning stays where the column's type surely has none, such as an `int`. A source whose columns aren't known might
+have one of any name, and counting them all would lose most warnings beside a table outside the project. So such a source counts only where `geometry`,
+`geography` or `hierarchyid` has a property of the name, or the project defines a CLR type. That takes it that no table outside the project has a column named like
+another's alias, of a CLR type the project lacks. Where such a table has a `geometry` or `xml` column of that name, without the property, the warning is right that the
+server refuses the module, but gives 207 where the server gives 6592 or 227. Observed in `BindingObservationTests.Properties.cs`.
 
 **Context.** Decision 0223 counts an unknown only where a claim in the output rests on it, so a column the server can't find
 in a `WHERE` printed nothing: every claim held, but the SQL can't run as written, and most such procedures are never created.
@@ -95,7 +116,7 @@ is created, it says so.
 
 **In the code:** `NotFoundColumns` in `Haruspex.SqlServer.Inference`, fed by `Typer.Column`, by its own coverage pass from
 `Typer.Query`, `Typer.Enter` and `Walker.Walk`, and by `FiredTriggers` with each trigger, whose names `Binder.WithChangedRows` gives, which finds the views and functions that may not be there;
-`CreatedModules` for what is surely there; `Binder.TypesInDoubt`, `Unresolved.Refusal`, `MissingColumn.Owner`, `StatementNames.InBindingOrder`, `StatementNames.Refusing` and
+`CreatedModules` for what is surely there; `Binder.TypesInDoubt`, `Unresolved.Refusal`, `MissingColumn.Owner`, `Binder.FromNamed`, `StatementNames.InBindingOrder`, `StatementNames.Refusing` and
 `StatementNames.NamesColumn` in `Haruspex.SqlServer.Semantics`; `Typer.RefusedAtCreate` and `Typer.NotFoundAt` for a declared level; `RefusedObjects.Readable` for HAR2109's.
 Tested by `ColumnNotFoundTests`, and observed in `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`
 and `BindingObservationTests.ColumnsNotFoundInTriggers.cs`, and in `UnreadAssignmentObservationTests`.

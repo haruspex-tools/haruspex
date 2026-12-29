@@ -1,3 +1,4 @@
+using System.Globalization;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
@@ -57,12 +58,74 @@ internal sealed partial class Walker
     /// A_temporary_table_with_a_column_twice_or_a_write_that_names_one_twice_fails_each_call_that_reaches_it). Only names that are surely one count, so that no call is taken to fail
     /// that may not (<see cref="Comparing(DmlTarget)"/>).
     /// </summary>
-    private bool FailsWhenRun(DataModificationSpecification spec, DmlTarget target, FlowState state) =>
-        (target.Direct is { IsTemporary: true } && ListsWritten(spec).Any(l => NamedTwice(l, Comparing(target)) is { Match: NameMatch.Same }))
-        || (spec.OutputIntoClause is { } into && DmlTarget.Local(into.IntoTable) is { IsTemporary: true } && NamedTwice(into.IntoTableColumns, Comparing(into.IntoTable, null, null)) is { Match: NameMatch.Same })
-        || (spec is UpdateSpecification update && target.Direct is { IsTemporary: true }
-        && (SetTwice(update.SetClauses, SetColumns.Of(update, Columns(state.Temp(target.Direct.Value) as KnownTable), model.Names), Comparing(target)) is { Match: NameMatch.Same }
-            || update.SetClauses.OfType<AssignmentSetClause>().Any(s => s is { Variable: not null, Column: not null } && Receiving(s, target, state).Held is Refused)));
+    /// <returns>What it does that fails, with the error, as <see cref="FailingStatements"/> says it; null where it may run.</returns>
+    private string? FailsWhenRun(DataModificationSpecification spec, DmlTarget target, FlowState state) =>
+        (spec is UpdateSpecification update && target.Direct is { IsTemporary: true } written ? SetBeside(update, target, written.Text, state) : null)
+        ?? NamesTwice(spec, target, target.Direct is { IsTemporary: true } name ? state.Temp(name) as KnownTable : null);
+
+    /// <summary>
+    /// Notes a visit to a statement for HAR2113 (<see cref="FailingStatements.Visited"/>). One that fails says nothing where a caller made a temporary table: any later step may rest
+    /// on what that one holds, and a caller outside the run may make it otherwise, so that the statement runs (observed:
+    /// What_a_callee_does_to_its_caller_s_table_is_said_to_fail_only_where_it_does_whatever_that_table_is). The walk of the procedure by itself, where the run selects it, says it.
+    /// </summary>
+    private void Visited(SourceLocation at, string? why, bool caught)
+    {
+        if (why is null || context.Temps.All(t => t.Value is AbsentTable))
+            summaries.Failing.Visited(at, why, caught);
+    }
+
+    /// <summary>The first variable an <c>UPDATE</c> sets beside a column of the temporary table <paramref name="table"/> that the server refuses it with, and the error of that pair (425, 426, 4187, 549 or 42204), which comes before a column set twice; null where it sets none so.</summary>
+    private string? SetBeside(UpdateSpecification update, DmlTarget target, string table, FlowState state)
+    {
+        foreach (var set in update.SetClauses.OfType<AssignmentSetClause>())
+        {
+            if (set is { Variable: { } variable, Column: { } column } && Receiving(set, target, state).Held is Refused { Error: var error })
+            {
+                var name = Text(variable);
+                var differs = error == 549 ? $"whose collation is not {name}'s" : $"whose values {name} can't hold";
+                return $"sets {name} beside the column {Binder.WrittenColumn(column)} of {table}, {differs}, which SQL Server refuses {FailingStatements.Error(error.ToString(CultureInfo.InvariantCulture))}";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The column of a temporary table that a write names twice (264), as <see cref="FailsWhenRun"/> says it, read from the statement alone; null where it names none so.</summary>
+    public string? NamesTwice(TSqlStatement statement) => statement switch
+    {
+        InsertStatement { InsertSpecification: var insert } => NamesTwice(insert, DmlTarget.Of(insert.Target, null, statement is StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: var with } ? with : null, collation), null),
+        UpdateStatement { UpdateSpecification: var update } updating => NamesTwice(update, DmlTarget.Of(update.Target, update.FromClause, updating.WithCtesAndXmlNamespaces, collation), null),
+        DeleteStatement { DeleteSpecification: var delete } deleting => NamesTwice(delete, DmlTarget.Of(delete.Target, delete.FromClause, deleting.WithCtesAndXmlNamespaces, collation), null),
+        MergeStatement { MergeSpecification: var merge } merging when DmlTarget.Of(merge.Target, null, merging.WithCtesAndXmlNamespaces, collation) is var target =>
+            NamesTwice(merge, target, null)
+            ?? (target.Direct is { IsTemporary: true } written
+                ? merge.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>().Select(u => SetTwice(u.SetClauses, SetColumns.Of(merge, null, model.Names), Comparing(target)))
+                    .FirstOrDefault(t => t is { Match: NameMatch.Same }) is { Column: var column } ? NamedTwice(column, written.Text) : null
+                : null),
+        _ => null,
+    };
+
+    private string? NamesTwice(DataModificationSpecification spec, DmlTarget target, KnownTable? known)
+    {
+        if (target.Direct is { IsTemporary: true } written)
+        {
+            foreach (var list in ListsWritten(spec))
+            {
+                if (NamedTwice(list, Comparing(target)) is { Match: NameMatch.Same } twice)
+                    return NamedTwice(Binder.WrittenColumn(twice.Second), written.Text);
+            }
+
+            if (spec is UpdateSpecification update && SetTwice(update.SetClauses, SetColumns.Of(update, Columns(known), model.Names), Comparing(target)) is { Match: NameMatch.Same } set)
+                return NamedTwice(set.Column, written.Text);
+        }
+
+        return spec.OutputIntoClause is { } into && DmlTarget.Local(into.IntoTable) is { IsTemporary: true } output
+            && NamedTwice(into.IntoTableColumns, Comparing(into.IntoTable, null, null)) is { Match: NameMatch.Same } listed
+            ? NamedTwice(Binder.WrittenColumn(listed.Second), output.Text)
+            : null;
+    }
+
+    private static string NamedTwice(string column, string table) => $"names the column {column} of {table} twice, which SQL Server refuses {FailingStatements.Error("264")}";
 
     /// <summary>The lists of columns a write stores values in; an <c>INSERT</c>'s <c>DEFAULT VALUES</c> stores none and takes one named twice, and a <c>MERGE</c>'s doesn't take it (264).</summary>
     private static IEnumerable<IList<ColumnReferenceExpression>> ListsWritten(DataModificationSpecification spec) => spec switch
@@ -77,28 +140,7 @@ internal sealed partial class Walker
     /// reached or not (2705, observed: A_temporary_table_made_with_a_column_twice_fails_every_call_before_it_sends_anything_reached_or_not). Only the path that reaches
     /// it is ended (docs/decisions/0234).
     /// </summary>
-    private static bool MakesTwice(TSqlStatement statement)
-    {
-        return statement switch
-        {
-            CreateTableStatement { SelectStatement: null, Definition: { } made } create when Binder.Temporary(create.SchemaObjectName) is not null => Repeats(made.ColumnDefinitions.Select(c => c.ColumnIdentifier.Value)),
-            SelectStatement { Into: { } into, QueryExpression: var query } when Binder.Temporary(into) is not null => Repeats(First(query).SelectElements.OfType<SelectScalarExpression>().Select(Named)),
-            _ => false,
-        };
-
-        // Whether two are surely one name to tempdb, whose collation no source records.
-        static bool Repeats(IEnumerable<string?> names) => names.OfType<string>().ToList() is var given && given.Where((name, i) => given.Take(i).Any(n => NameComparison.Server.Is(n, name))).Any();
-
-        // A set operation's columns are named by its first query.
-        static QuerySpecification First(QueryExpression query) => query switch
-        {
-            BinaryQueryExpression set => First(set.FirstQueryExpression),
-            QueryParenthesisExpression parenthesis => First(parenthesis.QueryExpression),
-            _ => (QuerySpecification)query,
-        };
-
-        static string? Named(SelectScalarExpression element) => element.ColumnName?.Value ?? (element.Expression is ColumnReferenceExpression { ColumnType: ColumnType.Regular } column ? Binder.WrittenColumn(column) : null);
-    }
+    private static bool MakesTwice(TSqlStatement statement) => MadeTables.IsTemporaryWithAColumnTwice(statement);
 
     /// <summary>How the columns a write names are compared, and whose collation that rests on, as a message says it.</summary>
     private readonly record struct ColumnNames(Func<string, string, NameMatch> Match, string By);
@@ -231,7 +273,16 @@ internal sealed partial class Walker
     private List<(string Name, ScalarType? Type)>? Columns(KnownTable? table) =>
         table?.Columns.Select(c => (c.Name, c.Declaration?.Columns.FirstOrDefault(d => model.Names.Compare(d.Name, c.Name) == NameMatch.Same) is { } declared ? TypeOf(declared) : (c.Value.Shape as ScalarShape)?.BuiltIn)).ToList();
 
-    private ScalarType? TypeOf(Column? column) => column?.Type is { } type ? SchemaRules.ResolveType(model, type)?.Scalar ?? ScalarType.Of(type) : null;
+    private ScalarType? TypeOf(Column? column) => TypeOf(column?.Type);
+
+    /// <summary>A declared type, an alias as the type it stands for; null for one that can't be read, as <c>vector(3, float16)</c> can't, and for a table type.</summary>
+    private ScalarType? TypeOf(SqlType? type) => type is null ? null : SchemaRules.ResolveType(model, type)?.Scalar ?? ScalarType.Of(type);
+
+    private void Typed(LocalName name, SqlType? type)
+    {
+        if (TypeOf(type) is { } declared)
+            variableTypes[name] = declared;
+    }
 
     private ITable? Known(TableReference target, FromClause? from, WithCtesAndXmlNamespaces? with) =>
         with is { CommonTableExpressions.Count: > 0 } ? null : binder.WrittenTable(target, from, names);
@@ -387,9 +438,17 @@ internal sealed partial class Walker
     {
         var declarations = binder.Declarations(parameters, statements, returnTable);
         foreach (var declared in declarations.Parameters)
+        {
             variableShapes[new LocalName(declared.Name)] = typer.DeclaredShape(declared.Type, declared.At, new LocalName(declared.Name), out _);
+            Typed(new LocalName(declared.Name), declared.Type);
+        }
+
         foreach (var variable in declarations.Variables)
+        {
             variableShapes[variable.Name] = typer.DeclaredShape(variable.Type, variable.At, variable.Name, out _);
+            Typed(variable.Name, variable.Type);
+        }
+
         names = NameEnvironment.Empty.WithDeclarations(declarations);
 
         var writes = new Writes();
@@ -437,7 +496,7 @@ internal sealed partial class Walker
                         if (Receiving(clause, target, null).Held is Refused refused)
                         {
                             var remedy = refused.Error == 549 ? "set the variable in a statement of its own" : "declare the variable with the column's type";
-                            placed.Add(new PlacedRefusal(clause, clause.StartOffset + clause.FragmentLength, new ModuleRefusal($"{Text(clause)} sets {refused.Why}, which SQL Server refuses (error {refused.Error})", remedy)));
+                            placed.Add(new PlacedRefusal(clause, clause.StartOffset + clause.FragmentLength, new ModuleRefusal($"{Text(clause)} sets {refused.Why}, which SQL Server refuses (error {refused.Error})", remedy) { OverMissingFunctions = true }));
                         }
                     }
 
@@ -459,7 +518,7 @@ internal sealed partial class Walker
         (ModuleRefusal Why, int End)? Repeated(string what, IList<ColumnReferenceExpression> columns, TableReference target, WithCtesAndXmlNamespaces? with, Blocking blocking) =>
             ModuleRefusal.ObservedAt(model.CompatibilityLevel) && Into(target, with) is { } into && NamedTwice(columns, Comparing(target, null, with)) is (_, var second, NameMatch.Same)
             && Writable(into, columns, columns.IndexOf(second), blocking)
-                ? (new ModuleRefusal($"{what} names the column {Binder.WrittenColumn(second)} twice, which SQL Server refuses (error 264)", "name each column once"), second.StartOffset + second.FragmentLength)
+                ? (new ModuleRefusal($"{what} names the column {Binder.WrittenColumn(second)} twice, which SQL Server refuses (error 264)", "name each column once") { OverMissingFunctions = true }, second.StartOffset + second.FragmentLength)
                 : null;
 
         // The table a write names, a project's table or a table variable; null for any other, a temporary table, a view, a synonym or a CTE among them.
@@ -491,7 +550,7 @@ internal sealed partial class Walker
 
     /// <summary>The refusal of a SET list that surely sets one column twice (264).</summary>
     private static ModuleRefusal Twice((SetClause First, SetClause Second, string Column, NameMatch Match) twice) =>
-        new($"{Text(twice.First)} and {Text(twice.Second)} both set the column {twice.Column}, which SQL Server refuses (error 264)", "set each column once");
+        new($"{Text(twice.First)} and {Text(twice.Second)} both set the column {twice.Column}, which SQL Server refuses (error 264)", "set each column once") { OverMissingFunctions = true };
 
     /// <summary>
     /// The column's type, and whether the server accepts the variable beside it; with no type where the column's isn't known here
@@ -501,10 +560,16 @@ internal sealed partial class Walker
     {
         var at = At(set);
         var variable = Resolved(set.Variable).Name;
-        if (variableShapes.GetValueOrDefault(variable) is not ScalarShape { BuiltIn: { } type })
-            return (null, null, Unsupported(IrUnknownReason.UnsupportedExpression, $"The value {Text(set)} gives {variable} is not modelled: its type is not one a column's is compared with.", at));
         var name = Binder.WrittenColumn(set.Column);
         var (column, collation) = ColumnReceiving(set.Column, name, written, state);
+        if (variableShapes.GetValueOrDefault(variable) is not ScalarShape { BuiltIn: { } type })
+        {
+            // A json, a vector or another whose shape is not a scalar's is refused as any is, but what it holds where the server accepts it is not followed here.
+            return variableTypes.GetValueOrDefault(variable) is { } other && column is not null && Check(other, variable.Text, column, name, collation, model.DefaultCollation) is Refused refused
+                ? (column, refused, null)
+                : (null, null, Unsupported(IrUnknownReason.UnsupportedExpression, $"The value {Text(set)} gives {variable} is not modelled: its type is not one a column's is compared with.", at));
+        }
+
         return column is null
             ? (null, null, Unsupported(IrUnknownReason.UnsupportedExpression, $"The value {Text(set)} gives {variable} is not modelled: the type of the column {name} is not known here.", at))
             : (column, Check(type, variable.Text, column, name, collation, model.DefaultCollation), null);
@@ -524,7 +589,7 @@ internal sealed partial class Walker
                     return (null, unknown);
                 var column = table.Columns[i];
                 var declared = column.Declaration?.Columns.FirstOrDefault(c => NameComparison.Folds(c.Name, column.Name));
-                return ((column.Value.Shape as ScalarShape)?.BuiltIn, declared is null ? unknown : Collated.Declared(declared.Collation, unknown));
+                return ((column.Value.Shape as ScalarShape)?.BuiltIn ?? (column.IsComputed ? null : TypeOf(declared)), declared is null ? unknown : Collated.Declared(declared.Collation, unknown));
             case { Direct: { IsVariable: true } variable } when names.TableVariable(variable)?.Declaration is { } declaration:
                 return Declared(declaration.Columns, name);
             case { Direct: null, Named: { } named } when binder.ResolveWritten(named) is [var only] && model.FindTableRedefinition(only) is null && model.FindTable(only) is { } table:
@@ -538,7 +603,7 @@ internal sealed partial class Walker
         // A permanent table's or a table variable's column takes the database's collation unless it is declared with another.
         (ScalarType? Type, Collated Collation) Declared(IEnumerable<Column> columns, string name) =>
             !IsProperty(columns.Select(c => c.Name)) && columns.FirstOrDefault(c => NameComparison.Folds(c.Name, name)) is { } column
-                ? (SchemaRules.ResolveType(model, column.Type)?.Scalar, Collated.Declared(column.Collation, Collated.Database))
+                ? (TypeOf(column), Collated.Declared(column.Collation, Collated.Database))
                 : (null, unknown);
     }
 

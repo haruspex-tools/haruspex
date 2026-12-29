@@ -27,8 +27,15 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="parameters">The procedures' and functions' parameters declared to hold JSON of a schema.</param>
 /// <param name="declaredFunctions">The CLR functions' values and table functions' columns declared to return JSON of a schema.</param>
 /// <param name="queries">The query files the document types.</param>
-internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectName, DeclaredResults> declarations, List<Diagnostic> warnings, SessionOptions session, IReadOnlyList<DeclaredColumn> columns, IReadOnlyList<DeclaredEndpoint> endpoints, IReadOnlyList<DeclaredParameter> parameters, IReadOnlyList<DeclaredFunction> declaredFunctions, IReadOnlyList<QueryFile> queries)
+/// <param name="assumed">What the config file has haruspex assume.</param>
+internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectName, DeclaredResults> declarations, List<Diagnostic> warnings, SessionOptions session, IReadOnlyList<DeclaredColumn> columns, IReadOnlyList<DeclaredEndpoint> endpoints, IReadOnlyList<DeclaredParameter> parameters, IReadOnlyList<DeclaredFunction> declaredFunctions, IReadOnlyList<QueryFile> queries, Assumptions assumed)
 {
+    /// <summary>What the config file has haruspex assume, for every body alike.</summary>
+    public Assumptions Assumed { get; } = assumed;
+
+    /// <summary>Which objects may read a row other than as it is committed now, of which nothing is assumed (<see cref="Assumed"/>).</summary>
+    public UncommittedReaders UncommittedReaders { get; } = new(model);
+
     /// <summary>
     /// The options the callers' connections are declared to set, which every body runs under: a procedure, the procedures it
     /// calls, and the functions, views and triggers they reach all run in the caller's session.
@@ -45,7 +52,10 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public bool HoldsNullColumns { get; set; }
 
     /// <summary>The columns SQL Server can't find, wherever a walk binds them, which the warning HAR2110 reports (<see cref="NotFoundColumns"/>).</summary>
-    public NotFoundColumns NotFound => field ??= new(model, () => procedures.Walking, Created, Bindings, OperandTypes, new WrittenColumns(this, OperandTypes));
+    public NotFoundColumns NotFound => field ??= new(model, () => procedures.Walking, Created, Bindings, OperandTypes, new WrittenColumns(this, OperandTypes), Refusal);
+
+    /// <summary>The statements that fail whenever they run, which the warning HAR2113 reports.</summary>
+    public FailingStatements Failing => field ??= new(this);
 
     /// <summary>
     /// A module or a DDL trigger that runs as another user than its caller (<see cref="Module.RunsAsAnother"/>), of this database or
@@ -83,7 +93,7 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public bool AnyMask => MasksApply && maskedReaders.Any;
 
     /// <summary>Which functions, views, tables and synonyms may reach a CLR scalar function's call (<see cref="Inference.ClrCallers"/>).</summary>
-    public ClrCallers ClrCallers { get; } = new(model);
+    public ClrCallers ClrCallers => field ??= new(this, functions);
 
     /// <summary>The level each query is optimised at, which its hints may set apart from the database's.</summary>
     public QueryLevels Levels { get; } = new(model, queries);
@@ -128,6 +138,20 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// </summary>
     public Dictionary<object, FoundRefusal?> Refusals { get; } = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>The first error SQL Server surely refuses each query file with, for those it does (<see cref="RefusedFiles"/>).</summary>
+    public Dictionary<QueryFile, ModuleRefusal> RefusedFiles { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The first refusal of each query file walked, sure or not and its own documents among what may be refused (<see cref="ModuleRefusals.WithItsDocuments"/>), for those with one.</summary>
+    public Dictionary<QueryFile, FoundRefusal> FirstInFiles { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The first refusal of a module, or of a query file already walked; null where nothing refuses it.</summary>
+    private FoundRefusal? Refusal(object text) => text switch
+    {
+        SchemaObject module => ModuleRefusals.Of(this, module),
+        QueryFile file => FirstInFiles.GetValueOrDefault(file),
+        _ => null,
+    };
+
     /// <summary>
     /// The scalar function's body the typer is reading as the server inlines it (<c>Typer.InlinedFunctions.cs</c>); null while it reads
     /// none.
@@ -152,6 +176,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
 
     /// <summary>The collations of expressions when a module is created, beside their types.</summary>
     public OperandCollations OperandCollations => field ??= new(this, OperandTypes);
+
+    /// <summary>The same, for what only asks whether strings have one collation: a column of the database's has it though nothing names it.</summary>
+    public OperandCollations AnyCollations => field ??= Model.DefaultCollation is null ? new(this, OperandTypes, takesAnyDatabase: true) : OperandCollations;
 
     private readonly Dictionary<SourceLocation, Diagnostic> jsonText = [];
 

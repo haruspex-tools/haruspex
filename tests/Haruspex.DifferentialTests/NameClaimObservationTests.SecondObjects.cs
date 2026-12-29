@@ -14,7 +14,7 @@ public partial class NameClaimObservationTests
     private const string CaseCounts = "Latin1_General_100_CS_AS";
     private const string CaseIgnored = "Latin1_General_100_CI_AS";
 
-    private const string Keyed = "CREATE TABLE dbo.obs_Item (id int NOT NULL);";
+    private const string WithoutKey = "CREATE TABLE dbo.obs_Item (id int NOT NULL);";
     private const string Checks = "CREATE TABLE dbo.obs_Item (k varchar(5) NOT NULL CONSTRAINT ck_k CHECK (k IN ('a','b')));";
     private const string SchemaOfA = "N'<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" targetNamespace=\"urn:a\"><xs:element name=\"a\"/></xs:schema>'";
     private const string SchemaOfB = "N'<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" targetNamespace=\"urn:b\"><xs:element name=\"b\"/></xs:schema>'";
@@ -24,17 +24,17 @@ public partial class NameClaimObservationTests
     {
         {
             "CREATE TABLE dbo.obs_item (id int NOT NULL);",
-            [Keyed, "ALTER TABLE dbo.obs_item ADD CONSTRAINT pk_item PRIMARY KEY (id);", "INSERT dbo.obs_Item VALUES (1), (1);", "CREATE PROCEDURE dbo.p AS SELECT id FROM dbo.obs_Item WHERE id = 1;"],
+            [WithoutKey, "ALTER TABLE dbo.obs_item ADD CONSTRAINT pk_item PRIMARY KEY (id);", "INSERT dbo.obs_Item VALUES (1), (1);", "CREATE PROCEDURE dbo.p AS SELECT id FROM dbo.obs_Item WHERE id = 1;"],
             "1, 1"
         },
         {
             "CREATE TABLE dbo.obs_item (id int NOT NULL);",
-            [Keyed, "ALTER TABLE dbo.obs_item ADD CONSTRAINT uq_item UNIQUE (id);", "INSERT dbo.obs_Item VALUES (1), (1);", "CREATE PROCEDURE dbo.p AS SELECT id FROM dbo.obs_Item WHERE id = 1;"],
+            [WithoutKey, "ALTER TABLE dbo.obs_item ADD CONSTRAINT uq_item UNIQUE (id);", "INSERT dbo.obs_Item VALUES (1), (1);", "CREATE PROCEDURE dbo.p AS SELECT id FROM dbo.obs_Item WHERE id = 1;"],
             "1, 1"
         },
         {
             "CREATE TABLE dbo.obs_item (id int NOT NULL);",
-            [Keyed, "CREATE UNIQUE INDEX ux_item ON dbo.obs_item (id);", "INSERT dbo.obs_Item VALUES (1), (1);", "CREATE PROCEDURE dbo.p AS SELECT id FROM dbo.obs_Item WHERE id = 1;"],
+            [WithoutKey, "CREATE UNIQUE INDEX ux_item ON dbo.obs_item (id);", "INSERT dbo.obs_Item VALUES (1), (1);", "CREATE PROCEDURE dbo.p AS SELECT id FROM dbo.obs_Item WHERE id = 1;"],
             "1, 1"
         },
         {

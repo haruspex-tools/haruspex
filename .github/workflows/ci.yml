@@ -107,8 +107,8 @@ jobs:
     #
     # It runs in three parts, each with a SQL Server of its own. In one part it took 33 to 51 minutes on 24 Dec 2026, and was
     # cut off at 60 two days later. xunit runs the tests of a class one after another, and a class for each processor at once, so
-    # a part takes at least as long as its longest class, and a class that takes long is better as several. The first part's tests
-    # take 17 minutes with them and the server on four processors, and the others' 10 and 13 on four threads of a faster machine.
+    # a part takes at least as long as its longest class, and a class that takes long is better as several. On 28 Dec 2026, on
+    # GitHub's machines, the three parts took 28, 12 and 51 minutes, and four classes of the third then moved to the second.
     strategy:
       fail-fast: false
       matrix:
@@ -131,12 +131,16 @@ jobs:
       PART_2: >-
         Haruspex.DifferentialTests.CastGridTests
         Haruspex.DifferentialTests.CutStringObservationTests
+        Haruspex.DifferentialTests.FoldingObservationTests
         Haruspex.DifferentialTests.FunctionObservationTests
         Haruspex.DifferentialTests.GeneratedFunctionTests
+        Haruspex.DifferentialTests.GuaranteeObservationTests
         Haruspex.DifferentialTests.MssqlFunctionTests
         Haruspex.DifferentialTests.ParameterObservationTests
+        Haruspex.DifferentialTests.RefusedCollationObservationTests
         Haruspex.DifferentialTests.RefusedConversionObservationTests
         Haruspex.DifferentialTests.RefusedNameObservationTests
+        Haruspex.DifferentialTests.RenamedObjectObservationTests
         Haruspex.DifferentialTests.ResultSetGridTests
         Haruspex.DifferentialTests.StatementFlowObservationTests
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"

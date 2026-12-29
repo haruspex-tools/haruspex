@@ -37,6 +37,18 @@ internal static class InferProcedure
         return project.Infer(project.Select([ObjectPattern.Parse(include)]).Procedures, HaruspexConfig.None(".") with { Session = session });
     }
 
+    /// <summary>As <c>Infer</c>, with what the config file has haruspex assume (<c>assume</c>).</summary>
+    public static IrDocument Infer(string include, Assumptions assumed, params (string File, string Sql)[] files)
+    {
+        using var dir = new TempDirectory();
+        foreach (var (file, sql) in files)
+            dir.File(file, sql);
+
+        var project = SqlProject.Load(dir.Path);
+        Assert.True(project.Diagnostics.Count == 0, string.Join("\n", project.Diagnostics));
+        return project.Infer(project.Select([ObjectPattern.Parse(include)]).Procedures, HaruspexConfig.None(".") with { Assume = assumed }).Expected();
+    }
+
     /// <summary>
     /// As <c>Infer</c>, of a folder whose config file declares the database's collation <paramref name="collation"/>, as a project
     /// that names it does; null for none. Its names compare by that collation too, as they do in a database created without a

@@ -73,6 +73,50 @@ public partial class GuaranteeObservationTests
         }
     }
 
+    /// <summary>The three ways that a body fills a table of its own with <paramref name="query"/>'s <c>id</c> and <c>qty</c>, each followed by a read of it.</summary>
+    private static string[] Filling(string query) =>
+    [
+        $"CREATE TABLE #t (id int, qty int); INSERT #t (id, qty) {query}; SELECT t.id, t.qty FROM #t AS t",
+        $"DECLARE @t TABLE (id int, qty int); INSERT @t (id, qty) {query}; SELECT t.id, t.qty FROM @t AS t",
+        $"SELECT x.id, x.qty INTO #t FROM ({query}) AS x; SELECT t.id, t.qty FROM #t AS t",
+    ];
+
+    /// <summary>A body's own table keeps what the query that filled it met, so a lookup that a scan meets twice leaves two rows there, and so does an outer join by a column.</summary>
+    [Fact]
+    public async Task A_lookup_that_meets_its_row_twice_leaves_two_rows_in_the_table()
+    {
+        string[] bodies =
+        [
+            .. Filling("SELECT s.id, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = 1"),
+            .. Filling("SELECT s.id, s.qty FROM dbo.pick AS p LEFT JOIN dbo.stock AS s ON s.code = p.code WHERE p.id = 1"),
+        ];
+
+        Assert.Equal(Each(bodies, Twice), await Looked(bodies, waits: true));
+    }
+
+    /// <summary>A plain lookup by a key, and <c>TOP (1)</c> even over a scan, leave one row.</summary>
+    [Fact]
+    public async Task A_lookup_that_is_sought_or_top_1_leaves_one_row_in_the_table()
+    {
+        string[] bodies =
+        [
+            .. Filling("SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.code = @key"),
+            .. Filling("SELECT TOP (1) s.id, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = 1"),
+            "CREATE TABLE #t (id int, qty int); INSERT TOP (1) #t (id, qty) SELECT s.id, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = 1; SELECT t.id, t.qty FROM #t AS t",
+        ];
+
+        Assert.Equal(Each(bodies, Once), await Looked(bodies, waits: false));
+    }
+
+    /// <summary>An aggregate over a scan that meets its row twice counts it twice, and leaves one row.</summary>
+    [Fact]
+    public async Task An_aggregate_over_a_row_met_twice_leaves_one_row_in_the_table()
+    {
+        var bodies = Filling("SELECT COUNT(*) AS id, MAX(s.qty) AS qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = 1");
+
+        Assert.Equal(Each(bodies, "id,qty: 2,99999"), await Looked(bodies, waits: true));
+    }
+
     [Fact]
     public async Task A_hint_on_a_join_or_the_statement_that_scans_returns_a_row_twice()
     {
@@ -765,6 +809,91 @@ public partial class GuaranteeObservationTests
         Assert.Equal(Each(once, Once), await Looked(once, waits: true, setup: At(level)));
     }
 
+    private const string JoinedScan = "FROM dbo.cfg AS g JOIN dbo.stock AS s WITH (INDEX(ix_qty)) ON s.code = g.v WHERE g.id = @key AND s.qty > 0";
+    private const string LookupScan = "(SELECT s.qty FROM dbo.cfg AS g LEFT JOIN dbo.stock AS s WITH (INDEX(ix_qty)) ON s.code = g.v WHERE g.id = @key)";
+
+    private const string LookupOfMost = "(SELECT s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = MAX(h.v))";
+
+    /// <summary>
+    /// With no FROM there is no outer row whose key makes the aggregate needless. Its value shows that the scan met the row twice: a count of 2, or both values. The same without the aggregate, or with the
+    /// lookup in the HAVING or the ORDER BY, which are computed after it, gives the row twice.
+    /// </summary>
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task An_aggregate_in_a_query_with_no_from_gives_one_row_though_its_scan_meets_the_row_twice(int level)
+    {
+        const string both = "STRING_AGG(CONVERT(varchar(12), s.qty), '+')";
+        (string Body, string Returned)[] once =
+        [
+            ($"SELECT 1 AS id, (SELECT COUNT(*) {JoinedScan}) AS qty", "1,2"),
+            ($"SELECT 1 AS id, (SELECT COUNT_BIG(*) {JoinedScan}) AS qty", "1,2"),
+            ($"SELECT 1 AS id, (SELECT SUM(s.qty) {JoinedScan}) AS qty", "1,100009"),
+            ($"SELECT 1 AS id, (SELECT {both} {JoinedScan}) AS qty", "1,10+99999"),
+            ($"SELECT 1 AS id, 10 AS qty WHERE (SELECT {both} {JoinedScan}) IS NOT NULL", "1,10"),
+            ($"SELECT 1 AS id, 10 AS qty WHERE (SELECT MIN(1) {JoinedScan}) = 1", "1,10"),
+            ($"SELECT 1 AS id, CASE WHEN (SELECT MAX(s.qty) {JoinedScan}) IS NOT NULL THEN 10 END AS qty", "1,10"),
+            ($"SELECT 1 AS id, ISNULL((SELECT SUM(s.qty) {JoinedScan}), 0) AS qty", "1,100009"),
+            ($"SELECT 1 AS id, COALESCE((SELECT SUM(s.qty) {JoinedScan}), 0) AS qty", "1,99999"), // It reads the subquery twice, the second time after the row has moved.
+            ($"SELECT 1 AS id, (SELECT SUM(1) WHERE {LookupScan} > 0) AS qty", "1,2"),
+            ("SELECT 1 AS id, (SELECT SUM(s.qty) FROM (SELECT MAX(h.v) AS v FROM dbo.cfg AS h) AS g LEFT JOIN dbo.stock AS s WITH (INDEX(ix_qty)) ON s.code = g.v WHERE s.qty > 0) AS qty", "1,100009"),
+            ("SELECT 1 AS id, (SELECT SUM(x.qty) FROM dbo.first_five(@key) AS x) AS qty", "1,100009"),
+            ($"INSERT INTO dbo.kept (id, qty) SELECT 1, (SELECT SUM(s.qty) {JoinedScan}); DELETE dbo.kept OUTPUT deleted.id, deleted.qty", "1,100009"),
+        ];
+        string[] twice =
+        [
+            $"SELECT 1 AS id, 10 AS qty WHERE {LookupScan} > 0",
+            $"SELECT 1 AS id, 10 AS qty WHERE (SELECT MAX(h.v) FROM dbo.cfg AS h HAVING {LookupScan} > 0) > 0",
+            $"SELECT 1 AS id, 10 AS qty WHERE (SELECT TOP (5) MAX(h.v) FROM dbo.cfg AS h ORDER BY {LookupOfMost}) IS NOT NULL",
+            $"SELECT 1 AS id, 10 AS qty WHERE (SELECT MAX(h.v) FROM dbo.cfg AS h ORDER BY {LookupOfMost} OFFSET 0 ROWS) IS NOT NULL",
+            $"SELECT 1 AS id, 10 AS qty WHERE (SELECT MAX(h.v) FROM dbo.cfg AS h ORDER BY {LookupOfMost} OFFSET 0 ROWS FETCH NEXT 5 ROWS ONLY) IS NOT NULL",
+        ];
+        var setup = At(
+            level,
+            "CREATE TABLE dbo.kept (id int NOT NULL, qty int NULL);",
+            "CREATE FUNCTION dbo.first_five (@i int) RETURNS TABLE AS RETURN SELECT TOP (5) s.qty FROM dbo.cfg AS g JOIN dbo.stock AS s WITH (INDEX(ix_qty)) ON s.code = g.v WHERE g.id = @i ORDER BY s.qty;");
+
+        Assert.Equal(once.Select(o => $"{o.Body}\nid,qty: {o.Returned}"), await Looked([.. once.Select(o => o.Body)], waits: true, setup: setup));
+        Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: setup));
+    }
+
+    /// <summary>The server computes no aggregate for a <c>COUNT</c> compared with none: it tests for a row. It computes every other that a test reads, and a <c>COUNT</c> that is a column.</summary>
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_count_that_is_compared_is_read_as_a_test(int level)
+    {
+        await using var scratch = await Stock(versions: false);
+        foreach (var statement in At(level))
+            await scratch.ExecuteAsync(statement, Token);
+        await using var connection = await scratch.OpenAsync(Token);
+        string[] tested = [$"WHERE (SELECT COUNT(*) {JoinedScan}) > 0", $"WHERE (SELECT COUNT_BIG(s.qty) {JoinedScan}) > 0", $"WHERE CASE WHEN (SELECT COUNT(*) {JoinedScan}) > 0 THEN 1 END IS NOT NULL"];
+        string[] aggregates = ["MAX(s.qty)", "MIN(1)", "SUM(s.qty)", "APPROX_COUNT_DISTINCT(s.qty)", "CHECKSUM_AGG(s.qty)", "ISNULL(MAX(s.qty), 0)", "LEN(STRING_AGG(CONVERT(varchar(12), s.qty), ','))"];
+        string[] tests = ["{0} IS NOT NULL", "{0} IS NULL", "{0} = 1", "{0} > 0", "COALESCE({0}, 0) > 0", "CASE WHEN {0} IS NOT NULL THEN 1 ELSE 0 END = 1", "CASE WHEN {0} > 0 THEN 1 END IS NOT NULL", "EXISTS (SELECT 1 WHERE {0} IS NOT NULL)"];
+        string[] computed =
+        [
+            .. aggregates.SelectMany(a => tests.Select(t => $"WHERE {t.Replace("{0}", $"(SELECT {a} {JoinedScan})", StringComparison.Ordinal)}")),
+            $", (SELECT COUNT(*) {JoinedScan}) AS n",
+        ];
+
+        Assert.Equal(tested.Select(t => (t, false)), await Aggregates(tested));
+        Assert.Equal(computed.Select(c => (c, true)), await Aggregates(computed));
+
+        async Task<List<(string, bool)>> Aggregates(string[] rests)
+        {
+            var seen = new List<(string, bool)>();
+            foreach (var rest in rests)
+            {
+                var plans = await Plans(connection, $"SET STATISTICS XML ON; DECLARE @key int = 1; SELECT 1 AS id {rest}; SET STATISTICS XML OFF;");
+                var reads = plans.SelectMany(p => p.Descendants()).Where(e => e.Name.LocalName == "Object" && (string?)e.Attribute("Table") == "[stock]").ToList();
+                Assert.NotEmpty(reads);
+                seen.Add((rest, reads.TrueForAll(r => r.Ancestors().Any(a => ((string?)a.Attribute("LogicalOp"))?.Contains("Aggregate", StringComparison.Ordinal) == true))));
+            }
+
+            return seen;
+        }
+    }
+
     [Theory]
     [InlineData(160)]
     [InlineData(170)]
@@ -807,6 +936,44 @@ public partial class GuaranteeObservationTests
 
         Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: setup));
         Assert.Equal(Each(once, Once), await Looked(once, waits: false, setup: setup));
+    }
+
+    /// <summary>
+    /// The server inlines the function where the call names its database too, the caller's own or another. The function and the table it looks up are in one database, whose table the other
+    /// session writes. Called by a synonym, it isn't inlined, and reads the row on its own.
+    /// </summary>
+    [Theory]
+    [InlineData(160, false)]
+    [InlineData(170, false)]
+    [InlineData(160, true)]
+    [InlineData(170, true)]
+    public async Task A_scalar_function_called_with_a_databases_name_gives_the_callers_row_twice(int level, bool another)
+    {
+        const string body = "(@code int) RETURNS int {0} AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @code); END;";
+        await using var holds = await Stock(versions: false);
+        await using var other = another ? await Stock(versions: false) : null;
+        var calls = other ?? holds;
+        string[] functions =
+        [
+            $"CREATE FUNCTION dbo.qty_by {body.Replace("{0}", "", StringComparison.Ordinal)}",
+            $"CREATE FUNCTION dbo.qty_apart {body.Replace("{0}", "WITH INLINE = OFF", StringComparison.Ordinal)}",
+        ];
+        foreach (var statement in At(level, functions))
+            await holds.ExecuteAsync(statement, Token);
+        foreach (var statement in other is null ? [] : At(level))
+            await calls.ExecuteAsync(statement, Token);
+        await calls.ExecuteAsync($"CREATE SYNONYM dbo.qty_named FOR [{holds.Name}].dbo.qty_by;", Token);
+
+        Assert.Equal(Same, await Returned($"[{holds.Name}].dbo.qty_by(p.code) > 0", waits: true));
+        Assert.Equal(Once, await Returned("dbo.qty_named(p.code) > 0", waits: false));
+        Assert.Equal(Once, await Returned($"[{holds.Name}].dbo.qty_apart(p.code) > 0", waits: false));
+
+        async Task<string> Returned(string condition, bool waits)
+        {
+            await holds.ExecuteAsync("UPDATE dbo.stock SET qty = id * 10 WHERE id <= 3;", Token);
+            await calls.ExecuteAsync($"CREATE OR ALTER PROCEDURE dbo.look AS SET NOCOUNT ON; SET XACT_ABORT ON; {JoinedOn(condition)};", Token);
+            return await MovedDuring(holds, waits, $"EXEC [{calls.Name}].dbo.look;");
+        }
     }
 
     [Theory]
@@ -1215,22 +1382,7 @@ public partial class GuaranteeObservationTests
     /// </summary>
     private static async Task<bool> Seeks(DbConnection connection, string batch, string table, int columns)
     {
-#pragma warning disable CA2100 // Observation tests' own batches.
-        await using var command = (SqlCommand)connection.CreateCommand();
-        command.CommandText = batch;
-#pragma warning restore CA2100
-        await using var reader = await command.ExecuteReaderAsync(Token);
-        var plans = new List<XDocument>();
-        do
-        {
-            while (await reader.ReadAsync(Token))
-            {
-                if (reader.GetName(0).StartsWith("Microsoft SQL Server", StringComparison.Ordinal))
-                    plans.Add(XDocument.Parse(reader.GetString(0)));
-            }
-        }
-        while (await reader.NextResultAsync(Token));
-
+        var plans = await Plans(connection, batch);
         var reads = plans.SelectMany(p => p.Descendants()).Where(e => e.Name.LocalName is "IndexScan" or "TableScan" && Local(e, "Object").Any(o => (string?)o.Attribute("Table") == $"[{table}]")).ToList();
         var others = reads.Where(r => (string?)r.Attribute("Lookup") is not ("1" or "true")).ToList();
         if (others is not [var only])
@@ -1357,5 +1509,26 @@ public partial class GuaranteeObservationTests
         await Read(writer, "UPDATE dbo.loan SET state = 'done' WHERE id = 1; UPDATE dbo.loan SET state = 'open' WHERE id = 50; COMMIT;");
 
         Assert.Equal(returned, await look);
+    }
+
+    /// <summary>The plans of a batch that turns <c>STATISTICS XML</c> on.</summary>
+    private static async Task<List<XDocument>> Plans(DbConnection connection, string batch)
+    {
+#pragma warning disable CA2100 // Observation tests' own batches.
+        await using var command = (SqlCommand)connection.CreateCommand();
+        command.CommandText = batch;
+#pragma warning restore CA2100
+        await using var reader = await command.ExecuteReaderAsync(Token);
+        var plans = new List<XDocument>();
+        do
+        {
+            while (await reader.ReadAsync(Token))
+            {
+                if (reader.GetName(0).StartsWith("Microsoft SQL Server", StringComparison.Ordinal))
+                    plans.Add(XDocument.Parse(reader.GetString(0)));
+            }
+        }
+        while (await reader.NextResultAsync(Token));
+        return plans;
     }
 }

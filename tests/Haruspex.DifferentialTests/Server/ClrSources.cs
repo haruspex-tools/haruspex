@@ -61,8 +61,8 @@ internal static class ClrSources
     /// <summary>
     /// The assembly: a scalar and a table function for each of <see cref="Types"/>, a table function that splits a line of
     /// comma-separated values, one that gives a row for each row of a small table, one that returns JSON text, those whose
-    /// answer doesn't depend on their argument, those that answer NULL at random, marked deterministic or not, and a procedure that
-    /// does nothing.
+    /// answer doesn't depend on their argument, those that answer NULL at random, marked deterministic or not, a procedure that
+    /// does nothing, an aggregate that counts its rows, and a type with a property and a method.
     /// </summary>
     /// <param name="run">A text no other run has, so that the assembly's hash, which the server trusts it by, is this run's alone.</param>
     public static string Assembly(string run)
@@ -86,6 +86,15 @@ internal static class ClrSources
 
         source.Append(CultureInfo.InvariantCulture, $$"""
             }
+            [SqlUserDefinedType(Format.Native)] public struct Spot : INullable {
+                private int n; private bool isNull;
+                public bool IsNull { get { return isNull; } }
+                public static Spot Null { get { var s = new Spot(); s.isNull = true; return s; } }
+                public static Spot Parse(SqlString t) { var s = new Spot(); s.n = 3; return s; }
+                public override string ToString() { return "3"; }
+                public int Rank { get { return n; } }
+                public int Twice() { return n + n; }
+            }
             public static class Shelf {
                 public const string Run = "{{run}}";
                 [SqlFunction(FillRowMethodName = "FillField")] public static IEnumerable Split(SqlString line) { return line.IsNull ? null : line.Value.Split(','); }
@@ -108,6 +117,13 @@ internal static class ClrSources
                 public static void Apply(SqlString group) { }
                 public static void Report(out object log, out SqlInt32 n) { log = "read"; n = new SqlInt32(7); }
                 public static void ReportXml(out SqlXml log) { log = SqlXml.Null; }
+            }
+            [Serializable, SqlUserDefinedAggregate(Format.Native)] public struct Tally {
+                int n;
+                public void Init() { n = 0; }
+                public void Accumulate(SqlInt32 a) { n++; }
+                public void Merge(Tally other) { n += other.n; }
+                public SqlInt32 Terminate() { return new SqlInt32(n); }
             }
             """);
         return source.ToString();
@@ -140,7 +156,7 @@ internal static class ClrSources
             }
             public static class Convert { public static byte ToByte(string s, int fromBase) { throw null; } }
             public abstract class Array { public int Length { get { throw null; } } } public abstract class Delegate { } public abstract class MulticastDelegate : Delegate { }
-            public class Exception { } public abstract class Attribute { } public abstract class Type { } public class ParamArrayAttribute : Attribute { }
+            public class Exception { } public abstract class Attribute { } public abstract class Type { } public class ParamArrayAttribute : Attribute { } public class SerializableAttribute : Attribute { }
             public enum AttributeTargets { All = 32767 }
             public class AttributeUsageAttribute : Attribute { public AttributeUsageAttribute(AttributeTargets t) { } public bool AllowMultiple { get; set; } public bool Inherited { get; set; } }
         }
@@ -173,12 +189,17 @@ internal static class ClrSources
         return $$"""
             [assembly: System.Reflection.AssemblyVersion("4.0.0.0")]
             namespace System.Data.SqlTypes {
+                public interface INullable { bool IsNull { get; } }
                 public struct SqlString { public SqlString(string s) { } public static readonly SqlString Null; public bool IsNull { get { throw null; } } public string Value { get { throw null; } } }
                 public struct SqlDecimal { public static SqlDecimal Parse(string s) { throw null; } public static readonly SqlDecimal Null; }
                 {{string.Join("\n", values.Select(v => $$"""public struct {{v.Type}} { public {{v.Type}}({{v.Of}} v) { } public static readonly {{v.Type}} Null; public override string ToString() { throw null; } }"""))}}
                 {{string.Join("\n", references.Select(v => $$"""public sealed class {{v.Type}} { public {{v.Type}}({{v.Of}} v) { } public static {{v.Type}} Null { get { throw null; } } }"""))}}
             }
-            namespace Microsoft.SqlServer.Server { public sealed class SqlFunctionAttribute : System.Attribute { public string FillRowMethodName { get; set; } public bool IsDeterministic { get; set; } public bool IsPrecise { get; set; } } }
+            namespace Microsoft.SqlServer.Server {
+                public enum Format { Unknown = 0, Native = 1, UserDefined = 2 }
+                public sealed class SqlUserDefinedAggregateAttribute : System.Attribute { public SqlUserDefinedAggregateAttribute(Format format) { } }
+                public sealed class SqlUserDefinedTypeAttribute : System.Attribute { public SqlUserDefinedTypeAttribute(Format format) { } }
+                public sealed class SqlFunctionAttribute : System.Attribute { public string FillRowMethodName { get; set; } public bool IsDeterministic { get; set; } public bool IsPrecise { get; set; } } }
             """;
     }
 }

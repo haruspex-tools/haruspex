@@ -84,12 +84,11 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null()
     {
-        // COALESCE(v, -1) is CASE WHEN v IS NOT NULL THEN v ELSE -1 END, so v is copied twice; ISNULL reads it once.
+        // COALESCE(v, -1) is CASE WHEN v IS NOT NULL THEN v ELSE -1 END, so v is copied twice.
         await using var clr = await Database();
 
         Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT COALESCE(x.v, -1) AS v FROM (SELECT dbo.marked(i.id) AS v FROM dbo.item AS i) AS x"));
         Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT COALESCE(x.v, -1) AS v FROM dbo.v_marked AS x"));
-        Assert.Equal("nulls: 0", await AnyNull(clr, "SELECT ISNULL(x.v, -1) AS v FROM (SELECT dbo.marked(i.id) AS v FROM dbo.item AS i) AS x"));
         Assert.Equal("nulls: 0", await AnyNull(clr, "SELECT COALESCE(x.v, -1) AS v FROM (SELECT dbo.unmarked(i.id) AS v FROM dbo.item AS i) AS x"));
     }
 
@@ -282,5 +281,380 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
             Assert.Empty(ir.Unknowns);
             Assert.Empty(IrValidator.Validate(ir, name, observed).Violations);
         }
+    }
+
+    /// <summary>The function is computed again, and an aggregate makes the query one row, where the call names its database too.</summary>
+    [Fact]
+    public async Task A_clr_function_or_aggregate_called_with_its_databases_name_is_as_one_called_without_it()
+    {
+        await using var clr = await Database();
+        foreach (var schema in new[] { "dbo", $"[{clr.Name}].dbo" })
+        {
+            Assert.Equal("nulls: 1", await AnyNull(clr, $"SELECT x.v FROM (SELECT {schema}.marked(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL"));
+            Assert.Equal("nulls: 0", await AnyNull(clr, $"SELECT x.v FROM (SELECT {schema}.unmarked(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL"));
+        }
+
+        // So is one called by a synonym, and a T-SQL function that calls one with its database's name.
+        await clr.ExecuteAsync($"CREATE SYNONYM dbo.marked_named FOR [{clr.Name}].dbo.marked;");
+        await clr.ExecuteAsync($"CREATE FUNCTION dbo.wrap_named(@a int) RETURNS int AS BEGIN RETURN [{clr.Name}].dbo.marked(@a); END;");
+        foreach (var function in new[] { "dbo.marked_named", "dbo.wrap_named" })
+            Assert.Equal("nulls: 1", await AnyNull(clr, $"SELECT x.v FROM (SELECT {function}(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL"));
+
+        // The one row is there though the filter keeps none, so it proves nothing of the variable.
+        await clr.ExecuteAsync("CREATE AGGREGATE dbo.tally(@a int) RETURNS int EXTERNAL NAME Shelf.Tally;");
+        foreach (var schema in new[] { "dbo", $"[{clr.Name}].dbo" })
+        {
+            Assert.Equal("x,n: null,0", (await clr.CallAsync($"DECLARE @x int; SELECT @x AS x, {schema}.tally(i.id) AS n FROM dbo.item AS i WHERE @x IS NOT NULL;")).ToString());
+            Assert.Equal("x: null", (await clr.CallAsync($"DECLARE @x int; SELECT @x AS x FROM dbo.item AS i WHERE @x IS NOT NULL ORDER BY {schema}.tally(i.id);")).ToString());
+        }
+    }
+
+    /// <summary>A CLR function and an aggregate of another schema, named as methods of xml are: computed again inside a subquery and in a computed column, and one row for a guard that finds none.</summary>
+    [Fact]
+    public async Task A_clr_function_or_aggregate_named_as_a_method_is_as_any_other()
+    {
+        await using var clr = await Database();
+        await clr.ExecuteAsync("CREATE SCHEMA rep;");
+        await clr.ExecuteAsync("CREATE FUNCTION rep.query(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;");
+        await clr.ExecuteAsync("CREATE AGGREGATE rep.value(@a int) RETURNS int EXTERNAL NAME Shelf.Tally;");
+        await clr.ExecuteAsync("CREATE TABLE dbo.dial (id int NOT NULL PRIMARY KEY, c AS rep.query(id)); INSERT dbo.dial (id) SELECT i.id FROM dbo.item AS i;");
+
+        Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT x.v FROM (SELECT (SELECT rep.query(i.id)) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL"));
+        Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT x.v FROM (SELECT d.c AS v FROM dbo.dial AS d) AS x WHERE x.v IS NOT NULL"));
+        foreach (var (selected, found) in new[] { ("i.id", 0), ("rep.value(i.id)", 1) })
+            Assert.Equal($"found: {found}", (await clr.CallAsync($"SELECT IIF(EXISTS (SELECT {selected} FROM dbo.item AS i WHERE i.id = -1), 1, 0) AS found;")).ToString());
+    }
+
+    /// <summary>However a T-SQL function comes to a CLR function of another database: by its name, a synonym, a view, an inline function, another function or a body that can't be read, or by a view, inline function or table there. A computed column can call only one of its own database.</summary>
+    [Fact]
+    public async Task A_function_that_calls_a_clr_function_of_another_database_is_computed_again()
+    {
+        await using var clr = await Database();
+        await using var far = await ClrDatabase.CreateAsync(server);
+        await far.ExecuteAsync("CREATE FUNCTION dbo.marked(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;");
+        await far.ExecuteAsync("CREATE FUNCTION dbo.twice(@a int) RETURNS int AS BEGIN RETURN @a * 2; END;");
+        await clr.ExecuteAsync($"CREATE SYNONYM dbo.far_named FOR [{far.Name}].dbo.marked;");
+        await clr.ExecuteAsync($"CREATE VIEW dbo.far_view AS SELECT i.id, [{far.Name}].dbo.marked(i.id) AS g FROM dbo.item AS i;");
+        await clr.ExecuteAsync($"CREATE FUNCTION dbo.far_rows(@a int) RETURNS TABLE AS RETURN SELECT [{far.Name}].dbo.marked(@a) AS g;");
+        await far.ExecuteAsync("CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, g AS dbo.marked(id)); INSERT dbo.t (id) SELECT value FROM GENERATE_SERIES(1, 2000);");
+        await far.ExecuteAsync("CREATE VIEW dbo.v AS SELECT t.id, dbo.marked(t.id) AS g FROM dbo.t AS t;");
+        await far.ExecuteAsync("CREATE FUNCTION dbo.i(@a int) RETURNS TABLE AS RETURN SELECT dbo.marked(@a) AS g;");
+        await clr.ExecuteAsync($"CREATE SYNONYM dbo.far_view_named FOR [{far.Name}].dbo.v;");
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.far_named_here(@a int) RETURNS int AS BEGIN RETURN dbo.far_named(@a); END;");
+        await clr.ExecuteAsync("CREATE TABLE dbo.counted (id int NOT NULL PRIMARY KEY, g AS dbo.marked(id)); INSERT dbo.counted (id) SELECT i.id FROM dbo.item AS i;");
+        foreach (var called in new[] { $"[{far.Name}].dbo.marked(id)", "dbo.far_named(id)" })
+            await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(() => clr.ExecuteAsync($"CREATE TABLE dbo.refused (id int NOT NULL PRIMARY KEY, g AS {called});"));
+        var bodies = new[]
+        {
+            ("RETURN (SELECT c.g FROM dbo.counted AS c WHERE c.id = @a);", "", 1),
+            ("RETURN [far].dbo.marked(@a);", "", 1),
+            ("RETURN [far].dbo.marked(@a);", " WITH ENCRYPTION", 1),
+            ("RETURN dbo.far_named(@a);", "", 1),
+            ("RETURN (SELECT v.g FROM dbo.far_view AS v WHERE v.id = @a);", "", 1),
+            ("RETURN (SELECT r.g FROM dbo.far_rows(@a) AS r);", "", 1),
+            ("RETURN dbo.far_named_here(@a);", "", 1),
+            ("RETURN (SELECT v.g FROM [far].dbo.v AS v WHERE v.id = @a);", "", 1),
+            ("RETURN (SELECT v.g FROM dbo.far_view_named AS v WHERE v.id = @a);", "", 1),
+            ("RETURN (SELECT r.g FROM [far].dbo.i(@a) AS r);", "", 1),
+            ("RETURN (SELECT t.g FROM [far].dbo.t AS t WHERE t.id = @a);", "", 1),
+            ("RETURN [far].dbo.twice(@a);", "", 0),
+            ("RETURN LEN(sys.fn_varbintohexstr(CAST(@a AS varbinary(4))));", "", 0),
+            ("RETURN geometry::Point(@a, 2, 0).STNumPoints();", "", 0),
+        };
+        foreach (var ((body, option, nulls), at) in bodies.Select((b, at) => (b, at)))
+        {
+            await clr.ExecuteAsync($"CREATE FUNCTION dbo.wrap{at}(@a int) RETURNS int{option} AS BEGIN {body.Replace("[far]", $"[{far.Name}]", StringComparison.Ordinal)} END;");
+            Assert.Equal((body, option, $"nulls: {nulls}"), (body, option, await AnyNull(clr, $"SELECT x.v FROM (SELECT dbo.wrap{at}(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL")));
+        }
+    }
+
+    // {0} is what is read.
+    private const string Derived = "SELECT x.v FROM (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM {0}) AS x WHERE x.v IS NOT NULL";
+
+    /// <summary>A database whose view, table and inline function each give a marked CLR function's value, and whose other table stores one, persisted.</summary>
+    private async Task<ClrDatabase> Far()
+    {
+        var far = await ClrDatabase.CreateAsync(server);
+        try
+        {
+            foreach (var batch in Computed)
+                await far.ExecuteAsync(batch);
+            return far;
+        }
+        catch
+        {
+            await far.DisposeAsync();
+            throw;
+        }
+    }
+
+    private static readonly string[] Computed =
+    [
+        "CREATE FUNCTION dbo.given(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;",
+        "CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, g AS dbo.given(id)); INSERT dbo.t (id) SELECT value FROM GENERATE_SERIES(1, 2000);",
+        "CREATE TABLE dbo.kept (id int NOT NULL PRIMARY KEY, g AS dbo.given(id) PERSISTED); INSERT dbo.kept (id) SELECT value FROM GENERATE_SERIES(1, 2000);",
+        "CREATE TABLE dbo.stored (id int NOT NULL PRIMARY KEY, g int NULL); INSERT dbo.stored (id, g) SELECT value, NULLIF(value % 2, 0) FROM GENERATE_SERIES(1, 2000);",
+        "CREATE VIEW dbo.v AS SELECT t.id, dbo.given(t.id) AS g FROM dbo.t AS t;",
+        "CREATE FUNCTION dbo.i(@a int) RETURNS TABLE AS RETURN SELECT dbo.given(@a) AS g;",
+    ];
+
+    /// <summary>
+    /// A view, inline function or table read with no function between is no different, whether it is of this database, of another or behind a synonym, and by whichever route its value comes.
+    /// </summary>
+    [Theory]
+    [InlineData(Derived)]
+    [InlineData("SELECT x.v FROM (SELECT r.g AS v FROM {0}) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("WITH x AS (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM {0}) SELECT x.v FROM x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM (SELECT CASE WHEN q.g = 1 THEN 1 END AS v FROM (SELECT r.* FROM {0}) AS q) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM (SELECT TOP (2000) CASE WHEN r.g = 1 THEN 1 END AS v FROM {0} ORDER BY id) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT NULLIF(COALESCE(x.v, -1), 1) AS v FROM (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM {0}) AS x WHERE COALESCE(x.v, -1) = 1")]
+    public async Task A_clr_functions_value_read_from_another_database_is_computed_again(string query)
+    {
+        await using var clr = await Database();
+        await using var far = await Far();
+        foreach (var batch in Computed)
+            await clr.ExecuteAsync(batch);
+        await clr.ExecuteAsync($"CREATE SYNONYM dbo.v_named FOR [{far.Name}].dbo.v;");
+        await clr.ExecuteAsync($"CREATE SYNONYM dbo.t_named FOR [{far.Name}].dbo.t;");
+
+        foreach (var from in new[]
+        {
+            $"[{far.Name}].dbo.v AS r", $"[{far.Name}].dbo.t AS r", $"dbo.item AS i CROSS APPLY [{far.Name}].dbo.i(i.id) AS r",
+            "dbo.v_named AS r", "dbo.t_named AS r", "dbo.v AS r", "dbo.t AS r", "dbo.item AS i CROSS APPLY dbo.i(i.id) AS r",
+        })
+        {
+            Assert.Equal((from, "nulls: 1"), (from, await AnyNull(clr, query.Replace("{0}", from, StringComparison.Ordinal))));
+        }
+    }
+
+    /// <summary>So is a value a subquery looks up, a row at a time.</summary>
+    [Fact]
+    public async Task A_clr_functions_value_a_subquery_reads_from_another_database_is_computed_again()
+    {
+        await using var clr = await Database();
+        await using var far = await Far();
+
+        foreach (var source in new[] { "t", "v" })
+            Assert.Equal((source, "nulls: 1"), (source, await AnyNull(clr, $"SELECT x.v FROM (SELECT (SELECT CASE WHEN r.g = 1 THEN 1 END FROM [{far.Name}].dbo.{source} AS r WHERE r.id = z.id) AS v FROM dbo.item AS z) AS x WHERE x.v IS NOT NULL")));
+    }
+
+    /// <summary>
+    /// None of these let a NULL through: a persisted column with no other column of its expression beside it, which
+    /// <see cref="A_filter_proves_nothing_of_a_computed_column_over_a_marked_clr_function_persisted_or_not"/> shows isn't always so, a stored one, an <c>ISNULL</c> that nothing tests and
+    /// a <c>PIVOT</c>'s aggregate.
+    /// </summary>
+    [Fact]
+    public async Task A_persisted_column_a_pivot_and_an_isnull_nothing_tests_were_not_computed_again()
+    {
+        await using var clr = await Database();
+        await using var far = await Far();
+
+        foreach (var query in new[]
+        {
+            Derived.Replace("{0}", $"[{far.Name}].dbo.kept AS r", StringComparison.Ordinal),
+            Derived.Replace("{0}", $"[{far.Name}].dbo.stored AS r", StringComparison.Ordinal),
+            $"SELECT NULLIF(ISNULL(x.v, -1), 0) AS v FROM (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM [{far.Name}].dbo.v AS r) AS x",
+            $"SELECT x.v FROM (SELECT CASE WHEN p.[1] = 1 THEN 1 END AS v FROM (SELECT r.id, r.g, 1 AS k FROM [{far.Name}].dbo.v AS r) AS q PIVOT (MAX(g) FOR k IN ([1])) AS p) AS x WHERE x.v IS NOT NULL",
+        })
+        {
+            Assert.Equal((query, "nulls: 0"), (query, await AnyNull(clr, query)));
+        }
+    }
+
+    /// <summary>
+    /// An object of another server is no different when it is read by its name, in four parts or in <c>OPENROWSET</c>. A query sent there as text gives its rows once, which the filter
+    /// then tests.
+    /// </summary>
+    [Fact]
+    public async Task A_value_from_another_server_is_computed_again_unless_its_query_is_sent_as_text()
+    {
+        // The test's own server, linked to itself, since a linked server is the whole server's (the shared one is never changed).
+        await server.RequireAsync();
+        Assert.SkipWhen(ClrAssembly.WhyNotCompiled is not null, ClrAssembly.WhyNotCompiled ?? "");
+        var token = TestContext.Current.CancellationToken;
+        await using var own = await RestartedServer.StartAsync(TestContext.Current.SendDiagnosticMessage, token);
+        var assembly = ClrAssembly.Compile();
+        await own.ReadAsync("EXEC sys.sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sys.sp_configure 'clr enabled', 1; EXEC sys.sp_configure 'Ad Hoc Distributed Queries', 1; RECONFIGURE;", token);
+        await own.ReadAsync($"EXEC sys.sp_add_trusted_assembly {assembly.Hash}, N'shelf'; CREATE ASSEMBLY Shelf FROM {assembly.Literal} WITH PERMISSION_SET = SAFE;", token);
+        foreach (var batch in Computed)
+            await own.ReadAsync(batch, token);
+        await own.ReadAsync(
+            """
+            DECLARE @password nvarchar(60) = CONVERT(nvarchar(36), NEWID()) + N'Aa1!';
+            EXECUTE (N'CREATE LOGIN obs_far WITH PASSWORD = N''' + @password + N''', CHECK_POLICY = OFF; ALTER SERVER ROLE sysadmin ADD MEMBER obs_far;');
+            EXECUTE sp_addlinkedserver N'elsewhere', N'', N'MSOLEDBSQL', N'localhost', NULL, N'Encrypt=Optional;TrustServerCertificate=Yes';
+            EXECUTE sp_addlinkedsrvlogin N'elsewhere', N'false', NULL, N'obs_far', @password;
+            DECLARE @link nvarchar(300) = N'''MSOLEDBSQL'', ''Server=localhost;UID=obs_far;PWD=' + @password + N';Encrypt=Optional;TrustServerCertificate=yes''';
+            EXECUTE (N'CREATE VIEW dbo.by_name AS SELECT o.g FROM OPENROWSET(' + @link + N', master.dbo.v) AS o;');
+            EXECUTE (N'CREATE VIEW dbo.by_text AS SELECT o.g FROM OPENROWSET(' + @link + N', ''SELECT v.g FROM master.dbo.v AS v'') AS o;');
+            """.Replace("\'", "'", StringComparison.Ordinal),
+            token);
+
+        foreach (var (from, nulls) in new[]
+        {
+            ("elsewhere.master.dbo.v AS r", 1),
+            ("elsewhere.master.dbo.t AS r", 1),
+            ("dbo.by_name AS r", 1),
+            ("OPENQUERY(elsewhere, 'SELECT v.g FROM master.dbo.v AS v') AS r", 0),
+            ("dbo.by_text AS r", 0),
+        })
+        {
+            Assert.Equal((from, $"nulls: {nulls}"), (from, await own.ReadAsync(
+                $"SELECT y.v INTO #seen FROM ({Derived.Replace("{0}", from, StringComparison.Ordinal)}) AS y; SELECT IIF(COUNT(*) > COUNT(v), 1, 0) AS nulls FROM #seen;", token)));
+        }
+    }
+
+    /// <summary>
+    /// Where the server knows that each group is one row, it computes the aggregate's argument again after a test of the aggregate: grouped by a key or by what a
+    /// <c>DISTINCT</c> made one, by <c>GROUP BY ()</c> over one row, and with no <c>GROUP BY</c> in a subquery that looks one row up. <c>{0}</c> is the aggregate.
+    /// </summary>
+    [Theory]
+    [InlineData("SELECT {0} AS v FROM dbo.item AS i GROUP BY i.id HAVING {0} IS NOT NULL")]
+    [InlineData("SELECT CASE WHEN {0} IS NOT NULL THEN {0} ELSE 0 END AS v FROM dbo.item AS i GROUP BY i.id")]
+    [InlineData("SELECT {0} AS v FROM (SELECT i.id, 1 AS one FROM dbo.item AS i) AS i GROUP BY i.one, i.id HAVING {0} IS NOT NULL")]
+    [InlineData("SELECT {0} AS v FROM dbo.item AS i JOIN dbo.item AS j ON j.id = i.id GROUP BY i.id HAVING {0} IS NOT NULL")]
+    [InlineData("SELECT {0} AS v FROM (SELECT DISTINCT i.id / 1 AS id FROM dbo.item AS i) AS i GROUP BY i.id HAVING {0} IS NOT NULL")]
+    [InlineData("SELECT x.v FROM dbo.item AS z CROSS APPLY (SELECT {0} AS v FROM (VALUES (z.id)) AS i (id) GROUP BY () HAVING {0} IS NOT NULL) AS x")]
+    [InlineData("SELECT x.v FROM dbo.item AS z CROSS APPLY (SELECT CASE WHEN {0} IS NOT NULL THEN {0} ELSE 0 END AS v FROM dbo.item AS i WHERE i.id = z.id) AS x")]
+    public async Task A_test_of_an_aggregate_proves_nothing_of_one_over_a_marked_clr_function(string query)
+    {
+        await using var clr = await Database();
+
+        foreach (var aggregate in new[] { "MAX(dbo.marked(i.id))", "SUM(dbo.marked(i.id))", "AVG(dbo.marked(i.id))" })
+            Assert.Equal((aggregate, "nulls: 1"), (aggregate, await AnyNull(clr, query.Replace("{0}", aggregate, StringComparison.Ordinal))));
+    }
+
+    [Fact]
+    public async Task A_test_proves_nothing_of_string_agg_over_a_marked_clr_function_grouped_by_a_key()
+    {
+        await using var clr = await Database();
+
+        Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT LEN(STRING_AGG(CAST(dbo.marked(i.id) AS varchar(9)), ',')) AS v FROM dbo.item AS i GROUP BY i.id HAVING STRING_AGG(CAST(dbo.marked(i.id) AS varchar(9)), ',') IS NOT NULL"));
+    }
+
+    /// <summary><c>{0}</c> is a query that gives <c>g</c> and <c>twin</c>, two columns of the same call. Each form but the last tests <c>g</c>: directly, by arithmetic, beside another column of its call, in an <c>APPLY</c> and by a join.</summary>
+    private static readonly string[] Tested =
+    [
+        "x.g AS r FROM {0} WHERE x.g IS NOT NULL",
+        "x.g AS r FROM {0} WHERE x.g + 1 > 0",
+        "x.twin AS r FROM {0} WHERE x.g IS NOT NULL",
+        "x.g AS r FROM {0} CROSS APPLY (SELECT TOP (1) j.id FROM dbo.item AS j WHERE j.id = x.g) AS a",
+        "x.g AS r FROM {0} JOIN dbo.item AS j ON j.id = x.g OPTION (LOOP JOIN)",
+        "x.g AS r FROM {0}",
+    ];
+
+    /// <summary>The query that gives <paramref name="value"/> of the tested column, for a form of <see cref="Tested"/>.</summary>
+    private static string Reading(string value, string tested)
+    {
+        var parts = tested.Split(" AS r ", 2);
+        return $"SELECT {value.Replace("{g}", parts[0], StringComparison.Ordinal)} AS v {parts[1].Replace("{0}", "(SELECT i.id, dbo.marked(i.id) AS g, dbo.marked(i.id) AS twin FROM dbo.item AS i) AS x", StringComparison.Ordinal)}";
+    }
+
+    /// <summary>
+    /// Where something keeps the value from being NULL, the server leaves the <c>ISNULL</c> out and computes the value again: it need not be a filter on that column. By a hash or a merge
+    /// join on the value none came through, so the plan decides too. With nothing that tests it, none did.
+    /// </summary>
+    [Theory]
+    [InlineData("ISNULL({g}, 0)")]
+    [InlineData("ISNULL(ISNULL({g}, NULL), 0)")]
+    [InlineData("ISNULL(CAST({g} AS int), 0)")]
+    [InlineData("COALESCE(ISNULL({g}, 0), 1)")]
+    [InlineData("CASE WHEN x.id > 0 THEN ISNULL({g}, 0) ELSE 0 END")]
+    [InlineData("GREATEST(ISNULL({g}, 0), ISNULL({g}, 0))")]
+    public async Task Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it(string value)
+    {
+        await using var clr = await Database();
+
+        foreach (var tested in Tested[..^1])
+            Assert.Equal((tested, "nulls: 1"), (tested, await AnyNull(clr, Reading(value, tested))));
+        Assert.Equal("nulls: 0", await AnyNull(clr, Reading(value, Tested[^1])));
+    }
+
+    [Theory]
+    [InlineData("SELECT ISNULL(MAX(dbo.marked(i.id)), 0) AS v FROM dbo.item AS i GROUP BY i.id HAVING MAX(dbo.marked(i.id)) IS NOT NULL")]
+    [InlineData("SELECT MAX(ISNULL(x.g, 0)) AS v FROM (SELECT i.id, dbo.marked(i.id) AS g FROM dbo.item AS i) AS x WHERE x.g IS NOT NULL GROUP BY x.id")]
+    [InlineData("SELECT MAX(ISNULL(x.g, 0)) OVER (PARTITION BY x.id) AS v FROM (SELECT i.id, dbo.marked(i.id) AS g FROM dbo.item AS i) AS x WHERE x.g IS NOT NULL")]
+    [InlineData("SELECT ISNULL(y.g, 0) AS v FROM (SELECT x.g FROM (SELECT dbo.marked(i.id) AS g FROM dbo.item AS i) AS x WHERE x.g IS NOT NULL) AS y")]
+    public async Task Isnull_of_an_aggregate_or_in_one_and_above_the_test_can_be_null_too(string query)
+    {
+        await using var clr = await Database();
+
+        Assert.Equal("nulls: 1", await AnyNull(clr, query));
+    }
+
+    /// <summary>None came through an <c>ISNULL</c> written inside, before the test. That is what was seen, not a promise of the server's.</summary>
+    [Theory]
+    [InlineData("SELECT y.w AS v FROM (SELECT x.g, ISNULL(x.g, 0) AS w FROM (SELECT i.id, dbo.marked(i.id) AS g FROM dbo.item AS i) AS x) AS y WHERE y.g IS NOT NULL")]
+    [InlineData("SELECT y.w AS v FROM (SELECT x.g, ISNULL(x.g, 0) AS w FROM (SELECT i.id, dbo.marked(i.id) AS g FROM dbo.item AS i) AS x) AS y WHERE y.w = 1")]
+    [InlineData("SELECT y.w AS v FROM (SELECT x.g, ISNULL(x.g, 0) AS w FROM (SELECT i.id, dbo.marked(i.id) AS g FROM dbo.item AS i) AS x) AS y JOIN dbo.item AS j ON j.id = y.g OPTION (LOOP JOIN)")]
+    [InlineData("SELECT y.w AS v FROM (SELECT x.g, ISNULL(x.g, 0) AS w FROM (SELECT i.id, dbo.marked(i.id) AS g FROM dbo.item AS i) AS x) AS y CROSS APPLY (SELECT TOP (1) j.id FROM dbo.item AS j WHERE j.id = y.g) AS a")]
+    [InlineData("SELECT MAX(ISNULL(dbo.marked(i.id), 0)) AS v FROM dbo.item AS i GROUP BY i.id HAVING MAX(ISNULL(dbo.marked(i.id), 0)) = 1")]
+    public async Task Isnull_inside_the_test_let_no_null_through(string query)
+    {
+        await using var clr = await Database();
+
+        Assert.Equal("nulls: 0", await AnyNull(clr, query));
+    }
+
+    /// <summary>What reads the value more than once, or gives it as it is, can be NULL whatever tests it; <c>GREATEST</c>, <c>LEAST</c> and <c>CONCAT</c>, which pass over a NULL, let none through.</summary>
+    [Theory]
+    [InlineData("COALESCE({g}, 0)", 1)]
+    [InlineData("CASE WHEN {g} IS NULL THEN 0 ELSE {g} END", 1)]
+    [InlineData("IIF({g} IS NULL, 0, {g})", 1)]
+    [InlineData("NULLIF({g}, 5)", 1)]
+    [InlineData("CHOOSE(1, {g}, 0)", 1)]
+    [InlineData("GREATEST({g}, 0)", 0)]
+    [InlineData("LEAST({g}, 9)", 0)]
+    [InlineData("LEN(CONCAT({g}, 'a'))", 0)]
+    [InlineData("LEN(CONCAT_WS(',', {g}, 'a'))", 0)]
+    public async Task Greatest_least_and_concat_of_a_marked_clr_functions_value_were_not_null_as_the_others_were(string value, int nulls)
+    {
+        await using var clr = await Database();
+
+        foreach (var tested in Tested)
+            Assert.Equal((tested, $"nulls: {nulls}"), (tested, await AnyNull(clr, Reading(value, tested))));
+    }
+
+    /// <summary>
+    /// None came through where a group has two rows or nothing says it has one, under <c>ROLLUP</c>, or in <c>HAVING</c> with no <c>GROUP BY</c>; nor from an unmarked function,
+    /// <c>NEWID()</c> or an <c>ISNULL</c> of an aggregate nothing tests, nor from a JSON aggregate. A count tested to be over 0 may come back 0, but not NULL.
+    /// </summary>
+    [Fact]
+    public async Task An_aggregate_over_more_than_one_row_and_a_count_were_not_null_after_their_test()
+    {
+        await using var clr = await Database();
+        await clr.ExecuteAsync("CREATE TABLE dbo.heap (id int NOT NULL, half int NOT NULL); INSERT dbo.heap SELECT i.id, i.id / 2 FROM dbo.item AS i;");
+
+        foreach (var query in new[]
+        {
+            "SELECT MAX(dbo.marked(i.id)) AS v FROM dbo.heap AS i GROUP BY i.half HAVING MAX(dbo.marked(i.id)) IS NOT NULL",
+            "SELECT MAX(dbo.marked(i.id)) AS v FROM dbo.heap AS i GROUP BY i.id HAVING MAX(dbo.marked(i.id)) IS NOT NULL",
+            "SELECT MAX(dbo.marked(i.id)) AS v FROM dbo.item AS i GROUP BY ROLLUP (i.id) HAVING MAX(dbo.marked(i.id)) IS NOT NULL",
+            "SELECT x.v FROM dbo.item AS z CROSS APPLY (SELECT MAX(dbo.marked(i.id)) AS v FROM dbo.item AS i WHERE i.id = z.id HAVING MAX(dbo.marked(i.id)) IS NOT NULL) AS x",
+            "SELECT x.v FROM dbo.item AS z CROSS APPLY (SELECT MAX(dbo.marked(i.id)) AS v FROM (VALUES (z.id)) AS i (id) HAVING MAX(dbo.marked(i.id)) IS NOT NULL) AS x",
+            "SELECT x.v FROM dbo.item AS z CROSS APPLY (SELECT MAX(dbo.marked(i.id)) AS v FROM (SELECT z.id AS id) AS i HAVING MAX(dbo.marked(i.id)) IS NOT NULL) AS x",
+            "SELECT x.v FROM dbo.item AS z CROSS APPLY (SELECT MAX(dbo.marked(i.id)) AS v FROM (SELECT MAX(j.id) AS id FROM dbo.item AS j WHERE j.id <= z.id) AS i HAVING MAX(dbo.marked(i.id)) IS NOT NULL) AS x",
+            "SELECT MAX(dbo.unmarked(i.id)) AS v FROM dbo.item AS i GROUP BY i.id HAVING MAX(dbo.unmarked(i.id)) IS NOT NULL",
+            "SELECT MAX(CASE WHEN ABS(CHECKSUM(NEWID())) % 2 = 0 THEN 1 END) AS v FROM dbo.item AS i GROUP BY i.id HAVING MAX(CASE WHEN ABS(CHECKSUM(NEWID())) % 2 = 0 THEN 1 END) IS NOT NULL",
+            "SELECT ISNULL(MAX(dbo.marked(i.id)), 0) AS v FROM dbo.item AS i GROUP BY i.id",
+            "SELECT COUNT(dbo.marked(i.id)) AS v FROM dbo.item AS i GROUP BY i.id HAVING COUNT(dbo.marked(i.id)) > 0",
+            "SELECT LEN(CAST(JSON_ARRAYAGG(dbo.marked(i.id)) AS nvarchar(max))) AS v FROM dbo.item AS i GROUP BY i.id",
+            "SELECT LEN(CAST(JSON_OBJECTAGG(CAST(i.id AS varchar(9)) : dbo.marked(i.id)) AS nvarchar(max))) AS v FROM dbo.item AS i GROUP BY i.id",
+        })
+        {
+            Assert.Equal((query, "nulls: 0"), (query, await AnyNull(clr, query)));
+        }
+
+        Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT NULLIF(COUNT(dbo.marked(i.id)), 0) AS v FROM dbo.item AS i GROUP BY i.id HAVING COUNT(dbo.marked(i.id)) > 0"));
+    }
+
+    /// <summary>So the server copies no call of a function in <c>sys</c>: it has CLR functions of its own there, none marked deterministic, and lets nobody make another.</summary>
+    [Fact]
+    public async Task The_servers_own_clr_functions_are_not_marked_deterministic()
+    {
+        await using var clr = await Database();
+
+        Assert.Equal("functions,marked: 1,0", (await clr.CallAsync("SELECT IIF(COUNT(*) > 0, 1, 0) AS functions, COUNT(NULLIF(OBJECTPROPERTYEX(o.object_id, 'IsDeterministic'), 0)) AS marked FROM sys.all_objects AS o WHERE o.schema_id = SCHEMA_ID(N'sys') AND o.type = 'FS';")).ToString());
+        await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(() => clr.ExecuteAsync("CREATE FUNCTION sys.marked(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;"));
     }
 }

@@ -50,21 +50,24 @@ public partial class RefusedObjectTests
 
     private const string Date = "CAST('2020-01-01' AS date)";
 
+    /// <summary><see cref="Date"/> as a message shows it.</summary>
+    private const string ShownDate = "CAST('…' AS date)";
+
     [Theory]
-    [InlineData($"UPDATE dbo.kv SET amount = {Date}", $"amount = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
-    [InlineData("UPDATE dbo.kv SET bytes = 'x'", "bytes = 'x' converts varchar to varbinary(8) implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to varbinary(8) with CAST or CONVERT.")]
+    [InlineData($"UPDATE dbo.kv SET amount = {Date}", $"amount = {ShownDate} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
+    [InlineData("UPDATE dbo.kv SET bytes = 'x'", "bytes = '…' converts varchar to varbinary(8) implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to varbinary(8) with CAST or CONVERT.")]
     [InlineData($"INSERT dbo.kv (key_id, amount) VALUES (1, {Date})", "the INSERT's value for amount converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
-    [InlineData($"UPDATE dbo.kf(1) SET a = {Date}", $"a = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
-    [InlineData($"WITH q (n) AS (SELECT a FROM dbo.k) UPDATE q SET n = {Date}", $"n = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
-    [InlineData($"UPDATE q SET n = {Date} FROM (SELECT a AS n FROM dbo.k) AS q", $"n = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
-    [InlineData($"UPDATE dbo.k5 SET a = {Date}", $"a = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
-    [InlineData($"UPDATE dbo.kc SET a = {Date}", $"a = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
-    [InlineData($"UPDATE dbo.top_over_kc SET a = {Date}", $"a = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
-    [InlineData($"UPDATE dbo.kj SET z = {Date}", $"z = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
+    [InlineData($"UPDATE dbo.kf(1) SET a = {Date}", $"a = {ShownDate} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
+    [InlineData($"WITH q (n) AS (SELECT a FROM dbo.k) UPDATE q SET n = {Date}", $"n = {ShownDate} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
+    [InlineData($"UPDATE q SET n = {Date} FROM (SELECT a AS n FROM dbo.k) AS q", $"n = {ShownDate} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
+    [InlineData($"UPDATE dbo.k5 SET a = {Date}", $"a = {ShownDate} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
+    [InlineData($"UPDATE dbo.kc SET a = {Date}", $"a = {ShownDate} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
+    [InlineData($"UPDATE dbo.top_over_kc SET a = {Date}", $"a = {ShownDate} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
+    [InlineData($"UPDATE dbo.kj SET z = {Date}", $"z = {ShownDate} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
     [InlineData("MERGE dbo.o AS w USING dbo.k AS s ON s.id = w.id WHEN NOT MATCHED THEN INSERT (z, z) DEFAULT VALUES;", "the MERGE's INSERT names the column z twice, which SQL Server refuses (error 264), so the procedure cannot be created; name each column once.")]
     // An identity column takes no value of a write that names no columns.
     [InlineData($"DECLARE @i TABLE (id int IDENTITY, a int); WITH q AS (SELECT * FROM @i) INSERT q VALUES ({Date})", $"the INSERT's value for a converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
-    [InlineData($"UPDATE q SET a = {Date} FROM (SELECT v.a FROM dbo.kt AS v) AS q", $"a = {Date} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
+    [InlineData($"UPDATE q SET a = {Date} FROM (SELECT v.a FROM dbo.kt AS v) AS q", $"a = {ShownDate} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
     public void A_value_the_column_underneath_can_not_take_refuses_the_module(string body, string message)
     {
         var (outcome, reader) = InKind("procedure", "", $"{body}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written);
@@ -218,7 +221,7 @@ public partial class RefusedObjectTests
         Assert.Equal(claimed, outcome.Expected().Objects[0].Results is { Count: 1 });
     }
 
-    /// <summary>A query file is refused as a procedure of the same text is, and has the reason instead of a warning.</summary>
+    /// <summary>A query file is refused as a procedure of the same text is, with the reason, and without a warning, since it writes through a view (docs/decisions/0266).</summary>
     [Theory]
     [InlineData("UPDATE dbo.kv SET amount = 1, amount = 2", true)]
     [InlineData("UPDATE dbo.kd SET a = 1, a = 2", false)]
@@ -229,6 +232,7 @@ public partial class RefusedObjectTests
         var (outcome, _) = InKind("file", "", $"{body}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written);
 
         Assert.Equal(refused, outcome.Expected().Unknowns.Any(u => u.Detail.Contains("(error 264)", StringComparison.Ordinal)));
+        Assert.Empty(Refusals(outcome));
     }
 
     public static TheoryData<string> TwiceNamed { get; } =

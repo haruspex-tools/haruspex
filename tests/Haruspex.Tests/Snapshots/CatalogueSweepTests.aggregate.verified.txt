@@ -400,10 +400,10 @@ COUNT(*) + 12345 -> int number/int32 null:count-overflow,arithmetic-overflow {[-
 12345 + COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) + 2.50 -> numeric(13,2) number/decimal null:count-overflow {digits=13,2 [-99999999999.99 99999999999.99]}
 2.50 + COUNT(*) -> numeric(13,2) number/decimal null:count-overflow {digits=13,2 [-99999999999.99 99999999999.99]}
-COUNT(*) + 'ab' -> unknown unsupported-expression: COUNT(*) + 'ab': arithmetic on these types is not modelled yet.
-'ab' + COUNT(*) -> unknown unsupported-expression: 'ab' + COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) + N'ab' -> unknown unsupported-expression: COUNT(*) + N'ab': arithmetic on these types is not modelled yet.
-N'ab' + COUNT(*) -> unknown unsupported-expression: N'ab' + COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) + 'ab' -> unknown unsupported-expression: COUNT(*) + '…': arithmetic on these types is not modelled yet.
+'ab' + COUNT(*) -> unknown unsupported-expression: '…' + COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) + N'ab' -> unknown unsupported-expression: COUNT(*) + N'…': arithmetic on these types is not modelled yet.
+N'ab' + COUNT(*) -> unknown unsupported-expression: N'…' + COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) + 1e0 -> float number/float null:count-overflow,arithmetic-overflow
 1e0 + COUNT(*) -> float number/float null:count-overflow,arithmetic-overflow
 COUNT(*) + $1 -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
@@ -480,10 +480,10 @@ COUNT(*) - 12345 -> int number/int32 null:count-overflow,arithmetic-overflow {[-
 12345 - COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) - 2.50 -> numeric(13,2) number/decimal null:count-overflow {digits=13,2 [-99999999999.99 99999999999.99]}
 2.50 - COUNT(*) -> numeric(13,2) number/decimal null:count-overflow {digits=13,2 [-99999999999.99 99999999999.99]}
-COUNT(*) - 'ab' -> unknown unsupported-expression: COUNT(*) - 'ab': arithmetic on these types is not modelled yet.
-'ab' - COUNT(*) -> unknown unsupported-expression: 'ab' - COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) - N'ab' -> unknown unsupported-expression: COUNT(*) - N'ab': arithmetic on these types is not modelled yet.
-N'ab' - COUNT(*) -> unknown unsupported-expression: N'ab' - COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) - 'ab' -> unknown unsupported-expression: COUNT(*) - '…': arithmetic on these types is not modelled yet.
+'ab' - COUNT(*) -> unknown unsupported-expression: '…' - COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) - N'ab' -> unknown unsupported-expression: COUNT(*) - N'…': arithmetic on these types is not modelled yet.
+N'ab' - COUNT(*) -> unknown unsupported-expression: N'…' - COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) - 1e0 -> float number/float null:count-overflow,arithmetic-overflow
 1e0 - COUNT(*) -> float number/float null:count-overflow,arithmetic-overflow
 COUNT(*) - $1 -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
@@ -560,10 +560,10 @@ COUNT(*) * 12345 -> int number/int32 null:count-overflow,arithmetic-overflow {[-
 12345 * COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) * 2.50 -> numeric(14,2) number/decimal null:count-overflow {digits=14,2 [-999999999999.99 999999999999.99]}
 2.50 * COUNT(*) -> numeric(14,2) number/decimal null:count-overflow {digits=14,2 [-999999999999.99 999999999999.99]}
-COUNT(*) * 'ab' -> unknown unsupported-expression: COUNT(*) * 'ab': arithmetic on these types is not modelled yet.
-'ab' * COUNT(*) -> unknown unsupported-expression: 'ab' * COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) * N'ab' -> unknown unsupported-expression: COUNT(*) * N'ab': arithmetic on these types is not modelled yet.
-N'ab' * COUNT(*) -> unknown unsupported-expression: N'ab' * COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) * 'ab' -> unknown unsupported-expression: COUNT(*) * '…': arithmetic on these types is not modelled yet.
+'ab' * COUNT(*) -> unknown unsupported-expression: '…' * COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) * N'ab' -> unknown unsupported-expression: COUNT(*) * N'…': arithmetic on these types is not modelled yet.
+N'ab' * COUNT(*) -> unknown unsupported-expression: N'…' * COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) * 1e0 -> float number/float null:count-overflow,arithmetic-overflow
 1e0 * COUNT(*) -> float number/float null:count-overflow,arithmetic-overflow
 COUNT(*) * $1 -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
@@ -640,10 +640,10 @@ COUNT(*) / 12345 -> int number/int32 null:count-overflow {[-2147483648 214748364
 12345 / COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) / 2.50 -> numeric(18,6) number/decimal null:count-overflow {digits=18,6 [-999999999999.999999 999999999999.999999]}
 2.50 / COUNT(*) -> numeric(14,13) number/decimal null:count-overflow,arithmetic-overflow {digits=14,13 [-9.9999999999999 9.9999999999999]}
-COUNT(*) / 'ab' -> unknown unsupported-expression: COUNT(*) / 'ab': arithmetic on these types is not modelled yet.
-'ab' / COUNT(*) -> unknown unsupported-expression: 'ab' / COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) / N'ab' -> unknown unsupported-expression: COUNT(*) / N'ab': arithmetic on these types is not modelled yet.
-N'ab' / COUNT(*) -> unknown unsupported-expression: N'ab' / COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) / 'ab' -> unknown unsupported-expression: COUNT(*) / '…': arithmetic on these types is not modelled yet.
+'ab' / COUNT(*) -> unknown unsupported-expression: '…' / COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) / N'ab' -> unknown unsupported-expression: COUNT(*) / N'…': arithmetic on these types is not modelled yet.
+N'ab' / COUNT(*) -> unknown unsupported-expression: N'…' / COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) / 1e0 -> float number/float null:count-overflow,arithmetic-overflow
 1e0 / COUNT(*) -> float number/float null:count-overflow,arithmetic-overflow
 COUNT(*) / $1 -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
@@ -720,10 +720,10 @@ COUNT(*) % 12345 -> int number/int32 null:count-overflow {[-2147483648 214748364
 12345 % COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) % 2.50 -> numeric(3,2) number/decimal null:count-overflow {digits=3,2 [-9.99 9.99]}
 2.50 % COUNT(*) -> numeric(3,2) number/decimal null:count-overflow,arithmetic-overflow {digits=3,2 [-9.99 9.99]}
-COUNT(*) % 'ab' -> unknown unsupported-expression: COUNT(*) % 'ab': arithmetic on these types is not modelled yet.
-'ab' % COUNT(*) -> unknown unsupported-expression: 'ab' % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % N'ab' -> unknown unsupported-expression: COUNT(*) % N'ab': arithmetic on these types is not modelled yet.
-N'ab' % COUNT(*) -> unknown unsupported-expression: N'ab' % COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) % 'ab' -> unknown unsupported-expression: COUNT(*) % '…': arithmetic on these types is not modelled yet.
+'ab' % COUNT(*) -> unknown unsupported-expression: '…' % COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) % N'ab' -> unknown unsupported-expression: COUNT(*) % N'…': arithmetic on these types is not modelled yet.
+N'ab' % COUNT(*) -> unknown unsupported-expression: N'…' % COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) % 1e0 -> unknown refused: dbo.p726: COUNT(*) % 1e0 has operands of int and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
 1e0 % COUNT(*) -> unknown refused: dbo.p727: 1e0 % COUNT(*) has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
 COUNT(*) % $1 -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
@@ -800,10 +800,10 @@ COUNT_BIG(*) + 12345 -> bigint number/int64 null:arithmetic-overflow {[-92233720
 12345 + COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) + 2.50 -> numeric(22,2) number/decimal {digits=22,2 [-99999999999999999999.99 99999999999999999999.99]}
 2.50 + COUNT_BIG(*) -> numeric(22,2) number/decimal {digits=22,2 [-99999999999999999999.99 99999999999999999999.99]}
-COUNT_BIG(*) + 'ab' -> unknown unsupported-expression: COUNT_BIG(*) + 'ab': arithmetic on these types is not modelled yet.
-'ab' + COUNT_BIG(*) -> unknown unsupported-expression: 'ab' + COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) + N'ab' -> unknown unsupported-expression: COUNT_BIG(*) + N'ab': arithmetic on these types is not modelled yet.
-N'ab' + COUNT_BIG(*) -> unknown unsupported-expression: N'ab' + COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) + 'ab' -> unknown unsupported-expression: COUNT_BIG(*) + '…': arithmetic on these types is not modelled yet.
+'ab' + COUNT_BIG(*) -> unknown unsupported-expression: '…' + COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) + N'ab' -> unknown unsupported-expression: COUNT_BIG(*) + N'…': arithmetic on these types is not modelled yet.
+N'ab' + COUNT_BIG(*) -> unknown unsupported-expression: N'…' + COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) + 1e0 -> float number/float null:arithmetic-overflow
 1e0 + COUNT_BIG(*) -> float number/float null:arithmetic-overflow
 COUNT_BIG(*) + $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
@@ -880,10 +880,10 @@ COUNT_BIG(*) - 12345 -> bigint number/int64 null:arithmetic-overflow {[-92233720
 12345 - COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) - 2.50 -> numeric(22,2) number/decimal {digits=22,2 [-99999999999999999999.99 99999999999999999999.99]}
 2.50 - COUNT_BIG(*) -> numeric(22,2) number/decimal {digits=22,2 [-99999999999999999999.99 99999999999999999999.99]}
-COUNT_BIG(*) - 'ab' -> unknown unsupported-expression: COUNT_BIG(*) - 'ab': arithmetic on these types is not modelled yet.
-'ab' - COUNT_BIG(*) -> unknown unsupported-expression: 'ab' - COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) - N'ab' -> unknown unsupported-expression: COUNT_BIG(*) - N'ab': arithmetic on these types is not modelled yet.
-N'ab' - COUNT_BIG(*) -> unknown unsupported-expression: N'ab' - COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) - 'ab' -> unknown unsupported-expression: COUNT_BIG(*) - '…': arithmetic on these types is not modelled yet.
+'ab' - COUNT_BIG(*) -> unknown unsupported-expression: '…' - COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) - N'ab' -> unknown unsupported-expression: COUNT_BIG(*) - N'…': arithmetic on these types is not modelled yet.
+N'ab' - COUNT_BIG(*) -> unknown unsupported-expression: N'…' - COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) - 1e0 -> float number/float null:arithmetic-overflow
 1e0 - COUNT_BIG(*) -> float number/float null:arithmetic-overflow
 COUNT_BIG(*) - $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
@@ -960,10 +960,10 @@ COUNT_BIG(*) * 12345 -> bigint number/int64 null:arithmetic-overflow {[-92233720
 12345 * COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) * 2.50 -> numeric(23,2) number/decimal {digits=23,2 [-999999999999999999999.99 999999999999999999999.99]}
 2.50 * COUNT_BIG(*) -> numeric(23,2) number/decimal {digits=23,2 [-999999999999999999999.99 999999999999999999999.99]}
-COUNT_BIG(*) * 'ab' -> unknown unsupported-expression: COUNT_BIG(*) * 'ab': arithmetic on these types is not modelled yet.
-'ab' * COUNT_BIG(*) -> unknown unsupported-expression: 'ab' * COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) * N'ab' -> unknown unsupported-expression: COUNT_BIG(*) * N'ab': arithmetic on these types is not modelled yet.
-N'ab' * COUNT_BIG(*) -> unknown unsupported-expression: N'ab' * COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) * 'ab' -> unknown unsupported-expression: COUNT_BIG(*) * '…': arithmetic on these types is not modelled yet.
+'ab' * COUNT_BIG(*) -> unknown unsupported-expression: '…' * COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) * N'ab' -> unknown unsupported-expression: COUNT_BIG(*) * N'…': arithmetic on these types is not modelled yet.
+N'ab' * COUNT_BIG(*) -> unknown unsupported-expression: N'…' * COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) * 1e0 -> float number/float null:arithmetic-overflow
 1e0 * COUNT_BIG(*) -> float number/float null:arithmetic-overflow
 COUNT_BIG(*) * $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
@@ -1040,10 +1040,10 @@ COUNT_BIG(*) / 12345 -> bigint number/int64 {[-9223372036854775808 9223372036854
 12345 / COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) / 2.50 -> numeric(27,6) number/decimal {digits=27,6 [-999999999999999999999.999999 999999999999999999999.999999]}
 2.50 / COUNT_BIG(*) -> numeric(23,22) number/decimal null:arithmetic-overflow {digits=23,22 [-9.9999999999999999999999 9.9999999999999999999999]}
-COUNT_BIG(*) / 'ab' -> unknown unsupported-expression: COUNT_BIG(*) / 'ab': arithmetic on these types is not modelled yet.
-'ab' / COUNT_BIG(*) -> unknown unsupported-expression: 'ab' / COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) / N'ab' -> unknown unsupported-expression: COUNT_BIG(*) / N'ab': arithmetic on these types is not modelled yet.
-N'ab' / COUNT_BIG(*) -> unknown unsupported-expression: N'ab' / COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) / 'ab' -> unknown unsupported-expression: COUNT_BIG(*) / '…': arithmetic on these types is not modelled yet.
+'ab' / COUNT_BIG(*) -> unknown unsupported-expression: '…' / COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) / N'ab' -> unknown unsupported-expression: COUNT_BIG(*) / N'…': arithmetic on these types is not modelled yet.
+N'ab' / COUNT_BIG(*) -> unknown unsupported-expression: N'…' / COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) / 1e0 -> float number/float null:arithmetic-overflow
 1e0 / COUNT_BIG(*) -> float number/float null:arithmetic-overflow
 COUNT_BIG(*) / $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
@@ -1120,10 +1120,10 @@ COUNT_BIG(*) % 12345 -> bigint number/int64 {[-9223372036854775808 9223372036854
 12345 % COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) % 2.50 -> numeric(3,2) number/decimal {digits=3,2 [-9.99 9.99]}
 2.50 % COUNT_BIG(*) -> numeric(3,2) number/decimal null:arithmetic-overflow {digits=3,2 [-9.99 9.99]}
-COUNT_BIG(*) % 'ab' -> unknown unsupported-expression: COUNT_BIG(*) % 'ab': arithmetic on these types is not modelled yet.
-'ab' % COUNT_BIG(*) -> unknown unsupported-expression: 'ab' % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % N'ab' -> unknown unsupported-expression: COUNT_BIG(*) % N'ab': arithmetic on these types is not modelled yet.
-N'ab' % COUNT_BIG(*) -> unknown unsupported-expression: N'ab' % COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) % 'ab' -> unknown unsupported-expression: COUNT_BIG(*) % '…': arithmetic on these types is not modelled yet.
+'ab' % COUNT_BIG(*) -> unknown unsupported-expression: '…' % COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) % N'ab' -> unknown unsupported-expression: COUNT_BIG(*) % N'…': arithmetic on these types is not modelled yet.
+N'ab' % COUNT_BIG(*) -> unknown unsupported-expression: N'…' % COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) % 1e0 -> unknown refused: dbo.p1126: COUNT_BIG(*) % 1e0 has operands of bigint and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
 1e0 % COUNT_BIG(*) -> unknown refused: dbo.p1127: 1e0 % COUNT_BIG(*) has operands of float and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
 COUNT_BIG(*) % $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}

@@ -122,6 +122,7 @@ public static class DescriptionFinder
             DdlTriggers = model.DdlTriggers,
             Schemas = model.Schemas,
             OtherNames = model.OtherNames,
+            GivenKeys = model.GivenKeys,
             NameChanges = model.NameChanges,
             UnreadScripts = model.UnreadScripts,
             TriggersThroughVariable = model.TriggersThroughVariable,

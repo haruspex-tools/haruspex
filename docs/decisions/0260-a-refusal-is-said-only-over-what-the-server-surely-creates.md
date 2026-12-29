@@ -18,6 +18,8 @@ other form is a doubt.
 
 - A view or inline function counts where its query, its expressions and its options are all of forms seen to be created (`AcceptedQueries`, `AcceptedQuery`,
   `AcceptedExpressions`), everything it names is surely there, its strings have one collation, its schema is there, its name is free and its script surely leaves it.
+- Columns that take the database's collation have one between them, whatever it is, so a view that reads them counts where the settings name no `collation` too. A column with a `COLLATE` of its own
+  beside one of those is a doubt.
 - Views and inline functions more than 32 deep in each other don't count. The server creates 33 and more, but refuses a procedure over them for their number (217).
 - A name that the server takes only in brackets, `regexp_like` at 170 or one with a character past U+FFFF, is a doubt, in brackets or not where the text isn't at hand.
 - A scalar or multi-statement function never counts. Its body holds statements, and what each may not do in a function (443, 444, 455) would be a list of its own.
@@ -42,6 +44,25 @@ All were observed (`A_statement_that_first_names_a_table_the_server_refused_is_d
 Each object in doubt is named, not only the first the server binds. The first may be sound, of a form that isn't on the list, and a later one what
 the server refused (`Any_of_several_names_the_server_did_not_create_may_decide`).
 
+**Tables, types and sequences of the project.** They get HAR2109 too, for an error of their own definition. A list of what is accepted can't name an error, so this is a second list,
+of faults (`RefusedTable`, `RefusedType`), each observed.
+
+- The server goes through a table in stages, not in the text's order, so which of two faults it reports depends on their stages. The stages were
+  taken from the 51 faults in `TableFaults`, in every pair one table can have, and `Of_two_faults_of_a_table_the_server_reports_the_one_listed_and_each_refuses_what_holds_it` holds them.
+- A stage that may hold a fault that isn't modelled ends the search. A length past its range is one (131), as it comes before all the others.
+- So does a computed column, `CHECK` or `DEFAULT` that isn't on the list of accepted forms and has no refusal known. Many are refused as the text is parsed, before every stage (`LEN(a, a)`, 174), so a
+  table with one is warned of only for another expression's fault. It costs true warnings beside a sound expression of a form that isn't listed, a call of a scalar function being one.
+- The schema is looked for (2760) before anything a sequence says and most of what an alias type does, and in a table before its row's size, the columns an index includes, its keys' sizes and its foreign keys. Where the project doesn't
+  create the schema, those are left unsaid.
+- A type the project lacks (2715), a foreign key to a table it lacks (1767) and a name that is taken (2714) are left unsaid: the fix is in another file, or the
+  object may be created elsewhere, as [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) has it for a view over a refused one.
+- A table variable, and the table a function returns, is made before any name is resolved, so its fault refuses the module over a missing table too.
+- A module that names a refused type is refused as well, so what it gives is unknown (`refused`), and only the type is warned of. SQL Server looks for the type of a parameter,
+  a variable, a table variable's column or a function's result before anything else (2715), so a missing table doesn't make that module wait. It looks for a `CAST`'s with
+  its statement (243), which waits where a table is missing, so that one counts only where everything else the module names is surely there, and not in a `SET` or an `OUTPUT` through what takes no write, which the server doesn't read. The types of a table the module
+  creates, a temporary one too, and of `RESULT SETS` refuse nothing until they are reached. All were observed (`A_module_that_names_a_refused_type_is_refused_where_haruspex_says_so`).
+- The columns of a refused table still type what reads it. The table's warning is what says that the project can't be deployed.
+
 **What it costs.** `CreatedModules` answers no wherever a form isn't on its list ([decision 0236](0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md)), so the
 longer message is also given over some sound tables and views, and over every scalar or multi-statement function. It is still true of them. A module with an error of its own over
 any of these loses the HAR2109 warning. It stays unknown to its readers, whose reason says that the server either refuses it or creates it and it fails.
@@ -60,5 +81,5 @@ a whole number that an `int` holds, written out: a `TOP` beside them (10741), a 
 But the server writes through no view `WITH CHECK OPTION` that has a `TOP` or an `OFFSET` in it, in a subquery or in a view or function it reads. It creates the module without reading what the write stores,
 and each call fails (4427), so no warning is given of that (`WrittenColumns`; observed: `RefusedWriteObservationTests`).
 
-**In the code:** `NotFoundColumns`, `CreatedModules` and `AcceptedQueries` in `Haruspex.SqlServer.Inference`, and `Binder.TypesInDoubt` in `Haruspex.SqlServer.Semantics`.
-Tested by `ColumnNotFoundTests` and `RefusedObjectTests`, and observed in `RefusedQueryObservationTests` and `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.
+**In the code:** `NotFoundColumns`, `CreatedModules`, `AcceptedQueries` and `DefinitionRefusals` in `Haruspex.SqlServer.Inference`, and `Binder.TypesInDoubt`, `Binder.RefusedForADeclaredType`, `RefusedTable` and `RefusedType` in `Haruspex.SqlServer.Semantics`.
+Tested by `ColumnNotFoundTests` and `RefusedObjectTests`, and observed in `RefusedQueryObservationTests`, `RefusedTableObservationTests`, `RefusedTypeObservationTests` and `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.

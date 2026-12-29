@@ -34,6 +34,25 @@ public static class DefinitionReads
     }
 
     /// <summary>
+    /// The first table, view or function that <paramref name="fragment"/> reads rows from and that isn't proven to be here, itself or what a synonym of it stands for, as written, with what the synonym stands for;
+    /// null when each is. What a write changes isn't read.
+    /// </summary>
+    /// <param name="fragment">A module's body or query, or a computed column's expression.</param>
+    /// <param name="model">The project's model.</param>
+    /// <param name="schema">The schema of the module or table.</param>
+    public static string? UnprovenSource(TSqlFragment fragment, DatabaseModel model, string schema)
+    {
+        ArgumentNullException.ThrowIfNull(fragment);
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(schema);
+        var variables = new VariableFinder();
+        fragment.Accept(variables);
+        var finder = new Finder(model, SchemaSearch.Within(schema), variables.Tables);
+        fragment.Accept(finder);
+        return finder.FirstSource;
+    }
+
+    /// <summary>
     /// Whether a synonym stands for something not proven to be here. One for a scalar function of another database is proven: the server masks nothing
     /// for a call through it (observed: <c>What_a_body_reads_in_another_database_masks_what_it_returns</c>).
     /// </summary>
@@ -135,6 +154,14 @@ public static class DefinitionReads
 
         public string? First { get; private set; }
 
+        /// <summary>The first object read for its rows that isn't proven to be here, a synonym's included.</summary>
+        public string? FirstSource { get; private set; }
+
+        /// <summary>What a write changes, which may be written by an alias of its FROM's.</summary>
+        private readonly HashSet<TableReference> targets = new(ReferenceEqualityComparer.Instance);
+
+        public override void Visit(DataModificationSpecification node) => targets.Add(node.Target);
+
         // A CTE's name is in scope in its own query, in those after it and in the statement, and nowhere else.
         public override void ExplicitVisit(SelectStatement node) => Statement(node, () => base.ExplicitVisit(node));
 
@@ -190,7 +217,7 @@ public static class DefinitionReads
             switch (node)
             {
                 case NamedTableReference named:
-                    Object(named.SchemaObject, function: false);
+                    Object(named.SchemaObject, function: false, isTarget: targets.Contains(named));
                     break;
                 case FullTextTableReference { TableName: { } searched }:
                     Object(searched, function: false);
@@ -205,6 +232,15 @@ public static class DefinitionReads
                     break;
                 default:
                     Note(FragmentText.OneLine(node));
+
+                    // An object of another server, read by its name. A query sent there as text isn't one: its rows come back once (observed:
+                    // A_value_from_another_server_is_computed_again_unless_its_query_is_sent_as_text). The rest is left out, for it may hold a password.
+                    FirstSource ??= node switch
+                    {
+                        AdHocTableReference { Object.SchemaObjectName: { } far } => $"OPENDATASOURCE(…).{FragmentText.OneLine(far)}",
+                        OpenRowsetTableReference { Object: { } far } => $"OPENROWSET(…, {FragmentText.OneLine(far)})",
+                        _ => null,
+                    };
                     break;
             }
         }
@@ -246,7 +282,7 @@ public static class DefinitionReads
             _ => [reference],
         };
 
-        private void Object(SchemaObjectName name, bool function)
+        private void Object(SchemaObjectName name, bool function, bool isTarget = false)
         {
             var one = name.BaseIdentifier.Value;
             var here = name switch
@@ -262,7 +298,21 @@ public static class DefinitionReads
             };
             if (!here)
                 Note(FragmentText.OneLine(name));
+            if (isTarget || FirstSource is not null)
+                return;
+            if (!here)
+                FirstSource = FragmentText.OneLine(name);
+            else if (Synonyms(name).FirstOrDefault(s => Unproven(s, model)) is { } synonym)
+                FirstSource = $"{FragmentText.OneLine(name)}, which stands for {synonym.For}";
         }
+
+        /// <summary>The synonyms a name of this database may mean, by its last part where it has no schema.</summary>
+        private IEnumerable<Synonym> Synonyms(SchemaObjectName name) => name switch
+        {
+            { DatabaseIdentifier: not null } => [],
+            { SchemaIdentifier.Value: var schema } => model.FindReadable(new ObjectName(schema, name.BaseIdentifier.Value)) is Synonym synonym ? [synonym] : [],
+            _ => DefinitionReads.Found(model, name.BaseIdentifier.Value, search) is Synonym found ? [found] : [],
+        };
 
         /// <summary>Whether a call in FROM is XML's <c>nodes()</c> of a column in scope.</summary>
         private bool IsNodes(SchemaObjectFunctionTableReference call) =>

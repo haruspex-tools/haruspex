@@ -12,7 +12,7 @@ public partial class RefusedObjectTests
     [InlineData("ABS(w.d)", "ABS(w.d) is given date, which SQL Server refuses (error 206), so the procedure cannot be created; convert it to a type `ABS` takes.")]
     [InlineData("LEN(w.x)", "LEN(w.x) is given xml, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `LEN` takes.")]
     [InlineData("LEFT(w.vm, w.d)", "LEFT(w.vm, w.d) is given date as argument 2, which SQL Server refuses (error 206), so the procedure cannot be created; convert it to a type `LEFT` takes.")]
-    [InlineData("w.id AT TIME ZONE 'UTC'", "w.id AT TIME ZONE 'UTC' is given int as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `AT TIME ZONE` takes.")]
+    [InlineData("w.id AT TIME ZONE 'UTC'", "w.id AT TIME ZONE '…' is given int as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `AT TIME ZONE` takes.")]
     [InlineData("PARSE(w.id AS int)", "PARSE(w.id AS int) is given int, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `PARSE` takes.")]
     [InlineData("CONVERT(varchar(20), w.d, w.f)", "CONVERT(varchar(20), w.d, w.f) is given float as its style, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `CONVERT` takes.")]
     [InlineData("PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY w.d) OVER ()", "PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY w.d) OVER () is given date to sort by, which SQL Server refuses (error 402), so the procedure cannot be created; write it without `PERCENTILE_CONT`.")]
@@ -107,13 +107,13 @@ public partial class RefusedObjectTests
     [Fact]
     public void A_table_whose_computed_column_has_a_refused_argument_is_not_there_for_a_module_to_be_surely_refused_over()
     {
-        // The server refuses the first table (257), so the procedure's own refusal waits until it runs.
+        // The server refuses the first table (257), so that is warned of, and the procedure's own refusal waits until it runs.
         const string query = "SELECT ABS(CAST(q.d AS date)) AS z FROM dbo.q AS q";
         foreach (var (column, warned) in new[] { ("ABS(CAST(id AS datetime))", false), ("ABS(CAST(id AS float))", true) })
         {
             var (outcome, _) = InKind("procedure", "", query, "Latin1_General_100_CI_AS", 170, $"CREATE TABLE dbo.q (id int, d date, e AS {column});");
 
-            Assert.Equal(warned ? 1 : 0, Refusals(outcome).Count);
+            Assert.Equal(warned, !Assert.Single(Refusals(outcome)).Message.StartsWith("dbo.q: ", StringComparison.Ordinal));
             Assert.Null(outcome.Expected().Objects[0].Results);
         }
     }

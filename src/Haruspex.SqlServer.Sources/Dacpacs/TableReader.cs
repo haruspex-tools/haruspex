@@ -133,7 +133,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         // A package doesn't say which of the two is written first when it is deployed.
         if (checks.Count > 0 && read.Defaults.Any(d => TableCreationReader.DrawsFromASequence(d.Expression)))
             creation = creation with { NotRead = creation.NotRead ?? TableCreationReader.CheckBeforeSequence };
-        read = read with { Creation = creation };
+        read = read with { Creation = creation, IsPackaged = true };
         var table = sqlServer ? read : TargetPlatform.WithoutKeys(read);
         return (table, cascading, PackageCreation.Added(element, [.. parts, .. defaults]));
     }
@@ -197,6 +197,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         {
             Defaults = [.. Defaults(parts.Where(p => ModelXml.TypeOf(p) == ModelXml.SqlTableTypeDefaultConstraint), At(1))],
             Creation = Creation(PackageCreation.OfType(element), unparsed),
+            IsPackaged = true,
         };
     }
 
@@ -281,10 +282,11 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
     private T? Parse<T>(string script, SourceLocation at, Func<TSqlParser, TextReader, (T? Fragment, IList<ParseError> Errors)> parse)
         where T : TSqlFragment
     {
-        using var reader = new StringReader(new string('\n', at.Line - 1) + script);
+        var padded = new string('\n', at.Line - 1) + script;
+        using var reader = new StringReader(padded);
         var (fragment, errors) = parse(new TSql170Parser(initialQuotedIdentifiers: true), reader);
-        foreach (var error in errors)
-            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, error.Message, new SourceLocation(at.File, error.Line, error.Column)));
+        foreach (var (error, message) in SyntaxErrors.Shown(errors, padded))
+            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, message, new SourceLocation(at.File, error.Line, error.Column)));
         return errors.Count == 0 ? ServerReading.AsServer(fragment) : null;
     }
 

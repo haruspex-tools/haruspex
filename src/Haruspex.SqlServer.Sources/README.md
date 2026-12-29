@@ -83,8 +83,8 @@ chapter 2 says why each is so, and `DacpacEquivalenceTests` proves a package of 
 
 A query file of the application is read apart from the project, by `QueryFileReader`, into a `QueryFile` that is read against
 the project's model rather than added to it. It is one batch, as `sp_executesql` runs it: one that `GO` splits, or that holds no
-statement, is refused (HAR1014), and so is one that uses a variable before its `DECLARE` (HAR1016) or `RETURN`s a value (HAR1017), each of which the server refuses. Its function sends it after `SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; `, on its first line, so one
-that begins with a statement the server runs only first in a batch, such as `CREATE VIEW`, is refused too (HAR1027)
+statement, is refused (HAR1014), and so is one whose `GO` has a count; a `GO` before or after the batch is left out of the text sent. Refused too is one that uses a variable before its `DECLARE` (HAR1016) or `RETURN`s a value (HAR1017), each of which the server refuses. Its function sends it after `SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; `, on its first line, so one
+that begins with a statement the server runs only first in a batch, such as `CREATE VIEW`, is refused as well (HAR1027)
 ([decision 0221](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md)). Its text is kept as written but for its line endings, CR and CRLF, which become LF (a form feed, NEL, U+2028 and U+2029 are kept: SQL Server ends no line or comment at one), parsed so, and parsed with `QUOTED_IDENTIFIER` on, as
 its function sets it; no SQLCMD variable is replaced, since the application sends the text as it is. A line comment
 `-- @param @name type` declares a parameter's type, read as a `DECLARE` of it reads, and one that can't be taken is refused
@@ -149,7 +149,8 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   package stores as disabled. A view that names another table too may have it scanned for its clustered key as well (`Table.ClusteredKeyScan`). A security policy on it is kept too, and which of its keys is clustered. A procedure, function or view is the
   definition that stands once its script has run, read in batch order (`ScriptDefinitions`): a stub created and then altered is
   its `ALTER`, one dropped and created again its last `CREATE` (decision 0080); one that two scripts define or change records the
-  second as a `Redefinition`. A numbered procedure's number 1 is the procedure, and a definition of any other number is passed over with a
+  second as a `Redefinition`. One that a script makes in a transaction it may not commit is in doubt, as every other kind of object is (`ScriptProgress.Definitions`,
+  [decision 0264](../../docs/decisions/0264-a-definition-counts-only-where-it-is-surely-committed.md)). A numbered procedure's number 1 is the procedure, and a definition of any other number is passed over with a
   warning (`OtherNumber`, HAR1025, [decision 0213](../../docs/decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md)). A synonym keeps the name it stands for, read in batch order too: one dropped and created again is
   its last `CREATE`, and one two scripts create, or one created again after a drop that may not run, is HAR1002 (decision 0112); one that a `CREATE SYNONYM` under `IF`, in a block
   or a body, or in a deployment script may move to another target is HAR1002 too. Every

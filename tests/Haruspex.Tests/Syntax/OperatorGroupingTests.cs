@@ -39,7 +39,7 @@ public class OperatorGroupingTests
         Assert.Empty(errors);
         Assert.Equal(expected, Grouped(parsed));
         // Each part still covers its own text, so a location taken from it is right.
-        Assert.Equal(text, FragmentText.OneLine(Assert.IsAssignableFrom<TSqlFragment>(parsed)));
+        Assert.Equal(text, FragmentText.Normalised(Assert.IsAssignableFrom<TSqlFragment>(parsed)));
         Assert.Equal((0, text.Length), (parsed?.StartOffset, parsed?.FragmentLength));
     }
 
@@ -101,7 +101,7 @@ public class OperatorGroupingTests
     {
         BinaryExpression binary => $"({Grouped(binary.FirstExpression)} {Symbol(binary.BinaryExpressionType)} {Grouped(binary.SecondExpression)})",
         ParenthesisExpression inner => $"({Grouped(inner.Expression)})",
-        { } other => FragmentText.OneLine(other),
+        { } other => FragmentText.Normalised(other),
         null => "",
     };
 

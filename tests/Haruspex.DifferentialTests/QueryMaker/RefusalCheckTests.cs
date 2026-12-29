@@ -8,7 +8,7 @@ public class RefusalCheckTests(SqlServerFixture server)
 {
     private const string Warned = "qm.p: its derived table 'd' has no name for column 1, which SQL Server refuses (error 8155), so the procedure cannot be created; name it with AS.";
 
-    private static readonly string[] Checks = ["RefusalCheck.cs", "ReturnedTypes.cs", "Claims.cs", "KnownDifferences.cs", "CaseShape.cs", "CaseReplay.cs", "Batch.cs"];
+    private static readonly string[] Checks = ["RefusalCheck.cs", "ReturnedTypes.cs", "ComputedCuts.cs", "Claims.cs", "KnownDifferences.cs", "CaseShape.cs", "CaseReplay.cs", "Batch.cs"];
 
     [Theory]
     [InlineData(Warned, null, Creation.CreatedThoughWarned)]
@@ -59,11 +59,48 @@ public class RefusalCheckTests(SqlServerFixture server)
         var results = await ProcedureRunner.RunBatchAsync(session, "EXEC qm.p;");
         var inferred = Inference.Infer(Text, Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N")));
 
-        Assert.Empty(ReturnedTypes.Differences(inferred.Ir!, inferred.Object!, results, declared: true));
+        Assert.Empty(ReturnedTypes.Differences(inferred.Ir!, inferred.Object!, results, declared: true, Schema.Script, Text));
         var wrong = Falsified.WithType(inferred.Ir!, "nvarchar(40)", "nvarchar(39)");
-        var (_, message) = Assert.Single(ReturnedTypes.Differences(wrong, wrong.Objects.Single(), results, declared: true));
+        var (_, message) = Assert.Single(ReturnedTypes.Differences(wrong, wrong.Objects.Single(), results, declared: true, Schema.Script, Text));
         Assert.Contains("results[1][].c1", message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task A_longer_claim_is_excused_only_of_a_string_cut_out_of_a_computed_column()
+    {
+        // kind_name is computed: haruspex doesn't follow its collation, so a cut of it is claimed as long as any collation
+        // makes it. A cut of serial is claimed exactly.
+        const string Text = "CREATE PROCEDURE qm.p AS SELECT SUBSTRING(i.kind_name, 4, 5) AS c1, SUBSTRING(i.serial, 4, 5) AS c2, i.kind_name AS c3 FROM qm.instrument AS i;";
+        await using var scratch = await server.ScratchAsync();
+        await using var session = await scratch.SessionAsync(TestContext.Current.CancellationToken);
+        foreach (var batch in Deployer.Batches(Schema.Script).Append(Text))
+            await scratch.ExecuteAsync(batch, TestContext.Current.CancellationToken);
+        var results = await ProcedureRunner.RunBatchAsync(session, "EXEC qm.p;");
+        var described = await Batch.DescribeAsync(session, "qm.p", TestContext.Current.CancellationToken);
+        var inferred = Inference.Infer(Text, Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N")), Schema.Script, declared: true);
+        string[] Broken(Ir.IrDocument ir) =>
+        [
+            .. ReturnedTypes.Differences(ir, ir.Objects.Single(), results, declared: true, Schema.Script, Text).Select(d => d.Message),
+            .. Batch.TypeDifferences(ir, ir.Objects.Single(), described, declared: true, Schema.Script, Text).Select(d => d.Message),
+        ];
+
+        Assert.Equal(["varchar(11)", "varchar(5)", "varchar(11)"], IrNavigation.Fields(inferred.Ir!).Select(f => Assert.IsType<Ir.IrScalar>(f.Type).Sql));
+        Assert.Equal(["varchar(5)", "varchar(5)", "varchar(11)"], [described["c1"], described["c2"], described["c3"]]);
+        Assert.Empty(Broken(inferred.Ir!));
+        Assert.Equal(2, Broken(Falsified.WithType(inferred.Ir!, "varchar(5)", "varchar(6)")).Length);
+        Assert.All(Broken(Falsified.WithType(inferred.Ir!, "varchar(11)", "varchar(12)")), m => Assert.Contains("c3", m, StringComparison.Ordinal));
+        Assert.Equal(4, Broken(Falsified.WithType(inferred.Ir!, "varchar(11)", "varchar(4)")).Length);
+    }
+
+    [Theory]
+    [InlineData("SELECT LEFT(i.kind_name, 3) AS c1", "c1")]
+    [InlineData("SELECT UPPER(IIF(1 = 1, i.kind_name, NULL)) AS c1", "c1")]
+    [InlineData("WITH q AS (SELECT i.kind_name AS w FROM qm.instrument AS i) SELECT RIGHT(q.w, 3) AS c1 FROM q; SELECT 1 AS c2", "c1")]
+    [InlineData("SELECT i.kind_name AS c1", "")]
+    [InlineData("SELECT LEFT(i.serial, 3) AS c1, i.kind_name AS c2", "")]
+    [InlineData("SELECT LEN(i.kind_name) AS c1, REPLACE(i.kind_name, 'a', 'b') AS c2", "")]
+    public void The_strings_cut_out_of_a_computed_column_are_found_in_the_text(string query, string columns) =>
+        Assert.Equal(columns, string.Join(' ', ComputedCuts.Of(Schema.Script, $"CREATE PROCEDURE qm.p AS {query} FROM qm.instrument AS i;")));
 
     [Fact]
     public void The_checks_name_no_part_of_haruspex_but_its_ir()

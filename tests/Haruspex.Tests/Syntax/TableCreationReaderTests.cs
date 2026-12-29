@@ -1,3 +1,4 @@
+using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -55,11 +56,35 @@ public class TableCreationReaderTests
                     new ForeignKey(null, ["q"], new ObjectName("dbo", "q"), []) { OnDelete = ForeignKeyAction.Cascade },
                     new ForeignKey("fk_t", ["q", "r"], new ObjectName("sales", "r"), ["a", "b"]) { IsQualified = true, OnUpdate = ForeignKeyAction.SetNull },
                 ],
-                ["df_q", "ck_t"])
+                [new DeclaredName("df_q"), new DeclaredName("ck_t")])
             {
                 Identity = new IdentityNumbers(5, -2),
             },
-            read);
+            read with
+            {
+                Keys = [.. read.Keys.Select(k => k with { At = null })],
+                ForeignKeys = [.. read.ForeignKeys.Select(k => k with { At = null })],
+                ConstraintNames = [.. read.ConstraintNames.Select(n => n with { At = null })],
+            });
+        Assert.Equal([2, 4, 7], read.Keys.Select(k => k.At!.Line));
+        Assert.Equal([3, 6], read.ForeignKeys.Select(k => k.At!.Line));
+        Assert.Equal([3, 5], read.ConstraintNames.Select(n => n.At!.Line));
+    }
+
+    [Fact]
+    public void A_clause_a_column_has_twice_is_read_where_its_second_is()
+    {
+        var read = Read("""
+            CREATE TABLE dbo.t (
+                a int NULL
+                    NOT NULL,
+                b int UNIQUE
+                    UNIQUE CHECK (b > 1),
+                c int PRIMARY KEY CHECK (c > 1) REFERENCES dbo.q);
+            """);
+
+        Assert.Null(read.NotRead);
+        Assert.Equal([("a", RepeatedClause.Nullability, 3), ("b", "UNIQUE", 5)], read.Repeated.Select(r => (r.Column, r.Clause, r.At.Line)));
     }
 
     [Theory]
@@ -70,6 +95,7 @@ public class TableCreationReaderTests
     [InlineData("CREATE TABLE dbo.t (a int, INDEX i UNIQUE (a) WITH (IGNORE_DUP_KEY = ON));", null)]
     [InlineData("CREATE TABLE dbo.t (a int) WITH (DATA_COMPRESSION = PAGE);", "WITH")]
     [InlineData("CREATE TABLE dbo.t (a int IDENTITY(1.5, 1));", "IDENTITY")]
+    [InlineData("CREATE TABLE dbo.t (a int PRIMARY KEY UNIQUE);", "both PRIMARY KEY and UNIQUE on a column")]
     [InlineData("CREATE TABLE elsewhere.dbo.t (a int);", "a database's name")]
     [InlineData("CREATE TABLE dbo.t (a int) ON [primary];", null)]
     [InlineData("CREATE TABLE dbo.t (a int) ON archive;", "ON")]
@@ -80,6 +106,6 @@ public class TableCreationReaderTests
         using var reader = new StringReader(sql);
         var script = Assert.IsType<TSqlScript>(new TSql170Parser(true).Parse(reader, out var errors));
         Assert.Empty(errors);
-        return TableCreationReader.Read(Assert.IsType<CreateTableStatement>(Assert.Single(Assert.Single(script.Batches).Statements)), NameComparison.For(null));
+        return TableCreationReader.Read(Assert.IsType<CreateTableStatement>(Assert.Single(Assert.Single(script.Batches).Statements)), new SourceSpan("t.sql", 1, 1, 99, 1), NameComparison.For(null));
     }
 }

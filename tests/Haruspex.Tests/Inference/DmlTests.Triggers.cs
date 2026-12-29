@@ -542,6 +542,41 @@ public partial class DmlTests
     }
 
     /// <summary>
+    /// A write to an alias or a CTE by a name that only some collations take for it, where the source doesn't say which: the project lacks no table of the name. The table
+    /// behind it is looked at all the same.
+    /// </summary>
+    [Theory]
+    [InlineData("UPDATE [Cafe] SET what = N'p' FROM dbo.{0} AS [Café];")]
+    [InlineData("UPDATE X SET what = N'p' FROM dbo.{0} AS x;")]
+    [InlineData("DELETE X FROM dbo.{0} AS x;")]
+    [InlineData("WITH x AS (SELECT what FROM dbo.{0}) UPDATE X SET what = N'p';")]
+    [InlineData("WITH x AS (SELECT what FROM dbo.{0}), y AS (SELECT what FROM X) DELETE y;")]
+    [InlineData("INSERT dbo.other (what) VALUES (N'p');", "UPDATE X SET what = N'p' FROM dbo.{0} AS x;")]
+    public void A_name_that_may_be_an_alias_is_not_said_to_be_a_table_the_project_lacks(string write, string? triggered = null)
+    {
+        foreach (var (table, lacks) in new Dictionary<string, string[]> { ["seen"] = [], ["trail"] = ["dbo.trail"] })
+        {
+            var inferred = Infer(
+                ("seen", "CREATE TABLE dbo.seen (what nvarchar(20) NULL);"),
+                ("other", "CREATE TABLE dbo.other (what nvarchar(20) NULL);"),
+                ("tr", triggered is null ? "" : $"CREATE TRIGGER dbo.tr ON dbo.other AFTER INSERT AS {triggered.Replace("{0}", table, StringComparison.Ordinal)}"),
+                ("p", $"CREATE PROCEDURE dbo.p AS {write.Replace("{0}", table, StringComparison.Ordinal)} SELECT 1 AS a;"));
+
+            Assert.Equal(lacks, inferred.Warnings.Select(w => w.Message.Split(' ')[0]));
+        }
+    }
+
+    [Theory]
+    [InlineData("UPDATE [Cafe] SET what = N'p' FROM dbo.seen AS x;", "dbo.Cafe")]
+    [InlineData("WITH x AS (SELECT what FROM trail) UPDATE x SET what = N'p';", "dbo.trail")]
+    public void A_name_that_no_collation_takes_for_an_alias_is_still_said_to_be_a_table_the_project_lacks(string write, string lacks)
+    {
+        var inferred = Infer(("seen", "CREATE TABLE dbo.seen (what nvarchar(20) NULL);"), ("p", $"CREATE PROCEDURE dbo.p AS {write} SELECT 1 AS a;"));
+
+        Assert.Equal([lacks], inferred.Warnings.Select(w => w.Message.Split(' ')[0]));
+    }
+
+    /// <summary>
     /// A statement that only alters or drops a table doesn't define it, so the table may have a trigger that the project doesn't show (observed:
     /// A_write_to_a_table_that_the_project_only_alters_or_drops_fires_a_trigger_that_it_lacks).
     /// </summary>

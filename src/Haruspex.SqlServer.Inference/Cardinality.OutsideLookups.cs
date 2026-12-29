@@ -186,14 +186,18 @@ internal sealed partial class Cardinality
 
         /// <summary>What a scalar function's call looks up by: what it is given, where its body looks a row up by a parameter alone.</summary>
         private KeyedBy Repeats(FunctionCall call, Nested within) =>
-            cardinality.LookedUpBy(call, statement) is var by && by != KeyedBy.Variable
+            cardinality.LookedUpBy(call, statement, within.Scope) is var by && by != KeyedBy.Variable
                 ? by
                 : call.Parameters.Select(p => Level(p, within, of: null) ?? KeyedBy.Nothing).DefaultIfEmpty(KeyedBy.Nothing).Max();
 
         /// <summary>What a source that a scan may meet twice is looked up by; nothing for one that repeats nothing.</summary>
         private KeyedBy Repeats(BoundSource source, Nested within)
         {
-            if (within.Reading == Reading.One || !RowsMayMove(source, statement.State) || HoldsNoRows(source))
+            if (within.Reading == Reading.One || IsHeld(source, statement) || HoldsNoRows(source))
+                return KeyedBy.Nothing;
+
+            // Assumed to meet each key once, it repeats nothing, unless what is under it can't be read, or repeats a row itself.
+            if (!cardinality.RowsMayMove(source, statement) && Holds(source, isTest: false) == KeyedBy.Nothing)
                 return KeyedBy.Nothing;
             var held = Holds(source, within.Reading == Reading.Test);
             var counts = within.Reading == Reading.Rows || source.Target is RelationTarget { Relation: TableFunctionCall } or UnresolvedTarget;
@@ -223,14 +227,14 @@ internal sealed partial class Cardinality
         }
 
         private bool IsHinted(BoundSource source) =>
-            IsUncommitted(source) || IsScanned(source, statement) || (source.Scan?.Index is { } index && !NamesAFixedKey(source, index));
+            IsUncommitted(source) || cardinality.IsScanned(source, statement) || (source.Scan?.Index is { } index && !NamesAFixedKey(source, index));
 
         /// <summary>Whether the server may scan a table for a key (<see cref="MayBeScannedForAKey"/>), its query giving it no clustered key that it is sure to seek, and no hint the index of a key to read it by.</summary>
         private bool MayScanForAKey(BoundSource source) =>
             source.Target is TableTarget { Table: var table }
             && !(source.Scan?.Index is { } index && NamesAFixedKey(source, index))
-            && table.UniqueKeys.Any(k => cardinality.MayBeScannedForAKey(source, k, isPlain, statement.State))
-            && !SchemaRules.EnforcedKeys(table).Any(k => k.IsClustered && !cardinality.MayBeScannedForAKey(source, k, isPlain, statement.State) && IsSoughtBy(source, table, k));
+            && table.UniqueKeys.Any(k => cardinality.MayBeScannedForAKey(source, k, isPlain, statement))
+            && !SchemaRules.EnforcedKeys(table).Any(k => k.IsClustered && !cardinality.MayBeScannedForAKey(source, k, isPlain, statement) && IsSoughtBy(source, table, k));
 
         /// <summary>
         /// Whether the query's own <c>WHERE</c> compares each column of a key with a variable or a literal of the key's type. Not a list, nor the <c>ON</c> of an outer join, which may leave
@@ -264,7 +268,7 @@ internal sealed partial class Cardinality
         private KeyedBy Holds(BoundSource source, bool isTest)
         {
             // As Typer.Attach reads it: a hint on a view reaches every table under it. History changes nothing here, since what it reads has no key by the source's own rule.
-            var how = cardinality.read.With(new RowsRead(source.Uncommitted || statement.State.ReadUncommitted, IsScanned(source, statement), source.History, source.HasVersions));
+            var how = cardinality.read.With(new RowsRead(source.Uncommitted || statement.State.ReadUncommitted, cardinality.IsScanned(source, statement), source.History, source.HasVersions));
             KeyedBy By(LocalRelationValues values)
             {
                 var read = isPlain ? values.AsPlain ?? values : values;
@@ -275,7 +279,7 @@ internal sealed partial class Cardinality
             {
                 TableTarget => KeyedBy.Nothing,
                 RelationTarget { Relation: DerivedTable } => KeyedBy.Nothing, // Walked in its place.
-                RelationTarget { Relation: CommonTable cte } => statement.Named.TryGetValue(cte, out var named) ? By(named.Under(HintOn(source, statement)).Values) : KeyedBy.Nothing, // None for the one being read, whose members are walked.
+                RelationTarget { Relation: CommonTable cte } => statement.Named.TryGetValue(cte, out var named) ? By(named.Under(cardinality.HintOn(source, statement)).Values) : KeyedBy.Nothing, // None for the one being read, whose members are walked.
                 RelationTarget { Relation: ViewRelation { View: var view } } => By(cardinality.summaries.View(view, how, cardinality.source)),
 
                 // What it looks up by a parameter is by what this query gives it, which Reads counts.
@@ -547,7 +551,7 @@ internal sealed partial class Cardinality
 
         public override void Visit(FunctionCall node)
         {
-            if (current is { Reading: not Reading.One } within && cardinality.LookedUpBy(node, statement) != KeyedBy.Nothing)
+            if (current is { Reading: not Reading.One } within && cardinality.LookedUpBy(node, statement, within.Scope) != KeyedBy.Nothing)
                 calls.Add((node, within));
         }
 

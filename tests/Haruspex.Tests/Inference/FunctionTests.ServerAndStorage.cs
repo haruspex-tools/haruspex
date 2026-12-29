@@ -158,7 +158,7 @@ public partial class FunctionTests
 
         var refused = Pointers("SELECT TEXTVALID('dbo.tx.t', 'x') AS d, 5 AS five FROM dbo.tx AS x;");
         Assert.Null(refused.Objects[0].Results);
-        Assert.Contains("TEXTVALID('dbo.tx.t', 'x') is given varchar as argument 2, which SQL Server refuses (error 257 or 260)", Assert.Single(refused.Unknowns).Detail, StringComparison.Ordinal);
+        Assert.Contains("TEXTVALID('…', '…') is given varchar as argument 2, which SQL Server refuses (error 257 or 260)", Assert.Single(refused.Unknowns).Detail, StringComparison.Ordinal);
     }
 
     [Theory]

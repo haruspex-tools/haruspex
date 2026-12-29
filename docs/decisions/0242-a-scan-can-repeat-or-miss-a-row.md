@@ -10,12 +10,14 @@ row", and, after a guard that holds the row, "exactly one row" and a value that 
 Nor does a key bound the rows where it is compared with a column of another query's or table's row: in a join, inner or outer, in an
 `APPLY`, or in a query nested in another, whose outer query then has no bound. A nested query is safe only in a form that was observed to be:
 `TOP (1)` or `FETCH NEXT 1 ROW`; the tables an `EXISTS` or `IN` itself reads; a `FOR JSON` or `FOR XML` subquery, for the outer row; a table whose rows are held; and an aggregate
-that is the whole query, that reads nothing of the outer row, or that sums up many rows for each. Any other table in a nested query counts as looked up when every column of one of its keys is named in a condition, at any depth and whatever the comparison, and so does a view, a CTE or a function whose own query has such a lookup:
+that is the whole query, that reads nothing of the outer row, that sums up many rows for each, or that is in a query with no `FROM` (below). Any other table in a nested query counts as looked up when every column of one of its keys is named in a condition, at any depth and whatever the comparison, and so does a view, a CTE or a function whose own query has such a lookup:
 under an aggregate, a `DISTINCT` or a `GROUP BY`, in an inline function or its CTE, in a scalar function, or in a join between the subquery's own tables. A source that isn't understood counts as one too.
 A lookup by a variable or a literal alone keeps its bound, unless a hint has the table scanned, it is read uncommitted, or the table has a columnstore index or is read by an indexed view (below).
 A `GROUP BY` in the outer query is no protection either, since the server drops it over a key. Where such a lookup is a `FOR JSON` subquery, the outer row stays one and the array it writes has no most items; in a function's body,
 a key compared with a parameter counts as compared with a column, since the function may be called with one.
 So what a key still bounds is a lookup by a variable or a literal.
+
+A project that accepts the race can have these claims back, with `"assume": { "scansFindEachKeyOnce": true }` ([decision 0245](0245-a-team-can-accept-a-rare-race-by-name.md)). What follows is the rule without it.
 
 **Context.** [Decision 0016](0016-visible-read-uncommitted-drops-key-claims.md) took a repeated row to need read uncommitted. It doesn't. At `READ COMMITTED`, SQL Server's default, a
 scan of an index lets go of each row as it passes. When another session changes the column the index is ordered by, the row moves: ahead of the scan, and it is
@@ -76,6 +78,21 @@ What a table has is read from the source (`KeyScans`): an index that any script 
 index that is stored as disabled doesn't count, as the server then doesn't read it (`A_disabled_columnstore_index_or_view_index_leaves_a_lookup_by_key_a_seek`). An indexed view counts for each table its text names, which is every table it reads
 (`What_an_indexed_view_may_read`), whether or not haruspex can resolve the query. Where there is no text to read, such as an index on a view the source doesn't define, it counts for every table. An index, a view or a policy that the source doesn't show can't be seen, and the README lists that.
 
+**An aggregate in a query with no FROM.** A scalar subquery that is one aggregate leaves its query its one row, whatever it reads and by whatever scan, where these all hold:
+
+- The query is a statement's own and has no `FROM`. One that another query reads, as an `APPLY`, a view or a function does, isn't covered.
+- The subquery has an aggregate in its one column, and no `GROUP BY` (`GROUP BY ()` included), `HAVING`, `ORDER BY`, `TOP`, `OFFSET` or `WINDOW` clause. The server computes an `ORDER BY` after the aggregate, for its one row, so a lookup there gives that row twice.
+- Nothing beside the aggregate in that column is a subquery or a call of a project's function. The aggregate's own argument may call one.
+- No `COUNT` or `COUNT_BIG` is compared: the subquery is itself a column of the result, and the count alone is its value.
+
+The reason is that every repeat above needs an outer row. The server groups the aggregate by that row's key, and drops it since a key has one row for each group. With no outer row there is nothing to group by, and an aggregate gives a row
+over no rows, which a plain read doesn't. So the server has to compute it, and a row met twice is counted twice in one value. A `COUNT` that is compared is the exception: the server drops it and tests whether there is any row
+(`A_count_that_is_compared_is_read_as_a_test`). That test stops at its first match, and no form was seen to repeat a row, but the reason is gone with the aggregate.
+
+This rests on what was observed and on that reason, not on a guarantee that SQL Server publishes. Over 45,000 reads were raced at levels 160 and 170, 2,100 random queries among them, and none gave a second row; the same random queries read for a row of another did.
+`An_aggregate_in_a_query_with_no_from_gives_one_row_though_its_scan_meets_the_row_twice` keeps 13 of the forms, in most of which the value shows that the scan met the row twice, and five that do return it twice: the lookup with no aggregate, in the `HAVING`, and in the `ORDER BY` with a `TOP`, an `OFFSET` or a `FETCH`.
+The claim is of the rows alone. The value may count the moved row twice.
+
 **Why the safe forms are listed, and not the others.** The server reads a query and everything nested in it as one, an inline or scalar function's body too, and moves a lookup of one row to wherever it is cheapest: out of an aggregate, a filter or a
 function. This decision first listed the shapes that repeat a row, and each time it was checked the list lacked some: an aggregate that runs for an outer row
 (`An_aggregate_that_runs_for_an_outer_row_gives_that_row_twice`), an inline function's own key (`An_inline_function_read_by_its_own_key_gives_the_row_twice`), its CTE (`A_lookup_in_an_inline_functions_cte_gives_the_callers_row_twice`),
@@ -92,6 +109,10 @@ function joined by its key to a source of one row; one with the hint inside it, 
 whenever its query has another source or a condition names a column of it, and a table in it that a hint scans, or that is read uncommitted, counts whether its key is named there or not. The rule is that a query behind a name claims no more than
 the same query written out, and `WrappedLookupTests` holds every kind of lookup to it, wrapped up to two deep. Two things keep a claim without being listed as safe: a table whose key no condition names, and one whose key is compared with a column
 of which there may be many rows.
+
+A scalar function called with its database's name, `far.dbo.f(p.code)`, is inlined as one called by its schema is, from this database or another, and returned the caller's row twice (`A_scalar_function_called_with_a_databases_name_gives_the_callers_row_twice`).
+What this database is called isn't known, and the functions of another aren't read, so any such call loses the claim. A call is taken for a column's method, which reads no row, only where the name before it is surely a column's whose type has that method
+(`Cardinality.MayCallFunction`). Called by a synonym, the function wasn't inlined and the row came back once, but the claim is dropped there too, as it was before.
 
 **Claims given up.** Some forms lose their bound though none was seen to repeat a row: a scalar function that reads a table under an aggregate, an `IF`, a `WHILE`, an `ISNULL` or a `TOP (1)`, by `SELECT @v = …`, or `WITH INLINE = OFF`; an `EXISTS` over a
 table-valued function given a column; an inner join inside a scalar subquery by a column of the outer row; a condition that names a key and doesn't fix it, such as `s.code + 0 = p.code`, a `LIKE` or a `CASE`; a recursive CTE, or a relation with
@@ -112,4 +133,4 @@ since the tests move a row by an update and not by a split. No result in the fix
 - *Drop the claims only where the project declares that `READ_COMMITTED_SNAPSHOT` is off.* The setting helps only a read that takes no locks, and a wrong
   declaration would bring every wrong claim back.
 
-**In the code:** `ScanHint`, `BoundSource.Scan`, `FlowState.Scans`, `Cardinality.IsScanned`, `Cardinality.RepeatedBySubquery`, `Cardinality.LookedUp`, `Cardinality.OutsideLookups`, `Cardinality.MayBeScannedForAKey`, `PlainLookup`, `KeyScans`, `Typer.ViewKeys`; `ScannedReadTests`, `RepeatedLookupTests`, `KeyScanTests`, `KeyScansTests`, `GuaranteeObservationTests`.
+**In the code:** `ScanHint`, `BoundSource.Scan`, `FlowState.Scans`, `Cardinality.IsScanned`, `Cardinality.RepeatedBySubquery`, `Cardinality.IsOneAggregate`, `CountedAs.Statement`, `Cardinality.LookedUp`, `Cardinality.OutsideLookups`, `Cardinality.MayBeScannedForAKey`, `PlainLookup`, `KeyScans`, `Typer.ViewKeys`; `ScannedReadTests`, `RepeatedLookupTests`, `KeyScanTests`, `KeyScansTests`, `GuaranteeObservationTests`.

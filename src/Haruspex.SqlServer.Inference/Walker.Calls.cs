@@ -45,6 +45,9 @@ internal sealed partial class Walker
     /// <param name="Unread">Under <c>INSERT … EXEC</c>, why some rows the callee sent into the table are not in <paramref name="Received"/>.</param>
     private sealed record Called(FlowState? After, ResultTrack Received, UnknownShape? Unknowable, UnknownShape? Unread = null)
     {
+        /// <summary>What ends every path of the callee under <c>INSERT … EXEC</c> (<see cref="Walked.RefusedInserting"/>).</summary>
+        public InsertingRefusals RefusedInserting { get; init; }
+
         /// <summary>The callee's variables as it left them, its <c>OUTPUT</c> parameters among them; empty where it wasn't followed to its end.</summary>
         public EquatableMap<LocalName, Value> Left { get; init; } = [];
     }
@@ -74,7 +77,7 @@ internal sealed partial class Walker
         unread ??= called.Unread;
 
         if (called.After is not { } after)
-            return Outcome.Ends;
+            return called.RefusedInserting == InsertingRefusals.None ? Outcome.Ends : Refused(called.RefusedInserting);
         if (called.Received.Positions.Count > 0)
             appended++;
         return Continue(Assigned(execute.ExecuteSpecification, after.WithResults(after.Results.Then(called.Received)), called));
@@ -106,6 +109,7 @@ internal sealed partial class Walker
         }
 
         var called = Call(execute, state, inserting: true);
+        Visited(at, called.RefusedInserting == InsertingRefusals.None ? null : Sends(Text(execute.ExecutableEntity), called.RefusedInserting), caught: true);
         if (called.Unknowable is { } why)
         {
             var forgotten = Assigned(execute, Forgotten(state, why, at), called);
@@ -116,6 +120,7 @@ internal sealed partial class Walker
 
         if (called.After is not { } after)
             return Outcome.Ends;
+
         after = Assigned(execute, after, called);
 
         // Rows the callee sent from a call it doesn't follow are not known: the table holds what it doesn't read.
@@ -283,7 +288,7 @@ internal sealed partial class Walker
             })]);
         }
         if (walked.End is not { } end)
-            return new Called(null, ResultTrack.None, null);
+            return new Called(null, ResultTrack.None, null) { RefusedInserting = inserting ? walked.RefusedInserting : InsertingRefusals.None };
 
         // Under INSERT … EXEC, a call inside the callee that is not followed sends it rows not known here: a declaration of the
         // callee's results stands in for them all, as for a call whose results can't be known; without one they are not known.
@@ -326,6 +331,18 @@ internal sealed partial class Walker
         }
 
         return found.ToEquatableMap(f => f.Key, f => f.Value);
+    }
+
+    /// <summary>What an <c>INSERT … EXEC</c> always fails for, as <see cref="FailingStatements"/> says it.</summary>
+    private static string Sends(string call, InsertingRefusals why)
+    {
+        var (what, error) = why switch
+        {
+            InsertingRefusals.ForJson => ("a FOR JSON query", "13602"),
+            InsertingRefusals.Nested => ("an INSERT … EXEC of its own", "8164"),
+            _ => ("a FOR JSON query or an INSERT … EXEC of its own", "13602 or 8164"),
+        };
+        return $"inserts what {call} sends, every path of which comes to {what}, which SQL Server refuses inside INSERT … EXEC {FailingStatements.Error(error)}";
     }
 
     /// <summary>
@@ -461,7 +478,7 @@ internal sealed partial class Walker
             }
         }
 
-        // A trigger that the source doesn't have may insert into any of them. Only the count of rows, which no claim rests on, takes that in.
+        // A trigger that the source doesn't have may insert into any of them. Only the count of rows takes that in.
         if (fired.Unseen)
             state = state.WithAnyRows();
         if (fired.EndsTransaction)

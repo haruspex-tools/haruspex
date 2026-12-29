@@ -456,13 +456,17 @@ to check it where a query can.
 - **Every script deploys without an error**
   ([decision 0080](docs/decisions/0080-the-last-definition-in-a-script-stands.md)). A statement the server refuses leaves the
   definition that stood before it, and haruspex describes the one in the script. The same goes for a `CREATE` that a script skips by a `RETURN` or a
-  `GOTO`, or rolls back. A database that already has a procedure or a trigger the script creates may run it before that `CREATE` fails, and it may
+  `GOTO`. A database that already has a procedure or a trigger the script creates may run it before that `CREATE` fails, and it may
   undo a key the script adds. A script's guard, a `SET NOEXEC ON` under an `IF` or in a `CATCH`, is
   assumed not to have stopped it: a database where it did wasn't deployed whole. A `RETURN`, `GOTO` or `THROW` under an `IF` counts all the same, and
   the keys the script adds after it in its batch are not claimed.
+- **Each script runs on a connection of its own**, as `sqlcmd` runs one file. A transaction that a script leaves open is then rolled back where the script ends, so what it defined
+  there is unknown ([decision 0264](docs/decisions/0264-a-definition-counts-only-where-it-is-surely-committed.md)). Where every script runs on one connection, a later script may commit it, and a script that leaves one open takes the
+  definitions of those after it with it. The same happens to what a script defines after it runs a procedure inside `TRY`, or fires a trigger, that leaves a transaction open: haruspex doesn't follow that.
 - **DDL built at run time keeps the project's definitions true.** What the project's code does to its definitions counts wherever it
   is written: a body, a query file, a script, and dynamic SQL written as literals, the commands of `sp_MSforeachtable` included. A
-  `DROP`, `CREATE`, `sp_rename` or `NOCHECK` in a string built when the procedure runs has no text to read, so haruspex assumes it changes nothing a claim rests on.
+  `DROP`, `CREATE`, `sp_rename` or `NOCHECK` in a string built when the procedure or the script runs has no text to read, so haruspex assumes it changes nothing a claim rests on. Nor does it look for a
+  `ROLLBACK` or a `BEGIN TRAN` in such a string, which may take back a key or a definition that the script made before it.
   It assumes the same of a string that is a SQLCMD variable alone, `EXEC ('$(Command)')`
   ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). The same goes for a body's
   `sp_rename` whose old name is in a variable ([decision 0255](docs/decisions/0255-what-a-script-renames-is-doubted-not-followed.md)). A test framework that fakes
@@ -531,6 +535,7 @@ to check it where a query can.
   key ([decision 0242](docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md)). `READ_COMMITTED_SNAPSHOT` helps only a read that then takes no locks:
   with it on, each such read tried at `READ COMMITTED` returned its one row. A read with `READCOMMITTEDLOCK` or `UPDLOCK`, or at
   `REPEATABLE READ`, takes locks all the same, and still missed a row. To check, run `SELECT is_read_committed_snapshot_on FROM sys.databases WHERE name = DB_NAME()`.
+  A project can ask for the claims given up here by accepting the race, with [`"assume": { "scansFindEachKeyOnce": true }`](docs/configuration.md#what-you-accept-assume): this assumption then covers every scan but one that may read uncommitted data or history, and each generated file says so.
 - **SQL Server 2025.** The rules are observed on the version the tests run, and an earlier one may differ
   ([which versions and compatibility levels, and what differs](docs/sql-server-versions.md)).
 
@@ -539,6 +544,8 @@ to check it where a query can.
 - **No caller reads uncommitted data.** A `NOLOCK` hint, or a level the procedure sets itself, is seen, and drops the claims that
   rest on a key or a `CHECK`; the level a caller sets is not
   ([decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md)).
+- **No other batch on the same connection writes a query file's temporary table while the file runs.** With MARS (multiple active result sets) on, two batches can run at once
+  in one session and share its `#t`, so what is claimed of its columns and of how many rows it has could be untrue. The generated functions don't turn it on.
 - **The caller's session sends each result whole, and no other.** `SET TEXTSIZE 10` cuts a `varchar(max)` value, or JSON in a column,
   to 10 bytes without an error. `SET FMTONLY ON` sends every result with no rows, even one of exactly one row, and `SET NOEXEC ON`
   sends none at all. `SET STATISTICS XML ON` adds a result set, the plan, after each query's own.

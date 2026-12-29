@@ -352,16 +352,17 @@ every place a write is read: a column `SELECT … INTO` made, a declared column'
 the column stores (`Walker.Received`), not the value converted to the variable's type alone: under ANSI_WARNINGS and ARITHABORT
 off, `200` stored in a `decimal(2,0)` column is NULL in the column and in a `decimal(3,0)` variable. The server accepts the pair
 only where the variable's type holds every value of the column's, so the value reaches it unchanged (`ReceivingVariable`): another
-base type is refused (425), a shorter string or binary type (426), fewer integer digits, places or fractional seconds (4187), and
+base type is refused (425), `json`, `vector`, `xml`, `sql_variant` and the CLR types among them, a vector of another number of dimensions (42204), a shorter string or binary type (426), fewer integer digits, places or fractional seconds (4187), and
 a string column of another collation than the database's (549). When depends on when the table's name is resolved: a permanent
 table's or a table variable's when the body is compiled, so the module is not created and what reads it is unknown, found
 anywhere in the body, reached or not, and warned of where that is sure (`Walker.RefusalsAtCreate`, in its place in the server's
-order through `ModuleRefusals`, "Objects the server refuses to create"); a
+order through `ModuleRefusals`, "Objects the server refuses to create"), a scalar function that another statement calls being no doubt (`ModuleRefusal.OverMissingFunctions`); a
 temporary table's when the statement runs, so every call that reaches it fails there, and the walk's path ends at it
 (`Walker.FailsWhenRun`), as it does where a list names a temporary table's column twice. A call that reaches the write sends the results before it and then the error, and one that misses it ends well, so
 no result is listed for a path that reaches it because no such call ends well, not because none is sent. The path ends too where
-a temporary table is made with two columns of one name (2705, `Walker.MakesTwice`), though the server fails every call of such a procedure, reached or not: decision
-0234 records the gap. A temporary table's string
+a temporary table is made with two columns of one name (2705, `Walker.MakesTwice`), though the server may fail every call of such a procedure, reached or not: decision
+0234 records the gap. `FailingStatements` warns of each such statement, and of others that fail whenever they run, HAR2113 ([decision
+0263](../../docs/decisions/0263-a-statement-that-always-fails-is-warned-of.md)). A temporary table's string
 column has tempdb's collation or its query's, which the project doesn't give, so the variable is unknown unless the column is declared with the database's (`COLLATE DATABASE_DEFAULT`). A MERGE refuses both
 forms when it is compiled (10723). A SET list that sets one column twice is refused the same way (264), whichever form sets it,
 a property of the column (`g.STSrid`) and its `.WRITE` or `.modify` included (`SetColumns`, `Walker.SetTwice`; [decision
@@ -468,6 +469,14 @@ null (515), and the facets of both. Before any write the column holds no row and
   of `#a` into `#t`, in the body, a procedure it calls or a trigger, so both are unknown after it
   (`A_switch_moves_every_row_of_one_temporary_table_into_another`). So is any temporary table that a statement names in a place whose
   effect on it isn't modelled (`OtherTemporaryUses`).
+
+### How many rows a body's own table has
+
+A temporary table the body creates, or a table variable it declares, has one row at most while one statement at most has inserted into it, and that inserts one row at most whatever a scan
+does (`HeldRows`, on `KnownTable.Held` and in `FlowState.Inserted`; [decision 0262](../../docs/decisions/0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md), observed in
+`OneRowTableObservationTests`). A second insert makes it any number, and so does any write that isn't an `INSERT` of rows the walk counts. No `DELETE` takes a row off. A lookup that a scan may
+meet twice is a level of its own, which the claim takes as any number and the warning HAR2111 as one row
+([JSON of several objects](../../docs/json-of-several-objects.md)). Exactly one is never claimed.
 
 ### A temporary table's keys
 
@@ -807,7 +816,7 @@ of an unqualified call the catalogue lacks, is bound either: which is a keyword 
 A warning is given only where the binder says the server surely refuses the name (`Unresolved.Refusal`: 207 for a column no
 source has, 209 for one two sources of the nearest scope have), and only over sources whose columns are surely known: a table
 of the project not named through a synonym, a view, a CTE, a derived table, a table variable or a temporary table. A name the
-collation may or may not match, a qualifier that names no source (it may be a property of a CLR type's column), a table-valued
+collation may or may not match, a qualifier that names no source (it may be a property of a CLR type's column), or one that names a source and may be such a column as well (`Binder.FromNamed`), a table-valued
 function, `OUTPUT` with its `inserted` and `deleted`, `MERGE` and `APPLY` get none, and so does a name with no qualifier that a
 caller's temporary table may have beside another source. What an `UPDATE` sets gets none either, unless its target surely can take the
 write (`WrittenColumns.ReadsSet`): through a `DISTINCT` view, for example, the server never reads the `SET`, and creates the module
@@ -884,7 +893,7 @@ runs. Two names the collation may take for one are unknown in the same way, with
 
 ## Objects the server refuses to create
 
-A view, function, procedure or trigger that SQL Server surely refuses to create gets a warning at its `CREATE`, HAR2109, whether
+A view, function, procedure, trigger, table, type or sequence that SQL Server surely refuses to create gets a warning at its `CREATE`, HAR2109, whether
 or not anything reads it ([decision 0225](../../docs/decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md),
 `RefusedObjects`). The refusals are `ModuleRefusal`'s checks, in the order the server reports them where several apply: a `WITH`
 that names a CTE twice in any body (239); then, for a view or inline function, a column list of another length than the query
@@ -909,6 +918,17 @@ Types, sequences and a package's tables are held to the same
 a scalar or multi-statement function is always a doubt ([decision 0260](../../docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)). Columns are checked by name, against every source the definition reads
 and every name it gives, not scope by scope.
 
+A table, table type or table variable is refused for its own definition by `RefusedTable`, which goes through it in the server's stages and stops at the
+first that may hold a fault it doesn't model, and an alias type or sequence by `RefusedType` (observed: `RefusedTableObservationTests`, each fault alone and with
+each other one, and `RefusedTypeObservationTests`;
+[decision 0260](../../docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)). A table variable's fault, and that of the table a function returns,
+refuses the module even over a missing table.
+
+A module that names a type of the project refused in either way is refused too, for that type and with no warning of its own (`FoundRefusal.IsForAnother`): wherever it declares
+something of the type (2715, `Binder.RefusedForADeclaredType`), and in a `CAST` or `CONVERT` where everything else it names is surely there (243,
+`Binder.RefusedForACastsType`; observed: `A_module_that_names_a_refused_type_is_refused_where_haruspex_says_so`). A view or function so refused is still read, for a column in it that
+the server can't find (`Typer.IsReadAllTheSame`).
+
 A derived table, CTE or `VALUES` list whose columns aren't each named once, or whose column list doesn't fit, refuses its module
 in every kind, as does a construct the declared level refuses at `CREATE`
 ([decision 0232](../../docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)): a column
@@ -920,7 +940,8 @@ after what its query holds and before its relation's columns; a statement's own 
 writes its document from (6801, 6809, 6810, 6829, 6851, 6852, 6864; `XmlPathElements` for `PATH`, `RefusedXmlDocumentObservationTests`). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
 `FOR JSON` on a query of a set operation (1086, `SetOperationFor`), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`), a minus before a string, binary or ODBC literal
 (403, `SignedLiteral`), `FOR XML` or `FOR JSON` on a cursor's query or a `SELECT INTO` (6819 and 13602, `DocumentForRows`) and a
-`FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`), comes first, in
+`FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`) and a call by a name in brackets or
+quotes without a schema (102, 4145, 156, 128, 325 and 10713, `BracketedCall`), comes first, in
 the text's order (`ModuleRefusals`;
 [decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)); such a refusal is sure whatever the
 definition names. `Binder.Refused` gives a
@@ -928,8 +949,8 @@ definition's first bound refusal in the order the server reports them: the state
 its query, and a query's `FROM`, `WHERE`, `GROUP BY` and `HAVING` before its select list, a derived table's contents before its
 own columns. `ModuleRefusals` is the one place every reader asks: a view's, a function's, a procedure's, a query file's and a
 write whose trigger is refused. Where the refusal isn't sure, a view or inline function cannot be created either way, and any
-other module may be created and fail when it reaches the statement, and its reason says so. A refused query file is unknown
-with no warning.
+other module may be created and fail when it reaches the statement, and its reason says so. A refused query file is unknown,
+and warned of where its error is surely the first (`RefusedFiles`, [decision 0266](../../docs/decisions/0266-a-query-file-sql-server-refuses-to-run-is-warned-of.md)).
 
 So does an operator that doesn't take its operands' types: `%` of a `float` (402), a `date` compared with an `int` (206), `xml` with
 `xml` (305) ([decision 0233](../../docs/decisions/0233-an-operator-the-server-refuses-refuses-its-module.md)). Which pairs, and with
@@ -1620,17 +1641,17 @@ characters the code page has depends on the database's collation. It is a string
   over a subquery NULL half the time). That is the rule `read-twice`, at the argument, in place of the argument's own
   reasons: an argument found NULL is passed over, so only its second read can make the COALESCE NULL. No seed reaches it
   (another statement must change the rows between the two reads), so the differential coverage does not ask to see it, as for
-  the overflows. An aggregate is computed once for its group and is safe to read twice (the same test). An argument that reads
+  the overflows. An aggregate is computed once for its group and is safe to read twice (the same test), unless its argument may be computed again, as below. An argument that reads
   a column the server may compute again is read twice the same way, and is `computed-again`, naming the call ("CLR functions"
   below). Both are what `Typer.EvaluationsOf` says, the one rule for what may differ when an expression is evaluated again. A `NULL`
   literal adds nothing but its place. Where its first argument (after NULL constants) is a literal, or the only one left, the
   server folds it to that argument, which may keep its own type and is its only value ("The type of what it folds to",
   under "What the server folds").
 - **`ISNULL(a, b)`** is `a`'s type (`b`'s when `a` is the `NULL` literal), to which `b` is converted, a longer string cut short
-  (`Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short`). It reads `a` once: never null when `a` is
+  (`Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short`). It is never null when `a` is
   never null (then it is `a`, with its facets), or when `b` is never null and converts to `a`'s type without overflow
   (`ISNULL(@tinyint, 1000)` is NULL under the caller's options, observed), and `a` isn't of a row an `INSTEAD OF` trigger took
-  (`proposed-row`). A value that may be `b` has only the type's facets.
+  (`proposed-row`), nor may be null and be computed again (`computed-again`, "CLR functions", which says what it is known to miss). A value that may be `b` has only the type's facets.
   When `b`'s type doesn't convert implicitly to `a`'s (`ConversionChart`: a `date` beside an `int`, error 206), the server
   refuses it, so it is unknown, never null or not.
 
@@ -1741,6 +1762,7 @@ operators, with no difference; that took 14 minutes, so the grid kept as a test 
   `bigint` (19,0)), an integer literal one of its own digits (`2` is (1,0), `00012` (2,0)), but a negative one of five
   digits one of six (`-70000` is (6,0), `-9999` (4,0) and `-100000` (6,0) as their own, `IntDigits.CountOf`; observed in every
   operator and at every compatibility level, `A_negative_int_literal_counts_its_own_digits_but_six_when_it_has_five`),
+  and `MAX(3)`, `LAG(3)` and the like their type's (`What_an_aggregate_or_a_window_picks_counts_its_types_digits_though_every_row_has_one_literal`),
   `money` (19,4), `smallmoney` (10,4); a decimal literal is `numeric` of its own digits (`1.0` is `numeric(2,1)`, `-1.0` and
   `-70000.0` too: the sign is not a digit). A sign binds more loosely than `*`, `/` and `%`, so `-70000 * d` is
   `-(70000 * d)` on the server, counting five, where the parser gives `(-70000) * d`; `Typer.SignedProduct` types the product
@@ -2404,7 +2426,7 @@ compared by reference, since one table read twice is two sources.
   inside its aggregates, over the rows kept, so `WHERE` and `ON` facts about them hold; an enclosing query's column is read
   as it is, so no `WHERE` or `ON` fact about it is kept (nor a row fact). `HAVING` filters the one row, so its facts are
   kept. Whether a query aggregates errs towards yes: `HAVING`, a built-in aggregate in its select list or `ORDER BY`, or a
-  call of a function the project does not show to be scalar (it may be a CLR aggregate).
+  call of a function the project does not show to be scalar, with its database's name or not (it may be a CLR aggregate).
 - `ROLLUP`, `CUBE` and `GROUPING SETS` (and `WITH ROLLUP`, `WITH CUBE`) add super-aggregate rows in which the rolled-up
   columns are NULL (`Rollup_cube_and_grouping_sets_add_rows_whose_grouped_columns_are_null`). Every column of such a query's
   own sources read outside its aggregates gets `subtotal-row`, which no filter removes, and the query returns many rows.
@@ -2412,7 +2434,7 @@ compared by reference, since one table read twice is two sources.
 
 `HAVING` also proves aggregates non-null: one compared there (`MAX(c) > 0`) is non-null in every group kept, matched in the
 select list by its text as written (`AggregateKey`, which says why that is sound: a call written otherwise is kept apart,
-which loses the fact and claims less). Refinement passes through CTEs, derived tables and `SELECT … INTO` tables with the values
+which loses the fact and claims less). One whose argument the server may compute again is proved by no test, but for a count and the gaps described there ("CLR functions", `Typer.AfterItsTest`). Refinement passes through CTEs, derived tables and `SELECT … INTO` tables with the values
 themselves: what a query proved is what its row holds.
 
 ### What a filter proves of a value
@@ -2534,7 +2556,8 @@ type only, since its named node is the committed reading's; that claims less. Th
 needs another session splitting pages during the scan); Microsoft documents it, and dropping the claim only claims less. Such a read
 can also return a row that a `CHECK` is about to refuse (`A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse`), so what a `CHECK`
 proves goes too, wherever the keys do ([decision 0251](../../docs/decisions/0251-a-row-no-constraint-judged-keeps-its-columns-types.md), `Cardinality.IsJudged`).
-A computed column is read as its table is, through a view too.
+A computed column is read as its table is, through a view too. The body's own `#t` or `@t` keeps its keys and its count, since no other session writes it
+(`A_read_at_any_level_gives_the_one_row`); under a CTE's or derived table's name that is read uncommitted, it doesn't.
 `NOT NULL` stays, and so do the checks of a temporary table or a table variable, which only its session writes. Those of `inserted` and `deleted` go
 with the level, though they would hold (`A_write_waits_for_the_row_it_changes_and_gives_no_row_it_refuses`): no rule of their own is worth it. What
 is observed, in `ReadUncommittedObservationTests`, is how far the isolation level reaches
@@ -2611,6 +2634,7 @@ list of what isn't safe had turned out to lack a shape:
 | the tables that an `EXISTS` or `IN` itself reads | `Exists_and_in_stop_at_the_first_match_of_a_scan` |
 | a `FOR JSON` or `FOR XML` subquery, for the outer row, and a scalar function with no other query | `A_subquery_for_json_or_xml_gives_the_outer_row_once` |
 | an aggregate that is the whole query, or that reads nothing of the outer row; or over rows of which each outer row may have many | `An_aggregate_gives_one_row_where_it_is_the_whole_query_or_reads_nothing_of_the_outer_row` |
+| one aggregate in a scalar subquery of a statement's own query with no `FROM`, with no `GROUP BY`, `HAVING`, `ORDER BY`, `TOP` or `OFFSET`, no lookup beside it and no `COUNT` that is compared (`Cardinality.IsOneAggregate`), whatever it reads | `An_aggregate_in_a_query_with_no_from_gives_one_row_though_its_scan_meets_the_row_twice` |
 | a table whose rows stay as they are: `HOLDLOCK`, `SERIALIZABLE`, `SNAPSHOT` | `A_lookup_that_holds_what_it_reads_never_gives_the_outer_row_twice`, `What_a_scan_locks_decides_whether_a_row_is_read_twice_or_missed` |
 | a key compared with a variable or a literal, with no hint that scans or reads uncommitted | `A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table` |
 
@@ -2642,7 +2666,8 @@ makes none of its lookups plain. Since a view or a function doesn't know which q
 `SELECT @v = …`, takes the second; everything else takes the first, a query in a function's body and one that writes into a table among them. A form that nothing carries the second count through so loses its claim and doesn't gain one.
 
 One method says whether a scan of a source can repeat or miss a row at all (`Cardinality.RowsMayMove`): not where the rows are the session's own, or stay locked, or are read as they were at one
-moment. Each rule above, and each on hints, asks it.
+moment. Each rule above, and each on hints, asks it. A project that sets `assume.scansFindEachKeyOnce` has it answer no for every source but one that may read uncommitted data or history, or that can't be read (`Cardinality.IsAssumedToStay`, `UncommittedReaders`;
+[decision 0245](../../docs/decisions/0245-a-team-can-accept-a-rare-race-by-name.md)).
 
 **The note.** HAR2112 says where a scan costs a result its bound, since the SQL doesn't show it (`RepeatedRows`). `Cardinality.Of` counts the rows a second time as though the server sought every key
 (`CountedAs.Sought`), and the note is given where the two counts differ, at the first source the scan leaves unfixed, or else at the subquery or the function call (`Cardinality.RepeatedBy`). A view and an inline
@@ -2971,7 +2996,7 @@ assembly is never read. Each rule is observed in `ClrFunctionObservationTests`, 
   WHERE x.v IS NOT NULL` returns NULL about half the time from a method that answers NULL at random
   (`A_filter_proves_nothing_of_a_column_a_marked_clr_function_computes`). The attribute is in the assembly, not the SQL, so every
   CLR scalar function's call counts, and so does a T-SQL scalar function's whose body reaches one through the functions, views and tables
-  it names (`ClrCallers`): the server copies one it may inline or calls deterministic
+  it names (`ClrCallers`), or calls a function the source doesn't hold, which may be one (`ClrCallers.Unread`), or reads a view, function or table it doesn't hold, which may call one (`DefinitionReads.UnprovenSource`), as may a column read straight from one (`Typer.UnreadAt`): the server copies one it may inline or calls deterministic
   (`A_filter_proves_nothing_of_a_t_sql_scalar_function_that_calls_a_marked_clr_function`). So does a table's computed column over
   one, persisted or not (`A_filter_proves_nothing_of_a_computed_column_over_a_marked_clr_function_persisted_or_not`), though one
   declared `PERSISTED NOT NULL` is never null, since what was stored is read
@@ -2979,18 +3004,25 @@ assembly is never read. Each rule is observed in `ClrFunctionObservationTests`, 
   - **Where it is marked:** a select list's column (`Typer.Projected`), a `VALUES` list's and an inline function's argument,
     when its expression holds such a call, or reads a column, a parameter or (inside a subquery, by name) a relation that holds
     one (`Typer.EvaluationsOf`). It passes through derived tables, CTEs, views, inline functions, `APPLY`, joins, `TOP`,
-    `GROUP BY` and a set operation's column when any branch's is marked (`Value.ComputedAgain`, joined as either side's).
+    `GROUP BY` and a set operation's column when any branch's is marked and every branch is of the column's type (`Value.ComputedAgain`, joined as either side's).
   - **What it takes:** a filter's proof and a `CASE` branch's of the column (`Typer.Proved`, in `Typer.FromLocal` and for a table's
     column): the value keeps its reasons and gains `computed-again`, whose detail names the call. `COALESCE` over it is
-    `computed-again` too (`Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null`). `ISNULL` reads it once, and that
+    `computed-again` too (`Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null`). That
     a non-NULL copy proves its row is there still holds.
+  - **`ISNULL` over one that may be null** is `computed-again`, whether anything tests the value or not (`Typer.IsNull`), where the value has kept its mark. Where something does, the server leaves the `ISNULL` out and
+    computes the value again (`Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it`). The test can come from more places than can be listed: an `APPLY`, another column with the same call, a loop join. So this takes away
+    claims that hold: no NULL came from an `ISNULL` whose value nothing tests, nor from one written inside, before the test (`Isnull_inside_the_test_let_no_null_through`). `GREATEST`, `LEAST`, `CONCAT` and `CONCAT_WS` gave none either, and keep their claim
+    (`Greatest_least_and_concat_of_a_marked_clr_functions_value_were_not_null_as_the_others_were`).
+  - **What it is known to miss so far:** a set operation or a `VALUES` list whose values are of different types drops the mark, whichever is converted, so a later test, `ISNULL` or `COALESCE` is taken to prove it. So are an `UNPIVOT`, an `INTERSECT` and a test of an inline function's parameter,
+    the last also where the argument is no CLR function's but may differ each time,
+    and a test of a column that holds such a value in a `VALUES` list of several rows, or in a `UNION ALL` that reads no table. Decision 0150 gives each in full ("Gaps known so far").
   - **Where it clears:** rows stored, in a temporary table (`SELECT … INTO` and `INSERT … EXEC` included), a table variable and a
     multi-statement function's table, keep what they hold
     (`A_filter_holds_of_rows_a_marked_clr_function_computed_and_stored_first`): `TempColumn.Read`, and a declared table's
     columns, which never carry it.
   - **Not marked:** `NEWID()`, `CRYPT_GEN_RANDOM`, `RAND` with a seed or without, the runtime constants, and T-SQL functions over a
-    view of `NEWID()`, which differ between evaluations but were never computed again past a filter
-    (`A_filter_holds_of_a_value_no_marked_clr_function_computes_again`); nor a CLR table function's column
+    view of `NEWID()`, which differ between evaluations. They were not computed again past a filter in the shapes observed
+    (`A_filter_holds_of_a_value_no_marked_clr_function_computes_again`), but are in a `VALUES` list of several rows or a `UNION ALL` that reads no table, as above; nor a CLR table function's column
     (`A_filter_holds_of_a_clr_table_functions_column_though_it_is_marked_deterministic`).
   - **What it costs:** an unmarked method's call, a call with a constant argument (computed once for the query), and a T-SQL
     function with `INLINE = OFF` were observed to hold, and are marked as well, since haruspex can tell none of them apart from

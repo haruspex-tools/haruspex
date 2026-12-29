@@ -211,6 +211,7 @@ no record was deleted to make them.
 | [0242](0242-a-scan-can-repeat-or-miss-a-row.md) | 23 Dec 2026 | A scan can repeat or miss a row, so a key read by one proves nothing |
 | [0243](0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md) | 24 Dec 2026 | A string cut by characters is as long as its collation allows |
 | [0244](0244-a-file-of-sql-is-decoded-strictly.md) | 23 Dec 2026 | A file of SQL is decoded strictly |
+| [0245](0245-a-team-can-accept-a-rare-race-by-name.md) | 26 Dec 2026 | A team can accept a rare race by name |
 | [0246](0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md) | 24 Dec 2026 | `inserted` under an `INSTEAD OF` trigger is the row proposed |
 | [0247](0247-a-refusal-is-an-unknown-reason-of-its-own.md) | 23 Dec 2026 | A refusal is an unknown reason of its own |
 | [0248](0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md) | 24 Dec 2026 | A name is claimed only where each catalog collation agrees |
@@ -226,7 +227,12 @@ no record was deleted to make them.
 | [0259](0259-go-with-a-count-runs-its-batch-that-often.md) | 26 Dec 2026 | `GO` with a count runs its batch that often |
 | [0260](0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md) | 26 Dec 2026 | A refusal is said only over what the server surely creates |
 | [0261](0261-a-changed-procedure-s-parameters-have-no-type.md) | 26 Dec 2026 | A changed procedure's parameters have no type |
+| [0262](0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md) | 27 Dec 2026 | A body's own table filled once with one row has one at most |
+| [0263](0263-a-statement-that-always-fails-is-warned-of.md) | 27 Dec 2026 | A statement that always fails is warned of |
+| [0264](0264-a-definition-counts-only-where-it-is-surely-committed.md) | 28 Dec 2026 | A definition counts only where it is surely committed |
 | [0265](0265-a-name-that-may-be-another-s-in-another-case-is-unknown.md) | 28 Dec 2026 | A name that may be another's in another case is unknown |
+| [0266](0266-a-query-file-sql-server-refuses-to-run-is-warned-of.md) | 28 Dec 2026 | A query file SQL Server refuses to run is warned of |
+| [0267](0267-a-message-shows-no-string-the-sql-holds.md) | 28 Dec 2026 | A message shows no string the SQL holds |
 
 ## Writing a record
 

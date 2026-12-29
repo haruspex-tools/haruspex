@@ -675,7 +675,15 @@ public class MaskingObservationTests(SqlServerFixture server)
 #pragma warning disable CA2100 // Every query is this class's own.
             command.CommandText = $"EXECUTE AS LOGIN = N'{login}'; {string.Join("; ", queries.Select(Named))}; REVERT;";
 #pragma warning restore CA2100
-            return await Sets(command, cancel);
+            try
+            {
+                return await Sets(command, cancel);
+            }
+            finally
+            {
+                // Most of these queries fail, and an error skips the batch's own REVERT.
+                await ScratchDatabase.RevertAsync(connection);
+            }
         }
         finally
         {
@@ -730,7 +738,14 @@ public class MaskingObservationTests(SqlServerFixture server)
 #pragma warning disable CA2100 // Every query is this class's own.
             command.CommandText = $"EXECUTE AS LOGIN = N'{login}'; {string.Join("; ", bodies.Select(b => $"SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.{b.Name}()))) AS {b.Name}"))}; REVERT;";
 #pragma warning restore CA2100
-            Assert.Equal("obs_view: [xxxx] | obs_scalar: [xxxx] | obs_rows: [xxxx] | obs_synonym: [xxxx] | obs_through: [xxxx] | obs_called: [{\"x\":2}]", await Sets(command, cancel));
+            try
+            {
+                Assert.Equal("obs_view: [xxxx] | obs_scalar: [xxxx] | obs_rows: [xxxx] | obs_synonym: [xxxx] | obs_through: [xxxx] | obs_called: [{\"x\":2}]", await Sets(command, cancel));
+            }
+            finally
+            {
+                await ScratchDatabase.RevertAsync(connection);
+            }
         }
         finally
         {

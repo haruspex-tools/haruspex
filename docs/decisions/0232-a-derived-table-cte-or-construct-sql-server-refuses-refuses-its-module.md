@@ -9,7 +9,8 @@ never exists, and so does a view or inline function over a built-in rowset funct
 unknown, in every kind of module, and the module gets [HAR2109](../diagnostics/HAR2109.md) where the refusal is sure, as
 [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) gives it for a view's columns. Where the
 definition also names something that may not exist when it is created, the reason says what may happen instead, and there is no warning. A
-query file is unknown with the same reasons and no warning.
+query file is unknown with the same reasons, and warned of by
+[decision 0266](0266-a-query-file-sql-server-refuses-to-run-is-warned-of.md).
 
 **Context.** Each was typed: a procedure returned the result set of a statement the server never compiles, a view its columns,
 a multi-statement function its declared table and a scalar function its declared type. Observed on SQL Server 2025 at
@@ -35,7 +36,7 @@ of module, over a missing table too.
 
 A write decision 0227 finds refused at `CREATE` refuses every kind of module that can hold it, a multi-statement or scalar
 function and a trigger as well as a procedure (observed: `RefusedObjectObservationTests.Assignments.cs`): a variable set beside
-a column of a permanent table or a table variable that it can't hold (425, 426, 4187, 549), a column set twice (264), and a
+a column of a permanent table or a table variable that it can't hold (425, 426, 4187, 549, 42204), a column set twice (264), and a
 variable set beside a column in a `MERGE` (10723), whatever the `MERGE` writes.
 
 **The order.** Where several apply, the server reports one, observed by
@@ -103,7 +104,11 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
   table is declared outside its body, and its columns count among the names the function gives, so writing it by its column list
   names nothing missing. It is conservative here too: a
   procedure whose missing name doesn't defer the statement is refused all the same, but haruspex doesn't tell where each name
-  stands, so it isn't warned of.
+  stands, so it isn't warned of. One kind of name is told apart: a scalar function that another statement calls. The server gives the error of a variable
+  set beside a column it can't hold, or of a column named twice, whether the function is there, is missing or is called wrongly (observed:
+  `A_refused_assignment_is_refused_whether_or_not_a_function_another_statement_calls_is_there`). So that is warned of
+  (`ModuleRefusal.OverMissingFunctions`), unless the write itself calls a function, or a table variable's declaration does, or a CTE or a
+  `MERGE` before the write does: the server refuses a wrong call there (8144, 313, 206) and then gives no later error.
 - `Walker.RefusalsAtCreate` (Inference) finds what refuses a body among its writes and places each in that order
   (`PlacedRefusal`). A temporary table's refused `SET` is still a call that fails when it reaches it, with no warning.
   Nothing inside a `SET` the server doesn't read is checked ([decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)).
@@ -118,7 +123,6 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
 
 **Left out.**
 
-- **A query file in HAR2109.** The warning names objects; a refused query file is unknown with no warning.
 - **An implicit conversion the server doesn't make**, such as `varchar` to `varbinary` (257), and a CTE the statement doesn't read,
   which it refuses in some forms (422): [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md) adds them.
 - **The operator refusals** (402, 206, 8117): [decision 0233](0233-an-operator-the-server-refuses-refuses-its-module.md) adds them.

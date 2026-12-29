@@ -151,7 +151,7 @@
       "object": "kiosk.list_stalls",
       "path": "results[0][].reach",
       "reason": "sqlcmd-variable",
-      "detail": "The literal '$(Region)' holds the SQLCMD variable $(Region), which a deployment replaces with its value, so its length, value and type are not the text's.",
+      "detail": "The literal '…' holds the SQLCMD variable $(Region), which a deployment replaces with its value, so its length, value and type are not the text's.",
       "at": "procedures/list_stalls.sql:8:61"
     }
   ],

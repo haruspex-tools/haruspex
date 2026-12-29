@@ -35,7 +35,7 @@ public partial class RefusedObjectTests
     [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a = w.k", $"w.a = w.k compares {Two}, which SQL Server refuses (error 468), so the procedure cannot be created; give one of them the other's collation with `COLLATE`.")]
     [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a = w.n", $"w.a = w.n compares {Two}, which SQL Server refuses (error 468), so the procedure cannot be created; give one of them the other's collation with `COLLATE`.")]
     [InlineData("SELECT w.a + w.k AS z FROM dbo.w AS w", $"w.a + w.k combines {Two}, which SQL Server refuses (error 457), so the procedure cannot be created; give one of them the other's collation with `COLLATE`.")]
-    [InlineData("SELECT REPLACE(w.a, w.k, 'y') AS z FROM dbo.w AS w", $"REPLACE(w.a, w.k, 'y') is given {Two}, which SQL Server refuses (error 468), so the procedure cannot be created; give one of them the other's collation with `COLLATE`.")]
+    [InlineData("SELECT REPLACE(w.a, w.k, 'y') AS z FROM dbo.w AS w", $"REPLACE(w.a, w.k, '…') is given {Two}, which SQL Server refuses (error 468), so the procedure cannot be created; give one of them the other's collation with `COLLATE`.")]
     [InlineData("SELECT w.id, w.a FROM dbo.w AS w UNION SELECT w.id, w.k FROM dbo.w AS w", $"UNION compares {Two} in column 2, which SQL Server refuses (error 468), so the procedure cannot be created; give one of them the other's collation with `COLLATE`.")]
     [InlineData("SELECT w.a FROM dbo.w AS w UNION ALL SELECT 'x' UNION ALL SELECT w.k FROM dbo.w AS w", $"UNION ALL combines {Two} in column 1, which SQL Server refuses (error 457), so the procedure cannot be created; give one of them the other's collation with `COLLATE`.")]
     [InlineData("SELECT q.c FROM dbo.w AS w CROSS APPLY (VALUES (w.a), (w.k)) AS q (c)", $"VALUES combines {Two} in column 1, which SQL Server refuses (error 457), so the procedure cannot be created; give one of them the other's collation with `COLLATE`.")]
@@ -341,16 +341,18 @@ public partial class RefusedObjectTests
     }
 
     [Theory]
-    [InlineData("CHECK (a = 'x')", 1)]
+    [InlineData("CHECK (a = 'x')", "dbo.p", 468)]
     // The table isn't created, so the procedure is, and fails when it runs.
-    [InlineData("CHECK (a = k)", 0)]
-    [InlineData("c AS a + k", 0)]
-    public void Nothing_is_refused_over_a_table_whose_own_collations_conflict(string part, int warnings)
+    [InlineData("CHECK (a = k)", "dbo.w2", 468)]
+    [InlineData("c AS a + k", "dbo.w2", 457)]
+    public void Only_the_table_is_refused_where_its_own_collations_conflict(string part, string refused, int error)
     {
         var table = $"CREATE TABLE dbo.w2 (a varchar(9) COLLATE Latin1_General_CI_AI NOT NULL, k varchar(9) COLLATE Latin1_General_CS_AS NOT NULL, {part});";
         var (outcome, _) = InKind("procedure", "", "SELECT 1 AS z FROM dbo.w2 AS w WHERE w.a = w.k", "Latin1_General_100_CI_AS", 170, table);
 
-        Assert.Equal(warnings, Refusals(outcome).Count);
+        var warning = Assert.Single(Refusals(outcome)).Message;
+        Assert.StartsWith(refused, warning, StringComparison.Ordinal);
+        Assert.Contains($"(error {error})", warning, StringComparison.Ordinal);
     }
 
     [Theory]

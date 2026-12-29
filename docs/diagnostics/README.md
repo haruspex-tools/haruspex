@@ -101,10 +101,11 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR2106](HAR2106.md) | warning | A result column the mssql driver keys by an empty name |
 | [HAR2107](HAR2107.md) | warning | A declared JSON parameter the procedure refuses |
 | [HAR2108](HAR2108.md) | warning | A declared JSON parameter the procedure changes |
-| [HAR2109](HAR2109.md) | warning | An object SQL Server refuses to create |
+| [HAR2109](HAR2109.md) | warning | An object or query file SQL Server refuses |
 | [HAR2110](HAR2110.md) | warning | A column SQL Server can't find that no unknown reports |
 | [HAR2111](HAR2111.md) | warning | JSON without its array wrapper that may be several objects |
 | [HAR2112](HAR2112.md) | note | A result whose row a scan may return twice |
+| [HAR2113](HAR2113.md) | warning | A statement that fails whenever it runs |
 
 ## Reading the config file
 

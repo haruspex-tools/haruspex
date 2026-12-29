@@ -66,6 +66,7 @@ filegroups
 fileproperty
 filetable
 fillfactor
+FIPS
 fixeddrives
 fmtonly
 forcescan
@@ -182,6 +183,7 @@ semanticsimilaritydetailstable
 semanticsimilaritytable
 serverproperty
 sessionproperty
+SETERROR
 setuser
 showplan
 signbyasymkey
@@ -231,6 +233,7 @@ updateextendedproperty
 updlock
 userdatatype
 varbinary
+varbintohexstr
 varchar
 varp
 vectorproperty

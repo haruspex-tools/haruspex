@@ -15,7 +15,8 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
 
     /// <summary>
     /// How many rows it has where it is read (for an APPLY's right side, for each outer row): set for derived tables, CTEs,
-    /// VALUES lists and views from their query (Cardinality.cs); any number for the others, a recursive CTE included, which claims nothing.
+    /// VALUES lists and views from their query (Cardinality.cs), and for a body's own temporary table or table variable from what its statements inserted
+    /// (<see cref="HeldRows"/>); any number for the others, a recursive CTE included, which claims nothing.
     /// </summary>
     public IrCardinality Rows { get; init; } = IrCardinality.Many;
 

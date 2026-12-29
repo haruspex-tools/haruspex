@@ -30,7 +30,7 @@ internal sealed class AcceptedQueries(OperandTypes types, OperandCollations coll
     /// <summary>The most characters of a parameter's name, its <c>@</c> among them (103).</summary>
     private const int LongestName = 128;
 
-    /// <summary>The collation of the string columns read so far, empty for the database's; null before the first.</summary>
+    /// <summary>The collation of the string columns read so far, empty for the database's, whichever that is; null before the first.</summary>
     private string? collation;
 
     /// <summary>The types of expressions.</summary>
@@ -54,7 +54,7 @@ internal sealed class AcceptedQueries(OperandTypes types, OperandCollations coll
         ArgumentNullException.ThrowIfNull(summaries);
         ArgumentNullException.ThrowIfNull(view);
         return view is { Query: { } query, Redefinition: null, Options.HasOthers: false }
-            && new AcceptedQueries(summaries.OperandTypes, summaries.OperandCollations, summaries.Model, binder, view.Options.IsSchemaBound).IsAccepted(query, NameEnvironment.Empty, view.Columns);
+            && new AcceptedQueries(summaries.OperandTypes, summaries.AnyCollations, summaries.Model, binder, view.Options.IsSchemaBound).IsAccepted(query, NameEnvironment.Empty, view.Columns);
     }
 
     /// <summary>Whether the server surely accepts the query of <paramref name="function"/>, its parameters and the options it is created with.</summary>
@@ -68,7 +68,7 @@ internal sealed class AcceptedQueries(OperandTypes types, OperandCollations coll
         ArgumentNullException.ThrowIfNull(binder);
         return function is { Redefinition: null, Options.HasOthers: false, Parameters.Count: <= MostParameters } && function.Parameters.All(p => IsAccepted(summaries, p)) && summaries.Model.Names.AllDiffer([.. function.Parameters.Select(p => p.Name)])
             && !NewIds.In(function.Query)
-            && new AcceptedQueries(summaries.OperandTypes, summaries.OperandCollations, summaries.Model, binder, function.Options.IsSchemaBound)
+            && new AcceptedQueries(summaries.OperandTypes, summaries.AnyCollations, summaries.Model, binder, function.Options.IsSchemaBound)
                 .IsAccepted(function.Query, NameEnvironment.Empty.WithDeclarations(binder.Declarations(function.Parameters)), []);
     }
 

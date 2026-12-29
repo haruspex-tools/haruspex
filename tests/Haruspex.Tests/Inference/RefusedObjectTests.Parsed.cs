@@ -1,3 +1,4 @@
+using System.Globalization;
 using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
@@ -64,7 +65,7 @@ public partial class RefusedObjectTests
             var (outcome, reader) = BodyIn(kind, body);
             var (name, noun) = Named(kind);
             var detail = $"{name}: {UnreadWhy}, so the {noun}; {UnreadRemedy}.";
-            Assert.Equal(kind == "file" ? [] : [detail], Refusals(outcome).Select(d => d.Message));
+            Assert.Equal([detail], Refusals(outcome).Select(d => d.Message));
             if (kind != "trigger")
                 Assert.Contains(outcome.Expected().Unknowns, u => u.Object == reader && u.Detail == detail);
         }
@@ -113,7 +114,7 @@ public partial class RefusedObjectTests
         var (name, noun) = Named(kind);
         var detail = $"{name}: {BrowseWhy}, so the {noun}; remove FOR BROWSE.";
 
-        Assert.Equal(kind == "file" ? [] : [detail], Refusals(outcome).Select(d => d.Message));
+        Assert.Equal([detail], Refusals(outcome).Select(d => d.Message));
         if (kind != "trigger")
             Assert.Contains(outcome.Expected().Unknowns, u => u.Object == reader && u.Detail == detail);
     }
@@ -187,6 +188,66 @@ public partial class RefusedObjectTests
     public void What_is_refused_as_it_is_parsed_is_named_in_the_text_s_order(string body, int error) =>
         Assert.Contains($"(error {error})", Assert.Single(Refusals(BodyIn("procedure", body, level: 160).Outcome)).Message, StringComparison.Ordinal);
 
+    [Fact]
+    public void A_call_by_a_name_in_brackets_or_quotes_is_refused_for_where_it_stands()
+    {
+        var wrong = new List<string>();
+        foreach (var (body, error) in BracketedCalls.All)
+        {
+            var said = Refusals(InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, "CREATE TABLE dbo.t (a int);\nGO\nCREATE FUNCTION dbo.f (@a varchar(9)) RETURNS int AS BEGIN RETURN 1; END;").Outcome);
+            if (error is null ? said.Count > 0 : said.Count != 1 || !said[0].Message.Contains($"(error {error})", StringComparison.Ordinal))
+                wrong.Add($"{body}: {string.Join(" | ", said.Select(s => s.Message))}");
+        }
+
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    [Theory]
+    [InlineData(100, 325)]
+    [InlineData(110, 156)]
+    public void Before_try_convert_a_call_by_a_name_in_brackets_has_the_level_s_error(int level, int error) =>
+        Assert.Contains($"(error {error})", Assert.Single(Refusals(InKind("procedure", "", "SELECT [LEN](TRY_CONVERT(int, 1)) AS a", "Latin1_General_100_CI_AS", level).Outcome)).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public void A_function_whose_returned_table_calls_by_a_name_in_brackets_is_refused_for_that_before_its_body()
+    {
+        foreach (var (function, error) in BracketedCalls.Returned)
+            Assert.Equal([error.ToString(CultureInfo.InvariantCulture)], Errors(function, "dbo.p"));
+    }
+
+    [Fact]
+    public void In_a_view_or_inline_function_a_call_by_a_name_in_brackets_starts_no_other_statement()
+    {
+        foreach (var level in new[] { 100, 170 })
+        {
+            foreach (var (query, error) in BracketedCalls.Queries)
+            {
+                foreach (var module in BracketedCalls.Holding(query))
+                {
+                    var warning = Assert.Single(Refusals(InKind("procedure", "", "SELECT 1 AS one", "Latin1_General_100_CI_AS", level, $"CREATE TABLE dbo.t (a int);\nGO\n{module};").Outcome));
+                    Assert.True(warning.Message.StartsWith("dbo.p: ", StringComparison.Ordinal) && warning.Message.Contains($"(error {error})", StringComparison.Ordinal), $"{level}: {module}: {warning.Message}");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void A_name_in_brackets_before_a_subquery_that_may_be_another_statement_is_not_warned_of_and_leaves_the_module_unknown()
+    {
+        foreach (var (body, _) in BracketedCalls.Unsure)
+        {
+            var outcome = Inferred("Latin1_General_100_CI_AS", "CREATE TABLE dbo.t (a int);", body);
+            Assert.Empty(Refusals(outcome));
+            Assert.Contains(outcome.Expected().Unknowns, u => u.Detail.Contains("before a subquery in parentheses, which SQL Server either refuses or takes for a column and another statement; write ", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void A_call_by_a_name_in_brackets_is_named_in_the_warning() =>
+        Assert.Equal(
+            "dbo.p1: it calls [LEN] by a name in brackets or quotes without a schema, which SQL Server refuses (error 102), so the procedure cannot be created; write LEN without them, or with its schema if it is a function of the project.",
+            Assert.Single(Refusals(InKind("procedure", "", "SELECT [LEN]('a') AS a", "Latin1_General_100_CI_AS", 170).Outcome)).Message);
+
     [Theory]
     // Beside what is found as the text is parsed, in its order, and before what is found as the module is bound, wherever it stands.
     [InlineData("WITH c AS (SELECT 1 AS x) SELECT (-'a') AS y", 403)]
@@ -216,7 +277,7 @@ public partial class RefusedObjectTests
     {
         var (outcome, _) = InKind("procedure", "", "SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, $"CREATE FUNCTION dbo.q() RETURNS @r TABLE (z int {held}) AS BEGIN WITH c AS (SELECT 1 AS x) INSERT INTO @r (z) SELECT 5; RETURN; END;");
 
-        Assert.Equal("dbo.q: -'a' has an operand of varchar, which SQL Server refuses (error 403), so the function cannot be created; convert it to a number, or write it as one.", Assert.Single(Refusals(outcome)).Message);
+        Assert.Equal("dbo.q: -'…' has an operand of varchar, which SQL Server refuses (error 403), so the function cannot be created; convert it to a number, or write it as one.", Assert.Single(Refusals(outcome)).Message);
     }
 
     [Theory]

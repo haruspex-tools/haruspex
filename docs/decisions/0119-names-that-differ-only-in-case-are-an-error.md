@@ -53,11 +53,23 @@ replacement. Now the collation says: one that ignores case makes it a replacemen
 what reads it is unknown. An error there would stop projects that deploy, since most databases ignore case. Nothing later in the script settles the doubt, as each statement may be
 about either object.
 
+A plain `CREATE` of a name in another case isn't an error where what it follows may have been rolled back ([decision 0264](0264-a-definition-counts-only-where-it-is-surely-committed.md)):
+whether it was, and whether case counts, decide between one object and two (observed: `UncommittedDefinitionObservationTests`). So the object is in doubt for the rest of the script, for the transaction. Nor is one after only
+an `ALTER`, unless case surely counts, and that `ALTER` is the doubt.
+
+**Added 28 Dec 2026: a second object made in a string.** `IF OBJECT_ID('dbo.cafe') IS NULL EXEC ('CREATE PROCEDURE dbo.cafe …')` after `dbo.Cafe` makes a second object where case
+counts, and nothing where it doesn't (observed: `ExecObservationTests.Definitions.cs`). A string defines nothing the model takes, so `EXEC dbo.cafe` was given the type of `dbo.Cafe`. Now a `CREATE` or a
+`CREATE OR ALTER` in a string leaves a procedure, function, view or table of the name in another case in doubt, before or after it, unless the collation is known to ignore case. It
+is a doubt and not HAR1002 where case counts too, since the string may not run. What a `CREATE SCHEMA` in a string makes counts as well. An object that the source only alters is in
+doubt like any other: it may have stood before the script, so the `ALTER` doesn't show that the string's object is its own. Every name that the scripts' own definitions write is
+compared, since after `CREATE PROCEDURE dbo.Cafe` an `ALTER PROCEDURE dbo.cafe` may be of the string's object. The cost is that a stub in one case and an `ALTER` in
+another leave the object unknown unless the project's collation says that case is ignored.
+
 **Added 29 Dec 2026: an object that stood before the script.** An `ALTER` is refused where no object of its name stands (208), as a `DROP` without `IF EXISTS` is (3701). But one may
 have stood before the script, which shows nothing of it. Where case counts, `CREATE` of `dbo.Obj` and `ALTER` of `dbo.obj` beside a `dbo.obj` that stood leave `dbo.Obj` as it was
 created, and no statement fails. The same holds where the script alters both (observed of a procedure, a view and a scalar function: `ExecObservationTests.Definitions.cs`). The
-reader took the `ALTER` for `dbo.Obj`'s. Now it treats one as it does a `CREATE OR ALTER`: a replacement where the collation ignores case, HAR1002 where it counts case, and a doubt
-where that isn't known. So a project that deploys may be stopped, where it alters two objects whose names differ only in case, as one that creates both is.
+reader took the `ALTER` for `dbo.Obj`'s, except where the script only alters a function, which was unknown already (decision 0080). Now it treats one as it does a `CREATE OR ALTER`: a replacement where the collation ignores case, HAR1002 where it counts case, and a doubt
+where that isn't known. So a project that deploys may be stopped, where it alters two objects whose names differ only in case, as one that creates both is. Where what stood may have been rolled back, that is a doubt too, as after a plain `CREATE`.
 
 What a statement adds to a table is taken for the table's only where its name surely is: in the same case, or in any where the collation ignores case. That holds of a primary key, a
 unique constraint, a unique index, a check validated again and a mask dropped. Where case counts, a key added to a `dbo.obj` that stood leaves `dbo.Obj` taking two rows with one key,
@@ -65,15 +77,7 @@ while haruspex claimed at most one (observed: `NameClaimObservationTests.SecondO
 counts in any case. What `ALTER XML SCHEMA COLLECTION` adds in another case isn't the collection's where case counts, and where that isn't known, what the collection holds is unknown.
 
 Two statements need no rule. `ALTER SEQUENCE` can't change a sequence's type (11711), which is all that is claimed of one. The key of a full-text index named in another case is still taken
-for the table's: a search of a table without an index of its own is refused, so no value has a wrong type.
-
-**Added 28 Dec 2026: a second object made in a string.** `IF OBJECT_ID('dbo.cafe') IS NULL EXEC ('CREATE PROCEDURE dbo.cafe …')` after `dbo.Cafe` makes a second object where case
-counts, and nothing where it doesn't (observed: the same class). A string defines nothing the model takes, so `EXEC dbo.cafe` was given the type of `dbo.Cafe`. Now a `CREATE` or a
-`CREATE OR ALTER` in a string leaves a procedure, function, view or table of the name in another case in doubt, before or after it, unless the collation is known to ignore case. It
-is a doubt and not HAR1002 where case counts too, since the string may not run. What a `CREATE SCHEMA` in a string makes counts as well. An object that the source only alters is in
-doubt like any other: it may have stood before the script, so the `ALTER` doesn't show that the string's object is its own. Every name that the scripts' own definitions write is
-compared, since after `CREATE PROCEDURE dbo.Cafe` an `ALTER PROCEDURE dbo.cafe` may be of the string's object. The cost is that a stub in one case and an `ALTER` in
-another leave the object unknown unless the project's collation says that case is ignored.
+for the table's: a search of a table without an index of its own is refused, and beside one of its own with another key, `KEY` is unknown (decision 0135). So no value has a wrong type.
 
 **In the code:** `CaseVariants`, `SchemaDeclarations.Twice`, `ScriptDefinitions`, `ObjectsMeant.Surely`, `VariableNames.InAnotherCase`, `Walker.CaseVariantTemps`; tests in `CaseVariantsTests`,
 `SqlProjectTests`, `ConstructTests.CaseVariants.cs`, `BindingObservationTests`, `NameComparisonObservationTests`,

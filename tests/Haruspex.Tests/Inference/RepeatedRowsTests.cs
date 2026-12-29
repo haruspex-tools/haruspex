@@ -45,6 +45,7 @@ public class RepeatedRowsTests
 
     [Theory]
     [InlineData("SELECT l.id, s.qty FROM dbo.link AS l LEFT JOIN\n dbo.stock AS s\nON s.code = l.ref WHERE l.id = @id;", "dbo.stock AS s | dbo.stock may be read by a scan here")]
+    [InlineData("SELECT l.id FROM dbo.link AS l WHERE l.id = @id AND\n far.dbo.qty_of(l.ref) > 0;", "far.dbo.qty_of(l.ref) > 0; | the row that far.dbo.qty_of reads may be looked up by a scan")]
     [InlineData("SELECT s.qty FROM\n dbo.stock AS s WITH (INDEX(ix_qty))\nWHERE s.code = @id;", "dbo.stock AS s WITH (INDEX(ix_qty)) | a hint has dbo.stock read by a scan")]
     [InlineData("SELECT f.qty FROM\n dbo.first_thousand AS f\nWHERE f.code = @id;", "dbo.first_thousand AS f | dbo.first_thousand may be read by a scan here")]
     [InlineData("SELECT f.qty FROM\n dbo.every AS f WITH (NOEXPAND)\nWHERE f.code = @id;", "dbo.every AS f WITH (NOEXPAND) | a hint has dbo.every read by a scan")]

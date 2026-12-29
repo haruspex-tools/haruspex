@@ -442,7 +442,7 @@ internal sealed class FunctionSummaries
             scalars.TryAdd(function.Name, function);
         var calls = scalar.ToDictionary(
             f => f.Name,
-            f => (f.Body is SqlBody body ? Calls(body.Statements) : []).Where(c => model.FindFunction(c) is ScalarFunction).Distinct().ToList());
+            f => (f.Body is SqlBody body ? Kept(f, body.Statements) : []).Where(c => model.FindFunction(c) is ScalarFunction).Distinct().ToList());
 
         var index = 0;
         var indexes = new Dictionary<ObjectName, int>();
@@ -495,13 +495,29 @@ internal sealed class FunctionSummaries
         }
     }
 
-    /// <summary>The functions a body calls by a schema-qualified name, as a scalar function must be called.</summary>
-    internal static IEnumerable<ObjectName> Calls(TSqlFragment body)
+    /// <summary>
+    /// The calls in each scalar function's body that name a function with its schema, or are written as one that does (<see cref="CalleeAnywhere"/>), kept from
+    /// the walk that finds the components.
+    /// </summary>
+    internal Dictionary<ObjectName, IReadOnlyList<FunctionCall>> CallsWritten { get; } = [];
+
+    private IEnumerable<ObjectName> Kept(ScalarFunction function, TSqlFragment body)
+    {
+        var written = Written(body);
+        CallsWritten.TryAdd(function.Name, written);
+        return written.Select(Callee).OfType<ObjectName>();
+    }
+
+    /// <summary>The calls in <paramref name="fragment"/> that name a function with its schema, or are written as one that does.</summary>
+    internal static IReadOnlyList<FunctionCall> Written(TSqlFragment fragment)
     {
         var visitor = new CallVisitor();
-        body.Accept(visitor);
+        fragment.Accept(visitor);
         return visitor.Calls;
     }
+
+    /// <summary>The functions a body calls by a schema-qualified name, as a scalar function must be called.</summary>
+    internal static IEnumerable<ObjectName> Calls(TSqlFragment body) => Written(body).Select(Callee).OfType<ObjectName>();
 
     /// <summary>The function a call names, when it is <c>schema.name(…)</c>.</summary>
     internal static ObjectName? Callee(FunctionCall call) =>
@@ -509,14 +525,20 @@ internal sealed class FunctionSummaries
             ? new ObjectName(schema.Value, call.FunctionName.Value)
             : null;
 
+    /// <summary>The same for a call written <c>database.schema.name(…)</c> too, with its database, which haruspex can't tell from this one.</summary>
+    internal static ObjectName? CalleeAnywhere(FunctionCall call) =>
+        call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: [var database, var schema] }
+            ? new ObjectName(schema.Value, call.FunctionName.Value) with { Database = database.Value }
+            : Callee(call);
+
     private sealed class CallVisitor : TSqlFragmentVisitor
     {
-        public List<ObjectName> Calls { get; } = [];
+        public List<FunctionCall> Calls { get; } = [];
 
         public override void Visit(FunctionCall node)
         {
-            if (Callee(node) is { } name)
-                Calls.Add(name);
+            if (CalleeAnywhere(node) is not null)
+                Calls.Add(node);
         }
     }
 }

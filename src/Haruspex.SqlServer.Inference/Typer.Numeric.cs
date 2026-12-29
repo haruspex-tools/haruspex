@@ -59,13 +59,12 @@ internal sealed partial class Typer
             return argument;
         if (argument.IsLiveJson || TypeOf(argument) is not { } of || Statistic(function == AggregateFunctions.Avg, of) is not var (type, overflows))
             return NotModelled(call, $"{name.ToUpperInvariant()} of a value of this type is not modelled.");
-        if (ProvedAggregate(call, scope))
-            return Typed(type, [], call);
 
         EquatableArray<IrNullReason> because = [.. argument.NullableBecause, .. Aggregate(call, scope)];
         if (function == AggregateFunctions.Stdev || function == AggregateFunctions.Var)
             because = NullReasons.Join(because, [new IrNullReason(IrNullRule.TooFewValues, At(call).ToString())]);
-        return Typed(type, NullReasons.Join(because, [.. overflows ? Overflow(call) : [], .. AverageRounds(function == AggregateFunctions.Avg, of) ? PrecisionLoss(call) : []]), call);
+        because = NullReasons.Join(because, [.. overflows ? Overflow(call) : [], .. AverageRounds(function == AggregateFunctions.Avg, of) ? PrecisionLoss(call) : []]);
+        return Typed(type, AfterItsTest(call, scope, because), call);
     }
 
     /// <summary>

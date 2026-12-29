@@ -47,8 +47,11 @@ internal sealed partial class Walker
 
         // A call that reaches a variable set beside a column of a temporary table it can't hold fails at that statement, without
         // reaching CATCH (Walker.Receiving.cs).
-        if (FailsWhenRun(spec, target, state))
+        var fails = FailsWhenRun(spec, target, state);
+        Visited(at, fails, caught: false);
+        if (fails is not null)
             return Outcome.Ends;
+
         var fired = followsCalls ? summaries.Triggers.Check(target, binder, events, at) : Fired.None with { Unseen = target.Objects.Count > 0 };
         if (fired.Why is not null)
         {

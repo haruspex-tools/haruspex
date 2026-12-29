@@ -141,9 +141,39 @@ public class ComputedAgainTests
     public void A_branch_or_coalesce_proves_nothing_of_a_column_a_clr_scalar_function_computes(string query) =>
         ComputedAgain(Procedure(query, Readings), "r");
 
+    /// <summary>Computed again it is another value, but not NULL, so nothing depends on the <c>ISNULL</c>.</summary>
+    [Theory]
+    [InlineData("SELECT ISNULL(COUNT_BIG(inv.next_reading(m.id)), 0) AS r FROM inv.meter AS m GROUP BY m.id HAVING COUNT_BIG(inv.next_reading(m.id)) > 0;")]
+    [InlineData("SELECT ISNULL(x.r, -1) AS r FROM (SELECT CASE WHEN inv.next_reading(m.id) = 1 THEN 1 ELSE 0 END AS r FROM inv.meter AS m) AS x WHERE x.r = 1;")]
+    public void Isnull_of_a_value_never_null_is_never_null_though_it_may_be_computed_again(string query) =>
+        NeverNull(Procedure(query), "r");
+
     [Fact]
-    public void Isnull_reads_a_column_a_clr_scalar_function_computes_once() =>
-        NeverNull(Procedure("SELECT ISNULL(x.r, -1) AS r FROM (SELECT inv.next_reading(m.id) AS r FROM inv.meter AS m) AS x;"), "r");
+    public void Isnull_of_a_value_stored_first_is_never_null() =>
+        NeverNull(Procedure("SELECT inv.next_reading(m.id) AS r INTO #seen FROM inv.meter AS m; SELECT ISNULL(s.r, -1) AS r FROM #seen AS s WHERE s.r IS NOT NULL;"), "r");
+
+    /// <summary>
+    /// Whatever tests the value, or nothing: it can come from an <c>APPLY</c>, another column of the same call or a join the plan makes a loop, so no list of the tests is whole. The
+    /// last forms, with no test or the <c>ISNULL</c> inside it, gave no NULL on the server and are marked all the same (decision 0150).
+    /// </summary>
+    [Theory]
+    [InlineData("SELECT ISNULL(x.r, -1) AS r FROM {0} WHERE x.r IS NOT NULL")]
+    [InlineData("SELECT ISNULL(x.r, -1) AS r FROM {0} WHERE x.r + 1 > 0")]
+    [InlineData("SELECT ISNULL(x.s, -1) AS r FROM {0} WHERE x.r IS NOT NULL")]
+    [InlineData("SELECT ISNULL((x.r), -1) AS r FROM {0} WHERE x.r = 1")]
+    [InlineData("SELECT ISNULL(ISNULL(x.r, NULL), -1) AS r FROM {0} WHERE x.r = 1")]
+    [InlineData("SELECT ISNULL(CAST(x.r AS int), -1) AS r FROM {0} WHERE x.r = 1")]
+    [InlineData("SELECT COALESCE(ISNULL(x.r, -1), 0) AS r FROM {0} WHERE x.r = 1")]
+    [InlineData("SELECT MAX(ISNULL(x.r, -1)) AS r FROM {0} WHERE x.r = 1 GROUP BY x.id")]
+    [InlineData("SELECT MAX(ISNULL(x.r, -1)) OVER (PARTITION BY x.id) AS r FROM {0} WHERE x.r = 1")]
+    [InlineData("SELECT ISNULL(y.r, -1) AS r FROM (SELECT x.r FROM {0} WHERE x.r = 1) AS y")]
+    [InlineData("SELECT ISNULL(x.r, -1) AS r FROM {0} CROSS APPLY (SELECT TOP (1) j.id FROM inv.meter AS j WHERE j.id = x.r) AS a")]
+    [InlineData("SELECT ISNULL(x.r, -1) AS r FROM {0} JOIN inv.meter AS j ON j.id = x.r OPTION (LOOP JOIN)")]
+    [InlineData("SELECT ISNULL(x.r, -1) AS r FROM {0}")]
+    [InlineData("SELECT ISNULL(inv.next_reading(m.id), -1) AS r FROM inv.meter AS m")]
+    [InlineData("SELECT y.i AS r FROM (SELECT x.r, ISNULL(x.r, -1) AS i FROM {0}) AS y WHERE y.r IS NOT NULL")]
+    public void Isnull_of_a_clr_scalar_functions_value_can_be_null(string query) =>
+        ComputedAgain(Procedure(query.Replace("{0}", "(SELECT m.id, inv.next_reading(m.id) AS r, inv.next_reading(m.id) AS s FROM inv.meter AS m) AS x", StringComparison.Ordinal) + ";"), "r");
 
     [Fact]
     public void Coalesce_of_a_clr_scalar_call_written_in_place_is_read_twice_as_before() =>
@@ -183,7 +213,7 @@ public class ComputedAgainTests
     [Fact]
     public void An_encrypted_scalar_function_may_reach_a_clr_scalar_function()
     {
-        // Its body isn't in the source, so it may call one when the model has any; when it has none, it can't.
+        // Its body isn't in the source, so it may call one, of another database where this one has none.
         static IrDocument Hidden(bool clr)
         {
             using var dir = new TempDirectory();
@@ -206,9 +236,11 @@ public class ComputedAgainTests
             return IrInference.Infer(hidden, [.. hidden.Procedures.Select(p => p.Name)]).Value;
         }
 
-        ComputedAgain(Hidden(clr: true), "r", "inv.hidden(m.id)");
-        Assert.Contains("isn't in the source", Assert.Single(Field(Hidden(clr: true), "r").NullableBecause, r => r.Rule == IrNullRule.ComputedAgain).Detail, StringComparison.Ordinal);
-        Assert.DoesNotContain(IrNullRule.ComputedAgain, Rules(Hidden(clr: false), "r"));
+        foreach (var clr in new[] { true, false })
+        {
+            ComputedAgain(Hidden(clr), "r", "inv.hidden(m.id)");
+            Assert.Contains("reaches the body of inv.hidden, which the source doesn't hold", Assert.Single(Field(Hidden(clr), "r").NullableBecause, r => r.Rule == IrNullRule.ComputedAgain).Detail, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -259,6 +291,97 @@ public class ComputedAgainTests
             "CREATE FUNCTION inv.kept(@meter int) RETURNS @t TABLE (r int NULL) AS BEGIN INSERT @t SELECT inv.next_reading(@meter); RETURN; END;");
 
         NeverNull(doc, "r");
+    }
+
+    // ---- what a test of an aggregate no longer proves ------------------------------------------------------------------
+
+    /// <summary>
+    /// Where a group is one row, the server may compute the aggregate's argument again after the test (observed:
+    /// <c>A_test_of_an_aggregate_proves_nothing_of_one_over_a_marked_clr_function</c>). Which groups those are is the server's to work out, so any grouping counts, and none.
+    /// </summary>
+    [Theory]
+    [InlineData("MAX(inv.next_reading(m.id))")]
+    [InlineData("MIN(DISTINCT inv.next_reading(m.id))")]
+    [InlineData("SUM(inv.next_reading(m.id))")]
+    [InlineData("AVG(inv.next_reading(m.id))")]
+    [InlineData("STDEV(inv.next_reading(m.id))")]
+    [InlineData("PRODUCT(inv.next_reading(m.id))")]
+    [InlineData("STRING_AGG(CAST(inv.next_reading(m.id) AS varchar(9)), ',')")]
+    [InlineData("SUM(CASE WHEN inv.next_reading(m.id) = 1 THEN 1 END)")]
+    [InlineData("APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY inv.next_reading(m.id))")]
+    [InlineData("APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY inv.next_reading(m.id))")]
+    public void Having_proves_nothing_of_an_aggregate_over_a_clr_scalar_functions_value(string aggregate)
+    {
+        foreach (var group in new[] { "GROUP BY m.id", "GROUP BY m.site_id", "GROUP BY ROLLUP (m.id)", "GROUP BY ()", "" })
+            ComputedAgain(Procedure($"SELECT {aggregate} AS r FROM inv.meter AS m {group} HAVING {aggregate} IS NOT NULL;"), "r");
+    }
+
+    [Theory]
+    [InlineData("MAX(inv.next_reading(m.id))")]
+    [InlineData("MIN(DISTINCT inv.next_reading(m.id))")]
+    [InlineData("SUM(inv.next_reading(m.id))")]
+    [InlineData("AVG(inv.next_reading(m.id))")]
+    [InlineData("STDEV(inv.next_reading(m.id))")]
+    [InlineData("PRODUCT(inv.next_reading(m.id))")]
+    [InlineData("STRING_AGG(CAST(inv.next_reading(m.id) AS varchar(9)), ',')")]
+    [InlineData("SUM(CASE WHEN inv.next_reading(m.id) = 1 THEN 1 END)")]
+    [InlineData("APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY inv.next_reading(m.id))")]
+    [InlineData("APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY inv.next_reading(m.id))")]
+    public void A_case_proves_nothing_of_an_aggregate_over_a_clr_scalar_functions_value(string aggregate)
+    {
+        var other = aggregate.StartsWith("STRING", StringComparison.Ordinal) ? "'a'" : "0";
+        foreach (var group in new[] { "GROUP BY m.id", "GROUP BY m.site_id", "GROUP BY ROLLUP (m.id)", "GROUP BY ()", "" })
+        {
+            ComputedAgain(Procedure($"SELECT CASE WHEN {aggregate} IS NOT NULL THEN {aggregate} ELSE {other} END AS r FROM inv.meter AS m {group};"), "r");
+            ComputedAgain(Procedure($"SELECT CASE WHEN {aggregate} IS NULL THEN {other} ELSE {aggregate} END AS r FROM inv.meter AS m {group};"), "r");
+        }
+    }
+
+    [Theory]
+    [InlineData("SELECT MAX(x.r) AS r FROM (SELECT m.id, inv.next_reading(m.id) AS r FROM inv.meter AS m) AS x GROUP BY x.id HAVING MAX(x.r) = 1;", "inv.next_reading(m.id)")]
+    [InlineData("SELECT MAX(v.r) AS r FROM inv.readings AS v GROUP BY v.id HAVING MAX(v.r) > 0;", "inv.next_reading(m.id)")]
+    [InlineData("SELECT MAX(d.r) AS r FROM inv.dial AS d GROUP BY d.id HAVING MAX(d.r) IS NOT NULL;", "inv.next_reading(id)")]
+    [InlineData("SELECT MAX(CASE WHEN g.r = 1 THEN 1 END) AS r FROM far.dbo.v AS g GROUP BY g.id HAVING MAX(CASE WHEN g.r = 1 THEN 1 END) IS NOT NULL;", "g.r reaches far.dbo.v")]
+    public void A_test_proves_nothing_of_an_aggregate_over_a_column_the_server_may_compute_again(string query, string named) =>
+        ComputedAgain(Procedure(query, Readings, "CREATE TABLE inv.dial (id int NOT NULL PRIMARY KEY, r AS inv.next_reading(id));"), "r", named);
+
+    /// <summary>With <c>GROUP BY</c> they are never NULL, whatever they hold, so only a query without one has anything to prove.</summary>
+    [Theory]
+    [InlineData("JSON_ARRAYAGG({0})")]
+    [InlineData("JSON_OBJECTAGG(CAST(m.id AS varchar(9)) : {0})")]
+    public void Having_proves_a_json_aggregate_unless_the_server_may_compute_its_argument_again(string aggregate)
+    {
+        string Query(string argument, string group) => $"SELECT {aggregate} AS r FROM inv.meter AS m {group} HAVING {aggregate} IS NOT NULL;".Replace("{0}", argument, StringComparison.Ordinal);
+
+        ComputedAgain(Procedure(Query("inv.next_reading(m.id)", "")), "r");
+        NeverNull(Procedure(Query("inv.next_reading(m.id)", "GROUP BY m.id")), "r");
+        NeverNull(Procedure(Query("m.site_id", "")), "r");
+    }
+
+    /// <summary>A test proves an aggregate over a stored column, or over a function that reaches no CLR function, and a count, whose value may differ but isn't NULL.</summary>
+    [Theory]
+    [InlineData("MAX(d.seen)")]
+    [InlineData("SUM(d.seen)")]
+    [InlineData("AVG(d.seen)")]
+    [InlineData("STDEV(d.seen)")]
+    [InlineData("MAX(inv.plain(d.id))")]
+    [InlineData("COUNT(inv.next_reading(d.id))")]
+    [InlineData("COUNT_BIG(inv.next_reading(d.id))")]
+    public void A_test_still_proves_an_aggregate_the_server_does_not_compute_again_and_a_count(string aggregate)
+    {
+        string[] schema = ["CREATE TABLE inv.dial (id int NOT NULL PRIMARY KEY, seen int NULL);", "CREATE FUNCTION inv.plain(@meter int) RETURNS int AS BEGIN RETURN NULLIF(@meter, 0); END;"];
+        foreach (var group in new[] { "GROUP BY d.id", "" })
+        {
+            NeverNull(Procedure($"SELECT {aggregate} AS r FROM inv.dial AS d {group} HAVING {aggregate} > 0;", schema), "r");
+            NeverNull(Procedure($"SELECT CASE WHEN {aggregate} > 0 THEN {aggregate} ELSE 0 END AS r FROM inv.dial AS d {group};", schema), "r");
+        }
+    }
+
+    [Fact]
+    public void Isnull_of_an_aggregate_over_a_clr_scalar_functions_value_can_be_null()
+    {
+        foreach (var having in new[] { "HAVING MAX(inv.next_reading(m.id)) IS NOT NULL", "" })
+            ComputedAgain(Procedure($"SELECT ISNULL(MAX(inv.next_reading(m.id)), 0) AS r FROM inv.meter AS m GROUP BY m.id {having};"), "r");
     }
 
     [Theory]

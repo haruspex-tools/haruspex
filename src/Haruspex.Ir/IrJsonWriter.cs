@@ -464,6 +464,15 @@ public static class IrJsonWriter
         if (source.Collation is { } collation)
             json.WriteString("collation", collation);
 
+        if (source.Assumptions.Count > 0)
+        {
+            // Left out when nothing is assumed: the format says "none" one way.
+            json.WriteStartArray("assumptions");
+            foreach (var name in source.Assumptions)
+                json.WriteStringValue(name);
+            json.WriteEndArray();
+        }
+
         if (source.Session.Count > 0)
         {
             // Left out when nothing is declared: then every claim holds whatever the callers set.

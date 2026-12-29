@@ -158,6 +158,9 @@ internal sealed class SchemaDeclarations
     /// <summary>The names scripts give what no other record holds (<see cref="ScriptCreations.OtherNames"/>).</summary>
     public List<ObjectName> OtherNames { get; } = [];
 
+    /// <summary>The tables a statement gives a unique key after their definition (<see cref="DatabaseModel.GivenKeys"/>).</summary>
+    public List<ObjectName> GivenKeys { get; } = [];
+
     /// <summary>The schemas a script drops and doesn't create after (<see cref="ScriptCreations.DroppedSchemas"/>).</summary>
     public List<string> DroppedSchemas { get; } = [];
 
@@ -206,7 +209,7 @@ internal sealed class SchemaDeclarations
     /// claimed (<see cref="Replacements"/>). Every record above counts, so a property added there must be added here too
     /// (<c>SchemaDeclarationsTests</c> lists them); a warning alone leaves the declarations empty, since it changes nothing that is read. So
     /// do <see cref="TakenAway"/>, <see cref="OtherNames"/>, <see cref="DroppedSchemas"/>, <see cref="CreatedOrAltered"/>, <see cref="KeyScans"/>,
-    /// <see cref="NeededTables"/>, <see cref="VariableNames"/> and <see cref="ModuleTransactions"/>, which only cast doubt on what the others hold.
+    /// <see cref="NeededTables"/>, <see cref="VariableNames"/>, <see cref="Doubted"/> and <see cref="ModuleTransactions"/>, which only cast doubt on what the others hold.
     /// </summary>
     public bool IsEmpty =>
         !Diagnostics.Any(d => d.IsError)
@@ -238,6 +241,26 @@ internal sealed class SchemaDeclarations
             Assemblies[assembly.Name] = Assemblies[assembly.Name] with { Definition = null };
     }
 
+    /// <summary>What each script defines in a transaction, or after something that may leave one open, in the order read.</summary>
+    public List<DoubtedDefinition> Doubted { get; } = [];
+
+    /// <summary>Records what a script says of the transaction that a definition is in.</summary>
+    /// <param name="space">The set of names it is in; null for an assembly.</param>
+    /// <param name="name">What it defines.</param>
+    /// <param name="within">What the script says; null where it is in none.</param>
+    public void Doubt(NameSet? space, ObjectName name, DefinitionRuns? within)
+    {
+        if (within is not null)
+            Doubted.Add(new DoubtedDefinition(space, name, within));
+    }
+
+    /// <summary>
+    /// Whether what a script leaves in a transaction may be rolled back: where it doesn't surely commit it, or runs something that may undo that. Asked once every script is
+    /// read, since any of them may define what runs.
+    /// </summary>
+    /// <param name="within">What the script says of the transaction; null where there is none.</param>
+    public bool MayBeUndone(DefinitionRuns? within) => within is not null && (!within.IsCommitted || ModuleTransactions.MayUndo(within.Runs));
+
     /// <summary>
     /// HAR1002 for <paramref name="name"/>, defined at <paramref name="at"/> after <paramref name="first"/>. Where the two are
     /// spelt differently (<c>dbo.Item</c>, <c>dbo.ITEM</c>) they differ only in case, which a database that compares names by
@@ -268,6 +291,8 @@ internal sealed class SchemaDeclarations
         ArgumentNullException.ThrowIfNull(changes);
         foreach (var outcome in outcomes)
         {
+            if (outcome.Standing is not null)
+                Doubt(NameSet.Objects, outcome.Name, outcome.Within);
             if (outcome is { Standing: { } made, Established: true, At: { } at })
             {
                 Define(created, outcome.Name, made, at);
@@ -292,6 +317,7 @@ internal sealed class SchemaDeclarations
         {
             if (outcome.Standing is not { } standing)
                 continue;
+            Doubt(NameSet.Objects, outcome.Name, outcome.Within);
             var definition = outcome.Why is { } doubt && (outcome.Established || doubt.InAnotherCaseThan is not null) ? standing with { View = standing.View with { Redefinition = doubt } } : standing;
             if (!Views.TryGetValue(outcome.Name, out var definitions))
                 Views[outcome.Name] = definitions = [];
@@ -416,7 +442,7 @@ internal sealed class SchemaDeclarations
         foreach (var table in Tables.Values)
         {
             var name = table.Name.Name;
-            var trusted = scanned(ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(table, masks(name), meant), added(name), meant), enforced(name), disabled(name), meant, ModuleTransactions));
+            var trusted = scanned(ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(table, masks(name), meant, MayBeUndone), added(name), meant), enforced(name), disabled(name), meant, ModuleTransactions));
             List<FullTextKey> keys = [.. fullText(name).Where(k => k.Table == table.Name).Select(k => k.Key)];
             yield return keys.Count == 0 ? trusted : trusted with { FullTextKeys = [.. trusted.FullTextKeys, .. keys] };
         }
@@ -478,7 +504,21 @@ internal sealed class SchemaDeclarations
                 changed.TryAdd(table, why);
         }
 
-        List<NameChange> names = [.. NamesChanged([.. NameChanges, .. SetAside.Where(s => s.IsDoubted(NamesWritten, Names)).Select(s => s.Taken), .. replaced.Changes])];
+        // What a script may roll back: the first such transaction of each, by name.
+        var undone = Doubted.Where(d => MayBeUndone(d.Runs)).ToList();
+        var undoneObjects = undone.Where(d => d.Space == NameSet.Objects)
+            .GroupBy(d => d.Name).ToDictionary(g => g.Key, g => new Redefinition(g.Key, RedefiningStatement.Transaction, g.First().Runs.Began) { Timing = RedefinitionTiming.SameScript });
+        foreach (var table in Tables.Keys)
+        {
+            if (undoneObjects.TryGetValue(table, out var why))
+                changed.TryAdd(table, why);
+        }
+
+        // A type, a synonym, a sequence or an XML schema collection keeps no change of its own, so what its name means is what is in doubt.
+        var undoneNames = undone.Where(d => d.Space is NameSet.Types or NameSet.XmlSchemaCollections || (d.Space == NameSet.Objects && (Synonyms.ContainsKey(d.Name) || Sequences.ContainsKey(d.Name))))
+            .Select(d => new NameChange(d.Space ?? NameSet.Objects, d.Name.Schema, d.Name.Name, Appears: false, "BEGIN TRANSACTION", d.Runs.Began) { Move = RedefiningStatement.Transaction, Timing = RedefinitionTiming.SameScript });
+
+        List<NameChange> names = [.. NamesChanged([.. NameChanges, .. undoneNames, .. SetAside.Where(s => s.IsDoubted(NamesWritten, Names)).Select(s => s.Taken), .. replaced.Changes])];
         var lacking = Lacking(meant);
         List<ObjectName> made = [.. Made(names).Union(lacking.Select(l => new ObjectName(l.Schema ?? "dbo", l.Name ?? "")))];
         var named = VariableNames.Changes(Deployed.Values, Names);
@@ -490,13 +530,13 @@ internal sealed class SchemaDeclarations
         }
 
         var namesMade = NamesMade();
-        var (doubted, doubts) = Doubted(changed, namesMade);
-        Redefinition? Left(Module module) => doubted.GetValueOrDefault(module.Name) ?? deployed(module.Name) ?? VariableNames.InAnotherCase(module.Name, Names) ?? named(module) ?? replaced.Object(module.Name) ?? moved.Of(module.Name);
+        var (doubted, doubts) = SpellingDoubts(changed, namesMade);
+        Redefinition? Left(Module module) => undoneObjects.GetValueOrDefault(module.Name) ?? doubted.GetValueOrDefault(module.Name) ?? deployed(module.Name) ?? VariableNames.InAnotherCase(module.Name, Names) ?? named(module) ?? replaced.Object(module.Name) ?? moved.Of(module.Name);
         Redefinition? Renamed(View view) => ColumnRenames.FirstOrDefault(r => r.May(view.Name, ColumnRename.Columns(view), meant))?.Of(view.Name);
         var taken = meant.ByName([.. TakenAway.Distinct(StringComparer.Ordinal)], t => t.Length == 0 ? null : new ObjectName("dbo", t));
         bool IsTaken(string name) => taken(name).Any(t => t.Length == 0 || MayBe(t, name));
         T AsLeft<T>(T named)
-            where T : SchemaObject => SchemaDeclarations.AsLeft(named, IsTaken);
+            where T : SchemaObject => SchemaDeclarations.AsLeft(named, IsTaken, undone.Any(d => d.Name == named.Name));
         return new(
             [.. TablesInEffect(meant).Select(t => keysNotEnforced ? TargetPlatform.WithoutKeys(t) : t).Select(AsLeft)],
             UserTypes.Values.Select(AsLeft),
@@ -521,7 +561,8 @@ internal sealed class SchemaDeclarations
             Sequences = [.. Sequences.Values.Select(AsLeft)],
             Schemas = [.. Schemas.Where(s => !DroppedSchemas.Any(d => MayBe(d, s.Name)))],
             OtherNames = [.. AddedConstraints, .. OtherNames],
-            Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Any(n => MayBe(n, a.Name)) || IsReplaced(a) ? a with { Definition = null } : a)],
+            GivenKeys = GivenKeys,
+            Assemblies = [.. Assemblies.Values.Select(a => undone.Any(d => d.Space is null && MayBe(d.Name.Name, a.Name)) || AlteredAssemblies.Any(n => MayBe(n, a.Name)) || IsReplaced(a) ? a with { Definition = null } : a)],
             DdlTriggers = DdlTriggers,
             NameChanges = [.. names, .. Mistaken(lacking, meant), .. doubts],
             TriggersThroughVariable = [.. VariableNames.On(Triggers, [.. Tables.Keys, .. Views.Keys, .. made], Names)],
@@ -534,7 +575,7 @@ internal sealed class SchemaDeclarations
     /// What isn't known because a name is written that may be either of two (<see cref="Sources.Spellings"/>): each table, added to <paramref name="changed"/>, each module, and the names
     /// themselves. <paramref name="made"/> are looked at too (<see cref="NamesMade"/>). An object counts where its own name, or that of one of its columns or parameters, is one of the two.
     /// </summary>
-    private (Dictionary<ObjectName, Redefinition> Modules, List<NameChange> Names) Doubted(Dictionary<ObjectName, Redefinition> changed, List<(NameSet Space, ObjectName Name, SourceLocation At)> made)
+    private (Dictionary<ObjectName, Redefinition> Modules, List<NameChange> Names) SpellingDoubts(Dictionary<ObjectName, Redefinition> changed, List<(NameSet Space, ObjectName Name, SourceLocation At)> made)
     {
         if (Names.IgnoresCase)
             return ([], []);
@@ -641,9 +682,10 @@ internal sealed class SchemaDeclarations
         ];
 
     /// <summary>The object, marked as one that may not stand where a script may take it away or rename it or a part of it.</summary>
-    private static T AsLeft<T>(T named, Func<string, bool> isTaken)
+    private static T AsLeft<T>(T named, Func<string, bool> isTaken, bool isUndone)
         where T : SchemaObject =>
-        named.MayNotStand is null && isTaken(named.Name.Name) ? named with { MayNotStand = "a statement that drops, moves or renames it" } : named;
+        named.MayNotStand is null && isUndone ? named with { MayNotStand = "a transaction that may be rolled back" }
+        : named.MayNotStand is null && isTaken(named.Name.Name) ? named with { MayNotStand = "a statement that drops, moves or renames it" } : named;
 
     /// <summary>Every object whose name is in the one set a schema's tables, views, synonyms, functions, procedures and sequences share.</summary>
     private IEnumerable<SchemaObject> Declared() =>

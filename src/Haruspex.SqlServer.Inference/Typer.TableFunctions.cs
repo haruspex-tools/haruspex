@@ -180,10 +180,11 @@ internal sealed partial class Typer
         var names = NameEnvironment.Empty.WithDeclarations(binder.Declarations(function.Parameters));
         var at = At(select);
         LocalRelationValues Fails(string detail) => LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{function.Name}: {detail}", at));
-        if (NotCreated(function, select, resolvedAtCreate: true) is { } refused)
+        var refused = NotCreated(function, select, resolvedAtCreate: true);
+        if (refused is not null && !IsReadAllTheSame(function))
             return refused;
 
-        return WithCtes(
+        var read = WithCtes(
             select.WithCtesAndXmlNamespaces,
             ReadScope.Statement(names, FlowState.Start([])),
             scope =>
@@ -212,5 +213,6 @@ internal sealed partial class Typer
                     : Unlisted(function.Name.ToString(), row, at);
             },
             LocalRelationValues.Unknown);
+        return refused ?? read;
     }
 }

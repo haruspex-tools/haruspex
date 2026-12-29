@@ -1325,8 +1325,8 @@ CAST('ab' AS uniqueidentifier) -> uniqueidentifier uuid null:arithmetic-overflow
 CAST('ab' AS binary(4)) -> binary(4) bytes {length=4}
 CAST('ab' AS varbinary(10)) -> varbinary(10) bytes {length<=10}
 CAST('ab' AS xml) -> xml xml
-CAST('ab' AS sql_variant) -> unknown unsupported-expression: CAST('ab' AS sql_variant): a conversion to this type is not modelled yet.
-CAST('ab' AS json) -> unknown unsupported-expression: CAST('ab' AS json): a conversion to this type is not modelled yet.
+CAST('ab' AS sql_variant) -> unknown unsupported-expression: CAST('…' AS sql_variant): a conversion to this type is not modelled yet.
+CAST('ab' AS json) -> unknown unsupported-expression: CAST('…' AS json): a conversion to this type is not modelled yet.
 CAST('ab' AS varchar) -> varchar(30) string {length<=30}
 CAST('ab' AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST('ab' AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -1361,8 +1361,8 @@ CAST(N'ab' AS uniqueidentifier) -> uniqueidentifier uuid null:arithmetic-overflo
 CAST(N'ab' AS binary(4)) -> binary(4) bytes {length=4}
 CAST(N'ab' AS varbinary(10)) -> varbinary(10) bytes {length<=10}
 CAST(N'ab' AS xml) -> xml xml
-CAST(N'ab' AS sql_variant) -> unknown unsupported-expression: CAST(N'ab' AS sql_variant): a conversion to this type is not modelled yet.
-CAST(N'ab' AS json) -> unknown unsupported-expression: CAST(N'ab' AS json): a conversion to this type is not modelled yet.
+CAST(N'ab' AS sql_variant) -> unknown unsupported-expression: CAST(N'…' AS sql_variant): a conversion to this type is not modelled yet.
+CAST(N'ab' AS json) -> unknown unsupported-expression: CAST(N'…' AS json): a conversion to this type is not modelled yet.
 CAST(N'ab' AS varchar) -> varchar(30) string {length<=30}
 CAST(N'ab' AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(N'ab' AS varbinary) -> varbinary(30) bytes {length<=30}
