@@ -4,7 +4,9 @@ using Haruspex.DifferentialTests.Server;
 namespace Haruspex.DifferentialTests;
 
 /// <summary>
-/// SQL Server puts an inline function's argument where its parameter is read and computes it for each use, with no CLR function in it (decision 0150). Every value here is random, and NULL or outside what is tested about half the time, so of 2,000 rows many
+/// Two places where SQL Server puts an expression where its value is read and computes it for each use, with no CLR function in it:
+/// an inline function's argument, and a column of a <c>VALUES</c> list of several rows or of a <c>UNION ALL</c> whose queries read no
+/// table (decision 0150). Every value here is random, and NULL or outside what is tested about half the time, so of 2,000 rows many
 /// come back wrong where it is computed again. Rows are kept in a temporary table before they are looked at, so that the look
 /// doesn't change the plan. Observed on SQL Server 2025 RTM-CU10.
 /// </summary>
@@ -143,5 +145,160 @@ public class ComputedForEachUseObservationTests(SqlServerFixture server)
         await Broken(clr, $"SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.kept({Die}) AS t", broken);
         await Broken(clr, $"SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.opened({Word}) AS t", "s.v = N'shut'");
         await Broken(clr, $"SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.written({Coin}) AS t", "s.v = N'{\"b\":1}'");
+    }
+
+    // ---- a list that reads no table -----------------------------------------------------------------------------------
+
+    /// <summary>Where a list may stand; {0} is one of its values, read as <c>x.v</c>.</summary>
+    private static readonly string[] Places =
+    [
+        "dbo.item AS i CROSS APPLY (VALUES ({0}), (1)) AS x(v)",
+        "dbo.item AS i OUTER APPLY (VALUES (1), ({0})) AS x(v)",
+        "dbo.item AS i CROSS APPLY (SELECT {0} AS v UNION ALL SELECT 1) AS x",
+        "dbo.item AS i CROSS JOIN (VALUES ({0}), (1)) AS x(v)",
+        "dbo.item AS i JOIN (SELECT 1 AS k, {0} AS v UNION ALL SELECT 2, 1) AS x ON x.k < i.id",
+        "dbo.item AS i CROSS APPLY (SELECT y.v FROM (VALUES ({0}), (1)) AS y(v)) AS x",
+        "dbo.item AS i CROSS APPLY (SELECT y.v FROM (SELECT {0} AS v) AS y UNION ALL SELECT 1) AS x",
+        "(VALUES ({0}), (1)) AS x(v)",
+        "(SELECT {0} AS v UNION ALL SELECT 1) AS x",
+    ];
+
+    /// <summary>What tests the value; {0} is the FROM.</summary>
+    private static readonly string[] Tests =
+    [
+        "SELECT x.v FROM {0} WHERE x.v IS NOT NULL",
+        "SELECT CASE WHEN x.v IS NOT NULL THEN x.v ELSE 1 END AS v FROM {0}",
+        "SELECT COALESCE(x.v, 1) AS v FROM {0}",
+        "SELECT ISNULL(x.v, 1) AS v FROM {0} WHERE x.v IS NOT NULL",
+    ];
+
+    private static IEnumerable<string> Over(string value) =>
+        from place in Places
+        from test in Tests
+        select string.Format(CultureInfo.InvariantCulture, test, string.Format(CultureInfo.InvariantCulture, place, value));
+
+    [Fact]
+    public async Task A_filter_proves_nothing_of_a_column_of_a_list_that_reads_no_table_wherever_the_list_stands()
+    {
+        await using var clr = await Database(
+            $"CREATE VIEW dbo.v_list AS SELECT x.v FROM (VALUES ({Coin}), (1)) AS x(v);",
+            "CREATE FUNCTION dbo.t_list(@a int) RETURNS TABLE AS RETURN SELECT c.v FROM dbo.coin AS c UNION ALL SELECT @a;");
+
+        foreach (var query in Over(Coin))
+            await Broken(clr, query, runs: Many);
+        foreach (var from in new[] { "dbo.item AS i CROSS JOIN dbo.v_list AS x", "dbo.item AS i CROSS APPLY dbo.t_list(i.id) AS x" })
+        {
+            foreach (var test in Tests)
+                await Broken(clr, string.Format(CultureInfo.InvariantCulture, test, from), runs: Many);
+        }
+
+        await Broken(clr, $"WITH x AS (SELECT {Coin} AS v UNION ALL SELECT 1) SELECT x.v FROM dbo.item AS i CROSS JOIN x WHERE x.v IS NOT NULL", runs: Many);
+        await Broken(clr, $"SELECT u.v FROM (SELECT i.id, x.a FROM dbo.item AS i CROSS APPLY (VALUES ({Coin}), (1)) AS x(a)) AS y UNPIVOT (v FOR c IN (a)) AS u", runs: Many);
+    }
+
+    [Theory]
+    [InlineData("NULLIF(CAST(CRYPT_GEN_RANDOM(1) AS int) % 2, 0)")]
+    [InlineData("IIF(RAND(CHECKSUM(NEWID())) < 0.5, NULL, 1)")]
+    [InlineData("dbo.coin_of(i.id)")]
+    [InlineData("dbo.coin_kept(i.id)")]
+    [InlineData("dbo.unmarked(i.id)")]
+    public async Task Any_call_that_differs_each_time_is_computed_again_in_a_list_that_reads_no_table(string value)
+    {
+        await using var clr = await Database();
+
+        await Broken(clr, $"SELECT x.v FROM dbo.item AS i CROSS APPLY (VALUES ({value}), (1)) AS x(v) WHERE x.v IS NOT NULL");
+        await Broken(clr, $"SELECT COALESCE(x.v, 1) AS v FROM dbo.item AS i CROSS APPLY (SELECT {value} AS v UNION ALL SELECT 1) AS x");
+    }
+
+    // The functions the table calls the same throughout a statement, and a seeded RAND, whose argument decides it.
+    [Theory]
+    [InlineData("GETDATE()", "NULLIF(DATEPART(millisecond, {0}) / 3 % 2, 0)")]
+    [InlineData("GETUTCDATE()", "NULLIF(DATEPART(millisecond, {0}) / 3 % 2, 0)")]
+    [InlineData("SYSDATETIME()", "NULLIF(DATEPART(microsecond, {0}) % 2, 0)")]
+    [InlineData("SYSUTCDATETIME()", "NULLIF(DATEPART(microsecond, {0}) % 2, 0)")]
+    [InlineData("SYSDATETIMEOFFSET()", "NULLIF(DATEPART(microsecond, {0}) % 2, 0)")]
+    [InlineData("CURRENT_TIMESTAMP", "NULLIF(DATEPART(millisecond, {0}) / 3 % 2, 0)")]
+    [InlineData("CURRENT_DATE", "NULLIF(DAY({0}) % 2, 0)")]
+    [InlineData("RAND()", "IIF({0} < 0.5, NULL, 1)")]
+    [InlineData("RAND(i.id * 7919)", "IIF({0} < 0.5, NULL, 1)")]
+    [InlineData("ROWCOUNT_BIG()", "NULLIF({0} % 2, 0)")]
+    [InlineData("SUSER_SNAME()", "NULLIF(LEN({0}) % 2, 0)")]
+    public async Task A_function_that_gives_one_value_throughout_a_statement_held_in_a_list_that_reads_no_table(string call, string value)
+    {
+        await using var clr = await Database();
+        var tested = string.Format(CultureInfo.InvariantCulture, value, call);
+
+        foreach (var query in Over(tested).Where(q => !call.Contains("i.id", StringComparison.Ordinal) || q.Contains("APPLY", StringComparison.Ordinal)))
+            await Held(clr, query, runs: 20);
+
+        // And it is one value over a statement long enough for a clock to move: 400,000 rows, kept and then counted.
+        if (!call.Contains("i.id", StringComparison.Ordinal))
+        {
+            var kept = (await clr.CallAsync($"""
+                SELECT x.v INTO #kept FROM dbo.item AS i CROSS JOIN (SELECT TOP (100) k.id FROM dbo.item AS k) AS j CROSS APPLY (VALUES ({call}), ({call})) AS x(v) WHERE x.v IS NOT NULL;
+                SELECT COUNT(DISTINCT k.v) AS given FROM #kept AS k;
+                DROP TABLE #kept;
+                """)).ToString();
+
+            // RAND() is one number for each place it is written, here two; every other gives one.
+            Assert.Equal(call == "RAND()" ? "given: 2" : "given: 1", kept);
+        }
+    }
+
+    [Theory]
+    [InlineData("SELECT x.v FROM dbo.item AS i CROSS APPLY (VALUES ({0})) AS x(v) WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM dbo.item AS i CROSS APPLY (SELECT {0} AS v) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM dbo.item AS i CROSS APPLY (SELECT {0} AS v UNION SELECT 1) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM dbo.item AS i CROSS APPLY (SELECT {0} AS v EXCEPT SELECT 5) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM (SELECT {0} AS v FROM dbo.item AS i UNION ALL SELECT i.id FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM (SELECT {0} AS c FROM dbo.item AS i) AS y CROSS APPLY (VALUES (y.c), (1)) AS x(v) WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM dbo.item AS i CROSS APPLY (SELECT {0} AS c) AS y CROSS APPLY (VALUES (y.c), (1)) AS x(v) WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM dbo.item AS i CROSS APPLY (VALUES ((SELECT c.v FROM dbo.coin AS c)), (1)) AS x(v) WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM dbo.item AS i CROSS APPLY (VALUES ((SELECT {0})), (1)) AS x(v) WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT COALESCE(x.v, 1) AS v FROM dbo.item AS i CROSS APPLY (SELECT (SELECT {0}) AS v UNION ALL SELECT 1) AS x")]
+    [InlineData("SELECT ISNULL(x.v, 1) AS v FROM dbo.item AS i CROSS APPLY (VALUES ((SELECT {0})), (1)) AS x(v) WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM dbo.item AS i CROSS JOIN (VALUES ((SELECT {0})), (1)) AS x(v) WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM dbo.item AS i CROSS APPLY (VALUES (NULLIF(i.id % 2, 0)), (1)) AS x(v) WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v INTO #k FROM (VALUES ({0}), ({0}), ({0}), (1)) AS x(v); SELECT k.v FROM #k AS k WHERE k.v IS NOT NULL; DROP TABLE #k")]
+    public async Task A_filter_held_of_a_list_of_one_row_a_union_a_table_a_column_a_subquery_and_stored_rows(string query)
+    {
+        await using var clr = await Database();
+
+        await Held(clr, string.Format(CultureInfo.InvariantCulture, query, Coin));
+    }
+
+    // ---- more than whether it is NULL ---------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("{0} IN (1, 2)", "s.v NOT IN (N'1', N'2')")]
+    [InlineData("{0} = 1", "s.v <> N'1'")]
+    [InlineData("{0} BETWEEN 1 AND 3", "s.v NOT IN (N'1', N'2', N'3')")]
+    [InlineData("{0} > 0", "s.v = N'0'")]
+    public async Task A_filter_to_a_set_or_a_range_let_other_values_through_of_a_list_that_reads_no_table(string test, string broken)
+    {
+        await using var clr = await Database();
+        var where = string.Format(CultureInfo.InvariantCulture, test, "x.v");
+
+        await Broken(clr, $"SELECT x.v FROM dbo.item AS i CROSS APPLY (VALUES ({Die}), (1)) AS x(v) WHERE {where}", broken);
+        await Broken(clr, $"SELECT x.v FROM dbo.item AS i CROSS APPLY (SELECT {Die} AS v UNION ALL SELECT 1) AS x WHERE {where}", broken);
+    }
+
+    [Fact]
+    public async Task A_filter_to_a_word_let_the_other_word_through_of_a_list_that_reads_no_table()
+    {
+        await using var clr = await Database();
+
+        await Broken(clr, $"SELECT x.v FROM dbo.item AS i CROSS APPLY (VALUES ({Word}), ('open')) AS x(v) WHERE x.v = 'open'", "s.v = N'shut'");
+    }
+
+    [Fact]
+    public async Task A_json_object_of_a_tested_value_of_a_list_that_reads_no_table_lacks_its_key()
+    {
+        await using var clr = await Database();
+
+        await Broken(
+            clr,
+            $"SELECT (SELECT x.v AS a, 1 AS b FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS v FROM dbo.item AS i CROSS APPLY (VALUES ({Coin}), (1)) AS x(v) WHERE x.v IS NOT NULL",
+            "s.v = N'{\"b\":1}'");
     }
 }

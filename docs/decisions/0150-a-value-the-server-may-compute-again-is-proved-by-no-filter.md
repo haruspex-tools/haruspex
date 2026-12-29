@@ -8,8 +8,9 @@ that reads a marked column, and a table's computed column over such a call, pers
 `COALESCE` that tests a marked column proves nothing of the value read: it keeps its reasons and gains the null rule
 `computed-again` (IR 0.39), whose detail names the call. The mark passes through derived tables, CTEs, views, inline functions
 (their arguments too), `APPLY`, joins, set operations and `VALUES` lists (converted to the column's type or not), `TOP` and `GROUP BY`, and clears where rows are stored: a temporary table,
-a table variable, `SELECT … INTO`, `INSERT … EXEC`, a multi-statement function's table. `NEWID()`, `CRYPT_GEN_RANDOM`, `RAND`
-and the runtime constants are not marked. One rule, `Typer.EvaluationsOf`, says what may differ when an expression is evaluated
+a table variable, `SELECT … INTO`, `INSERT … EXEC`, a multi-statement function's table. `NEWID()`, `CRYPT_GEN_RANDOM`
+and other calls that differ each time are marked in two places alone: a tested parameter of an inline function given one, and a `VALUES` list of several rows or a `UNION ALL` that reads no table.
+The clocks and `RAND()` are not marked in such a list. One rule, `Typer.EvaluationsOf`, says what may differ when an expression is evaluated
 again, for `COALESCE`'s own arguments and for the mark.
 
 **Context.** The server believes a .NET method's `[SqlFunction(IsDeterministic = true)]`. Believing it, the server copies the
@@ -51,7 +52,7 @@ The reviewer's own probe agreed, and found the T-SQL wrapper and the computed co
 - *Tell an `INLINE = OFF` wrapper from an inlined one.* Whether the server inlines a function depends on rules it applies at
   run time (a body's form, the database's compatibility level, the caller's query); a function can't be told apart by its
   declaration, and the one held marked costs only what it claims.
-- *Mark NEWID and the other per-row values too.* A column of one was not computed again past a filter in the shapes of the table above. It is in a `VALUES` list of several rows or a `UNION ALL` that reads no table, a gap known so far, below, as an inline function's argument is, which is marked, and
+- *Mark NEWID and the other per-row values too.* They were never computed again past a filter in any shape tried at first (two places were found later, an inline function's argument and a list that reads no table, and are marked), and
   `COALESCE` already reads them twice in its own arguments; marking them would refuse proofs the server keeps.
 - *Keep `function-result` as the only reason* (no IR change). The reader who writes `WHERE v IS NOT NULL` and still gets a
   nullable `v` would not be told why at the place it happens.
@@ -101,7 +102,7 @@ claims lost are those whose type doesn't come from the source, such as `CASE WHE
   where `doc` is a column of a derived table or a CTE, which the reason then names as a function.
 
 **A test of an aggregate** proves nothing either, where the server may compute its argument again: `HAVING MAX(dbo.f(i.id)) IS NOT NULL`, or a `CASE` that tests `MAX(dbo.f(i.id))` and then reads it. The
-value keeps its reasons and gains `computed-again`, but for the gaps known so far, below. Where the server knows that each group is one row, NULLs came back in about half the rows
+value keeps its reasons and gains `computed-again`. Where the server knows that each group is one row, NULLs came back in about half the rows
 (`A_test_of_an_aggregate_proves_nothing_of_one_over_a_marked_clr_function`).
 
 - **Every grouping counts,** not only one by a key. The server knew a group for one row by a primary key, the key of a join and a `DISTINCT` below it, and a rule by keys would miss some of them. Groups
@@ -112,7 +113,7 @@ value keeps its reasons and gains `computed-again`, but for the gaps known so fa
 - **`COUNT` and `COUNT_BIG` keep their claim.** One tested to be over 0 may come back as 0, but `COUNT` is NULL only past the range of `int`, which a group of one row can't reach.
 - **What it costs:** no claim in the corpora, which say little of it: only four of their aggregates are proved by a test, all `COUNT(*)`.
 
-**`ISNULL` of a value that may be null and may be computed again** is nullable too, with `computed-again`, whether anything tests the value or not, but for the gaps known so far, below. Where something keeps the value from being NULL, the server leaves the
+**`ISNULL` of a value that may be null and may be computed again** is nullable too, with `computed-again`, whether anything tests the value or not. Where something keeps the value from being NULL, the server leaves the
 `ISNULL` out, and then computes the value again: `SELECT ISNULL(x.g, 0) … WHERE x.g IS NOT NULL` returned NULL in about half the rows, where `x.g` is `dbo.f(i.id)`
 (`Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it`). This record called `ISNULL` safe until then.
 
@@ -151,12 +152,23 @@ the rows. Each now keeps them and adds `computed-again`:
   `STRING_AGG`, `IGNORE NULLS` and `PERCENTILE_DISC` over a filtered value let NULLs through, and were nullable already.
 - **What they cost:** no claim in the corpora, which say nothing of it: none of their scripts has an `UNPIVOT` or an `INTERSECT`.
 
-**Gaps known so far.** In this one haruspex still claims that a value is never null, and SQL Server returned NULL (observed 29 Dec 2026). There may be others.
+**A list that reads no table** has its values computed again too, with no CLR function in it. The columns of a `VALUES` list of several rows, or of a `UNION ALL` whose queries read no table, are computed where they are read:
+alone in `FROM`, in a join or an `APPLY`, or held by a derived table, a CTE, a view or an inline function (`A_filter_proves_nothing_of_a_column_of_a_list_that_reads_no_table_wherever_the_list_stands`, 29 Dec 2026).
 
-- **A column of a `VALUES` list of several rows, or of a `UNION ALL` whose queries read no table,** in an `APPLY`, a join, a CTE or alone in `FROM`, with no CLR function in it either: one that holds `NEWID()`, `CRYPT_GEN_RANDOM` or a T-SQL function over a view of `NEWID()`.
-  `CROSS APPLY (VALUES (NULLIF(ABS(CHECKSUM(NEWID())) % 2, 0)), (1)) AS t(g) WHERE t.g IS NOT NULL` returned NULL, and so did the same list under `CROSS JOIN`, a `CASE` that tests the column, `COALESCE` over it, `UNPIVOT` and `ISNULL` after a `WHERE`.
-  `WHERE t.g IN (1, 2)` let other numbers through, though haruspex then claims only those two. All of this was so at levels 130 to 170 (`ISNULL` tried at those two alone). A list of one row, a single `SELECT`,
-  `UNION` and `EXCEPT` gave none, nor did a `UNION ALL` with a query that reads a table.
+- **What it did.** With `NULLIF(ABS(CHECKSUM(NEWID())) % 2, 0)` as one of the values, a `WHERE`, a `CASE`, `COALESCE`, `UNPIVOT` and `ISNULL` after a `WHERE` gave NULL. A filter to a set, a range or a word let other values through (`WHERE x.v IN (1, 2)`
+  gave 0 to 4), and a `FOR JSON` object of the tested value lacked its key. The levels from 130 to 170 did the same (`ISNULL` tried at those two alone).
+- **The rule.** Such a column is marked `computed-again` where its own expression, outside a subquery, calls what isn't known to give one value each time. Columns, parameters and constants, which most such lists hold, are not marked.
+  Any call counts, one of a function the catalogue lacks too, but for a built-in that reads only its arguments and one whose row in the function table says it gives one value throughout a statement (`FunctionTyping.OnceAStatement`). Those are the clocks,
+  `RAND`, `ROWCOUNT_BIG` and `SUSER_SNAME`, each observed (`A_function_that_gives_one_value_throughout_a_statement_held_in_a_list_that_reads_no_table`).
+- **Why `RAND()` counts for an inline function's argument and not here.** It gives one number for each place it is written in a query. The server writes the argument out for each place the parameter is, which makes two numbers of one. A list's value is
+  written once, so wherever it is computed it is the same number. `RAND(CHECKSUM(NEWID()))` counts in both, for its `NEWID()`.
+- **What gave none, and keeps its claim:** a list of one row, `UNION`, `EXCEPT`, a value computed in a derived table over a table and read as a column, a subquery even over `NEWID()`, and stored rows
+  (`A_filter_held_of_a_list_of_one_row_a_union_a_table_a_column_a_subquery_and_stored_rows`).
+- **Claims that hold and are taken away:** a T-SQL function that reads only its argument, and a list where another query reads a table and so was never computed again. Telling that list apart would rest on how the server simplifies a query.
+- **What it costs:** no claim in the corpora, nine of whose scripts have a `UNION ALL` or such a list.
+
+**What is not known.** All of this was seen on SQL Server 2025. A property of a .NET type's value (`x.shape.Area`), which may be a program's own code, was not tried and is not marked. A search of the other places a value is tested and then read (joins of
+each kind, windows, `PIVOT`, `MERGE`, `UPDATE … FROM`, partitioned views, `TOP` by the value) found none computed again but over such a list, at levels 130 to 170. That is a search, not a promise the server makes.
 
 **Notes.** A persisted computed column with an index on it, and an indexed view read `WITH (NOEXPAND)`, held in every run: the
 plan read what the index stored. Both are marked all the same, as the computed column and the view are without an index or the

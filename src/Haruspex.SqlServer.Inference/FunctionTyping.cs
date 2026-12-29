@@ -33,4 +33,12 @@ internal sealed record FunctionTyping(
     Clause Reads,
     bool ReadsOnlyItsArguments,
     Func<Typer, ScalarExpression, ReadScope, Value>? Type,
-    LevelNeeded? Needs = null);
+    LevelNeeded? Needs = null)
+{
+    /// <summary>
+    /// Whether a call of it gives one value throughout a statement, though it reads more than its arguments, so that computing it again changes nothing. Only
+    /// a function observed to is said to (A_function_that_gives_one_value_throughout_a_statement_held_in_a_list_that_reads_no_table, which its row cites):
+    /// any other may give another value each time (<c>Typer.Evaluations.Call</c>).
+    /// </summary>
+    public bool OnceAStatement { get; init; }
+}

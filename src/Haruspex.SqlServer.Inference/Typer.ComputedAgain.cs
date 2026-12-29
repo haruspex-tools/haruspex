@@ -23,7 +23,7 @@ internal sealed partial class Typer
     {
         var finder = new EvaluationFinder(this, scope, scope?.Bound ?? row, []);
         expression.Accept(finder);
-        return new Evaluations(finder.MayDiffer, finder.Again);
+        return new Evaluations(finder.MayDiffer, finder.Again, finder.Call, finder.Carried);
     }
 
     /// <summary>
@@ -39,18 +39,47 @@ internal sealed partial class Typer
     /// The call that makes it a value the server may compute again where a column holding it is read, after a filter tested the
     /// column (<see cref="ComputedAgain"/>): a CLR scalar function's call, or a T-SQL one's that reaches one, written in it or held
     /// by a column, a parameter or a relation it reads. Null when there is none. NEWID, CRYPT_GEN_RANDOM, RAND and the runtime
-    /// constants differ between evaluations but don't count: they were observed computed again only as an inline function's argument (<see cref="Value.Copied"/>) and in a list that reads no table, a known gap (decision 0150).
+    /// constants differ between evaluations but don't count: they were observed computed again only as an inline function's argument
+    /// (<see cref="Value.Copied"/>) and in a list that reads no table (<see cref="Value.Differs"/>).
     /// </param>
-    private readonly record struct Evaluations(bool MayDiffer, ComputedAgain? Again);
+    /// <param name="Call">
+    /// The first call in it, outside a subquery, that may give another value each time, whatever function it calls: any but one known to read
+    /// only its arguments (<see cref="FunctionTyping.ReadsOnlyItsArguments"/>) or to give one value throughout a statement
+    /// (<see cref="FunctionTyping.OnceAStatement"/>), so a function the catalogue lacks counts. Null when there is none.
+    /// </param>
+    /// <param name="Carried">The same, held by a column it reads outside a subquery (<see cref="Value.Differs"/>).</param>
+    private readonly record struct Evaluations(bool MayDiffer, ComputedAgain? Again, ComputedAgain? Call, ComputedAgain? Carried);
 
     /// <summary>
     /// A select list's column, marked when the server may compute it again where it is read (<see cref="Value.ComputedAgain"/>),
     /// whatever its own rule typed: only the expression says so.
     /// </summary>
-    private Value Projected(Value value, ScalarExpression expression, ReadScope scope) =>
-        EvaluationsOf(expression, scope).Again is not { } again
-            ? value.ComputedAgain is null ? value : value with { ComputedAgain = null, Digits = value.Digits, Pieces = value.Pieces }
-            : value with { ComputedAgain = again, Digits = value.Digits, Pieces = value.Pieces };
+    /// <param name="value">The column's value.</param>
+    /// <param name="expression">The column's expression.</param>
+    /// <param name="scope">What it is read under.</param>
+    /// <param name="readsNothing">
+    /// Whether it is a <c>VALUES</c> row's, or its query has no <c>FROM</c>, so that what it calls goes with the column (<see cref="Value.Differs"/>).
+    /// A column it reads is then an outer query's, computed before, which was never computed again (observed:
+    /// A_filter_held_of_a_list_of_one_row_a_union_a_table_a_column_a_subquery_and_stored_rows).
+    /// </param>
+    private Value Projected(Value value, ScalarExpression expression, ReadScope scope, bool readsNothing = false)
+    {
+        var found = EvaluationsOf(expression, scope);
+        var differs = readsNothing ? found.Call : found.Carried;
+        return found.Again == value.ComputedAgain && differs == value.Differs
+            ? value
+            : value with { ComputedAgain = found.Again, Differs = differs, Digits = value.Digits, Pieces = value.Pieces };
+    }
+
+    /// <summary>
+    /// A column of one row of a <c>VALUES</c> list of several, or of one query of a <c>UNION ALL</c>: where it calls what may give another value
+    /// each time and reads no table, the server puts the call where the list's column is read, and computes it for each use (observed:
+    /// A_filter_proves_nothing_of_a_column_of_a_list_that_reads_no_table_wherever_the_list_stands). A list where another query reads a table was
+    /// not computed again, but is marked alike, since that rests on how the server simplifies the query.
+    /// </summary>
+    private static Value Listed(Value value) => value is { ComputedAgain: null, Differs: { } differs }
+        ? value with { ComputedAgain = differs, Digits = value.Digits, Pieces = value.Pieces }
+        : value;
 
     /// <summary>
     /// Why a value is still nullable where a filter or a branch proved it non-null: never, unless the server may compute it again
@@ -287,9 +316,52 @@ internal sealed partial class Typer
 
         public ComputedAgain? Again { get; private set; }
 
+        public ComputedAgain? Call { get; private set; }
+
+        public ComputedAgain? Carried { get; private set; }
+
+        /// <summary>Notes a call that may give another value each time (<see cref="Evaluations"/>).</summary>
+        private void Differs(ScalarExpression call)
+        {
+            if (Call is null && subqueries == 0)
+                Call = new ComputedAgain(Text(call), typer.At(call), null) { IsListed = true };
+        }
+
+        // CURRENT_TIMESTAMP, CURRENT_USER and their like have no brackets, so ScriptDom reads them apart from a call.
+        public override void Visit(ParameterlessCall node)
+        {
+            if (TypingOf(node) is not { OnceAStatement: true })
+                Differs(node);
+        }
+
+        // A model's answer, and {fn RAND()}, whose name the catalogue doesn't hold.
+        public override void Visit(AIGenerateEmbeddingsFunctionCall node) => Unknown(node);
+
+        public override void Visit(OdbcFunctionCall node) => Unknown(node);
+
+        private void Unknown(ScalarExpression call)
+        {
+            MayDiffer = true;
+            Differs(call);
+        }
+
         public override void Visit(FunctionCall node)
         {
-            MayDiffer |= !(node.CallTarget is null && node.OverClause is null && (IsAggregate(node) || TypingOf(node) is { ReadsOnlyItsArguments: true }));
+            if (!(node.CallTarget is null && node.OverClause is null && (IsAggregate(node) || TypingOf(node) is { ReadsOnlyItsArguments: true })))
+            {
+                MayDiffer = true;
+
+                // A method of a column whose type has it, as an xml column's value(), reads the column and nothing else; a type's own (T::Make()) is .NET code.
+                var once = node.CallTarget switch
+                {
+                    null => TypingOf(node) is { OnceAStatement: true },
+                    UserDefinedTypeCallTarget => false,
+                    _ => !typer.cardinality.MayCallFunction(node, scope, BoundHere()),
+                };
+                if (!once)
+                    Differs(node);
+            }
+
             if (Again is not null)
                 return;
             if (FunctionSummaries.Callee(node) is { } callee && typer.model.FindFunction(callee) is not null)
@@ -307,13 +379,25 @@ internal sealed partial class Typer
         }
 
         // A value of the session (@@IDENTITY) reads more than its arguments, so it counts as a call does.
-        public override void Visit(GlobalVariableExpression node) => MayDiffer |= TypingOf(node) is not { ReadsOnlyItsArguments: true };
+        public override void Visit(GlobalVariableExpression node)
+        {
+            if (TypingOf(node) is { ReadsOnlyItsArguments: true })
+                return;
+            Unknown(node);
+        }
 
         // A column holds what its relation's select list computed; one bound outside this expression is read through the scope,
         // and one of a relation inside it (a subquery's) is read below, by the relation's name, or seen as the calls it holds. A name inside a subquery is looked
         // for there first.
         public override void Visit(ColumnReferenceExpression node)
         {
+            if (Carried is null && scope is not null && subqueries == 0 && node.ColumnType == ColumnType.Regular
+                && typer.binder.Resolve(node, scope.Bound) is RelationColumn { Ordinal: >= 0 } read && scope.Sources.TryGetValue(read.Source, out var held)
+                && held.Values is { } values && read.Ordinal < values.Count)
+            {
+                Carried = values[read.Ordinal].Differs;
+            }
+
             if (Again is null && scope is not null && node.ColumnType == ColumnType.Regular)
                 Again = typer.ComputedAgainIn(node, subqueries > 0 && BoundHere() is { } own ? scope.In(own) : scope, seen);
         }
@@ -324,7 +408,9 @@ internal sealed partial class Typer
             if (scope is not null && Binder.Resolve(node, scope.Names) is ParameterVariable parameter
                 && typer.parameters.TryGetValue(parameter.Name, out var argument))
             {
-                MayDiffer |= argument.Copied is not null;
+                if (argument.Copied is not null)
+                    Unknown(node);
+
                 Again ??= argument.ComputedAgain;
             }
         }

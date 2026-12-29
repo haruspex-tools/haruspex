@@ -234,7 +234,7 @@ internal sealed partial class Typer(
             switch (element)
             {
                 case SelectScalarExpression scalar:
-                    var value = Projected(Selected(scalar.Expression, row), scalar.Expression, row);
+                    var value = Projected(Selected(scalar.Expression, row), scalar.Expression, row, query.FromClause is null);
                     var name = binder.ColumnName(scalar, row.Bound);
                     var pseudo = Binder.NamedAfterAnUnrecordedColumn(Binder.Reference(scalar.Expression));
                     columns.Add(new RowColumn(name, value, At(scalar), Origin(scalar.Expression, scope), scalar.Expression)

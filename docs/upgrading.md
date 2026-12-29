@@ -298,8 +298,9 @@ examples of what 0.1.0 does, not all of it:
     and SQL Server gave NULL. Such a column is now nullable, as one whose queries are all of one type already was.
   - **A tested parameter of an inline function may be null where the caller gives it a value that differs each time:** a subquery, or a call such as `NEWID()`, `RAND()` or a T-SQL function's. SQL Server writes the argument out for each place `@v` is, so in
     `RETURN SELECT @v AS v WHERE @v IS NOT NULL` it tests one value and gives another, and `COALESCE(@v, 0)` gave NULL. The reason is [`read-twice`](reasons/read-twice.md). For the claim, compute the value first, in a derived table's column or a variable, and pass that.
-  - **These rules have gaps,** where haruspex still claims never null and SQL Server may return NULL. One is a value that calls `NEWID()`, or anything else that differs each time, in a `VALUES` list of several rows
-    ([`computed-again`](reasons/computed-again.md#where-haruspex-misses-it) lists those known so far).
+  - **A test proves nothing of a value that may differ each time in a `VALUES` list of several rows, or in a `UNION ALL`, that reads no table.** In `CROSS APPLY (VALUES (dbo.pick(p.code)), (1)) AS x(v)` with `WHERE x.v IS NOT NULL`, SQL Server
+    computes `dbo.pick` again after the test, and gave NULL; with `WHERE x.v IN (1, 2)` it gave other numbers. So such a value is nullable and has no set of values after the test
+    ([`computed-again`](reasons/computed-again.md)). Lists of columns, parameters, constants, subqueries and dates keep their claims. For the claim, store the value first, in a temporary table or a table variable.
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and

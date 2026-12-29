@@ -30,6 +30,8 @@ internal sealed partial class Typer
         var operators = new List<BinaryQueryExpression>();
         Flatten(bound, members, operators);
         var rows = members.Select(m => members.Count > 1 && OwnDocument(m) is { } document ? document : m is BoundParenthesis p ? Parenthesised(p, outer) : Query(m, outer)).ToList();
+        if (operators.Any(o => o.All))
+            rows = [.. rows.Select(r => r with { Columns = [.. r.Columns.Select(c => c with { Value = Listed(c.Value) })] })];
         return Limited(rows.Count == 1 ? rows[0] : Combine(rows, operators, At(bound.Syntax), CombinedAtOnce(members, operators)), OffsetOf(bound.Syntax));
     }
 

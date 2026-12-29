@@ -102,6 +102,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         MaskedBy = original.MaskedBy;
         ComputedAgain = original.ComputedAgain;
         Copied = original.Copied;
+        Differs = original.Differs;
         IsGraphId = original.IsGraphId;
         IsLongJson = original.IsLongJson;
         ShortestLength = original.ShortestLength;
@@ -153,6 +154,13 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// parameter holds one, and what reads the parameter drops it (<c>Typer.Branched</c>), since a column holding it is computed once.
     /// </summary>
     public IrNullReason? Copied { get; init; }
+
+    /// <summary>
+    /// For a column of a query that reads no table, the call in it that may give another value each time. The server puts such a
+    /// column's expression in place of the column of a <c>UNION ALL</c> or a <c>VALUES</c> list of several rows, and computes it
+    /// again where that is read, so there it becomes <see cref="ComputedAgain"/>. Alone it says nothing.
+    /// </summary>
+    public ComputedAgain? Differs { get; init; }
 
     /// <summary>
     /// For a string claimed as long as the widest character of a collation that isn't known makes it
@@ -482,6 +490,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         && a.IsMasked == b.IsMasked
         && (a.ComputedAgain is null) == (b.ComputedAgain is null)
         && (a.Copied is null) == (b.Copied is null)
+        && (a.Differs is null) == (b.Differs is null)
         && a.IsGraphId == b.IsGraphId
         && a.IsLongJson == b.IsLongJson
         && a.IsTypeJson == b.IsTypeJson

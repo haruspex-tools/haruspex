@@ -183,7 +183,8 @@ internal sealed partial class Typer
 
         // Its rows are read with no FROM of their own: an enclosing query's columns, or an APPLY's left input's.
         // Each is a select list's column, so it carries what the server may compute again (Projected).
-        var rows = table.RowValues.Select(r => r.ColumnValues.Select(v => Projected(Selected(v, scope), v, scope)).ToList()).ToList();
+        var rows = table.RowValues.Select(r => r.ColumnValues.Select(v => Projected(Selected(v, scope), v, scope, readsNothing: true))
+            .Select(v => table.RowValues.Count > 1 ? Listed(v) : v).ToList()).ToList();
         var values = new List<Value>();
         for (var i = 0; i < names.Count; i++)
         {

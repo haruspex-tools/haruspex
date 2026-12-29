@@ -1651,7 +1651,7 @@ characters the code page has depends on the database's collation. It is a string
   (`Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short`). It is never null when `a` is
   never null (then it is `a`, with its facets), or when `b` is never null and converts to `a`'s type without overflow
   (`ISNULL(@tinyint, 1000)` is NULL under the caller's options, observed), and `a` isn't of a row an `INSTEAD OF` trigger took
-  (`proposed-row`), nor may be null and be computed again (`computed-again`, "CLR functions", which says what it is known to miss). A value that may be `b` has only the type's facets.
+  (`proposed-row`), nor may be null and be computed again (`computed-again`, "CLR functions"). A value that may be `b` has only the type's facets.
   When `b`'s type doesn't convert implicitly to `a`'s (`ConversionChart`: a `date` beside an `int`, error 206), the server
   refuses it, so it is unknown, never null or not.
 
@@ -2435,7 +2435,7 @@ compared by reference, since one table read twice is two sources.
 
 `HAVING` also proves aggregates non-null: one compared there (`MAX(c) > 0`) is non-null in every group kept, matched in the
 select list by its text as written (`AggregateKey`, which says why that is sound: a call written otherwise is kept apart,
-which loses the fact and claims less). One whose argument the server may compute again is proved by no test, but for a count and the gaps described there ("CLR functions", `Typer.AfterItsTest`). Refinement passes through CTEs, derived tables and `SELECT … INTO` tables with the values
+which loses the fact and claims less). One whose argument the server may compute again is proved by no test, but for a count ("CLR functions", `Typer.AfterItsTest`). Refinement passes through CTEs, derived tables and `SELECT … INTO` tables with the values
 themselves: what a query proved is what its row holds.
 
 ### What a filter proves of a value
@@ -3018,18 +3018,21 @@ assembly is never read. Each rule is observed in `ClrFunctionObservationTests`, 
     computes the value again (`Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it`). The test can come from more places than can be listed: an `APPLY`, another column with the same call, a loop join. So this takes away
     claims that hold: no NULL came from an `ISNULL` whose value nothing tests, nor from one written inside, before the test (`Isnull_inside_the_test_let_no_null_through`). `GREATEST`, `LEAST`, `CONCAT` and `CONCAT_WS` gave none either, and keep their claim
     (`Greatest_least_and_concat_of_a_marked_clr_functions_value_were_not_null_as_the_others_were`).
-  - **What it is known to miss so far:** a test of a column that holds a call that may differ each time, though no CLR function's, in a `VALUES` list of several rows, or in a `UNION ALL` that reads no table. Decision 0150 gives it in full ("Gaps known so far").
   - **Where it clears:** rows stored, in a temporary table (`SELECT … INTO` and `INSERT … EXEC` included), a table variable and a
     multi-statement function's table, keep what they hold
     (`A_filter_holds_of_rows_a_marked_clr_function_computed_and_stored_first`): `TempColumn.Read`, and a declared table's
     columns, which never carry it.
   - **Not marked:** `NEWID()`, `CRYPT_GEN_RANDOM`, `RAND` with a seed or without, the runtime constants, and T-SQL functions over a
-    view of `NEWID()`, which differ between evaluations. They were not computed again past a filter in the shapes observed
-    (`A_filter_holds_of_a_value_no_marked_clr_function_computes_again`), but are in a `VALUES` list of several rows or a `UNION ALL` that reads no table, as above, and an inline function's argument is marked, below; nor a CLR table function's column
+    view of `NEWID()`, which differ between evaluations but were never computed again past a filter
+    (`A_filter_holds_of_a_value_no_marked_clr_function_computes_again`), but for one in the two places below; nor a CLR table function's column
     (`A_filter_holds_of_a_clr_table_functions_column_though_it_is_marked_deterministic`).
   - **An inline function's argument that may differ each time,** with no CLR function in it (`Value.Copied`): the server writes the argument out for each place the parameter is, so a test of the parameter proves nothing of what is read
     (`A_test_proves_nothing_of_an_inline_functions_parameter_given_an_argument_that_differs_each_time`). What may differ is what `COALESCE` asks of its own arguments (`Typer.EvaluationsOf`), and the parameter gains `read-twice` (`Typer.Branched`).
     A column that holds the parameter is computed once, so a test of the column proves it.
+  - **A value in a `VALUES` list of several rows, or in a `UNION ALL`, that reads no table** (`Value.Differs`): the server computes it where the list's column is read, so no test proves it, wherever the list stands
+    (`A_filter_proves_nothing_of_a_column_of_a_list_that_reads_no_table_wherever_the_list_stands`). A query with no `FROM` notes a call of its own that may differ (`Typer.Projected`), the note goes with the column through derived tables, CTEs, views and inline
+    functions, and the list turns it into the mark (`Typer.Listed`). Every call counts, but for a built-in that reads only its arguments or that its row says gives one value throughout a statement (`FunctionTyping.OnceAStatement`:
+    `A_function_that_gives_one_value_throughout_a_statement_held_in_a_list_that_reads_no_table`), and a call in a subquery (`A_filter_held_of_a_list_of_one_row_a_union_a_table_a_column_a_subquery_and_stored_rows`).
   - **What it costs:** an unmarked method's call, a call with a constant argument (computed once for the query), and a T-SQL
     function with `INLINE = OFF` were observed to hold, and are marked as well, since haruspex can tell none of them apart from
     one that isn't.
