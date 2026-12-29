@@ -62,7 +62,8 @@ SQL Server's rule only for a case-insensitive collation and names without traili
   only where it is spelt exactly as the one it matches.
 - A namespace that reading keeps free of names that differ only in case (a table's columns, a schema's objects, a body's local
   names; decision 0119) is still looked up ignoring case, now without trailing spaces (`NameComparison.Folded`): in such a
-  namespace the collation can take a name for one entry at most, and a reference in another case is refused where case counts.
+  namespace the collation can take a name for one entry at most, and a reference in another case is refused where case counts, unless
+  it names an object that the source doesn't show. What changes an object or adds a claim to it allows for that (decision 0119, 29 Dec 2026).
 - A derived table, CTE or view whose columns differ only in case is refused where case is ignored (8156, 4506), so its columns are
   listed where the collation is not known, and a reference in its own case is read as that one.
 - A write followed through an alias or a CTE that the collation only may name counts each target it may be, and the name's own

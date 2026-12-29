@@ -365,7 +365,8 @@ internal static class WeakeningStatements
     /// </param>
     /// <param name="isOwnString">
     /// Whether a string that a database script's own statement runs holds it, which counts where the script runs it after the module's definition. A <c>CREATE</c> alone
-    /// doesn't: it makes the stub that an <c>ALTER</c> after it fills, or is refused; after a <c>DROP</c> it counts as any that makes a name does (<see cref="VariableNames"/>).
+    /// doesn't, unless it writes the name in another case: it makes the stub that an <c>ALTER</c> after it fills, or is refused; after a <c>DROP</c> it counts as any that makes a
+    /// name does (<see cref="VariableNames"/>).
     /// </param>
     /// <param name="timing">When it runs, beside the definitions.</param>
     /// <param name="into">What the source declares, which this adds to.</param>
@@ -426,8 +427,7 @@ internal static class WeakeningStatements
             var name = SyntaxReader.Name(module);
             if (isOwnString)
             {
-                if (kind is not (RedefiningStatement.CreateProcedure or RedefiningStatement.CreateFunction or RedefiningStatement.CreateView))
-                    into.VariableNames.Add(new Redefinition(name, kind, at), isString: true);
+                into.VariableNames.Add(new Redefinition(name, kind, at), isString: true);
                 return;
             }
 

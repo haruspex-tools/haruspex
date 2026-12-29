@@ -27,8 +27,8 @@ namespace Haruspex.SqlServer.Sources;
 /// A name is looked up ignoring case, but where the database counts it <c>CREATE OR ALTER</c> of <c>dbo.cafe</c> makes a second object beside
 /// <c>dbo.Cafe</c>, and a <c>DROP … IF EXISTS</c> of it finds none, both without an error (observed: the same class). So where the name differs in case from
 /// that of what stands, the collation says whether it is that object's; where that isn't known, the definition is in doubt for the rest of the script
-/// (<c>docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md</c>). An <c>ALTER</c> asks nothing and is taken for the object's,
-/// which is wrong where case counts and an object of the name it writes stood before the script (a known gap: the same decision).
+/// (<c>docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md</c>). So for an <c>ALTER</c>: where the
+/// name isn't the object's it is refused, unless another of that name stood before the script.
 /// </para>
 /// </remarks>
 /// <typeparam name="T">A procedure, a function, a view's definition, or a synonym.</typeparam>
@@ -100,12 +100,29 @@ internal sealed class ScriptDefinitions<T>(NameComparison names, List<Diagnostic
     public void Alter(ObjectName name, T definition, SourceLocation at, Redefinition why, DefinitionRuns? within = null)
     {
         var state = Of(name);
+        var match = Match(state, name);
+        if (match == NameMatch.Different)
+        {
+            // Where the earlier one may have been rolled back, this may be the only one: no error, but a doubt, as Create leaves.
+            if ((state.MaybeUndone ?? (state.Within is { IsCommitted: false } open ? open : null)) is { } undone)
+                Set(name, state with { Name = name, Standing = definition, At = at, Why = state.Why ?? why, MaybeUndone = undone, MaybeDropped = null, Within = within });
+            else
+                diagnostics.Add(SchemaDeclarations.Twice(name, at, state.Name, state.At));
+            return;
+        }
+
+        if (match == NameMatch.Unsure)
+        {
+            // One object, which this replaces, or two, where the second may have stood before the script.
+            Set(name, state with { Name = name, Standing = definition, At = at, Why = state.Why ?? why, MaybeTwo = state.MaybeTwo ?? why with { InAnotherCaseThan = state.Name }, MaybeDropped = null, Within = within });
+            return;
+        }
 
         // After a drop it is refused, as it is when it would change a function's kind: either way, what stood stands.
         if (state.Dropped || (state.Standing is { } standing && !sameKind(standing, definition)))
             return;
 
-        // Whatever stood, or may have, the ALTER replaces it; if nothing did, it is refused and there is none. So it stands, but for the gap the remarks name.
+        // Whatever stood, or may have, the ALTER replaces it; if nothing did, it is refused and there is none. So it stands.
         Set(name, state with { Name = name, Standing = definition, At = at, Why = state.Why ?? why, Doubt = null, MaybeDropped = null, Within = within });
     }
 

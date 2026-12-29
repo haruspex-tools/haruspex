@@ -48,6 +48,20 @@ public class XmlSchemaCollectionTests
         Assert.Empty(Assert.Single(read.Model.XmlSchemaCollections).Schemas);
     }
 
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AS", 2)]
+    [InlineData("Latin1_General_100_CS_AS", 1)]
+    [InlineData(null, 0)]
+    public void An_addition_that_names_the_collection_in_another_case_adds_to_it_where_case_is_ignored(string? collation, int schemas)
+    {
+        // Where case counts it is another collection's, and where that isn't known neither is what this one holds.
+        using var dir = new TempDirectory();
+        dir.File("a.sql", $"CREATE XML SCHEMA COLLECTION shop.draft_schema AS N'{Draft}';\nGO\nALTER XML SCHEMA COLLECTION shop.Draft_Schema ADD N'{Notes}';");
+        var read = SqlScriptFolder.Read(dir.Path, collation: collation, catalogCollation: collation is null ? null : CatalogCollations.DatabaseDefault);
+
+        Assert.Equal(schemas, Assert.Single(read.Model.XmlSchemaCollections).Schemas.Count);
+    }
+
     [Fact]
     public void An_addition_to_a_collection_the_source_lacks_adds_none()
     {

@@ -1,5 +1,7 @@
 using System.Globalization;
 using Haruspex.DifferentialTests.Server;
+using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Sources;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
@@ -89,6 +91,10 @@ public partial class ExecObservationTests
         { "CREATE FUNCTION dbo.obs_Item() RETURNS int AS BEGIN RETURN 1 END;", "CREATE OR ALTER FUNCTION dbo.obs_item() RETURNS varchar(5) AS BEGIN RETURN 'a' END;", "SELECT dbo.obs_Item() AS v;" },
         { "CREATE PROCEDURE dbo.obs_Item AS SELECT 1 AS v;", "DROP PROCEDURE IF EXISTS dbo.obs_item;\nGO\nCREATE PROCEDURE dbo.obs_item AS SELECT 'a' AS v;", "EXEC dbo.obs_Item;" },
         { "CREATE VIEW dbo.obs_Item AS SELECT 1 AS v;", "IF OBJECT_ID('dbo.obs_item') IS NOT NULL DROP VIEW dbo.obs_item;\nGO\nCREATE VIEW dbo.obs_item AS SELECT 'a' AS v;", "SELECT v FROM dbo.obs_Item;" },
+        { "CREATE PROCEDURE dbo.obs_Item AS SELECT 1 AS v;", "EXEC('CREATE OR ALTER PROCEDURE dbo.obs_item AS SELECT ''a'' AS v');", "EXEC dbo.obs_Item;" },
+        { "EXEC('CREATE VIEW dbo.obs_Item AS SELECT 1 AS v');", "CREATE OR ALTER VIEW dbo.obs_item AS SELECT 'a' AS v;", "SELECT v FROM dbo.obs_Item;" },
+        { "CREATE PROCEDURE dbo.obs_Item AS SELECT 1 AS v;", "IF OBJECT_ID('dbo.obs_item') IS NULL EXEC('CREATE PROCEDURE dbo.obs_item AS RETURN 0');\nGO\nALTER PROCEDURE dbo.obs_item AS SELECT 'a' AS v;", "EXEC dbo.obs_Item;" },
+        { "EXEC('CREATE SCHEMA obs_x CREATE VIEW Item AS SELECT 1 AS v');", "CREATE OR ALTER VIEW obs_x.item AS SELECT 'a' AS v;", "SELECT v FROM obs_x.Item;" },
     };
 
     [Theory]
@@ -96,25 +102,85 @@ public partial class ExecObservationTests
     public async Task A_definition_in_another_case_replaces_the_first_or_makes_a_second_object_by_the_collation(string first, string second, string read)
     {
         // No statement fails either way, so nothing but the collation says which a script does.
-        Assert.Equal("a", await Read("Latin1_General_100_CI_AS"));
-        Assert.Equal("1", await Read("Latin1_General_100_CS_AS"));
+        var script = $"{first}\nGO\n{second}";
+        Assert.Equal("a", await ReadUnder("Latin1_General_100_CI_AS", script, read));
+        Assert.Equal("1", await ReadUnder("Latin1_General_100_CS_AS", script, read));
+    }
 
-        async Task<string?> Read(string collation)
+    /// <summary>The first value a procedure gives that reads what a script leaves in a database of a collation.</summary>
+    private async Task<string?> ReadUnder(string collation, string script, string read)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(collation);
+        foreach (var batch in Script($"{script}\nGO\nCREATE PROCEDURE dbo.obs_read AS {read}"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var connection = await scratch.OpenAsync(token);
+        await using var command = new SqlCommand("EXEC dbo.obs_read;", connection);
+        return Convert.ToString(await command.ExecuteScalarAsync(token), CultureInfo.InvariantCulture);
+    }
+
+    [Theory]
+    [InlineData("PROCEDURE", "EXEC dbo.obs_item;")]
+    [InlineData("VIEW", "SELECT v FROM dbo.obs_item;")]
+    public async Task An_altered_object_that_already_stands_is_a_second_one_beside_one_in_another_case_that_a_string_makes_where_case_counts(string kind, string read)
+    {
+        // The ALTER is of the object that stood before, so the server runs it whether the string made another or did nothing.
+        var stands = $"CREATE {kind} dbo.obs_Item AS SELECT 0 AS v;";
+        var altered = $"ALTER {kind} dbo.obs_Item AS SELECT 1 AS v;";
+        var made = $"IF OBJECT_ID('dbo.obs_item') IS NULL EXEC('CREATE {kind} dbo.obs_item AS SELECT ''a'' AS v');";
+        foreach (var script in new[] { $"{stands}\nGO\n{altered}\nGO\n{made}", $"{stands}\nGO\n{made}\nGO\n{altered}" })
         {
-            var token = TestContext.Current.CancellationToken;
-            await using var scratch = await server.ScratchAsync(collation);
-            foreach (var batch in Script($"{first}\nGO\n{second}\nGO\nCREATE PROCEDURE dbo.obs_read AS {read}"))
-                await scratch.ExecuteAsync(batch, token);
-            await using var connection = await scratch.OpenAsync(token);
-            await using var command = new SqlCommand("EXEC dbo.obs_read;", connection);
-            return Convert.ToString(await command.ExecuteScalarAsync(token), CultureInfo.InvariantCulture);
+            Assert.Equal("1", await ReadUnder("Latin1_General_100_CI_AS", script, read));
+            Assert.Equal("a", await ReadUnder("Latin1_General_100_CS_AS", script, read));
+        }
+    }
+
+    [Theory]
+    [InlineData("CREATE PROCEDURE dbo.obs_Item AS SELECT 1 AS v;", "CREATE PROCEDURE dbo.obs_item AS SELECT ''a'' AS v", "EXEC dbo.obs_item;")]
+    [InlineData("CREATE VIEW dbo.obs_Item AS SELECT 1 AS v;", "CREATE VIEW dbo.obs_item AS SELECT ''a'' AS v", "SELECT v FROM dbo.obs_item;")]
+    [InlineData("CREATE TABLE dbo.obs_Item (v int NOT NULL); INSERT dbo.obs_Item VALUES (1);", "CREATE VIEW dbo.obs_item AS SELECT ''a'' AS v", "SELECT v FROM dbo.obs_item;")]
+    public async Task A_string_run_where_no_object_of_a_name_is_found_makes_a_second_one_in_another_case_where_case_counts(string first, string made, string read)
+    {
+        // No statement fails under either.
+        var script = $"{first}\nGO\nIF OBJECT_ID('dbo.obs_item') IS NULL EXEC('{made}');";
+        Assert.Equal("1", await ReadUnder("Latin1_General_100_CI_AS", script, read));
+        Assert.Equal("a", await ReadUnder("Latin1_General_100_CS_AS", script, read));
+    }
+
+    [Theory]
+    [InlineData("PROCEDURE dbo.{0} AS SELECT {1} AS v;", "EXEC dbo.obs_Item;")]
+    [InlineData("VIEW dbo.{0} AS SELECT {1} AS v;", "SELECT v FROM dbo.obs_Item;")]
+    [InlineData("FUNCTION dbo.{0}() RETURNS varchar(5) AS BEGIN RETURN {1} END;", "SELECT dbo.obs_Item();")]
+    public async Task An_alter_in_another_case_changes_an_object_that_stood_before_the_script_where_case_counts(string definition, string read)
+    {
+        string As(string verb, string name, string value) => $"{verb} {string.Format(CultureInfo.InvariantCulture, definition, name, value)}";
+        var (created, altered, other) = (As("CREATE", "obs_Item", "1"), As("ALTER", "obs_Item", "1"), As("ALTER", "obs_item", "'a'"));
+
+        // The other stood before. The script then creates the first, or alters one that stood too, and no statement fails.
+        var stood = As("CREATE", "obs_item", "0");
+        Assert.Equal("1", await ReadUnder("Latin1_General_100_CS_AS", $"{stood}\nGO\n{created}\nGO\n{other}", read));
+        Assert.Equal("1", await ReadUnder("Latin1_General_100_CS_AS", $"{stood}\nGO\n{As("CREATE", "obs_Item", "0")}\nGO\n{altered}\nGO\n{other}", read));
+
+        // Where case is ignored there is one object, which each ALTER replaces.
+        Assert.Equal("a", await ReadUnder("Latin1_General_100_CI_AS", $"{created}\nGO\n{other}", read));
+        Assert.Equal("a", await ReadUnder("Latin1_General_100_CI_AS", $"{stood}\nGO\n{altered}\nGO\n{other}", read));
+
+        // haruspex is given the script alone. An altered function is unknown in any case (decision 0080).
+        foreach (var script in new[] { $"{created}\nGO\n{other}", $"{altered}\nGO\n{other}" })
+        {
+            using var dir = new TempDirectory();
+            dir.File("a.sql", script);
+            Assert.Equal(SourceCodes.DefinedTwice, Assert.Single(SqlScriptFolder.Read(dir.Path, collation: "Latin1_General_100_CS_AS", catalogCollation: CatalogCollations.DatabaseDefault).Diagnostics).Code);
+            var either = SqlScriptFolder.Read(dir.Path);
+            Assert.Empty(either.Diagnostics);
+            Assert.NotNull(Assert.Single([.. either.Model.Procedures.Select(p => p.Redefinition), .. either.Model.Functions.Select(f => f.Redefinition), .. either.Model.Views.Select(v => v.Redefinition)]));
         }
     }
 
     [Theory]
     [InlineData("ALTER PROCEDURE dbo.obs_item AS SELECT 'a' AS v;", 208)]
     [InlineData("DROP PROCEDURE dbo.obs_item;", 3701)]
-    public async Task An_alter_or_a_drop_in_another_case_is_refused_where_case_counts(string statement, int refused)
+    public async Task An_alter_or_a_drop_in_another_case_is_refused_where_case_counts_and_no_other_object_stands(string statement, int refused)
     {
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CS_AS");
         var token = TestContext.Current.CancellationToken;

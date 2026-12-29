@@ -13,10 +13,10 @@ public static class Redefinitions
         ArgumentNullException.ThrowIfNull(redefinition);
         if (redefinition.Respelling is { } respelling)
             return $"{redefinition.Name} isn't known: {respelling.Why}";
-        if (redefinition.InAnotherCaseThan is { } earlier)
+        if (redefinition.InAnotherCaseThan is { } other)
         {
-            return $"{redefinition.Name} may be {earlier}, which the script defines before the {Statement(redefinition.Statement)} at {redefinition.At}, or a second object, "
-                + "which it is where the database's collation counts case. Whether it does isn't known, so nor is which definition applies. Write the name in the same case each time.";
+            return $"{redefinition.Name}, which the {Statement(redefinition.Statement)} at {redefinition.At} names, differs only in case from {other}. They are two objects where the "
+                + "database's collation counts case, and haruspex can't tell them apart, so which definition applies isn't known. Write the name in the same case each time.";
         }
 
         return redefinition.Statement == RedefiningStatement.UnreadScript

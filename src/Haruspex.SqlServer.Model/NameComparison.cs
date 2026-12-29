@@ -204,7 +204,7 @@ public sealed partial class NameComparison
     /// Whether two names in a namespace where no two may differ only in case are one, as every lookup there takes them: ignoring
     /// case and trailing spaces. Within such a namespace (a table's columns, a schema's objects: reading refuses a pair, HAR1022) a
     /// name in another case than the one it matches is refused where names are compared by case, so the statement never runs, unless
-    /// it means another of the namespace (<see cref="MayMeet"/>), or an object the source doesn't show (decision 0119, "A known gap").
+    /// it means another of the namespace (<see cref="MayMeet"/>), or an object the source doesn't show (decision 0119, 29 Dec 2026).
     /// </summary>
     /// <param name="a">One name.</param>
     /// <param name="b">The other.</param>

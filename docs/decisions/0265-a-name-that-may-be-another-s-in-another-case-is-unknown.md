@@ -7,7 +7,8 @@ collation counts case and ignores accents: there `[Cafe]` is `Café`, not `cafe`
 them in another case, haruspex trusts neither object. The reason names both, the place and the collation, and says to write each name exactly as it was created.
 
 **Context.** Every lookup of an object or a column ignores case ([decision 0119](0119-names-that-differ-only-in-case-are-an-error.md)). It rested on SQL Server
-refusing a name written in another case than its own where case counts. That is untrue of such a pair, as it is where an object the source doesn't show has the name written (decision 0119, "A known gap"). After `CREATE TABLE dbo.cafe (v int NOT NULL)` and
+refusing a name written in another case than its own where case counts. That is untrue of such a pair, as it is where
+an object that the source doesn't show has the name (decision 0119, 29 Dec 2026). After `CREATE TABLE dbo.cafe (v int NOT NULL)` and
 `CREATE TABLE dbo.[Café] (v varchar(5) NOT NULL)`, `SELECT v FROM dbo.[Cafe]` gives strings, and haruspex said `int`. `ALTER TABLE dbo.[Cafe]` changes the second,
 and haruspex changed the first.
 

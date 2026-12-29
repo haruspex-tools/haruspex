@@ -26,13 +26,57 @@ internal sealed class VariableNames
     private readonly List<(Redefinition Change, bool IsString)> modules = [];
     private readonly List<NameChange> changes = [];
 
+    // By a name that is equal in any case: each spelling once, the first statement that writes it. A project may make a stub in a string for each of thousands of objects.
+    private readonly Dictionary<ObjectName, List<Redefinition>> madeInStrings = [];
+    private readonly Dictionary<ObjectName, List<ObjectName>> defined = [];
+
     /// <summary>Records a script's own statement that changes a procedure, function or view.</summary>
     /// <param name="change">The statement, by the name it writes.</param>
     /// <param name="isString">
     /// Whether a string that the script runs holds it. Such a statement defines nothing, so it counts for the module it names too, unless the script
-    /// runs it before that module's definition, as it does one that makes a stub.
+    /// runs it before that module's definition, as it does one that makes a stub, or it is a <c>CREATE</c>, which is one or is refused. One that makes
+    /// an object of the name in another case counts wherever it is (<see cref="InAnotherCase"/>).
     /// </param>
-    public void Add(Redefinition change, bool isString = false) => modules.Add((change, isString));
+    public void Add(Redefinition change, bool isString = false)
+    {
+        if (isString && (IsCreate(change.Statement) || IsCreateOrAlter(change.Statement)))
+            AddSpelling(madeInStrings, change.Name, change, c => c.Name);
+        if (!isString || !IsCreate(change.Statement))
+            modules.Add((change, isString));
+    }
+
+    /// <summary>Records the name that a script's own <c>CREATE</c>, <c>ALTER</c> or <c>CREATE OR ALTER</c> of a procedure, function or view writes.</summary>
+    /// <param name="name">The name, as it is written.</param>
+    public void Define(ObjectName name) => AddSpelling(defined, name, name, n => n);
+
+    /// <summary>
+    /// For an object, the first string's statement that makes a procedure, function or view of its name in another case, unless the collation is known to ignore case; null when
+    /// none does. Where case counts it is a second object, though every lookup here finds the first by its name
+    /// (observed: A_string_run_where_no_object_of_a_name_is_found_makes_a_second_one_in_another_case_where_case_counts).
+    /// </summary>
+    /// <remarks>
+    /// An object that the source only alters is no exception. The server refuses the <c>ALTER</c> where no object of its name stands, but one may have stood before the script,
+    /// which then shows nothing of it (observed:
+    /// An_altered_object_that_already_stands_is_a_second_one_beside_one_in_another_case_that_a_string_makes_where_case_counts).
+    /// Every definition's name is compared, since the model has the last one's alone: after a <c>CREATE</c> of one, an <c>ALTER</c> may be of the string's.
+    /// </remarks>
+    /// <param name="name">The object's name, as the definition that stands writes it.</param>
+    /// <param name="names">How the database compares names.</param>
+    public Redefinition? InAnotherCase(ObjectName name, NameComparison names)
+    {
+        foreach (var change in madeInStrings.GetValueOrDefault(name) ?? [])
+        {
+            foreach (var other in (defined.GetValueOrDefault(name) ?? []).Prepend(name))
+            {
+                if (!IsSame(change.Name.Schema, other.Schema) || !IsSame(change.Name.Name, other.Name))
+                    return change with { InAnotherCaseThan = other };
+            }
+        }
+
+        return null;
+
+        bool IsSame(string written, string own) => names.Compare(written, own) == NameMatch.Same;
+    }
 
     /// <summary>Records what a script's own statement may do to names.</summary>
     /// <param name="each">What it does to each.</param>
@@ -239,6 +283,21 @@ internal sealed class VariableNames
     /// <summary>Whether a script's own statement runs before the definition that stands, in the same script.</summary>
     private static bool IsBefore(SourceLocation at, SourceSpan definition) =>
         at.File == definition.File && (at.Line, at.Column).CompareTo((definition.Start.Line, definition.Start.Column)) < 0;
+
+    /// <summary>Adds what writes <paramref name="name"/>, unless another there writes it in the same case.</summary>
+    private static void AddSpelling<T>(Dictionary<ObjectName, List<T>> into, ObjectName name, T item, Func<T, ObjectName> nameOf)
+    {
+        if (!into.TryGetValue(name, out var spellings))
+            into[name] = spellings = [];
+        if (!spellings.Select(nameOf).Any(n => n.Schema == name.Schema && n.Name == name.Name))
+            spellings.Add(item);
+    }
+
+    private static bool IsCreate(RedefiningStatement statement) =>
+        statement is RedefiningStatement.CreateProcedure or RedefiningStatement.CreateFunction or RedefiningStatement.CreateView;
+
+    private static bool IsCreateOrAlter(RedefiningStatement statement) =>
+        statement is RedefiningStatement.CreateOrAlterProcedure or RedefiningStatement.CreateOrAlterFunction or RedefiningStatement.CreateOrAlterView;
 
     private static bool IsDrop(RedefiningStatement statement) =>
         statement is RedefiningStatement.DropProcedure or RedefiningStatement.DropFunction or RedefiningStatement.DropView;

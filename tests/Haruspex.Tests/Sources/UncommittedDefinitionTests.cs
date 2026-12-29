@@ -249,6 +249,7 @@ public class UncommittedDefinitionTests
     // A name in another case than the procedure's, in a transaction (decisions 0119 and 0264): the two doubts are apart, and either may be left without the other.
     [Theory]
     [InlineData("CREATE OR ALTER PROCEDURE dbo.P AS SELECT N'x' AS b;")]
+    [InlineData("ALTER PROCEDURE dbo.P AS SELECT N'x' AS b;")]
     [InlineData("DROP PROCEDURE IF EXISTS dbo.P;\nGO\nCREATE PROCEDURE dbo.P AS SELECT N'x' AS b;")]
     public void A_definition_in_another_case_and_in_a_transaction_keeps_each_doubt(string change)
     {
@@ -300,6 +301,9 @@ public class UncommittedDefinitionTests
     [InlineData("CREATE PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER PROCEDURE dbo.x AS SELECT 2 AS a;")]
     [InlineData("CREATE PROCEDURE dbo.x AS SELECT 1 AS a;")]
     [InlineData("CREATE OR ALTER PROCEDURE dbo.x AS SELECT 1 AS a;")]
+    [InlineData("ALTER PROCEDURE dbo.x AS SELECT 1 AS a;")]
+    [InlineData("ALTER PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER PROCEDURE dbo.x AS SELECT 2 AS a;")]
+    [InlineData("ALTER PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER PROCEDURE dbo.X AS SELECT 2 AS a;")]
     [InlineData("CREATE PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nDROP PROCEDURE IF EXISTS dbo.x;\nGO\nCREATE PROCEDURE dbo.X AS SELECT 2 AS a;")]
     [InlineData("CREATE OR ALTER PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nDROP PROCEDURE IF EXISTS dbo.x;\nGO\nCREATE PROCEDURE dbo.X AS SELECT 2 AS a;")]
     public void A_name_in_another_case_than_one_rolled_back_is_in_doubt_and_no_error_where_case_counts(string later)
