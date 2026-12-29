@@ -25,8 +25,9 @@ overwriting a null. So:
 - when the first may be NULL, a NULL before the first value is lost: `""` holds a value in one row and an array of fewer in
   another, and which column a value came from can't be told.
 
-`query()` and `batch()` differ in one way: they keep a NULL before the first value, so several are always an array of every one (read
-in the driver's source, and seen on a server). The types below hold under either rule.
+On the driver's default back end, tedious, `query()` and `batch()` differ in one way: they keep a NULL before the first value, so
+several are always an array of every one. On its other back end they drop it as `execute()` does (both read in the
+source of version 12.7.14, and held by no test). The types below hold under either rule.
 
 `recordset.columns` is keyed by name too, so it describes only the last unnamed column. SqlClient (7.1.1) reads each column as
 `""`, and `GetOrdinal("")` gives the first; what a mapper by name makes of them is its own choice, which haruspex doesn't model.

@@ -809,7 +809,7 @@ documentation, as it stood in December 2026.
   *Databases:* PostgreSQL.
 - **Generate code from the queries you write:** [sqlc](https://sqlc.dev). It writes type-safe code in Go, Kotlin, Python and
   TypeScript, and in other languages through plugins.
-  *Databases:* MySQL, PostgreSQL and SQLite; for Go also ClickHouse, DuckDB, Spanner and SQL Server, in beta.
+  *Databases:* MySQL and PostgreSQL; for Go also SQLite, ClickHouse, DuckDB, Spanner and SQL Server, in beta.
 
 Is yours missing, or described wrongly? Please open an issue.
 

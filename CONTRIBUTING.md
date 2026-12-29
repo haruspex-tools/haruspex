@@ -490,7 +490,8 @@ with both.
 Nothing builds or ships any of them, except the licence texts, which go with the binary.
 
 ScriptDom (MIT) is the only SQL dependency. **DacFx must not be added**: its licence requires anyone who
-redistributes it to indemnify Microsoft, which haruspex's maintainer doesn't take on for a free tool. DACPACs will
+redistributes it to indemnify Microsoft. The packages haruspex ships carry the libraries it uses, so they would redistribute it, and its
+maintainer doesn't take that on for a free tool. DACPACs will
 be read directly from their `model.xml`. Snapshot tests use a small helper in the repository rather than a
 snapshot library; `tests/Haruspex.Tests/Snapshotting/README.md` says why.
 

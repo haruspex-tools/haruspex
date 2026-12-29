@@ -56,7 +56,7 @@ and to give a reason where it says unknown. Code written from the IR keeps that 
 2. **Say what you widened, in the code you write.** A reader of the output can't tell a claim you dropped from one haruspex
    never made unless a comment says so. Go through every property of a type, not only those you use.
 3. **Never drop a kind of type you don't handle.** End a `switch` over `type.kind` with every kind named, or with an error. In
-   TypeScript the compiler tells you which kinds are left, if no `default` takes them.
+   TypeScript, a `default` that assigns the type to a `const` of type `never` makes the compiler stop while a kind is left.
 4. **An unknown is an unknown.** Write the target's widest type for it, with its reason beside it.
 5. **Escape every text the database gives you**, names and descriptions alike. Either may hold a quote, a line break or `*/`, and what
    follows the end of a string or a comment is code, and runs. How to escape depends on the place:
@@ -216,7 +216,7 @@ language. There a number handed back as a bigint or as text must have all its di
 which is what `JSON.parse` gives. What `check` hands back in this view is values, not text: a backend that runs in another process
 parses what that process wrote. Parsing the text the kit gave and handing that back would pass, and show nothing of your backend.
 In both views, columns with no name share the key `""`, as that driver's `execute()` gives them, which haruspex's own functions call:
-of several, it drops the nulls before the first value. Its `query()` and `batch()` keep them.
+of several, it drops the nulls before the first value. On the driver's default back end, tedious, its `query()` and `batch()` keep them.
 
 ### What a target can't refuse
 
@@ -287,9 +287,11 @@ them. Until 1.0 any release may change the format; from 1.0 a minor version only
 what the others claim. A backend meets it when it takes a newer version of the package, whose `readIr` then reads documents the
 backend wasn't written for.
 
-The compiler shows only some of it. In TypeScript it stops at a `switch` that names every kind and has no `default`, and nowhere
-for a new optional property. So have the backend say which versions it was written for, and stop at any other. A document is
-labelled with a new version only when it holds something that version added, so this refuses no document that holds nothing new:
+The compiler shows only some of it. In TypeScript it stops at a `switch` whose `default` assigns the type to a `never` (rule 3,
+above), and nowhere for a new optional property. So have the backend say which versions it was written for, and stop at any other. A document is
+labelled with a new version only when it holds something that version added, so this refuses no document that holds nothing new. The
+one exception is 1.0, which every document is labelled with from that release on, whatever it holds
+([decision 0168](decisions/0168-from-1-0-a-minor-version-of-the-ir-only-adds.md)):
 
 ```ts
 const known: Record<IrDocument["irVersion"], true> = { "0.46": true, "0.47": true, "0.48": true, "0.49": true };

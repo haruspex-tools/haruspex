@@ -47,7 +47,7 @@ export type ConformanceOptions = {
    *
    * In both, a JSON result with no value is null, and a rowset that didn't arrive is an empty list. A rowset's columns with no name
    * share the key `""`, as the `mssql` driver's `execute()` gives them: one is its value, several are a list, and nulls before the
-   * first value are dropped. Its `query()` and `batch()` keep those nulls.
+   * first value are dropped. On its default back end, tedious, its `query()` and `batch()` keep those nulls.
    */
   readonly view: "json" | "mssql";
   /**
