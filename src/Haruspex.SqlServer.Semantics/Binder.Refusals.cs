@@ -266,7 +266,7 @@ public sealed partial class Binder
     /// <paramref name="refused"/>, if any, and whether it is the error SQL Server surely gives (<see cref="Sure"/>). In a view or
     /// inline function, <paramref name="rowsetsFound"/>: a built-in rowset function the level doesn't find refuses it in its place in
     /// the order, which the caller gives with the definition's other refusals, so any other is read with its own columns.
-    /// Elsewhere such a function defers its statement, so one counts as a name that may be missing.
+    /// Elsewhere such a function defers its statement, so one the level may lack counts as a name that may be missing.
     /// </summary>
     /// <remarks>
     /// A multi-statement function's RETURNS table is declared outside its body, so its columns are <paramref name="given"/>. Where a name may be missing, one of
@@ -319,8 +319,8 @@ public sealed partial class Binder
     /// <param name="trigger">The trigger it is, or null.</param>
     /// <param name="created">Whether SQL Server surely creates a view or function it names, before it.</param>
     /// <param name="rowsetsFound">
-    /// Whether a built-in rowset function is a source with its own columns, as in a view or inline function, where one the level
-    /// doesn't find is a refusal in its place; otherwise one counts as a name that may be missing.
+    /// Whether a built-in rowset function the level may lack is a source with its own columns, as in a view or inline function, where one the level
+    /// doesn't find is a refusal in its place; otherwise it counts as a name that may be missing.
     /// </param>
     /// <param name="given">Column names the definition gives outside its text, as a multi-statement function's RETURNS table does.</param>
     /// <param name="functions">Whether a scalar function it calls must be there too (<see cref="ModuleRefusal.OverMissingFunctions"/>).</param>
@@ -328,7 +328,7 @@ public sealed partial class Binder
     {
         var named = new NamesWritten();
         definition.Accept(named);
-        if (named.Unmodelled || (named.Rowsets.Count > 0 && !rowsetsFound))
+        if (named.Unmodelled || (!rowsetsFound && named.Rowsets.Any(r => !(Model.CompatibilityLevel >= RowsetFunctions.LevelOf(r.Function)))))
             return false;
 
         // A trigger on a table or view that isn't there is refused for that (8197), whatever else is wrong with it.
@@ -338,11 +338,12 @@ public sealed partial class Binder
         // What each name of a source stands for, and every column name the definition may take from them or give.
         var sources = new List<(string Exposed, IReadOnlyList<string> Columns)>();
         var columns = new List<string>(named.Given.Concat(given ?? []));
-        foreach (var (exposed, rowsetColumns) in named.Rowsets)
+        foreach (var (exposed, rowsetColumns, _) in named.Rowsets)
         {
-            if (rowsetColumns is null)
+            // Whether STRING_SPLIT gives ordinal isn't known for every flag, which matters only to what reads a column of that name.
+            if (rowsetColumns is null && named.Columns.Any(c => Model.Names.Compare(c[^1].Value, "ordinal") != NameMatch.Different))
                 return false;
-            sources.Add((exposed, rowsetColumns));
+            sources.Add((exposed, rowsetColumns ?? ["value"]));
         }
 
         foreach (var table in named.Tables)
@@ -508,7 +509,7 @@ public sealed partial class Binder
         public List<SchemaObjectFunctionTableReference> Calls { get; } = [];
 
         /// <summary>Each built-in rowset function read, by the name it is known by, with its columns where they are known.</summary>
-        public List<(string Exposed, IReadOnlyList<string>? Columns)> Rowsets { get; } = [];
+        public List<(string Exposed, IReadOnlyList<string>? Columns, BuiltInFunction Function)> Rowsets { get; } = [];
 
         public List<ObjectName> Functions { get; } = [];
 
@@ -555,13 +556,13 @@ public sealed partial class Binder
                 case OpenJsonTableReference openJson:
                     Rowsets.Add((openJson.Alias?.Value ?? "OPENJSON", openJson.SchemaDeclarationItems.Count == 0
                         ? ["key", "value", "type"]
-                        : [.. openJson.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)]));
+                        : [.. openJson.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)], RowsetFunctions.OpenJson));
                     break;
                 case GlobalFunctionTableReference { Name.Value: var function } rowset when BuiltInFunctions.Named(function, FunctionForm.Rowset) is { } builtIn
                     && (builtIn == RowsetFunctions.StringSplit || builtIn == RowsetFunctions.GenerateSeries || builtIn == RowsetFunctions.RegexpMatches || builtIn == RowsetFunctions.RegexpSplitToTable):
                     Rowsets.Add((rowset.Alias?.Value ?? function, builtIn == RowsetFunctions.StringSplit ? SplitCall.ColumnsOf(rowset)
                         : builtIn == RowsetFunctions.GenerateSeries ? ["value"]
-                        : RegexpTableCall.ColumnsOf(builtIn)));
+                        : RegexpTableCall.ColumnsOf(builtIn), builtIn));
                     break;
                 default:
                     Unmodelled = true;

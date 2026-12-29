@@ -1,3 +1,5 @@
+using Haruspex.Diagnostics;
+
 namespace Haruspex.Tests.Inference;
 
 // A built-in rowset function the declared level doesn't have, wherever it stands: a view or inline function over it is never created
@@ -75,6 +77,27 @@ public partial class RefusedObjectTests
         Assert.Empty(IrNavigation.Results(guarded));
         Assert.Equal(2, IrNavigation.Results(maybe).Count);
         Assert.Equal(3, IrNavigation.Results(at).Count);
+    }
+
+    [Theory]
+    [InlineData("STRING_SPLIT(w.vm, ',')", 130)]
+    [InlineData("OPENJSON(w.vm)", 130)]
+    [InlineData("GENERATE_SERIES(1, 5)", 160)]
+    [InlineData("REGEXP_MATCHES('a', 'a')", 170)]
+    [InlineData("REGEXP_SPLIT_TO_TABLE('a', 'a')", 170)]
+    public void What_is_refused_beside_a_rowset_function_is_warned_of_from_the_level_that_has_it(string call, int from)
+    {
+        // Observed: What_refuses_a_statement_that_reads_a_rowset_function_the_level_has_is_said.
+        List<Diagnostic> At(int? level, string more = "") =>
+            Refusals(InKind("procedure", "", $"SELECT ABS(w.x) AS z FROM dbo.w AS w CROSS APPLY {call} AS q{more}", "Latin1_General_100_CI_AS", level, Typed).Outcome);
+
+        Assert.Contains("(error 206)", Assert.Single(At(from)).Message, StringComparison.Ordinal);
+        Assert.Single(At(170));
+        Assert.Empty(At(from - 10));
+
+        // Without a declared level the function may not be there, and beside a table that isn't there the statement is put off at every level.
+        Assert.Empty(At(null));
+        Assert.Empty(At(170, " CROSS JOIN dbo.nowhere AS o"));
     }
 
     private static TheoryData<string, string, int, string> RowsetsCrossed()
