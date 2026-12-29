@@ -168,4 +168,35 @@ public class DeclaredNotNullObservationTests(SqlServerFixture server)
         // The server takes the column for never null, but doesn't fold the test of it away. So what follows the test may be claimed never null.
         Assert.Equal($"seen: {seen}", (await clr.CallAsync($"CREATE TABLE #seen (v sql_variant NULL); INSERT #seen EXEC (N'{Quoted(Rounds + query)}'); SELECT IIF(COUNT(*) > COUNT(v), 'null', 'none') AS seen FROM #seen; DROP TABLE #seen;")).ToString());
     }
+
+    [Fact]
+    public async Task No_piece_of_a_json_document_is_null_and_a_nested_one_of_no_rows_is_refused()
+    {
+        await using var clr = await Database();
+
+        // Read as they arrive, since INSERT … EXEC refuses FOR JSON (13602). A document of many rows comes in many pieces, and one of no rows in none.
+        var pieces = (await clr.CallAsync(Json("SELECT i.id AS a FROM dbo.item AS i FOR JSON PATH"))).ToString();
+        Assert.StartsWith("v: [{\"a\":1}", pieces, StringComparison.Ordinal);
+        Assert.Contains(";", pieces, StringComparison.Ordinal);
+        Assert.DoesNotContain("null", pieces, StringComparison.Ordinal);
+        Assert.Equal("v: ", (await clr.CallAsync(Json("SELECT i.id AS a FROM dbo.item AS i WHERE i.id < 0 FOR JSON PATH"))).ToString());
+        Assert.Equal("v: [{\"a\":null}]", (await clr.CallAsync(Json("SELECT CAST(NULL AS int) AS a FOR JSON PATH, INCLUDE_NULL_VALUES"))).ToString());
+        Assert.Equal("v: [{}]", (await clr.CallAsync(Json("SELECT CAST(NULL AS int) AS a FOR JSON PATH"))).ToString());
+        Assert.Equal(11553, await clr.ErrorAsync(Json("SELECT (SELECT i.id AS a FROM dbo.item AS i WHERE i.id < 0 FOR JSON PATH) AS v")));
+
+        static string Json(string query) => $"EXEC (N'{Quoted(query)}') WITH RESULT SETS ((v nvarchar(max) NOT NULL));";
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task A_not_null_column_lets_the_null_through_the_procedures_between(int between)
+    {
+        await using var clr = await Database();
+        await clr.ExecuteAsync("CREATE PROCEDURE dbo.inner_one AS EXEC (N'SELECT ISNULL(x.text, ''none'') AS v FROM dbo.again AS x WHERE x.text IS NOT NULL');");
+        await clr.ExecuteAsync("CREATE PROCEDURE dbo.middle_1 AS EXEC dbo.inner_one;");
+        await clr.ExecuteAsync("CREATE PROCEDURE dbo.middle_2 AS EXEC dbo.middle_1;");
+
+        Assert.Equal("seen: null", await Outcome(clr, $"EXEC dbo.middle_{between}", "(v varchar(10) NOT NULL)"));
+    }
 }

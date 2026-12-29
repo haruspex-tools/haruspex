@@ -146,4 +146,18 @@ public class DeclaredNotNullTests
         Assert.Contains("fails the call (11553)", warning.Message, StringComparison.Ordinal);
         Assert.Equal(reaches, warning.Message.Contains("reaches the caller", StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData("SELECT m.id AS a FROM inv.meter AS m FOR JSON PATH")]
+    [InlineData("SELECT m.note AS a FROM inv.meter AS m WHERE m.id < 0 FOR JSON AUTO, INCLUDE_NULL_VALUES")]
+    public void A_declared_not_null_holds_over_json_whose_pieces_are_never_null(string body) =>
+        Assert.Empty(Why(Declared(body, "(v nvarchar(max) NOT NULL)")));
+
+    [Fact]
+    public void The_warning_says_the_null_may_reach_the_caller_where_the_columns_type_is_not_known()
+    {
+        var run = InferProcedure.Inferred("inv.p", [.. Schema, ("q.sql", "CREATE PROCEDURE inv.q AS SELECT g.v FROM inv.gone AS g;"), ("p.sql", $"CREATE PROCEDURE inv.p AS EXEC inv.q WITH RESULT SETS ({Text});")]);
+
+        Assert.All(run.Diagnostics.Where(d => d.Code.ToString() == "HAR2104"), d => Assert.Contains("reaches the caller", d.Message, StringComparison.Ordinal));
+    }
 }

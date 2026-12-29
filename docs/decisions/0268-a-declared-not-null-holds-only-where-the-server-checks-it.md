@@ -6,7 +6,8 @@
 
 - one with the reason `computed-again` ([decision 0150](0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md));
 - one that a `UNION`, a `UNION ALL` or a `VALUES` list of several rows converts to its column's type, where that conversion may give NULL by the caller's options;
-- one of a query haruspex doesn't read: dynamic SQL, a procedure the source doesn't hold or whose body can't be read, or a column whose type isn't known.
+- one of a query haruspex doesn't read: dynamic SQL, a procedure the source doesn't hold or whose body can't be read, or a column whose type isn't known. So is a column that such a
+  procedure's own declared results say may be null, however many procedures pass the rows on. One they say is never null stays so.
 
 It takes the reason of the query's column, or `computed-again` with a detail that says the query isn't known. Everywhere else it is never null, as
 [decision 0142](0142-a-call-s-declared-result-sets-are-its-type.md) says.
@@ -46,5 +47,5 @@ an `ISNULL` of such a value for nullable, where the server takes it for never nu
 
 **What is not known.** Whether anything else makes the server take for never null a column that can be NULL. Several hundred forms found these two. Only SQL Server 2025 was tried.
 
-**In the code:** `Walker.LettingThrough`, `Walker.DeclaredUnread` (`Walker.ResultSets.cs`), `Typer.LetThrough` (`Typer.ResultSets.cs`), `FieldShape.LetThrough`, `Value.ListConverted`, `Typer.SetNulls`;
+**In the code:** `Walker.LettingThrough`, `Walker.DeclaredUnread`, `Walker.MayLetThrough` (`Walker.ResultSets.cs`), `Typer.LetThrough` (`Typer.ResultSets.cs`), `FieldShape.LetThrough`, `Value.ListConverted`, `Typer.SetNulls`;
 `DeclaredNotNullTests` and `DeclaredNotNullObservationTests`.

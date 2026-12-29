@@ -577,7 +577,7 @@ internal sealed partial class Walker
         var track = ResultTrack.None;
         foreach (var result in declaration.Results)
             track = track.Append(new ResultShape(result.Encoding, IrShapes.ToShape(result.Type, declaration.Types, $"The declared results of {name}", at), result.AbsentBecause, result.Cardinality) { MissingBecause = result.MissingBecause }, at);
-        return track;
+        return track.Changed((_, set) => MayLetThrough(set, name.ToString(), at));
     }
 
     private static IrUnknownReason Reason(UnknowableCallKind kind) => kind switch

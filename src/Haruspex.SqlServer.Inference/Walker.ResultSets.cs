@@ -115,6 +115,15 @@ internal sealed partial class Walker
                 ? NullReasons.None
                 : NotRead(call, at)));
 
+    /// <summary>
+    /// A set of declared results, whose nullable columns may hold a NULL that a call's <c>NOT NULL</c> lets through, since the query that gives them isn't
+    /// read. The mark goes with the set through every procedure that passes it on.
+    /// </summary>
+    private static ResultShape MayLetThrough(ResultShape set, string callee, SourceLocation at) =>
+        set.Encoding != IrEncoding.Json && set.Shape is ArrayShape { Items: ObjectShape row } rows
+            ? set with { Shape = rows with { Items = row with { Fields = [.. row.Fields.Select(f => f.NullableBecause.Count > 0 ? f with { LetThrough = NotRead(callee, at) } : f)] } } }
+            : set;
+
     /// <summary>The reason a <c>NOT NULL</c> column is nullable where the query that gives it isn't read.</summary>
     private static EquatableArray<IrNullReason> NotRead(string call, SourceLocation at) =>
     [
@@ -215,7 +224,7 @@ internal sealed partial class Walker
         }
 
         if (why is null && declared.NullableBecause.Count == 0 && returned.NullableBecause.Count > 0)
-            why = $"it is declared NOT NULL, but the callee's may be null, which fails the call (11553){(returned.LetThrough.Count > 0 ? " or, where SQL Server takes the callee's for never null, reaches the caller" : null)}";
+            why = $"it is declared NOT NULL, but the callee's may be null, which fails the call (11553){(returned.LetThrough.Count > 0 || returned.NullableBecause.Any(r => r.Rule == IrNullRule.Unknown) ? " or, where SQL Server takes the callee's for never null, reaches the caller" : null)}";
         if (why is null)
             return;
 

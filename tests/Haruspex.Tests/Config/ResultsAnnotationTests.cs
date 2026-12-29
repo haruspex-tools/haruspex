@@ -458,4 +458,29 @@ public class ResultsAnnotationTests
         var row = Row(run.Expected(), "dir.renamed");
         Assert.Equal(annotated ? ["failure"] : ["id", "done", "failure"], row.Fields.Where(f => f.Nullable).Select(f => f.Name));
     }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    public void What_a_declaration_says_may_be_null_may_be_null_through_the_procedures_between(int between, bool annotated)
+    {
+        // The callee isn't read, so its NULL may be one that a call's NOT NULL lets through, however many procedures pass its rows on.
+        var run = Run("dir.renamed", annotated ? On() : "", annotated ? "" : $$"""  "procedures": { "dir.apply_changes": { {{ChangesInConfig}} } } """, files: ("db/renamed.sql", $"""
+            CREATE PROCEDURE dir.middle_1 AS EXEC dir.apply_changes N'x';
+            GO
+            CREATE PROCEDURE dir.middle_2 AS EXEC dir.middle_1;
+            GO
+            CREATE PROCEDURE dir.renamed AS
+            EXEC dir.middle_{between} WITH RESULT SETS ((id int NOT NULL, done varchar(10) NOT NULL, failure nvarchar(100) NOT NULL));
+            """));
+
+        var failure = Assert.Single(Row(run.Expected(), "dir.renamed").Fields, f => f.Nullable);
+        Assert.Equal("failure", failure.Name);
+        var why = Assert.Single(failure.NullableBecause);
+        Assert.Equal(IrNullRule.ComputedAgain, why.Rule);
+        Assert.Contains("dir.apply_changes", why.Detail, StringComparison.Ordinal);
+        Assert.All(run.Diagnostics.Where(d => d.Code.ToString() == "HAR2104" && d.Message.Contains("11553", StringComparison.Ordinal)), d => Assert.Contains("reaches the caller", d.Message, StringComparison.Ordinal));
+    }
 }
