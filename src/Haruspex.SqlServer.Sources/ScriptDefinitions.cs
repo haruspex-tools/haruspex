@@ -27,7 +27,8 @@ namespace Haruspex.SqlServer.Sources;
 /// A name is looked up ignoring case, but where the database counts it <c>CREATE OR ALTER</c> of <c>dbo.cafe</c> makes a second object beside
 /// <c>dbo.Cafe</c>, and a <c>DROP … IF EXISTS</c> of it finds none, both without an error (observed: the same class). So where the name differs in case from
 /// that of what stands, the collation says whether it is that object's; where that isn't known, the definition is in doubt for the rest of the script
-/// (<c>docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md</c>). An <c>ALTER</c> asks nothing: where the name isn't the object's, it is refused.
+/// (<c>docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md</c>). An <c>ALTER</c> asks nothing and is taken for the object's,
+/// which is wrong where case counts and an object of the name it writes stood before the script (a known gap: the same decision).
 /// </para>
 /// </remarks>
 /// <typeparam name="T">A procedure, a function, a view's definition, or a synonym.</typeparam>
@@ -104,7 +105,7 @@ internal sealed class ScriptDefinitions<T>(NameComparison names, List<Diagnostic
         if (state.Dropped || (state.Standing is { } standing && !sameKind(standing, definition)))
             return;
 
-        // Whatever stood, or may have, the ALTER replaces it; if nothing did, it is refused and there is none. So it stands.
+        // Whatever stood, or may have, the ALTER replaces it; if nothing did, it is refused and there is none. So it stands, but for the gap the remarks name.
         Set(name, state with { Name = name, Standing = definition, At = at, Why = state.Why ?? why, Doubt = null, MaybeDropped = null, Within = within });
     }
 
