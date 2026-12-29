@@ -117,27 +117,55 @@ internal static class JsonTextNotes
 
         public override void ExplicitVisit(BinaryExpression node)
         {
-            if (!Record(node))
+            if (node.BinaryExpressionType != BinaryExpressionType.Add)
+            {
                 base.ExplicitVisit(node);
+                return;
+            }
+
+            // a + b + c is (a + b) + c, and each of the two may be a construction. The parts are read once for the whole chain, since reading them again for each + in it would take the square of its length.
+            List<BinaryExpression> chain = [node];
+            while (Typer.Strip(chain[^1].FirstExpression) is BinaryExpression { BinaryExpressionType: BinaryExpressionType.Add } inner)
+                chain.Add(inner);
+            chain.Reverse();
+            var parts = new List<ScalarExpression>();
+            Flatten(chain[0].FirstExpression, parts);
+            var ends = new List<int>();
+            foreach (var plus in chain)
+            {
+                Flatten(plus.SecondExpression, parts);
+                ends.Add(parts.Count);
+            }
+
+            // The outermost, as it is when each is visited from the outside in; then what is beside it.
+            var closed = Closes(parts);
+            var found = chain.Count - 1;
+            while (found >= 0 && !(closed.Contains(ends[found]) && IsJson(chain[found], parts[..ends[found]])))
+                found--;
+            if (found >= 0)
+                Record(chain[found]);
+            else
+                chain[0].FirstExpression.Accept(this);
+            foreach (var plus in chain.Skip(found < 0 ? 0 : found + 1))
+                plus.SecondExpression.Accept(this);
         }
 
         public override void ExplicitVisit(FunctionCall node)
         {
-            if (!Record(node))
+            if (Bracketed(node) || QuotedWs(node))
+                Record(node);
+            else
                 base.ExplicitVisit(node);
         }
 
-        private bool Record(ScalarExpression node)
+        private void Record(ScalarExpression node)
         {
-            if (!Bracketed(node) && !QuotedWs(node))
-                return false;
             var aggregates = new AggregateFinder();
             node.Accept(aggregates);
 
             // Over a path's steps no constructor builds it: the server refuses json_arrayagg there (174), so there is no advice to give.
             if (!aggregates.OverPath)
                 Found.Add((node, aggregates.Found));
-            return true;
         }
     }
 
@@ -158,7 +186,6 @@ internal static class JsonTextNotes
 
     /// <summary>
     /// A concatenation whose text is a JSON array or object, not all literals, that shows it is JSON (<see cref="JsonTextNotes"/>).
-    /// An object's own first brace shows nothing, so it is not counted.
     /// </summary>
     private static bool Bracketed(ScalarExpression node)
     {
@@ -166,7 +193,16 @@ internal static class JsonTextNotes
             return false;
         var parts = new List<ScalarExpression>();
         Flatten(node, parts);
-        if (parts is not [StringLiteral first, .., StringLiteral] || first.Value.TrimStart() is not ['[' or '{', ..] opening || parts.All(p => p is StringLiteral) || !LexesAsJson(parts))
+        return Closes(parts).Contains(parts.Count) && IsJson(node, parts);
+    }
+
+    /// <summary>
+    /// Whether a concatenation whose parts' text is one JSON array or object (<see cref="Closes"/>), not all literals, shows that it is JSON.
+    /// An object's own first brace shows nothing, so it is not counted.
+    /// </summary>
+    private static bool IsJson(ScalarExpression node, List<ScalarExpression> parts)
+    {
+        if (parts is not [StringLiteral first, .., StringLiteral] || first.Value.TrimStart() is not ['[' or '{', ..] opening || parts.All(p => p is StringLiteral))
             return false;
         var builders = new JsonBuilderFinder();
         node.Accept(builders);
@@ -203,16 +239,22 @@ internal static class JsonTextNotes
         && function == ScalarFunctions.CharOf;
 
     /// <summary>
-    /// Whether the parts' text is one JSON array or object, each part that is not a literal read as a value, as text where it is
+    /// After how many of the parts, from the first, their text is one JSON array or object, each part that is not a literal read as a value, as text where it is
     /// inside a string, or, where a key goes, as a key or as members: the lexical shape of JSON, not its content.
+    /// More than one number where only white space follows.
     /// </summary>
-    private static bool LexesAsJson(List<ScalarExpression> parts)
+    private static HashSet<int> Closes(List<ScalarExpression> parts)
     {
+        var closed = new HashSet<int>();
+        var read = 0;
         var open = new Stack<char>();
         var expect = 'v'; // v a value, c a comma or a close, k a key or a close, m after a key or members, : a colon, s inside a string, d done
         var key = false;
         foreach (var part in parts)
         {
+            if (expect == 'd')
+                closed.Add(read);
+            read++;
             if (IsWhitespace(part) && expect is not 's')
                 continue;
             if (part is not StringLiteral { Value: var text })
@@ -222,7 +264,7 @@ internal static class JsonTextNotes
                 else if (expect is 'k')
                     expect = 'm';
                 else if (expect is not 's')
-                    return false;
+                    return closed;
                 continue;
             }
 
@@ -277,12 +319,14 @@ internal static class JsonTextNotes
                         expect = 'c';
                         break;
                     default:
-                        return false;
+                        return closed;
                 }
             }
         }
 
-        return expect == 'd';
+        if (expect == 'd')
+            closed.Add(read);
+        return closed;
     }
 
     /// <summary>Whether a <c>string_agg</c>, <c>concat_ws</c>, a JSON constructor, <c>json_query</c> or <c>FOR JSON</c> is written in an expression.</summary>

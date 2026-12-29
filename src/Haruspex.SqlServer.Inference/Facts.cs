@@ -227,6 +227,20 @@ internal sealed class Facts
             ofRows = null;
         }
 
+        /// <summary>The same proofs, of a branch's conditions, to add to without changing these.</summary>
+        public Found Copy()
+        {
+            var copy = new Found(strength, query, Own) { Rolled = Rolled, ofRows = ofRows };
+            foreach (var (source, keys) in values)
+                copy.values[source] = [.. keys];
+            copy.rows.UnionWith(rows);
+            copy.variables.UnionWith(variables);
+            copy.aggregates.UnionWith(aggregates);
+            foreach (var (source, keys) in sets)
+                copy.sets[source] = keys.ToDictionary(k => k.Key, k => k.Value.ToList());
+            return copy;
+        }
+
         internal Facts AddedTo(Facts facts) => new(facts.frames.Add(ToFrame()));
 
         private Frame ToFrame() => new(

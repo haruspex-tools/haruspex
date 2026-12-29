@@ -342,10 +342,11 @@ split into parts along the constructs it covers. The families today:
 | Objects a statement renames or moves | `RenamedObjectTests`, and `ObjectNameTextTests` in `tests/Haruspex.Tests/Sources` | `RenamedObjectObservationTests` | none | [binding](docs/internals/03-binding.md) |
 | Query files | `QueryFileTests` | `QueryParameterObservationTests`, `QueryTextObservationTests`, `QueryFileSeparatorObservationTests` | the invented shop in `InferQuery.Shop` (`tests/Shared`) | "Query files", [decision 0059](docs/decisions/0059-a-query-file-s-parameters-are-typed-from-their-uses.md) |
 
-Seventeen classes are named otherwise, for what they cover across families: `ConstructTests` (queries, results and sources
+Eighteen classes are named otherwise, for what they cover across families: `ConstructTests` (queries, results and sources
 in general, with `FOR JSON`'s rules in `ForJsonObservationTests` and `tests/fixtures/orders`), `FactFlowTests` (facts a
 value carries through expressions), `ValueEqualityTests` (the laws equality of values and shapes keeps, over a generated
-sample), `LatticeLawTests` (the laws of each fact's lattice and of the join of values, over a generated sample), `FixedPointTests`
+sample), `LatticeLawTests` (the laws of each fact's lattice and of the join of values, over a generated sample),
+`ProducedListTests` (the results the paths of a body return, kept as a list and as a set), `FixedPointTests`
 (the one iteration every solver uses), `FactsTests` (the one environment of what filters and branches prove),
 `CatalogueSweepTests` (every built-in type through every operator, with `CatalogueSweepGridTests` checking each type against
 the server), `OpaqueSweepTests` (a value of no type haruspex models through everything that takes one, with `OpaqueSweepGridTests`

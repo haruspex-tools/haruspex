@@ -322,9 +322,10 @@ internal static partial class ParameterReads
 
         public override void Visit(VariableReference node)
         {
-            if (!taken.Contains(node) && candidates.Contains(new LocalName(node.Name)))
+            // Only the first use is kept, so the text of the statement is made for no other.
+            if (!taken.Contains(node) && candidates.Contains(new LocalName(node.Name)) && !Stopped.ContainsKey(new LocalName(node.Name)))
                 Stop(new LocalName(node.Name), IrNotInferredBecause.OtherUse, $"{node.Name} is used here other than by a JSON read: {FragmentText.OneLine(Current())}", node);
-            foreach (var other in candidates.Where(c => c != new LocalName(node.Name) && NameComparison.Server.May(c.Text, node.Name)))
+            foreach (var other in candidates.Where(c => c != new LocalName(node.Name) && !Stopped.ContainsKey(c) && NameComparison.Server.May(c.Text, node.Name)).ToList())
                 Stop(other, IrNotInferredBecause.OtherUse, $"{node.Name}, which may be {other} by another spelling, is used here: {FragmentText.OneLine(Current())}", node);
         }
 

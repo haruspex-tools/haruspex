@@ -53,12 +53,16 @@ internal sealed partial class Typer
     {
         bool Impossible(Func<ScalarExpression, bool> target) => (Possible(condition, target) & took) == Truth.None;
 
+        // Each column, variable and aggregate once, however often the condition names it: the answer is the same, and each asks for the whole condition.
+        var columns = new HashSet<(BoundSource, ColumnKey)>(new SourceAndKey());
+        var variables = new HashSet<VariableResolution>();
+        var aggregates = new HashSet<AggregateKey>();
         foreach (var operand in Operands(condition))
         {
             switch (operand)
             {
                 case ColumnReferenceExpression { ColumnType: ColumnType.Regular } column when Bound(column, scope) is var (source, key):
-                    if (Impossible(e => e is ColumnReferenceExpression c && Bound(c, scope) is var (s, k) && ReferenceEquals(s, source) && k == key))
+                    if (columns.Add((source, key)) && Impossible(e => e is ColumnReferenceExpression c && Bound(c, scope) is var (s, k) && ReferenceEquals(s, source) && k == key))
                     {
                         found.Value(source, key);
                         found.Row(source);
@@ -66,12 +70,12 @@ internal sealed partial class Typer
 
                     break;
                 case VariableReference variable:
-                    if (Binder.Resolve(variable, scope.Names) is var proved && Impossible(e => e is VariableReference v && Binder.Resolve(v, scope.Names) == proved))
+                    if (Binder.Resolve(variable, scope.Names) is var proved && variables.Add(proved) && Impossible(e => e is VariableReference v && Binder.Resolve(v, scope.Names) == proved))
                         found.Variable(proved.Name);
                     break;
                 case FunctionCall call when IsAggregate(call) && scope.Query is not null:
                     var aggregate = AggregateKey.Of(call);
-                    if (Impossible(e => e is FunctionCall c && IsAggregate(c) && AggregateKey.Of(c) == aggregate))
+                    if (aggregates.Add(aggregate) && Impossible(e => e is FunctionCall c && IsAggregate(c) && AggregateKey.Of(c) == aggregate))
                         found.Aggregate(aggregate);
                     break;
             }
@@ -118,15 +122,27 @@ internal sealed partial class Typer
     private Value Branches(TSqlFragment at, IReadOnlyList<(BooleanExpression When, ScalarExpression Then)> whens, ScalarExpression? otherwise, ReadScope scope)
     {
         var results = new List<(ScalarExpression Expression, Value? Value)>();
-        var failed = new List<BooleanExpression>();
+
+        // What the WHENs so far prove by not being taken, kept from one to the next: proving each again for every branch would take the square of their number.
+        var failed = new Facts.Found(Facts.Proof.OfTheValue, scope.Query, []);
         foreach (var (when, then) in whens)
         {
-            results.Add((then, IsNullLiteral(then) ? null : Expression(then, scope.Branching(Branch(failed, when, scope)))));
-            failed.Add(when);
+            if (IsNullLiteral(then))
+            {
+                results.Add((then, null));
+            }
+            else
+            {
+                var proved = failed.Copy();
+                Prove(when, Truth.True, scope, proved);
+                results.Add((then, Expression(then, scope.Branching(proved))));
+            }
+
+            Prove(when, Truth.False | Truth.Unknown, scope, failed);
         }
 
         if (otherwise is not null)
-            results.Add((otherwise, IsNullLiteral(otherwise) ? null : Expression(otherwise, scope.Branching(Branch(failed, null, scope)))));
+            results.Add((otherwise, IsNullLiteral(otherwise) ? null : Expression(otherwise, scope.Branching(failed))));
 
         // What the filters prove may leave some branches, or no branch at all, never taken (Reached); the type is still the
         // CASE's, over every result (observed: A_case_decided_by_a_filter_keeps_the_type_of_every_result).

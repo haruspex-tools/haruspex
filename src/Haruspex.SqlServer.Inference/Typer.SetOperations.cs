@@ -199,8 +199,24 @@ internal sealed partial class Typer
         /// What the server combines in this step: its two sides, and in the place of one that is the same operation, that one's, unless it is an
         /// <c>EXCEPT</c> (<see cref="QueryChain"/>).
         /// </summary>
-        public IEnumerable<SetNode> Run => new[] { Left, Right ?? Removed }.OfType<SetNode>()
-            .SelectMany(side => side.Kind == Kind && Kind?.Type != BinaryQueryExpressionType.Except ? side.Run : [side]);
+        public List<SetNode> Run()
+        {
+            // One list for the whole run: an iterator for each step would pass every query through all those above it.
+            var parts = new List<SetNode>();
+            Add(this);
+            return parts;
+
+            void Add(SetNode step)
+            {
+                foreach (var side in new[] { step.Left, step.Right ?? step.Removed }.OfType<SetNode>())
+                {
+                    if (side.Kind == Kind && Kind?.Type != BinaryQueryExpressionType.Except)
+                        Add(side);
+                    else
+                        parts.Add(side);
+                }
+            }
+        }
     }
 
     /// <summary>A UNION ALL of <paramref name="count"/> queries of one row each: every one's values come out, and it is many.</summary>
@@ -245,7 +261,7 @@ internal sealed partial class Typer
 
             var parts = new List<Operand?>();
             Operand? first = null;
-            foreach (var part in step.Run)
+            foreach (var part in step.Run())
             {
                 var given = Step(part).Result;
                 first = parts.Count == 0 ? given : first;
@@ -275,7 +291,7 @@ internal sealed partial class Typer
         static int? OfFirst(Operand? first, ScalarType type) =>
             first is null ? (type.Type == BuiltInType.Int ? 1 : null) : first.Type == type ? first.Digits : null;
 
-        static IEnumerable<int> Queries(SetNode step) => step.Kind is null ? step.Out : step.Run.SelectMany(Queries);
+        static IEnumerable<int> Queries(SetNode step) => step.Kind is null ? step.Out : step.Run().SelectMany(Queries);
     }
 
     /// <summary>
@@ -292,9 +308,24 @@ internal sealed partial class Typer
     private static Value AsCounted(RowColumn column, SetKind? around) =>
         InRunOf(column, around) is { IsUncertain: true } digits ? column.Value with { Digits = digits } : column.Value;
 
-    /// <summary>The operation the query numbered <paramref name="query"/> stands in directly; null when it isn't in <paramref name="node"/>.</summary>
-    private static SetKind? Around(SetNode node, int query) =>
-        node.Run.Select(part => part.Kind is not null ? Around(part, query) : part.Out[0] == query ? node.Kind : null).FirstOrDefault(k => k is not null);
+    /// <summary>The operation each query of <paramref name="node"/> stands in directly, by the query's number.</summary>
+    private static Dictionary<int, SetKind?> Around(SetNode node)
+    {
+        var around = new Dictionary<int, SetKind?>();
+        Add(node);
+        return around;
+
+        void Add(SetNode step)
+        {
+            foreach (var part in step.Run())
+            {
+                if (part.Kind is not null)
+                    Add(part);
+                else
+                    around.TryAdd(part.Out[0], step.Kind);
+            }
+        }
+    }
 
     /// <summary>One of the counts <see cref="DigitsOf(List{RowColumn}, SetNode, bool)"/> gives, from its fewest to its most; the type's where it isn't an int's.</summary>
     private static IntDigits DigitsOf(List<RowColumn> columns, SetNode node, Func<SetDigits, Operand?> of) =>
@@ -308,6 +339,14 @@ internal sealed partial class Typer
     {
         if (node.Left is null)
             return because[node.Out[0]];
+
+        // A run of UNIONs gives every query's reasons, joined at once: one at a time would take the square of their number.
+        if (node is { Right: not null, Intersect: false })
+        {
+            var each = node.Run().Select(part => SetNulls(part, columns, because)).Where(reasons => reasons.Count > 0).ToList();
+            return each.Count == 0 ? NullReasons.None : each.Count == 1 ? each[0] : [.. each.SelectMany(reasons => reasons).Distinct()];
+        }
+
         var left = SetNulls(node.Left, columns, because);
         if (node.Right is null)
             return left;
@@ -315,9 +354,7 @@ internal sealed partial class Typer
 
         // A right side never null is a filter of the left's NULLs, which proves nothing of a value that may be computed again. INTERSECT
         // binds tightest, so the left's value is one query's.
-        if (node.Intersect)
-            return right.Count > 0 ? left : Proved(left, columns[node.Left.Out[0]].Value.ComputedAgain);
-        return NullReasons.Join(left, right);
+        return right.Count > 0 ? left : Proved(left, columns[node.Left.Out[0]].Value.ComputedAgain);
     }
 
     /// <summary>
@@ -422,7 +459,8 @@ internal sealed partial class Typer
         // Each query's value is converted to the column's type, which may overflow or round it to fewer places, NULL under the
         // caller's options; that is one more reason that query's value may be null, before INTERSECT and EXCEPT decide whose
         // nulls come out.
-        var counted = columns.Select((c, i) => (Value: AsCounted(c, Around(node, i)), Column: c)).Where(c => !c.Column.IsNullLiteral);
+        var around = Around(node);
+        var counted = columns.Select((c, i) => (Value: AsCounted(c, around.GetValueOrDefault(i)), Column: c)).Where(c => !c.Column.IsNullLiteral);
         var combined = Chained([.. counted.Select(c => (c.Value, c.Column.Expression ?? new NullLiteral(), c.Column.At))], least => DigitsOf(columns, node, least).Each);
         if (combined.Type is not { } type)
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{column}: {combined.Why}", at));
@@ -439,7 +477,7 @@ internal sealed partial class Typer
         Value value;
         if (output.Count > 0 && output.All(c => c.Value.Shape is ScalarShape { BuiltIn: var own } && own == type))
         {
-            value = output.Skip(1).Aggregate(output[0].Value, (a, b) => Value.Join(a, b.Value, at, "this set operation's column")) with { NullableBecause = reasons };
+            value = Value.JoinAll([.. output.Select(c => c.Value)], at, "this set operation's column") with { NullableBecause = reasons };
             if (value.Shape is UnknownShape)
                 value = Typed(type, reasons, at);
 

@@ -605,12 +605,30 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     private sealed record KeyColumn(string? Name, int Ordinal, BuiltInType? Type);
 
     /// <summary>The conjuncts of a condition joined by AND, through parentheses.</summary>
-    private static IEnumerable<BooleanExpression> Conjuncts(BooleanExpression condition) => condition switch
+    private static List<BooleanExpression> Conjuncts(BooleanExpression condition)
     {
-        BooleanParenthesisExpression p => Conjuncts(p.Expression),
-        BooleanBinaryExpression { BinaryExpressionType: BooleanBinaryExpressionType.And } and => Conjuncts(and.FirstExpression).Concat(Conjuncts(and.SecondExpression)),
-        _ => [condition],
-    };
+        // One list for the whole condition: an iterator for each AND would pass every conjunct through all those above it.
+        var found = new List<BooleanExpression>();
+        Add(condition);
+        return found;
+
+        void Add(BooleanExpression part)
+        {
+            switch (part)
+            {
+                case BooleanParenthesisExpression p:
+                    Add(p.Expression);
+                    break;
+                case BooleanBinaryExpression { BinaryExpressionType: BooleanBinaryExpressionType.And } and:
+                    Add(and.FirstExpression);
+                    Add(and.SecondExpression);
+                    break;
+                default:
+                    found.Add(part);
+                    break;
+            }
+        }
+    }
 
     /// <summary>
     /// Whether a condition fixes this column of this source, given the sources already fixed. For the warning (<paramref name="committed"/>)

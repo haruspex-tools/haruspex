@@ -43,6 +43,20 @@ public partial class JsonAssembledTests
     }
 
     [Fact]
+    public void Json_that_begins_a_longer_concatenation_is_noted_and_what_follows_is_searched_too()
+    {
+        var notes = Notes("""
+            SELECT N'[' + o.ref + N',' + o.ref + N']' + o.ref + (N'["' + o.ref + N'"]') + N'.' AS begun,
+                o.ref + N'[' + o.ref + N',' + o.ref + N']' AS after_another,
+                (N'{"a":' + o.ref + N'}' + nchar(10)) + N' ' AS white_space_after
+            FROM dbo.[order] AS o;
+            """);
+
+        // In the second the text before the bracket means that no part of the chain is JSON alone; the third is one text to its end.
+        Assert.Equal(["p.sql:2:8", "p.sql:2:54", "p.sql:4:6"], notes.Select(n => n[..n.IndexOf(": ", StringComparison.Ordinal)]));
+    }
+
+    [Fact]
     public void Brackets_quoting_an_identifier_or_around_display_text_are_not_noted_but_a_lone_json_fragment_in_brackets_is()
     {
         // Quoting an identifier, and text that only starts and ends with a bracket, are not JSON; a FOR JSON fragment is.
