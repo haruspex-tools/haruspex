@@ -300,7 +300,7 @@ examples of what 0.1.0 does, not all of it:
     `RETURN SELECT @v AS v WHERE @v IS NOT NULL` it tests one value and gives another, and `COALESCE(@v, 0)` gave NULL. The reason is [`read-twice`](reasons/read-twice.md). For the claim, compute the value first, in a derived table's column or a variable, and pass that.
   - **A test proves nothing of a value that may differ each time in a `VALUES` list of several rows, or in a `UNION ALL`, that reads no table.** In `CROSS APPLY (VALUES (dbo.pick(p.code)), (1)) AS x(v)` with `WHERE x.v IS NOT NULL`, SQL Server
     computes `dbo.pick` again after the test, and gave NULL; with `WHERE x.v IN (1, 2)` it gave other numbers. So such a value is nullable and has no set of values after the test
-    ([`computed-again`](reasons/computed-again.md)). Lists of columns, parameters, constants, subqueries and dates keep their claims. For the claim, store the value first, in a temporary table or a table variable.
+    ([`computed-again`](reasons/computed-again.md)). Lists of columns, parameters, constants, subqueries and dates keep their claims, but for an inline function's parameter whose argument is such a call. For the claim, store the value first, in a temporary table or a table variable.
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and

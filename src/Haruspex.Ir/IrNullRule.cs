@@ -214,7 +214,9 @@ public enum IrNullRule
     /// <summary>
     /// It is computed by a call the server may run again after a filter has tested it (0.39): in SQL Server, a CLR scalar
     /// function's, or a T-SQL scalar function's that reaches one, which the server copies into the filter and the select list and
-    /// runs for each when the method is marked deterministic, whether it is or not. So a filter, a <c>CASE</c> branch or
+    /// runs for each when the method is marked deterministic, whether it is or not; or any call not known to give one value each
+    /// time, such as <c>NEWID()</c>, in a <c>VALUES</c> list of several rows or a <c>UNION ALL</c> that reads no table, whose values
+    /// the server computes where they are read. So a filter, a <c>CASE</c> branch or
     /// <c>COALESCE</c> that tested the column proves nothing of what is read; rows stored first keep what they hold.
     /// <see cref="IrNullReason.Detail"/> names the call. Why: docs/decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md.
     /// </summary>

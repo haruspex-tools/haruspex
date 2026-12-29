@@ -196,6 +196,15 @@ public class ComputedForEachUseObservationTests(SqlServerFixture server)
         await Broken(clr, $"SELECT u.v FROM (SELECT i.id, x.a FROM dbo.item AS i CROSS APPLY (VALUES ({Coin}), (1)) AS x(a)) AS y UNPIVOT (v FOR c IN (a)) AS u", runs: Many);
     }
 
+    [Fact]
+    public async Task A_filter_proves_nothing_of_an_inline_functions_parameter_in_such_a_list_given_an_argument_that_differs_each_time()
+    {
+        await using var clr = await Database("CREATE FUNCTION dbo.t_of(@v int) RETURNS TABLE AS RETURN SELECT x.g AS v FROM (VALUES (@v), (1)) AS x(g) WHERE x.g IS NOT NULL;");
+
+        await Broken(clr, $"SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.t_of({Coin}) AS t", runs: Many);
+        await Held(clr, "SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.t_of(NULLIF(i.id % 2, 0)) AS t");
+    }
+
     [Theory]
     [InlineData("NULLIF(CAST(CRYPT_GEN_RANDOM(1) AS int) % 2, 0)")]
     [InlineData("IIF(RAND(CHECKSUM(NEWID())) < 0.5, NULL, 1)")]

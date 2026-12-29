@@ -237,6 +237,15 @@ public class ComputedForEachUseTests
         Nullable(Procedure($"SELECT u.r FROM (SELECT i.id, x.a FROM inv.item AS i CROSS APPLY (VALUES ({Coin}), (1)) AS x(a)) AS y UNPIVOT (r FOR c IN (a)) AS u;"), IrNullRule.ComputedAgain);
     }
 
+    [Fact]
+    public void An_inline_functions_parameter_in_such_a_list_is_as_its_argument()
+    {
+        const string body = "SELECT x.g AS r FROM (VALUES (@v), (1)) AS x(g) WHERE x.g IS NOT NULL";
+
+        Nullable(Procedure($"SELECT t.r FROM inv.item AS i CROSS APPLY inv.tested({Coin}) AS t;", Tested(body)), IrNullRule.ComputedAgain);
+        NeverNull(Procedure("SELECT t.r FROM inv.item AS i CROSS APPLY inv.tested(i.seen) AS t;", Tested(body)));
+    }
+
     // ---- more than whether it is NULL ---------------------------------------------------------------------------------
 
     private const string Die = "ABS(CHECKSUM(NEWID())) % 5";

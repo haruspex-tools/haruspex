@@ -157,7 +157,9 @@ alone in `FROM`, in a join or an `APPLY`, or held by a derived table, a CTE, a v
 
 - **What it did.** With `NULLIF(ABS(CHECKSUM(NEWID())) % 2, 0)` as one of the values, a `WHERE`, a `CASE`, `COALESCE`, `UNPIVOT` and `ISNULL` after a `WHERE` gave NULL. A filter to a set, a range or a word let other values through (`WHERE x.v IN (1, 2)`
   gave 0 to 4), and a `FOR JSON` object of the tested value lacked its key. The levels from 130 to 170 did the same (`ISNULL` tried at those two alone).
-- **The rule.** Such a column is marked `computed-again` where its own expression, outside a subquery, calls what isn't known to give one value each time. Columns, parameters and constants, which most such lists hold, are not marked.
+- **The rule.** Such a column is marked `computed-again` where its own expression, outside a subquery, calls what isn't known to give one value each time. Columns, parameters and constants, which most such lists hold, are not marked,
+  but for an inline function's parameter whose argument is such a call: the server writes the call out in the parameter's place, in the list
+  (`A_filter_proves_nothing_of_an_inline_functions_parameter_in_such_a_list_given_an_argument_that_differs_each_time`).
   Any call counts, one of a function the catalogue lacks too, but for a built-in that reads only its arguments and one whose row in the function table says it gives one value throughout a statement (`FunctionTyping.OnceAStatement`). Those are the clocks,
   `RAND`, `ROWCOUNT_BIG` and `SUSER_SNAME`, each observed (`A_function_that_gives_one_value_throughout_a_statement_held_in_a_list_that_reads_no_table`).
 - **Why `RAND()` counts for an inline function's argument and not here.** It gives one number for each place it is written in a query. The server writes the argument out for each place the parameter is, which makes two numbers of one. A list's value is
@@ -169,6 +171,8 @@ alone in `FROM`, in a join or an `APPLY`, or held by a derived table, a CTE, a v
 
 **What is not known.** All of this was seen on SQL Server 2025. A property of a .NET type's value (`x.shape.Area`), which may be a program's own code, was not tried and is not marked. A search of the other places a value is tested and then read (joins of
 each kind, windows, `PIVOT`, `MERGE`, `UPDATE … FROM`, partitioned views, `TOP` by the value) found none computed again but over such a list, at levels 130 to 170. That is a search, not a promise the server makes.
+A filter of a whole key by an inline function's parameter, `WHERE k.id = @v`, is claimed to give at most one row, though the argument may be `NEWID()`. It gave no more in any form without a hint, since the server sought the key and computed the value once. A scan
+computes it for each row: with `FORCESCAN` or `INDEX(0)` up to 5 rows came back, and there haruspex claims no such limit.
 
 **Notes.** A persisted computed column with an index on it, and an indexed view read `WITH (NOEXPAND)`, held in every run: the
 plan read what the index stored. Both are marked all the same, as the computed column and the view are without an index or the

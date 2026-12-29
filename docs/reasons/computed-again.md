@@ -22,7 +22,7 @@ computes it and the right side is never null; and an inline function's parameter
 
 A value in a `VALUES` list of several rows, or in a `UNION ALL`, that reads no table has it with no CLR function, where it calls `NEWID()`, a T-SQL function or anything else that isn't known to give one value each time:
 `SELECT x.v FROM (VALUES (dbo.pick(1)), (dbo.pick(2))) AS x(v) WHERE x.v IS NOT NULL`. SQL Server computes such a value where it is read, so the value tested and the value read may differ. A filter to `x.v IN (1, 2)` proves no set of values either. Columns,
-parameters, constants, subqueries, the date and time functions and `RAND` in such a list keep their claims.
+parameters, constants, subqueries, the date and time functions and `RAND` in such a list keep their claims. An inline function's parameter there doesn't, where the caller's argument is such a call.
 
 ## What to do about it
 
