@@ -103,6 +103,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         ComputedAgain = original.ComputedAgain;
         Copied = original.Copied;
         Differs = original.Differs;
+        ListConverted = original.ListConverted;
         IsGraphId = original.IsGraphId;
         IsLongJson = original.IsLongJson;
         ShortestLength = original.ShortestLength;
@@ -161,6 +162,16 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// again where that is read, so there it becomes <see cref="ComputedAgain"/>. Alone it says nothing.
     /// </summary>
     public ComputedAgain? Differs { get; init; }
+
+    /// <summary>
+    /// For a value a <c>UNION</c>, a <c>UNION ALL</c> or a <c>VALUES</c> list of several rows converts to its column's type, why that conversion may
+    /// give NULL, by the caller's options. The server takes such a column of columns that are never null for never null itself, so a declared result
+    /// set's <c>NOT NULL</c> lets the NULL through, where it checks any other conversion's (observed:
+    /// <c>A_not_null_column_of_the_same_type_lets_through_a_null_a_set_operation_made_by_rounding</c>). Set where a set operation's column is made,
+    /// passed on by what reads the column, and cleared where rows are stored. Each is among <see cref="NullableBecause"/> too, until something
+    /// proves the value isn't null. Joined as both sides', and kept by <c>with</c>, as <see cref="ComputedAgain"/> is.
+    /// </summary>
+    public EquatableArray<IrNullReason> ListConverted { get; init; } = [];
 
     /// <summary>
     /// For a string claimed as long as the widest character of a collation that isn't known makes it
@@ -288,15 +299,16 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         // A value either side may compute again may be computed again, whichever side gives it.
         // A graph id on either side makes the join one.
         var again = a.ComputedAgain ?? b.ComputedAgain;
+        var converted = NullReasons.Join(a.ListConverted, b.ListConverted);
         var id = a.IsGraphId || b.IsGraphId;
         if ((a.MaskedBy ?? b.MaskedBy) is not { } by)
         {
             var plain = JoinUnmasked(a, b, at, what);
-            return again is null && !id ? plain : plain with { ComputedAgain = again, IsGraphId = id, Digits = plain.Digits, Pieces = plain.Pieces };
+            return again is null && converted.Count == 0 && !id ? plain : plain with { ComputedAgain = again, ListConverted = converted, IsGraphId = id, Digits = plain.Digits, Pieces = plain.Pieces };
         }
 
         var joined = JoinUnmasked(a.Masked(by, at), b.Masked(by, at), at, what);
-        return joined with { MaskedBy = by, ComputedAgain = again, IsGraphId = id, Digits = joined.Digits, Pieces = joined.Pieces };
+        return joined with { MaskedBy = by, ComputedAgain = again, ListConverted = converted, IsGraphId = id, Digits = joined.Digits, Pieces = joined.Pieces };
     }
 
     /// <summary>The facets a mask of <paramref name="scalar"/> keeps: its type's (<see cref="ScalarFacets.Masked"/>).</summary>
@@ -492,6 +504,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         && (a.ComputedAgain is null) == (b.ComputedAgain is null)
         && (a.Copied is null) == (b.Copied is null)
         && (a.Differs is null) == (b.Differs is null)
+        && NullReasons.Same(a.ListConverted, b.ListConverted)
         && a.IsGraphId == b.IsGraphId
         && a.IsLongJson == b.IsLongJson
         && a.IsTypeJson == b.IsTypeJson
@@ -513,7 +526,8 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     public static bool Below(Value a, Value b)
     {
         if (!NullReasons.Below(Explained(a), Explained(b)) || !IntDigits.Below(a.Digits, b.Digits) || (b.Pieces is not null && a.Pieces != b.Pieces)
-            || (b.IsTypeJson is not null && a.IsTypeJson != b.IsTypeJson) || (a.IsMasked && !b.IsMasked) || (a.ComputedAgain is not null && b.ComputedAgain is null))
+            || (b.IsTypeJson is not null && a.IsTypeJson != b.IsTypeJson) || (a.IsMasked && !b.IsMasked) || (a.ComputedAgain is not null && b.ComputedAgain is null)
+            || !NullReasons.Below(a.ListConverted, b.ListConverted))
         {
             return false;
         }

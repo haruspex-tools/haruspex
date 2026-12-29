@@ -65,9 +65,10 @@ internal sealed record TempColumn(string Name, Value Value, DeclaredTable? Decla
     {
         get
         {
-            // A value stored is read as it was stored, so nothing computes it again (Value.ComputedAgain).
+            // A value stored is read as it was stored, so nothing computes it again (Value.ComputedAgain),
+            // and a column that refuses NULL refused it then (Value.ListConverted).
             var value = Json is { } slot ? slot.Read(Holds) : Holds;
-            value = value.ComputedAgain is null && value.Differs is null ? value : value with { ComputedAgain = null, Differs = null, Digits = value.Digits, Pieces = value.Pieces };
+            value = value.ComputedAgain is null && value.Differs is null && value.ListConverted.Count == 0 ? value : value with { ComputedAgain = null, Differs = null, ListConverted = [], Digits = value.Digits, Pieces = value.Pieces };
 
             // A stored column holds text, whatever expression gave it, which SQL Server never takes for JSON (observed: temporary_kept in
             // RawJsonObservationTests); a computed one is computed where it is read.

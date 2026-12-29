@@ -25,12 +25,26 @@ A value in a `VALUES` list of several rows, or in a `UNION ALL`, that reads no t
 parameters, constants, subqueries, the date and time functions and `RAND` in such a list keep their claims. An inline function's parameter there doesn't, where the
 caller's argument holds a subquery or a call that may give another value each time it is written, which `RAND()` does. `GETDATE()` counts there too.
 
+### A column declared `NOT NULL`
+
+A column that `EXEC … WITH RESULT SETS` declares `NOT NULL` has it where the query's own column does, and where haruspex can't read the query: dynamic SQL, a procedure the
+source doesn't hold, or a column whose type isn't known. SQL Server doesn't check a declared `NOT NULL` where the type is the query's own and it takes the query's column for never
+null. It takes an `ISNULL` of a value it computes again for one, and NULL arrived ([decision 0268](../decisions/0268-a-declared-not-null-holds-only-where-the-server-checks-it.md)).
+The detail names the call where the query isn't known.
+
 ## What to do about it
 
 - **To keep NULL out:** write the `ISNULL` inside, before the test: `SELECT y.w FROM (SELECT x.v, ISNULL(x.v, 0) AS w FROM …) AS y WHERE y.v IS NOT NULL`.
   No NULL was seen from that form, though the server doesn't promise it. The value is still called nullable, since haruspex can't tell which forms are safe.
 - **To have haruspex say it is never null:** store the value first, in a temporary table or a table variable, and filter or `ISNULL` what you read
   from there.
+
+- **To state that a declared column is never null** where haruspex can't read the query, which is then your claim:
+  - *A procedure that runs dynamic SQL:* leave out its `WITH RESULT SETS`, and declare its results with the extended property `haruspex.results`
+    ([declaring results in the SQL](../configuration.md#declaring-results-in-the-sql)). A field declared without `null` is never null, for every caller. To keep the clause instead, give the
+    field's path `"nullable": false` and a `why` in the config file.
+  - *A query file that calls a procedure of the project:* declare that procedure's results so, and keep the file's own `WITH RESULT SETS`.
+  - *A query file that runs dynamic SQL itself:* move the SQL into a procedure, since a query file's fields take no such entry.
 
 ## What it rests on
 
@@ -43,5 +57,7 @@ and `A_test_proves_nothing_of_an_inline_functions_parameter_given_a_marked_clr_f
 
 For a list that reads no table, in `A_filter_proves_nothing_of_a_column_of_a_list_that_reads_no_table_wherever_the_list_stands` and
 `A_function_that_gives_one_value_throughout_a_statement_held_in_a_list_that_reads_no_table` (`ComputedForEachUseObservationTests`).
+
+For a declared `NOT NULL`, in `A_not_null_column_of_the_same_type_lets_through_a_null_the_server_computed_again` (`DeclaredNotNullObservationTests`).
 
 See [why a type is what it is](README.md) for how `haruspex explain` and the generated comments use this code.

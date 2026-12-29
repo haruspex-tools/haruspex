@@ -186,7 +186,7 @@ internal static class JsonShapes
         {
             if (f.Presence != g.Presence)
                 return null;
-            fields.Add(new FieldShape(f.Name, Join(f.Type, g.Type), f.Presence, NullReasons.Join(f.NullableBecause, g.NullableBecause)) { From = f.From, Description = CommonDescriptions.Same(f.Description, g.Description) });
+            fields.Add(new FieldShape(f.Name, Join(f.Type, g.Type), f.Presence, NullReasons.Join(f.NullableBecause, g.NullableBecause)) { From = f.From, Description = CommonDescriptions.Same(f.Description, g.Description), LetThrough = NullReasons.Join(f.LetThrough, g.LetThrough) });
         }
 
         return new ObjectShape([.. fields]) { Open = x.Open || y.Open, Writers = x.Writers | y.Writers };

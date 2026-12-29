@@ -314,8 +314,14 @@ internal sealed partial class Typer
 
         // A right side never null is a filter of the left's NULLs, which proves nothing of a value that may be computed again. INTERSECT
         // binds tightest, so the left's value is one query's.
+        // Where the right side may be null too, the server may still take the column for never null: an ISNULL of a value computed again is never null
+        // to it (observed: A_not_null_column_of_the_same_type_lets_through_a_null_the_server_computed_again).
         if (node.Intersect)
-            return right.Count > 0 ? left : Proved(left, columns[node.Left.Out[0]].Value.ComputedAgain);
+        {
+            var again = columns[node.Left.Out[0]].Value.ComputedAgain;
+            return right.Count > 0 && again is null ? left : Proved(left, again);
+        }
+
         return NullReasons.Join(left, right);
     }
 
@@ -326,6 +332,10 @@ internal sealed partial class Typer
     /// </summary>
     private static bool MayBeConstantNull(SetNode node, IReadOnlyList<RowColumn> columns) =>
         node.Left is null ? columns[node.Out[0]].MayBeConstantNull : (node.Intersect || node.Right is null) && MayBeConstantNull(node.Left, columns);
+
+    /// <summary>Whether an operator of the node is UNION or UNION ALL, whose conversion to the column's type the server takes for never NULL (<see cref="Value.ListConverted"/>).</summary>
+    private static bool HasUnion(SetNode node) =>
+        node.Left is not null && ((node.Right is not null && !node.Intersect) || HasUnion(node.Left) || (node.Right is not null && HasUnion(node.Right)));
 
     /// <summary>Whether every operator of the node is UNION or UNION ALL.</summary>
     private static bool OnlyUnions(SetNode node) =>
@@ -351,6 +361,9 @@ internal sealed partial class Typer
         var value = SetColumnUnmasked(columns, node, at, atOnce, column).MarkedAsEach([.. columns.Where(c => !c.IsNullLiteral).Select(c => c.Value)]);
         if (value.ComputedAgain is null && node.Out.Select(i => columns[i].Value.ComputedAgain).FirstOrDefault(c => c is not null) is { } again)
             value = value with { ComputedAgain = again, Digits = value.Digits, Pieces = value.Pieces };
+        var converted = node.Out.Aggregate(value.ListConverted, (all, i) => NullReasons.Join(all, columns[i].Value.ListConverted));
+        if (converted != value.ListConverted)
+            value = value with { ListConverted = converted, Digits = value.Digits, Pieces = value.Pieces };
         return columns.Select(c => c.Value.MaskedBy).FirstOrDefault(by => by is not null) is { } masked ? value.Masked(masked, at) : value;
     }
 
@@ -428,6 +441,11 @@ internal sealed partial class Typer
         var reasons = SetNulls(node, columns, [.. columns.Select(c => c.IsNullLiteral
             ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())]
             : NullReasons.Join(c.Value.NullableBecause, combined.Converted[next++]))]);
+        next = 0;
+        var made = columns.Select((c, i) => (Reasons: c.IsNullLiteral ? [] : combined.Converted[next++], ComesOut: node.Out.Contains(i))).ToList();
+        var converted = HasUnion(node)
+            ? made.Where(m => m.ComesOut).Aggregate(NullReasons.None, (all, m) => NullReasons.Join(all, m.Reasons))
+            : NullReasons.None;
 
         // When every query whose values come out is of the column's type already, nothing is converted, and the facets they
         // all have hold. Otherwise those of a query whose every value converts unchanged (Conversions.Preserves: an int into a
@@ -460,8 +478,8 @@ internal sealed partial class Typer
 
         var digits = type.Type == BuiltInType.Int ? DigitsOf(columns, node) : IntDigits.OfType;
         return value.Shape is ScalarShape scalar
-            ? value with { Shape = scalar with { Type = scalar.Type with { Facets = WithValues(scalar.Type.Facets, SetValues(output, type, at)) } }, Digits = digits }
-            : value with { Digits = digits };
+            ? value with { Shape = scalar with { Type = scalar.Type with { Facets = WithValues(scalar.Type.Facets, SetValues(output, type, at)) } }, Digits = digits, ListConverted = converted }
+            : value with { Digits = digits, ListConverted = converted };
     }
 
     /// <summary>A value the server computes, of this type: never folded to a constant, so it counts its type's digits.</summary>
