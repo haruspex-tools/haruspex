@@ -89,6 +89,9 @@ public class DeclaredNotNullObservationTests(SqlServerFixture server)
     [InlineData("SELECT i.coarse AS v FROM dbo.item AS i UNION SELECT i.fine FROM dbo.item AS i")]
     [InlineData("SELECT x.v FROM dbo.item AS i CROSS APPLY (VALUES (i.fine), (i.coarse)) AS x(v)")]
     [InlineData("SELECT b.v FROM dbo.both AS b")]
+    [InlineData("SELECT ISNULL(CAST(NULL AS decimal(38,5)), b.v) AS v FROM dbo.both AS b")]
+    [InlineData("SELECT CASE WHEN CHECKSUM(NEWID()) % 2 = 0 THEN b.v ELSE b.v END AS v FROM dbo.both AS b")]
+    [InlineData("SELECT GREATEST(b.v, b.v) AS v FROM dbo.both AS b")]
     public async Task A_not_null_column_of_the_same_type_lets_through_a_null_a_set_operation_made_by_rounding(string query)
     {
         await using var clr = await Database();

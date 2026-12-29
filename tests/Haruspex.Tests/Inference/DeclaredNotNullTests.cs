@@ -64,6 +64,9 @@ public class DeclaredNotNullTests
     [InlineData("SELECT x.v FROM inv.meter AS m CROSS APPLY (VALUES (m.fine), (m.coarse)) AS x(v)")]
     [InlineData("SELECT b.v FROM inv.both AS b")]
     [InlineData("WITH b AS (SELECT y.v FROM (SELECT m.fine AS v FROM inv.meter AS m UNION ALL SELECT m.coarse FROM inv.meter AS m) AS y) SELECT GREATEST(b.v, b.v) AS v FROM b")]
+    [InlineData("SELECT ISNULL(CAST(NULL AS decimal(38,5)), b.v) AS v FROM inv.both AS b")]
+    [InlineData("SELECT CASE WHEN CHECKSUM(NEWID()) % 2 = 0 THEN b.v ELSE b.v END AS v FROM inv.both AS b")]
+    [InlineData("SELECT GREATEST(b.v, b.v) AS v FROM inv.both AS b")]
     public void A_declared_not_null_is_nullable_over_a_set_operation_that_rounds(string body) =>
         Assert.Equal([IrNullRule.PrecisionLoss], Why(Declared(body, Coarse)).Distinct());
 
