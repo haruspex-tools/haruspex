@@ -290,6 +290,8 @@ examples of what 0.1.0 does, not all of it:
   - **`ISNULL` of a CLR function's value**, or of one that may be, may be null. Where something tests the value, the server may leave the `ISNULL` out and then compute the value again: `SELECT ISNULL(x.v, 0) … WHERE x.v IS NOT NULL` returned NULL.
     To keep NULL out, put the `ISNULL` inside, before the test: none was seen from that form. It is still called nullable. For the claim, store the value first, in a temporary table or a table variable, and read it from there
     ([`computed-again`](reasons/computed-again.md)).
+  - **These rules have gaps,** where haruspex still claims never null and SQL Server may return NULL. One is a column that a `UNION ALL` or a `VALUES` list makes from values of different types
+    ([`computed-again`](reasons/computed-again.md#where-haruspex-misses-it) lists those known so far).
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and

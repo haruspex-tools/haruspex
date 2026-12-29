@@ -24,7 +24,7 @@ internal sealed partial class Typer
 
     /// <summary>
     /// Why an aggregate is still null after what tests it: never, unless the server may compute its argument again after the test, as it does where it knows
-    /// each group is one row (observed: <c>A_test_of_an_aggregate_proves_nothing_of_one_over_a_marked_clr_function</c>; decision 0150).
+    /// each group is one row (observed: <c>A_test_of_an_aggregate_proves_nothing_of_one_over_a_marked_clr_function</c>; decision 0150, which says what the mark is known to miss).
     /// </summary>
     /// <param name="call">The aggregate.</param>
     /// <param name="scope">The scope it is read in.</param>
