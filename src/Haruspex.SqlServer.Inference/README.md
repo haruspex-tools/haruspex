@@ -451,8 +451,9 @@ null (515), and the facets of both. Before any write the column holds no row and
   `ANSI_PADDING` off may cut trailing spaces from its `varchar` and its nullable `char`, which haruspex can't see, and only
   sometimes does (a `CASE`'s `'c  '` stored by `SELECT … INTO` is `c`, a lone `'a  '` stays `a  `). It never adds any, so there
   an exact set holds each item as it is and without its trailing spaces (`Typer.WithAndWithoutTrailingSpaces`): `'c  '` and
-  `'debtor'` stored hold `c`, `c  ` and `debtor`, and a set none of whose items ends in a space is unchanged. A padded set
-  stays padded.
+  `'debtor'` stored hold `c`, `c  ` and `debtor`, and a set none of whose items ends in a space is unchanged. A value of spaces
+  alone keeps one of them: `'   '` is stored as `' '`, and so is `''` in a nullable `char(3)`, but `''` in a `varchar` stays empty. A
+  padded set stays padded.
 - **A column an insert leaves out** (`Walker.Omitted`) stores its `DEFAULT`, converted as a value written is (`Column.Default`),
   its next identity value, never null, or NULL. A NULL says nothing of a non-null value, so it adds only its reasons
   (`Value.JoinStored`): a column that holds `'G   '` or NULL is `'G   '` when it is not null. A computed column is computed

@@ -120,6 +120,22 @@ public class StoredFactsTests
         Holds(doc, "c", match == IrValueMatchName.Exact ? IrValueMatch.Exact : IrValueMatch.Padded, items.Split('|'));
     }
 
+    [Theory]
+    [InlineData("CREATE TABLE #t (c varchar(4) NULL)", "#t", "'   '", " |   ")]
+    [InlineData("CREATE TABLE #t (c varchar(4) NULL)", "#t", "' '", " ")]
+    [InlineData("CREATE TABLE #t (c varchar(4) NULL)", "#t", "''", "")]
+    [InlineData("CREATE TABLE #t (c char(3) NULL)", "#t", "''", " |   ")]
+    [InlineData("CREATE TABLE #t (c char(3) NOT NULL)", "#t", "''", "   ")]
+    [InlineData("CREATE TABLE #t (c nvarchar(4) NULL)", "#t", "N'   '", "   ")]
+    [InlineData("DECLARE @t TABLE (c varchar(4) NULL)", "@t", "'   '", "   ")]
+    public void A_value_of_spaces_alone_is_stored_whole_or_as_one_space(string declare, string table, string value, string items)
+    {
+        // Observed: A_temporary_table_keeps_one_space_of_a_value_of_spaces_alone_under_the_callers_ansi_padding_off.
+        var doc = Procedure($"{declare}; INSERT {table} (c) VALUES ({value}); SELECT t.c FROM {table} AS t;");
+
+        Holds(doc, "c", IrValueMatch.Exact, items.Split('|'));
+    }
+
     [Fact]
     public void An_exact_set_and_a_padded_set_stored_in_one_column_hold_as_one_padded_set()
     {

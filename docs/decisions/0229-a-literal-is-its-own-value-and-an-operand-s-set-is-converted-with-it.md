@@ -29,7 +29,9 @@ set. A constant column is how SQL tags a row, and is the field a TypeScript read
   `SELECT CASE WHEN … THEN 'c  ' ELSE 'debtor' END … INTO #t` stores `c`, while `SELECT 'a  ' AS x INTO #t` keeps `a  `. It
   never adds any, and on it nothing is cut. So a set stored in a temporary table's `varchar`, or its nullable `char`, holds
   each item with and without its trailing spaces, and stays exact: `'c  '` and `'debtor'` give `c`, `c  ` and `debtor`, and
-  `'credit'`, `'debtor'` and `'settled'` stay an enum. Before this decision a declared temporary table's set was made padded
+  `'credit'`, `'debtor'` and `'settled'` stay an enum. A value of spaces alone keeps one of them: `'   '` is stored as `' '`, never as
+  an empty string, and so is `''` in a nullable `char(3)`, which pads it first; `''` in a `varchar` stays empty, and a
+  `varchar(max)` keeps every space. So such an item is held as it is and as one space. Before this decision a declared temporary table's set was made padded
   instead, a regex where an enum holds, and `SELECT … INTO` kept a `CASE`'s `'c  '` alone, which the server may store as `c`.
   Where another write to the column stores a padded set, such as a filter's `IN ('open', 'shut')`, the exact set is read as
   padded beside it, each item without its trailing spaces, and the column holds one padded set, as it did before.

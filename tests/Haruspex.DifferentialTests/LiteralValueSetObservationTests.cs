@@ -142,6 +142,15 @@ public class LiteralValueSetObservationTests(SqlServerFixture server)
             INSERT #v (v) VALUES ('a '), ('b');
             SELECT x.v FROM #v AS x
             """),
+        ("set_temp_spaces", """
+            CREATE TABLE #s (v varchar(5) NULL, c char(3) NULL);
+            INSERT #s (v, c) VALUES ('   ', ''), ('x', 'ab'), ('', '   ');
+            SELECT x.v, x.c FROM #s AS x
+            """),
+        ("set_into_spaces", """
+            SELECT CASE WHEN n = 1 THEN 'b' ELSE '   ' END AS v INTO #i FROM dbo.lit;
+            SELECT x.v FROM #i AS x
+            """),
         ("isnull_pair", "SELECT ISNULL(IIF(n = 1, N'x', NULL), IIF(id = 1, N'😀', N'b')) AS v FROM dbo.lit"),
         ("var_short", "DECLARE @a varchar(3) = 'order'; SELECT @a AS v"),
         ("var_char", "DECLARE @b char(5) = 'ab'; SELECT @b AS v"),
@@ -232,6 +241,9 @@ public class LiteralValueSetObservationTests(SqlServerFixture server)
         Assert.Equal("exact: 1.5|2.3", Set("set_stored", "d"));
         Assert.Equal("exact: 2|7", Set("set_stored", "i"));
         Assert.Equal("exact: a|a ", Set("set_into", "sp"));
+        Assert.Equal("exact:  |   |x|", Set("set_temp_spaces"));
+        Assert.Equal("exact:  |   |ab|ab ", Set("set_temp_spaces", "c"));
+        Assert.Equal("exact:  |   |b", Set("set_into_spaces"));
         Assert.Equal("exact: b", Set("set_into", "plain"));
         Assert.Equal("exact: credit|debtor|settled", Set("set_into", "position"));
         Assert.Equal("exact: c|c  |debtor", Set("set_into", "cut"));
