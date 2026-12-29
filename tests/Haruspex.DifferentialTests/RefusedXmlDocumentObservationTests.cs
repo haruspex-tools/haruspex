@@ -211,6 +211,39 @@ public class RefusedXmlDocumentObservationTests(SqlServerFixture server)
         await Compared([.. modes.SelectMany(m => names.Select(n => AsValue($"SELECT g.n FROM dbo.g AS g FOR XML {string.Format(CultureInfo.InvariantCulture, m, n)}")))], least: 50, "6863");
     }
 
+    /// <summary>
+    /// No mode writes a <c>geography</c> or a <c>geometry</c>, each a <c>hierarchyid</c>. <c>PATH</c> looks for one before anything else, <c>EXPLICIT</c> beside the binary columns, and <c>RAW</c> and
+    /// <c>AUTO</c> as they come to each column.
+    /// </summary>
+    [Fact]
+    public async Task A_document_holds_no_spatial_value()
+    {
+        const string Places = "CREATE TABLE dbo.s (id int NOT NULL PRIMARY KEY, o geography NULL, m geometry NULL, h hierarchyid NULL, b varbinary(9) NULL, x xml NULL);";
+        string[] modes =
+        [
+            "RAW", "RAW, ELEMENTS", "RAW('a b')", "RAW('')", "RAW, XMLSCHEMA", "RAW, XMLDATA", "RAW, BINARY BASE64", "AUTO", "AUTO, ELEMENTS", "AUTO, ROOT('1a')", "AUTO, BINARY BASE64", "PATH", "PATH('')", "PATH('a b')", "PATH, ROOT('')", "PATH, XMLDATA",
+            "EXPLICIT", "EXPLICIT, ELEMENTS", "EXPLICIT, ROOT('1a')", "EXPLICIT, BINARY BASE64",
+        ];
+        string[] columns =
+        [
+            "s.{0}", "s.{0} AS q, s.id + 1", "s.id + 1, s.{0} AS q", "CAST(s.{0} AS {1})", "s.{0} AS [@a b]", "s.id AS [a b], s.{0}", "s.{0} AS q, s.id AS q, s.id AS q", "s.x AS [@x], s.{0}", "CASE WHEN s.id = 1 THEN s.{0} END AS q",
+            "s.{0}, NULL AS Parent, s.id AS [r!1!a]", "1 AS Tag, s.{0} AS Parent, s.id AS [r!1!a]", "1 AS Tag, NULL AS Parent, s.{0} AS [r!1!a]", "1 AS Tag, NULL AS Parent, s.id AS b, s.{0} AS [r!1!a]",
+        ];
+        (string Name, string Type)[] types = [("o", "geography"), ("m", "geometry"), ("h", "hierarchyid")];
+        List<string> statements = [.. from mode in modes from column in columns from type in types select AsValue($"SELECT {string.Format(CultureInfo.InvariantCulture, column, type.Name, type.Type)} FROM dbo.s AS s FOR XML {mode}")];
+
+        // Beside a binary column, whose error in AUTO is another.
+        string[] besideBytes = ["s.b, s.{0}", "s.{0}, s.b", "1 AS Tag, s.b AS Parent, s.{0} AS [r!1!a]"];
+        foreach (var mode in modes.Where(m => !m.StartsWith("AUTO", StringComparison.Ordinal)))
+            statements.AddRange(from column in besideBytes from type in types select AsValue($"SELECT {string.Format(CultureInfo.InvariantCulture, column, type.Name)} FROM dbo.s AS s FOR XML {mode}"));
+
+        // What a method gives isn't one.
+        statements.AddRange(from mode in modes.Where(m => m is "RAW" or "AUTO" or "PATH") from type in types select AsValue($"SELECT s.id, s.{type.Name}.ToString() AS q FROM dbo.s AS s FOR XML {mode}"));
+
+        foreach (var level in Levels)
+            await RefusedModules.Compared(server, Places, statements, level, least: 60, "6855", "6860");
+    }
+
     [Fact]
     public async Task A_prefix_is_taken_where_it_is_declared()
     {

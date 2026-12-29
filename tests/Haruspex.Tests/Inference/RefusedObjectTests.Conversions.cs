@@ -24,6 +24,8 @@ public partial class RefusedObjectTests
     [InlineData("SELECT ISNULL(@n, @g) AS z", "ISNULL(@n, @g) converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.")]
     [InlineData("SELECT CASE WHEN @n = 1 THEN 1 ELSE @d END AS z", "CASE WHEN @n = 1 THEN 1 ELSE @d END converts int to date implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; convert its values to one type.")]
     [InlineData("SELECT 1 AS y, @v AS z UNION ALL SELECT 2, @d", "column 2 of its UNION ALL converts varbinary(9) to date implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert its values to one type.")]
+    [InlineData("DECLARE @h hierarchyid; SET @h = @n; SELECT 5 AS z", "SET @h = @n converts int to hierarchyid implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to hierarchyid.")]
+    [InlineData("DECLARE @p geography; SELECT CHOOSE(@p, 1, 2) AS z", "the index of CHOOSE(@p, 1, 2) converts geography to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
     // DEFAULT among an INSERT's values is of any type.
     [InlineData("INSERT INTO @t (i) VALUES (DEFAULT), (@g); SELECT 5 AS z", "the INSERT's value for i converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.")]
     // json ranks above every type that has a rank.

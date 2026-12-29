@@ -2,7 +2,7 @@
 
 **Date:** 29 Dec 2026
 
-**Decision.** Where SQL Server checks a `FOR XML` at `CREATE`, haruspex reads the names the document is written with, and the types of `EXPLICIT`'s first two columns, as the
+**Decision.** Where SQL Server checks a `FOR XML` at `CREATE`, haruspex reads the names the document is written with, and the types of its columns, as the
 server does, and warns of the module it refuses (HAR2109). A name haruspex can't read for certain is left alone, and so is whatever comes after it in that document.
 
 **Context.** `FOR XML` was checked for a column without a name, a name given twice, a binary column and an attribute in the wrong place
@@ -12,6 +12,7 @@ server does, and warns of the module it refuses (HAR2109). A name haruspex can't
 
 | Mode | Refused | Error |
 |---|---|---|
+| any | a `geography` or a `geometry` as a column | 6865 |
 | any | a row's or a root's name that is no XML name, as in `RAW('a b')` | 6850 |
 | any | a prefix that isn't declared in a row's or a root's name | 6846 |
 | any | `xmlns` as a row's or a root's name | 6867 |
@@ -30,8 +31,8 @@ server does, and warns of the module it refuses (HAR2109). A name haruspex can't
 | the same | another element for a tag than an earlier column gave it | 6812 |
 
 **Which error comes first** (observed: `Which_fault_of_a_document_comes_first`). `RAW` takes its columns in turn, then the row's name, then the rows without an element, then the root's name and last a name given
-twice. `AUTO` does the same without a row. `PATH` takes the row's name, the root's, then its columns in turn, and each column's steps from the left, once it has looked for a slash at
-either end. `EXPLICIT` takes `ELEMENTS`, `WITH XMLNAMESPACES`, a binary column, the root's name, the number of columns, the types of the first two, their names and then the others in turn.
+twice; a column's type comes before its missing name. `AUTO` does the same without a row. `PATH` looks for a spatial column first, whatever else is wrong (observed: `A_document_holds_no_spatial_value`). It then takes the row's name, the root's, then its columns in turn, and each column's steps from the left, once it has looked for a slash at
+either end. `EXPLICIT` takes `ELEMENTS`, `WITH XMLNAMESPACES`, a binary or a spatial column, the root's name, the number of columns, the types of the first two, their names and then the others in turn.
 
 **A `NULL` tag in a query file.** A module's document is refused for a `NULL AS Tag` at `CREATE`. What a query file returns itself, without `TYPE`, is refused for it only as a row
 comes, so a query without rows runs, and nothing is said (observed: `A_file_haruspex_warns_of_is_refused_before_it_runs_with_the_error_it_names`).

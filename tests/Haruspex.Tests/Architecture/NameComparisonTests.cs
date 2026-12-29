@@ -75,7 +75,7 @@ public class NameComparisonTests
         ["Haruspex.SqlServer.Inference/AcceptedDefinitions.cs"] = (1, System),
         ["Haruspex.SqlServer.Inference/AcceptedExpressions.cs"] = (1, System),
         ["Haruspex.SqlServer.Inference/AcceptedQueries.cs"] = (1, System),
-        ["Haruspex.SqlServer.Inference/ArgumentRefusals.cs"] = (2, System),
+        ["Haruspex.SqlServer.Inference/ArgumentRefusals.cs"] = (1, System),
         ["Haruspex.SqlServer.Inference/Cardinality.FoundRows.cs"] = (1, Guarded),
         ["Haruspex.SqlServer.Inference/Cardinality.KeysOut.cs"] = (1, Guarded),
         ["Haruspex.SqlServer.Inference/Cardinality.OutsideLookups.cs"] = (2, Guarded),

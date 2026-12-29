@@ -13,7 +13,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <remarks>
 /// <c>RAW</c> and <c>AUTO</c> write each column as an attribute, so each needs a name of its own, unless <c>ELEMENTS</c> writes them as elements; an <c>xml</c> is
 /// always an element. <c>PATH</c> reads the names as paths (<see cref="XmlPathElements"/>), and <c>EXPLICIT</c> as an element and its tag (<see cref="ExplicitNames"/>). Nothing is said where a
-/// column's name or type isn't known: the server may write that column otherwise, or refuse it for its type first (6865). Nor is anything said where it isn't known whether the server takes
+/// column's name or type isn't known: the server may write that column otherwise, or refuse it for its type first. Nor is anything said where it isn't known whether the server takes
 /// a row's or a root's name (<see cref="XmlNames"/>). What each mode is refused for comes in an order of its own (observed: <c>Which_fault_of_a_document_comes_first</c>).
 /// </remarks>
 /// <param name="types">The types of expressions.</param>
@@ -102,7 +102,13 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
         if (schema && columns.Any(c => c.Type?.Type?.Type == BuiltInType.SqlVariant))
             return Unread();
         if (Has(XmlForClauseOptions.Path))
+        {
+            // The one mode that looks at every column's type before a name.
+            if (columns.FindIndex(c => c.IsSpatial) is >= 0 and var spatial)
+                return Spatial("PATH", columns[spatial], spatial);
             return schema || Has(XmlForClauseOptions.XmlData) ? Unread() : Element("row", row, names) ?? Root(root, names) ?? Path(columns, row, names);
+        }
+
         if (Has(XmlForClauseOptions.Explicit))
             return Explicit(document, columns, elements, binary, root, names);
         if (Has(XmlForClauseOptions.Raw))
@@ -130,6 +136,8 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
     {
         for (var i = 0; i < columns.Count; i++)
         {
+            if (columns[i].IsSpatial)
+                return Spatial("RAW", columns[i], i);
             if (!elements && columns[i] is { Name: null, IsXml: false })
                 return Unnamed(i);
             if (binary && columns[i].IsBinary)
@@ -156,6 +164,8 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
     {
         for (var i = 0; i < columns.Count; i++)
         {
+            if (columns[i].IsSpatial)
+                return Spatial("AUTO", columns[i], i);
             if (!elements && columns[i] is { Name: null, IsXml: false })
                 return Unnamed(i);
             if (binary && columns[i].IsBinary)
@@ -173,13 +183,12 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
 
     private (string What, int Error, string Remedy)? Explicit(ForQuery document, List<Column> columns, bool elements, bool binary, string? root, XmlNames names)
     {
-        var held = columns.FindIndex(c => c.IsBinary);
         if (elements)
             return ("is EXPLICIT with ELEMENTS", 6825, "leave ELEMENTS out, and end a column's name in !element to write it as one");
         if (document.Namespaces)
             return ("is EXPLICIT in a statement with WITH XMLNAMESPACES", 6868, "write it as PATH, or select the namespaces as columns of the document");
-        if (binary && held >= 0)
-            return Binary("EXPLICIT", columns[held], held);
+        if (columns.FindIndex(c => c.IsSpatial || (binary && c.IsBinary)) is >= 0 and var held)
+            return columns[held].IsSpatial ? Spatial("EXPLICIT", columns[held], held) : Binary("EXPLICIT", columns[held], held);
         if (Root(root, names) is { } refused)
             return refused;
         if (columns.Count < 3)
@@ -251,6 +260,9 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
     private static (string What, int Error, string Remedy) Binary(string mode, Column column, int index) =>
         ($"is {mode}, and its column {(column.Name is null ? index + 1 : column.Shown)} is binary", 6829, "add BINARY BASE64");
 
+    private static (string What, int Error, string Remedy) Spatial(string mode, Column column, int index) =>
+        ($"is {mode}, and its column {(column.Name is null ? index + 1 : column.Shown)} is {column.Kind}", 6865, "select it as text, with its method STAsText()");
+
     /// <summary>Whether a column's name has a prefix or is <c>xmlns</c>, which <c>RAW</c> and <c>AUTO</c> may be refused for (6846, 6850, 6867).</summary>
     private static bool HasPrefix(List<Column> columns) => columns.Any(c => c.Name is "xmlns" || c.Name?.Contains(':', StringComparison.Ordinal) == true);
 
@@ -268,6 +280,9 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
         public bool IsXml => Type?.Type?.Type == BuiltInType.Xml;
 
         public bool IsBinary => Type?.Type?.Type.IsAnyOf(BuiltInType.Binary, BuiltInType.VarBinary, BuiltInType.Image) == true;
+
+        /// <summary>Whether it is a <c>geography</c> or a <c>geometry</c>, which no mode writes. Each writes a <c>hierarchyid</c>.</summary>
+        public bool IsSpatial => Type?.Type?.Type.IsAnyOf(BuiltInType.Geography, BuiltInType.Geometry) == true;
 
         /// <summary>What a column that should be an <c>int</c> is instead.</summary>
         public string Kind => Type?.Type is { } type ? $"of type {type}" : "NULL";

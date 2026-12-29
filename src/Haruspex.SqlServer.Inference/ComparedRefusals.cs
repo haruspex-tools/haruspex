@@ -29,6 +29,8 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
         (BuiltInType.Text, "306", "varchar(max)"),
         (BuiltInType.NText, "306", "nvarchar(max)"),
         (BuiltInType.Image, "306", "varbinary(max)"),
+        (BuiltInType.Geography, "249", "varbinary(max)"),
+        (BuiltInType.Geometry, "249", "varbinary(max)"),
     ];
 
     private readonly bool observed = ModuleRefusal.ObservedAt(level);
@@ -124,17 +126,23 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
         if (operation.All || types.Given([.. BoundQueries.Of(set)], binder) is not { Count: > 0 } given)
             return;
 
-        // A column is compared as the type the whole chain's values take. If one of them can't be compared, neither can that type, but for a vector's beside a string.
+        // A column is compared as the type the whole chain's values take. If one of them can't be compared, neither can that type, but for a vector's beside a string, and one beside
+        // a hierarchyid, whose type the column takes where it comes first or the other isn't spatial, and to which nothing converts (206). An xml or a json among them stands.
         var all = types.Given([.. BoundQueries.Of(chain)], binder);
         OperandType? Compared(int column) =>
             given.Select(q => q[column]).FirstOrDefault(t => Of(t) is not null) is { } type
-            && (all is null ? type.Type?.Type != BuiltInType.Vector : !ImplicitConversion.VectorBesideString([.. all.Select(q => q[column])])) ? type : null;
+            && (all is null ? type.Type?.Type != BuiltInType.Vector : !ImplicitConversion.VectorBesideString([.. all.Select(q => q[column])]) && !TakesHierarchyId([.. all.Select(q => q[column])])) ? type : null;
 
         // An INTERSECT and an EXCEPT are refused for types that have none in common (206) before what they compare, and a column whose type isn't known may be one of those.
         var known = operation.BinaryQueryExpressionType == BinaryQueryExpressionType.Union
             || (types.Given([.. BoundQueries.Of(outermost)], binder) is { } together && together.All(q => q.All(t => t is not null)));
         Compares(operation.BinaryQueryExpressionType.ToString().ToUpperInvariant(), [.. given[0].Select((_, i) => Compared(i))], known ? "5335" : "206 or 5335", outermost.Operation, ClauseRefusals.Combined(outermost), found);
     }
+
+    /// <summary>Whether values, all of them of known types, are taken together as a <c>hierarchyid</c>: not where one is an <c>xml</c> or a <c>json</c>, which is refused as it is (5335).</summary>
+    private static bool TakesHierarchyId(IReadOnlyList<OperandType?> values) =>
+        values.OfType<OperandType>().Where(v => v.Type is not null).ToList() is { Count: > 0 } typed
+        && !typed.Any(v => v.Type?.Type == BuiltInType.Xml || v.Type?.Type == BuiltInType.Json) && ImplicitConversion.Highest(typed).Type?.Type == BuiltInType.HierarchyId;
 
     /// <summary>What the <c>ORDER BY</c> of a set operation compares, once the columns are combined.</summary>
     /// <param name="set">The operation.</param>

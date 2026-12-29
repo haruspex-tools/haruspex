@@ -11,7 +11,7 @@ namespace Haruspex.DifferentialTests;
 /// </summary>
 public partial class RefusedConversionObservationTests(SqlServerFixture server)
 {
-    /// <summary>The types haruspex gives no expression, so that it says nothing of them.</summary>
+    /// <summary>The types of the CLR that come with the server.</summary>
     private static readonly string[] Clr = ["geography", "geometry", "hierarchyid"];
 
     private static readonly string[] Types =
@@ -229,9 +229,9 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
         Assert.Empty(differences);
     }
 
-    /// <summary>Whether haruspex doesn't know one of the types, or what a date and time added to bytes gives.</summary>
+    /// <summary>Whether haruspex doesn't know what a date and time added to bytes gives.</summary>
     private static bool Unknown(string to, string from, string form) =>
-        Clr.Contains(to) || Clr.Contains(from) || (!form.Contains("{0} =", StringComparison.Ordinal) && form.Contains("= {1}", StringComparison.Ordinal) && to.Contains("binary", StringComparison.Ordinal) && from is "datetime" or "smalldatetime");
+        !form.Contains("{0} =", StringComparison.Ordinal) && form.Contains("= {1}", StringComparison.Ordinal) && to.Contains("binary", StringComparison.Ordinal) && from is "datetime" or "smalldatetime";
 
     private static List<(string Name, string Definition)> Modules()
     {
