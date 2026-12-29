@@ -39,7 +39,7 @@ internal sealed partial class Typer
     /// The call that makes it a value the server may compute again where a column holding it is read, after a filter tested the
     /// column (<see cref="ComputedAgain"/>): a CLR scalar function's call, or a T-SQL one's that reaches one, written in it or held
     /// by a column, a parameter or a relation it reads. Null when there is none. NEWID, CRYPT_GEN_RANDOM, RAND and the runtime
-    /// constants differ between evaluations but don't count: they were observed computed again only in two known gaps (decision 0150).
+    /// constants differ between evaluations and don't count: they were not computed again in most shapes tried, and decision 0150 says where they were.
     /// </param>
     private readonly record struct Evaluations(bool MayDiffer, ComputedAgain? Again);
 

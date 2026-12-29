@@ -51,7 +51,16 @@ the collation. `CREATE OR ALTER` isn't: it replaces `dbo.Cafe` by `dbo.cafe` the
 `CREATE` after a `DROP … IF EXISTS` or a drop under `OBJECT_ID` that names the object in another case (observed: `ExecObservationTests.Definitions.cs`). The reader took each for a
 replacement. Now the collation says: one that ignores case makes it a replacement, one that counts case makes it HAR1002, and where that isn't known the definition is in doubt, so
 what reads it is unknown. An error there would stop projects that deploy, since most databases ignore case. Nothing later in the script settles the doubt, as each statement may be
-about either object. An `ALTER`, or a `DROP` without `IF EXISTS`, is refused where the name isn't the object's (208, 3701), so an `ALTER` is still taken for the object's.
+about either object. An `ALTER` is refused where no object of its name stands (208), as a `DROP` without `IF EXISTS` is (3701), and haruspex takes an `ALTER` for the object's.
+
+**A known gap.** An object of the other name may have stood before the script, which shows nothing of it. Where case counts, both then stand, no statement fails, and the `ALTER` changes the other one: beside a `dbo.obj` that stood already,
+`CREATE` of `dbo.Obj` and `ALTER` of `dbo.obj` leave `dbo.Obj` as it was created (observed 29 Dec 2026, of a procedure, a view and a scalar function). Yet `dbo.Obj` is given the altered definition here, so its type may be wrong.
+A table has the same gap. A primary key or a unique index that a statement adds to `dbo.obj` is taken for `dbo.Obj`'s, which takes two rows with one key while haruspex claims at most one; and a check that a statement validates again on
+`dbo.obj` is taken to hold of `dbo.Obj`'s rows. Writing each name in one case doesn't have the gap.
+
+A plain `CREATE` of a name in another case isn't an error where what it follows may have been rolled back ([decision 0264](0264-a-definition-counts-only-where-it-is-surely-committed.md)):
+whether it was, and whether case counts, decide between one object and two (observed: `UncommittedDefinitionObservationTests`). So the object is in doubt for the rest of the script, for the transaction. Nor is one after only
+an `ALTER`, unless case surely counts, and that `ALTER` is the doubt.
 
 **In the code:** `CaseVariants`, `SchemaDeclarations.Twice`, `ScriptDefinitions`, `Walker.CaseVariantTemps`; tests in `CaseVariantsTests`,
 `SqlProjectTests`, `ConstructTests.CaseVariants.cs`, `BindingObservationTests` and `NameComparisonObservationTests`.

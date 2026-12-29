@@ -132,7 +132,7 @@ internal static class HaruspexCli
         catch (Exception e)
 #pragma warning restore CA1031
         {
-            error.WriteLine($"haruspex: internal error: {e}");
+            error.WriteLine($"haruspex: internal error: {CrashReport.Of(e)}");
             return ExitCodes.Internal;
         }
     }

@@ -135,7 +135,7 @@ internal static class RestCalls
                 case "TEXT/PLAIN" or "TEXT/XML" or "TEXT/HTML" or "TEXT/CSV":
                     return Format.Text;
                 default:
-                    why = $"its @headers accept {accept}, whose format was not observed";
+                    why = "its @headers accept a type whose format was not observed";
                     return null;
             }
         }

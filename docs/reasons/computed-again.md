@@ -15,10 +15,20 @@ temporary table or a table variable keep what they hold, so they don't have it
 
 `ISNULL(v, 0)` has it too. Where something tests `v`, the server may leave the `ISNULL` out and then compute `v` again. The test may be a
 filter, an `APPLY`, a join or a test of another column with the same call, so haruspex says it of every `ISNULL` whose first argument
-may be null and may be computed again.
+may be null and may be computed again, but for the gaps known so far, below.
 
 So have three values that something other than a written filter keeps from being NULL: an `UNPIVOT`'s, where a listed column is such a value; an `INTERSECT`'s, where the left query
 computes it and the right side is never null; and an inline function's parameter that the function tests, where the caller gives it such a value.
+
+## Where haruspex misses it
+
+In some places haruspex still claims never null where SQL Server may return NULL. These are the ones known so far, and there may be others.
+[Decision 0150](../decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) gives each in full, under "Gaps known so far":
+
+- an inline function's parameter whose argument may differ each time, such as `NEWID()`, though no CLR function is in it;
+- a column that holds such a call in a `VALUES` list of several rows, or in a `UNION ALL`.
+
+To avoid each, store the value, as below, before the `VALUES` list, the `UNION ALL` or the function's call. Stored after it, the NULL is in the table.
 
 ## What to do about it
 

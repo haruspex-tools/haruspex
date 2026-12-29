@@ -388,7 +388,7 @@ public partial class GenerateBaselineTests
 
         Assert.Equal(0, exitCode);
         Assert.Equal(
-            "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: the claims declared of its results aren't in effect (its declared results), since the baseline's result sets can't be listed (dynamic-sql at procedures.sql:2:1: EXEC (N'SELECT order_id FROM shop.orders;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known). The baseline release/haruspex.ir.json is an IR file, to which the config file isn't applied: where the config file declares the results, give the baseline as its source (a .dacpac, a .sqlproj or a folder), which is read with it; otherwise the claims take effect once the baseline lists the results.\n",
+            "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: the claims declared of its results aren't in effect (its declared results), since the baseline's result sets can't be listed (dynamic-sql at procedures.sql:2:1: EXEC (N'…') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known). The baseline release/haruspex.ir.json is an IR file, to which the config file isn't applied: where the config file declares the results, give the baseline as its source (a .dacpac, a .sqlproj or a folder), which is read with it; otherwise the claims take effect once the baseline lists the results.\n",
             error);
         Assert.Empty(IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Overrides);
 
@@ -415,7 +415,7 @@ public partial class GenerateBaselineTests
 
         Assert.Equal(0, exitCode);
         Assert.Equal(
-            "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: the claims declared of its results aren't in effect (its declared results), since the baseline's result sets can't be listed (dynamic-sql at procedures.sql:2:1: EXEC (N'SELECT order_id, status FROM shop.orders;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known). They take effect once the baseline lists the results.\n",
+            "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: the claims declared of its results aren't in effect (its declared results), since the baseline's result sets can't be listed (dynamic-sql at procedures.sql:2:1: EXEC (N'…') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known). They take effect once the baseline lists the results.\n",
             error);
     }
 
@@ -432,12 +432,12 @@ public partial class GenerateBaselineTests
 
         Assert.Equal(0, exitCode);
         Assert.Equal(
-            "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: the claims declared of its results aren't in effect (results[0][].status with exact values), since the baseline's result sets can't be listed (dynamic-sql at procedures.sql:2:1: EXEC (N'SELECT order_id, status FROM shop.orders;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known). They take effect once the baseline lists the results.\n",
+            "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: the claims declared of its results aren't in effect (results[0][].status with exact values), since the baseline's result sets can't be listed (dynamic-sql at procedures.sql:2:1: EXEC (N'…') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known). They take effect once the baseline lists the results.\n",
             error);
     }
 
     /// <summary>What HAR6048 says where only the baseline's results can't be listed and no claim declared of them says so.</summary>
-    private const string ResultsUnlisted = "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: its result sets can't be listed, since the baseline's can't (dynamic-sql at procedures.sql:2:1: EXEC (N'SELECT order_id, status FROM shop.orders;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known), so the combined function hands over every result set as it arrives, unchecked. They are known once the baseline lists them.\n";
+    private const string ResultsUnlisted = "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: its result sets can't be listed, since the baseline's can't (dynamic-sql at procedures.sql:2:1: EXEC (N'…') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known), so the combined function hands over every result set as it arrives, unchecked. They are known once the baseline lists them.\n";
 
     [Theory]
     [InlineData("release/db")]

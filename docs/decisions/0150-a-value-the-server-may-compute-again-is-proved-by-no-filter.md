@@ -51,7 +51,7 @@ The reviewer's own probe agreed, and found the T-SQL wrapper and the computed co
 - *Tell an `INLINE = OFF` wrapper from an inlined one.* Whether the server inlines a function depends on rules it applies at
   run time (a body's form, the database's compatibility level, the caller's query); a function can't be told apart by its
   declaration, and the one held marked costs only what it claims.
-- *Mark NEWID and the other per-row values too.* They were never computed again past a filter in any shape tried at first (two were found later: the known gaps below), and
+- *Mark NEWID and the other per-row values too.* A column of one was not computed again past a filter in the shapes of the table above. It is in a `VALUES` list of several rows or a `UNION ALL` that reads no table, as an inline function's argument is ("Gaps known so far" below), and
   `COALESCE` already reads them twice in its own arguments; marking them would refuse proofs the server keeps.
 - *Keep `function-result` as the only reason* (no IR change). The reader who writes `WHERE v IS NOT NULL` and still gets a
   nullable `v` would not be told why at the place it happens.
@@ -101,7 +101,7 @@ claims lost are those whose type doesn't come from the source, such as `CASE WHE
   where `doc` is a column of a derived table or a CTE, which the reason then names as a function.
 
 **A test of an aggregate** proves nothing either, where the server may compute its argument again: `HAVING MAX(dbo.f(i.id)) IS NOT NULL`, or a `CASE` that tests `MAX(dbo.f(i.id))` and then reads it. The
-value keeps its reasons and gains `computed-again`. Where the server knows that each group is one row, NULLs came back in about half the rows
+value keeps its reasons and gains `computed-again`, but for the gaps known so far, below. Where the server knows that each group is one row, NULLs came back in about half the rows
 (`A_test_of_an_aggregate_proves_nothing_of_one_over_a_marked_clr_function`).
 
 - **Every grouping counts,** not only one by a key. The server knew a group for one row by a primary key, the key of a join and a `DISTINCT` below it, and a rule by keys would miss some of them. Groups
@@ -112,7 +112,7 @@ value keeps its reasons and gains `computed-again`. Where the server knows that 
 - **`COUNT` and `COUNT_BIG` keep their claim.** One tested to be over 0 may come back as 0, but `COUNT` is NULL only past the range of `int`, which a group of one row can't reach.
 - **What it costs:** no claim in the corpora, which say little of it: only four of their aggregates are proved by a test, all `COUNT(*)`.
 
-**`ISNULL` of a value that may be null and may be computed again** is nullable too, with `computed-again`, whether anything tests the value or not. Where something keeps the value from being NULL, the server leaves the
+**`ISNULL` of a value that may be null and may be computed again** is nullable too, with `computed-again`, whether anything tests the value or not, but for the gaps known so far, below. Where something keeps the value from being NULL, the server leaves the
 `ISNULL` out, and then computes the value again: `SELECT ISNULL(x.g, 0) … WHERE x.g IS NOT NULL` returned NULL in about half the rows, where `x.g` is `dbo.f(i.id)`
 (`Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it`). This record called `ISNULL` safe until then.
 
@@ -140,16 +140,21 @@ the rows. Each now keeps them and adds `computed-again`:
   for a proof: its column keeps the left side's reasons.
 - **A tested parameter of an inline function,** as in `RETURN SELECT @v AS v WHERE @v IS NOT NULL` or `CASE WHEN @v IS NOT NULL THEN @v ELSE 0 END`: the server puts the argument in the parameter's place, in the test and where it is
   read, through as many functions as pass it on (`A_test_proves_nothing_of_an_inline_functions_parameter_given_a_marked_clr_functions_value`). One given a constant, a variable or a stored column holds one value, and keeps its claim.
-- **A known gap.** The server puts any argument in the parameter's place, so one that differs each time is computed twice though no CLR function is in it: `NEWID()`, `CRYPT_GEN_RANDOM`, `RAND()`, a subquery or a T-SQL function over them. Given
-  `NULLIF(ABS(CHECKSUM(NEWID())) % 2, 0)`, a function that tests its parameter, or gives `COALESCE` of it, returned NULL (29 Dec 2026), though haruspex still claims it never does. The same value read from a derived table's column gave none.
-- **A second known gap.** The columns of a `VALUES` list of several rows, or of a `UNION ALL` whose queries read no table, are computed again in the same way, whatever computes them: alone in `FROM`, in a join or an `APPLY`, or held by a derived table, a CTE, a view or an
-  inline function. With the same `NULLIF` over `NEWID()` as one of the values, a `WHERE`, a `CASE`, `COALESCE`, `UNPIVOT` and `ISNULL` after a `WHERE` gave NULL, and `WHERE x.v IN (1, 2)` let other numbers through, at levels 130 to 170 (`ISNULL` tried at those two alone; 29 Dec 2026).
-  The column is still claimed never null, or to hold only those numbers. A list of one row gave none of this, nor `UNION` or `EXCEPT` alone, nor a `UNION ALL` with a query that reads a table.
 - **They take away claims that hold.** No NULL came from an `UNPIVOT` over an `ISNULL` written inside, over a table's computed column or over a `PIVOT`'s cell, from one joined to a table by its key, or from `MAX` of its value
   by the name column alone; from an `INTERSECT` of the value alone; or from a function given `dbo.f(1)`. Nor did any from `ISNULL` of an `UNPIVOT`'s value, of an `INTERSECT`'s or of a parameter after its test. All are nullable now.
 - **What else was tried, and keeps its claim:** an outer join's or an `OUTER APPLY`'s row that a filter proves was matched; a `PIVOT`'s groups; `STRING_SPLIT`, `GENERATE_SERIES`, `OPENJSON` and `nodes()` over such a value, whose rows are made from it once.
   `STRING_AGG`, `IGNORE NULLS` and `PERCENTILE_DISC` over a filtered value let NULLs through, and were nullable already.
 - **What they cost:** no claim in the corpora, which say nothing of it: none of their scripts has an `UNPIVOT` or an `INTERSECT`.
+
+**Gaps known so far.** In each of these haruspex still claims that a value is never null, and SQL Server returned NULL (observed 29 Dec 2026). There may be others.
+
+- **An inline function's argument that may differ each time,** with no CLR function in it: `NEWID()`, `CRYPT_GEN_RANDOM`, `RAND()`, or a subquery or a T-SQL function that rests on one. The server puts the argument in each place the parameter
+  is used, and computes it for each, so a test of the parameter proves nothing of what is read. Given `NULLIF(ABS(CHECKSUM(NEWID())) % 2, 0)`, a function that tests its parameter, or gives `COALESCE` of it, returned NULL. The same value
+  passed from a derived table's column gave none. A property of JSON made from such a parameter is claimed never null too: `JSON_OBJECT('a': @v)` after a test of `@v` gave `{"a":null}`.
+- **A column of a `VALUES` list of several rows, or of a `UNION ALL` whose queries read no table,** in an `APPLY`, a join, a CTE or alone in `FROM`, with no CLR function in it either: one that holds `NEWID()`, `CRYPT_GEN_RANDOM` or a T-SQL function over a view of `NEWID()`.
+  `CROSS APPLY (VALUES (NULLIF(ABS(CHECKSUM(NEWID())) % 2, 0)), (1)) AS t(g) WHERE t.g IS NOT NULL` returned NULL, and so did the same list under `CROSS JOIN`, a `CASE` that tests the column, `COALESCE` over it, `UNPIVOT` and `ISNULL` after a `WHERE`.
+  `WHERE t.g IN (1, 2)` let other numbers through, though haruspex then claims only those two. All of this was so at levels 130 to 170 (`ISNULL` tried at those two alone). A list of one row, a single `SELECT`,
+  `UNION` and `EXCEPT` gave none, nor did a `UNION ALL` with a query that reads a table.
 
 **Notes.** A persisted computed column with an index on it, and an indexed view read `WITH (NOEXPAND)`, held in every run: the
 plan read what the index stored. Both are marked all the same, as the computed column and the view are without an index or the

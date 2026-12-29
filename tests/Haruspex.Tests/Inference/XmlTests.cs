@@ -364,7 +364,7 @@ public class XmlTests
                 SELECT p.product_id FROM shop.product AS p UNION ALL SELECT p.product_id FROM shop.product AS p FOR XML RAW;
             """;
 
-        Assert.Equal(["p.sql:2:44: FOR XML PATH('product'), ROOT('products')", "p.sql:4:101: FOR XML RAW"], ForXmlNotes(Body));
+        Assert.Equal(["p.sql:2:44: FOR XML PATH('…'), ROOT('…')", "p.sql:4:101: FOR XML RAW"], ForXmlNotes(Body));
         var result = InferProcedure.Infer("shop.p", ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE shop.p AS\n{Body}")).Objects[0].Results![0];
         Assert.IsType<IrUnknownType>(result.Type);
     }

@@ -432,7 +432,7 @@ internal static partial class ParameterReads
         {
             var path = JsonPath.Parse(text, out var why);
             if (path is null)
-                Stop(name, IrNotInferredBecause.PathNotRead, $"The path '{text}' isn't read: {why}", at);
+                Stop(name, IrNotInferredBecause.PathNotRead, $"The path '…' isn't read: {why}", at);
             else if (path.Steps.Any(s => s is not JsonPath.Key))
                 Stop(name, IrNotInferredBecause.PathNotRead, $"The path '{text}' has an array index, which a path of keys alone doesn't.", at);
             else

@@ -95,7 +95,7 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
 
         bool IsSame(ScalarExpression item, ScalarExpression of) => item is ColumnReferenceExpression && of is ColumnReferenceExpression
             ? reads.In(item) is [{ To: var one }] && reads.In(of) is [{ To: var other }] && ColumnReads.Same(one, other)
-            : FragmentText.OneLine(item) == FragmentText.OneLine(of);
+            : FragmentText.Normalised(item) == FragmentText.Normalised(of);
     }
 
     // ---- a column beside a group -------------------------------------------------------------------------------------------

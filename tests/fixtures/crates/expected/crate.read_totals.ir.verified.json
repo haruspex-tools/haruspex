@@ -36,7 +36,7 @@
                   {
                     "rule": "parameter",
                     "at": "procedures/read_totals.sql:5:6",
-                    "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+                    "detail": "OPENJSON(@counts) WITH ( total bigint '…', weight decimal(9, 2) '…', fragile ... reads JSON null as NULL."
                   }
                 ]
               }
@@ -105,7 +105,7 @@
             {
               "rule": "parameter",
               "at": "procedures/read_totals.sql:5:6",
-              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+              "detail": "OPENJSON(@counts) WITH ( total bigint '…', weight decimal(9, 2) '…', fragile ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -176,7 +176,7 @@
             {
               "rule": "parameter",
               "at": "procedures/read_totals.sql:5:6",
-              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+              "detail": "OPENJSON(@counts) WITH ( total bigint '…', weight decimal(9, 2) '…', fragile ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -234,7 +234,7 @@
             {
               "rule": "parameter",
               "at": "procedures/read_totals.sql:5:6",
-              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+              "detail": "OPENJSON(@counts) WITH ( total bigint '…', weight decimal(9, 2) '…', fragile ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -267,7 +267,7 @@
             {
               "rule": "parameter",
               "at": "procedures/read_totals.sql:5:6",
-              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+              "detail": "OPENJSON(@counts) WITH ( total bigint '…', weight decimal(9, 2) '…', fragile ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -292,7 +292,7 @@
             {
               "rule": "parameter",
               "at": "procedures/read_totals.sql:5:6",
-              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+              "detail": "OPENJSON(@counts) WITH ( total bigint '…', weight decimal(9, 2) '…', fragile ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -350,7 +350,7 @@
             {
               "rule": "parameter",
               "at": "procedures/read_totals.sql:5:6",
-              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+              "detail": "OPENJSON(@counts) WITH ( total bigint '…', weight decimal(9, 2) '…', fragile ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -421,7 +421,7 @@
             {
               "rule": "parameter",
               "at": "procedures/read_totals.sql:5:6",
-              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+              "detail": "OPENJSON(@counts) WITH ( total bigint '…', weight decimal(9, 2) '…', fragile ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -479,7 +479,7 @@
             {
               "rule": "parameter",
               "at": "procedures/read_totals.sql:5:6",
-              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+              "detail": "OPENJSON(@counts) WITH ( total bigint '…', weight decimal(9, 2) '…', fragile ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -512,7 +512,7 @@
             {
               "rule": "parameter",
               "at": "procedures/read_totals.sql:5:6",
-              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+              "detail": "OPENJSON(@counts) WITH ( total bigint '…', weight decimal(9, 2) '…', fragile ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -537,7 +537,7 @@
             {
               "rule": "parameter",
               "at": "procedures/read_totals.sql:5:6",
-              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+              "detail": "OPENJSON(@counts) WITH ( total bigint '…', weight decimal(9, 2) '…', fragile ... reads JSON null as NULL."
             }
           ],
           "reads": [

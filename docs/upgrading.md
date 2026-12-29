@@ -168,6 +168,10 @@ examples of what 0.1.0 does, not all of it:
 - **A parameter written `= DEFAULT`** has NULL as its default. So where the procedure refuses NULL, the parameter must now be given, as one written
   `= NULL` must. A call that leaves it out no longer compiles, and it always failed on the server
   ([decision 0161](decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)).
+- **An unknown's reason shows `'…'` in place of a string of your SQL,** and a syntax error does too, since a string may be a password
+  ([decision 0267](decisions/0267-a-message-shows-no-string-the-sql-holds.md)). No type changes, but the reasons in a committed `haruspex.ir.json` and
+  `haruspex.jsonschema.json` do. Search the ones you committed before for passwords, in the login of an `OPENROWSET` or an argument of an `EXEC`. If you find
+  one, change the password in SQL Server: the file's history keeps the old one, and so may CI's logs. Generate the file again before you use it as a baseline, since `check` repeats the reasons in it.
 - **A numbered procedure** is read as its number 1 alone, and each other number (`get_order;2`) gives a warning ([HAR1025](diagnostics/HAR1025.md),
   [decision 0213](decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md)).
   - **One whose number 1 isn't in the source** has no function now. It had one with another number's parameters and results. Add the script that creates number 1.
@@ -184,6 +188,10 @@ examples of what 0.1.0 does, not all of it:
   `varchar(100)`. A project whose database has a UTF-8, Japanese, Chinese or Korean collation may gain warnings. Text that is only ever ASCII isn't cut.
 - **Some claims were wrong, and are looser now.** The server could always give the value or the missing row, and the schema refused it. Code that
   relied on the claim may no longer compile.
+  - **A long aggregate that `HAVING` proves isn't null** proved every other whose first 77 characters were the same, such as one of the same `CASE` that differs in its last
+    condition. Now it proves only itself, and the other may be null.
+  - **A query file's parameter compared with two long strings** of different types, whose first 77 characters were the same, took the type of the first. Now it is unknown, and
+    needs its type declared.
   - **An expression over a `json` column, or over a column of a type haruspex doesn't model** (`text`, `ntext`, `image`, `sql_variant`, `hierarchyid`,
     `geography`, `geometry` or a CLR type), took on what is known of the column: that it is JSON, or is never null. `DATALENGTH(doc)` was JSON text, and a
     `CASE` without an `ELSE` was never null. Now a function that reads such a column is unknown and may be null, but for the few whose
@@ -288,6 +296,8 @@ examples of what 0.1.0 does, not all of it:
     ([decision 0150](decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) names them). For the claim, store the value first, in a temporary table or a table variable.
   - **A test proves nothing of such a value in a set operation's column, or a `VALUES` list's, that converts it either.** Where one query gives an `int` and another a `bigint`, a `WHERE x.v IS NOT NULL` over their `UNION ALL` was taken to prove the column,
     and SQL Server gave NULL. Such a column is now nullable, as one whose queries are all of one type already was.
+  - **These rules have gaps,** where haruspex still claims never null and SQL Server may return NULL. One is an inline function's parameter whose argument differs each time, such as `NEWID()`
+    ([`computed-again`](reasons/computed-again.md#where-haruspex-misses-it) lists those known so far).
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and
@@ -361,6 +371,9 @@ examples of what 0.1.0 does, not all of it:
 - **A query over a CTE that gives one row at most**, such as one of a lookup by a whole key or of an aggregate, is known to, as the same query over a derived table was. The function still returns an
   array, and the Zod and Valibot modules refuse one of two rows, so a test double that gives more must give one. Where the CTE always has its row, a scalar subquery over it, a variable set from it or
   a `FOR JSON` result of it is no longer typed as null for want of a row.
+- **A `SELECT` with no `FROM` whose columns are aggregates in scalar subqueries**, such as `SELECT (SELECT STRING_AGG(…) FROM …) AS names`, is known to give one row, or one at most where it has a `WHERE`,
+  though an aggregate reads a row by another table's key or through a function. The function still returns an array, and the Zod and Valibot modules refuse one of two rows. A `FOR JSON` result of one with `WITHOUT_ARRAY_WRAPPER` is
+  one object ([decision 0242](decisions/0242-a-scan-can-repeat-or-miss-a-row.md)).
 - **A read of a temporary table or a table variable that one statement filled with one row at most**, such as one row of `VALUES`, an aggregate or a lookup by a whole key, is known to give one row
   at most. The function still returns an array, and the Zod and Valibot modules refuse one of two rows, so a test double that gives more must give one. `NOLOCK` and `READ UNCOMMITTED` no longer take a
   temporary table's or a table variable's keys away either. A join from such a table by another table's key

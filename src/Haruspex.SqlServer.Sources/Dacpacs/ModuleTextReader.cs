@@ -47,8 +47,8 @@ internal static class ModuleTextReader
 
         using var reader = new StringReader(text);
         var fragment = ServerReading.AsServer(Parser(element).Parse(reader, out var errors));
-        foreach (var error in errors)
-            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, error.Message, new SourceLocation(file, error.Line, error.Column)));
+        foreach (var (error, message) in SyntaxErrors.Shown(errors, text))
+            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, message, new SourceLocation(file, error.Line, error.Column)));
         if (errors.Count > 0 || fragment is not TSqlScript script || script.Batches.SelectMany(b => b.Statements).FirstOrDefault() is not { } statement)
             return null;
         parsed = script;
@@ -92,19 +92,21 @@ internal static class ModuleTextReader
             return new DdlTrigger(name, PackageLocation.Whole(file, 1), onServer, events, withoutText) { RunsAsAnother = another };
         }
 
-        using var reader = new StringReader(header + body);
+        var read = header + body;
+        using var reader = new StringReader(read);
         var fragment = ServerReading.AsServer(Parser(element).Parse(reader, out var errors));
         if (errors.Count > 0)
         {
             const string known = "CREATE TRIGGER t ON DATABASE FOR DROP_VIEW AS";
             var line = header.Count(c => c == '\n') + 1;
             var column = header.Length - header.LastIndexOf('\n');
-            using var bodyReader = new StringReader(known + body);
+            read = known + body;
+            using var bodyReader = new StringReader(read);
             fragment = ServerReading.AsServer(Parser(element).Parse(bodyReader, out errors, 0, line, column - known.Length));
         }
 
-        foreach (var error in errors)
-            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, error.Message, new SourceLocation(file, error.Line, error.Column)));
+        foreach (var (error, message) in SyntaxErrors.Shown(errors, read))
+            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, message, new SourceLocation(file, error.Line, error.Column)));
         if (errors.Count > 0 || fragment is not TSqlScript script
             || script.Batches.SelectMany(b => b.Statements).OfType<TriggerStatementBody>().FirstOrDefault() is not { } statement || ModuleReader.DdlTrigger(statement, file) is not { } trigger)
         {
@@ -240,8 +242,8 @@ internal static class ModuleTextReader
         {
             using var reader = new StringReader(script);
             @default = ServerReading.AsServer(new TSql170Parser(true).ParseExpression(reader, out var errors));
-            foreach (var error in errors)
-                diagnostics.Add(new Diagnostic(SourceCodes.ParseError, error.Message, within.Start));
+            foreach (var (_, message) in SyntaxErrors.Shown(errors, script))
+                diagnostics.Add(new Diagnostic(SourceCodes.ParseError, message, within.Start));
         }
 
         return new Parameter(ElementName.Last(ModelXml.Named(parameter)), TypeSpecifier.Of(parameter, ModelXml.Type), ModelXml.IsTrue(parameter, ModelXml.IsOutput), @default, within.Start)

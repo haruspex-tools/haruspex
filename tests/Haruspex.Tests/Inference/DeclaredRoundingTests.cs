@@ -50,7 +50,7 @@ public class DeclaredRoundingTests
 
         Assert.Equal(
             [
-                "dbo.p's @p is declared to allow {\"v\":1.005}, which the procedure changes: OPENJSON(@p) WITH (v decimal(9,2) '$.v') reads $.v as decimal(9,2), which rounds 1.005 there to 1.01 without an error (with NUMERIC_ROUNDABORT on it fails instead, or reads NULL or a value read before where ANSI_WARNINGS and ARITHABORT are off), and the declaration allows such numbers there. Read $.v at a scale that holds every number declared there, giving it \"minimum\" and \"maximum\" there first, as no scale holds every number. Declaring \"multipleOf\": 0.01 also ends this warning, which the generated function checks.",
+                "dbo.p's @p is declared to allow {\"v\":1.005}, which the procedure changes: OPENJSON(@p) WITH (v decimal(9,2) '…') reads $.v as decimal(9,2), which rounds 1.005 there to 1.01 without an error (with NUMERIC_ROUNDABORT on it fails instead, or reads NULL or a value read before where ANSI_WARNINGS and ARITHABORT are off), and the declaration allows such numbers there. Read $.v at a scale that holds every number declared there, giving it \"minimum\" and \"maximum\" there first, as no scale holds every number. Declaring \"multipleOf\": 0.01 also ends this warning, which the generated function checks.",
             ],
             Changed(run));
         Assert.All(run.Diagnostics.Where(d => d.Code.ToString() == "HAR2108"), d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
@@ -69,7 +69,7 @@ public class DeclaredRoundingTests
     {
         var message = Assert.Single(Changed(Run(Reads(type), Holding("""{ "type": "number" }"""))));
 
-        Assert.StartsWith($"dbo.p's @p is declared to allow {witness}, which the procedure changes: OPENJSON(@p) WITH (v {type} '$.v') reads $.v as {type}, ", message);
+        Assert.StartsWith($"dbo.p's @p is declared to allow {witness}, which the procedure changes: OPENJSON(@p) WITH (v {type} '…') reads $.v as {type}, ", message);
         Assert.Contains(change, message);
         Assert.Contains(remedy, message);
         if (type != "real")
@@ -138,7 +138,7 @@ public class DeclaredRoundingTests
     [Fact]
     public void A_witness_reaches_a_row_read_from_an_array() =>
         Assert.StartsWith(
-            "dbo.p's @p is declared to allow [{\"v\":1.005}], which the procedure changes: OPENJSON(@p) WITH (v decimal(9,2) '$.v') reads $[].v as decimal(9,2)",
+            "dbo.p's @p is declared to allow [{\"v\":1.005}], which the procedure changes: OPENJSON(@p) WITH (v decimal(9,2) '…') reads $[].v as decimal(9,2)",
             Assert.Single(Changed(Run(Reads("decimal(9,2)"), $$"""{ "type": "array", "items": {{Holding("""{ "type": "number" }""")}} }"""))));
 
     [Fact]

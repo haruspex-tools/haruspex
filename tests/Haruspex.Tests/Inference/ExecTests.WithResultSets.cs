@@ -275,7 +275,7 @@ public partial class ExecTests
 
         var refused = Assert.Single(Haruspex.Cli.SqlProject.Load(dir.Path).Diagnostics);
         Assert.Equal("HAR1001", refused.Code.ToString());
-        Assert.Contains("RESULT", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("(its error 46010)", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]

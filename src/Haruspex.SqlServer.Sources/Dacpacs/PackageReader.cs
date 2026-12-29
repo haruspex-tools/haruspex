@@ -409,10 +409,11 @@ internal static class PackageReader
     {
         var name = ElementName.Object(ModelXml.Named(element));
         var span = PackageLocation.Whole(PackageLocation.File(package, name), 1);
-        using var reader = new StringReader(ModelXml.Property(element, ModelXml.ForObjectScript) ?? "");
+        var script = ModelXml.Property(element, ModelXml.ForObjectScript) ?? "";
+        using var reader = new StringReader(script);
         var target = new TSql170Parser(true).ParseSchemaObjectName(reader, out var errors);
-        foreach (var error in errors)
-            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, error.Message, new SourceLocation(span.File, error.Line, error.Column)));
+        foreach (var (error, message) in Syntax.SyntaxErrors.Shown(errors, script))
+            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, message, new SourceLocation(span.File, error.Line, error.Column)));
         return errors.Count > 0 ? null : new Synonym(name, span, new SynonymTarget(
             target.ServerIdentifier?.Value, target.DatabaseIdentifier?.Value, target.SchemaIdentifier?.Value, target.BaseIdentifier.Value, Syntax.FragmentText.OneLine(target)));
     }
