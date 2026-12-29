@@ -16,8 +16,14 @@ public class ComputedForEachUseObservationTests(SqlServerFixture server)
     private const string Die = "ABS(CHECKSUM(NEWID())) % 5";
     private const string Word = "IIF(ABS(CHECKSUM(NEWID())) % 2 = 0, 'open', 'shut')";
 
-    /// <summary>Runs for a value computed once a statement: the chance that none of them shows a NULL that can come is below one in ten million.</summary>
+    /// <summary>Runs for a value computed once a statement that a filter keeps half the time: the chance that none of them keeps a row is below one in a million.</summary>
     private const int Many = 60;
+
+    /// <summary>
+    /// The most runs to wait for a value that can come. A list's value is drawn once a run for the filter and again for each row sent, so a run shows it only if the
+    /// filter's draw passes: about 100 runs of 500 for a die that must be 1, the rarest here. The chance that none of so many does is far below one in a million.
+    /// </summary>
+    private const int Patience = 200;
 
     private static readonly string[] Schema =
     [
@@ -46,7 +52,7 @@ public class ComputedForEachUseObservationTests(SqlServerFixture server)
         }
     }
 
-    /// <summary>Whether a row of the query's one column is ever <paramref name="broken"/>, a condition on <c>s.v</c>.</summary>
+    /// <summary>Whether a row of the query's one column is ever <paramref name="broken"/>, a condition on <c>s.v</c>, in as many runs or until one is.</summary>
     private static async Task<bool> Ever(ClrDatabase clr, string query, string broken, int runs)
     {
         var outcome = (await clr.CallAsync($"""
@@ -64,8 +70,8 @@ public class ComputedForEachUseObservationTests(SqlServerFixture server)
         return outcome == "seen: broken";
     }
 
-    private static async Task Broken(ClrDatabase clr, string query, string broken = "s.v IS NULL", int runs = 20) =>
-        Assert.True(await Ever(clr, query, broken, runs), $"Not one {broken} from {query}");
+    private static async Task Broken(ClrDatabase clr, string query, string broken = "s.v IS NULL") =>
+        Assert.True(await Ever(clr, query, broken, Patience), $"Not one {broken} from {query}");
 
     private static async Task Held(ClrDatabase clr, string query, string broken = "s.v IS NULL", int runs = 20) =>
         Assert.False(await Ever(clr, query, broken, runs), $"{broken} from {query}");
@@ -105,7 +111,7 @@ public class ComputedForEachUseObservationTests(SqlServerFixture server)
         await using var clr = await Functions();
 
         for (var i = 0; i < Tested.Length; i++)
-            await Broken(clr, $"SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.tested_{i}({argument}) AS t", runs: Many);
+            await Broken(clr, $"SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.tested_{i}({argument}) AS t");
     }
 
     [Theory]
@@ -185,15 +191,15 @@ public class ComputedForEachUseObservationTests(SqlServerFixture server)
             "CREATE FUNCTION dbo.t_list(@a int) RETURNS TABLE AS RETURN SELECT c.v FROM dbo.coin AS c UNION ALL SELECT @a;");
 
         foreach (var query in Over(Coin))
-            await Broken(clr, query, runs: Many);
+            await Broken(clr, query);
         foreach (var from in new[] { "dbo.item AS i CROSS JOIN dbo.v_list AS x", "dbo.item AS i CROSS APPLY dbo.t_list(i.id) AS x" })
         {
             foreach (var test in Tests)
-                await Broken(clr, string.Format(CultureInfo.InvariantCulture, test, from), runs: Many);
+                await Broken(clr, string.Format(CultureInfo.InvariantCulture, test, from));
         }
 
-        await Broken(clr, $"WITH x AS (SELECT {Coin} AS v UNION ALL SELECT 1) SELECT x.v FROM dbo.item AS i CROSS JOIN x WHERE x.v IS NOT NULL", runs: Many);
-        await Broken(clr, $"SELECT u.v FROM (SELECT i.id, x.a FROM dbo.item AS i CROSS APPLY (VALUES ({Coin}), (1)) AS x(a)) AS y UNPIVOT (v FOR c IN (a)) AS u", runs: Many);
+        await Broken(clr, $"WITH x AS (SELECT {Coin} AS v UNION ALL SELECT 1) SELECT x.v FROM dbo.item AS i CROSS JOIN x WHERE x.v IS NOT NULL");
+        await Broken(clr, $"SELECT u.v FROM (SELECT i.id, x.a FROM dbo.item AS i CROSS APPLY (VALUES ({Coin}), (1)) AS x(a)) AS y UNPIVOT (v FOR c IN (a)) AS u");
     }
 
     [Fact]
@@ -201,7 +207,7 @@ public class ComputedForEachUseObservationTests(SqlServerFixture server)
     {
         await using var clr = await Database("CREATE FUNCTION dbo.t_of(@v int) RETURNS TABLE AS RETURN SELECT x.g AS v FROM (VALUES (@v), (1)) AS x(g) WHERE x.g IS NOT NULL;");
 
-        await Broken(clr, $"SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.t_of({Coin}) AS t", runs: Many);
+        await Broken(clr, $"SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.t_of({Coin}) AS t");
         await Held(clr, "SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.t_of(NULLIF(i.id % 2, 0)) AS t");
     }
 
