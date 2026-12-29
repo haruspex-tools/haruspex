@@ -39,10 +39,16 @@ and was never affected.
 
 **Which collation.** A width is known where every string that may give the expression its collation has the same one: each
 column and `COLLATE` in it, and the database's. So which of them SQL Server chooses needn't be known. A relation records its
-columns' widths, so that a derived table, a CTE, a view or a table variable keeps them. A column of `OPENJSON` has the
+columns' widths, so that a derived table, a CTE, a view or a table variable keeps them, and so does a subquery, which has its one
+column's. What a `CASE` or an `IIF` tests gives its result no collation, so nothing in it counts. A column of `OPENJSON` has the
 collation written after it in the `WITH`, or else its document's. SQL Server ignores a `COLLATE` over a national string that
 differs from the string's own only in `_UTF8`, so there the width of a `varchar` made of it is known only where both agree. A
 temporary table's column without `COLLATE` has the collation of tempdb, which is the server's, so its width isn't known.
+
+The names that `UNPIVOT` gives are of the collation the database compares its names by, whatever its columns' are
+(`The_names_unpivot_gives_are_of_the_catalog_s_collation`), and a contained database's are of `Latin1_General_100_CI_AS_KS_WS_SC`.
+Where neither the source nor `catalogCollation` says which it is, their width is known only where each collation it may be gives the
+same ([decision 0248](0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)).
 
 **What it costs.** With no collation declared, a value made of a cut string outside that list is unknown where it was typed.
 So is one made from a cut string that a derived table, a view, a function or a temporary table hands on, even a number: only

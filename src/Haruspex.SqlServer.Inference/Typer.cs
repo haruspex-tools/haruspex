@@ -1030,6 +1030,7 @@ internal sealed partial class Typer(
         {
             var plain = subquery.QueryExpression;
             var row = Nested(plain, scope);
+            Keep(subquery, scope, row);
 
             // A row unknown as a whole (GROUP BY ALL) gives its own reason, as it does for a derived table (Holds).
             if (row is { Unlisted: { } whole, Columns: [] })

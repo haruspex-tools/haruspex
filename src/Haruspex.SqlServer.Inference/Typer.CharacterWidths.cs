@@ -82,22 +82,49 @@ internal sealed partial class Typer
             text = parenthesis.Expression;
         if (text is PrimaryExpression { Collation: { } collation } collated)
             return CollatedWidths(collated, collation.Value, scope);
-        if (text is ColumnReferenceExpression column)
-            return WidthsOf(column, scope);
-        return WidthsWithin(text, scope);
+        return text switch
+        {
+            ColumnReferenceExpression column => WidthsOf(column, scope),
+            ScalarSubquery subquery => WidthsOf(subquery, scope),
+            _ => WidthsWithin(text, scope),
+        };
     }
 
-    /// <summary>The widths every string in an expression gives, the database's among them.</summary>
+    /// <summary>The widths of each subquery's one column, by where it is read.</summary>
+    private readonly SubqueryWidths subqueryWidths = new();
+
+    /// <summary>
+    /// A subquery's: its one column's (observed: A_string_cut_by_characters_is_as_long_as_its_collation_s_widest_allow). Unknown for a
+    /// <c>FOR</c> clause's text.
+    /// </summary>
+    private CharacterWidths WidthsOf(ScalarSubquery subquery, ReadScope scope) =>
+        ForOf(subquery.QueryExpression) is not null ? CharacterWidths.Unknown
+        : subqueryWidths.Of(subquery, scope) ?? Keep(subquery, scope, Nested(subquery.QueryExpression, scope));
+
+    /// <summary>
+    /// Keeps the widths of the one column of a subquery's row, giving them. What isn't a string is of the database's collation once
+    /// converted to one.
+    /// </summary>
+    private CharacterWidths Keep(ScalarSubquery subquery, ReadScope scope, Row row)
+    {
+        var widths = row is not { Unlisted: null, Columns: [var only] } ? CharacterWidths.Unknown
+            : TypeOf(only.Value) is { IsString: false } ? DatabaseWidths
+            : only.Widths;
+        subqueryWidths.Keep(subquery, scope, widths);
+        return widths;
+    }
+
+    /// <summary>The widths every string an expression may give its collation from has, the database's among them.</summary>
     private CharacterWidths WidthsWithin(ScalarExpression text, ReadScope scope)
     {
-        var finder = new CollationFinder();
+        var finder = new CollationFinder(ofResult: true);
         text.Accept(finder);
         if (finder.HoldsQuery)
             return CharacterWidths.Unknown;
 
         // The * of COUNT(*) and a part of a date are written as columns and are none.
         var columns = finder.Columns.Where(c => c.ColumnType != ColumnType.Wildcard && !finder.DateParts.Contains(c));
-        return finder.Collations.Select(NamedWidths).Concat(columns.Select(c => WidthsOf(c, scope))).Aggregate(DatabaseWidths, (all, one) => all.Meet(one));
+        return finder.Collations.Select(NamedWidths).Concat(columns.Select(c => WidthsOf(c, scope))).Concat(finder.Subqueries.Select(s => WidthsOf(s, scope))).Aggregate(DatabaseWidths, (all, one) => all.Meet(one));
     }
 
     /// <summary>
@@ -116,6 +143,7 @@ internal sealed partial class Typer
         {
             ParenthesisExpression parenthesis => WidthsOf(parenthesis.Expression, scope),
             ColumnReferenceExpression column => WidthsOf(column, scope),
+            ScalarSubquery subquery => WidthsOf(subquery, scope),
             _ => WidthsWithin(text, scope),
         };
         return named with { InVarChar = named.Meet(own).InVarChar };
@@ -154,6 +182,15 @@ internal sealed partial class Typer
 
     /// <summary>The widths under the database's collation.</summary>
     internal CharacterWidths DatabaseWidths => CharacterWidths.Of(model.DefaultCollation);
+
+    /// <summary>
+    /// The widths of the names <c>UNPIVOT</c> gives, which are of the collation the database compares its names by, whatever the columns'
+    /// are (observed: The_names_unpivot_gives_are_of_the_catalog_s_collation). Where the source doesn't say which that is, what every one it may
+    /// be gives.
+    /// </summary>
+    private CharacterWidths NameWidths => model.CatalogCollation is { } catalog
+        ? NamedWidths(catalog)
+        : DatabaseWidths.Meet(CharacterWidths.Of(CatalogCollations.Latin1)).Meet(CharacterWidths.Of(CatalogCollations.Contained));
 
     /// <summary>The widths under a collation a <c>COLLATE</c> names, <c>DATABASE_DEFAULT</c> being the database's.</summary>
     private CharacterWidths NamedWidths(string collation) =>

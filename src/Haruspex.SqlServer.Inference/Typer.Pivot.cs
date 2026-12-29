@@ -158,7 +158,7 @@ internal sealed partial class Typer
             From = [.. kept.Select(c => c.From), [.. listed.SelectMany(c => c.From).Distinct()], []],
             Descriptions = [.. kept.Select(c => c.Description), null, null],
             NullLiterals = [.. kept.Select(c => c.IsNullLiteral), listed.All(c => c.IsNullLiteral)],
-            Widths = [.. kept.Select(c => c.Widths), listed.Select(c => c.Widths).Aggregate((all, one) => all.Meet(one)), CharacterWidths.Unknown],
+            Widths = [.. kept.Select(c => c.Widths), listed.Select(c => c.Widths).Aggregate((all, one) => all.Meet(one)), NameWidths],
         };
     }
 
