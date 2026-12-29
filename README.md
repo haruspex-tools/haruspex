@@ -81,7 +81,7 @@ haruspex: 3 procedures, 1 unknown. Wrote src/db/haruspex.ir.json and src/db/haru
 1 unknown, as before (--verbose lists them).
 ```
 
-When nothing changed, that is one line: `haruspex: nothing changed since the last run: 3 procedures, 1 unknown`. In CI,
+When nothing changed, that is one line: `haruspex: nothing changed since the last run: 3 procedures, 1 unknown (--verbose lists them).` In CI,
 `haruspex check` fails when the module in the output folder, the one committed, would change, or when what a selected procedure
 returns is unknown and not declared, with annotations in GitHub Actions; [the command line](docs/command-line.md) has the rest. Keep the output folder out of your formatter: in `.prettierignore`, or as an
 exclusion in Biome's `files.includes` (`"includes": ["**", "!src/db"]` for `src/db`). Otherwise a formatter (Prettier, Biome,
@@ -681,6 +681,10 @@ git clone https://github.com/haruspex-tools/haruspex.git
 cd haruspex
 dotnet build
 ```
+
+If the build stops with NU1901, NU1902, NU1903 or NU1904, an advisory has been published against one of the packages haruspex is built with. Pull the latest
+`main`, or set `NuGetAudit=false` in the environment to build the commit you have
+([why it stops](CONTRIBUTING.md#building-and-testing)).
 
 ### A preview from npm tarballs
 

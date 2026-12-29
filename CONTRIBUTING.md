@@ -41,7 +41,9 @@ the code links it. An idea a reader needs in order to understand a layer is expl
 ## Building and testing
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). Node.js (LTS) is optional: without it,
-the test that compiles the generated TypeScript is skipped, with a message saying so.
+every test that needs it is skipped, about 200 in all, each with a message saying so. They compile and run the generated TypeScript,
+validate the generated schemas, and check the npm packages and the site. Install it before you change an emitter, a schema or the
+packaging. `HARUSPEX_REQUIRE_NODE=1` makes a missing Node a failure.
 
 ```sh
 dotnet build

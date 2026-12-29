@@ -130,7 +130,11 @@ checks every module in the repository:
 - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
   with: { global-json-file: .haruspex/global.json }
 - run: dotnet run --project .haruspex/src/Haruspex.Cli -- check --all   # every haruspex.json below; exit code 1 on a change
+  env: { NuGetAudit: false }
 ```
+
+Without `NuGetAudit: false`, the job would fail on the day an advisory is published against a package the pinned commit is built with.
+The audit is run by haruspex's own CI, so move the pin forward to take the fix.
 
 The two actions are pinned by commit, with the version in a comment, as haruspex's own workflow pins them.
 
