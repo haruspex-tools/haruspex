@@ -34,7 +34,7 @@ constructs this front end gives each reason for:
 | `no-branch-matched` | `CASE` without `ELSE` |
 | `null-literal` | a `NULL` literal, bare, converted, or a result of `CASE`, `IIF` or `CHOOSE`; a JSON `null` in a JSON literal |
 | `out-of-range` | `CHOOSE` with an index that may be out of range; a string function given a code, position, count or length it can't use (`CHAR`, `ASCII`, `STUFF`, `QUOTENAME`, …); `PARSENAME` given a part the name doesn't have, `DB_NAME` an id of no database the caller can see; `REGEXP_SUBSTR` given an occurrence or group past the matches |
-| `read-twice` | `COALESCE` whose argument holding a subquery or a call is read a second time |
+| `read-twice` | `COALESCE` whose argument holding a subquery or a call is read a second time; an inline function's parameter that the function tests, given such an argument |
 | `null-when-equal` | `NULLIF` |
 | `json-null-or-absent` | a column `OPENJSON` reads, `JSON_VALUE` |
 | `empty-frame` | an aggregate, `FIRST_VALUE` or `LAST_VALUE` over a `ROWS` frame that may leave out the current row |
@@ -376,7 +376,8 @@ For the IR:
 - **`read-twice`**: a `COALESCE` whose argument holding a subquery or a call, before one never null, is read a second time
   after it was tested, and may then be NULL. It replaces the reasons that argument had: an argument tested NULL is passed
   over, so only its second read can make the `COALESCE` NULL. In 0.11 the argument's own reasons were given, which was
-  sound but named the wrong cause. No seed can reach it, as for `arithmetic-overflow`.
+  sound but named the wrong cause. No seed can reach it, as for `arithmetic-overflow`. An inline function's parameter that the function tests has it too, beside its own
+  reasons, where the caller gives it such an argument: SQL Server writes the argument out for each place the parameter is.
 - A branch knows its condition: in `CASE WHEN x IS NULL THEN 0 ELSE x END` the `ELSE`'s `x` is never null, whatever made it
   nullable (a column, an outer join, a `ROLLUP`), so the `CASE` is not.
 - **A choice of the type `json`** (a `CASE`, `IIF`, `COALESCE` or `UNION ALL` with any result of that SQL type) is JSON where it nests, of what

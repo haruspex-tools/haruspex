@@ -296,7 +296,9 @@ examples of what 0.1.0 does, not all of it:
     ([decision 0150](decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) names them). For the claim, store the value first, in a temporary table or a table variable.
   - **A test proves nothing of such a value in a set operation's column, or a `VALUES` list's, that converts it either.** Where one query gives an `int` and another a `bigint`, a `WHERE x.v IS NOT NULL` over their `UNION ALL` was taken to prove the column,
     and SQL Server gave NULL. Such a column is now nullable, as one whose queries are all of one type already was.
-  - **These rules have gaps,** where haruspex still claims never null and SQL Server may return NULL. One is an inline function's parameter whose argument differs each time, such as `NEWID()`
+  - **A tested parameter of an inline function may be null where the caller gives it a value that differs each time:** a subquery, or a call such as `NEWID()`, `RAND()` or a T-SQL function's. SQL Server writes the argument out for each place `@v` is, so in
+    `RETURN SELECT @v AS v WHERE @v IS NOT NULL` it tests one value and gives another, and `COALESCE(@v, 0)` gave NULL. The reason is [`read-twice`](reasons/read-twice.md). For the claim, compute the value first, in a derived table's column or a variable, and pass that.
+  - **These rules have gaps,** where haruspex still claims never null and SQL Server may return NULL. One is a value that calls `NEWID()`, or anything else that differs each time, in a `VALUES` list of several rows
     ([`computed-again`](reasons/computed-again.md#where-haruspex-misses-it) lists those known so far).
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was

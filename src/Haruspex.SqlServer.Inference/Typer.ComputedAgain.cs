@@ -39,7 +39,7 @@ internal sealed partial class Typer
     /// The call that makes it a value the server may compute again where a column holding it is read, after a filter tested the
     /// column (<see cref="ComputedAgain"/>): a CLR scalar function's call, or a T-SQL one's that reaches one, written in it or held
     /// by a column, a parameter or a relation it reads. Null when there is none. NEWID, CRYPT_GEN_RANDOM, RAND and the runtime
-    /// constants differ between evaluations and don't count: they were not computed again in most shapes tried, and decision 0150 says where they were.
+    /// constants differ between evaluations but don't count: they were observed computed again only as an inline function's argument (<see cref="Value.Copied"/>) and in a list that reads no table, a known gap (decision 0150).
     /// </param>
     private readonly record struct Evaluations(bool MayDiffer, ComputedAgain? Again);
 
@@ -321,10 +321,11 @@ internal sealed partial class Typer
         // An inline function's parameter is its argument, put in its place by the server, which copies it as written.
         public override void Visit(VariableReference node)
         {
-            if (Again is null && scope is not null && Binder.Resolve(node, scope.Names) is ParameterVariable parameter
+            if (scope is not null && Binder.Resolve(node, scope.Names) is ParameterVariable parameter
                 && typer.parameters.TryGetValue(parameter.Name, out var argument))
             {
-                Again = argument.ComputedAgain;
+                MayDiffer |= argument.Copied is not null;
+                Again ??= argument.ComputedAgain;
             }
         }
 

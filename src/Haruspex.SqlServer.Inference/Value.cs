@@ -101,6 +101,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         JsonWhy = original.JsonWhy;
         MaskedBy = original.MaskedBy;
         ComputedAgain = original.ComputedAgain;
+        Copied = original.Copied;
         IsGraphId = original.IsGraphId;
         IsLongJson = original.IsLongJson;
         ShortestLength = original.ShortestLength;
@@ -145,6 +146,13 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// stored. A fact of its own, joined as either side's, and kept by <c>with</c>, as <see cref="MaskedBy"/> is.
     /// </summary>
     public ComputedAgain? ComputedAgain { get; init; }
+
+    /// <summary>
+    /// For an inline function's parameter given an argument that may give another value each time it is evaluated, why it is still
+    /// nullable where it was tested: the server puts the argument in the parameter's place, once for each place it is read. Only a
+    /// parameter holds one, and what reads the parameter drops it (<c>Typer.Branched</c>), since a column holding it is computed once.
+    /// </summary>
+    public IrNullReason? Copied { get; init; }
 
     /// <summary>
     /// For a string claimed as long as the widest character of a collation that isn't known makes it
@@ -473,6 +481,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         && a.IsLiveJson == b.IsLiveJson
         && a.IsMasked == b.IsMasked
         && (a.ComputedAgain is null) == (b.ComputedAgain is null)
+        && (a.Copied is null) == (b.Copied is null)
         && a.IsGraphId == b.IsGraphId
         && a.IsLongJson == b.IsLongJson
         && a.IsTypeJson == b.IsTypeJson

@@ -45,7 +45,7 @@ export const AuthorCardRowsRowSchema = z.object({
   bio_card: jsonText(() => AuthorCardRowsBioCardSchema).nullable(),
   /**
    * A string holding JSON, checked against the schema inside.
-   * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).
+   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
    * Why: haruspex explain pay.author_card_rows book_list
    */
   book_list: jsonText(() => z.array(AuthorCardRowsBookListSchema)).nullable(),

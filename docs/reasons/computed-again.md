@@ -25,10 +25,9 @@ computes it and the right side is never null; and an inline function's parameter
 In some places haruspex still claims never null where SQL Server may return NULL. These are the ones known so far, and there may be others.
 [Decision 0150](../decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) gives each in full, under "Gaps known so far":
 
-- an inline function's parameter whose argument may differ each time, such as `NEWID()`, though no CLR function is in it;
-- a column that holds such a call in a `VALUES` list of several rows, or in a `UNION ALL`.
+- a column that holds a call that may differ each time, such as `NEWID()`, in a `VALUES` list of several rows, or in a `UNION ALL` that reads no table, though no CLR function is in it.
 
-To avoid each, store the value, as below, before the `VALUES` list, the `UNION ALL` or the function's call. Stored after it, the NULL is in the table.
+To avoid it, store the value, as below, before the list. Stored after it, the NULL is in the table.
 
 ## What to do about it
 

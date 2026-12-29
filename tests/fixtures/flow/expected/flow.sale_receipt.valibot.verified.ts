@@ -60,7 +60,7 @@ export type SaleReceiptResult1Row = v.InferOutput<typeof SaleReceiptResult1RowSc
 
 export const SaleReceiptResult2RowSchema = v.object({
   /**
-   * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).
+   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
    * Why: haruspex explain flow.sale_receipt '#2.amount_after'
    */
   amount_after: v.nullable(v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(9999999.99), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01"))),

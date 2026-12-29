@@ -65,8 +65,12 @@ internal sealed partial class Typer
             // goes with it (Projected); any other function's parameter holds the value it was given.
             var arguments = parameters.Select((p, i) => KeyValuePair.Create(
                 new LocalName(p.Name),
-                function is InlineFunction ? Projected(Argument(function, p, call.Parameters[i], scope), call.Parameters[i], scope) : Argument(function, p, call.Parameters[i], scope)));
+                function is InlineFunction ? Copied(Projected(Argument(function, p, call.Parameters[i], scope), call.Parameters[i], scope), call.Parameters[i]) : Argument(function, p, call.Parameters[i], scope)));
             return summaries.TableFunction(function, [.. arguments], ReadAs(scope).With(hinted), source);
+
+            Value Copied(Value value, ScalarExpression argument) => EvaluationsOf(argument, scope).MayDiffer
+                ? value with { Copied = new IrNullReason(IrNullRule.ReadTwice, At(argument).ToString()), Digits = value.Digits, Pieces = value.Pieces }
+                : value;
         }
     }
 

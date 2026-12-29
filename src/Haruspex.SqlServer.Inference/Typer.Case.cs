@@ -19,10 +19,18 @@ internal sealed partial class Typer
     /// <summary>
     /// A variable or parameter, never null in a branch or under a filter that proved it so, unless it is an inline function's parameter
     /// given what the server may compute again: the server puts the argument in its place, in the test and where it is read (observed:
-    /// A_test_proves_nothing_of_an_inline_functions_parameter_given_a_marked_clr_functions_value).
+    /// A_test_proves_nothing_of_an_inline_functions_parameter_given_a_marked_clr_functions_value), or an argument that may give another
+    /// value each time (<see cref="Value.Copied"/>; observed: A_test_proves_nothing_of_an_inline_functions_parameter_given_an_argument_that_differs_each_time).
     /// </summary>
-    private static Value Branched(VariableReference variable, Value value, ReadScope scope) =>
-        value.Shape is not UnknownShape && scope.Facts.Proved(Binder.Resolve(variable, scope.Names).Name) ? value.WithNullableBecause(Proved(value.NullableBecause, value.ComputedAgain)) : value;
+    private static Value Branched(VariableReference variable, Value value, ReadScope scope)
+    {
+        var read = value.Copied is null ? value : value with { Copied = null, Digits = value.Digits, Pieces = value.Pieces };
+        if (value.Shape is UnknownShape || !scope.Facts.Proved(Binder.Resolve(variable, scope.Names).Name))
+            return read;
+        return read.WithNullableBecause((value.ComputedAgain?.Reason ?? value.Copied) is { } again && value.NullableBecause.Count > 0
+            ? NullReasons.Join(value.NullableBecause, [again])
+            : []);
+    }
 
     /// <summary>
     /// What a branch knows: <paramref name="held"/> was TRUE (none for an ELSE) and each of <paramref name="failed"/> was FALSE

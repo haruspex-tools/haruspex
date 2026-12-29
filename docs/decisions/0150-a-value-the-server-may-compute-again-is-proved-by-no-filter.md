@@ -51,7 +51,7 @@ The reviewer's own probe agreed, and found the T-SQL wrapper and the computed co
 - *Tell an `INLINE = OFF` wrapper from an inlined one.* Whether the server inlines a function depends on rules it applies at
   run time (a body's form, the database's compatibility level, the caller's query); a function can't be told apart by its
   declaration, and the one held marked costs only what it claims.
-- *Mark NEWID and the other per-row values too.* A column of one was not computed again past a filter in the shapes of the table above. It is in a `VALUES` list of several rows or a `UNION ALL` that reads no table, as an inline function's argument is ("Gaps known so far" below), and
+- *Mark NEWID and the other per-row values too.* A column of one was not computed again past a filter in the shapes of the table above. It is in a `VALUES` list of several rows or a `UNION ALL` that reads no table, a gap known so far, below, as an inline function's argument is, which is marked, and
   `COALESCE` already reads them twice in its own arguments; marking them would refuse proofs the server keeps.
 - *Keep `function-result` as the only reason* (no IR change). The reader who writes `WHERE v IS NOT NULL` and still gets a
   nullable `v` would not be told why at the place it happens.
@@ -140,17 +140,19 @@ the rows. Each now keeps them and adds `computed-again`:
   for a proof: its column keeps the left side's reasons.
 - **A tested parameter of an inline function,** as in `RETURN SELECT @v AS v WHERE @v IS NOT NULL` or `CASE WHEN @v IS NOT NULL THEN @v ELSE 0 END`: the server puts the argument in the parameter's place, in the test and where it is
   read, through as many functions as pass it on (`A_test_proves_nothing_of_an_inline_functions_parameter_given_a_marked_clr_functions_value`). One given a constant, a variable or a stored column holds one value, and keeps its claim.
+- **Such a parameter given any argument that may differ each time,** with no CLR function in it: `NEWID()`, `CRYPT_GEN_RANDOM`, `RAND()`, a subquery or a T-SQL function over them. Given `NULLIF(ABS(CHECKSUM(NEWID())) % 2, 0)`, a function that tests its
+  parameter, or gives `COALESCE` of it, returned NULL (`A_test_proves_nothing_of_an_inline_functions_parameter_given_an_argument_that_differs_each_time`, 29 Dec 2026). So the parameter keeps its reasons and gains `read-twice`, by the question
+  `COALESCE` asks of its own arguments. `RAND()` gives one number for each place it is written in a query, and the server writes the argument out for each place the parameter is, so the test and the value read are two numbers. The same value read
+  from a derived table's column, and a seeded `RAND(i.id)`, gave none (`An_inline_functions_parameter_given_a_value_computed_before_held_after_its_test`). A call that isn't known to read only its arguments counts, so a T-SQL function that does read only them
+  takes the claim away too.
 - **They take away claims that hold.** No NULL came from an `UNPIVOT` over an `ISNULL` written inside, over a table's computed column or over a `PIVOT`'s cell, from one joined to a table by its key, or from `MAX` of its value
   by the name column alone; from an `INTERSECT` of the value alone; or from a function given `dbo.f(1)`. Nor did any from `ISNULL` of an `UNPIVOT`'s value, of an `INTERSECT`'s or of a parameter after its test. All are nullable now.
 - **What else was tried, and keeps its claim:** an outer join's or an `OUTER APPLY`'s row that a filter proves was matched; a `PIVOT`'s groups; `STRING_SPLIT`, `GENERATE_SERIES`, `OPENJSON` and `nodes()` over such a value, whose rows are made from it once.
   `STRING_AGG`, `IGNORE NULLS` and `PERCENTILE_DISC` over a filtered value let NULLs through, and were nullable already.
 - **What they cost:** no claim in the corpora, which say nothing of it: none of their scripts has an `UNPIVOT` or an `INTERSECT`.
 
-**Gaps known so far.** In each of these haruspex still claims that a value is never null, and SQL Server returned NULL (observed 29 Dec 2026). There may be others.
+**Gaps known so far.** In this one haruspex still claims that a value is never null, and SQL Server returned NULL (observed 29 Dec 2026). There may be others.
 
-- **An inline function's argument that may differ each time,** with no CLR function in it: `NEWID()`, `CRYPT_GEN_RANDOM`, `RAND()`, or a subquery or a T-SQL function that rests on one. The server puts the argument in each place the parameter
-  is used, and computes it for each, so a test of the parameter proves nothing of what is read. Given `NULLIF(ABS(CHECKSUM(NEWID())) % 2, 0)`, a function that tests its parameter, or gives `COALESCE` of it, returned NULL. The same value
-  passed from a derived table's column gave none. A property of JSON made from such a parameter is claimed never null too: `JSON_OBJECT('a': @v)` after a test of `@v` gave `{"a":null}`.
 - **A column of a `VALUES` list of several rows, or of a `UNION ALL` whose queries read no table,** in an `APPLY`, a join, a CTE or alone in `FROM`, with no CLR function in it either: one that holds `NEWID()`, `CRYPT_GEN_RANDOM` or a T-SQL function over a view of `NEWID()`.
   `CROSS APPLY (VALUES (NULLIF(ABS(CHECKSUM(NEWID())) % 2, 0)), (1)) AS t(g) WHERE t.g IS NOT NULL` returned NULL, and so did the same list under `CROSS JOIN`, a `CASE` that tests the column, `COALESCE` over it, `UNPIVOT` and `ISNULL` after a `WHERE`.
   `WHERE t.g IN (1, 2)` let other numbers through, though haruspex then claims only those two. All of this was so at levels 130 to 170 (`ISNULL` tried at those two alone). A list of one row, a single `SELECT`,

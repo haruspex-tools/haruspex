@@ -38,7 +38,7 @@ export const CustomerJobsRowSchema = z.object({
   jobs: jsonText(() => z.array(CustomerJobsJobsSchema)),
   /**
    * A string holding JSON, checked against the schema inside.
-   * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).
+   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
    * Why: haruspex explain desk.customer_jobs job_ids
    */
   job_ids: jsonText(() => z.array(CustomerJobsJobIdsSchema)).nullable(),

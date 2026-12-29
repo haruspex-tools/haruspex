@@ -1,14 +1,23 @@
 # The null rule `read-twice`
 
-A null rule, `IrNullRule.ReadTwice` in the IR's model. A value may be null, or a result missing, because `COALESCE` reads its argument a second time, which may then be null.
+A null rule, `IrNullRule.ReadTwice` in the IR's model. A value may be null, or a result missing, because `COALESCE` or an inline function reads its argument a second time, which may then be null.
 
 ## What it means
 
 It is a `COALESCE` one of whose arguments, a subquery or a call, is tested and then read again: the second read may be NULL (another statement changed the rows between them, or the call gives another value). Before 0.12 the argument's own reasons were given instead. No seed reaches it; it is observed.
 
+It is also an inline function's parameter that the function tests, as in `RETURN SELECT @v AS v WHERE @v IS NOT NULL`, where the caller gives it a subquery or a call that may give another value each
+time, such as one over `NEWID()`. SQL Server writes the argument out for each place the parameter is, so the value tested and the value read are computed apart. The reason is at the argument, beside the argument's own reasons.
+
+## What to do about it
+
+- **For `COALESCE`:** `ISNULL` reads its first argument once.
+- **For a parameter:** compute the value first, in a derived table's column or a variable, and give the function that.
+
 
 ## What it rests on
 
-Observed against SQL Server in `Coalesce_reads_a_subquery_twice_so_it_can_be_null_where_isnull_cannot` (`ExpressionObservationTests`).
+Observed against SQL Server in `Coalesce_reads_a_subquery_twice_so_it_can_be_null_where_isnull_cannot` (`ExpressionObservationTests`), and for a parameter in
+`A_test_proves_nothing_of_an_inline_functions_parameter_given_an_argument_that_differs_each_time` (`ComputedForEachUseObservationTests`).
 
 See [why a type is what it is](README.md) for how `haruspex explain` and the generated comments use this code.

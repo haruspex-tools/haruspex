@@ -688,7 +688,7 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `no-branch-matched` | it is a choice with no branch for when none of its conditions holds |
 | `null-literal` | it is, or may be, the null literal |
 | `out-of-range` | it is given an index, a code, a position, a count or a length that may be outside the range it reads, or a name or an id that may resolve to nothing, or to something the caller isn't allowed to see, and gives null for it: SQL Server's `CHOOSE`, `CHAR` and `STUFF` past their ranges, and `DB_NAME(id)`, `IDENT_CURRENT`, `OBJECT_ID` and the other catalogue functions, even of an object the project defines |
-| `read-twice` | it is read a second time after it was tested, and may have changed between the reads |
+| `read-twice` | it is read a second time after it was tested, and may have changed between the reads, or been computed again for the second |
 | `null-when-equal` | it is made null when it equals a given value |
 | `json-null-or-absent` | it is read from JSON at a path, where the JSON may hold null, nothing, or the wrong kind of value |
 | `empty-frame` | it is a window function over a frame that may hold no row |
