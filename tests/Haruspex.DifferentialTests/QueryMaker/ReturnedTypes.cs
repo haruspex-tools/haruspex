@@ -64,7 +64,7 @@ internal static class ReturnedTypes
 
     /// <summary>
     /// Whether a column's type may be longer than SQL Server's: any string's where the collation isn't declared. Told of it,
-    /// haruspex claims the length exactly but for a string cut out of a computed column or of the names <c>UNPIVOT</c> gives (<see cref="ComputedCuts"/>), so any
+    /// haruspex claims the length exactly but for a string cut out of a computed column (<see cref="ComputedCuts"/>), so any
     /// other that is longer is a finding.
     /// </summary>
     public static bool MayBeLonger(string column, string ours, string theirs, bool declared, string schema, string procedure) =>
