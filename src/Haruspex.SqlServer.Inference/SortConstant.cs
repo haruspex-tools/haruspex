@@ -9,8 +9,8 @@ namespace Haruspex.SqlServer.Inference;
 /// the name of one of its columns (observed: <c>RefusedClauseObservationTests</c>).
 /// </summary>
 /// <remarks>
-/// The server works a constant out before it looks, so <c>1+1</c>, <c>CAST(1 AS int)</c> and <c>LEN('a')</c> are constants to it and
-/// <c>UPPER('a')</c> isn't. Only a literal is taken for one here, in parentheses and signed or not, and any other expression is none.
+/// Only a literal is taken for a constant here, in parentheses and signed or not. The server works others out before it looks, such as <c>1 + 1</c> and
+/// <c>CAST(1 AS int)</c>: <see cref="WorkedConstant"/> has those that are known.
 /// </remarks>
 /// <param name="Kind">What it is.</param>
 /// <param name="Position">A whole number that fits an <c>int</c>, with its sign; null for any other constant.</param>
@@ -35,7 +35,8 @@ internal sealed record SortConstant(SortConstant.Kinds Kind, int? Position = nul
         UnaryExpression { UnaryExpressionType: UnaryExpressionType.Positive, Expression: var inner } => Of(inner),
         UnaryExpression { UnaryExpressionType: UnaryExpressionType.Negative, Expression: var inner } => Of(inner) switch
         {
-            { Kind: Kinds.Constant, Position: { } position } constant => constant with { Position = -position },
+            // The least int has no opposite, so with another minus it is no position.
+            { Kind: Kinds.Constant, Position: { } position } constant => constant with { Position = position == int.MinValue ? null : -position },
             { Kind: Kinds.Constant, Text: null } constant when !IsWhole(inner) => constant,
             { Kind: Kinds.Constant, Text: null } constant when IsLeast(inner) => constant with { Position = int.MinValue },
             _ => null,

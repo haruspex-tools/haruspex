@@ -145,7 +145,7 @@ internal sealed partial class Typer
 
                 // Ordered by a constant, it is refused when the procedure is created (5308, 5309; observed:
                 // Json_value_eomonth_string_agg_and_percentiles_refuse_arguments_they_cannot_read).
-                if (LiteralOf(element.Expression) is not null)
+                if (LiteralOf(element.Expression) is not null || WorkedConstant.Of(element.Expression, e => summaries.OperandTypes.Of(e, scope.Bound, binder)) is not null)
                     return NotModelled(call, "SQL Server refuses a percentile ordered by a constant.");
                 var argument = Expression(element.Expression, scope);
                 if (argument.Shape is UnknownShape)

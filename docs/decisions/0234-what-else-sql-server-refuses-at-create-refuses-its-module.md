@@ -201,8 +201,7 @@ many as its values (120, 213), the columns from one that can't be written on (27
 - A `decimal` is refused by its type, but the server works a constant out first and takes one without a fraction: 5000000000, which is a `decimal` to it, `2.` and
   `CEILING(2.5)`. So a `decimal` that isn't a variable or a literal counts only where its scale isn't zero. In a subquery the server doesn't work it out, so `(SELECT 2.)` is refused.
 - `ORDER BY 'a'` sorts by the column `a` where the select list has one. A string that may be a column's name says nothing, nor does one of spaces alone where a column has no name. An empty one is refused even there.
-- A constant is a literal, signed or in parentheses, or `NULL`. The server takes `1 + 1`, `CAST(1 AS int)` and `LEN('a')` for constants too, but not `UPPER('a')` or `ISNULL('a', 'b')`, and
-  no rule for it was found.
+- A constant is a literal, signed or in parentheses, or `NULL`, or a whole number the server works out, such as `1 + 1` ([decision 0271](0271-a-sort-by-a-constant-the-server-works-out-refuses-its-module.md)). It works out others, such as `LEN('a')`, but not `UPPER('a')`.
 - The columns of a table variable are read before anything the module names is looked for, so 2705 refuses it over a missing table too, but not over a missing type (2715).
 - A query is grouped where it has a `GROUP BY`, a `HAVING` or an aggregate of its own. An aggregate is of the innermost query that has a column in it, so `(SELECT h.k + SUM(g.a) FROM h)` groups
   the query of `g`, and is created. What a correlated subquery reads counts, and a star in the select list does, but not under `EXISTS`.
@@ -293,7 +292,7 @@ a row's or a root's name that is no XML name (6850, 6861), a `geography` or `geo
 twice in `AUTO` over two tables whose columns stand in one element (6810), and `FOR XML AUTO` for a set operation over no table (6800) are refused too, and aren't
 checked: a value or a view's own query with one is typed.
 
-So are these, whose module is typed: a constant the server works out, as above (408, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
+So are these, whose module is typed: a constant the server works out that isn't on decision 0271's list, such as `LEN('a')` (408, 5308, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
 10744); an aggregate or a window function in a `TOP` (162, 4108); a column twice in an `ORDER BY` (169); a separator worked out from literals alone, or by a call that isn't typed, such as `UPPER(',')` and
   `REPLACE(@s, 'a', 'b')` (8733); a percentile below level 110 (10762), which comes before a column beside its group;
   JSON worked out from literals, such as `'a' + 'b'` (13609), a path that isn't one (13607) and a `strict` path that finds nothing (13608), beside JSON in a literal; an aggregate over the columns of two queries (8124); a `GROUPING` of a column that isn't grouped by (8161); a number with a `COLLATE` in a `GROUP BY` (447); and a temporary table made in a
