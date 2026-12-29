@@ -93,19 +93,21 @@ internal sealed partial class Typer
 
     /// <summary>
     /// A simple CASE, <c>CASE x WHEN 1 THEN …</c>, compares with <c>=</c> (observed: WHEN NULL never matches), so each WHEN is
-    /// read as <c>x = 1</c>.
+    /// read as <c>x = 1</c>. With ANSI_NULLS off when the body was created it matches NULL with NULL whatever is compared, as
+    /// <c>IN</c> does and <c>=</c> doesn't, so each WHEN is read as <c>x IN (1)</c> (observed:
+    /// In_and_a_simple_case_match_null_with_null_under_ansi_nulls_off_whatever_they_compare; decision 0277).
     /// </summary>
     private Value Case(SimpleCaseExpression expression, ReadScope scope) =>
         Branches(
             expression,
-            [.. expression.WhenClauses.Select(w => ((BooleanExpression)new BooleanComparisonExpression
-            {
-                ComparisonType = BooleanComparisonType.Equals,
-                FirstExpression = expression.InputExpression,
-                SecondExpression = w.WhenExpression,
-            }, w.ThenExpression))],
+            [.. expression.WhenClauses.Select(w => (SimpleWhen(expression.InputExpression, w.WhenExpression), w.ThenExpression))],
             expression.ElseExpression,
             scope);
+
+    /// <summary>What a simple CASE's <paramref name="input"/> matching <paramref name="when"/> is read as.</summary>
+    private BooleanExpression SimpleWhen(ScalarExpression input, ScalarExpression when) => ansiNullsOff
+        ? new InPredicate { Expression = input, Values = { when } }
+        : new BooleanComparisonExpression { ComparisonType = BooleanComparisonType.Equals, FirstExpression = input, SecondExpression = when };
 
     /// <summary><c>IIF(c, a, b)</c> is <c>CASE WHEN c THEN a ELSE b END</c> (observed: the same types).</summary>
     private Value Iif(IIfCall call, ReadScope scope) =>

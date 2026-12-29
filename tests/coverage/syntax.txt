@@ -570,7 +570,7 @@ BooleanBinaryExpression | AND, OR | modelled | Which conditions prove a column n
 BooleanNotExpression | NOT | modelled | Which conditions prove a column non-null | By three-valued logic: NOT (c = 1) and NOT (c IS NULL) prove c non-null; NOT of an IN subquery doesn't. | SELECT price FROM dbo.toy WHERE NOT (price IS NULL);
 BooleanParenthesisExpression | ( condition ) | modelled | Which conditions prove a column non-null | The condition inside. | SELECT price FROM dbo.toy WHERE (price IS NOT NULL);
 BooleanTernaryExpression | BETWEEN | modelled | Which conditions prove a column non-null | BETWEEN proves the column non-null where it holds. | SELECT price FROM dbo.toy WHERE price BETWEEN 1 AND 2;
-InPredicate | IN | modelled | Which conditions prove a column non-null | IN a list or a subquery proves the column non-null where it holds. | SELECT code FROM dbo.toy WHERE code IN ('a', 'b');
+InPredicate | IN | modelled | Which conditions prove a column non-null | IN a list or a subquery proves the column non-null where it holds (with ANSI_NULLS on). | SELECT code FROM dbo.toy WHERE code IN ('a', 'b');
 LikePredicate | LIKE | modelled | Which conditions prove a column non-null | LIKE proves the column non-null where it holds. | SELECT code FROM dbo.toy WHERE code LIKE 'a%';
 ExistsPredicate | EXISTS | no-effect | Which conditions prove a column non-null | Filters rows; proves nothing about a column. | SELECT id FROM dbo.toy AS t WHERE EXISTS (SELECT 1 FROM dbo.box AS b WHERE b.toy_id = t.id);
 SubqueryComparisonPredicate | x > ALL ( … ), ANY, SOME | no-effect | Which conditions prove a column non-null | Filters rows; proves nothing about a column. | SELECT price FROM dbo.toy WHERE price > ALL (SELECT qty FROM dbo.box);

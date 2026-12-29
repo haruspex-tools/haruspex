@@ -1993,7 +1993,8 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   or UNKNOWN. A value is proved non-null where, were it NULL, the condition could not have taken that truth value, decided by
   refinement's three-valued logic (`Typer.Possible` in `Typer.Refinement.cs`, the same as for WHERE). So `CASE WHEN x IS NULL THEN 0
   ELSE x END` is never NULL, but `CASE WHEN x = 1 THEN 0 ELSE x END` may be: `x = 1` is UNKNOWN for a NULL `x`, which is not
-  TRUE either. A simple CASE's `WHEN v` is read as `input = v`; `WHEN NULL` never matches. What is proved is the value itself
+  TRUE either. A simple CASE's `WHEN v` is read as `input = v`; `WHEN NULL` never matches
+  (with `ANSI_NULLS` off it is read as `input IN (v)`). What is proved is the value itself
   in the row being read, after grouping, so it removes every reason the value had, not only `nullable-column`: an outer
   join's (and that source's row is proved there, as by WHERE), and a ROLLUP's `subtotal-row`. Only values that are the same
   wherever they are read in a row are proved: a column, a variable or parameter (one value throughout an expression), and an
@@ -2401,8 +2402,9 @@ values. The column is proved non-null when TRUE is not in the set. This gives th
   sound, since it is the engine's own logic.
 
 **ANSI_NULLS.** A procedure keeps the setting in force when it was created, and with it off `c = @x` is TRUE when both are
-null (`A_procedure_created_with_ansi_nulls_off_keeps_a_null_that_equals_a_null_variable`). So under it `=` and `<>` against
-anything but a column refine nothing; a comparison of two columns is not affected. Sources records `Procedure.AnsiNullsOff` when a
+null (`A_procedure_created_with_ansi_nulls_off_keeps_a_null_that_equals_a_null_variable`). So with it off
+([decision 0277](../../docs/decisions/0277-ansi-nulls-off-is-read-by-each-form-s-own-rule.md)) `=` and `<>` refine a column only against
+another column, `IN` and a simple `CASE` refine nothing, and the rest refine as with it on. Sources records `Procedure.AnsiNullsOff` when a
 `SET ANSI_NULLS OFF` (or `ANSI_DEFAULTS OFF`) precedes the definition in its file; otherwise it is assumed on, the default
 of every client library and of SSDT. A `SET` in another file that runs first in the same session is not seen.
 

@@ -958,7 +958,7 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `NOT` | `BooleanNotExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#which-conditions-prove-a-column-non-null) | By three-valued logic: NOT (c = 1) and NOT (c IS NULL) prove c non-null; NOT of an IN subquery doesn't. |
 | `( condition )` | `BooleanParenthesisExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#which-conditions-prove-a-column-non-null) | The condition inside. |
 | `BETWEEN` | `BooleanTernaryExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#which-conditions-prove-a-column-non-null) | BETWEEN proves the column non-null where it holds. |
-| `IN` | `InPredicate` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#which-conditions-prove-a-column-non-null) | IN a list or a subquery proves the column non-null where it holds. |
+| `IN` | `InPredicate` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#which-conditions-prove-a-column-non-null) | IN a list or a subquery proves the column non-null where it holds (with ANSI_NULLS on). |
 | `LIKE` | `LikePredicate` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#which-conditions-prove-a-column-non-null) | LIKE proves the column non-null where it holds. |
 | `EXISTS` | `ExistsPredicate` | read, changing no result | Filters rows; proves nothing about a column. |
 | `x > ALL ( … ), ANY, SOME` | `SubqueryComparisonPredicate` | read, changing no result | Filters rows; proves nothing about a column. |

@@ -496,4 +496,116 @@ public partial class RefinementObservationTests(SqlServerFixture server)
         Assert.Equal("id: 3", (await Run(setup, "EXEC dbo.obs_off NULL;")).ToString());
         Assert.Equal("id: 1;2", (await Run(setup, "EXEC dbo.obs_off_columns;")).ToString());
     }
+
+    /// <summary>Every pairing of NULL and a value in two columns: 1 both NULL, 2 and 3 one, 4 equal, 5 not.</summary>
+    private const string Pairs = """
+        CREATE TABLE dbo.obs_pair (id int NOT NULL PRIMARY KEY, a int NULL, b int NULL);
+        INSERT INTO dbo.obs_pair VALUES (1, NULL, NULL), (2, NULL, 5), (3, 5, NULL), (4, 5, 5), (5, 5, 6);
+        """;
+
+    /// <summary>The ids of the pairs that <paramref name="where"/> keeps, @n NULL, in a procedure created with ANSI_NULLS off, and with it on.</summary>
+    private async Task<(string Off, string On)> KeptPairs(string where)
+    {
+        var body = $"@n int = NULL AS SELECT p.id FROM dbo.obs_pair AS p WHERE {where} ORDER BY p.id;";
+        string[] setup = [Pairs, "SET ANSI_NULLS OFF;", $"CREATE PROCEDURE dbo.obs_off {body}", "SET ANSI_NULLS ON;", $"CREATE PROCEDURE dbo.obs_on {body}"];
+        return ((await Run(setup, "EXEC dbo.obs_off;")).ToString(), (await Run(setup, "EXEC dbo.obs_on;")).ToString());
+    }
+
+    [Theory]
+    [InlineData("p.a IN (p.b)", "id: 1;4", "id: 4")]
+    [InlineData("p.a IN (p.b, 99)", "id: 1;4", "id: 4")]
+    [InlineData("p.a IN (SELECT p.b)", "id: 1;4", "id: 4")]
+    [InlineData("p.a IN (SELECT q.b FROM dbo.obs_pair AS q)", "id: 1;2;3;4;5", "id: 3;4;5")]
+    [InlineData("NOT (p.a NOT IN (p.b))", "id: 1;4", "id: 4")]
+    [InlineData("NOT (p.a NOT IN (SELECT p.b))", "id: 1;4", "id: 4")]
+    [InlineData("p.a NOT IN (p.b)", "id: 2;3;5", "id: 5")]
+    [InlineData("p.a = ANY (SELECT p.b)", "id: 1;4", "id: 4")]
+    [InlineData("p.a = ALL (SELECT p.b)", "id: 1;4", "id: 4")]
+    [InlineData("CASE p.a WHEN p.b THEN 1 ELSE 0 END = 1", "id: 1;4", "id: 4")]
+    [InlineData("CASE p.a WHEN p.b + 0 THEN 1 ELSE 0 END = 1", "id: 1;4", "id: 4")]
+    public async Task In_and_a_simple_case_match_null_with_null_under_ansi_nulls_off_whatever_they_compare(string where, string off, string on) =>
+        Assert.Equal((off, on), await KeptPairs(where));
+
+    [Theory]
+    [InlineData("p.a = p.b", "id: 4")]
+    [InlineData("NOT (p.a <> p.b)", "id: 4")]
+    [InlineData("p.a = p.b + 0", "id: 4")]
+    [InlineData("p.a = (SELECT p.b)", "id: 4")]
+    [InlineData("CASE WHEN p.a = p.b THEN 1 ELSE 0 END = 1", "id: 4")]
+    [InlineData("p.a >= p.b", "id: 4")]
+    [InlineData("p.a BETWEEN p.b AND p.b", "id: 4")]
+    [InlineData("p.a = CAST(@n AS int)", "id: ")]
+    [InlineData("p.a = (SELECT @n)", "id: ")]
+    [InlineData("p.a >= @n", "id: ")]
+    [InlineData("p.a BETWEEN @n AND @n", "id: ")]
+    [InlineData("p.a LIKE @n", "id: ")]
+    [InlineData("EXISTS (SELECT 1 FROM (SELECT NULL AS q) AS d WHERE p.a = d.q)", "id: ")]
+    [InlineData("EXISTS (SELECT 1 FROM (VALUES (@n)) AS d (q) WHERE p.a = d.q)", "id: ")]
+    public async Task Two_columns_an_order_and_like_match_no_null_under_ansi_nulls_off(string where, string kept) =>
+        Assert.Equal((kept, kept), await KeptPairs(where));
+
+    [Theory]
+    [InlineData("@n = p.b", "id: 1;3")]
+    [InlineData("p.b = @n", "id: 1;3")]
+    [InlineData("p.b = (@n)", "id: 1;3")]
+    [InlineData("p.b = +@n", "id: 1;3")]
+    [InlineData("p.b = NULL", "id: 1;3")]
+    [InlineData("@n <> p.b", "id: 2;4;5")]
+    public async Task A_variable_equal_to_a_column_may_be_null_under_ansi_nulls_off(string where, string off) =>
+        // Every row is kept with @n NULL, so the comparison proves nothing of the variable; with the setting on none is.
+        Assert.Equal((off, "id: "), await KeptPairs(where));
+
+    [Theory]
+    [InlineData("SELECT p.id FROM dbo.obs_pair AS p WHERE p.a = p.b OPTION (RECOMPILE);", "id: 4")]
+    [InlineData("SELECT p.id FROM dbo.obs_pair AS p CROSS JOIN (SELECT @n AS q) AS d WHERE p.a = d.q AND p.id < 3 OPTION (RECOMPILE);", "id: ")]
+    [InlineData("SELECT p.id FROM dbo.obs_pair AS p CROSS JOIN (SELECT NULL AS q) AS d WHERE p.a = d.q AND p.id < 3;", "id: ")]
+    [InlineData("SELECT p.id FROM dbo.obs_pair AS p JOIN dbo.obs_pair AS r ON r.b = p.a WHERE r.b = @n OPTION (RECOMPILE);", "id: ")]
+    public async Task Two_columns_match_no_null_under_ansi_nulls_off_though_one_holds_a_variable_or_only_null(string query, string kept)
+    {
+        // RECOMPILE puts the variable's value in the plan as a constant, and the last query makes p.a = @n follow from its two conditions.
+        string[] setup = [Pairs, "SET ANSI_NULLS OFF;", $"CREATE PROCEDURE dbo.obs_off @n int = NULL AS {query}", "SET ANSI_NULLS ON;"];
+        Assert.Equal(kept, (await Run(setup, "EXEC dbo.obs_off;")).ToString());
+    }
+
+    [Theory]
+    [InlineData("DECLARE @v int;")]
+    [InlineData("DECLARE @v int = 5; SET @v = NULL;")]
+    [InlineData("DECLARE @v int; SELECT @v = r.a FROM dbo.obs_pair AS r WHERE r.id = 1;")]
+    public async Task A_variable_is_null_beside_a_column_under_ansi_nulls_off_wherever_its_value_came_from(string assigned)
+    {
+        // The key is never null, and <> of it is TRUE for a NULL variable.
+        string[] setup = [Pairs, "SET ANSI_NULLS OFF;", $"CREATE PROCEDURE dbo.obs_equal AS {assigned} SELECT @v AS v FROM dbo.obs_pair AS p WHERE @v = p.b AND p.id = 1;",
+            $"CREATE PROCEDURE dbo.obs_unequal AS {assigned} SELECT @v AS v FROM dbo.obs_pair AS p WHERE @v <> p.id AND p.id = 1;", "SET ANSI_NULLS ON;"];
+        Assert.Equal("v: null", (await Run(setup, "EXEC dbo.obs_equal;")).ToString());
+        Assert.Equal("v: null", (await Run(setup, "EXEC dbo.obs_unequal;")).ToString());
+    }
+
+    [Fact]
+    public async Task A_computed_columns_simple_case_and_in_match_null_by_its_tables_ansi_nulls()
+    {
+        const string Columns = "(a int NULL, b int NULL, c AS (CASE a WHEN b THEN a ELSE 7 END), i AS (CASE WHEN a IN (b) THEN a ELSE 7 END), e AS (CASE WHEN a = b THEN a ELSE 7 END));";
+        string[] setup = ["SET ANSI_NULLS OFF;", "CREATE TABLE dbo.obs_off " + Columns, "SET ANSI_NULLS ON;", "CREATE TABLE dbo.obs_on " + Columns,
+            "INSERT dbo.obs_off (a, b) VALUES (NULL, NULL); INSERT dbo.obs_on (a, b) VALUES (NULL, NULL);"];
+        Assert.Equal("c,i,e: null,null,7", (await Run(setup, "SELECT o.c, o.i, o.e FROM dbo.obs_off AS o;")).ToString());
+        Assert.Equal("c,i,e: 7,7,7", (await Run(setup, "SELECT o.c, o.i, o.e FROM dbo.obs_on AS o;")).ToString());
+    }
+
+    [Fact]
+    public async Task An_aggregate_equal_to_a_column_is_never_null_under_ansi_nulls_off()
+    {
+        // = is not affected here either, and IN is: only the pair of two NULLs tells them apart.
+        string[] setup = [Pairs, "SET ANSI_NULLS OFF;", "CREATE PROCEDURE dbo.obs_eq AS SELECT p.id FROM dbo.obs_pair AS p GROUP BY p.id, p.b HAVING MAX(p.a) = p.b ORDER BY p.id;",
+            "CREATE PROCEDURE dbo.obs_in AS SELECT p.id FROM dbo.obs_pair AS p GROUP BY p.id, p.b HAVING MAX(p.a) IN (p.b) ORDER BY p.id;", "SET ANSI_NULLS ON;"];
+        Assert.Equal("id: 4", (await Run(setup, "EXEC dbo.obs_eq;")).ToString());
+        Assert.Equal("id: 1;4", (await Run(setup, "EXEC dbo.obs_in;")).ToString());
+    }
+
+    [Fact]
+    public async Task A_view_and_an_inline_function_match_null_by_the_setting_they_were_created_with()
+    {
+        string[] setup = [Pairs, "SET ANSI_NULLS OFF;", "CREATE VIEW dbo.obs_view AS SELECT p.id FROM dbo.obs_pair AS p WHERE p.a IN (p.b);",
+            "CREATE FUNCTION dbo.obs_inline() RETURNS TABLE AS RETURN SELECT p.id FROM dbo.obs_pair AS p WHERE p.a IN (SELECT p.b);", "SET ANSI_NULLS ON;"];
+        Assert.Equal("id: 1;4", (await Run(setup, "SELECT v.id FROM dbo.obs_view AS v ORDER BY v.id;")).ToString());
+        Assert.Equal("id: 1;4", (await Run(setup, "SELECT f.id FROM dbo.obs_inline() AS f ORDER BY f.id;")).ToString());
+    }
 }

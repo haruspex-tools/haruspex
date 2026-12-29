@@ -309,6 +309,10 @@ examples of what 0.1.0 does, not all of it:
     ([`computed-again`](reasons/computed-again.md#a-column-declared-not-null), [decision 0268](decisions/0268-a-declared-not-null-holds-only-where-the-server-checks-it.md)).
   - **A number that may be null and that SQL Server may compute again has no set of values,** and no range but its type's: an integer, a `float`, a `real` or money, an `ISNULL` or an `INTERSECT` of one included. The value may not be one the query gives.
     A `decimal`, a string and a value never null keep their set ([`computed-again`](reasons/computed-again.md)).
+  - **In a module created with `ANSI_NULLS` off, `IN`, a simple `CASE` and a variable's comparison prove nothing not null.** There `t.a IN (t.b)`, `t.a IN (SELECT …)` and `CASE t.a WHEN t.b` match NULL with NULL, though `t.a = t.b` doesn't, and
+    `@x = t.b` matches a NULL `@x`. What they test is now nullable, a computed column's `CASE` in a table created so included. So is a column tested against
+    a subquery's column that is never null, `t.a IN (SELECT k.id …)`, and a variable compared with one, `@x = t.id`, though no NULL can match there. For the claim, add `AND t.a IS NOT NULL`, or create the module with the setting on, which changes the rows it returns
+    ([decision 0277](decisions/0277-ansi-nulls-off-is-read-by-each-form-s-own-rule.md)).
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and
