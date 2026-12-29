@@ -276,11 +276,12 @@ public static class ConfigReader
             }
 
             // An endpoint the config file declares is the person's word on it, so it takes the place of an operation of a service's
-            // document for the same method and URL: a gateway may change what the service sends.
+            // document for the same method and URL: a gateway may change what the service sends. An operation whose path may stand for
+            // other URLs too stays, and gives way for those the endpoint matches (DeclaredEndpoints).
             if (operations.Count > 0)
             {
                 var declared = config.Endpoints.Select(e => Template(e.Record.Method, e.Record.Address)).ToHashSet(StringComparer.Ordinal);
-                config = config with { Endpoints = [.. config.Endpoints, .. operations.Where(o => !declared.Contains(Template(o.Record.Method, o.Record.Address)))] };
+                config = config with { Endpoints = [.. config.Endpoints, .. operations.Where(o => o.PathUnread || !declared.Contains(Template(o.Record.Method, o.Record.Address)))] };
             }
 
             if (serverOnlyAt is not null && !config.Emitters.Contains(Emitter.Mssql))

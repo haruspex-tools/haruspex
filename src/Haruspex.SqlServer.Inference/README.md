@@ -3745,10 +3745,12 @@ recorded for that walk (`DeclarationReads.Walk`), so a caller lists only the end
 
 **Operations of a service's OpenAPI document** (`services`, decision
 [0156](../../docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md)) reach the inference as
-declarations too, each marked `DeclaredEndpoint.Operation`, its URL the service's followed by the operation's path. Two things
+declarations too, each marked `DeclaredEndpoint.Operation`, its URL the service's followed by the operation's path. Three things
 differ. Its template may be followed by `?` and any query (`UrlTemplate.Parse`'s `anyQuery`), since an OpenAPI path holds none.
 And it may carry a reason it is unknown (`DeclaredEndpoint.Unknown`): the document lists no response for some status and gives
-no default, or says something the config layer can't read exactly. A call that reads such an operation is unknown with that
+no default, or says something the config layer can't read exactly. Where what can't be read is
+the path itself (`DeclaredEndpoint.PathUnread`), the template matches every URL the path may stand for (`UrlTemplate.Any`), so that no other operation is taken for it, and an endpoint the
+config file declares comes first ([decision 0278](../../docs/decisions/0278-an-operation-that-can-t-be-read-answers-for-its-url.md)). A call that reads such an operation is unknown with that
 reason, and lists no claim. The IR records an operation only where an object's claim rests on it (`IrInference`), since a
 document may hold hundreds.
 

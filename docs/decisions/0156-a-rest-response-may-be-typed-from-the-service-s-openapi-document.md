@@ -120,6 +120,9 @@ credentials, so a document copied from elsewhere would choose a server, as a pac
 ([decision 0040](0040-a-dacpac-is-read-with-the-packages-of-its-database.md)). In a document fetched, `//host/plan.json` is a URL of the
 same scheme, as before.
 
+**Amended** (29 Dec 2026). An operation haruspex can't read is no longer left out where its path or its path item is at fault. It is unknown, and matched with every URL it may stand for, so
+that a call of it isn't given another path's response ([decision 0278](0278-an-operation-that-can-t-be-read-answers-for-its-url.md)).
+
 **Context.** A response was typed from a JSON Schema declared for each endpoint
 ([decision 0140](0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md)). Most services publish an OpenAPI document
 instead, holding every operation's responses, so a team would write again for each endpoint what the document already says.

@@ -27,6 +27,19 @@ public sealed record DeclaredEndpoint(IrType Content, EquatableMap<string, IrObj
     public bool Operation { get; init; }
 
     /// <summary>
+    /// Whether it isn't known which URLs an operation's path stands for, so that it is matched with any it may
+    /// (<see cref="UrlTemplate.Any"/>), and an endpoint the config file declares speaks for each URL both match
+    /// (docs/decisions/0278-an-operation-that-can-t-be-read-answers-for-its-url.md).
+    /// </summary>
+    public bool PathUnread { get; init; }
+
+    /// <summary>
+    /// Whether the path of an operation whose path is unread (<see cref="PathUnread"/>) may be any of the service's, so that it is matched with every URL under the service's
+    /// (<see cref="UrlTemplate.Under"/>).
+    /// </summary>
+    public bool AnyPath { get; init; }
+
+    /// <summary>
     /// Why <paramref name="address"/> can't be an endpoint's URL; null when it can: an absolute <c>https</c> URL with its host, each
     /// <c>{name}</c> in its path or query, no two side by side (<see cref="UrlTemplate"/>).
     /// </summary>

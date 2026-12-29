@@ -54,7 +54,7 @@ public class NameComparisonTests
         ["Haruspex.Config/NamingRules.cs"] = (3, TypeScript),
         ["Haruspex.Config/ObjectPattern.cs"] = (1, Asked),
         ["Haruspex.Config/OpenApiDocuments.cs"] = (1, Http),
-        ["Haruspex.Config/OpenApiService.cs"] = (1, Http),
+        ["Haruspex.Config/OpenApiService.cs"] = (2, Http),
         ["Haruspex.Config/ParameterDeclarationCheck.cs"] = (1, Asked),
         ["Haruspex.Config/ProcedureSelection.cs"] = (1, Asked),
         ["Haruspex.Config/ResultsAnnotations.cs"] = (2, Asked),

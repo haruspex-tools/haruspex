@@ -422,6 +422,91 @@ public class OpenApiServiceTests
         Assert.Contains("servers of its own", Operation(dir, onOperation).Unknown, StringComparison.Ordinal);
     }
 
+    /// <summary>A 3.1 document of one path whose item is <paramref name="item"/>, in which <c>OP</c> is an operation, and the path items <paramref name="items"/> to refer to.</summary>
+    private static string Item(string item, string items = "") => $$"""
+        { "openapi": "3.1.0", "info": { "title": "t", "version": "1" }, "paths": { "/plans": {{item}} }, "components": { "pathItems": { {{items}} } } }
+        """.Replace("OP", """{ "responses": { "default": { "description": "", "content": { "application/json": { "schema": { "type": "object" } } } } } }""", StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("""{ "$ref": "#/components/pathItems/P", "get": OP }""", """ "P": { "post": OP } """, "GET POST")]
+    [InlineData("""{ "$ref": "#/components/pathItems/P" }""", """ "P": { "$ref": "#/components/pathItems/Q", "put": OP }, "Q": { "get": OP } """, "GET PUT")]
+    [InlineData("""{ "options": OP }""", "", "")]
+    public void The_operations_beside_a_path_item_s_ref_and_in_what_it_names_are_all_read(string item, string items, string methods)
+    {
+        using var dir = new TempDirectory();
+
+        var endpoints = Service(dir, Item(item, items)).Expected().Endpoints;
+
+        Assert.All(endpoints, e => Assert.Null(e.Unknown));
+        Assert.Equal(methods, string.Join(' ', endpoints.Select(e => e.Record.Method).Order(StringComparer.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData("""{ "$ref": "#/components/pathItems/P", "get": OP }""", """ "P": { "get": OP } """, "gives get beside its $ref and in what that names")]
+    [InlineData("""{ "$ref": "#/components/pathItems/P", "servers": [] }""", """ "P": { "get": OP } """, "names servers of its own")]
+    [InlineData("""{ "$ref": "#/components/pathItems/P", "get": OP }""", """ "P": { "servers": [] } """, "names servers of its own")]
+    [InlineData("""{ "get": 1 }""", "", "gives get a value that is no operation")]
+    [InlineData("""{ "GET": OP, "options": OP }""", "", "gives GET, which OpenAPI writes get")]
+    [InlineData("""{ "GET": OP, "get": OP }""", "", "gives GET, which OpenAPI writes get")]
+    public void An_operation_the_path_item_leaves_open_is_unknown(string item, string items, string why)
+    {
+        using var dir = new TempDirectory();
+
+        Assert.Contains(why, Assert.Single(Service(dir, Item(item, items)).Expected().Endpoints).Unknown, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("null", "has an item that is not an object")]
+    [InlineData("{}", "gives no operation")]
+    [InlineData("""{ "$ref": [] }""", "has a $ref that is not a reference")]
+    [InlineData("""{ "$ref": "#/components/pathItems/Gone", "get": OP }""", "names nothing")]
+    [InlineData("""{ "$ref": "#/paths/~1plans" }""", "refers to an item that refers to itself")]
+    public void A_path_item_that_can_t_be_read_may_have_any_operation(string item, string why)
+    {
+        using var dir = new TempDirectory();
+
+        var endpoints = Service(dir, Item(item)).Expected().Endpoints;
+
+        Assert.Equal(["DELETE", "GET", "PATCH", "POST", "PUT"], endpoints.Select(e => e.Record.Method).Order(StringComparer.Ordinal));
+        Assert.All(endpoints, e => Assert.Contains(why, e.Unknown, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("$ref", "\"paths.json\"", "have a $ref, which OpenAPI doesn't give them")]
+    [InlineData("$ref", "{ \"get\": OP }", "have a $ref, which OpenAPI doesn't give them")]
+    [InlineData("https://gateway.example/billing/plans", "{}", "is a whole URL")]
+    [InlineData("/old/../plans", "{}", "holds a . or .. segment")]
+    public void A_path_that_leaves_open_which_it_is_may_be_any_with_any_operation(string path, string item, string why)
+    {
+        using var dir = new TempDirectory();
+
+        var endpoints = Service(dir, Item(item).Replace("\"/plans\"", $"\"{path}\"", StringComparison.Ordinal)).Expected().Endpoints;
+
+        Assert.Equal(["DELETE", "GET", "PATCH", "POST", "PUT"], endpoints.Select(e => e.Record.Method).Order(StringComparer.Ordinal));
+        Assert.All(endpoints, e => Assert.Contains(why, e.Unknown, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("""{ "$ref": "#/components/responses/One" }""", """ "One": { "$ref": "#/components/responses/Two" }, "Two": { "description": "", "content": { "application/json": { "schema": { "type": "array" } } } } """, null)]
+    [InlineData("""{ "$ref": "#/components/responses/One" }""", """ "One": { "$ref": "#/components/responses/One" } """, "refers to one that refers to itself")]
+    [InlineData("""{ "$ref": 1 }""", "", "has a $ref that is not a reference")]
+    [InlineData("""{ "description": "", "content": [] }""", "", "has a content that is not an object")]
+    [InlineData("""{ "description": "", "content": null }""", "", "has a content that is not an object")]
+    public void A_response_is_followed_to_the_end_of_its_references_and_never_left_to_unlisted(string response, string responses, string? why)
+    {
+        using var dir = new TempDirectory();
+        dir.File("unlisted.json", """{ "type": "object" }""");
+
+        var declared = Operation(dir, $$"""
+            { "openapi": "3.1.0", "info": { "title": "t", "version": "1" }, "paths": { "/plans": { "get": { "responses": { "default": {{response}} } } } }, "components": { "responses": { {{responses}} } } }
+            """, """, "unlisted": "unlisted.json" """);
+
+        if (why is null)
+            Assert.IsType<IrArray>(declared.Content);
+        else
+            Assert.Contains(why, declared.Unknown, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Every_method_an_endpoint_may_be_declared_for_is_read_and_no_other()
     {

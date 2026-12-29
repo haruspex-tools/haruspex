@@ -1180,6 +1180,12 @@ With a document whose `GET /plans/{id}` answers `200` with a `Plan` and `default
   stands for one segment. Where every URL and method a call may send match one operation, `result` is its response. A call
   that may match no operation, or more than one, leaves `result` unknown, saying why: OpenAPI's rule that `/plans/current` is
   matched before `/plans/{id}` is the document's, not the service's, so both match.
+- **A path or an operation haruspex can't read** is unknown, and a call that may be of it is unknown too, even where another path matches
+  ([decision 0278](decisions/0278-an-operation-that-can-t-be-read-answers-for-its-url.md)). Such are a path item whose `$ref` leads to nothing, one that gives no operation, a method given both beside
+  a `$ref` and in what it names, and a path with two names side by side (`/plans/{year}{month}`), with a query, without its first `/`, or with a brace that has no
+  pair. A `$ref` among the paths themselves may bring any path, so every call of the service is unknown. To give such a call a type, declare it in `endpoints`: an endpoint speaks for every URL it matches over a path that can't be read.
+- **A `{name}` is one segment, whatever it is called**, as OpenAPI defines a path parameter. A gateway may write `/{proxy+}` in the document it exports for any path from there on. That
+  meaning isn't read, so where such a route may answer a call that another path matches, declare that other path's URL in `endpoints` with what either may answer.
 - **The response is what every status holds.** `result` is the union of the schemas of every status the operation lists,
   ranges such as `4XX` and `default` included, under every media type: SQL Server parses a JSON object or array whatever the
   reply's `Content-Type`, so a schema under `text/json` or `text/plain` may be the body's too. Only what may be an object or an

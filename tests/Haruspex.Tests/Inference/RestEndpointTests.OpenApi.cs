@@ -144,4 +144,119 @@ public partial class RestEndpointTests
         AssertDeclared(doc, "GET https://gateway.example/billing/plans/{plan}");
         Assert.Equal("schemas/plan.json", Assert.Single(doc.Declarations.Endpoints).Schema);
     }
+
+    /// <summary>
+    /// A 3.1 document whose <c>GET /plans/{id}</c> answers with a plan's <c>id</c>, beside <paramref name="paths"/>, in which <c>OTHER</c> is an
+    /// operation that answers with an <c>other</c>, and <paramref name="items"/>, its path items to refer to.
+    /// </summary>
+    private static string Beside(string paths, string items = "")
+    {
+        const string Id = """{ "responses": { "default": { "description": "", "content": { "application/json": { "schema": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } } } } } } }""";
+        const string Other = """{ "responses": { "default": { "description": "", "content": { "application/json": { "schema": { "type": "object", "required": ["other"], "properties": { "other": { "type": "string" } } } } } } } }""";
+        return $$"""
+            { "openapi": "3.1.0", "info": { "title": "t", "version": "1" }, "paths": { "/plans/{id}": { "get": {{Id}} }, {{paths}} },
+              "components": { "pathItems": { {{items}} } } }
+            """.Replace("OTHER", Other, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("\"/plans/new\": { \"$ref\": \"#/components/pathItems/P\", \"get\": OTHER }", "\"P\": { \"post\": OTHER }", "/plans/new all match")]
+    [InlineData("\"/plans/new\": { \"$ref\": \"#/components/pathItems/P\" }", "\"P\": { \"$ref\": \"#/components/pathItems/Q\" }, \"Q\": { \"get\": OTHER }", "/plans/new all match")]
+    [InlineData("\"/plans/new\": { \"$ref\": \"#/components/pathItems/Gone\" }", "", "/plans/new all match")]
+    [InlineData("\"/plans/new\": { \"$ref\": \"#/components/pathItems/P\" }", "\"P\": { \"$ref\": \"#/components/pathItems/P\" }", "/plans/new all match")]
+    [InlineData("\"/plans/new\": { \"$ref\": 1 }", "", "/plans/new all match")]
+    [InlineData("\"/plans/new\": null", "", "/plans/new all match")]
+    [InlineData("\"/plans/new\": {}", "", "/plans/new all match")]
+    [InlineData("\"/plans/new\": { \"summary\": \"withheld\" }", "", "/plans/new all match")]
+    [InlineData("\"/plans/new\": { \"get\": null }", "", "/plans/new all match")]
+    [InlineData("\"/plans/{a}{b}\": { \"get\": OTHER }", "", "/plans/{a}{b} all match")]
+    [InlineData("\"/plans/{\": { \"get\": OTHER }", "", "/plans/{ all match")]
+    [InlineData("\"/plans/{a\": { \"get\": OTHER }", "", "/plans/{a all match")]
+    [InlineData("\"/plans/y}\": { \"get\": OTHER }", "", "/plans/y} all match")]
+    [InlineData("\"/plans/y?}\": { \"get\": OTHER }", "", "/plans/y?} all match")]
+    [InlineData("\"/plans/{}\": { \"get\": OTHER }", "", "/plans/{} all match")]
+    [InlineData("\"/plans/new?draft=1\": { \"get\": OTHER }", "", "/plans/new?draft=1 all match")]
+    [InlineData("\"/plans/new#draft\": { \"get\": OTHER }", "", "/plans/new#draft all match")]
+    [InlineData("\"plans/new\": { \"get\": OTHER }", "", "/plans/new all match")]
+    [InlineData("\"$ref\": \"paths.json\"", "", "/$ref all match")]
+    [InlineData("\"https://gateway.example/billing/plans/new\": { \"get\": OTHER }", "", "/https://gateway.example/billing/plans/new all match")]
+    [InlineData("\"./plans/new\": { \"get\": OTHER }", "", "/./plans/new all match")]
+    [InlineData("\"/old/../plans/new\": { \"get\": OTHER }", "", "/old/../plans/new all match")]
+    [InlineData("\"/plans/new\": { \"GET\": OTHER, \"post\": OTHER }", "", "/plans/new all match")]
+    [InlineData("\"/plans/new\": { \"post\": OTHER }", "", null)]
+    [InlineData("\"/plans/new\": { \"$ref\": \"#/components/pathItems/P\" }", "\"P\": { \"post\": OTHER }", null)]
+    [InlineData("\"x-plans/new\": { \"get\": OTHER }", "", null)]
+    [InlineData("\"/plans/old?draft=1\": { \"get\": OTHER }", "", null)]
+    public void An_operation_that_can_t_be_read_answers_for_its_url_beside_one_that_can(string paths, string items, string? why)
+    {
+        // The last four say nothing of a GET of /plans/new, so the path that matches it has the call to itself.
+        var doc = Calling("N'https://gateway.example/billing/plans/new'", document: Beside(paths, items));
+
+        if (why is null)
+            AssertDeclared(doc, "GET https://gateway.example/billing/plans/{id}");
+        else
+            Assert.Contains($"GET https://gateway.example/billing/plans/{{id}} and GET https://gateway.example/billing{why}", Unknown(doc), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("/plans/{a?}", "/plans", true)]
+    [InlineData("/plans/{a", "/plans/7/lines?all=1", true)]
+    [InlineData("/plans/{a", "/plans-new", false)]
+    [InlineData("/lines/{a}{b}/x", "/lines/7/x", true)]
+    [InlineData("/lines/{a}{b}/x", "/lines/7/8/x", false)]
+    [InlineData("/lines/y}/z", "/lines/x/z", true)]
+    [InlineData("/lines/{y}-m}", "/lines/x-1", true)]
+    [InlineData("/lines/{y/z}", "/lines/x", true)]
+    [InlineData("/{lines/y}", "/lines/x", true)]
+    [InlineData("/lines/a/y}", "/lines/b/x", false)]
+    [InlineData("/lines?all=1", "/lines?all=1&page=2", true)]
+    [InlineData("/lines#all", "/lines#all", true)]
+    [InlineData("/lines?all=1", "/lines/7", false)]
+    public void A_path_that_can_t_be_read_is_matched_with_any_url_it_may_stand_for(string path, string sent, bool matched)
+    {
+        var doc = Calling($"N'https://gateway.example/billing{sent}'", document: Beside($$"""{{'"'}}{{path}}": { "get": OTHER }"""));
+
+        Assert.Contains(matched ? $"it sends to GET https://gateway.example/billing{path}, an operation of" : "no endpoint declared in the config file matches", Unknown(doc), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_number_sent_may_be_the_digits_of_a_path_that_can_t_be_read()
+    {
+        const string Sent = "N'https://gateway.example/billing/plans/' + CAST(@id AS nvarchar(11))";
+
+        Assert.Contains("/plans/{id} and GET https://gateway.example/billing/plans/-12?x all match", Unknown(Calling(Sent, document: Beside("\"/plans/-12?x\": { \"get\": OTHER }"))), StringComparison.Ordinal);
+        AssertDeclared(Calling(Sent, document: Beside("\"/plans/a1?x\": { \"get\": OTHER }")), "GET https://gateway.example/billing/plans/{id}");
+    }
+
+    [Theory]
+    [InlineData("/plans/{a}{b}", "/plans/{plan}", "/plans/7", true)]
+    [InlineData("/plans/{a", "/plans/{plan}", "/plans/7", true)]
+    [InlineData("/plans/7?draft=1", "/plans/7?draft=1", "/plans/7?draft=1", true)]
+    [InlineData("/plans/7?draft=1", "/plans/7?draft=1", "/plans/7?draft=1&page=2", false)]
+    public void An_endpoint_the_config_declares_speaks_for_a_url_over_a_path_that_can_t_be_read(string path, string endpoint, string sent, bool declared)
+    {
+        var services = $$"""
+            "services": [{ "url": "https://gateway.example/billing", "openapi": "openapi/billing.json" }],
+            "endpoints": [{ "url": "https://gateway.example/billing{{endpoint}}", "method": "GET", "response": "schemas/plan.json" }]
+            """;
+        var document = Beside($$"""{{'"'}}{{path}}": { "get": OTHER }""").Replace("\"/plans/{id}\"", "\"/other\"", StringComparison.Ordinal);
+
+        var doc = Calling($"N'https://gateway.example/billing{sent}'", services, document);
+
+        if (declared)
+            AssertDeclared(doc, $"GET https://gateway.example/billing{endpoint}");
+        else
+            Assert.Contains($"it sends to GET https://gateway.example/billing{path}, an operation of", Unknown(doc), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_endpoint_the_config_declares_does_not_speak_over_a_path_that_can_be_read()
+    {
+        const string Both = """
+            "services": [{ "url": "https://gateway.example/billing", "openapi": "openapi/billing.json" }],
+            "endpoints": [{ "url": "https://gateway.example/billing/{any}/new", "method": "GET", "response": "schemas/plan.json" }]
+            """;
+
+        Assert.Contains("all match", Unknown(Calling("N'https://gateway.example/billing/plans/new'", Both, Beside("\"/plans/new\": null"))), StringComparison.Ordinal);
+    }
 }

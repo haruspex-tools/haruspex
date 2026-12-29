@@ -28,4 +28,13 @@ public sealed record EndpointDeclaration(IrType Content, EquatableMap<string, Ir
     /// the IR records only where a call reads it; false for an endpoint the config file declares (<c>endpoints</c>).
     /// </summary>
     public bool Operation { get; init; }
+
+    /// <summary>
+    /// Whether it isn't known which URLs an operation's path stands for, so that it is matched with any it may. An endpoint the config file
+    /// declares then speaks for each URL both match.
+    /// </summary>
+    public bool PathUnread { get; init; }
+
+    /// <summary>Whether the path of an operation whose path is unread (<see cref="PathUnread"/>) may be any of the service's.</summary>
+    public bool AnyPath { get; init; }
 }

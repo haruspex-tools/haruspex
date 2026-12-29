@@ -23,7 +23,14 @@ internal sealed class DeclaredEndpoints
         this.reads = reads;
         foreach (var declared in endpoints)
         {
-            if (UrlTemplate.Parse(declared.Record.Address, out _, anyQuery: declared.Operation) is { } url)
+            var address = declared.Record.Address;
+            var template = declared switch
+            {
+                { AnyPath: true, Record.Document: { } service } => UrlTemplate.Under(service.Address),
+                { PathUnread: true } => UrlTemplate.Any(address),
+                _ => UrlTemplate.Parse(address, out _, anyQuery: declared.Operation),
+            };
+            if (template is { } url)
                 this.endpoints.Add((url, declared));
         }
     }
@@ -46,6 +53,10 @@ internal sealed class DeclaredEndpoints
             foreach (var method in methods)
             {
                 var matched = endpoints.Where(e => e.Declared.Record.Method == method && e.Url.Matches(url)).Select(e => e.Declared).ToList();
+
+                // An endpoint the config file declares is the person's word on every URL it matches, where the document's isn't known.
+                if (matched.Any(m => !m.Operation))
+                    matched.RemoveAll(m => m.PathUnread);
                 switch (matched)
                 {
                     case []:
