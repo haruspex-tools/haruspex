@@ -402,9 +402,13 @@ internal sealed partial class Typer
         var value = MarkedAsIsNull(IsNullUnmarked(call, first, Second, scope), call, first, Second, scope);
 
         // Whether anything tests it or not: what tests a value can't all be listed (decision 0150).
-        return value.Shape is not UnknownShape && first.NullableBecause.Count > 0 && EvaluationsOf(a, scope).Again is { } again
-            ? value.WithNullableBecause(NullReasons.Join(value.NullableBecause, [again.Reason]))
-            : value;
+        if (value.Shape is UnknownShape || first.NullableBecause.Count == 0)
+            return value;
+        if (EvaluationsOf(a, scope).Again is { } again)
+            value = value.WithNullableBecause(NullReasons.Join(value.NullableBecause, [again.Reason]));
+
+        // Either argument's value may be the one that comes out. One computed again is seen to where the ISNULL is a column (Projected).
+        return IsReadTwice(first) || (read is { } second && IsReadTwice(second)) ? WithNoSet(value) : value;
 
         // Read once, and only where a rule asks for it.
         Value Second() => read ??= Expression(b, scope);

@@ -66,9 +66,12 @@ internal sealed partial class Typer
     {
         var found = EvaluationsOf(expression, scope);
         var differs = readsNothing ? found.Call : found.Carried;
-        return found.Again == value.ComputedAgain && differs == value.Differs
+        var marked = found.Again == value.ComputedAgain && differs == value.Differs
             ? value
             : value with { ComputedAgain = found.Again, Differs = differs, Digits = value.Digits, Pieces = value.Pieces };
+
+        // After the mark, which it reads.
+        return AsColumn(marked);
     }
 
     /// <summary>

@@ -39,6 +39,39 @@ internal sealed partial class Typer
             : merged;
     }
 
+    /// <summary>
+    /// A value that the server may compute again, or an <c>ISNULL</c>'s or an <c>INTERSECT</c>'s over one read twice, where it is a whole number, a <c>float</c>, a <c>real</c>
+    /// or money that may be null: with no value set and no range but its type's, since the value may not be one the query gives (decision 0150). Any other value as it is.
+    /// </summary>
+    /// <remarks>
+    /// It goes by the base type, so an alias type is as the type it names.
+    /// </remarks>
+    private static Value WithNoSet(Value value)
+    {
+        if (value.NullableBecause.Count == 0
+            || value.Shape is not ScalarShape { BuiltIn: { Family: TypeFamily.Integer or TypeFamily.Money or TypeFamily.Approximate } type, Type.Facets: { } facets } scalar)
+        {
+            return value;
+        }
+
+        var own = SqlTypes.OwnFacets(type);
+        var kept = facets with { Values = null, Min = OfType(facets.Min, own?.Min), Max = OfType(facets.Max, own?.Max) };
+        return kept == facets ? value : value with { Shape = scalar.WithFacets(kept.IsEmpty ? null : kept), Digits = value.Digits, Pieces = value.Pieces };
+
+        static IrBound? OfType(IrBound? bound, IrBound? type) => bound?.From.Kind == IrFactSourceKind.Type ? bound : type;
+    }
+
+    /// <summary>
+    /// A select list's column, once it is marked: with no value set where the server may compute it again (<see cref="WithNoSet"/>). Every value a client reads is such a column, written
+    /// (<see cref="Projected"/>) or given by a star (<see cref="Expand"/>), an <c>OUTPUT</c>'s included, or a set operation's (<see cref="SetColumn"/>). What a <c>VALUES</c> list or an
+    /// <c>UNPIVOT</c> gives is read by one, and carries its mark there.
+    /// </summary>
+    private static Value AsColumn(Value value) =>
+        value.ComputedAgain is not null || value.NullableBecause.Any(r => r.Rule == IrNullRule.ComputedAgain) ? WithNoSet(value) : value;
+
+    /// <summary>Whether a value may be null because it is read twice.</summary>
+    private static bool IsReadTwice(Value value) => value.NullableBecause.Any(r => r.Rule == IrNullRule.ReadTwice);
+
     /// <summary>The value with <paramref name="set"/> as its value set, its digits and pieces kept; unchanged when there is no set.</summary>
     private static Value WithSet(Value value, IrValueSet? set) =>
         set is not null && value.Shape is ScalarShape scalar
