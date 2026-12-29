@@ -300,7 +300,8 @@ examples of what 0.1.0 does, not all of it:
     `RETURN SELECT @v AS v WHERE @v IS NOT NULL` it tests one value and gives another, and `COALESCE(@v, 0)` gave NULL. The reason is [`read-twice`](reasons/read-twice.md). For the claim, compute the value first, in a derived table's column or a variable, and pass that.
   - **A test proves nothing of a value that may differ each time in a `VALUES` list of several rows, or in a `UNION ALL`, that reads no table.** In `CROSS APPLY (VALUES (dbo.pick(p.code)), (1)) AS x(v)` with `WHERE x.v IS NOT NULL`, SQL Server
     computes `dbo.pick` again after the test, and gave NULL; with `WHERE x.v IN (1, 2)` it gave other numbers. So such a value is nullable and has no set of values after the test
-    ([`computed-again`](reasons/computed-again.md)). Lists of columns, parameters, constants, subqueries and dates keep their claims, but for an inline function's parameter whose argument is such a call. For the claim, store the value first, in a temporary table or a table variable.
+    ([`computed-again`](reasons/computed-again.md)). Lists of columns, parameters, constants, subqueries and dates keep their claims, but for an inline function's parameter whose argument holds a subquery
+    or a call, `RAND()` and `GETDATE()` included. A call of a built-in function that reads only its arguments doesn't count. For the claim, store the value first, in a temporary table or a table variable.
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and
@@ -451,6 +452,15 @@ examples of what 0.1.0 does, not all of it:
   ignores accents, may be unknown now. The database may compare its names by another collation than its own, and most sources don't
   say. Give it as [`catalogCollation`](configuration.md#the-collation-of-the-databases-names-catalogcollation), or write the name
   as it is declared ([decision 0248](decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)).
+- **An object that a script defines in one case and changes in another**, as by `CREATE PROCEDURE dbo.Cafe` and then `ALTER PROCEDURE dbo.cafe`, is unknown now, unless haruspex knows that the
+  database's names ignore case. Before, the second statement was taken to change the first's object, but where case counts it is about another. The same goes for a `CREATE OR ALTER`, and for a
+  `CREATE` after a `DROP … IF EXISTS`, that names the object in another case ([decision 0119](decisions/0119-names-that-differ-only-in-case-are-an-error.md)).
+  - **Where haruspex knows that case counts**, it is an error, and nothing is written ([HAR1002](diagnostics/HAR1002.md)). It knows that from a `collation` that counts case with a
+    [`catalogCollation`](configuration.md#the-collation-of-the-databases-names-catalogcollation) of `DATABASE_DEFAULT`. From that `collation` alone it doesn't, and the object is unknown.
+  - **Where a string that a script runs makes the second object**, as `IF OBJECT_ID('dbo.cafe') IS NULL EXEC ('CREATE PROCEDURE dbo.cafe …')` does, both are unknown and there is no error, even where case counts.
+  - **A key that a script adds to a table in another case**, by `ALTER TABLE` or `CREATE UNIQUE INDEX`, isn't taken for the table's, so a query that looks a row up by it may have any number of rows.
+
+  Write the name in one case throughout. If the database ignores case, giving its [`collation`](configuration.md#the-databases-collation-collation) is enough.
 - **An object that a script renames or moves**, by `sp_rename`, `sp_changeobjectowner` or `ALTER SCHEMA … TRANSFER`, is unknown, and so is one
   declared under the name it is given. Before, both were claimed from their `CREATE`, which was wrong once the script had run. Write the change into
   the `CREATE`. Where the old name is in a variable, everything in the project is unknown: write it as a literal
