@@ -20,7 +20,8 @@ Inference README's "PIVOT and UNPIVOT" gives each.
   said "an aggregate without GROUP BY", now says "an aggregate over rows that may be none, and null over none", which reads
   right for both.
 - **An unpivot's value is never null, and holds only what every column holds.** The server drops a row whose value is NULL, so
-  the column has no null rule; its value is any of the `IN` columns', so it is their join, as where paths meet. The server
+  the column has no null rule, but for one the server may compute again after that
+  ([decision 0150](0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md)); its value is any of the `IN` columns', so it is their join, as where paths meet. The server
   requires one type across them, collation included, and refuses any difference (8167), so a difference haruspex can see is
   unknown. The name column is `nvarchar(128)`, never null, with the `IN` columns' names as the input declares them as a value
   set from the engine.

@@ -7,7 +7,7 @@ reaches one through the functions, views and tables it names, is marked as one t
 that reads a marked column, and a table's computed column over such a call, persisted or not. A filter, a `CASE` branch or
 `COALESCE` that tests a marked column proves nothing of the value read: it keeps its reasons and gains the null rule
 `computed-again` (IR 0.39), whose detail names the call. The mark passes through derived tables, CTEs, views, inline functions
-(their arguments too), `APPLY`, joins, `UNION ALL`, `TOP` and `GROUP BY`, and clears where rows are stored: a temporary table,
+(their arguments too), `APPLY`, joins, set operations and `VALUES` lists (converted to the column's type or not), `TOP` and `GROUP BY`, and clears where rows are stored: a temporary table,
 a table variable, `SELECT … INTO`, `INSERT … EXEC`, a multi-statement function's table. `NEWID()`, `CRYPT_GEN_RANDOM`, `RAND`
 and the runtime constants are not marked. One rule, `Typer.EvaluationsOf`, says what may differ when an expression is evaluated
 again, for `COALESCE`'s own arguments and for the mark.
@@ -51,7 +51,7 @@ The reviewer's own probe agreed, and found the T-SQL wrapper and the computed co
 - *Tell an `INLINE = OFF` wrapper from an inlined one.* Whether the server inlines a function depends on rules it applies at
   run time (a body's form, the database's compatibility level, the caller's query); a function can't be told apart by its
   declaration, and the one held marked costs only what it claims.
-- *Mark NEWID and the other per-row values too.* They were never computed again past a filter in any shape tried, and
+- *Mark NEWID and the other per-row values too.* They were never computed again past a filter in any shape tried at first (two were found later: the known gaps below), and
   `COALESCE` already reads them twice in its own arguments; marking them would refuse proofs the server keeps.
 - *Keep `function-result` as the only reason* (no IR change). The reader who writes `WHERE v IS NOT NULL` and still gets a
   nullable `v` would not be told why at the place it happens.
@@ -127,6 +127,30 @@ value keeps its reasons and gains `computed-again`. Where the server knows that 
   of the tests above, and keep their claim (`Greatest_least_and_concat_of_a_marked_clr_functions_value_were_not_null_as_the_others_were`).
 - **What it costs:** no claim in the corpora, which say nothing of it: none of the 625 `ISNULL` calls typed there is over a value that may be computed again.
 
+**Filters the server has of its own** prove no more than one that is written. Three places took a value's reasons away without asking whether it may be computed again, and each let NULLs through in about half
+the rows. Each now keeps them and adds `computed-again`:
+
+- **`UNPIVOT`** leaves out a NULL, and its value column was claimed never null. One listed column over a marked call is enough
+  (`The_value_of_an_unpivot_can_be_null_over_a_marked_clr_function`). The columns it keeps and the name column were never NULL, and keep their claim.
+- **`INTERSECT`** keeps a NULL of its left side only beside one on the right, so its column was claimed never null when the right side is:
+  `SELECT i.id, dbo.f(i.id) … INTERSECT SELECT i.id, 1 …` gave NULLs, by a loop, a hash and a merge join
+  (`An_intersects_value_can_be_null_where_a_marked_clr_function_computes_the_left_one`), and wherever it stands: in a `UNION ALL`, a chain, a CTE, a view, an inline function, or beside an `EXCEPT`. A call on the right alone is only compared, so it takes no claim away
+  (`An_intersects_other_values_were_not_null`).
+- **`EXCEPT`** needed no change. With a NULL on its right it leaves out the left's, and let NULLs through as well (`An_except_beside_a_null_and_an_intersect_in_a_view_or_a_function_let_a_null_through`), but haruspex never took it
+  for a proof: its column keeps the left side's reasons.
+- **A tested parameter of an inline function,** as in `RETURN SELECT @v AS v WHERE @v IS NOT NULL` or `CASE WHEN @v IS NOT NULL THEN @v ELSE 0 END`: the server puts the argument in the parameter's place, in the test and where it is
+  read, through as many functions as pass it on (`A_test_proves_nothing_of_an_inline_functions_parameter_given_a_marked_clr_functions_value`). One given a constant, a variable or a stored column holds one value, and keeps its claim.
+- **A known gap.** The server puts any argument in the parameter's place, so one that differs each time is computed twice though no CLR function is in it: `NEWID()`, `CRYPT_GEN_RANDOM`, `RAND()`, a subquery or a T-SQL function over them. Given
+  `NULLIF(ABS(CHECKSUM(NEWID())) % 2, 0)`, a function that tests its parameter, or gives `COALESCE` of it, returned NULL (29 Dec 2026), though haruspex still claims it never does. The same value read from a derived table's column gave none.
+- **A second known gap.** The columns of a `VALUES` list of several rows, or of a `UNION ALL` whose queries read no table, are computed again in the same way, whatever computes them: alone in `FROM`, in a join or an `APPLY`, or held by a derived table, a CTE, a view or an
+  inline function. With the same `NULLIF` over `NEWID()` as one of the values, a `WHERE`, a `CASE`, `COALESCE`, `UNPIVOT` and `ISNULL` after a `WHERE` gave NULL, and `WHERE x.v IN (1, 2)` let other numbers through, at levels 130 to 170 (`ISNULL` tried at those two alone; 29 Dec 2026).
+  The column is still claimed never null, or to hold only those numbers. A list of one row gave none of this, nor `UNION` or `EXCEPT` alone, nor a `UNION ALL` with a query that reads a table.
+- **They take away claims that hold.** No NULL came from an `UNPIVOT` over an `ISNULL` written inside, over a table's computed column or over a `PIVOT`'s cell, from one joined to a table by its key, or from `MAX` of its value
+  by the name column alone; from an `INTERSECT` of the value alone; or from a function given `dbo.f(1)`. Nor did any from `ISNULL` of an `UNPIVOT`'s value, of an `INTERSECT`'s or of a parameter after its test. All are nullable now.
+- **What else was tried, and keeps its claim:** an outer join's or an `OUTER APPLY`'s row that a filter proves was matched; a `PIVOT`'s groups; `STRING_SPLIT`, `GENERATE_SERIES`, `OPENJSON` and `nodes()` over such a value, whose rows are made from it once.
+  `STRING_AGG`, `IGNORE NULLS` and `PERCENTILE_DISC` over a filtered value let NULLs through, and were nullable already.
+- **What they cost:** no claim in the corpora, which say nothing of it: none of their scripts has an `UNPIVOT` or an `INTERSECT`.
+
 **Notes.** A persisted computed column with an index on it, and an indexed view read `WITH (NOEXPAND)`, held in every run: the
 plan read what the index stored. Both are marked all the same, as the computed column and the view are without an index or the
 hint: whether a plan reads the index is the server's choice, which haruspex can't see, and the view read without the hint
@@ -136,5 +160,5 @@ marked as a derived table is, as a plan that varies is not a rule. The constant-
 for the same reason.
 
 **In the code:** `Typer.EvaluationsOf`, `Typer.Projected` and `Typer.Proved` (`Typer.ComputedAgain.cs`); `ClrCallers`;
-`Value.ComputedAgain`; `TempColumn.Read`; `Typer.UnreadAt`; `Typer.AfterItsTest`; `Typer.IsNull`; `DefinitionReads.UnprovenSource`; `ComputedAgainTests`, `UnreadCalleeTests`,
+`Value.ComputedAgain`; `TempColumn.Read`; `Typer.UnreadAt`; `Typer.AfterItsTest`; `Typer.IsNull`; `Typer.ListedValue`; `Typer.SetNulls`; `Typer.Branched`; `DefinitionReads.UnprovenSource`; `ComputedAgainTests`, `UnreadCalleeTests`,
 `UnreadSourceTests` and `ComputedAgainObservationTests`.

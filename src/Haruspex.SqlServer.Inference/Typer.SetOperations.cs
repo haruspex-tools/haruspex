@@ -102,7 +102,8 @@ internal sealed partial class Typer
     /// it is regrouped here.</item>
     /// <item>Which queries' values come out, and what can be null: UNION and UNION ALL every query's, null if any is;
     /// INTERSECT the left side's, never null when either side is never null, since NULLs compare equal there and a null left
-    /// value needs a null on the right; EXCEPT the left side's, null as it is (observed:
+    /// value needs a null on the right, unless the server may compute the left value again after comparing it (observed:
+    /// An_intersects_value_can_be_null_where_a_marked_clr_function_computes_the_left_one); EXCEPT the left side's, null as it is (observed:
     /// Intersect_and_except_treat_nulls_as_equal_so_intersect_with_a_non_null_side_has_no_null,
     /// Intersect_and_except_return_the_left_sides_values_and_compare_under_the_collation).</item>
     /// <item>Rows: UNION of anything may be many; INTERSECT at most the fewer side's, EXCEPT at most the left side's. No key
@@ -197,16 +198,22 @@ internal sealed partial class Typer
     };
 
     /// <summary>Why a column of a set operation's node may be null, given each query's own reasons.</summary>
-    private static EquatableArray<IrNullReason> SetNulls(SetNode node, IReadOnlyList<EquatableArray<IrNullReason>> because)
+    /// <param name="node">The node.</param>
+    /// <param name="columns">That column of every query.</param>
+    /// <param name="because">Why each query's value may be null, once converted to the column's type.</param>
+    private static EquatableArray<IrNullReason> SetNulls(SetNode node, IReadOnlyList<RowColumn> columns, IReadOnlyList<EquatableArray<IrNullReason>> because)
     {
         if (node.Left is null)
             return because[node.Out[0]];
-        var left = SetNulls(node.Left, because);
+        var left = SetNulls(node.Left, columns, because);
         if (node.Right is null)
             return left;
-        var right = SetNulls(node.Right, because);
+        var right = SetNulls(node.Right, columns, because);
+
+        // A right side never null is a filter of the left's NULLs, which proves nothing of a value that may be computed again. INTERSECT
+        // binds tightest, so the left's value is one query's.
         if (node.Intersect)
-            return left.Count == 0 || right.Count == 0 ? [] : left;
+            return right.Count > 0 ? left : Proved(left, columns[node.Left.Out[0]].Value.ComputedAgain);
         return NullReasons.Join(left, right);
     }
 
@@ -233,11 +240,15 @@ internal sealed partial class Typer
     /// <param name="column">How a reason it gives names the column.</param>
     /// <remarks>
     /// A column one query masks is masked in every row, whichever query gave it: <c>SELECT rating … UNION ALL SELECT 42</c> gives
-    /// <c>0</c> for the 42 too (observed: <c>A_set_operation_s_column_is_masked_when_one_query_s_is</c>).
+    /// <c>0</c> for the 42 too (observed: <c>A_set_operation_s_column_is_masked_when_one_query_s_is</c>). One that a query whose values
+    /// come out may compute again (<see cref="ComputedAgain"/>) may be computed again after its conversion to the column's type too (observed:
+    /// <c>A_filter_proves_nothing_of_a_marked_clr_functions_value_a_set_operation_or_a_values_list_converts</c>).
     /// </remarks>
     private Value SetColumn(List<RowColumn> columns, SetNode node, SourceLocation at, bool atOnce = true, string column = "This set operation's column")
     {
         var value = SetColumnUnmasked(columns, node, at, atOnce, column).MarkedAsEach([.. columns.Where(c => !c.IsNullLiteral).Select(c => c.Value)]);
+        if (value.ComputedAgain is null && node.Out.Select(i => columns[i].Value.ComputedAgain).FirstOrDefault(c => c is not null) is { } again)
+            value = value with { ComputedAgain = again, Digits = value.Digits, Pieces = value.Pieces };
         return columns.Select(c => c.Value.MaskedBy).FirstOrDefault(by => by is not null) is { } masked ? value.Masked(masked, at) : value;
     }
 
@@ -257,7 +268,7 @@ internal sealed partial class Typer
     {
         var given = columns.Where(c => !c.IsNullLiteral).ToList();
         if (given.Count == 0)
-            return columns[0].Value.WithNullableBecause(SetNulls(node, [.. columns.Select(c => c.Value.NullableBecause)]));
+            return columns[0].Value.WithNullableBecause(SetNulls(node, columns, [.. columns.Select(c => c.Value.NullableBecause)]));
         if (given.Select(c => c.Value.AsOperand()).FirstOrDefault(v => v.Shape is UnknownShape) is { } unknown)
             return unknown;
 
@@ -273,7 +284,7 @@ internal sealed partial class Typer
         var ofJson = live ? Together(given.Select(c => OfTypeJson(c.Value))) : false;
         if (ofJson is true && HeldAsTypeJson([.. given.Select(c => (c.Expression ?? new NullLiteral(), HeldInJson(c.Value, ofJson)))], column, at) is { } held)
         {
-            var nulls = SetNulls(node, [.. columns.Select(c => c.IsNullLiteral ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
+            var nulls = SetNulls(node, columns, [.. columns.Select(c => c.IsNullLiteral ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
             return new Value(held, nulls, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
         }
 
@@ -297,7 +308,7 @@ internal sealed partial class Typer
             if (json && CombinedText([.. given.Select(c => (c.Expression ?? new NullLiteral(), c.Value))], at) is { } whole
                 && !MayChange(parts, whole.Type, OneCollation(given.Select(c => (c.Expression, c.HasPlainCollation, c.Origin is not null)))) && (atOnce || !MayBeCutInAStep(given)))
             {
-                var because = SetNulls(node, [.. columns.Select(c => c.IsNullLiteral ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
+                var because = SetNulls(node, columns, [.. columns.Select(c => c.IsNullLiteral ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
                 return new Value(JsonText(content, whole, at), because);
             }
 
@@ -312,7 +323,7 @@ internal sealed partial class Typer
         if (combined.Type is not { } type)
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{column}: {combined.Why}", at));
         var next = 0;
-        var reasons = SetNulls(node, [.. columns.Select(c => c.IsNullLiteral
+        var reasons = SetNulls(node, columns, [.. columns.Select(c => c.IsNullLiteral
             ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())]
             : NullReasons.Join(c.Value.NullableBecause, combined.Converted[next++]))]);
 

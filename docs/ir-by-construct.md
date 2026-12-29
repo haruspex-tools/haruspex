@@ -323,7 +323,7 @@ are in the inference reference ("APPLY", "PIVOT and UNPIVOT", "Views"). For the 
 - A view's columns carry their reasons from its definition: a `nullable-column` names the base table's column, an
   `unmatched-row` or `unmatched-lateral-row` inside the view points into the view's file.
 - A `PIVOT`'s `IN` column has `empty-aggregate` at its aggregate, but for `COUNT` and `COUNT_BIG`, which are 0 where no row
-  matches. An `UNPIVOT`'s value column has no null rule, and its name column carries its `IN` columns' names as a value set
+  matches. An `UNPIVOT`'s value column has no null rule, but for `computed-again` and the reasons beside it where a listed column may be computed again, and its name column carries its `IN` columns' names as a value set
   from the engine.
 
 ## Expressions, table-valued functions and read-uncommitted
@@ -404,7 +404,7 @@ FULL OUTER JOIN") and its [`OPENJSON`](../src/Haruspex.SqlServer.Inference/READM
   query gives, `from` `{ "expression": "<location>" }` as for `CASE`), each converted to the column's type, left out when any has
   none or they are of different `match`. `INTERSECT` and `EXCEPT` give the left side's values only.
 - Its nullability: `UNION` and `UNION ALL` give every query's reasons (a `NULL` literal as `null-literal`), `INTERSECT` none
-  when either side has none and otherwise the left side's, `EXCEPT` the left side's. Its `cardinality` is `many` for a
+  when either side has none and otherwise the left side's, `EXCEPT` the left side's. An `INTERSECT` whose right side alone has none gives the left side's with `computed-again`, where that value may be computed again. Its `cardinality` is `many` for a
   `UNION`, at most the left side's for `EXCEPT` and the fewer side's for `INTERSECT`; no key passes through one.
 - A `FULL OUTER JOIN` makes both sides' columns nullable with **`unmatched-row`**, at each side, removed by a `WHERE` that proves
   the side's row, as for a left join; such a query is `many`. A `RIGHT JOIN` makes its left side's columns nullable with

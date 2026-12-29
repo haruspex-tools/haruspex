@@ -16,9 +16,13 @@ internal sealed partial class Typer
 {
     // ---- what a branch knows --------------------------------------------------------------------------------------------
 
-    /// <summary>A variable or parameter, never null in a branch that proved it so.</summary>
+    /// <summary>
+    /// A variable or parameter, never null in a branch or under a filter that proved it so, unless it is an inline function's parameter
+    /// given what the server may compute again: the server puts the argument in its place, in the test and where it is read (observed:
+    /// A_test_proves_nothing_of_an_inline_functions_parameter_given_a_marked_clr_functions_value).
+    /// </summary>
     private static Value Branched(VariableReference variable, Value value, ReadScope scope) =>
-        value.Shape is not UnknownShape && scope.Facts.Proved(Binder.Resolve(variable, scope.Names).Name) ? value.WithNullableBecause([]) : value;
+        value.Shape is not UnknownShape && scope.Facts.Proved(Binder.Resolve(variable, scope.Names).Name) ? value.WithNullableBecause(Proved(value.NullableBecause, value.ComputedAgain)) : value;
 
     /// <summary>
     /// What a branch knows: <paramref name="held"/> was TRUE (none for an ELSE) and each of <paramref name="failed"/> was FALSE

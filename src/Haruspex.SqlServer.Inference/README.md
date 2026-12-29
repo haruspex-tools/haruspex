@@ -2404,7 +2404,8 @@ compared by reference, since one table read twice is two sources.
 - **A column fact** (`Facts.Proved`): the column is non-null whenever its source's row is there. It removes `nullable-column`, or
   every reason of a CTE's, derived table's or temporary table's column (whatever made it nullable inside, the filter
   proves it is not), but not `unmatched-row`. A column the server may compute again after the filter keeps every reason, and
-  gains `computed-again` (`Typer.Proved`, "CLR functions" below); its row fact still holds.
+  gains `computed-again` (`Typer.Proved`, "CLR functions" below); its row fact still holds. An inline function's parameter given such a value keeps its reasons in the same way (`Typer.Branched`); one given a stored
+  column, a variable or a constant is proved, as a variable is.
 - **A row fact** (`Facts.Matched`): the source's row is there, not null-extended by an outer join. A null-extended row has every
   column NULL, so a filter that proves any of the source's columns non-null removes it; the source's columns lose
   `unmatched-row` and keep `nullable-column` (`A_where_condition_on_the_optional_side_of_an_outer_join_drops_the_rows_that_did_not_match`).
@@ -2786,9 +2787,10 @@ as a star over the input would, so each keeps its type, its facts and where it c
 
 - **Its columns** are the input's, less those in its `IN` list, in order, then the value column and the name column
   (`Unpivot_gives_the_other_columns_then_the_value_then_the_name`).
-- **Its rows.** For each input row, one for each `IN` column whose value is not NULL, so none for a row whose every one is
+- **Its rows.** For each input row, one for each `IN` column whose value was not NULL when the server looked, so none for a row whose every one was
   (`Unpivot_drops_a_null_and_gives_a_row_for_each_other_value`): many rows, and no key kept.
-- **The value column** is never null, and holds only what every `IN` column's value holds (their join, as where paths meet:
+- **The value column** is never null, unless the server may compute one of the `IN` columns again after leaving the NULLs out, when it is `computed-again`
+  (`The_value_of_an_unpivot_can_be_null_over_a_marked_clr_function`, "CLR functions"). It holds only what every `IN` column's value holds (their join, as where paths meet:
   a bound one column's `CHECK` gives is lost beside a column without it). SQL Server requires the `IN` columns all of one type,
   its length, precision, scale and collation included: `int` beside `bigint`, `varchar(10)` beside `varchar(20)`, `decimal`
   beside `numeric` of the same digits, `char` beside `varchar` and two collations are refused
@@ -3008,6 +3010,9 @@ assembly is never read. Each rule is observed in `ClrFunctionObservationTests`, 
     column): the value keeps its reasons and gains `computed-again`, whose detail names the call. `COALESCE` over it is
     `computed-again` too (`Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null`). That
     a non-NULL copy proves its row is there still holds.
+  - **The server's own filters prove no more:** `UNPIVOT`, which leaves out a NULL (`Typer.ListedValue`); an `INTERSECT` with a side never null, where the left value may be null
+    (`Typer.SetNulls`); and a test of an inline function's parameter, whose argument is put in its place (`Typer.Branched`)
+    (`A_test_proves_nothing_of_an_inline_functions_parameter_given_a_marked_clr_functions_value`). Each keeps the value's reasons and adds `computed-again`.
   - **`ISNULL` over one that may be null** is `computed-again`, whether anything tests the value or not (`Typer.IsNull`). Where something does, the server leaves the `ISNULL` out and
     computes the value again (`Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it`). The test can come from more places than can be listed: an `APPLY`, another column with the same call, a loop join. So this takes away
     claims that hold: no NULL came from an `ISNULL` whose value nothing tests, nor from one written inside, before the test (`Isnull_inside_the_test_let_no_null_through`). `GREATEST`, `LEAST`, `CONCAT` and `CONCAT_WS` gave none either, and keep their claim
@@ -3018,7 +3023,7 @@ assembly is never read. Each rule is observed in `ClrFunctionObservationTests`, 
     columns, which never carry it.
   - **Not marked:** `NEWID()`, `CRYPT_GEN_RANDOM`, `RAND` with a seed or without, the runtime constants, and T-SQL functions over a
     view of `NEWID()`, which differ between evaluations but were never computed again past a filter
-    (`A_filter_holds_of_a_value_no_marked_clr_function_computes_again`); nor a CLR table function's column
+    (`A_filter_holds_of_a_value_no_marked_clr_function_computes_again`), but for one written as an inline function's argument, or in a `VALUES` list of several rows or a `UNION ALL` that reads no table, known gaps (decision 0150); nor a CLR table function's column
     (`A_filter_holds_of_a_clr_table_functions_column_though_it_is_marked_deterministic`).
   - **What it costs:** an unmarked method's call, a call with a constant argument (computed once for the query), and a T-SQL
     function with `INLINE = OFF` were observed to hold, and are marked as well, since haruspex can tell none of them apart from
@@ -3090,13 +3095,14 @@ and `SELECT … INTO`. Each rule is observed in `SetJoinObservationTests`.
   column that is `NULL` in every query is not modelled. Types SQL Server refuses to combine are unknown, the reason naming
   them. A query's value that may overflow the column's type when converted to it gives `arithmetic-overflow` at that query's
   column, before `INTERSECT` and `EXCEPT` decide whose nulls come out: a `bigint` that overflows `smallmoney` on the
-  left of an `INTERSECT` whose right side is never null is not in the result.
+  left of an `INTERSECT` whose right side is never null is not in the result, unless the server may compute it again.
 - **Which values come out**: every query's for `UNION` and `UNION ALL`; the left side's for `INTERSECT` and `EXCEPT`, which
   compare under the collation and return the left side's spelling and trailing spaces
   (`Intersect_and_except_return_the_left_sides_values_and_compare_under_the_collation`).
 - **Nulls.** `UNION` and `UNION ALL`: null when any query's column may be (the reasons of all). Set operations compare NULLs
   as equal (`Intersect_and_except_treat_nulls_as_equal_so_intersect_with_a_non_null_side_has_no_null`), so `INTERSECT` keeps a
-  left NULL only when the right side has one: never null when either side is never null, otherwise the left side's reasons.
+  left NULL only when the right side has one: never null when either side is never null, otherwise the left side's reasons. But where only the right side is never null, a left value
+  the server may compute again keeps its reasons, with `computed-again` (`An_intersects_value_can_be_null_where_a_marked_clr_function_computes_the_left_one`, "CLR functions").
   `EXCEPT`: the left side's.
 - **Facets.** When every query whose values come out is already of the column's type, nothing is converted, and the facets
   they all prove hold (each the looser, as at a join of paths: `Value.Join`). Otherwise a query whose every

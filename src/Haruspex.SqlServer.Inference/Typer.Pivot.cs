@@ -121,7 +121,8 @@ internal sealed partial class Typer
     /// <summary>
     /// An <c>UNPIVOT</c>: for each input row, a row for each <c>IN</c> column whose value is not NULL, so none for a row whose
     /// every one is (observed: Unpivot_drops_a_null_and_gives_a_row_for_each_other_value). The kept columns are read as a star over
-    /// the input reads them. The value column is never null, and holds only what every <c>IN</c> column's value holds (their
+    /// the input reads them. The value column is never null, unless the server may compute one of the <c>IN</c> columns again (observed:
+    /// The_value_of_an_unpivot_can_be_null_over_a_marked_clr_function), and holds only what every <c>IN</c> column's value holds (their
     /// join); SQL Server requires them all of one type, its length, precision, scale and collation included, refusing <c>int</c>
     /// beside <c>bigint</c>, <c>varchar(10)</c> beside <c>varchar(20)</c>, <c>decimal</c> beside <c>numeric</c> and two collations
     /// (8167, observed: Unpivot_refuses_columns_of_different_types_even_of_one_family). The name column is
@@ -189,8 +190,9 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// The value column of an <c>UNPIVOT</c>: what each of its columns holds, joined, never null, since a NULL makes no row. Unknown
-    /// when any is, and for JSON, which is not observed through it.
+    /// The value column of an <c>UNPIVOT</c>: what each of its columns holds, joined, never null, since a NULL makes no row, unless the
+    /// server may compute one again after leaving the NULLs out (<see cref="Proved"/>). Unknown when any is, and for JSON, which is not
+    /// observed through it.
     /// </summary>
     private static Value ListedValue(UnpivotTable unpivot, List<RowColumn> read, SourceLocation at)
     {
@@ -200,7 +202,7 @@ internal sealed partial class Typer
         if (read.Any(c => c.Value.IsLiveJson))
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{what}: JSON through UNPIVOT is not modelled.", at));
         var joined = read.Skip(1).Aggregate(read[0].Value, (a, b) => Value.Join(a, b.Value, at, what));
-        return joined.WithNullableBecause([]);
+        return joined.WithNullableBecause(Proved(joined.NullableBecause, joined.ComputedAgain));
     }
 
     /// <summary>The name column of an <c>UNPIVOT</c>: <c>nvarchar(128)</c>, never null, one of its columns' names as declared.</summary>

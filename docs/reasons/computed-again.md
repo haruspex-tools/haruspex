@@ -17,6 +17,9 @@ temporary table or a table variable keep what they hold, so they don't have it
 filter, an `APPLY`, a join or a test of another column with the same call, so haruspex says it of every `ISNULL` whose first argument
 may be null and may be computed again.
 
+So have three values that something other than a written filter keeps from being NULL: an `UNPIVOT`'s, where a listed column is such a value; an `INTERSECT`'s, where the left query
+computes it and the right side is never null; and an inline function's parameter that the function tests, where the caller gives it such a value.
+
 ## What to do about it
 
 - **To keep NULL out:** write the `ISNULL` inside, before the test: `SELECT y.w FROM (SELECT x.v, ISNULL(x.v, 0) AS w FROM …) AS y WHERE y.v IS NOT NULL`.
@@ -29,5 +32,8 @@ may be null and may be computed again.
 Observed against SQL Server in `A_filter_proves_nothing_of_a_column_a_marked_clr_function_computes` (`ComputedAgainObservationTests`),
 and for `COALESCE` in `Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null` (`ComputedAgainObservationTests`).
 For `ISNULL`, in `Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it` and `Isnull_inside_the_test_let_no_null_through` there.
+
+For `UNPIVOT`, `INTERSECT` and a parameter, in `The_value_of_an_unpivot_can_be_null_over_a_marked_clr_function`, `An_intersects_value_can_be_null_where_a_marked_clr_function_computes_the_left_one`
+and `A_test_proves_nothing_of_an_inline_functions_parameter_given_a_marked_clr_functions_value` there.
 
 See [why a type is what it is](README.md) for how `haruspex explain` and the generated comments use this code.

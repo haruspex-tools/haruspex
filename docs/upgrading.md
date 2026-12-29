@@ -282,6 +282,12 @@ examples of what 0.1.0 does, not all of it:
   - **`ISNULL` of a CLR function's value**, or of one that may be, may be null. Where something tests the value, the server may leave the `ISNULL` out and then compute the value again: `SELECT ISNULL(x.v, 0) … WHERE x.v IS NOT NULL` returned NULL.
     To keep NULL out, put the `ISNULL` inside, before the test: none was seen from that form. It is still called nullable. For the claim, store the value first, in a temporary table or a table variable, and read it from there
     ([`computed-again`](reasons/computed-again.md)).
+  - **`UNPIVOT`, `INTERSECT` and a tested parameter of an inline function no longer keep a CLR function's value from being null**, or one that may be a CLR function's. SQL Server may compute the value again after it left the NULLs out, and gave NULL for each.
+    So an `UNPIVOT`'s value is nullable where a listed column is such a value, over an `ISNULL` written inside too; an `INTERSECT`'s column is, where the left query computes it, though the right side is never null; and so is `@v` in
+    `RETURN SELECT @v AS v WHERE @v IS NOT NULL`, or in a `CASE` that tests it, where the caller passes such a value. `ISNULL` of any of them is too. Some of these gave no NULL
+    ([decision 0150](decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) names them). For the claim, store the value first, in a temporary table or a table variable.
+  - **A test proves nothing of such a value in a set operation's column, or a `VALUES` list's, that converts it either.** Where one query gives an `int` and another a `bigint`, a `WHERE x.v IS NOT NULL` over their `UNION ALL` was taken to prove the column,
+    and SQL Server gave NULL. Such a column is now nullable, as one whose queries are all of one type already was.
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and
