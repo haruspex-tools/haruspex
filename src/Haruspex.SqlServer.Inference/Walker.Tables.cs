@@ -195,8 +195,8 @@ internal sealed partial class Walker
     /// nullable whatever the value (the server decides), and a nullable column of either type, of a temporary table made while
     /// the caller's session has ANSI_PADDING off, may keep its values with their padding cut
     /// (<see cref="ScalarType.IsPaddingCutWithoutAnsiPadding"/>). For the same reason a value set of
-    /// strings stored in a <c>char</c> or <c>varchar</c> holds each item with and without its trailing spaces
-    /// (<see cref="WithAndWithoutTrailingSpaces"/>).
+    /// strings stored in a <c>char</c> or <c>varchar</c> holds each item with and without its trailing spaces, of which one of spaces
+    /// alone keeps one (<see cref="WithAndWithoutTrailingSpaces"/>).
     /// </remarks>
     private static Value Stored(Value value, string column, SourceLocation at, ScalarExpression? expression = null) => value.IsLiveJson
         ? expression is not null && BuiltAsText(value, expression) && value.Why is null
