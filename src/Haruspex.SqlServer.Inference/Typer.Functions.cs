@@ -9,8 +9,8 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Inference;
 
 // The string functions that keep or cut a string, JSON_VALUE, STRING_AGG and GENERATE_SERIES; the date functions are in
-// Typer.DateFunctions.cs. Types come from ScalarType.cs; README.md
-// in this folder ("Built-in functions") gives the rules and the observations they rest on (FunctionObservationTests in the
+// Typer.DateFunctions.cs. Types come from ScalarType.cs; docs/built-in-functions.md
+// ("Built-in functions") gives the rules and the observations they rest on (FunctionObservationTests in the
 // differential tests). Window functions are in Typer.Windows.cs.
 internal sealed partial class Typer
 {

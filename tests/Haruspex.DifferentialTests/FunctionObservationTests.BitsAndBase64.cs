@@ -3,8 +3,8 @@ using Haruspex.Ir;
 namespace Haruspex.DifferentialTests;
 
 // The functions that read a value's bits (LEFT_SHIFT, RIGHT_SHIFT, BIT_COUNT, GET_BIT, SET_BIT), BASE64_ENCODE, BASE64_DECODE,
-// TERTIARY_WEIGHTS and COLLATIONPROPERTY: their types, when each is NULL, what each refuses and when it fails. Inference's
-// README.md, "Bit and encoding functions", gives the rules these rest on.
+// TERTIARY_WEIGHTS and COLLATIONPROPERTY: their types, when each is NULL, what each refuses and when it fails.
+// docs/built-in-functions.md, "Bit and encoding functions", gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     /// <summary>The caller's options under which arithmetic gives NULL where it would fail.</summary>

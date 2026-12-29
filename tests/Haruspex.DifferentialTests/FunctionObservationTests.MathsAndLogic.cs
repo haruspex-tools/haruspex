@@ -1,7 +1,7 @@
 namespace Haruspex.DifferentialTests;
 
 // The trigonometric functions, DEGREES, RADIANS and PI; GREATEST and LEAST; ISJSON; and NEWID: their types, and when each is
-// NULL. Inference's README.md, "Numeric functions" and "Built-in functions", gives the rules these rest on.
+// NULL. Inference's README.md, "Numeric functions", and docs/built-in-functions.md give the rules these rest on.
 public partial class FunctionObservationTests
 {
     /// <summary>One row of numbers and strings.</summary>

@@ -7,8 +7,8 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
 
-// Which partition a value is in, the pointers of the old text types, and the column IDENTITY() makes. README.md in this folder
-// ("Partitions and text pointers", "A temporary table's columns") gives the rules, observed in
+// Which partition a value is in, the pointers of the old text types, and the column IDENTITY() makes. docs/built-in-functions.md
+// ("Partitions and text pointers") and README.md in this folder ("A temporary table's columns") give the rules, observed in
 // FunctionObservationTests.ServerAndStorage.cs.
 internal sealed partial class Typer
 {

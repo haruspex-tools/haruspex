@@ -55,10 +55,8 @@ public partial class CitedSectionTests
         [(Inference, "Binary values")] = 5,
         [(Inference, "Conversions")] = 1,
         [(Inference, "Literals")] = 1,
-        [(Inference, "Names")] = 2,
         [(Inference, "OPENJSON")] = 2,
         [(Inference, "Precision lost")] = 5,
-        [(Inference, "Strings")] = 3,
     };
 
     [Fact]

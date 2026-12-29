@@ -11,7 +11,7 @@ namespace Haruspex.SqlServer.Inference;
 // never NULL in any state (decision 0146). A key or certificate a call names may resolve to nothing the caller can see when the
 // procedure runs (out-of-range, as a catalogue lookup, decision 0174), and one it uses may not be usable: a symmetric key not open in
 // the session, or a key, passphrase, password or authenticator that doesn't fit the bytes (key-unusable, decision 0193). The three
-// property functions are sql_variant, and unknown. README.md in this folder ("Cryptographic functions") gives the rules, observed in
+// property functions are sql_variant, and unknown. docs/built-in-functions.md ("Cryptographic functions") gives the rules, observed in
 // FunctionObservationTests.Cryptographic.cs.
 internal sealed partial class Typer
 {

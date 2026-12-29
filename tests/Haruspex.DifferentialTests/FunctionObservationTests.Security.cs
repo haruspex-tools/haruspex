@@ -4,7 +4,7 @@ namespace Haruspex.DifferentialTests;
 // Each has a type the server fixes, and is nullable unless it is never NULL in any state (decision 0146). A check's state is what
 // its names name when the procedure runs and what the caller may see, which the project doesn't fix, as a catalogue lookup's is
 // (decision 0174). Every login, user, role and password here is invented, made by the test and gone with its session; no password
-// is printed. Inference's README.md, "Security functions", gives the rules these rest on.
+// is printed. docs/built-in-functions.md, "Security functions", gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     /// <summary>What the checks below find: a table, a role with one member, and a user granted nothing.</summary>

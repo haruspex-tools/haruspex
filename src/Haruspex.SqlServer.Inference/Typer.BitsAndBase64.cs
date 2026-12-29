@@ -6,7 +6,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Inference;
 
 // The functions that read a value's bits (LEFT_SHIFT, RIGHT_SHIFT, BIT_COUNT, GET_BIT, SET_BIT), BASE64_ENCODE, BASE64_DECODE
-// and TERTIARY_WEIGHTS. README.md in this folder ("Bit and encoding functions") gives the rules, observed in
+// and TERTIARY_WEIGHTS. docs/built-in-functions.md ("Bit and encoding functions") gives the rules, observed in
 // FunctionObservationTests.BitsAndBase64.cs.
 internal sealed partial class Typer
 {

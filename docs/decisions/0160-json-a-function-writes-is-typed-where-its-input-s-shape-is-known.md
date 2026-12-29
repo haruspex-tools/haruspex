@@ -51,6 +51,6 @@ key's spelling, a shape that refers to itself), the outcome is unknown rather th
 JSON is read, as it is everywhere ([decision 0093](0093-a-column-s-json-is-part-of-its-type-completed-by-the-config.md)), as
 holding each key once. Typing the content makes `FOR JSON`'s nesting of both functions observable, so the tests now show it.
 
-**See also:** the Inference README, "JSON paths and UNISTR" and "Regular expressions";
+**See also:** [built-in functions](../built-in-functions.md), "JSON paths and UNISTR" and "Regular expressions";
 [decision 0097](0097-a-path-into-json-of-known-shape-is-walked-step-by-step.md);
 [decision 0157](0157-a-function-claims-what-holds-wherever-its-value-is-read.md).

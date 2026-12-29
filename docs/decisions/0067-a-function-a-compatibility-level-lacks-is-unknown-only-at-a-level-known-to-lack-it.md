@@ -31,4 +31,4 @@ The two corpora read no `STRING_SPLIT` under a level below 130, so their figures
 
 **Extended** on 18 Dec 2026 by [decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md), to every construct a level refuses, with its table.
 
-**See also:** the Inference README, "`STRING_SPLIT`"; [decision 0047](0047-a-star-is-bound-against-the-tables-the-project-defines.md).
+**See also:** [built-in functions](../built-in-functions.md), "`STRING_SPLIT`"; [decision 0047](0047-a-star-is-bound-against-the-tables-the-project-defines.md).

@@ -3,7 +3,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <summary>
 /// The capturing groups of a literal regular-expression pattern, as SQL Server's engine reads them, in the syntax it reads: how
 /// many there are and whether each always takes part in a match, which decide how many items <c>REGEXP_MATCHES</c>'
-/// <c>substring_matches</c> holds and which may be null. README.md, "Regular expressions", explains it.
+/// <c>substring_matches</c> holds and which may be null. docs/built-in-functions.md, "Regular expressions", explains it.
 /// </summary>
 /// <remarks>
 /// <para>

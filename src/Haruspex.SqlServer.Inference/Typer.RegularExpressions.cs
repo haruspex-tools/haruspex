@@ -12,7 +12,7 @@ namespace Haruspex.SqlServer.Inference;
 // The regular-expression functions of SQL Server 2025: the scalar REGEXP_REPLACE, REGEXP_SUBSTR, REGEXP_INSTR and REGEXP_COUNT,
 // there at every compatibility level from 100, so no level is checked; REGEXP_LIKE, a predicate, which needs 170 and types
 // nothing; and the table-valued REGEXP_MATCHES and REGEXP_SPLIT_TO_TABLE, which need 170. What each argument may be is checked when the procedure is created, and a call the server refuses is not modelled
-// (RegexpArgument). README.md in this folder ("Regular expressions") gives the rules, observed in
+// (RegexpArgument). docs/built-in-functions.md ("Regular expressions") gives the rules, observed in
 // FunctionObservationTests.RegularExpressions.cs and FunctionObservationTests.RegularExpressionTables.cs.
 internal sealed partial class Typer
 {

@@ -6,7 +6,7 @@ namespace Haruspex.SqlServer.Inference;
 
 // FORMAT, CHECKSUM, BINARY_CHECKSUM and ISNUMERIC: functions whose type the server fixes whatever they are given, and
 // which the server refuses some arguments of when the procedure is created. The rules, observed in
-// FunctionObservationTests.Formatting.cs, are in README.md in this folder ("Formatting, checksums and tests"), and why each
+// FunctionObservationTests.Formatting.cs, are in docs/built-in-functions.md ("Formatting, checksums and tests"), and why each
 // claims what it does in docs/decisions/0157-a-function-claims-what-holds-wherever-its-value-is-read.md.
 internal sealed partial class Typer
 {

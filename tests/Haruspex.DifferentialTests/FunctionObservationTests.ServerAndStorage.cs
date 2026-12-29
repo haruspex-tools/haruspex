@@ -5,7 +5,7 @@ namespace Haruspex.DifferentialTests;
 // The functions that say what the server has done since it started and where its files stand: the counting global variables,
 // PUBLISHINGSERVERNAME, GET_FILESTREAM_TRANSACTION_CONTEXT and fn_virtualfilestats; and which partition a value is in, and the
 // pointers of the old text types. docs/session-values.md gives the rules these rest on, and
-// so does Inference's README.md, "The system rowsets" and "Partitions and text pointers".
+// so does docs/built-in-functions.md, "The system rowsets" and "Partitions and text pointers".
 public partial class FunctionObservationTests
 {
     private const string ServerCounters = """

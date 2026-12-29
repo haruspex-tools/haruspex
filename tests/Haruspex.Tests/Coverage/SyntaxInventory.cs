@@ -75,7 +75,7 @@ internal sealed record SyntaxInventory(IReadOnlyList<SyntaxInventory.Section> Se
     /// <param name="Syntax">The construct as T-SQL writes it.</param>
     /// <param name="Claim">What haruspex does with it.</param>
     /// <param name="Argument">The unknown's reason, as the IR writes it, for <see cref="ClaimKind.Unknown"/> and <see cref="ClaimKind.Partly"/>; the entry a <see cref="ClaimKind.Within"/> entry is part of.</param>
-    /// <param name="Section">The heading of the inference's README that explains it.</param>
+    /// <param name="Section">The heading of <c>docs/built-in-functions.md</c> or the inference's README that explains it.</param>
     /// <param name="What">How its result is typed and when it is null, or what haruspex says instead.</param>
     /// <param name="Examples">Procedure bodies that show the claim, as <see cref="ClaimKind"/> says.</param>
     public sealed record Entry(string Node, string Syntax, ClaimKind Claim, string? Argument, string? Section, string What, IReadOnlyList<string> Examples);

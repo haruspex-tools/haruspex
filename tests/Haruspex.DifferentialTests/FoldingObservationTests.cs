@@ -93,7 +93,7 @@ public partial class FoldingObservationTests(SqlServerFixture server)
 
     /// <summary>
     /// The level the connection's statements are compiled at, as the database gives it and as the server shows it in compiling:
-    /// <c>REGEXP_LIKE</c> is there only from 170, and raises 195 below it (Haruspex.SqlServer.Inference's README.md, "Regular
+    /// <c>REGEXP_LIKE</c> is there only from 170, and raises 195 below it (docs/built-in-functions.md, "Regular
     /// expressions"). Both are read on the connection that describes, so each level is known to be in force.
     /// </summary>
     private static async Task<string> LevelInForce(DbConnection connection)

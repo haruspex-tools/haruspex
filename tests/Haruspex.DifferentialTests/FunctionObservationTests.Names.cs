@@ -1,7 +1,7 @@
 namespace Haruspex.DifferentialTests;
 
 // The functions that read or give an object's or a database's name: PARSENAME and DB_NAME. Their types, and when each is NULL.
-// Inference's README.md, "Names", gives the rules these rest on.
+// docs/built-in-functions.md, "Names", gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     [Fact]
