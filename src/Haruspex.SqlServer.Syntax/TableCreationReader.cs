@@ -18,9 +18,11 @@ public static class TableCreationReader
     /// <summary>What <paramref name="statement"/> declares.</summary>
     /// <param name="statement">The <c>CREATE TABLE</c>.</param>
     /// <param name="span">Where it is.</param>
-    public static TableCreation Read(CreateTableStatement statement, SourceSpan span)
+    /// <param name="names">How the database compares names.</param>
+    public static TableCreation Read(CreateTableStatement statement, SourceSpan span, NameComparison names)
     {
         ArgumentNullException.ThrowIfNull(statement);
+        ArgumentNullException.ThrowIfNull(names);
         var definition = statement.Definition ?? new TableDefinition();
         var versioning = statement.Options.OfType<SystemVersioningTableOption>().FirstOrDefault();
         var notRead = new Doubts();
@@ -36,7 +38,7 @@ public static class TableCreationReader
         notRead.Where(versioning is not (null or { OptionState: OptionState.On, ConsistencyCheckEnabled: OptionState.NotSet, RetentionPeriod: null }), "SYSTEM_VERSIONING");
         notRead.Where(versioning is { HistoryTable: { } history } && history is not { SchemaIdentifier: not null, DatabaseIdentifier: null, ServerIdentifier: null }, "HISTORY_TABLE");
         notRead.Where(versioning is not null && definition.SystemTimePeriod is null, "SYSTEM_VERSIONING");
-        return Read(definition, span, notRead) with
+        return Read(definition, span, notRead, names) with
         {
             PlacesLargeValues = statement.TextImageOn is not null,
             Period = definition.SystemTimePeriod is { StartTimeColumn.Value: var start, EndTimeColumn.Value: var end }
@@ -80,7 +82,7 @@ public static class TableCreationReader
         notRead.Where(constraints.OfType<UniqueConstraintDefinition>().SelectMany(k => k.IndexOptions).Concat(indexes.SelectMany(i => i.IndexOptions)).Any(o => o is not IgnoreDupKeyIndexOption), "a key's WITH");
         notRead.Where(definition.SystemTimePeriod is not null || definition.ColumnDefinitions.Any(c => c.GeneratedAlways is not null), "PERIOD FOR SYSTEM_TIME");
         notRead.Where(definition.TableConstraints.Any(c => definition.ColumnDefinitions.Any(d => c.StartOffset < d.StartOffset)), "a constraint before a column");
-        return Read(definition, span, notRead);
+        return Read(definition, span, notRead, NameComparison.For(null));
     }
 
     /// <summary>What a <c>CREATE SEQUENCE</c> says of its numbers.</summary>
@@ -122,7 +124,7 @@ public static class TableCreationReader
             .OfType<string>();
     }
 
-    private static TableCreation Read(TableDefinition definition, SourceSpan span, Doubts notRead)
+    private static TableCreation Read(TableDefinition definition, SourceSpan span, Doubts notRead, NameComparison comparison)
     {
         var keys = new List<DeclaredKey>();
         var foreign = new List<ForeignKey>();
@@ -146,7 +148,7 @@ public static class TableCreationReader
             if (column.DefaultConstraint is { ConstraintIdentifier.Value: { } defaultName } given)
                 names.Add(new DeclaredName(defaultName, span.At(given)));
             foreach (var constraint in column.Constraints)
-                Read(constraint, column.ColumnIdentifier.Value, span, keys, foreign, names, notRead);
+                Read(constraint, column.ColumnIdentifier.Value, span, keys, foreign, names, notRead, comparison);
         }
 
         notRead.Where(definition.ColumnDefinitions.Count(c => c.IsRowGuidCol) > 1, "a second ROWGUIDCOL");
@@ -159,7 +161,7 @@ public static class TableCreationReader
             "PERIOD FOR SYSTEM_TIME");
 
         foreach (var constraint in definition.TableConstraints)
-            Read(constraint, null, span, keys, foreign, names, notRead);
+            Read(constraint, null, span, keys, foreign, names, notRead, comparison);
         foreach (var index in definition.Indexes)
             keys.Add(Index(index, null, span, notRead));
 
@@ -214,7 +216,7 @@ public static class TableCreationReader
         _ => constraint.GetType().Name,
     };
 
-    private static void Read(ConstraintDefinition constraint, string? column, SourceSpan span, List<DeclaredKey> keys, List<ForeignKey> foreign, List<DeclaredName> names, Doubts notRead)
+    private static void Read(ConstraintDefinition constraint, string? column, SourceSpan span, List<DeclaredKey> keys, List<ForeignKey> foreign, List<DeclaredName> names, Doubts notRead, NameComparison comparison)
     {
         switch (constraint)
         {
@@ -242,13 +244,15 @@ public static class TableCreationReader
             case ForeignKeyConstraintDefinition reference:
                 notRead.Where(reference.IsEnforced is not null, "NOT ENFORCED");
                 notRead.Where(reference.ReferenceTableName is { DatabaseIdentifier: not null } or { ServerIdentifier: not null }, "a foreign key to another database");
+                var meant = ReferencedName.Meant(reference.ReferenceTableName, comparison);
+                notRead.Where(meant.Count > 1, "a foreign key to a table that the collation decides");
                 foreign.Add(new ForeignKey(
                     reference.ConstraintIdentifier?.Value,
                     reference.Columns.Count == 0 && column is not null ? [column] : [.. reference.Columns.Select(c => c.Value)],
-                    SyntaxReader.Name(reference.ReferenceTableName),
+                    meant[0],
                     [.. reference.ReferencedTableColumns.Select(c => c.Value)])
                 {
-                    IsQualified = reference.ReferenceTableName.SchemaIdentifier is not null,
+                    IsQualified = reference.ReferenceTableName.SchemaIdentifier is not null || meant[0] != SyntaxReader.Name(reference.ReferenceTableName),
                     OnDelete = Action(reference.DeleteAction),
                     OnUpdate = Action(reference.UpdateAction),
                     At = span.At(reference),

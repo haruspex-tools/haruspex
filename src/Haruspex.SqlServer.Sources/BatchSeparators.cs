@@ -1,5 +1,6 @@
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Sources;
@@ -142,6 +143,6 @@ internal sealed record BatchSeparators(string Text, EquatableArray<CountedBatch>
         : count.TokenType == TSqlTokenType.SqlCommandIdentifier
         ? $"{count.Text} after GO is a SQLCMD variable that nothing in the script sets, so how often the batch runs isn't known, and the script isn't read. Set it with :setvar, or write the number."
         : use == ScriptUse.Project
-        ? $"What follows GO on its line, from {count.Text} on, is neither a count nor a statement that starts with a keyword, so the script isn't read. Write a count alone, and anything else on the next line."
-        : $"What follows GO on its line, from {count.Text} on, isn't a count: only a whole number and a -- comment can. sqlcmd refuses the script, or reads it otherwise than the server's parser, so it isn't read.";
+        ? $"What follows GO on its line, from {FragmentText.Shown(count)} on, is neither a count nor a statement that starts with a keyword, so the script isn't read. Write a count alone, and anything else on the next line."
+        : $"What follows GO on its line, from {FragmentText.Shown(count)} on, isn't a count: only a whole number and a -- comment can. sqlcmd refuses the script, or reads it otherwise than the server's parser, so it isn't read.";
 }

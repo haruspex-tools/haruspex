@@ -199,12 +199,12 @@ internal static class WeakeningStatements
             var inBody = bodies.Holds(statement);
             var timing = inBody || caller ? RedefinitionTiming.AnyTime : deployment ? RedefinitionTiming.Deployment : RedefinitionTiming.AnotherScript;
 
-            foreach (var needed in NeededTables.Of(statement, inBody || caller))
+            foreach (var needed in NeededTables.Of(statement, inBody || caller, into.Names))
                 into.NeededTables.TryAdd((needed.Schema, needed.Name), new NameChange(NameSet.Objects, needed.Schema, needed.Name, true, FirstWords(statement), At(statement)) { IsNeeded = true });
 
             // A database script's own are read with its definitions.
             if (deployment || !topLevel.Contains(statement))
-                into.CascadingKeys.AddRange(CascadingKeys.Of(statement, file, inBody || caller).Select(k => k with { At = run?.At ?? k.At }));
+                into.CascadingKeys.AddRange(CascadingKeys.Of(statement, file, inBody || caller, into.Names).Select(k => k with { At = run?.At ?? k.At }));
             var offset = run?.Offset ?? statement.StartOffset;
             if (!DroppedBeforeItsCreate(statement, offset, defined, bodies))
             {

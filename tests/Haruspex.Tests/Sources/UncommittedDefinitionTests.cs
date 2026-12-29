@@ -236,4 +236,79 @@ public class UncommittedDefinitionTests
 
         Assert.NotNull(model.FindTable(new ObjectName("dbo", "m"))!.Column("a")!.Mask);
     }
+
+    private static Redefinition? OfPUnder(string? collation, string change, string end)
+    {
+        using var dir = new TempDirectory();
+        dir.File("a.sql", $"{First}\nGO\nBEGIN TRANSACTION;\nGO\n{change}\nGO\n{end}");
+        var read = SqlScriptFolder.Read(dir.Path, collation: collation, catalogCollation: collation is null ? null : CatalogCollations.DatabaseDefault);
+        Assert.Empty(read.Diagnostics);
+        return Assert.Single(read.Model.Procedures).Redefinition;
+    }
+
+    // A name in another case than the procedure's, in a transaction (decisions 0119 and 0264): the two doubts are apart, and either may be left without the other.
+    [Theory]
+    [InlineData("CREATE OR ALTER PROCEDURE dbo.P AS SELECT N'x' AS b;")]
+    [InlineData("DROP PROCEDURE IF EXISTS dbo.P;\nGO\nCREATE PROCEDURE dbo.P AS SELECT N'x' AS b;")]
+    public void A_definition_in_another_case_and_in_a_transaction_keeps_each_doubt(string change)
+    {
+        const string ignores = "Latin1_General_100_CI_AS";
+
+        Assert.Null(OfPUnder(ignores, change, "COMMIT;"));
+        Assert.Equal(RedefiningStatement.Transaction, OfPUnder(ignores, change, "ROLLBACK;")?.Statement);
+        Assert.Equal("dbo.p", OfPUnder(null, change, "COMMIT;")?.InAnotherCaseThan?.ToString());
+        Assert.NotNull(OfPUnder(null, change, "ROLLBACK;"));
+    }
+
+    [Fact]
+    public void A_drop_in_a_transaction_of_a_name_in_another_case_is_no_doubt_where_case_counts()
+    {
+        const string drop = "DROP PROCEDURE IF EXISTS dbo.P;";
+
+        Assert.Null(OfPUnder("Latin1_General_100_CS_AS", drop, "ROLLBACK;"));
+        Assert.Equal(RedefiningStatement.Transaction, OfPUnder("Latin1_General_100_CI_AS", drop, "ROLLBACK;")?.Statement);
+        Assert.Equal(RedefiningStatement.Transaction, OfPUnder(null, drop, "ROLLBACK;")?.Statement);
+    }
+
+    /// <summary>
+    /// Scripts that write a name in two cases, the first in a transaction rolled back or by an <c>ALTER</c> of what stood before, and whose last statement replaces one of the two. The server
+    /// runs each without an error where case counts, and keeps the other object (observed: <c>UncommittedDefinitionObservationTests</c>).
+    /// </summary>
+    public static TheoryData<string> InTwoCases =>
+    [
+        "BEGIN TRAN;\nGO\nCREATE VIEW dbo.X AS SELECT 0 AS a;\nGO\nROLLBACK;\nGO\nCREATE VIEW dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER VIEW dbo.X AS SELECT 2 AS a;",
+        "BEGIN TRAN;\nGO\nCREATE PROCEDURE dbo.X AS SELECT 0 AS a;\nGO\nROLLBACK;\nGO\nCREATE PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER PROCEDURE dbo.X AS SELECT 2 AS a;",
+        "CREATE VIEW dbo.X AS SELECT 0 AS a;\nGO\nBEGIN TRAN;\nGO\nDROP VIEW dbo.X;\nGO\nROLLBACK;\nGO\nCREATE VIEW dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER VIEW dbo.X AS SELECT 2 AS a;",
+        "CREATE VIEW dbo.X AS SELECT 0 AS a;\nGO\nBEGIN TRAN;\nGO\nDROP VIEW IF EXISTS dbo.x;\nGO\nROLLBACK;\nGO\nCREATE VIEW dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER VIEW dbo.X AS SELECT 2 AS a;",
+        "BEGIN TRAN;\nGO\nCREATE VIEW dbo.X AS SELECT 0 AS a;\nGO\nROLLBACK;\nGO\nCREATE VIEW dbo.x AS SELECT 1 AS a;\nGO\nDROP VIEW IF EXISTS dbo.X;\nGO\nCREATE VIEW dbo.X AS SELECT 2 AS a;",
+        "ALTER PROCEDURE dbo.X AS SELECT 0 AS a;\nGO\nCREATE PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER PROCEDURE dbo.X AS SELECT 2 AS a;",
+    ];
+
+    [Theory]
+    [MemberData(nameof(InTwoCases))]
+    public void A_statement_that_replaces_one_of_two_names_does_not_settle_the_other(string script)
+    {
+        using var dir = new TempDirectory();
+        dir.File("a.sql", script);
+        var read = SqlScriptFolder.Read(dir.Path);
+
+        Assert.Empty(read.Diagnostics);
+        Assert.NotNull(Assert.Single(read.Model.Procedures.Select(p => p.Redefinition).Concat(read.Model.Views.Select(v => v.Redefinition))));
+    }
+
+    [Theory]
+    [InlineData("CREATE PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nCREATE OR ALTER PROCEDURE dbo.x AS SELECT 2 AS a;")]
+    [InlineData("CREATE PROCEDURE dbo.x AS SELECT 1 AS a;")]
+    [InlineData("CREATE OR ALTER PROCEDURE dbo.x AS SELECT 1 AS a;")]
+    [InlineData("CREATE PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nDROP PROCEDURE IF EXISTS dbo.x;\nGO\nCREATE PROCEDURE dbo.X AS SELECT 2 AS a;")]
+    [InlineData("CREATE OR ALTER PROCEDURE dbo.x AS SELECT 1 AS a;\nGO\nDROP PROCEDURE IF EXISTS dbo.x;\nGO\nCREATE PROCEDURE dbo.X AS SELECT 2 AS a;")]
+    public void A_name_in_another_case_than_one_rolled_back_is_in_doubt_and_no_error_where_case_counts(string later)
+    {
+        using var dir = new TempDirectory();
+        dir.File("a.sql", $"BEGIN TRAN;\nGO\nCREATE PROCEDURE dbo.X AS SELECT 0 AS a;\nGO\nROLLBACK;\nGO\n{later}");
+        var read = SqlScriptFolder.Read(dir.Path, collation: "Latin1_General_100_CS_AS", catalogCollation: CatalogCollations.DatabaseDefault);
+
+        Assert.Empty(read.Diagnostics);
+        Assert.Equal(RedefiningStatement.Transaction, Assert.Single(read.Model.Procedures).Redefinition?.Statement);
+    }
 }

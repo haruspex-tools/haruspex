@@ -121,7 +121,7 @@ internal sealed partial class Typer
                 // JSON held as text may nest as text (observed:
                 // The_window_functions_that_give_a_value_back_give_json_that_nests_as_json).
                 if (argument.IsTypeJson is true && argument.IsLiveJson && rule.AnotherRow)
-                    return argument.WithNullableBecause([.. argument.NullableBecause, .. Framed()]);
+                    return argument.PickedFromRows([.. argument.NullableBecause, .. Framed()]);
                 if (argument.IsLiveJson || argument.Shape is not ScalarShape)
                     return NotModelled(call, "a window over a value that is not a scalar, or of the type json, is not modelled.");
 
@@ -132,7 +132,7 @@ internal sealed partial class Typer
                 // And of xml, which can't be compared (8117; observed over the catalogue sweep, CatalogueSweepGridTests).
                 if (rule.RefusesBit && TypeOf(argument) is { } xml && xml.Type == BuiltInType.Xml)
                     return NotModelled(call, $"SQL Server refuses {name.ToUpperInvariant()} of xml.");
-                return argument.WithNullableBecause([.. argument.NullableBecause, .. Framed()]);
+                return argument.PickedFromRows([.. argument.NullableBecause, .. Framed()]);
             }
 
             case WindowResult.Offset:
@@ -157,7 +157,7 @@ internal sealed partial class Typer
                 if (TypeOf(argument) is { } xml && xml.Type == BuiltInType.Xml)
                     return NotModelled(call, "SQL Server refuses a percentile ordered by xml, which can't be compared.");
                 if (rule.Result == WindowResult.PercentileOfValues)
-                    return argument;
+                    return argument.PickedFromRows(argument.NullableBecause);
                 return TypeOf(argument) is { IsNumber: true } or { IsBit: true }
                     ? Typed(ScalarType.Of(BuiltInType.Float), argument.NullableBecause, call)
                     : NotModelled(call, "PERCENTILE_CONT of a value of this type is not modelled.");
@@ -234,7 +234,7 @@ internal sealed partial class Typer
         if (parameters.Count < 3 || IsNullLiteral(parameters[2]))
         {
             EquatableArray<IrNullReason> edge = itself ? [] : [new IrNullReason(IrNullRule.WindowEdge, At(call).ToString())];
-            return value.WithNullableBecause([.. value.NullableBecause, .. edge, .. offsetBecause]);
+            return value.PickedFromRows([.. value.NullableBecause, .. edge, .. offsetBecause]);
         }
 
         var fallback = Expression(parameters[2], scope);

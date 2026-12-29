@@ -192,7 +192,7 @@ internal sealed partial class Typer(
                 var query = select.QueryExpression;
                 var own = query is QuerySpecification returned && !inserting ? scope.Sending(returned) : scope;
                 var outermost = Outermost(query, ForOf(query) is null && query is QuerySpecification rows ? own.ReturningRows(rows) : own);
-                var row = outermost.AsPlain ?? outermost;
+                var row = outermost.AsPlain ?? outermost.AsStatement ?? outermost;
                 return ForOf(query) switch
                 {
                     JsonForClause json => new ResultShape(IrEncoding.Json, ForJson(row, json, subquery: false), NoRows(row), row.Rows) { RepeatedBy = row.RepeatedBy, ResultsUnknown = MaskedJson(row, at) ?? WrittenRaw(row), Several = SeveralObjects.Clause(query) is { } clause && row.Several != false ? At(clause) : null },
@@ -261,9 +261,11 @@ internal sealed partial class Typer(
             }
         }
 
-        // A plain lookup is counted a second time, as a statement's own query (Row.AsPlain); what reads it another way takes the first.
+        // A plain lookup is counted a second time, as a statement's own query (Row.AsPlain), and so is one with no FROM (Row.AsStatement); what reads it another way takes the first.
         var claimed = Counted(CountedAs.Claimed);
-        return Cardinality.IsPlainLookup(query, scope) ? claimed with { AsPlain = Counted(CountedAs.Plain) } : claimed;
+        if (Cardinality.IsPlainLookup(query, scope))
+            return claimed with { AsPlain = Counted(CountedAs.Plain) };
+        return query.FromClause is null && claimed.Rows == IrCardinality.Many ? claimed with { AsStatement = Counted(CountedAs.Statement) } : claimed;
 
         Row Counted(CountedAs counted)
         {
@@ -280,7 +282,7 @@ internal sealed partial class Typer(
                 KeylessRows = cardinality.Of(query, scope, MayRepeat(scope), CountedAs.Keyless),
                 KeylessRowsForEachRow = cardinality.Of(query, scope, MayRepeat(scope), CountedAs.KeylessForEachRow),
                 RepeatedBy = sought != rows ? RepeatedRows.Note(cardinality.RepeatedBy(query, scope, MayRepeat(scope), counted), At) : null,
-                Repeated = cardinality.RepeatedBySubquery(query, scope) is not null,
+                Repeated = cardinality.RepeatedBySubquery(query, scope, isStatement: counted == CountedAs.Statement) is not null,
                 AtLeastOne = cardinality.Of(query, scope, MayRepeat(scope), counted, whateverRepeats: true) == IrCardinality.One,
                 LookedUp = cardinality.LookedUp(bound, scope, isRelation: true, isPlain: isPlain),
                 LookedUpInTest = cardinality.LookedUp(bound, scope, isTest: true, isRelation: true, isPlain: isPlain),
@@ -306,9 +308,9 @@ internal sealed partial class Typer(
     /// <summary>How many rows a statement's own query returns, read in its scope as <see cref="Enter"/> gave it.</summary>
     /// <param name="query">The query.</param>
     /// <param name="entered">Its scope.</param>
-    /// <param name="inFunction">Whether the statement is in a function's body, whose lookup is never a plain one, since the server may read the body as a part of the query that calls it.</param>
+    /// <param name="inFunction">Whether the statement is in a function's body, whose lookup is never a plain one nor its query a statement's own, since the server may read the body as a part of the query that calls it.</param>
     internal IrCardinality Rows(QuerySpecification query, ReadScope entered, bool inFunction) =>
-        cardinality.Of(query, entered, MayRepeat(entered), !inFunction && Cardinality.IsPlainLookup(query, entered) ? CountedAs.Plain : CountedAs.Claimed);
+        cardinality.Of(query, entered, MayRepeat(entered), inFunction ? CountedAs.Claimed : Cardinality.IsPlainLookup(query, entered) ? CountedAs.Plain : CountedAs.Statement);
 
     /// <summary>The table column a select-list expression is, unchanged: a bare column reference without COLLATE.</summary>
     private TableColumn? Origin(ScalarExpression expression, ReadScope scope) =>
@@ -1303,7 +1305,7 @@ internal sealed partial class Typer(
         var neverEmpty = nullOnNull || value.NullableBecause.Count == 0;
         return new Value(
             new ArrayShape(value.Shape, nullOnNull ? value.NullableBecause : [], MinItems: neverEmpty ? 1 : null),
-            Aggregate(call, scope),
+            AfterItsTest(call, scope, Aggregate(call, scope)),
             IsLiveJson: true)
         { IsLongJson = true, IsTypeJson = BuiltOfTypeJson(call, [OfTypeJson(call.Parameters[0], value, scope)]) };
     }
@@ -1320,7 +1322,7 @@ internal sealed partial class Typer(
         var value = Selected(pair.JsonValue, scope.InAggregate());
         if (WrittenRaw(value, Text(pair.JsonValue), At(pair.JsonValue)) is { } raw)
             return Value.Unknown(raw);
-        return new Value(new RecordShape(value.Shape, nullOnNull ? value.NullableBecause : []), Aggregate(call, scope), IsLiveJson: true) { IsLongJson = true, IsTypeJson = BuiltOfTypeJson(call, [OfTypeJson(pair.JsonValue, value, scope)]) };
+        return new Value(new RecordShape(value.Shape, nullOnNull ? value.NullableBecause : []), AfterItsTest(call, scope, Aggregate(call, scope)), IsLiveJson: true) { IsLongJson = true, IsTypeJson = BuiltOfTypeJson(call, [OfTypeJson(pair.JsonValue, value, scope)]) };
     }
 
     /// <summary>
@@ -1329,7 +1331,7 @@ internal sealed partial class Typer(
     /// quantifier starts at 1, 13942; observed: A_graph_path_aggregate_is_null_only_where_its_argument_is).
     /// </summary>
     private EquatableArray<IrNullReason> Aggregate(FunctionCall call, ReadScope scope) =>
-        scope.Query?.GroupByClause is null && !IsGraphPathAggregate(call) && !ProvedAggregate(call, scope) ? [new IrNullReason(IrNullRule.EmptyAggregate, At(call).ToString())] : [];
+        scope.Query?.GroupByClause is null && !IsGraphPathAggregate(call) ? [new IrNullReason(IrNullRule.EmptyAggregate, At(call).ToString())] : [];
 
     // ---- helpers ------------------------------------------------------------------------------------
 

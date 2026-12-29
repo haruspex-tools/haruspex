@@ -949,8 +949,8 @@ definition's first bound refusal in the order the server reports them: the state
 its query, and a query's `FROM`, `WHERE`, `GROUP BY` and `HAVING` before its select list, a derived table's contents before its
 own columns. `ModuleRefusals` is the one place every reader asks: a view's, a function's, a procedure's, a query file's and a
 write whose trigger is refused. Where the refusal isn't sure, a view or inline function cannot be created either way, and any
-other module may be created and fail when it reaches the statement, and its reason says so. A refused query file is unknown
-with no warning.
+other module may be created and fail when it reaches the statement, and its reason says so. A refused query file is unknown,
+and warned of where its error is surely the first (`RefusedFiles`, [decision 0266](../../docs/decisions/0266-a-query-file-sql-server-refuses-to-run-is-warned-of.md)).
 
 So does an operator that doesn't take its operands' types: `%` of a `float` (402), a `date` compared with an `int` (206), `xml` with
 `xml` (305) ([decision 0233](../../docs/decisions/0233-an-operator-the-server-refuses-refuses-its-module.md)). Which pairs, and with
@@ -1641,17 +1641,17 @@ characters the code page has depends on the database's collation. It is a string
   over a subquery NULL half the time). That is the rule `read-twice`, at the argument, in place of the argument's own
   reasons: an argument found NULL is passed over, so only its second read can make the COALESCE NULL. No seed reaches it
   (another statement must change the rows between the two reads), so the differential coverage does not ask to see it, as for
-  the overflows. An aggregate is computed once for its group and is safe to read twice (the same test). An argument that reads
+  the overflows. An aggregate is computed once for its group and is safe to read twice (the same test), unless its argument may be computed again, as below. An argument that reads
   a column the server may compute again is read twice the same way, and is `computed-again`, naming the call ("CLR functions"
   below). Both are what `Typer.EvaluationsOf` says, the one rule for what may differ when an expression is evaluated again. A `NULL`
   literal adds nothing but its place. Where its first argument (after NULL constants) is a literal, or the only one left, the
   server folds it to that argument, which may keep its own type and is its only value ("The type of what it folds to",
   under "What the server folds").
 - **`ISNULL(a, b)`** is `a`'s type (`b`'s when `a` is the `NULL` literal), to which `b` is converted, a longer string cut short
-  (`Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short`). It reads `a` once: never null when `a` is
+  (`Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short`). It is never null when `a` is
   never null (then it is `a`, with its facets), or when `b` is never null and converts to `a`'s type without overflow
   (`ISNULL(@tinyint, 1000)` is NULL under the caller's options, observed), and `a` isn't of a row an `INSTEAD OF` trigger took
-  (`proposed-row`). A value that may be `b` has only the type's facets.
+  (`proposed-row`), nor may be null and be computed again (`computed-again`, "CLR functions"). A value that may be `b` has only the type's facets.
   When `b`'s type doesn't convert implicitly to `a`'s (`ConversionChart`: a `date` beside an `int`, error 206), the server
   refuses it, so it is unknown, never null or not.
 
@@ -1762,6 +1762,7 @@ operators, with no difference; that took 14 minutes, so the grid kept as a test 
   `bigint` (19,0)), an integer literal one of its own digits (`2` is (1,0), `00012` (2,0)), but a negative one of five
   digits one of six (`-70000` is (6,0), `-9999` (4,0) and `-100000` (6,0) as their own, `IntDigits.CountOf`; observed in every
   operator and at every compatibility level, `A_negative_int_literal_counts_its_own_digits_but_six_when_it_has_five`),
+  and `MAX(3)`, `LAG(3)` and the like their type's (`What_an_aggregate_or_a_window_picks_counts_its_types_digits_though_every_row_has_one_literal`),
   `money` (19,4), `smallmoney` (10,4); a decimal literal is `numeric` of its own digits (`1.0` is `numeric(2,1)`, `-1.0` and
   `-70000.0` too: the sign is not a digit). A sign binds more loosely than `*`, `/` and `%`, so `-70000 * d` is
   `-(70000 * d)` on the server, counting five, where the parser gives `(-70000) * d`; `Typer.SignedProduct` types the product
@@ -2433,7 +2434,7 @@ compared by reference, since one table read twice is two sources.
 
 `HAVING` also proves aggregates non-null: one compared there (`MAX(c) > 0`) is non-null in every group kept, matched in the
 select list by its text as written (`AggregateKey`, which says why that is sound: a call written otherwise is kept apart,
-which loses the fact and claims less). Refinement passes through CTEs, derived tables and `SELECT … INTO` tables with the values
+which loses the fact and claims less). One whose argument the server may compute again is proved by no test, but for a count ("CLR functions", `Typer.AfterItsTest`). Refinement passes through CTEs, derived tables and `SELECT … INTO` tables with the values
 themselves: what a query proved is what its row holds.
 
 ### What a filter proves of a value
@@ -2633,6 +2634,7 @@ list of what isn't safe had turned out to lack a shape:
 | the tables that an `EXISTS` or `IN` itself reads | `Exists_and_in_stop_at_the_first_match_of_a_scan` |
 | a `FOR JSON` or `FOR XML` subquery, for the outer row, and a scalar function with no other query | `A_subquery_for_json_or_xml_gives_the_outer_row_once` |
 | an aggregate that is the whole query, or that reads nothing of the outer row; or over rows of which each outer row may have many | `An_aggregate_gives_one_row_where_it_is_the_whole_query_or_reads_nothing_of_the_outer_row` |
+| one aggregate in a scalar subquery of a statement's own query with no `FROM`, with no `GROUP BY`, `HAVING`, `ORDER BY`, `TOP` or `OFFSET`, no lookup beside it and no `COUNT` that is compared (`Cardinality.IsOneAggregate`), whatever it reads | `An_aggregate_in_a_query_with_no_from_gives_one_row_though_its_scan_meets_the_row_twice` |
 | a table whose rows stay as they are: `HOLDLOCK`, `SERIALIZABLE`, `SNAPSHOT` | `A_lookup_that_holds_what_it_reads_never_gives_the_outer_row_twice`, `What_a_scan_locks_decides_whether_a_row_is_read_twice_or_missed` |
 | a key compared with a variable or a literal, with no hint that scans or reads uncommitted | `A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table` |
 
@@ -2664,7 +2666,8 @@ makes none of its lookups plain. Since a view or a function doesn't know which q
 `SELECT @v = …`, takes the second; everything else takes the first, a query in a function's body and one that writes into a table among them. A form that nothing carries the second count through so loses its claim and doesn't gain one.
 
 One method says whether a scan of a source can repeat or miss a row at all (`Cardinality.RowsMayMove`): not where the rows are the session's own, or stay locked, or are read as they were at one
-moment. Each rule above, and each on hints, asks it.
+moment. Each rule above, and each on hints, asks it. A project that sets `assume.scansFindEachKeyOnce` has it answer no for every source but one that may read uncommitted data or history, or that can't be read (`Cardinality.IsAssumedToStay`, `UncommittedReaders`;
+[decision 0245](../../docs/decisions/0245-a-team-can-accept-a-rare-race-by-name.md)).
 
 **The note.** HAR2112 says where a scan costs a result its bound, since the SQL doesn't show it (`RepeatedRows`). `Cardinality.Of` counts the rows a second time as though the server sought every key
 (`CountedAs.Sought`), and the note is given where the two counts differ, at the first source the scan leaves unfixed, or else at the subquery or the function call (`Cardinality.RepeatedBy`). A view and an inline
@@ -3004,8 +3007,12 @@ assembly is never read. Each rule is observed in `ClrFunctionObservationTests`, 
     `GROUP BY` and a set operation's column when any branch's is marked (`Value.ComputedAgain`, joined as either side's).
   - **What it takes:** a filter's proof and a `CASE` branch's of the column (`Typer.Proved`, in `Typer.FromLocal` and for a table's
     column): the value keeps its reasons and gains `computed-again`, whose detail names the call. `COALESCE` over it is
-    `computed-again` too (`Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null`). `ISNULL` reads it once, and that
+    `computed-again` too (`Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null`). That
     a non-NULL copy proves its row is there still holds.
+  - **`ISNULL` over one that may be null** is `computed-again`, whether anything tests the value or not (`Typer.IsNull`). Where something does, the server leaves the `ISNULL` out and
+    computes the value again (`Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it`). The test can come from more places than can be listed: an `APPLY`, another column with the same call, a loop join. So this takes away
+    claims that hold: no NULL came from an `ISNULL` whose value nothing tests, nor from one written inside, before the test (`Isnull_inside_the_test_let_no_null_through`). `GREATEST`, `LEAST`, `CONCAT` and `CONCAT_WS` gave none either, and keep their claim
+    (`Greatest_least_and_concat_of_a_marked_clr_functions_value_were_not_null_as_the_others_were`).
   - **Where it clears:** rows stored, in a temporary table (`SELECT … INTO` and `INSERT … EXEC` included), a table variable and a
     multi-statement function's table, keep what they hold
     (`A_filter_holds_of_rows_a_marked_clr_function_computed_and_stored_first`): `TempColumn.Read`, and a declared table's

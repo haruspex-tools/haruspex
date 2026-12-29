@@ -63,6 +63,29 @@ public static class IrSourceText
     }
 
     /// <summary>
+    /// For a document whose claims rest on what the config file has the tool assume (<see cref="IrSource.Assumptions"/>, its baseline's
+    /// included), a line for each: <c>Its types assume that a scan finds each key once, as the config file declares. While another
+    /// session changes a row, a result may have two rows for one key, or lack it.</c> None when nothing is assumed, so a document
+    /// without one says nothing new.
+    /// </summary>
+    /// <remarks>
+    /// What breaks one is an event the server allows, so the line says what a caller then sees
+    /// (docs/decisions/0245-a-team-can-accept-a-rare-race-by-name.md).
+    /// </remarks>
+    public static IEnumerable<string> Assumptions(IrSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return source.Assumptions.Select(name => Assumption(name, ofBaseline: false))
+            .Concat((source.Baseline?.Assumptions ?? []).Where(name => !source.Assumptions.Contains(name)).Select(name => Assumption(name, ofBaseline: true)));
+    }
+
+    private static string Assumption(string name, bool ofBaseline) => name switch
+    {
+        "scansFindEachKeyOnce" => $"Its types assume that a scan {(ofBaseline ? "of the baseline " : "")}finds each key once, as the config file declares. While another session changes a row, a result may have two rows for one key, or lack it.",
+        _ => $"Its types assume {name} {(ofBaseline ? "of the baseline" : "of the database")}, as the config file declares.",
+    };
+
+    /// <summary>
     /// For a document with a query file (<see cref="IrObjectKind.Query"/>), the options its text is read with: <c>A query file's
     /// types assume that its text runs with ANSI_NULLS and QUOTED_IDENTIFIER on, as its generated function sets them.</c> A query
     /// file keeps no option from a creation, as a module does, so a caller that sends the text itself must set both. Null for a

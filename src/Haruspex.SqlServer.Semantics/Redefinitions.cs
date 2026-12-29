@@ -13,6 +13,12 @@ public static class Redefinitions
         ArgumentNullException.ThrowIfNull(redefinition);
         if (redefinition.Respelling is { } respelling)
             return $"{redefinition.Name} isn't known: {respelling.Why}";
+        if (redefinition.InAnotherCaseThan is { } earlier)
+        {
+            return $"{redefinition.Name} may be {earlier}, which the script defines before the {Statement(redefinition.Statement)} at {redefinition.At}, or a second object, "
+                + "which it is where the database's collation counts case. Whether it does isn't known, so nor is which definition applies. Write the name in the same case each time.";
+        }
+
         return redefinition.Statement == RedefiningStatement.UnreadScript
             ? $"{redefinition.Name} is named in a deployment script at {redefinition.At} that haruspex can't read, so what it does to it isn't known."
             : redefinition.Statement == RedefiningStatement.UnreadString

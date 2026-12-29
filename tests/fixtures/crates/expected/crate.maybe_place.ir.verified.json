@@ -38,7 +38,7 @@
                   {
                     "rule": "parameter",
                     "at": "procedures/place_lines.sql:9:6",
-                    "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty', ... reads JSON null as NULL."
+                    "detail": "OPENJSON(@lines) WITH (sku varchar(20) '…', qty smallint '…', packing nvarcha... reads JSON null as NULL."
                   }
                 ],
                 "itemsMayBeNonNull": true
@@ -131,7 +131,7 @@
             {
               "rule": "parameter",
               "at": "procedures/place_lines.sql:9:6",
-              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty', ... reads JSON null as NULL."
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) '…', qty smallint '…', packing nvarcha... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -186,7 +186,7 @@
             {
               "rule": "parameter",
               "at": "procedures/place_lines.sql:9:6",
-              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty', ... reads JSON null as NULL."
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) '…', qty smallint '…', packing nvarcha... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -226,7 +226,7 @@
             {
               "rule": "parameter",
               "at": "procedures/place_lines.sql:9:6",
-              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty', ... reads JSON null as NULL."
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) '…', qty smallint '…', packing nvarcha... reads JSON null as NULL."
             }
           ]
         }
@@ -270,7 +270,7 @@
             {
               "rule": "parameter",
               "at": "procedures/place_lines.sql:9:6",
-              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty', ... reads JSON null as NULL."
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) '…', qty smallint '…', packing nvarcha... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -325,7 +325,7 @@
             {
               "rule": "parameter",
               "at": "procedures/place_lines.sql:9:6",
-              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty', ... reads JSON null as NULL."
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) '…', qty smallint '…', packing nvarcha... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -365,7 +365,7 @@
             {
               "rule": "parameter",
               "at": "procedures/place_lines.sql:9:6",
-              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty', ... reads JSON null as NULL."
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) '…', qty smallint '…', packing nvarcha... reads JSON null as NULL."
             }
           ]
         }

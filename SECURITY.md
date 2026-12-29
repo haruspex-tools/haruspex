@@ -68,6 +68,22 @@ As a static analyser, haruspex reads a database's source and writes code, and th
   README](src/Haruspex.Cli/README.md#what-it-guarantees) says. `check` and `explain` write no file. `init` writes one,
   `haruspex.json` in the working directory, and never over one that is there. The report goes to standard output and standard
   error, in every `--format`.
+- **It doesn't show what your SQL's strings hold**, since one may be a password. A message, a report, a reason in the IR or
+  the JSON Schema, and a crash report show `'…'` in place of a string literal, and `0x…` in place of a binary one
+  ([decision 0267](docs/decisions/0267-a-message-shows-no-string-the-sql-holds.md)). Some output holds a string because that is what it
+  is for:
+  - **A query file's SQL is written out whole**, in `haruspex.ir.json` and `haruspex.mssql.ts`, which runs it. So a password in a query file,
+    such as the login of an `OPENROWSET`, is in the files you commit, and in the application's code. Keep it in the database instead, in a
+    linked server or a credential.
+  - A string that a procedure or a query file returns, or keeps only the equal rows for, is the value's type, in every generated file.
+  - A description, such as an object's `MS_Description`, is in the comments of the generated code.
+  - A `CHECK` constraint of a table type is in the IR as written.
+  - `haruspex explain` prints lines of the source.
+  - What a string names is shown as a name is: a JSON path and the keys in it, a key of JSON that the SQL writes, the type given to XML's
+    `value()`, and the file that `haruspex.jsonSchema` or `haruspex.results` gives. Where text isn't JSON, a message may give its first character.
+  - `check --baseline` with an IR file repeats the reasons in it, so a file that a version before this rule wrote may show a string.
+
+  Names, numbers and comments aren't hidden where one is shown: a password written as one can be, and so can one written without its quotation marks.
 
 The tests are another matter: the differential tests deploy fixtures to a SQL Server you name, as
 [CONTRIBUTING.md](CONTRIBUTING.md#differential-tests-against-sql-server) explains, and some tests run Node.js and npm. None of

@@ -266,7 +266,8 @@ at that default, and an extract taken at its provider's level records no level, 
 decides what some functions give. Each is read alone where another setting can't be, as in a project with a property that isn't
 evaluated. A folder records neither, so the config file may declare each, and a source's own wins ([decision
 0200](../decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md)). The `SET` defaults are never applied: a caller's options are the caller's ([decision
-0038](../decisions/0038-the-callers-session-is-declared.md)).
+0038](../decisions/0038-the-callers-session-is-declared.md)). What a project accepts that the server doesn't promise is `Assumptions`, beside `SessionOptions` ([decision
+0245](../decisions/0245-a-team-can-accept-a-rare-race-by-name.md)).
 
 **Where things are, in a package.** A package keeps no file names, so a location names the package and the object, and a
 line in the object's own text: `sales.dacpac/[sales].[get_order]:3:5`

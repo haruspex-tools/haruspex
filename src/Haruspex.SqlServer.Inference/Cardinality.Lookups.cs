@@ -18,7 +18,8 @@ internal sealed partial class Cardinality
     /// <param name="query">The query.</param>
     /// <param name="scope">Its scope.</param>
     /// <param name="isForEachRow">Whether a query reads it for each of its own rows, so that no aggregate stands for what its WHERE and FROM look up.</param>
-    internal TSqlFragment? RepeatedBySubquery(QuerySpecification query, ReadScope scope, bool isForEachRow = false)
+    /// <param name="isStatement">Whether it is a statement's own query, which no other reads.</param>
+    internal TSqlFragment? RepeatedBySubquery(QuerySpecification query, ReadScope scope, bool isForEachRow = false, bool isStatement = false)
     {
         var whole = !isForEachRow && query.GroupByClause is null && query.SelectElements.Any(HasAnyAggregate);
         var finder = new SubqueryFinder(whole);
@@ -34,10 +35,44 @@ internal sealed partial class Cardinality
 
         return finder.Found.Find(f => f.Node switch
         {
-            ScalarSubquery subquery => ForClauses.Of(subquery.QueryExpression) is null && LookedUp(binder.Bind(subquery.QueryExpression, scope.Bound, scope.Names), scope, f.IsTest) == KeyedBy.Column,
+            ScalarSubquery subquery => ForClauses.Of(subquery.QueryExpression) is null && !(isStatement && query.FromClause is null && IsOneAggregate(subquery, query)) && LookedUp(binder.Bind(subquery.QueryExpression, scope.Bound, scope.Names), scope, f.IsTest) == KeyedBy.Column,
             FunctionCall call => IsByColumn(LookedUpBy(call, scope, scope.Bound), call.Parameters),
             _ => false,
         }).Node;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="subquery"/> of <paramref name="query"/>, a statement's own with no FROM, is one aggregate that the server has to compute, so that a row it reads twice is still one value (observed:
+    /// An_aggregate_in_a_query_with_no_from_gives_one_row_though_its_scan_meets_the_row_twice). The server drops an aggregate over one row for each key of an outer row, and here there is none.
+    /// It also drops a <c>COUNT</c> that is compared, for a test of whether there is any row (A_count_that_is_compared_is_read_as_a_test), so that one counts only as a whole column of the
+    /// result; and one over no groups gives no row, so a <c>GROUP BY</c> or a <c>HAVING</c> leaves nothing to compute. An <c>ORDER BY</c>
+    /// is computed after the aggregate, for its one row, and a lookup in one gives that row twice. One row needs no order and no limit, so a subquery with an <c>ORDER BY</c>, a <c>TOP</c> or an <c>OFFSET</c> isn't one of these.
+    /// </summary>
+    internal static bool IsOneAggregate(ScalarSubquery subquery, QuerySpecification query)
+    {
+        if (subquery.QueryExpression is not QuerySpecification
+            {
+                GroupByClause: null, HavingClause: null, OrderByClause: null, TopRowFilter: null, OffsetClause: null, WindowClause: null,
+                SelectElements: [SelectScalarExpression { Expression: var value } element],
+            }
+            || !HasAnyAggregate(element))
+        {
+            return false;
+        }
+
+        // What stands beside the aggregate is read for its one row.
+        var beside = new SubqueryFinder(isWhole: true);
+        element.Accept(beside);
+        if (beside.Found.Exists(f => f.Node is not FunctionCall { CallTarget: null }))
+            return false;
+
+        var aggregates = new AggregateFinder();
+        element.Accept(aggregates);
+        return !aggregates.Found.Exists(IsCount)
+            || (Typer.Strip(value) is FunctionCall && query.SelectElements.OfType<SelectScalarExpression>().Any(e => ReferenceEquals(Typer.Strip(e.Expression), subquery)));
+
+        static bool IsCount(FunctionCall call) =>
+            BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Aggregate) is var function && (function == AggregateFunctions.Count || function == AggregateFunctions.CountBig);
     }
 
     /// <summary>Whether a function that looks a row up by <paramref name="by"/> does so by a column, given <paramref name="arguments"/>.</summary>
@@ -83,6 +118,10 @@ internal sealed partial class Cardinality
         if (FunctionSummaries.Callee(call) is not { } callee)
             return KeyedBy.Column;
         var uncommitted = ReadsUncommitted(scope);
+
+        // Its body is a part of the query, and so are its scans, which are assumed to repeat nothing where they read what is committed now.
+        if (summaries.Assumed.ScansFindEachKeyOnce && !uncommitted && model.FindFunction(callee) is ScalarFunction called && !summaries.UncommittedReaders.May(called))
+            return KeyedBy.Nothing;
         return summaries.LookedUpBy(callee, uncommitted, () => model.FindFunction(callee) switch
         {
             ScalarFunction { Redefinition: null, Body: ClrBody } => KeyedBy.Nothing,

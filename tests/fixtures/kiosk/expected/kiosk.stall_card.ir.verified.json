@@ -143,14 +143,14 @@
       "object": "kiosk.stall_card",
       "path": "results[0].labelled",
       "reason": "sqlcmd-variable",
-      "detail": "The key '$(Label)' of json_object holds the SQLCMD variable $(Label), which a deployment replaces with its value, so the object's keys are not known.",
+      "detail": "The key '…' of json_object holds the SQLCMD variable $(Label), which a deployment replaces with its value, so the object's keys are not known.",
       "at": "procedures/stall_card.sql:6:20"
     },
     {
       "object": "kiosk.stall_card",
       "path": "results[0].origin",
       "reason": "sqlcmd-variable",
-      "detail": "The literal '{\"region\":\"$(Region)\"}' holds the SQLCMD variable $(Region), which a deployment replaces with its value, so its length, value and type are not the text's.",
+      "detail": "The literal '…' holds the SQLCMD variable $(Region), which a deployment replaces with its value, so its length, value and type are not the text's.",
       "at": "procedures/stall_card.sql:7:19"
     }
   ],

@@ -31,7 +31,7 @@ internal sealed class DeclaredEndpoints
     /// <summary>
     /// What <c>result</c> holds when a call sends one of <paramref name="urls"/> with one of <paramref name="methods"/> (upper case)
     /// and accepts JSON: the declared response, narrowed to the objects and arrays it may be, since any other body fails the call
-    /// (11558); or an unknown saying why no one declaration is certain.
+    /// (11558); or an unknown saying why no one declaration is certain, without the URL, which may hold a key.
     /// </summary>
     /// <param name="reader">The walk that makes the call.</param>
     /// <param name="call">The call, as the SQL writes it, for a reason.</param>
@@ -49,14 +49,14 @@ internal sealed class DeclaredEndpoints
                 switch (matched)
                 {
                     case []:
-                        return Unknown($"it may send {method} {Shown(url)}, which no endpoint declared in the config file matches");
+                        return Unknown("it may send a request that no endpoint declared in the config file matches");
                     case [var one] when found is null || found == one:
                         found = one;
                         break;
                     case [var one]:
                         return Unknown($"it may send to {found.Record.Endpoint} and to {one.Record.Endpoint}, two endpoints declared in the config file");
                     default:
-                        return Unknown($"it may send {method} {Shown(url)}, which {string.Join(" and ", matched.Select(m => m.Record.Endpoint))} all match");
+                        return Unknown($"it may send a request that {string.Join(" and ", matched.Select(m => m.Record.Endpoint))} all match");
                 }
             }
         }
@@ -104,8 +104,4 @@ internal sealed class DeclaredEndpoints
             _ => [],
         };
     }
-
-    /// <summary>A URL a call may send, a number in it shown as <c>{number}</c>.</summary>
-    private static string Shown(SentText url) =>
-        string.Concat(url.Parts.Select(p => p is SentText.Literal literal ? literal.Text : "{number}"));
 }

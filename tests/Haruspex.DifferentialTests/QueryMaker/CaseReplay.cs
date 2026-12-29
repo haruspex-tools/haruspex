@@ -39,10 +39,10 @@ internal static class CaseReplay
             if (refusal is null)
             {
                 var described = await Batch.DescribeAsync(session, known.Procedure, CancellationToken.None).ConfigureAwait(false);
-                broken.AddRange(Batch.TypeDifferences(ir, target, described, known.Declared).Select(d => d.Signature));
+                broken.AddRange(Batch.TypeDifferences(ir, target, described, known.Declared, known.Schema, known.Create).Select(d => d.Signature));
                 var results = await ProcedureRunner.RunBatchAsync(session, known.Call).ConfigureAwait(false);
                 broken.AddRange(IrValidator.Validate(ir, known.Procedure, results).Violations.Select(Batch.Signature));
-                broken.AddRange(ReturnedTypes.Differences(ir, target, results, known.Declared).Select(d => d.Signature));
+                broken.AddRange(ReturnedTypes.Differences(ir, target, results, known.Declared, known.Schema, known.Create).Select(d => d.Signature));
             }
             else if (!known.Claim.StartsWith("creation", StringComparison.Ordinal))
             {

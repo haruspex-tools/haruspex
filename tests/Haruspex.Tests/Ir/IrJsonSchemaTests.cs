@@ -114,6 +114,7 @@ public class IrJsonSchemaTests
         (typeof(IrSource), nameof(IrSource.WrittenBy), "document.source", "writtenBy"),
         (typeof(IrSource), nameof(IrSource.Builds), "document.source", "builds"),
         (typeof(IrSource), nameof(IrSource.CompatibilityLevel), "document.source", "compatibilityLevel"),
+        (typeof(IrSource), nameof(IrSource.Assumptions), "document.source", "assumptions"),
         (typeof(IrSource), nameof(IrSource.Collation), "document.source", "collation"),
         (typeof(IrSource), nameof(IrSource.Paths), "document.source", "paths"),
         (typeof(IrBuild), nameof(IrBuild.Version), "build", "version"),

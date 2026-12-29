@@ -176,6 +176,9 @@ internal static class ValibotLowering
         if (IrSourceText.CompatibilityLevel(source) is { } level)
             yield return level;
 
+        foreach (var assumed in IrSourceText.Assumptions(source))
+            yield return assumed;
+
         if (IrSourceText.QueryOptions(objects) is { } queries)
             yield return queries;
 

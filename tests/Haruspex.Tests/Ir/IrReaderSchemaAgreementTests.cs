@@ -417,6 +417,16 @@ public class IrReaderSchemaAgreementTests
         ["a step below 0"] = (Inferred, json => Numbers(json).First()["step"] = Step("-0.01"), null),
         ["a step in a document labelled 0.48"] = (UserTypes, json => Numbers(json).First()["step"] = Step("0.01"), null),
         ["a step in a union in a document labelled 0.46"] = (Everything, json => Numbers(json).First(n => n.GetPath().Contains("variants", StringComparison.Ordinal))["step"] = Step("0.01"), null),
+        // What is assumed (0.49): a list of names, each once and none empty, only under 0.49, the baseline's too.
+        ["no assumption in the list"] = (Inferred, json => json["source"]!["assumptions"] = new JsonArray(), null),
+        ["an assumption named twice"] = (Inferred, json => json["source"]!["assumptions"] = new JsonArray("a", "a"), null),
+        ["an assumption without a name"] = (Inferred, json => json["source"]!["assumptions"] = new JsonArray(""), null),
+        ["an assumption that isn't a name"] = (Inferred, json => json["source"]!["assumptions"] = new JsonArray(true), null),
+        ["assumptions written as one name"] = (Inferred, json => json["source"]!["assumptions"] = "scansFindEachKeyOnce", null),
+        ["an assumption in a document labelled 0.48"] = (UserTypes, json => json["source"]!["assumptions"] = new JsonArray("scansFindEachKeyOnce"), null),
+        ["an assumption in a document labelled 0.46"] = (Everything, json => json["source"]!["assumptions"] = new JsonArray("scansFindEachKeyOnce"), null),
+        ["a baseline's assumption in a document labelled 0.46"] = (Combined, json => json["source"]!["baseline"]!["assumptions"] = new JsonArray("scansFindEachKeyOnce"), null),
+
         // A declared compatibility level (0.49): a whole number above 0, only under 0.49, the baseline's too.
         ["a compatibility level of 0"] = (Inferred, json => json["source"]!["compatibilityLevel"] = 0, null),
         ["a compatibility level below 0"] = (Inferred, json => json["source"]!["compatibilityLevel"] = -120, null),

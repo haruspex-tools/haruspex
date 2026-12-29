@@ -45,8 +45,8 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
     /// <summary>Which object has had which node's unknowns listed.</summary>
     private readonly HashSet<(string Object, string Node)> listedNodes = [];
 
-    /// <summary>The document of the procedures and query files analysed, under the callers' session.</summary>
-    public IrDocument Build(IReadOnlyList<(Procedure Source, ProcedureAnalysis Analysis)> procedures, IReadOnlyList<(QueryFile Source, ProcedureAnalysis Analysis)> queries, SessionOptions session)
+    /// <summary>The document of the procedures and query files analysed, under the callers' session and what the config file has haruspex assume.</summary>
+    public IrDocument Build(IReadOnlyList<(Procedure Source, ProcedureAnalysis Analysis)> procedures, IReadOnlyList<(QueryFile Source, ProcedureAnalysis Analysis)> queries, SessionOptions session, Assumptions assumed)
     {
         var analysed = procedures.Select(p => (Id: p.Source.Name.ToString(), Kind: IrObjectKind.Procedure, Owner: IrTypeOwner.Procedure, p.Source.Span, Text: (string?)null, p.Analysis, Name: (ObjectName?)p.Source.Name))
             .Concat(queries.Select(q => (Id: q.Source.Path, Kind: IrObjectKind.Query, Owner: IrTypeOwner.Query, q.Source.Span, Text: (string?)q.Source.Text, q.Analysis, Name: (ObjectName?)null)));
@@ -95,7 +95,7 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
             });
         }
 
-        return MarkRecursive(new IrDocument(new IrSource("tsql") { Session = Session(session) }, [.. objects], types, [.. unknowns])
+        return MarkRecursive(new IrDocument(new IrSource("tsql") { Session = Session(session), Assumptions = [.. assumed.Declared] }, [.. objects], types, [.. unknowns])
         {
             TableTypes = tableTypes.ToEquatableMap(t => t.Key, t => t.Value),
             XmlSchemaCollections = userTypes.XmlSchemaCollections,

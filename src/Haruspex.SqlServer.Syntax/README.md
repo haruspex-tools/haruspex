@@ -38,6 +38,9 @@ var procedure = ModuleReader.Procedure(definition, "procedures/get_order.sql");
 - **One form of a SQLCMD variable.** `SqlcmdVariableReference` is the one definition of `$(name)`: Sources replaces a script's
   own `:setvar` variables by it, and Semantics and Inference find by it the literals and names whose text a deployment replaces
   ([decision 0046](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0046-a-sqlcmd-variable-in-a-body-is-unknown.md)).
+- **Text to show holds no string.** `FragmentText.OneLine` gives a fragment's source for a message, with `'…'` in place of what each string or binary
+  literal holds, and `SyntaxErrors` gives the parser's errors so. `FragmentText.Normalised` gives the whole text, only to compare
+  ([decision 0267](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0267-a-message-shows-no-string-the-sql-holds.md)).
 - **Only code stays ScriptDom's.** What it reads into the model keeps ScriptDom's types only for bodies and expressions; a
   name, a type, a parameter, a function's kind and its options become the model's own values.
 

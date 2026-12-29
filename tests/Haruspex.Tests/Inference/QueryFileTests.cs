@@ -81,6 +81,8 @@ public partial class QueryFileTests
 
     [Theory]
     [InlineData("@p IN ('a', 'bb')")]
+    [InlineData("@p IN ('a', N'a')")]
+    [InlineData("@p IN ('a value as long as this is shown cut short, to the same text as another that is long', 'a value as long as this is shown cut short, to the same text as another that is longer')")]
     [InlineData("@p BETWEEN 1 AND 2.5")]
     [InlineData("@p BETWEEN c.flags AND c.customer_id")]
     public void Operands_of_one_use_that_give_different_types_leave_the_parameter_unknown(string condition) =>

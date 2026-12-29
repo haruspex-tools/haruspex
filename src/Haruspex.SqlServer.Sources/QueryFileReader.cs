@@ -46,9 +46,11 @@ public static partial class QueryFileReader
         // QUOTED_IDENTIFIER on, as the file's function sets it before the file's text, so "x" is a name, as it is when the function
         // runs it; ANSI_NULLS too is set on, as the walk takes it
         // (docs/decisions/0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md).
-        using var reader = new StringReader(text);
+        var separators = Separators(text, relative);
+        var parsed = separators?.Text ?? text;
+        using var reader = new StringReader(parsed);
         if (ServerReading.AsServer(new TSql170Parser(initialQuotedIdentifiers: true).Parse(reader, out var errors)) is not TSqlScript script || errors.Count > 0)
-            return new Failed<QueryFile>([.. errors.Select(e => new Diagnostic(SourceCodes.ParseError, e.Message, new SourceLocation(relative, e.Line, e.Column)))]);
+            return new Failed<QueryFile>([.. SyntaxErrors.Shown(errors, parsed).Select(e => new Diagnostic(SourceCodes.ParseError, e.Message, new SourceLocation(relative, e.Error.Line, e.Error.Column)))]);
 
         if (script.Batches is not [var batch])
         {
@@ -56,6 +58,13 @@ public static partial class QueryFileReader
                 ? "it holds no statement, so it runs nothing"
                 : $"GO splits it into {script.Batches.Count} batches; GO is no part of SQL, but a client's separator, and a query file is run as one batch";
             return new Failed<QueryFile>([SourceCodes.QueryNotOneBatch.At(new SourceLocation(relative, 1, 1), $"{relative} isn't one batch: {why}.")]);
+        }
+
+        if (separators is { Counted: [var counted, ..] })
+        {
+            var at = script.ScriptTokenStream.First(t => t.Offset == counted.End);
+            return new Failed<QueryFile>([SourceCodes.QueryNotOneBatch.At(new SourceLocation(relative, at.Line, at.Column),
+                $"{relative} isn't one batch: this GO has a count, which runs the batch several times; GO is no part of SQL, but a client's separator, and a query file is run once.")]);
         }
 
         var statements = new StatementList { ScriptTokenStream = batch.ScriptTokenStream, FirstTokenIndex = batch.FirstTokenIndex, LastTokenIndex = batch.LastTokenIndex };
@@ -90,7 +99,35 @@ public static partial class QueryFileReader
 
         var end = SyntaxReader.Span(relative, batch);
         var span = new SourceSpan(relative, 1, 1, end.EndLine, end.EndColumn);
-        return new Succeeded<QueryFile>(new QueryFile(relative, span, text, statements, [.. declared]) { Sets = sets?.Names, SetsAt = sets?.At, Module = module?.Name, ModuleAt = module?.At });
+        return new Succeeded<QueryFile>(new QueryFile(relative, span, Sent(parsed, batch), statements, [.. declared]) { Sets = sets?.Names, SetsAt = sets?.At, Module = module?.Name, ModuleAt = module?.At });
+    }
+
+    /// <summary>
+    /// The separators of the file, read as a project's build reads them, for no client sends the file; null when the text doesn't split into tokens, or for a
+    /// <c>GO</c> whose line can't be read, which leaves it to the parser.
+    /// </summary>
+    private static BatchSeparators? Separators(string text, string relative)
+    {
+        var tokens = new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(new StringReader(text), out var errors);
+        return errors.Count > 0 ? null : BatchSeparators.Read(text, tokens, relative, ScriptUse.Project, []);
+    }
+
+    /// <summary>
+    /// What the file's function sends: the text without the separators around its one batch, which the server would refuse (102), or take for a name (observed:
+    /// <c>QueryFileSeparatorObservationTests</c>). From a <c>GO</c> after the batch on, nothing is sent, comments included. One before the batch becomes
+    /// spaces, so that every position in the text is still the file's.
+    /// </summary>
+    /// <param name="text">The file's text, with a space for each character of a count.</param>
+    /// <param name="batch">The one batch, as parsed from it.</param>
+    private static string Sent(string text, TSqlBatch batch)
+    {
+        var tokens = batch.ScriptTokenStream;
+        var first = batch.Statements[0].StartOffset;
+        if (tokens.FirstOrDefault(t => t.TokenType == TSqlTokenType.Go && t.Offset > first) is { } after)
+            text = text[..after.Offset];
+        foreach (var before in tokens.Where(t => t.TokenType == TSqlTokenType.Go && t.Offset < first))
+            text = $"{text[..before.Offset]}{new string(' ', before.Text.Length)}{text[(before.Offset + before.Text.Length)..]}";
+        return text;
     }
 
     /// <summary>

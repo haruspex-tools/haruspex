@@ -64,18 +64,31 @@ internal static class ModuleRefusals
     /// <param name="parameters">Its parameters whose types are decided.</param>
     public static FoundRefusal? Of(Summaries summaries, QueryFile file, IReadOnlyList<Parameter> parameters)
     {
-        if (summaries.Refusals.TryGetValue(file, out var known))
-            return known;
+        if (!summaries.Refusals.TryGetValue(file, out var known))
+            summaries.Refusals[file] = known = Of(summaries, file, parameters, own: false);
+        return known;
+    }
+
+    /// <summary>
+    /// The first refusal of <paramref name="file"/>, or null, a statement's own <c>FOR JSON</c> and <c>FOR XML</c> among what may be refused. The server checks those as it compiles a
+    /// file, and as it creates a module it doesn't. Only the warnings say so (<see cref="RefusedFiles"/>, <see cref="NotFoundColumns"/>): the results of such a file are read as they are written.
+    /// </summary>
+    /// <param name="summaries">The run's summaries.</param>
+    /// <param name="file">A query file.</param>
+    /// <param name="parameters">Its parameters whose types are decided.</param>
+    public static FoundRefusal? WithItsDocuments(Summaries summaries, QueryFile file, IReadOnlyList<Parameter> parameters) =>
+        ForQueries.Of(file.Statements, own: true).Count == ForQueries.Of(file.Statements).Count ? Of(summaries, file, parameters) : Of(summaries, file, parameters, own: true);
+
+    private static FoundRefusal? Of(Summaries summaries, QueryFile file, IReadOnlyList<Parameter> parameters, bool own)
+    {
         var (writes, parsed) = new Walker(summaries.Model, file.Span, SchemaSearch.Caller, summaries).RefusalsAtCreate(parameters, file.Statements, null);
         var binder = summaries.Bindings.For(file.Span, SchemaSearch.Caller);
         var pass = Pass(summaries, binder, file.Span, summaries.Created.ForAFile, inFunction: false, returns: null);
-        var expressions = pass.Of(file.Statements, NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters, file.Statements)));
-        var found = Parsed(summaries.Model, file.Statements, parsed, table: null)
+        var expressions = pass.Of(file.Statements, NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters, file.Statements)), own);
+        return Parsed(summaries.Model, file.Statements, parsed, table: null)
             ?? binder.RefusedForADeclaredType(null, file.Statements, type => IsRefused(summaries, type))
-            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span)], pass.Skipped)
+            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span, own)], pass.Skipped, own)
             ?? binder.RefusedForACastsType(null, file.Statements, summaries.Created.ForAFile, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs]);
-        summaries.Refusals[file] = found;
-        return found;
     }
 
     /// <summary>Whether SQL Server surely refuses to create <paramref name="type"/>, so that a module that names it is refused as well.</summary>
@@ -234,10 +247,10 @@ internal static class ModuleRefusals
     /// what its query holds. A rowset function the declared level doesn't find is a missing object there (208), so where one is
     /// all it reads and the level lacks it, or isn't known, nothing is said.
     /// </summary>
-    private static IReadOnlyList<PlacedRefusal> AutoWithoutTable(DatabaseModel model, TSqlFragment? definition, SourceSpan span) =>
+    private static IReadOnlyList<PlacedRefusal> AutoWithoutTable(DatabaseModel model, TSqlFragment? definition, SourceSpan span, bool own = false) =>
         definition is null || !ModuleRefusal.ObservedAt(model.CompatibilityLevel)
             ? []
-            : [.. ForQueries.Of(definition)
+            : [.. ForQueries.Of(definition, own)
                 .Where(q => !q.Combined && ForQueries.IsAuto(q.Clause) && ForQueries.NoTables(q.Query) is { } rowsets
                     && rowsets.All(r => model.CompatibilityLevel is { } level && !Typer.NotFoundAt(r, level)))
                 .Select(q => new PlacedRefusal(

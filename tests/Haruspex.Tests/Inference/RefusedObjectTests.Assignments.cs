@@ -55,12 +55,6 @@ public partial class RefusedObjectTests
                 Assert.Null(Object(doc, reader).Results);
         }
 
-        if (kind == "file")
-        {
-            Assert.Empty(Refusals(outcome));
-            return;
-        }
-
         Assert.Equal($"{name}: {why}, so the {noun}; {remedy}.", Assert.Single(Refusals(outcome)).Message);
     }
 

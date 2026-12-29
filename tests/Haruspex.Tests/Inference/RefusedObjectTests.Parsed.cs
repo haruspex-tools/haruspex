@@ -65,7 +65,7 @@ public partial class RefusedObjectTests
             var (outcome, reader) = BodyIn(kind, body);
             var (name, noun) = Named(kind);
             var detail = $"{name}: {UnreadWhy}, so the {noun}; {UnreadRemedy}.";
-            Assert.Equal(kind == "file" ? [] : [detail], Refusals(outcome).Select(d => d.Message));
+            Assert.Equal([detail], Refusals(outcome).Select(d => d.Message));
             if (kind != "trigger")
                 Assert.Contains(outcome.Expected().Unknowns, u => u.Object == reader && u.Detail == detail);
         }
@@ -114,7 +114,7 @@ public partial class RefusedObjectTests
         var (name, noun) = Named(kind);
         var detail = $"{name}: {BrowseWhy}, so the {noun}; remove FOR BROWSE.";
 
-        Assert.Equal(kind == "file" ? [] : [detail], Refusals(outcome).Select(d => d.Message));
+        Assert.Equal([detail], Refusals(outcome).Select(d => d.Message));
         if (kind != "trigger")
             Assert.Contains(outcome.Expected().Unknowns, u => u.Object == reader && u.Detail == detail);
     }
@@ -277,7 +277,7 @@ public partial class RefusedObjectTests
     {
         var (outcome, _) = InKind("procedure", "", "SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, $"CREATE FUNCTION dbo.q() RETURNS @r TABLE (z int {held}) AS BEGIN WITH c AS (SELECT 1 AS x) INSERT INTO @r (z) SELECT 5; RETURN; END;");
 
-        Assert.Equal("dbo.q: -'a' has an operand of varchar, which SQL Server refuses (error 403), so the function cannot be created; convert it to a number, or write it as one.", Assert.Single(Refusals(outcome)).Message);
+        Assert.Equal("dbo.q: -'…' has an operand of varchar, which SQL Server refuses (error 403), so the function cannot be created; convert it to a number, or write it as one.", Assert.Single(Refusals(outcome)).Message);
     }
 
     [Theory]

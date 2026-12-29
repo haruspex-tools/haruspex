@@ -1,0 +1,422 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "path": "database",
+    "assumptions": [
+      "scansFindEachKeyOnce"
+    ],
+    "files": {
+      "procedures/get_crossing.sql": "6ebc27b7439f12fd4cee0d15d622beed146bcb11c73add6bf0befc52970ca196",
+      "procedures/get_crossing_load.sql": "a7719d5badaf1c4957f27caf9671e2b9be003bb472a603c71b21e34b076bc46b",
+      "procedures/get_crossing_quickly.sql": "4ac7ad609bdc79f990f1967a4bbe09f50acf99521165b9630e47815daa24082f",
+      "tables/crossing.sql": "7ea727395a534aff99ac2d390ceb13fb5f0aa710eb2ac196d5ee03971b889d2b",
+      "tables/vessel.sql": "d00521d8f08c007c580d86d3352c9c4f8165f7bbb7742b999770bed25356d687"
+    }
+  },
+  "objects": [
+    {
+      "id": "ferry.get_crossing",
+      "name": "GetCrossing",
+      "kind": "procedure",
+      "at": "procedures/get_crossing.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@crossing_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "GetCrossingRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "at-most-one"
+        }
+      ]
+    },
+    {
+      "id": "ferry.get_crossing_load",
+      "name": "GetCrossingLoad",
+      "kind": "procedure",
+      "at": "procedures/get_crossing_load.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@crossing_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "GetCrossingLoadRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "at-most-one"
+        }
+      ]
+    },
+    {
+      "id": "ferry.get_crossing_quickly",
+      "name": "GetCrossingQuickly",
+      "kind": "procedure",
+      "at": "procedures/get_crossing_quickly.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@crossing_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "GetCrossingQuicklyRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "GetCrossingLoadRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ferry.get_crossing_load",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "crossing_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "ferry.crossing.crossing_id",
+              "sql": "int",
+              "at": "tables/crossing.sql:2:5"
+            }
+          ]
+        },
+        {
+          "name": "berths",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "function-result",
+              "at": "procedures/get_crossing_load.sql:3:23"
+            }
+          ],
+          "from": [
+            {
+              "column": "ferry.crossing.call_sign",
+              "sql": "varchar(10)",
+              "at": "tables/crossing.sql:3:5"
+            }
+          ]
+        }
+      ]
+    },
+    "GetCrossingQuicklyRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ferry.get_crossing_quickly",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "crossing_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "ferry.crossing.crossing_id",
+              "sql": "int",
+              "at": "tables/crossing.sql:2:5"
+            }
+          ]
+        },
+        {
+          "name": "departs",
+          "type": {
+            "kind": "datetime",
+            "format": "local",
+            "sql": "datetime2(0)"
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "ferry.crossing.departs",
+              "sql": "datetime2(0)",
+              "at": "tables/crossing.sql:4:5"
+            }
+          ]
+        },
+        {
+          "name": "berths",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "ferry.vessel.berths",
+              "sql": "int",
+              "at": "tables/vessel.sql:4:5"
+            }
+          ]
+        }
+      ]
+    },
+    "GetCrossingRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ferry.get_crossing",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "crossing_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "ferry.crossing.crossing_id",
+              "sql": "int",
+              "at": "tables/crossing.sql:2:5"
+            }
+          ]
+        },
+        {
+          "name": "departs",
+          "type": {
+            "kind": "datetime",
+            "format": "local",
+            "sql": "datetime2(0)"
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "ferry.crossing.departs",
+              "sql": "datetime2(0)",
+              "at": "tables/crossing.sql:4:5"
+            }
+          ]
+        },
+        {
+          "name": "berths",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "ferry.vessel.berths",
+              "sql": "int",
+              "at": "tables/vessel.sql:4:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

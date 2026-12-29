@@ -16,7 +16,7 @@ public partial class GenerateBaselineTests
     private const string GetOrderAfterCall = "CREATE PROCEDURE shop.get_order @order_id int AS\nCREATE TABLE #t (order_id int NOT NULL, status varchar(10) NOT NULL);\nINSERT INTO #t (order_id, status) EXEC (N'SELECT order_id, status FROM shop.orders;');\nSELECT t.order_id, t.status FROM #t AS t;";
 
     /// <summary>Why the deployed procedure's values are unknown, as the baseline says it.</summary>
-    private const string AfterCall = "dynamic-sql: #t may be changed by the call at procedures.sql:3:1, which is not followed: EXEC (N'SELECT order_id, status FROM shop.orders;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known";
+    private const string AfterCall = "dynamic-sql: #t may be changed by the call at procedures.sql:3:1, which is not followed: EXEC (N'…') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known";
 
     /// <summary>
     /// What HAR6048 says of the deployed procedure's unknown values, by the baseline as the command line gives it: both, or only

@@ -270,7 +270,7 @@ internal sealed partial class Typer
                 var written = distance ? text.Value.TrimEnd(' ') : text.Value;
                 literal = known.FirstOrDefault(k => k.Equals(written, StringComparison.OrdinalIgnoreCase));
                 if (literal is null)
-                    return NotModelled(named, $"SQL Server refuses the {(distance ? "metric" : "norm")} '{text.Value}'.");
+                    return NotModelled(named, $"SQL Server knows no such {(distance ? "metric" : "norm")}: it takes {known[0]}, {known[1]} or {known[2]}.");
             }
 
             because = NullReasons.Join(because, metric[0].NullableBecause);
