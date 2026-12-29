@@ -105,6 +105,7 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
     /// grouped by has it. One that an item has only inside an expression may be read as that expression is, so nothing is said of it. Nor is anything of one that may be
     /// only NULL, but where it stands alone: the server takes it inside most expressions, as it takes a <c>NULL</c> written, and refuses it
     /// inside others (observed: <c>NullColumnObservationTests.A_column_that_is_only_null_is_refused_beside_a_group_where_it_stands_alone</c>).
+    /// Nor is anything of a column the server may read as the expression that gives it, a computed one for example, where that may be what an item is (<see cref="MayBeAnother"/>).
     /// </summary>
     private void Ungrouped(BoundSpecification query, List<ExpressionGroupingSpecification> items, bool exists, List<PlacedRefusal> found)
     {
@@ -119,10 +120,11 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         var grouped = items.SelectMany(i => reads.In(i.Expression)).Select(r => r.To).ToList();
         if (grouped.Any(g => ColumnReads.SourceOf(g) is null) || items.Any(i => Parts.Of(i.Expression).OtherColumns))
             return;
+        var byExpression = items.Any(i => Bare(i.Expression) is not ColumnReferenceExpression);
         for (var i = 0; i < clauses.Count; i++)
         {
             var (at, clause) = clauses[i];
-            var ungrouped = Outside(query, at, exists).Where(c => !grouped.Any(g => ColumnReads.Same(g, c.To)) && (StandsAlone(at, c.Column) || !types.MayBeOnlyNull(c.To, binder))).ToList();
+            var ungrouped = Outside(query, at, exists).Where(c => !grouped.Any(g => ColumnReads.Same(g, c.To)) && !(items.Count > 0 && MayBeAnother(c.To, byExpression)) && (StandsAlone(at, c.Column) || !types.MayBeOnlyNull(c.To, binder))).ToList();
             if (ungrouped.Count == 0)
                 continue;
 
@@ -145,6 +147,35 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
                 Before(found, at, ClauseRefusals.After(at), why);
         }
     }
+
+    /// <summary>
+    /// Whether a column may be another item of the query under its own name: the server may read it as the expression that gives it (<see cref="ColumnReads.IsReadThrough"/>), and the query has an
+    /// expression among those items, or it may only pass a column on. Which expression it is isn't compared, so some of what the server refuses isn't said.
+    /// </summary>
+    /// <param name="column">The column.</param>
+    /// <param name="besideExpression">Whether an item the column may be is an expression, and not a column by itself.</param>
+    private static bool MayBeAnother(Resolution column, bool besideExpression) => ColumnReads.IsReadThrough(column) && (besideExpression || MayPassOn(column));
+
+    /// <summary>Whether a column that is read through may be given by a column alone.</summary>
+    private static bool MayPassOn(Resolution column) => column switch
+    {
+        TableColumn { Column.ComputedExpression: { } made } => Bare(made) is ColumnReferenceExpression,
+        RelationColumn { Relation: DerivedTable { Query: var query }, Ordinal: var ordinal } => MayGiveAColumn(query, ordinal),
+        RelationColumn { Relation: ValuesTable { Syntax.RowValues: [var row] }, Ordinal: >= 0 and var ordinal } => ordinal >= row.ColumnValues.Count || Bare(row.ColumnValues[ordinal]) is ColumnReferenceExpression,
+        _ => true,
+    };
+
+    /// <summary>Whether a query's column may be another column alone, as it may be where a star is before it.</summary>
+    private static bool MayGiveAColumn(BoundQuery query, int ordinal) => query switch
+    {
+        BoundSpecification specification => MayGiveAColumn(specification.Query.SelectElements, ordinal),
+        BoundParenthesis { Inner: var inner } => MayGiveAColumn(inner, ordinal),
+        BoundSetOperation { First: var first, Second: var second } => MayGiveAColumn(first, ordinal) || MayGiveAColumn(second, ordinal),
+    };
+
+    private static bool MayGiveAColumn(IList<SelectElement> elements, int ordinal) =>
+        ordinal < 0 || ordinal >= elements.Count || elements.Take(ordinal + 1).Any(e => e is not SelectScalarExpression)
+        || (elements[ordinal] is SelectScalarExpression { Expression: var given } && Bare(given) is ColumnReferenceExpression);
 
     /// <summary>Whether a column is all that an item of the select list or the <c>ORDER BY</c> is, or is a star's.</summary>
     private static bool StandsAlone(TSqlFragment item, ColumnReferenceExpression? column) => column is null || ReferenceEquals(column, item switch
@@ -190,6 +221,7 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
     /// <summary>
     /// A <c>SELECT DISTINCT</c> sorted by what it doesn't select. An expression counts only where every item selected is a column, and only one that surely stays an
     /// expression (<see cref="ComputedExpression"/>): the server takes <c>+id</c>, and may take <c>CAST(id AS int)</c>, for the column <c>id</c> (observed).
+    /// Nothing is said of a column that may be what is selected under another name (<see cref="MayBeAnother"/>).
     /// </summary>
     private void Distinct(BoundSpecification query, List<PlacedRefusal> found)
     {
@@ -202,7 +234,7 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
             if (StatementNames.NamesSelectListColumn(specification, by, model.Names) || SortConstant.Of(by) is not null || !reads.AllBound(by))
                 continue;
             var refused = by is ColumnReferenceExpression { Collation: null }
-                ? reads.In(by) is [{ To: var to }] && !columns.Any(c => ColumnReads.Same(c, to)) && !computed.SelectMany(reads.In).Any(r => ColumnReads.Same(r.To, to))
+                ? reads.In(by) is [{ To: var to }] && !columns.Any(c => ColumnReads.Same(c, to)) && !computed.SelectMany(reads.In).Any(r => ColumnReads.Same(r.To, to)) && !MayBeAnother(to, computed.Count > 0)
                 : computed.Count == 0 && ComputedExpression.Surely(by);
             if (refused)
             {

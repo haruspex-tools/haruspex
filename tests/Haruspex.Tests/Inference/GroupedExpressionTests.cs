@@ -172,6 +172,16 @@ public class GroupedExpressionTests
     public void One_over_nothing_that_is_totalled_over_is_never_null(string plain) => Assert.Empty(Read(plain, $"{plain}, ROLLUP (j.shelf)").NullableBecause);
 
     [Theory]
+    [InlineData("j.sort", Label, "")]
+    [InlineData("a.k", Label, "CROSS APPLY (SELECT ISNULL(j.label, 'none') AS k) AS a")]
+    [InlineData("a.k", "j.kind", "CROSS APPLY (SELECT j.kind AS k) AS a")]
+    public void A_column_that_is_the_grouped_expression_under_another_name_is_null_with_it(string column, string grouped, string applied)
+    {
+        Totalled(Read(column, $"ROLLUP ({grouped})", applied));
+        Totalled(Read($"UPPER({column})", $"ROLLUP ({grouped})", applied));
+    }
+
+    [Theory]
     [InlineData("CROSS APPLY (SELECT ISNULL(j.label, 'none') AS k) AS a", true)]
     [InlineData("CROSS APPLY (VALUES (ISNULL(j.label, 'none'))) AS a(k)", true)]
     [InlineData("CROSS APPLY (SELECT TOP (1) ISNULL(j.label, 'none') AS k FROM dbo.jar AS i) AS a", true)]

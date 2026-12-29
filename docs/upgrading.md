@@ -194,6 +194,7 @@ examples of what 0.1.0 does, not all of it:
     `SELECT ISNULL(label, 'none') … GROUP BY ROLLUP (ISNULL(label, 'none'))`. It is null in the subtotal rows. So it may be null now, and so may what is built over it. That includes
     `CASE WHEN GROUPING(x) = 1 THEN 'all' ELSE x END`, which gives no null, since haruspex takes nothing from `GROUPING`, for a column or an expression. Write
     `ISNULL(x, 'all')` instead, where `x` can't be `'all'` itself ([decision 0269](decisions/0269-a-grouped-expression-is-null-in-a-subtotal-row.md)).
+    A computed column, or a column of an `APPLY`, that is the grouped expression under another name is no longer said to be refused.
   - **A query file's parameter compared with two long strings** of different types, whose first 77 characters were the same, took the type of the first. Now it is unknown, and
     needs its type declared.
   - **An expression over a `json` column, or over a column of a type haruspex doesn't model** (`text`, `ntext`, `image`, `sql_variant`, `hierarchyid`,

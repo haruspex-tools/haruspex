@@ -189,8 +189,8 @@ many as its values (120, 213), the columns from one that can't be written on (27
 | `ORDER BY` | a position the select list doesn't have; any other constant; a variable | 108, 408, 1008 |
 | the `ORDER BY` of a window, of `WITHIN GROUP` and of `JSON_ARRAYAGG` | a whole number from 1; any other constant | 5308, 5309 |
 | `GROUP BY` | an item without a column of its own query; one with a subquery or an aggregate | 164, 144 |
-| the select list, `HAVING` and `ORDER BY` of a grouped query | a column of that query that no item has, outside every aggregate | 8120, 8121, 8127 |
-| `SELECT DISTINCT … ORDER BY` | a column or an expression that isn't selected | 145 |
+| the select list, `HAVING` and `ORDER BY` of a grouped query | a column of that query that no item has, outside every aggregate, but for one that may be an item under its own name (decision 0269) | 8120, 8121, 8127 |
+| `SELECT DISTINCT … ORDER BY` | a column or an expression that isn't selected, with the same exception | 145 |
 | the `ORDER BY` of a statement's own set operation | an expression | 104 |
 | a set operation | queries of different numbers of columns | 205 |
 | `SELECT … INTO` | a column without a name | 1038 |

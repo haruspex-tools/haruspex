@@ -25,9 +25,15 @@ expression written another way isn't recognised, so what is above that may be nu
 with `GROUP BY UPPER(x), ROLLUP (x)`, `UPPER(x)` is null in the subtotal row. So it keeps the claim only where no other item reads a column of its own, a computed column being taken for the
 columns it is made from. A column of an `APPLY`'s query, or of a `VALUES` list of one row, is taken for any column, since the server reads it as the expression that gives it.
 
+**A column may be the grouped expression under its own name**, as a computed column or an applied query's is: `SELECT sort … GROUP BY ISNULL(label, 'none')` is taken where `sort` is computed as that. The
+server doesn't do it the other way round, nor for a column of a view, a function or a derived table that isn't applied. Nothing is said of such a column where an item is an expression, or where the
+column only passes another on, so some refusals go unsaid (8120, 8121, 8127, 145). It may be null in a subtotal row, as any column that isn't grouped alone may.
+
 **What it costs.** Less is claimed than the server gives in these:
 
 - `CASE WHEN GROUPING(x) = 1 THEN 'all' ELSE x END` and `HAVING GROUPING(x) = 0`, as for a plain column, since nothing is taken from `GROUPING`;
 - `HAVING x IS NOT NULL` and `CASE WHEN x IS NOT NULL THEN x ELSE 'all' END`, where `x` is an expression;
 - an expression in every set of a `GROUPING SETS`, or listed both beside the subtotals and in them;
-- `ISNULL((SELECT x), 'all')`, since nothing in a query inside counts as surely a grouped one.
+- `ISNULL((SELECT x), 'all')`, since nothing in a query inside counts as surely a grouped one;
+- the refusal (8120, 8121, 8127, 145) of a column of a derived table without a `FROM`, beside a grouped expression: in `SELECT other + 1, COUNT(*) FROM (SELECT 1 AS id, 2 AS other) AS q GROUP BY id + 1` the server
+  refuses `other`. Such a table may be applied, and nothing looks at what gives its column.
