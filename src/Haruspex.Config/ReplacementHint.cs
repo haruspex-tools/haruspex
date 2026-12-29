@@ -25,8 +25,25 @@ namespace Haruspex.Config;
 /// where they differ only in letters or digits (a rule for that would rewrite words in every other name), or where no candidate
 /// passes the check. Type names, built on these, aren't checked: a clash among them is reported in its turn.</para>
 /// </remarks>
-internal static class ReplacementHint
+/// <param name="rules">The schema's naming rules.</param>
+/// <param name="reserved">The words the generated code's language keeps.</param>
+/// <param name="names">The names, within the schema, of every procedure the rules name, which a rule renames.</param>
+/// <param name="taken">The names held by everything else: overrides, other schemas' procedures and query files.</param>
+internal sealed class ReplacementHint(NamingRules rules, ReservedWords reserved, IReadOnlyList<string> names, IReadOnlySet<string> taken)
 {
+    private readonly List<string?> before = [.. names.Select(n => rules.Name(n, reserved, out _))];
+
+    // One schema's clashes are mostly of a few characters, so each asks for the same rules, and what a rule makes of every name is worked out once.
+    private readonly Dictionary<(string Run, string With), Renaming?> byRule = [];
+
+    /// <summary>What a rule makes of the schema's names: the new name of each, and how many have each new name.</summary>
+    private sealed class Renaming(Dictionary<string, string> after, Dictionary<string, int> count)
+    {
+        public Dictionary<string, string> After { get; } = after;
+
+        public Dictionary<string, int> Count { get; } = count;
+    }
+
     /// <summary>What a rule for a character puts in its place: a word the case style keeps, for the reader to change.</summary>
     private static string Word(char c) => c switch
     {
@@ -59,14 +76,9 @@ internal static class ReplacementHint
     public sealed record Suggestion(string Rule, string Where, string Word);
 
     /// <summary>The rule that parts the procedures named <paramref name="clashing"/>, or null, and why not.</summary>
-    /// <param name="rules">The schema's naming rules.</param>
-    /// <param name="reserved">The words the generated code's language keeps.</param>
     /// <param name="clashing">The names, within the schema, of the procedures the rules give one name.</param>
-    /// <param name="others">The names of the schema's other procedures the rules name, which a rule renames too.</param>
-    /// <param name="taken">The names held by everything else: overrides, other schemas' procedures and query files.</param>
     /// <param name="whyNot">Why there is no rule, when there isn't.</param>
-    public static Suggestion? For(
-        NamingRules rules, ReservedWords reserved, IReadOnlyList<string> clashing, IReadOnlyList<string> others, IReadOnlySet<string> taken, out string? whyNot)
+    public Suggestion? For(IReadOnlyList<string> clashing, out string? whyNot)
     {
         var replaced = clashing.Select(rules.Replaced).ToList();
         if (replaced.Any(t => t is null))
@@ -95,16 +107,13 @@ internal static class ReplacementHint
             return null;
         }
 
-        var names = clashing.Concat(others).ToList();
-        var before = names.Select(n => rules.Name(n, reserved, out _)).ToList();
         foreach (var run in candidates)
         {
             var word = string.Join("_", run.Select(Word));
             foreach (var numbered in new[] { word, word + "2", word + "3" })
             {
                 var with = "_" + numbered + "_";
-                var added = rules with { Replace = [.. rules.Replace, new NamingReplacement(new Regex(Pattern(run), RegexOptions.CultureInvariant | RegexOptions.NonBacktracking), with, null)] };
-                if (Parts(added, reserved, names, before, clashing.Count, taken))
+                if (Parts(run, with, clashing))
                 {
                     whyNot = null;
                     var where = texts.Count == 2 && Differing(texts[0], texts[1]) is var (a, b) && (a + b).All(c => !char.IsAsciiLetterOrDigit(c))
@@ -120,28 +129,34 @@ internal static class ReplacementHint
     }
 
     /// <summary>
-    /// Whether <paramref name="rules"/> name every one of <paramref name="names"/>, give the first <paramref name="clashing"/>
-    /// names that no other name has, and give no two names, nor a name and one <paramref name="taken"/>, the same result where
-    /// <paramref name="before"/> didn't.
+    /// Whether the rule that puts <paramref name="with"/> for <paramref name="run"/> gives each of <paramref name="clashing"/> a name that no other has, and is one the whole schema can have (<see cref="Renamed"/>).
     /// </summary>
-    private static bool Parts(NamingRules rules, ReservedWords reserved, List<string> names, List<string?> before, int clashing, IReadOnlySet<string> taken)
+    private bool Parts(string run, string with, IReadOnlyList<string> clashing)
     {
-        var named = names.Select(n => rules.Name(n, reserved, out _)).ToList();
-        if (named.Any(n => n is null))
-            return false;
-        var after = named.OfType<string>().ToList();
+        if (!byRule.TryGetValue((run, with), out var renamed))
+            byRule[(run, with)] = renamed = Renamed(run, with);
+        return renamed is not null && clashing.All(n => renamed.After[n] is var after && renamed.Count[after] == 1 && !taken.Contains(after));
+    }
+
+    /// <summary>
+    /// What the rule makes of every name of the schema; null when it leaves one without a name, or gives two names, or a name and one that is taken, the same result where the rules without it didn't.
+    /// </summary>
+    private Renaming? Renamed(string run, string with)
+    {
+        var added = rules with { Replace = [.. rules.Replace, new NamingReplacement(new Regex(Pattern(run), RegexOptions.CultureInvariant | RegexOptions.NonBacktracking), with, null)] };
+        var after = new Dictionary<string, string>(StringComparer.Ordinal);
+        var count = new Dictionary<string, int>(StringComparer.Ordinal);
+        var first = new Dictionary<string, string?>(StringComparer.Ordinal);
         for (var i = 0; i < names.Count; i++)
         {
-            if (taken.Contains(after[i]) && (i < clashing || !taken.Contains(before[i] ?? "")))
-                return false;
-            for (var j = i + 1; j < names.Count; j++)
-            {
-                if (after[i] == after[j] && (i < clashing || before[i] != before[j]))
-                    return false;
-            }
+            if (added.Name(names[i], reserved, out _) is not { } name || (taken.Contains(name) && !taken.Contains(before[i] ?? "")) || (first.TryGetValue(name, out var other) && other != before[i]))
+                return null;
+            after[names[i]] = name;
+            first[name] = before[i];
+            count[name] = count.GetValueOrDefault(name) + 1;
         }
 
-        return true;
+        return new Renaming(after, count);
     }
 
     /// <summary>Each run of characters that are not letters or digits in <paramref name="text"/>, whole.</summary>

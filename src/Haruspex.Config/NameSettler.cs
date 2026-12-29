@@ -77,6 +77,11 @@ internal sealed class NameSettler(
     /// <summary>Every object's id, procedures and query files, for a clash to find each that would take its name.</summary>
     private readonly List<string> ids = [];
 
+    /// <summary>For each schema with a clash, its procedures by the name each would take.</summary>
+    private readonly Dictionary<string, ILookup<string, string>> byName = new(StringComparer.Ordinal);
+
+    private readonly Dictionary<string, (HashSet<string> ByRules, ReplacementHint Hint)> hints = new(StringComparer.Ordinal);
+
     /// <summary>The document with every name settled, or null when a name could not be (the problems say why).</summary>
     public IrDocument? Settle(IrDocument document, IReadOnlyList<IrResult>?[] results)
     {
@@ -420,7 +425,23 @@ internal sealed class NameSettler(
         !IsQuery(id) && TrySplit(id, out var its, out _) && string.Equals(its, schema, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Every procedure of <paramref name="schema"/> that would take <paramref name="name"/>, by id.</summary>
-    private List<string> Alike(string name, string schema) => [.. ids.Where(id => InSchema(id, schema) && NameOf(id) == name)];
+    private List<string> Alike(string name, string schema)
+    {
+        // Every name of the schema is worked out at its first clash, not again at each.
+        if (!byName.TryGetValue(schema, out var named))
+            byName[schema] = named = ids.Where(id => InSchema(id, schema)).ToLookup(id => NameOf(id) ?? "", StringComparer.Ordinal);
+        return [.. named[name]];
+    }
+
+    /// <summary>What a rule renames, those of <paramref name="schema"/>'s procedures without a name override, and the hint built from them, which keeps what it works out for the schema's next clash.</summary>
+    private (HashSet<string> ByRules, ReplacementHint Hint) Hint(string schema)
+    {
+        if (hints.TryGetValue(schema, out var found))
+            return found;
+        var byRules = ids.Where(id => InSchema(id, schema) && !procedureNames.ContainsKey(id)).ToHashSet(StringComparer.Ordinal);
+        var taken = ids.Where(id => !byRules.Contains(id)).Select(NameOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        return hints[schema] = (byRules, new ReplacementHint(config.NamingFor(schema), config.Reserved, [.. ids.Where(byRules.Contains).Select(Within)], taken));
+    }
 
     /// <summary>
     /// The ways to part two names from SQL that aren't two procedures of one schema: a prefix for two schemas, and an override.
@@ -443,14 +464,12 @@ internal sealed class NameSettler(
     {
         const string Override = "give one of them its own name with a \"name\" override in \"procedures\"";
 
-        // What the rules name, and so what a rule renames: the schema's procedures without a name override. The rest keep
-        // their names, which a rule must not give one of these.
-        bool ByRules(string id) => InSchema(id, schema) && !procedureNames.ContainsKey(id);
-        var clashing = procedures.Where(ByRules).ToList();
+        // Only what the rules name, and so what a rule renames. The rest keep their names, which a rule must not give one of these.
+        var (byRules, hint) = Hint(schema);
+        var clashing = procedures.Where(byRules.Contains).ToList();
         if (clashing.Count == 0)
             return [Override];
-        var taken = ids.Where(id => !ByRules(id)).Select(NameOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        if (ReplacementHint.For(config.NamingFor(schema), config.Reserved, [.. clashing.Select(Within)], [.. ids.Where(id => ByRules(id) && !clashing.Contains(id)).Select(Within)], taken, out var whyNot)
+        if (hint.For([.. clashing.Select(Within)], out var whyNot)
             is not { } suggestion)
         {
             return [$"{Override} ({whyNot})"];
