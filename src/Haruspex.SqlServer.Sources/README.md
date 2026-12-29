@@ -200,8 +200,8 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   `master.dacpac`, from a DACPAC or a project, is read into a model of its own (`DatabaseModel.Databases`), one level deep: its
   references to a third are recorded, not read. What a three-part name in a body means is Semantics' question. A `$(Variable)`
   in a module's text is read as written, a bracketed name such as `[$(Ledger)]`. A database on another server isn't read.
-- **No DacFx.** DacFx's licence asks anyone who redistributes it to indemnify Microsoft, which no free tool should have to
-  take on; ScriptDom is enough to read a project
+- **No DacFx.** DacFx's licence asks anyone who redistributes it to indemnify Microsoft, which haruspex, a free tool,
+  doesn't take on; ScriptDom is enough to read a project
   ([decision 0004](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0004-scriptdom-is-the-only-sql-dependency.md)).
 - **No other sqlcmd commands.** `:r`, which includes another file, is not followed in a folder's script, so a script that uses
   it fails to parse rather than being read as a different script from the one that runs. A project's deployment script is

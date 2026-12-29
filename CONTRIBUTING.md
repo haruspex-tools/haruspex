@@ -41,7 +41,9 @@ the code links it. An idea a reader needs in order to understand a layer is expl
 ## Building and testing
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). Node.js (LTS) is optional: without it,
-the test that compiles the generated TypeScript is skipped, with a message saying so.
+every test that needs it is skipped, about 200 in all, each with a message saying so. They compile and run the generated TypeScript,
+validate the generated schemas, and check the npm packages and the site. Install it before you change an emitter, a schema or the
+packaging. `HARUSPEX_REQUIRE_NODE=1` makes a missing Node a failure.
 
 ```sh
 dotnet build
@@ -488,7 +490,8 @@ with both.
 Nothing builds or ships any of them, except the licence texts, which go with the binary.
 
 ScriptDom (MIT) is the only SQL dependency. **DacFx must not be added**: its licence requires anyone who
-redistributes it to indemnify Microsoft, which no maintainer of a free tool should take on. DACPACs will
+redistributes it to indemnify Microsoft. The packages haruspex ships carry the libraries it uses, so they would redistribute it, and its
+maintainer doesn't take that on for a free tool. DACPACs will
 be read directly from their `model.xml`. Snapshot tests use a small helper in the repository rather than a
 snapshot library; `tests/Haruspex.Tests/Snapshotting/README.md` says why.
 

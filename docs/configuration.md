@@ -59,6 +59,11 @@ defined twice is an error ([HAR1002](diagnostics/HAR1002.md)). [`haruspex init`]
 for you. To leave scripts out of a folder, read it as a [project file](#reading-a-project-file-source-as-a-sqlproj), whose
 build says which scripts it reads, or [list the folders](#several-folders-source-as-a-list) that hold the database's scripts.
 
+Every script is parsed whole, so one that only loads data costs time and memory and changes no type: 8 MB of one-row `INSERT` statements
+took about 800 MB of memory, and 2 MB about 270 MB. Keep such a script in a folder the source doesn't name, or leave it out of the
+project's build. Leave out only a script that changes no constraint, table or module, since haruspex can't know what a script it
+doesn't read would change.
+
 Every file of SQL haruspex reads, query files and deployment scripts included, is UTF-8, or UTF-16 or UTF-32 that starts with its byte order
 mark. One in another encoding, such as Windows-1252, is an error naming the file, the line and the column
 ([HAR1020](diagnostics/HAR1020.md), which says how to convert many files at once).
@@ -237,7 +242,8 @@ alone:
 - `"json-schema"`: `haruspex.jsonschema.json`, one JSON Schema document (draft 2020-12), for any language with a JSON Schema
   validator. Each procedure's results are the definition under its name in `$defs`, `#/$defs/GetOrder`, the same name the Zod
   module exports; every value is described as SQL Server's `FOR JSON` writes it, a rowset's rows as an array of objects as
-  `FOR JSON PATH, INCLUDE_NULL_VALUES` writes them
+  `FOR JSON PATH, INCLUDE_NULL_VALUES` writes them, but for a rowset's column that holds JSON, a `json` column included: it is
+  described as the string the driver hands over, where `FOR JSON` would embed the JSON itself
   ([the JSON Schema emitter](../src/Haruspex.Emit.JsonSchema/README.md),
   [decision 0051](decisions/0051-one-json-schema-document-per-module-every-value-as-json.md)).
 
@@ -398,7 +404,7 @@ line](../src/Haruspex.Cli/README.md#what-it-guarantees) lists every exit code.
 ## What an editor can't check
 
 The schema an editor checks the file with refuses every setting of the wrong form, but some rules can't be written in a JSON
-Schema, or depend on the files beside the config file, so an editor shows these as valid and `haruspex generate` refuses them:
+Schema, or depend on the files beside the config file. An editor shows these as valid, and `haruspex generate` refuses them:
 
 - **A key written twice in one object**, which a JSON parser keeps the last of.
 - **A procedure named in other than two parts**, `schema.name`, in `procedures`.
@@ -410,9 +416,17 @@ Schema, or depend on the files beside the config file, so an editor shows these 
 - **A schema in two modules**, compared ignoring case, as SQL Server compares schema names.
 - **A warning acknowledged twice**: one code and subject with two reasons.
 - **An endpoint declared twice**: one method and URL with two responses.
+- **A service declared twice**: one URL, whatever the case of its host.
+- **One thing named in two spellings**: a procedure, column, parameter or function given twice, such as `shop.orders.settings` and
+  `[shop].[orders].[settings]`.
+- **An OpenAPI document's URL that isn't `https`**, unless it is `http` on this machine itself.
+- **A JSON Schema given by its URL**, which haruspex never fetches.
 - **A collation SQL Server does not have**, or one no database can have.
 - **A file or folder that is not there**: a folder of `references`, a JSON Schema file, or a `$ref` in one.
 - **A declared JSON Schema haruspex can't type** ([what a declaration reads](#the-json-schemas-a-declaration-reads)).
+
+It shows an entry of `acknowledge` as valid whatever its code, too, where only [four codes](#warnings-acknowledged-acknowledge) can be
+acknowledged.
 
 Nor can an editor check what depends on the database: a pattern that matches no procedure, an override's path that its results
 don't have. `generate` and `check` report each with its line.
@@ -1207,9 +1221,10 @@ read:
 | `properties`, `required` | An object's keys. Without `properties`, an object whose keys are data, each value of `additionalProperties`, or any JSON when that is not given. In a column's JSON a key not `required` may be left out whatever its value; in declared results it is left out only when null. |
 | `additionalProperties` | Alone, the type of every value of an object whose keys are data. `false` beside `properties` closes the object, unless `patternProperties` allows other keys, which aren't read, so the object stays open: in a column's JSON an object it doesn't close may hold keys it doesn't list, which the generated code keeps and never refuses; a declared result's object holds only its keys, as `FOR JSON` writes it, and the `objects` setting decides what happens to any other. A schema beside `properties` is a warning, and not checked. |
 | `items`, `minItems`, `maxItems` | An array's items and how many there are. Without `items`, an array of any JSON; with `items` false, an empty array. Beside `prefixItems` (a tuple, as Zod writes one), `items` speaks only for the items after the prefix, so every item is any JSON, and `prefixItems` is a warning. |
-| `enum`, `const` | A set of strings, of numbers (in plain decimal form), or both, which the generated schema checks exactly; `null` in it makes the value nullable. A set with any other kind of value is a warning, and the schema is read without it. |
+| `enum`, `const` | A set of strings, of numbers (in plain decimal form), or both, which the generated schema checks exactly, but for a set of numbers in a declared `rowset`, whose column is typed as any number; `null` in it makes the value nullable. A set with any other kind of value is a warning, and the schema is read without it. |
 | `anyOf`, `oneOf` | A value of any branch: a union. `oneOf` is read as `anyOf`, which also accepts a value two branches accept: wider, so never refusing a value the schema allows. A branch of `null` alone makes the value nullable. A keyword beside them is a warning, and not checked. |
 | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` | In a parameter's declaration only, a number's bounds, read exactly as written and checked by the generated function before it sends anything ([decision 0189](decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)). Elsewhere a warning, HAR3151, and not checked. |
+| `multipleOf` | In a parameter's declaration, a number's step, checked exactly before the call ([decision 0194](decisions/0194-a-declared-step-is-checked-before-it-is-sent.md)). Beside `enum` or `const`, in any declaration, it leaves out the listed numbers that aren't multiples of it. Elsewhere a warning, HAR3151, and not checked. |
 | `minLength`, `maxLength` | A string's minimum and maximum length, counted in code points as JSON Schema counts them, as the generated checks do too (Zod's own check counts code points, observed in `ZodObservationTests`). |
 | `format` | `date`, `time`, `date-time` (with an offset), `date-time-local` (without one, as SQL Server writes `datetime2`), `uuid`, and `int32` or `int64` on an `integer`. An `integer` without a format is checked as a whole number of any size in a parameter's declaration, and as a number elsewhere; one of `int64` follows the rule for large integers in JSON. In a column's JSON, `time`, `date-time` and `date-time-local` are read as strings, with HAR3150: an application may write forms RFC 3339 allows (a time's offset, a lower-case `t` or `z`, a leap second) that the checks of SQL Server's forms refuse. Any other format is a warning, HAR3150, and not checked. |
 | `$ref` | A JSON Pointer in the same document (`#/$defs/person`), or another local file, relative to the file that refers to it, with a pointer after `#` or without one for the whole file. A reference to a schema on the network is an error: haruspex never fetches one, except from a [service's OpenAPI document](#calls-to-rest-services-services). So is one to a share or a device (`\\server\share\…`), which is read only where this file gives it as a path of its own, not in a `$ref`. A schema that refers to itself is an error, since a recursive one isn't supported yet. |
@@ -1226,7 +1241,13 @@ generated checks can't give its exact verdict (see [JSON a parameter takes](#jso
 Without `split`, `generate` writes one module: one file per emitter, which every reader imports whole. `split` writes a module
 per group of schemas instead, each the files one config writes, named after the module, so that code imports only the part it
 uses and a change to one schema's procedures shows in that schema's files
-([decision 0074](decisions/0074-a-config-may-split-its-output-into-modules.md)):
+([decision 0074](decisions/0074-a-config-may-split-its-output-into-modules.md)).
+
+It also shortens the time TypeScript takes to check the module, which grows faster than the module does. With TypeScript 7.0.2, on a busy
+machine, the Zod module of 2,000 invented procedures took 3 to 4 seconds to check, that of 4,000 took 14 or more, and the same 4,000
+split across eight schemas took 2. When the procedures are all in one schema, `split` doesn't help: give several config
+files an `include` each and run them with `--all`. An application that checks nothing at run time can write
+[plain types](#plain-types) alone, which took under a tenth of a second.
 
 ```jsonc
 "split": "schema"                                          // sales.zod.ts, shop.zod.ts, admin.zod.ts, …
@@ -1484,7 +1505,9 @@ the name the warning gives:
 | [HAR2101](diagnostics/HAR2101.md), a write to an object the project doesn't define | the object's name, its parts joined by dots without brackets, such as `audit.log` |
 
 A subject is compared ignoring case, as SQL Server compares names, so `[Audit].[Log]` and `audit.log` are one subject. No other
-code can be acknowledged: an error must be fixed, and a warning about the config file is fixed in it (HAR6024). An
+code can be acknowledged (HAR6024): an error must be fixed, a warning about the config file is fixed in it, and the fix of any other
+warning about the source, such as [HAR2109](diagnostics/HAR2109.md), is in the SQL or the project
+([decision 0225](decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md)). Such a warning is said on every run until then. An
 entry that matches no warning in a run is said, as a warning (HAR6025), so that one left behind after its cause is gone doesn't
 hide the next warning of that subject; a run whose `--include` narrows the selection doesn't say it, since the warning may be
 about a procedure the run left out.

@@ -21,7 +21,7 @@ A file that isn't the encoding it should be is an error, never read with charact
 A script written for sqlcmd is read as the server would receive it, with each `:setvar` variable replaced; a variable it
 doesn't set is the deployment's, and what it holds is unknown ("SQLCMD variables", below). Each is parsed
 with [ScriptDom](https://www.nuget.org/packages/Microsoft.SqlServer.TransactSql.ScriptDom), Microsoft's own T-SQL parser, and
-never with DacFx, whose licence no free tool should have to take on
+never with DacFx, whose licence asks for an indemnity that haruspex, a free tool, doesn't give
 ([decision 0004](../decisions/0004-scriptdom-is-the-only-sql-dependency.md)).
 
 What a script defines is read: `CREATE TABLE` with its columns, keys and CHECK constraints; `CREATE TYPE`; XML schema

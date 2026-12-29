@@ -20,8 +20,8 @@ namespace Haruspex.Ir;
 /// </para>
 /// <para>
 /// A version it doesn't read is refused before anything else, rather than read with its differences guessed at: a file from
-/// another version is written again from its source, not migrated. It reads <see cref="IrDocument.ResetVersion"/> and
-/// <see cref="IrDocument.CurrentVersion"/> (<see cref="IrDocument.ReadableVersions"/>), and holds a document's label to what it
+/// another version is written again from its source, not migrated. It reads
+/// <see cref="IrDocument.ReadableVersions"/>, and holds a document's label to what it
 /// holds (<see cref="IrDocument.Version"/>); every other rule here holds of every document it reads, whatever its label.
 /// Why: docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md, docs/decisions/0166-a-side-may-say-optional.md.
 /// </para>
@@ -66,12 +66,6 @@ public static class IrJsonReader
     }
 
     /// <summary>
-    /// What is looked up by its name is named once: an object by its id, a type's field and an object's parameter by their names.
-    /// Every program that compares, fits or combines documents finds an object by its id and a field by its name, so a document
-    /// that gave two would be read as whichever it found, and haruspex's own would stop with an error of its own rather than the
-    /// file's. JSON Schema can't say this: it can't compare one item's property with another's.
-    /// </summary>
-    /// <summary>
     /// A column without a name (0.44) is a column of a rowset's row and of nothing else: the row type a rowset result's array, or
     /// each array of its union, holds. SQL Server refuses one wherever a name is needed (a JSON key, a derived table's column), so
     /// it is never anywhere else. Why: docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md.
@@ -93,6 +87,12 @@ public static class IrJsonReader
         }
     }
 
+    /// <summary>
+    /// What is looked up by its name is named once: an object by its id, a type's field and an object's parameter by their names.
+    /// Every program that compares, fits or combines documents finds an object by its id and a field by its name, so a document
+    /// that gave two would be read as whichever it found, and haruspex's own would stop with an error of its own rather than the
+    /// file's. JSON Schema can't say this: it can't compare one item's property with another's.
+    /// </summary>
     private static void RequireNamedOnce(IrDocument document)
     {
         if (Twice(document.Objects, o => o.Id) is { } obj)
@@ -244,9 +244,8 @@ public static class IrJsonReader
     }
 
     /// <summary>
-    /// Refuses a label that says more or less than the document (decisions 0024 and 0162: labelled by content): a parameter's inferred
-    /// content, or why it isn't inferred, a whole number or a reason a key may not be usable, in a document labelled before 0.49, by
-    /// its path, and a document labelled 0.49 that holds none, by its label's; the definition of a user's type in a document labelled 0.46 or 0.47, by its map's path, and a document
+    /// Refuses a label that says more or less than the document (decisions 0024 and 0162: labelled by content): anything 0.49 added
+    /// (<see cref="IrDocument.FirstInferredContent"/>), in a document labelled before 0.49, by its path, and a document labelled 0.49 that holds none, by its label's; the definition of a user's type in a document labelled 0.46 or 0.47, by its map's path, and a document
     /// labelled 0.48 that holds none, by its label's; a side that says <c>optional</c> in a document labelled 0.46, by the side's path,
     /// and a document labelled 0.47 in which no side does, by its label's. Why: docs/decisions/0166-a-side-may-say-optional.md,
     /// docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md and

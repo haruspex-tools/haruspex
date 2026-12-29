@@ -87,6 +87,9 @@ public class QuickStartTests
 
         Assert.True(exitCode == 0, $"{Page}: the command exited with {exitCode.ToString(CultureInfo.InvariantCulture)}:\n{error}");
         Assert.True(error.ToString().Length == 0, $"{Page}: the command reported problems the page doesn't show:\n{error}");
+        Assert.Equal(Text(Block("printed").Text), Text(output.ToString().Replace(temp.Path.Replace('\\', '/'), "out", StringComparison.Ordinal)));
+        var page = File.ReadAllText(Path.Combine(RepositoryPaths.Root, Page));
+        Assert.All(Directory.GetFiles(temp.Path).Select(Path.GetFileName), f => Assert.Contains(f!, page, StringComparison.Ordinal));
         return (File.ReadAllText(Path.Combine(temp.Path, HaruspexCli.ZodFileName)), File.ReadAllText(Path.Combine(temp.Path, HaruspexCli.MssqlFileName)));
     }
 

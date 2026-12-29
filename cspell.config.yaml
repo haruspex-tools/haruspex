@@ -274,6 +274,8 @@ ignoreRegExpList:
   - /\bParameterizedDataTypeReference\b/g
   - /\bProcedureAnalyzer\b/g
   - /\bOptimizerHints?\b/g
+  # The name of a set of rules for T-SQL, which the README names among the other tools to consider.
+  - /\bT-SQL Analyzer\b/g
   # XML Schema's built-in type xs:normalizedString, and .NET's name for it (XmlTypeCode.NormalizedString).
   - /\b[Nn]ormalizedString\b/g
   # SQL Server 2025's function VECTOR_NORMALIZE, which haruspex types (Typer.Vectors.cs), and the catalogue's code and member

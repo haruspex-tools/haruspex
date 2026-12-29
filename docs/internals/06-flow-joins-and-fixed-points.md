@@ -37,7 +37,7 @@ type and replaces it (or joins it, when the assignment may not happen); an `INSE
 `SELECT` appends a result set. Each statement's outcome is three states, not one (`Outcome`): where control goes next, and
 what reaches a `BREAK` or a `CONTINUE`, which a loop joins in at its exit and its head.
 
-Here the loop's body may or may not assign the note, and the server may stop the loop at any round:
+Here the loop's body may or may not assign the note, and the walk doesn't count rounds, so it takes the loop to end after any number of them:
 
 ```sql haruspex-example
 CREATE TABLE shop.product
@@ -84,8 +84,9 @@ export type RestockNote = z.infer<typeof RestockNoteSchema>
 ```
 
 `@note` is never null: on every path it holds either the literal it was declared with or a product's name, which is
-`NOT NULL`, and the join of two non-null values is non-null. `@round + 1` may overflow, which is NULL under a caller's
-options, so `rounds` may be null, whichever pass of the loop it came from.
+`NOT NULL`, and the join of two non-null values is non-null. The loop ends at 3, so
+`@round + 1` never overflows here. But haruspex keeps no variable's value, only a description of it, and can't see that. It claims what
+holds of any `int` plus one, which is NULL on overflow under a caller's options, so `rounds` may be null.
 
 ## Where paths meet
 

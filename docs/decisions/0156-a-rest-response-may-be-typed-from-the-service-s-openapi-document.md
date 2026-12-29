@@ -66,7 +66,9 @@ the document doesn't give for every status, or gives in a form haruspex can't re
 - **A keyword not translated.** An assertion that only refuses values (`minimum`, `pattern`, `uniqueItems`, `not`, `if`, `then`,
   `else`, …) is not checked, and is warned of once for the document for each keyword (HAR3151), as in any declared JSON Schema.
   This is sound because a JSON Schema's keywords are conjoined: a value is valid only where every keyword accepts it, so leaving
-  one out can only accept more values, never fewer. `not` and `if`, `then` and `else` are no exception, since each only adds a
+  one out can only accept more values, never fewer, unless another keyword's reach depends on it. Two do: `prefixItems` limits the
+  items that `items` speaks for, and `patternProperties` the keys that `additionalProperties` does. So a keyword that isn't
+  translated is kept by name, and beside one of those two every item is any JSON, or the object stays open. `not` and `if`, `then` and `else` are no exception, since each only adds a
   condition the value must also meet. The type is then wider than the document's, and every value the document allows passes it. Any other keyword, one neither of JSON Schema nor of OpenAPI, and not an `x-` extension, may allow
   values the type would refuse (a misspelt `nullable`, or `nullable` in 3.1), so it makes the operation's response unknown,
   naming it.

@@ -351,7 +351,7 @@ What differs is what each target is:
 
 | | Zod | JSON Schema |
 |---|---|---|
-| What a value is | what the mssql driver hands over: in a rowset, a date is a `Date` and a `bigint` a string | JSON, as `FOR JSON` writes it, a rowset's rows as `FOR JSON PATH, INCLUDE_NULL_VALUES` writes them ([decision 0051](../decisions/0051-one-json-schema-document-per-module-every-value-as-json.md)) |
+| What a value is | what the mssql driver hands over: in a rowset, a date is a `Date` and a `bigint` a string | JSON, as `FOR JSON` writes it, a rowset's rows as `FOR JSON PATH, INCLUDE_NULL_VALUES` writes them, but for a column that holds JSON, which stays a string ([decision 0051](../decisions/0051-one-json-schema-document-per-module-every-value-as-json.md)) |
 | Order and recursion | declared before use; a getter for a reference back into a cycle | no order; `$ref` |
 | A union | the first variant that accepts, which a stripping object can take wrongly, so variants exclude each other's keys | `anyOf`, each object variant refusing the keys only the others have: validation keeps nothing, so which variant accepts doesn't matter, but an object that allows other keys would otherwise accept a mix of two |
 | Identical shapes | declared once, each type exported under its own name as it | each name a definition, since every definition can be referred to and each says where it comes from |
@@ -361,7 +361,7 @@ describes what the mssql driver hands a TypeScript application, because that is 
 Schema describes JSON, because JSON is all a JSON Schema validates. A rowset isn't JSON until something writes it as JSON, and
 each language's driver hands it over in its own types, so the JSON Schema takes the one form that belongs to no driver: the one
 SQL Server itself writes. The tests hold each to its own: `ZodAcceptanceTests` parses rows as the driver delivers them, and
-`JsonSchemaAcceptanceTests` validates the same rows as SQL Server's `FOR JSON PATH, INCLUDE_NULL_VALUES` writes them.
+`JsonSchemaAcceptanceTests` validates the same rows as SQL Server's `FOR JSON PATH, INCLUDE_NULL_VALUES` writes them, with a `json` column written back as a string.
 
 And what each can't say, which its output widens and notes:
 

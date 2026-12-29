@@ -17,9 +17,9 @@ rounds to 99999999999999997748809823456034029568, inside the range the column al
 
 **The reader gives haruspex's own verdict.** `IrPackageReaderTests` asks both readers about the same texts: every committed
 document, every broken file of `IrReaderSchemaAgreementTests`, and two samples with each value replaced, removed or given twice,
-about 17,000 texts. They agree on all of them but two kinds, and a third the tests ask about alone. The format refuses each and haruspex's reader takes
-it: an empty map of `assemblies`, a reason of the rule `null-accepted` among the reasons of a combined field's side, and an
-endpoint's `method` that is none of the five. No writer writes any of them.
+about 17,000 texts. The test allows no exception: of each text it asks about, both read it or both refuse it. At first haruspex's reader took three kinds of
+document the format refuses, and since 14 Dec 2026 it refuses them too: an empty map of `assemblies`, a reason of the rule `null-accepted`
+among the reasons of a combined field's side, and an endpoint's `method` that is none of the five.
 
 **What a type can't say.** A keyword with no counterpart in a TypeScript type, such as `minItems`, leaves the type wider, and the
 comment above it names the keyword. A keyword the script doesn't know stops it, so a rule of a new kind is never left out
@@ -27,7 +27,8 @@ unnoticed. An object's `anyOf` becomes a union, so that `nullable: true` gives a
 
 **A limit.** The package reads a document nested 500 levels deep, where haruspex's reader reads 1,000. The checks call themselves
 once or more at each level, and about 1,000 is as far as they go on the stack Node gives by default. A deeper document is refused
-by name rather than by a stack overflow. The deepest in haruspex's own tests nests 15.
+by name rather than by a stack overflow. The package also refuses a file that starts with a byte order mark, which the format
+doesn't allow and haruspex's command passes over. The deepest in haruspex's own tests nests 15.
 
 **Alternatives.**
 

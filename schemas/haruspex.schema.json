@@ -270,7 +270,7 @@
       }
     },
     "acknowledge": {
-      "description": "Warnings read and to be lived with, each named by its code and its subject together, never by its code alone, and with why. An acknowledged warning is counted rather than said on each run (--verbose lists it); an entry that matches no warning in a run is a warning itself. Only warnings about the source that name a subject can be acknowledged: HAR1003, HAR1007, HAR1008 and HAR2101. Each code and subject is acknowledged once.",
+      "description": "Warnings read and to be lived with, each named by its code and its subject together, never by its code alone, and with why. An acknowledged warning is counted rather than said on each run (--verbose lists it); an entry that matches no warning in a run is a warning itself. Only HAR1003, HAR1007, HAR1008 for a build target and HAR2101 can be acknowledged, each by the subject it names. Each code and subject is acknowledged once.",
       "type": "array",
       "uniqueItems": true,
       "items": {
@@ -400,7 +400,7 @@
   },
   "$defs": {
     "service": {
-      "description": "An external REST service and its OpenAPI document (3.0 or 3.1, in JSON).",
+      "description": "An external REST service and its OpenAPI document (3.0 or 3.1, in JSON or YAML).",
       "type": "object",
       "properties": {
         "url": {

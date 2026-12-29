@@ -7,8 +7,8 @@
 - **A short default.** A run that succeeds prints its summary first, on standard output: what it typed and wrote, then what
   changed since the last run. Errors and warnings follow in full on standard error, as compilers write them. Notes, one for
   each unknown, are counted by reason, each reason's code linking its page; `--verbose` lists them, grouped by the object
-  they are in, and `--quiet` prints errors only. A run that fails gives its errors, then one closing line, as a compiler
-  does. Paths below the working directory are shown from it.
+  they are in, and `--quiet` prints errors only. A run that fails gives its errors, then, where they don't say it
+  themselves, a closing line with their count or what to do about them. Paths below the working directory are shown from it.
 - **What changed since the last run.** `generate` reads the IR it is about to write over and compares it with the one it
   writes, claim by claim, as `check` does (decision 0050), and unknowns by their object, path and reason. A run that changes
   nothing is one line. A first run, or an earlier IR of another version or that doesn't read, says why it can't compare and

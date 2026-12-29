@@ -102,6 +102,10 @@ public class ConfigSchemaTests
         ["a folder that isn't there"] = ("""{ "references": ["no-such-folder"] }""", "HAR3021", "A file or folder that is not there"),
         ["a schema file that isn't there"] = ("""{ "columns": { "shop.orders.settings": { "jsonSchema": "no-such.schema.json" } } }""", "HAR3001", "A file or folder that is not there"),
         ["an endpoint declared twice"] = ("""{ "endpoints": [{ "url": "https://billing.example/plans", "method": "GET", "response": "a.json" }, { "url": "https://billing.example/plans", "method": "GET", "response": "b.json" }] }""", "HAR3003", "An endpoint declared twice"),
+        ["a service declared twice"] = ("""{ "services": [{ "url": "https://billing.example", "openapi": "a.json" }, { "url": "https://BILLING.example", "openapi": "b.json" }] }""", "HAR3003", "A service declared twice"),
+        ["a column in two spellings"] = ("""{ "columns": { "shop.orders.settings": { "jsonSchema": "settings.json" }, "[shop].[orders].[settings]": { "jsonSchema": "settings.json" } } }""", "HAR3003", "One thing named in two spellings"),
+        ["an OpenAPI document over http"] = ("""{ "services": [{ "url": "https://billing.example", "openapi": "http://billing.example/openapi.json" }] }""", "HAR3001", "An OpenAPI document's URL that isn't `https`"),
+        ["a JSON Schema by its URL"] = ("""{ "columns": { "shop.orders.settings": { "jsonSchema": "https://billing.example/settings.json" } } }""", "HAR3112", "A JSON Schema given by its URL"),
         ["a rowset that isn't an object"] = ("""{ "procedures": { "sales.search": { "results": { "rowset": { "type": "string" } }, "why": "dynamic SQL" } } }""", "HAR3101", "A declared JSON Schema haruspex can't type"),
     };
 
@@ -113,6 +117,8 @@ public class ConfigSchemaTests
     {
         var (config, code, rule) = ReaderOnlyCases[name];
         using var folder = new TempDirectory();
+        // A schema a case may name, so that the reader gets past reading it to the rule the case breaks.
+        File.WriteAllText(Path.Combine(folder.Path, "settings.json"), """{ "type": "object" }""");
 
         Assert.Empty(Schemas.SchemaErrors.Of(HaruspexSchema.Config, config));
         var read = ConfigReader.Read(Encoding.UTF8.GetBytes(config), Path.Combine(folder.Path, "haruspex.json"), folder.Path, new ReservedWords(TypeScriptNames.Language, TypeScriptNames.IsReserved));

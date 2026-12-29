@@ -26,7 +26,7 @@ database, so it needs no credentials and no data. And it follows one rule: **nev
 A hand-written type describes the values its author expects. A type haruspex writes is a claim about every value the
 database can produce: for any rows its tables can hold, and any arguments its parameters accept, under the session the
 callers declare and the few assumptions [listed below](#what-it-guarantees-and-what-it-cant-see), which no source can show.
-Not today's data, not the usual case, every case. Most of what makes haruspex different follows from that one choice:
+Not today's data, not the usual case, every case. Most of how haruspex behaves follows from that one choice:
 
 - **It is looser than intuition where the engine allows more.** `COUNT(*)` is nullable, because SQL Server returns NULL
   past 2,147,483,647 rows under session options the caller controls.
@@ -81,7 +81,7 @@ haruspex: 3 procedures, 1 unknown. Wrote src/db/haruspex.ir.json and src/db/haru
 1 unknown, as before (--verbose lists them).
 ```
 
-When nothing changed, that is one line: `haruspex: nothing changed since the last run: 3 procedures, 1 unknown`. In CI,
+When nothing changed, that is one line: `haruspex: nothing changed since the last run: 3 procedures, 1 unknown (--verbose lists them).` In CI,
 `haruspex check` fails when the module in the output folder, the one committed, would change, or when what a selected procedure
 returns is unknown and not declared, with annotations in GitHub Actions; [the command line](docs/command-line.md) has the rest. Keep the output folder out of your formatter: in `.prettierignore`, or as an
 exclusion in Biome's `files.includes` (`"includes": ["**", "!src/db"]` for `src/db`). Otherwise a formatter (Prettier, Biome,
@@ -682,6 +682,10 @@ cd haruspex
 dotnet build
 ```
 
+If the build stops with NU1901, NU1902, NU1903 or NU1904, an advisory has been published against one of the packages haruspex is built with. Pull the latest
+`main`, or set `NuGetAudit=false` in the environment to build the commit you have
+([why it stops](CONTRIBUTING.md#building-and-testing)).
+
 ### A preview from npm tarballs
 
 **This is a preview**, of a commit on `main` rather than a release, for trying a change before a release carries it. A CI
@@ -763,14 +767,51 @@ what no test can observe is [stated as an assumption](#what-it-guarantees-and-wh
 - **Applications that own their schema.** An ORM such as EF Core, Prisma or Drizzle fits better: there the application
   owns the model, and here the database does.
 - **Anyone wanting an API generated over the database**: Data API Builder, PostGraphile or Hasura.
-- **Databases other than SQL Server.** For PostgreSQL, pgtyped, sqlc or Kysely with `kysely-codegen`.
-- **Code that builds its SQL at run time.** A typed query builder such as Kysely types it where it is built.
+- **Databases other than SQL Server.** [Other tools to consider](#other-tools-to-consider) says which databases each works with.
+- **Code that builds its SQL at run time.** A typed query builder such as Kysely types it where it is built, and
+  `kysely-codegen` writes its types from the database.
 - **Databases with no project and no DACPAC.** Extract a DACPAC first, with SqlPackage's `/Action:Extract`. An extract can't
   say whether a primary key's or unique constraint's index is enabled, so its keys give no "at most one row"
   ([decision 0120](docs/decisions/0120-an-extract-s-key-constraints-are-no-key.md)); a package built from the project keeps them.
 - **Anyone who needs a supported tool.** This is a personal open-source project with
   [no support commitment](SUPPORT.md).
 - **Anyone who won't use code written by AI.** Better to know before you start.
+
+## Other tools to consider
+
+The question haruspex answers is what a query returns, for SQL Server. For other questions about your SQL, or for another
+database, these may serve you better. Several work with databases haruspex doesn't read. Each is described from its own
+documentation, as it stood in December 2026.
+
+- **Follow a column through procedures, triggers and temporary tables:** [`tsql-lineage`](https://github.com/tarodo/tsql-lineage).
+  It follows values through variables, cursors and dynamic SQL the code itself builds, lists its limits, and has a benchmark whose
+  expected answers a real server confirms.
+  *Databases:* SQL Server.
+- **See what fails when a column is dropped, or what nothing uses:**
+  [`static-sql-lineage`](https://github.com/piotr-yuxuan/static-sql-lineage). It answers from a folder of SQL in one command,
+  reports what it couldn't trace, and documents the exceptions.
+  *Databases:* Databricks, DuckDB, PostgreSQL, Redshift, Snowflake and SQL Server.
+- **Compare two versions of a schema by how breaking each change is:** [InfoTracker](https://pypi.org/project/InfoTracker/). It
+  grades each change, and writes column lineage in the open OpenLineage format.
+  *Databases:* SQL Server, and the SQL that dbt compiles.
+- **Let an agent map which objects depend on which:** [`sql-spider`](https://github.com/royashbrook/sql-spider). It is an agent
+  skill, and its check passes once every object the SQL names has been found and all of them connect.
+  *Databases:* SQL Server and SQLite.
+- **Build an editor or a tool over SQL:** [`sqllens`](https://github.com/NiclasOlofsson/sqllens). It is a TypeScript library that
+  reads unfinished SQL, infers types and follows columns, and leaves unknown what it can't derive.
+  *Databases:* BigQuery, Databricks, DuckDB, MySQL, PostgreSQL, Redshift, Snowflake, SQL Server, SQLite and
+  Trino, and [engines derived from them](https://github.com/NiclasOlofsson/sqllens#dialects).
+- **Hold SQL to a set of rules:** [`T-SQL Analyzer`](https://github.com/ErikEJ/SqlServer.Rules). It has over 140 rules, and checks
+  them in an editor, in a database project's build, at the command line or when an agent calls it.
+  *Databases:* SQL Server and Azure SQL.
+- **Get types for a TypeScript application's queries on PostgreSQL:** [PgTyped](https://github.com/adelsz/pgtyped). It types queries
+  in `.sql` files and in the code.
+  *Databases:* PostgreSQL.
+- **Generate code from the queries you write:** [sqlc](https://sqlc.dev). It writes type-safe code in Go, Kotlin, Python and
+  TypeScript, and in other languages through plugins.
+  *Databases:* MySQL and PostgreSQL; for Go also SQLite, ClickHouse, DuckDB, Spanner and SQL Server, in beta.
+
+Is yours missing, or described wrongly? Please open an issue.
 
 ## Licence
 

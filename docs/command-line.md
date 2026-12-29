@@ -176,25 +176,17 @@ haruspex.json: warning HAR4204: the result sets of 3 procedures are unknown: EXE
 
 ## `init`
 
-`haruspex init` looks below the working directory, four folders deep, for the database: one `.sqlproj` first, then one
-`.dacpac` (in `bin` too, where a build writes one, leaving out the packages of SQL Server's system databases a build copies
-beside it), then a folder of `.sql` files. Hidden folders, `node_modules`, and `bin` and `obj` for anything but a DACPAC, are
-passed over. The folder is the deepest that holds every script a folder source takes something from: a script the folder reader
-passes over whole (queries, `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `EXEC`, `SET NOCOUNT`) changes nothing about the database, and
-any other (a definition, an `ALTER`, a `DROP`, an `sp_rename`, a `NOCHECK`, a bulk load, a `SELECT … INTO` a permanent table, one that doesn't parse) may,
-so it is read. So the application's query files in a folder of their own, beside the database's, are not read as the database's
-scripts; init names such a folder, for you to add as [`queries`](configuration.md#query-files-queries) if that is what it holds. A query script in a folder that
-holds none of the database's scripts but has one further down, so that the folder can't be named, is named as itself: left out,
-with the `queries` entry that would type it, or read as the database's and not typed, with the database's scripts below its
-folder, which keep the folder in the source. When the folder that holds every
-database script would hold one too, the source is instead [the list](configuration.md#several-folders-source-as-a-list) of the
-folders directly below it that hold the database's scripts (`"source": ["procedures", "tables"]`), which leaves the others out.
-Where one of those scripts is directly in that folder, which a list of folders can't name, init reads the folder, says it holds
-the query files, and names the folders and scripts of the database, for you to put together in one folder of their own. A
-folder of query files inside one of the listed folders is read as that folder's, and named with it. A folder source reads every `.sql` file below it
-([the configuration](configuration.md#reading-a-folder-of-scripts-source)), so this
-keeps the application's own folder, with its installed packages, out of the source. It writes a `haruspex.json` that reads it,
-types every procedure of each schema that has one, and writes to `src/db`, or `generated` when there is no `src` folder:
+`haruspex init` finds the database's files below the working directory and writes a `haruspex.json` that reads them, types every
+procedure of each schema that has one, and writes to `src/db`, or to `generated` when there is no `src` folder. It never writes over a
+config file. For a project whose scripts are in `database`, beside an `src` folder, it prints:
+
+```text
+haruspex: wrote haruspex.json, which reads database and types every procedure in audit and sales, written to src/db.
+Next, run haruspex generate. Then narrow each schema's "include" to the procedures the application calls.
+Keep src/db out of your formatter (in .prettierignore, or as "!src/db" after "**" in Biome's files.includes): haruspex check fails on a file a formatter restyled.
+```
+
+and writes:
 
 ```jsonc
 // haruspex's settings, written by haruspex init. Each is described in
@@ -218,19 +210,47 @@ types every procedure of each schema that has one, and writes to `src/db`, or `g
 }
 ```
 
+### How init chooses the source
+
+Init looks four folders deep, for one `.sqlproj` first, then one `.dacpac`, then a folder of `.sql` files. It looks for a DACPAC in `bin`
+too, where a build writes one, leaving out the packages of SQL Server's system databases a build copies beside it. Hidden folders,
+`node_modules`, and `bin` and `obj` for anything but a DACPAC, are passed over.
+
+A folder source reads every `.sql` file below it ([the configuration](configuration.md#reading-a-folder-of-scripts-source)), so init
+tells the database's scripts from the application's query files. A **query file** here is a script the folder reader passes over whole
+(queries, `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `EXEC`, `SET NOCOUNT`), since it changes nothing about the database. Any other
+may, so it is one of the **database's scripts**: a definition, an `ALTER`, a `DROP`, an `sp_rename`, a `NOCHECK`, a bulk load, a
+`SELECT … INTO` a permanent table, or one that doesn't parse.
+
+The source is the deepest folder that holds every one of the database's scripts, which keeps the application's own folder, with its
+installed packages, out of it. Where query files are near them:
+
+- **In a folder of their own, outside that one**, they aren't read as the database's scripts. Init names the folder, for you to add as
+  [`queries`](configuration.md#query-files-queries) if that is what it holds.
+- **In the folder that would be the source**, the source is instead [the list](configuration.md#several-folders-source-as-a-list) of
+  the folders directly below it that hold the database's scripts (`"source": ["procedures", "tables"]`), which leaves the others out.
+- **In that folder, with one of the database's scripts directly in it too**, which a list of folders can't name, init reads the folder,
+  says it holds the query files, and names the folders and scripts of the database, for you to put together in one folder of their own.
+- **In a folder inside one of the listed folders**, they are read as that folder's, and named with it.
+- **In a folder that has the database's scripts only further down**, so that the folder can't be named, each is named as itself. It is
+  either left out, with the `queries` entry that would type it, or read as the database's and not typed, with the database's scripts
+  below its folder, which keep the folder in the source.
+
+### What else init says
+
 Two schemas can have procedures whose generated names are the same, since [a name leaves its schema
 out](configuration.md#naming). Init then gives one of the two a `prefix`, its own name, and says so: the schema with the most procedures
 keeps its names, or the first in ordinal order where they have as many. It names each pair no prefix settles, for you to
 name in `procedures` first. A schema that scripts write in two cases is one block, in the spelling most of its procedures use.
 
-When reading the source finds errors, init says them, writes the file and ends in 1. A script that doesn't parse can hide a schema, so
+When reading the source finds errors (a script that doesn't parse, a project file that isn't one), init says them, writes the file and
+ends in 1. A script that doesn't parse can hide a schema, so
 correct the errors, remove `haruspex.json` and run init again. A single `.sql` file isn't a source: init asks for its folder, and ends in 2.
 
 The `session` line is written commented out, so nothing is assumed of the callers until you uncomment it: another caller, such
 as an agent job, may set less than the driver ([the callers' session](configuration.md#the-callers-session-session)).
 
-It prints what it chose and the next command. When reading the source finds errors (a script that doesn't parse, a project
-file that isn't one), it prints them, keeps the file it wrote, and fails (exit code 1). It never writes over a config file (HAR6021). When it finds nothing it says so
+Where a config file is already there, init stops (HAR6021). When it finds nothing it says so
 (HAR6022), and when it finds two project files, or two DACPACs and no project file, it names them and asks for one (HAR6023):
 `haruspex init Sales/Sales.sqlproj`. [The configuration](configuration.md) describes every setting the file can have.
 
@@ -312,12 +332,13 @@ module has:
 |---|---|
 | `config` | The config file `--config` named or `--all` found; null when the run looked for one. |
 | `out` | The output folder, once settled. |
+| `baseline` | The baseline `generate` combined the module with, or `check` judged it against; null when there was none. |
 | `exitCode` | The module's exit code. |
 | `typed` | How many `procedures` and `queryFiles` it types; null when the run failed before inferring. |
 | `written` | The files `generate` wrote, the IR first. |
 | `removed` | The files `generate` removed: those the last run's list of files named that this run didn't write ([the files generate removes](configuration.md#the-files-generate-removes)). Empty for `check`. |
 | `unknowns` | Their `count`, and `byReason`: each reason as the IR names it, the code of its note, and how many. |
-| `sinceLastRun` | For `generate`: `compared` false with `why`, or true with the `changes` (each with its `kind`, such as `became-nullable`, `object`, `path`, `before`, `after` and the `text` the report prints), `newUnknowns`, `resolvedUnknowns`, `unchangedUnknowns` and `rewritten`. Null for `check`. |
+| `sinceLastRun` | For `generate`: `compared` false with `why`, or true with the `changes` (each with its `kind`, such as `became-nullable`, `object`, `path`, `before`, `after` and the `text` the report prints), `newUnknowns`, `resolvedUnknowns`, `unchangedUnknowns`, `rewritten` (the emitted files whose text changed though no claim did, or that the last run didn't write), `irRewritten` (whether the IR's text did) and `recorded` (the script files whose text the IR records anew). Null for `check`. |
 | `acknowledged` | The warnings the config file's `acknowledge` names, each as a diagnostic with its `subject` and `why`. |
 | `diagnostics` | Everything else the run found, notes included: each `code`, `severity`, `message`, `file`, `line`, `column` (null where there is none) and `help`, the code's page. |
 

@@ -38,9 +38,17 @@ dotnet run --project src/Haruspex.Cli -- generate tests/corpus/sql-server-sample
 
 No package of haruspex is published yet, so `dotnet run` restores its packages and builds it first, which takes a few
 minutes the first time and seconds after that. Then it reads every `.sql` file in the folder (here one, `instawdb.sql`),
-infers the procedure `--include` names, and writes three files to `out`: `haruspex.ir.json`, the IR, which records what
-haruspex inferred and why; `haruspex.zod.ts`, the schemas and types; and `haruspex.mssql.ts`, the function that calls the
-procedure. It prints one line saying so.
+infers the procedure `--include` names, and prints what it wrote:
+
+```text haruspex-start printed
+haruspex: 1 procedure, no unknowns. Wrote out/haruspex.ir.json, out/haruspex.zod.ts and out/haruspex.mssql.ts.
+First output in out, so nothing to compare with.
+```
+
+`haruspex.ir.json` is the IR, which records what haruspex inferred and why; `haruspex.zod.ts` holds the schemas and types; and
+`haruspex.mssql.ts` the function that calls the procedure. A fourth file, `haruspex.files.json`, lists the files written, so that a
+later run can [remove one it no longer writes](configuration.md#the-files-generate-removes). In your own project, commit it with the
+others. If the build stops with an error from NU1901 to NU1904, see [Install](../README.md#install).
 
 In your own project, add the output folder to `.prettierignore`, or to Biome's `files.includes` as an exclusion after `"**"` (`"includes": ["**", "!src/db"]`): otherwise a formatter (Prettier, Biome, an editor's format on save) restyles the generated files, and `haruspex check` then fails, since it compares each file with what haruspex writes.
 

@@ -20,8 +20,8 @@ public sealed record IrDocument(
     EquatableArray<IrUnknown> Unknowns)
 {
     /// <summary>
-    /// The IR format's newest version, which labels a document holding what it added: a parameter's JSON inferred from the body's
-    /// reads, or why it isn't (<see cref="HoldsInferredContent"/>). No release has carried it, so it may still change. The IR is versioned
+    /// The IR format's newest version, which labels a document holding anything it added, such as a parameter's JSON inferred from the
+    /// body's reads (<see cref="FirstInferredContent"/> lists them all). No release has carried it, so it may still change. The IR is versioned
     /// separately from the tool, because it is a file that other programs read: a change a reader would notice changes this. 0.46 is
     /// the format reset before haruspex's first release (<see cref="ResetVersion"/>); a later version is labelled by content, so that
     /// a reader of an earlier one goes on reading every document that uses nothing newer (<see cref="Version"/>).
@@ -58,8 +58,8 @@ public sealed record IrDocument(
     public static IReadOnlyList<string> ReadableVersions { get; } = [ResetVersion, OptionalSideVersion, UserTypesVersion, CurrentVersion];
 
     /// <summary>
-    /// The version the document is labelled with: the oldest that says all it says. <see cref="CurrentVersion"/> when it holds a
-    /// parameter's inferred content or why it isn't inferred, else <see cref="UserTypesVersion"/> when it holds the definition of a
+    /// The version the document is labelled with: the oldest that says all it says. <see cref="CurrentVersion"/> when it holds
+    /// anything 0.49 added (<see cref="FirstInferredContent"/>), else <see cref="UserTypesVersion"/> when it holds the definition of a
     /// user's type, else <see cref="OptionalSideVersion"/> when a field's side says <see cref="IrPresence.Optional"/>, else
     /// <see cref="ResetVersion"/>, so that a document holding none of them is written byte for byte as before 0.47. Why:
     /// docs/decisions/0166-a-side-may-say-optional.md,

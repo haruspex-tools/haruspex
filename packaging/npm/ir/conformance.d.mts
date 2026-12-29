@@ -37,16 +37,17 @@ export type ConformanceOptions = {
   /**
    * What `check` is given.
    * - `"mssql"`: what the `mssql` driver hands a Node application: a `Date`, a `Buffer`, a `bigint` as a string, and a JSON result
-   *   parsed. A `decimal` is worked out as the driver does, so its last digit may not be the nearest number's. It needs Node. One
+   *   parsed, as `recordset[0]` holds it from a pool made with `parseJSON: true`. A `decimal` is worked out as the driver does, so its last digit may not be the nearest number's. It needs Node. One
    *   thing differs: a byte of a `varchar` that its code page gives no character is U+FFFD from the driver, and here the control
    *   character SQL Server makes of it.
    * - `"json"`: the results' JSON as a string, with every digit SQL Server wrote: for a backend that parses for itself, or whose
    *   output runs in another process. A rowset is a list of objects, each value as `FOR JSON` writes it, and nulls included. A
    *   number handed back as a bigint or a string must have every digit; a JavaScript number may be the nearest one.
+   *   What `check` hands back is values here too, not text: parse what your own process wrote.
    *
    * In both, a JSON result with no value is null, and a rowset that didn't arrive is an empty list. A rowset's columns with no name
-   * share the key `""`, as the `mssql` driver gives them: one is its value, several are a list, and nulls before the first value
-   * are dropped.
+   * share the key `""`, as the `mssql` driver's `execute()` gives them: one is its value, several are a list, and nulls before the
+   * first value are dropped. On its default back end, tedious, its `query()` and `batch()` keep those nulls.
    */
   readonly view: "json" | "mssql";
   /**
