@@ -34,7 +34,7 @@ constructs this front end gives each reason for:
 | `no-branch-matched` | `CASE` without `ELSE` |
 | `null-literal` | a `NULL` literal, bare, converted, or a result of `CASE`, `IIF` or `CHOOSE`; a JSON `null` in a JSON literal |
 | `out-of-range` | `CHOOSE` with an index that may be out of range; a string function given a code, position, count or length it can't use (`CHAR`, `ASCII`, `STUFF`, `QUOTENAME`, …); `PARSENAME` given a part the name doesn't have, `DB_NAME` an id of no database the caller can see; `REGEXP_SUBSTR` given an occurrence or group past the matches |
-| `read-twice` | `COALESCE` whose argument holding a subquery or a call is read a second time |
+| `read-twice` | `COALESCE` whose argument holding a subquery or a call is read a second time; an inline function's parameter that the function tests, given such an argument |
 | `null-when-equal` | `NULLIF` |
 | `json-null-or-absent` | a column `OPENJSON` reads, `JSON_VALUE` |
 | `empty-frame` | an aggregate, `FIRST_VALUE` or `LAST_VALUE` over a `ROWS` frame that may leave out the current row |
@@ -323,7 +323,7 @@ are in the inference reference ("APPLY", "PIVOT and UNPIVOT", "Views"). For the 
 - A view's columns carry their reasons from its definition: a `nullable-column` names the base table's column, an
   `unmatched-row` or `unmatched-lateral-row` inside the view points into the view's file.
 - A `PIVOT`'s `IN` column has `empty-aggregate` at its aggregate, but for `COUNT` and `COUNT_BIG`, which are 0 where no row
-  matches. An `UNPIVOT`'s value column has no null rule, and its name column carries its `IN` columns' names as a value set
+  matches. An `UNPIVOT`'s value column has no null rule, but for `computed-again` and the reasons beside it where a listed column may be computed again, and its name column carries its `IN` columns' names as a value set
   from the engine.
 
 ## Expressions, table-valued functions and read-uncommitted
@@ -344,7 +344,7 @@ rules, each observed, are in the inference reference ("Expressions", "Table-valu
   overflow (to a wider type, a string long enough, a date into a string) does not have it.
 - **`failed-conversion`**: `TRY_CAST`, `TRY_CONVERT` or `TRY_PARSE` of a value that may not convert, which is NULL rather than an error.
 - `COALESCE` and `ISNULL` are never null when an argument is never null, except that `COALESCE` reads an argument with a
-  subquery or a call twice, so one before the never-null argument keeps its reasons, and that `ISNULL` keeps `computed-again` where its first argument may be null and may be computed again (but for gaps, of which decision 0150 gives those known so far), and that both can be null over a row an
+  subquery or a call twice, so one before the never-null argument keeps its reasons, and that `ISNULL` keeps `computed-again` where its first argument may be null and may be computed again, and that both can be null over a row an
   `INSTEAD OF` trigger took: `ISNULL` keeps `proposed-row` where its first argument has it, and `COALESCE` where an argument that
   has it holds an `ISNULL`. `CONCAT` and `CONCAT_WS` are never null.
   String `+` is null when an operand is, which holds whether or not the session concatenates NULL as empty.
@@ -376,7 +376,8 @@ For the IR:
 - **`read-twice`**: a `COALESCE` whose argument holding a subquery or a call, before one never null, is read a second time
   after it was tested, and may then be NULL. It replaces the reasons that argument had: an argument tested NULL is passed
   over, so only its second read can make the `COALESCE` NULL. In 0.11 the argument's own reasons were given, which was
-  sound but named the wrong cause. No seed can reach it, as for `arithmetic-overflow`.
+  sound but named the wrong cause. No seed can reach it, as for `arithmetic-overflow`. An inline function's parameter that the function tests has it too, beside its own
+  reasons, where the caller gives it such an argument: SQL Server writes the argument out for each place the parameter is.
 - A branch knows its condition: in `CASE WHEN x IS NULL THEN 0 ELSE x END` the `ELSE`'s `x` is never null, whatever made it
   nullable (a column, an outer join, a `ROLLUP`), so the `CASE` is not.
 - **A choice of the type `json`** (a `CASE`, `IIF`, `COALESCE` or `UNION ALL` with any result of that SQL type) is JSON where it nests, of what
@@ -404,7 +405,7 @@ FULL OUTER JOIN") and its [`OPENJSON`](../src/Haruspex.SqlServer.Inference/READM
   query gives, `from` `{ "expression": "<location>" }` as for `CASE`), each converted to the column's type, left out when any has
   none or they are of different `match`. `INTERSECT` and `EXCEPT` give the left side's values only.
 - Its nullability: `UNION` and `UNION ALL` give every query's reasons (a `NULL` literal as `null-literal`), `INTERSECT` none
-  when either side has none and otherwise the left side's, `EXCEPT` the left side's. Its `cardinality` is `many` for a
+  when either side has none and otherwise the left side's, `EXCEPT` the left side's. An `INTERSECT` whose right side alone has none gives the left side's with `computed-again`, where that value may be computed again. Its `cardinality` is `many` for a
   `UNION`, at most the left side's for `EXCEPT` and the fewer side's for `INTERSECT`; no key passes through one.
 - A `FULL OUTER JOIN` makes both sides' columns nullable with **`unmatched-row`**, at each side, removed by a `WHERE` that proves
   the side's row, as for a left join; such a query is `many`. A `RIGHT JOIN` makes its left side's columns nullable with

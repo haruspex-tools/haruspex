@@ -54,14 +54,14 @@ export interface JobCardRow {
   status: "Cancelled" | "Done" | "In work" | "New"
   /**
    * JSON text, which parses to JobCardLinesText[].
-   * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).
+   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain desk.job_card lines_text
    */
   lines_text?: string | undefined
   lines: JobCardLine[]
   /**
-   * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).
+   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain desk.job_card line_ids
    */

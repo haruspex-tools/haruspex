@@ -33,7 +33,7 @@ export interface AuthorCardRowsRow {
   bio_card: string | null
   /**
    * JSON text, which parses to AuthorCardRowsBookList[].
-   * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).
+   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
    * Why: haruspex explain pay.author_card_rows book_list
    */
   book_list: string | null

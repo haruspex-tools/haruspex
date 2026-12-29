@@ -388,7 +388,7 @@ internal sealed partial class Typer
     /// overflow or a rounding to fewer places, either of which would make it NULL under a caller's session options (observed
     /// for ISNULL(@ti, 1000), and in PrecisionLossObservationTests), but where a is of a row an INSTEAD OF trigger took, or may be NULL and may be
     /// computed again: the server leaves the ISNULL out where something keeps a from being NULL, and then computes a again (observed:
-    /// Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it; decision 0150 says what the mark is known to miss). A value never
+    /// Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it). A value never
     /// null is a itself, with its facts; otherwise only a's type's facts hold, since b may be outside a's CHECK set, but for its
     /// value set: a's and b's converted to a's type (<see cref="JoinedSets"/>).
     /// </summary>

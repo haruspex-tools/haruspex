@@ -48,7 +48,7 @@ export interface ProductRefsResult2Summary {
   ref: unknown
   /**
    * JSON text, which parses to string[].
-   * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).
+   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
    * Why: haruspex explain store.product_refs '#2.summary<json>.tags'
    */
   tags: string | null

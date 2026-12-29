@@ -318,6 +318,13 @@ internal sealed partial class Typer
         Func<Typer, ScalarExpression, ReadScope, Value>? type, bool readsOnlyItsArguments = true, OtherForms otherForms = OtherForms.FormNotModelled, Clause reads = Clause.None, LevelNeeded? needs = null) =>
         new(function, arity, otherForms, rule, [.. nulls], [.. needs is null ? observedIn : [.. observedIn, LevelTableObserved]], reads, readsOnlyItsArguments, type, needs);
 
+    /// <summary>The row of a function a call of which gives one value throughout a statement (<see cref="FunctionTyping.OnceAStatement"/>), with the test that observed it.</summary>
+    private static FunctionTyping OnceAStatement(FunctionTyping row) => row with
+    {
+        OnceAStatement = true,
+        ObservedIn = [.. row.ObservedIn, "A_function_that_gives_one_value_throughout_a_statement_held_in_a_list_that_reads_no_table"],
+    };
+
     private static FunctionCall Call(ScalarExpression call) => (FunctionCall)call;
 
     private static FunctionTyping WindowRow(BuiltInFunction function, (int, int?) arity, string rule, IrNullRule[] nulls, string[] observedIn, WindowRule window, Clause reads = Clause.None, LevelNeeded? needs = null) =>
@@ -351,13 +358,13 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.ToDateTimeOffset, (2, 2), "datetimeoffset of the date's fractional digits", [ArithmeticOverflow], [Offsets], (a, e, s) => a.AtOffset(Call(e), s)),
         Typing(ScalarFunctions.AtTimeZone, null, "datetimeoffset of the date's fractional digits", [], ["At_time_zone_is_datetimeoffset_of_the_dates_fractional_digits_and_null_only_for_a_null_date_or_zone"], (a, e, s) => e is AtTimeZoneCall call ? a.AtTimeZone(call, s) : a.NotModelled(e, "no function of this name can be called.")),
         Typing(ScalarFunctions.IsDate, (1, 1), "int, 0 or 1, never null", [], ["Isdate_is_an_int_never_null", ZeroOrOne], (a, e, s) => Within(a.IsDate(Call(e), s), 0, 1, "ISDATE")),
-        Typing(ScalarFunctions.GetDate, (0, 0), "datetime, never null", [], [Now], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.DateTime), [], e), readsOnlyItsArguments: false),
-        Typing(ScalarFunctions.GetUtcDate, (0, 0), "datetime, never null", [], [Now], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.DateTime), [], e), readsOnlyItsArguments: false),
-        Typing(ScalarFunctions.SysDateTime, (0, 0), "datetime2(7), never null", [], [Now], (a, e, s) => a.Typed(new ScalarType(BuiltInType.DateTime2, Precision: 7), [], e), readsOnlyItsArguments: false),
-        Typing(ScalarFunctions.SysUtcDateTime, (0, 0), "datetime2(7), never null", [], [Now], (a, e, s) => a.Typed(new ScalarType(BuiltInType.DateTime2, Precision: 7), [], e), readsOnlyItsArguments: false),
-        Typing(ScalarFunctions.SysDateTimeOffset, (0, 0), "datetimeoffset(7), never null", [], [Now], (a, e, s) => a.Typed(new ScalarType(BuiltInType.DateTimeOffset, Precision: 7), [], e), readsOnlyItsArguments: false),
-        Typing(ScalarFunctions.CurrentTimestamp, null, "datetime, never null", [], [Now], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.DateTime), [], e), readsOnlyItsArguments: false),
-        Typing(ScalarFunctions.CurrentDate, null, "date, never null", [], [Now], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Date), [], e), readsOnlyItsArguments: false),
+        OnceAStatement(Typing(ScalarFunctions.GetDate, (0, 0), "datetime, never null", [], [Now], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.DateTime), [], e), readsOnlyItsArguments: false)),
+        OnceAStatement(Typing(ScalarFunctions.GetUtcDate, (0, 0), "datetime, never null", [], [Now], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.DateTime), [], e), readsOnlyItsArguments: false)),
+        OnceAStatement(Typing(ScalarFunctions.SysDateTime, (0, 0), "datetime2(7), never null", [], [Now], (a, e, s) => a.Typed(new ScalarType(BuiltInType.DateTime2, Precision: 7), [], e), readsOnlyItsArguments: false)),
+        OnceAStatement(Typing(ScalarFunctions.SysUtcDateTime, (0, 0), "datetime2(7), never null", [], [Now], (a, e, s) => a.Typed(new ScalarType(BuiltInType.DateTime2, Precision: 7), [], e), readsOnlyItsArguments: false)),
+        OnceAStatement(Typing(ScalarFunctions.SysDateTimeOffset, (0, 0), "datetimeoffset(7), never null", [], [Now], (a, e, s) => a.Typed(new ScalarType(BuiltInType.DateTimeOffset, Precision: 7), [], e), readsOnlyItsArguments: false)),
+        OnceAStatement(Typing(ScalarFunctions.CurrentTimestamp, null, "datetime, never null", [], [Now], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.DateTime), [], e), readsOnlyItsArguments: false)),
+        OnceAStatement(Typing(ScalarFunctions.CurrentDate, null, "date, never null", [], [Now], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Date), [], e), readsOnlyItsArguments: false)),
 
         // ---- strings ----
         Typing(ScalarFunctions.LTrim, (1, 2), "the string's length, varying", [], [Trims], (a, e, s) => a.Trim(Call(e), Call(e).Parameters[0], Call(e).Parameters.Count == 2 ? Call(e).Parameters[1] : null, s)),
@@ -423,7 +430,7 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.Degrees, (1, 1), "int, bigint or float, as the argument; decimal(38, s or 18) of a decimal; money of money", [ArithmeticOverflow], [Angles, DecimalAngles], (a, e, s) => a.Numeric(Call(e), s, n => a.Angle(n, degrees: true))),
         Typing(ScalarFunctions.Radians, (1, 1), "int, bigint or float, as the argument; decimal(38, s or 18) of a decimal; money of money", [ArithmeticOverflow], [Angles, DecimalAngles], (a, e, s) => a.Numeric(Call(e), s, n => a.Angle(n, degrees: false))),
         Typing(ScalarFunctions.Pi, (0, 0), "float, never null", [], [Trigonometry], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Float), [], e)),
-        Typing(ScalarFunctions.Rand, (0, 1), "float", [ArithmeticOverflow], ["Rand_is_a_float_null_only_for_a_null_seed_or_one_that_overflows_int", "Rand_is_computed_once_for_each_call_in_a_query_not_for_each_row", Levels], (a, e, s) => a.Rand(Call(e), s), readsOnlyItsArguments: false),
+        OnceAStatement(Typing(ScalarFunctions.Rand, (0, 1), "float", [ArithmeticOverflow], ["Rand_is_a_float_null_only_for_a_null_seed_or_one_that_overflows_int", "Rand_is_computed_once_for_each_call_in_a_query_not_for_each_row", Levels], (a, e, s) => a.Rand(Call(e), s), readsOnlyItsArguments: false)),
 
         // ---- conversions and choices ----
         Typing(ScalarFunctions.Cast, null, "the target type", [ArithmeticOverflow, IrNullRule.PrecisionLoss, IrNullRule.NullLiteral], ["Cast_and_convert_are_of_the_target_type_whatever_the_style", "The_conversion_chart_is_what_the_server_allows_implicitly_explicitly_or_not_at_all", LostPrecision], (a, e, s) => a.Cast(((CastCall)e).DataType, ((CastCall)e).Parameter, e, s)),
@@ -556,7 +563,7 @@ internal sealed partial class Typer
 
         // ---- the session and the database (Typer.Session.cs) ----
         Typing(ScalarFunctions.RowCount, null, "int, never null", [], [Counters], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
-        Typing(ScalarFunctions.RowCountBig, (0, 0), "bigint, never null", [], [Counters], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.BigInt), [], e), readsOnlyItsArguments: false),
+        OnceAStatement(Typing(ScalarFunctions.RowCountBig, (0, 0), "bigint, never null", [], [Counters], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.BigInt), [], e), readsOnlyItsArguments: false)),
         Typing(ScalarFunctions.TranCount, null, "int, never null", [], [Counters], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.TransactionState, (0, 0), "smallint, -1, 0 or 1, never null", [], ["Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state"], (a, e, s) => a.TransactionState(e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.Error, null, "int, never null", [], [Counters], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
@@ -622,7 +629,7 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.SuserId, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.SuserSid, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.SuserName, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
-        Typing(ScalarFunctions.SuserSname, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
+        OnceAStatement(Typing(ScalarFunctions.SuserSname, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false)),
         Typing(ScalarFunctions.OriginalLogin, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.ContextInfo, (0, 0), "varbinary(128)", [SessionState], ["Context_info_is_varbinary_128_and_null_until_set_to_a_value_of_some_bytes"], (a, e, s) => a.Typed(new ScalarType(BuiltInType.VarBinary, 128), [a.SessionStateAt(e, "NULL until SET CONTEXT_INFO gives it a value of at least one byte")], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.RemServer, null, "nvarchar(128)", [SessionState], ["Remserver_is_nvarchar_128_and_null_without_a_remote_caller"], (a, e, s) => a.Typed(Sysname, [a.SessionStateAt(e, "NULL unless a remote server called the procedure")], e), readsOnlyItsArguments: false),

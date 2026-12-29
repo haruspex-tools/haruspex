@@ -5,7 +5,7 @@ import * as v from 'valibot'
 export const OrderIdsRowSchema = v.object({
   order_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
-   * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).
+   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
    * Why: haruspex explain bead.order_ids line_ids
    */
   line_ids: v.nullable(v.string()),

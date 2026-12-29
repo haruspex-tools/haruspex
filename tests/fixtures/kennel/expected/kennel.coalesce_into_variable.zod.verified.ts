@@ -19,7 +19,7 @@ const jsonText = (content: () => z.ZodType): z.ZodString => {
 export const CoalesceIntoVariableRowSchema = z.object({
   /**
    * A string holding JSON, checked against the schema inside.
-   * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).
+   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
    * Why: haruspex explain kennel.coalesce_into_variable dog_ids
    */
   dog_ids: jsonText(() => z.array(z.int32())).nullable(),

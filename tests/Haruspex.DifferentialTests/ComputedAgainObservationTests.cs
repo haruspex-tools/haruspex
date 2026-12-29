@@ -657,4 +657,191 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
         Assert.Equal("functions,marked: 1,0", (await clr.CallAsync("SELECT IIF(COUNT(*) > 0, 1, 0) AS functions, COUNT(NULLIF(OBJECTPROPERTYEX(o.object_id, 'IsDeterministic'), 0)) AS marked FROM sys.all_objects AS o WHERE o.schema_id = SCHEMA_ID(N'sys') AND o.type = 'FS';")).ToString());
         await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(() => clr.ExecuteAsync("CREATE FUNCTION sys.marked(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;"));
     }
+
+    // ---- filters the server has of its own ------------------------------------------------------------------------------
+
+    /// <summary>The query with <c>dbo.marked</c> gives a NULL, and with <c>dbo.unmarked</c>, which is run once, none.</summary>
+    private static async Task NullOnlyWhereMarked(ClrDatabase clr, string query)
+    {
+        Assert.True(await AnyNull(clr, query) == "nulls: 1", $"No NULL from {query}");
+        await NoNull(clr, query.Replace("marked", "unmarked", StringComparison.Ordinal));
+    }
+
+    private static async Task NoNull(ClrDatabase clr, string query) =>
+        Assert.True(await AnyNull(clr, query) == "nulls: 0", $"A NULL from {query}");
+
+    [Fact]
+    public async Task The_value_of_an_unpivot_can_be_null_over_a_marked_clr_function()
+    {
+        // UNPIVOT leaves out a NULL as a filter does, and the call is copied into what it gives. One listed column is enough.
+        const string input = "(SELECT i.id, dbo.marked(i.id) AS a, i.id AS b FROM dbo.item AS i) AS s";
+        await using var clr = await Database();
+
+        foreach (var query in new[]
+        {
+            $"SELECT u.v FROM {input} UNPIVOT (v FOR c IN (a, b)) AS u",
+            $"SELECT u.v FROM {input} UNPIVOT (v FOR c IN (a)) AS u",
+            $"SELECT u.v FROM {input} UNPIVOT (v FOR c IN (a)) AS u WHERE u.v IS NOT NULL",
+            $"SELECT COALESCE(u.v, 0) AS v FROM {input} UNPIVOT (v FOR c IN (a)) AS u",
+            $"SELECT MAX(u.v) AS v FROM {input} UNPIVOT (v FOR c IN (a)) AS u GROUP BY u.id",
+            $"SELECT w.v FROM (SELECT u.id, u.r FROM {input} UNPIVOT (r FOR c IN (a)) AS u) AS t UNPIVOT (v FOR c IN (r)) AS w",
+            "SELECT u.r AS v FROM dbo.v_marked AS s UNPIVOT (r FOR c IN (v)) AS u",
+        })
+        {
+            await NullOnlyWhereMarked(clr, query);
+        }
+    }
+
+    [Fact]
+    public async Task The_other_values_of_an_unpivot_were_not_null()
+    {
+        // The kept columns and the name are read from no call. haruspex marks the value over an ISNULL inside all the same, and an
+        // ISNULL of the value, as it does elsewhere.
+        const string input = "(SELECT i.id, dbo.marked(i.id) AS a FROM dbo.item AS i) AS s";
+        await using var clr = await Database();
+
+        foreach (var query in new[]
+        {
+            $"SELECT u.id AS v FROM {input} UNPIVOT (v FOR c IN (a)) AS u",
+            $"SELECT LEN(u.c) AS v FROM {input} UNPIVOT (v FOR c IN (a)) AS u",
+            $"SELECT ISNULL(u.v, 0) AS v FROM {input} UNPIVOT (v FOR c IN (a)) AS u",
+            "SELECT u.v FROM (SELECT ISNULL(dbo.marked(i.id), 0) AS a FROM dbo.item AS i) AS s UNPIVOT (v FOR c IN (a)) AS u",
+            "SELECT u.v FROM (SELECT GREATEST(dbo.marked(i.id), 0) AS a FROM dbo.item AS i) AS s UNPIVOT (v FOR c IN (a)) AS u",
+            "SELECT i.id, dbo.marked(i.id) AS a INTO #kept FROM dbo.item AS i; SELECT u.v FROM #kept AS k UNPIVOT (v FOR c IN (a)) AS u",
+        })
+        {
+            await NoNull(clr, query);
+        }
+    }
+
+    [Fact]
+    public async Task A_filter_proves_nothing_of_a_marked_clr_functions_value_a_set_operation_or_a_values_list_converts()
+    {
+        // The call is copied into the conversion to the column's type, so it is computed again as it is where every row is of one type.
+        const string big = "SELECT i.id, CAST(1 AS bigint) AS v FROM dbo.item AS i";
+        const string text = "SELECT i.id, CAST(dbo.marked(i.id) AS varchar(9)) AS v FROM dbo.item AS i";
+        await using var clr = await Database();
+
+        foreach (var query in new[]
+        {
+            $"SELECT x.v FROM ({Call} UNION ALL {big}) AS x WHERE x.v IS NOT NULL",
+            $"SELECT COALESCE(x.v, 0) AS v FROM ({Call} UNION ALL {big}) AS x",
+            $"SELECT CASE WHEN x.v IS NOT NULL THEN x.v ELSE 0 END AS v FROM ({Call} UNION ALL {big}) AS x",
+            $"SELECT x.v FROM (({text} EXCEPT SELECT i.id, 5 FROM dbo.item AS i) INTERSECT {One}) AS x",
+        })
+        {
+            await NullOnlyWhereMarked(clr, query);
+        }
+
+        // A list of several rows is computed again whether the function is marked deterministic or not.
+        foreach (var function in new[] { "marked", "unmarked" })
+        {
+            var list = $"SELECT a.v FROM dbo.item AS i CROSS APPLY (VALUES (dbo.{function}(i.id)), (CAST(1 AS bigint))) AS a(v) WHERE a.v IS NOT NULL";
+            Assert.True(await AnyNull(clr, list) == "nulls: 1", $"No NULL from {list}");
+        }
+    }
+
+    private const string Call = "SELECT i.id, dbo.marked(i.id) AS v FROM dbo.item AS i";
+    private const string One = "SELECT i.id, 1 AS v FROM dbo.item AS i";
+    private const string Stored = "SELECT i.id, NULLIF(1, i.id) AS v FROM dbo.item AS i";
+
+    [Theory]
+    [InlineData($"SELECT x.v FROM ({Call} INTERSECT {One}) AS x")]
+    [InlineData($"SELECT x.v FROM ({Call} INTERSECT {One}) AS x OPTION (LOOP JOIN)")]
+    [InlineData($"SELECT x.v FROM ({Call} INTERSECT {One}) AS x OPTION (HASH JOIN)")]
+    [InlineData($"SELECT x.v FROM ({Call} INTERSECT {One}) AS x OPTION (MERGE JOIN)")]
+    [InlineData($"SELECT x.v FROM ({Call} INTERSECT {One}) AS x WHERE x.v IS NOT NULL")]
+    [InlineData($"SELECT x.v FROM ({Call} INTERSECT {One} UNION ALL {One}) AS x")]
+    [InlineData($"SELECT x.v FROM ({One} UNION ALL {Call} INTERSECT {One}) AS x")]
+    [InlineData($"SELECT x.v FROM (({Call} UNION ALL SELECT i.id, i.id / 2 FROM dbo.item AS i) INTERSECT {One}) AS x")]
+    [InlineData($"WITH x AS ({Call} INTERSECT {One}) SELECT x.v FROM x")]
+    [InlineData("SELECT a.v FROM dbo.item AS i CROSS APPLY (SELECT dbo.marked(i.id) AS v INTERSECT SELECT 1) AS a")]
+    public async Task An_intersects_value_can_be_null_where_a_marked_clr_function_computes_the_left_one(string query)
+    {
+        // The left value is compared with one never NULL, and copied into what comes out.
+        await using var clr = await Database();
+
+        await NullOnlyWhereMarked(clr, query);
+    }
+
+    [Fact]
+    public async Task An_except_beside_a_null_and_an_intersect_in_a_view_or_a_function_let_a_null_through()
+    {
+        // EXCEPT with a NULL on the right leaves out the left's as a filter does, though haruspex never took it for a proof.
+        await using var clr = await Database();
+        foreach (var marked in new[] { "marked", "unmarked" })
+        {
+            var query = $"{Call.Replace("marked", marked, StringComparison.Ordinal)} INTERSECT {One}";
+            await clr.ExecuteAsync($"CREATE VIEW dbo.both_{marked} AS {query};");
+            await clr.ExecuteAsync($"CREATE FUNCTION dbo.both_of_{marked}() RETURNS TABLE AS RETURN {query};");
+        }
+
+        await NullOnlyWhereMarked(clr, $"SELECT x.v FROM ({Call} EXCEPT SELECT i.id, CAST(NULL AS int) FROM dbo.item AS i) AS x");
+        await NullOnlyWhereMarked(clr, "SELECT x.v FROM dbo.both_marked AS x");
+        await NullOnlyWhereMarked(clr, "SELECT x.v FROM dbo.both_of_marked() AS x");
+    }
+
+    [Fact]
+    public async Task An_intersects_other_values_were_not_null()
+    {
+        // The left value comes out, so a call on the right is only compared. The last two haruspex marks all the same.
+        await using var clr = await Database();
+
+        foreach (var query in new[]
+        {
+            $"SELECT x.v FROM ({One} INTERSECT {Call}) AS x",
+            $"SELECT x.v FROM ({Stored} INTERSECT {Call} INTERSECT {One}) AS x",
+            $"SELECT x.v FROM (SELECT i.id, GREATEST(dbo.marked(i.id), 0) AS v FROM dbo.item AS i INTERSECT {One}) AS x",
+            $"SELECT i.id, dbo.marked(i.id) AS v INTO #kept FROM dbo.item AS i; SELECT x.v FROM (SELECT k.id, k.v FROM #kept AS k INTERSECT {One}) AS x",
+            $"SELECT ISNULL(x.v, 0) AS v FROM ({Call} INTERSECT {One}) AS x",
+            "SELECT dbo.marked(i.id) AS v FROM dbo.item AS i INTERSECT SELECT i.id FROM dbo.item AS i",
+        })
+        {
+            await NoNull(clr, query);
+        }
+    }
+
+    [Fact]
+    public async Task A_test_proves_nothing_of_an_inline_functions_parameter_given_a_marked_clr_functions_value()
+    {
+        // The argument is put in the parameter's place, so the call is copied into the test and into what the function gives. One
+        // written as the argument is copied whether it is marked deterministic or not; one a column holds, only where it is.
+        // A parameter given a stored column, a variable or a constant holds one value.
+        await using var clr = await Database();
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.given(@w int) RETURNS TABLE AS RETURN SELECT @w AS v WHERE @w IS NOT NULL;");
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.given_on(@w int) RETURNS TABLE AS RETURN SELECT t.v FROM dbo.given(@w) AS t;");
+        string[] bodies =
+        [
+            "SELECT @v AS v WHERE @v IS NOT NULL",
+            "SELECT @v AS v WHERE @v = 1",
+            "SELECT CASE WHEN @v IS NOT NULL THEN @v ELSE 0 END AS v",
+            "SELECT IIF(@v IS NULL, 0, @v) AS v",
+            "SELECT MAX(@v) AS v FROM dbo.item AS k WHERE k.id = 1 AND @v IS NOT NULL GROUP BY k.id",
+            "SELECT @v AS v FROM dbo.item AS k WHERE k.id = 1 GROUP BY k.id HAVING @v IS NOT NULL",
+            "SELECT @v AS v WHERE @v IS NOT NULL UNION ALL SELECT 0",
+            "SELECT t.v FROM dbo.given(@v) AS t",
+            "SELECT t.v FROM dbo.given_on(@v) AS t",
+        ];
+
+        for (var i = 0; i < bodies.Length; i++)
+        {
+            await clr.ExecuteAsync($"CREATE FUNCTION dbo.tested_{i}(@v int) RETURNS TABLE AS RETURN {bodies[i]};");
+            foreach (var function in new[] { "marked", "unmarked" })
+            {
+                var direct = $"SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.tested_{i}(dbo.{function}(i.id)) AS t";
+                Assert.True(await AnyNull(clr, direct) == "nulls: 1", $"No NULL from {direct}");
+            }
+
+            await NullOnlyWhereMarked(clr, $"SELECT t.v FROM dbo.v_marked AS x CROSS APPLY dbo.tested_{i}(x.v) AS t");
+            foreach (var held in new[]
+            {
+                $"SELECT i.id, dbo.marked(i.id) AS v INTO #kept FROM dbo.item AS i; SELECT t.v FROM #kept AS k CROSS APPLY dbo.tested_{i}(k.v) AS t",
+                $"DECLARE @held int = dbo.marked(1); SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.tested_{i}(@held) AS t",
+                $"SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.tested_{i}(1) AS t",
+            })
+            {
+                await NoNull(clr, held);
+            }
+        }
+    }
 }

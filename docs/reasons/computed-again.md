@@ -15,19 +15,14 @@ temporary table or a table variable keep what they hold, so they don't have it
 
 `ISNULL(v, 0)` has it too. Where something tests `v`, the server may leave the `ISNULL` out and then compute `v` again. The test may be a
 filter, an `APPLY`, a join or a test of another column with the same call, so haruspex says it of every `ISNULL` whose first argument
-may be null and may be computed again, but for the gaps known so far, below.
+may be null and may be computed again.
 
-## Where haruspex misses it
+So have three values that something other than a written filter keeps from being NULL: an `UNPIVOT`'s, where a listed column is such a value; an `INTERSECT`'s, where the left query
+computes it and the right side is never null; and an inline function's parameter that the function tests, where the caller gives it such a value.
 
-In some places haruspex still claims never null where SQL Server may return NULL. These are the ones known so far, and there may be others.
-[Decision 0150](../decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) gives each in full, under "Gaps known so far":
-
-- a tested column, or `ISNULL` or `COALESCE` of one, that a set operation or a `VALUES` list makes from values of different types;
-- the value of an `UNPIVOT` or an `INTERSECT`, and a parameter that an inline function tests;
-- an inline function's parameter whose argument may differ each time, such as `NEWID()`, though no CLR function is in it;
-- a column that holds such a call in a `VALUES` list of several rows, or in a `UNION ALL`.
-
-To avoid each, store the value, as below, before the test, the `UNPIVOT`, the `INTERSECT`, the `VALUES` list, the `UNION ALL` or the function's call. Stored after it, the NULL is in the table.
+A value in a `VALUES` list of several rows, or in a `UNION ALL`, that reads no table has it with no CLR function, where it calls `NEWID()`, a T-SQL function or anything else that isn't known to give one value each time:
+`SELECT x.v FROM (VALUES (dbo.pick(1)), (dbo.pick(2))) AS x(v) WHERE x.v IS NOT NULL`. SQL Server computes such a value where it is read, so the value tested and the value read may differ. A filter to `x.v IN (1, 2)` proves no set of values either. Columns,
+parameters, constants, subqueries, the date and time functions and `RAND` in such a list keep their claims. An inline function's parameter there doesn't, where the caller's argument is such a call.
 
 ## What to do about it
 
@@ -41,5 +36,11 @@ To avoid each, store the value, as below, before the test, the `UNPIVOT`, the `I
 Observed against SQL Server in `A_filter_proves_nothing_of_a_column_a_marked_clr_function_computes` (`ComputedAgainObservationTests`),
 and for `COALESCE` in `Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null` (`ComputedAgainObservationTests`).
 For `ISNULL`, in `Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it` and `Isnull_inside_the_test_let_no_null_through` there.
+
+For `UNPIVOT`, `INTERSECT` and a parameter, in `The_value_of_an_unpivot_can_be_null_over_a_marked_clr_function`, `An_intersects_value_can_be_null_where_a_marked_clr_function_computes_the_left_one`
+and `A_test_proves_nothing_of_an_inline_functions_parameter_given_a_marked_clr_functions_value` there.
+
+For a list that reads no table, in `A_filter_proves_nothing_of_a_column_of_a_list_that_reads_no_table_wherever_the_list_stands` and
+`A_function_that_gives_one_value_throughout_a_statement_held_in_a_list_that_reads_no_table` (`ComputedForEachUseObservationTests`).
 
 See [why a type is what it is](README.md) for how `haruspex explain` and the generated comments use this code.

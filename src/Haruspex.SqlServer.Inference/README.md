@@ -1651,7 +1651,7 @@ characters the code page has depends on the database's collation. It is a string
   (`Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short`). It is never null when `a` is
   never null (then it is `a`, with its facets), or when `b` is never null and converts to `a`'s type without overflow
   (`ISNULL(@tinyint, 1000)` is NULL under the caller's options, observed), and `a` isn't of a row an `INSTEAD OF` trigger took
-  (`proposed-row`), nor may be null and be computed again (`computed-again`, "CLR functions", which says what it is known to miss). A value that may be `b` has only the type's facets.
+  (`proposed-row`), nor may be null and be computed again (`computed-again`, "CLR functions"). A value that may be `b` has only the type's facets.
   When `b`'s type doesn't convert implicitly to `a`'s (`ConversionChart`: a `date` beside an `int`, error 206), the server
   refuses it, so it is unknown, never null or not.
 
@@ -2404,7 +2404,8 @@ compared by reference, since one table read twice is two sources.
 - **A column fact** (`Facts.Proved`): the column is non-null whenever its source's row is there. It removes `nullable-column`, or
   every reason of a CTE's, derived table's or temporary table's column (whatever made it nullable inside, the filter
   proves it is not), but not `unmatched-row`. A column the server may compute again after the filter keeps every reason, and
-  gains `computed-again` (`Typer.Proved`, "CLR functions" below); its row fact still holds.
+  gains `computed-again` (`Typer.Proved`, "CLR functions" below); its row fact still holds. An inline function's parameter given such a value keeps its reasons in the same way (`Typer.Branched`); one given a call or a
+  subquery that may differ each time gains `read-twice`; one given a stored column, a variable or a constant is proved, as a variable is.
 - **A row fact** (`Facts.Matched`): the source's row is there, not null-extended by an outer join. A null-extended row has every
   column NULL, so a filter that proves any of the source's columns non-null removes it; the source's columns lose
   `unmatched-row` and keep `nullable-column` (`A_where_condition_on_the_optional_side_of_an_outer_join_drops_the_rows_that_did_not_match`).
@@ -2434,7 +2435,7 @@ compared by reference, since one table read twice is two sources.
 
 `HAVING` also proves aggregates non-null: one compared there (`MAX(c) > 0`) is non-null in every group kept, matched in the
 select list by its text as written (`AggregateKey`, which says why that is sound: a call written otherwise is kept apart,
-which loses the fact and claims less). One whose argument the server may compute again is proved by no test, but for a count and the gaps described there ("CLR functions", `Typer.AfterItsTest`). Refinement passes through CTEs, derived tables and `SELECT … INTO` tables with the values
+which loses the fact and claims less). One whose argument the server may compute again is proved by no test, but for a count ("CLR functions", `Typer.AfterItsTest`). Refinement passes through CTEs, derived tables and `SELECT … INTO` tables with the values
 themselves: what a query proved is what its row holds.
 
 ### What a filter proves of a value
@@ -2787,9 +2788,10 @@ as a star over the input would, so each keeps its type, its facts and where it c
 
 - **Its columns** are the input's, less those in its `IN` list, in order, then the value column and the name column
   (`Unpivot_gives_the_other_columns_then_the_value_then_the_name`).
-- **Its rows.** For each input row, one for each `IN` column whose value is not NULL, so none for a row whose every one is
+- **Its rows.** For each input row, one for each `IN` column whose value was not NULL when the server looked, so none for a row whose every one was
   (`Unpivot_drops_a_null_and_gives_a_row_for_each_other_value`): many rows, and no key kept.
-- **The value column** is never null, and holds only what every `IN` column's value holds (their join, as where paths meet:
+- **The value column** is never null, unless the server may compute one of the `IN` columns again after leaving the NULLs out, when it is `computed-again`
+  (`The_value_of_an_unpivot_can_be_null_over_a_marked_clr_function`, "CLR functions"). It holds only what every `IN` column's value holds (their join, as where paths meet:
   a bound one column's `CHECK` gives is lost beside a column without it). SQL Server requires the `IN` columns all of one type,
   its length, precision, scale and collation included: `int` beside `bigint`, `varchar(10)` beside `varchar(20)`, `decimal`
   beside `numeric` of the same digits, `char` beside `varchar` and two collations are refused
@@ -3004,26 +3006,33 @@ assembly is never read. Each rule is observed in `ClrFunctionObservationTests`, 
   - **Where it is marked:** a select list's column (`Typer.Projected`), a `VALUES` list's and an inline function's argument,
     when its expression holds such a call, or reads a column, a parameter or (inside a subquery, by name) a relation that holds
     one (`Typer.EvaluationsOf`). It passes through derived tables, CTEs, views, inline functions, `APPLY`, joins, `TOP`,
-    `GROUP BY` and a set operation's column when any branch's is marked and every branch is of the column's type (`Value.ComputedAgain`, joined as either side's).
+    `GROUP BY` and a set operation's column when any branch's is marked, converted to the column's type or not (`Value.ComputedAgain`, joined as either side's).
   - **What it takes:** a filter's proof and a `CASE` branch's of the column (`Typer.Proved`, in `Typer.FromLocal` and for a table's
     column): the value keeps its reasons and gains `computed-again`, whose detail names the call. `COALESCE` over it is
     `computed-again` too (`Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null`). That
     a non-NULL copy proves its row is there still holds.
-  - **`ISNULL` over one that may be null** is `computed-again`, whether anything tests the value or not (`Typer.IsNull`), where the value has kept its mark. Where something does, the server leaves the `ISNULL` out and
+  - **The server's own filters prove no more:** `UNPIVOT`, which leaves out a NULL (`Typer.ListedValue`); an `INTERSECT` with a side never null, where the left value may be null
+    (`Typer.SetNulls`); and a test of an inline function's parameter, whose argument is put in its place (`Typer.Branched`)
+    (`A_test_proves_nothing_of_an_inline_functions_parameter_given_a_marked_clr_functions_value`). Each keeps the value's reasons and adds `computed-again`.
+  - **`ISNULL` over one that may be null** is `computed-again`, whether anything tests the value or not (`Typer.IsNull`). Where something does, the server leaves the `ISNULL` out and
     computes the value again (`Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it`). The test can come from more places than can be listed: an `APPLY`, another column with the same call, a loop join. So this takes away
     claims that hold: no NULL came from an `ISNULL` whose value nothing tests, nor from one written inside, before the test (`Isnull_inside_the_test_let_no_null_through`). `GREATEST`, `LEAST`, `CONCAT` and `CONCAT_WS` gave none either, and keep their claim
     (`Greatest_least_and_concat_of_a_marked_clr_functions_value_were_not_null_as_the_others_were`).
-  - **What it is known to miss so far:** a set operation or a `VALUES` list whose values are of different types drops the mark, whichever is converted, so a later test, `ISNULL` or `COALESCE` is taken to prove it. So are an `UNPIVOT`, an `INTERSECT` and a test of an inline function's parameter,
-    the last also where the argument is no CLR function's but may differ each time,
-    and a test of a column that holds such a value in a `VALUES` list of several rows, or in a `UNION ALL` that reads no table. Decision 0150 gives each in full ("Gaps known so far").
   - **Where it clears:** rows stored, in a temporary table (`SELECT … INTO` and `INSERT … EXEC` included), a table variable and a
     multi-statement function's table, keep what they hold
     (`A_filter_holds_of_rows_a_marked_clr_function_computed_and_stored_first`): `TempColumn.Read`, and a declared table's
     columns, which never carry it.
   - **Not marked:** `NEWID()`, `CRYPT_GEN_RANDOM`, `RAND` with a seed or without, the runtime constants, and T-SQL functions over a
-    view of `NEWID()`, which differ between evaluations. They were not computed again past a filter in the shapes observed
-    (`A_filter_holds_of_a_value_no_marked_clr_function_computes_again`), but are in a `VALUES` list of several rows or a `UNION ALL` that reads no table, as above; nor a CLR table function's column
+    view of `NEWID()`, which differ between evaluations but were never computed again past a filter
+    (`A_filter_holds_of_a_value_no_marked_clr_function_computes_again`), but for one in the two places below; nor a CLR table function's column
     (`A_filter_holds_of_a_clr_table_functions_column_though_it_is_marked_deterministic`).
+  - **An inline function's argument that may differ each time,** with no CLR function in it (`Value.Copied`): the server writes the argument out for each place the parameter is, so a test of the parameter proves nothing of what is read
+    (`A_test_proves_nothing_of_an_inline_functions_parameter_given_an_argument_that_differs_each_time`). What may differ is what `COALESCE` asks of its own arguments (`Typer.EvaluationsOf`), and the parameter gains `read-twice` (`Typer.Branched`).
+    A column that holds the parameter is computed once, so a test of the column proves it.
+  - **A value in a `VALUES` list of several rows, or in a `UNION ALL`, that reads no table** (`Value.Differs`): the server computes it where the list's column is read, so no test proves it, wherever the list stands
+    (`A_filter_proves_nothing_of_a_column_of_a_list_that_reads_no_table_wherever_the_list_stands`). A query with no `FROM` notes a call of its own that may differ (`Typer.Projected`), the note goes with the column through derived tables, CTEs, views and inline
+    functions, and the list turns it into the mark (`Typer.Listed`). Every call counts, but for a built-in that reads only its arguments or that its row says gives one value throughout a statement (`FunctionTyping.OnceAStatement`:
+    `A_function_that_gives_one_value_throughout_a_statement_held_in_a_list_that_reads_no_table`), and a call in a subquery (`A_filter_held_of_a_list_of_one_row_a_union_a_table_a_column_a_subquery_and_stored_rows`).
   - **What it costs:** an unmarked method's call, a call with a constant argument (computed once for the query), and a T-SQL
     function with `INLINE = OFF` were observed to hold, and are marked as well, since haruspex can tell none of them apart from
     one that isn't.
@@ -3094,13 +3103,14 @@ and `SELECT … INTO`. Each rule is observed in `SetJoinObservationTests`.
   column that is `NULL` in every query is not modelled. Types SQL Server refuses to combine are unknown, the reason naming
   them. A query's value that may overflow the column's type when converted to it gives `arithmetic-overflow` at that query's
   column, before `INTERSECT` and `EXCEPT` decide whose nulls come out: a `bigint` that overflows `smallmoney` on the
-  left of an `INTERSECT` whose right side is never null is not in the result.
+  left of an `INTERSECT` whose right side is never null is not in the result, unless the server may compute it again.
 - **Which values come out**: every query's for `UNION` and `UNION ALL`; the left side's for `INTERSECT` and `EXCEPT`, which
   compare under the collation and return the left side's spelling and trailing spaces
   (`Intersect_and_except_return_the_left_sides_values_and_compare_under_the_collation`).
 - **Nulls.** `UNION` and `UNION ALL`: null when any query's column may be (the reasons of all). Set operations compare NULLs
   as equal (`Intersect_and_except_treat_nulls_as_equal_so_intersect_with_a_non_null_side_has_no_null`), so `INTERSECT` keeps a
-  left NULL only when the right side has one: never null when either side is never null, otherwise the left side's reasons.
+  left NULL only when the right side has one: never null when either side is never null, otherwise the left side's reasons. But where only the right side is never null, a left value
+  the server may compute again keeps its reasons, with `computed-again` (`An_intersects_value_can_be_null_where_a_marked_clr_function_computes_the_left_one`, "CLR functions").
   `EXCEPT`: the left side's.
 - **Facets.** When every query whose values come out is already of the column's type, nothing is converted, and the facets
   they all prove hold (each the looser, as at a join of paths: `Value.Join`). Otherwise a query whose every

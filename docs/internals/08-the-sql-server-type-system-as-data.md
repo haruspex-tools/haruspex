@@ -217,7 +217,7 @@ however it is written. `BuiltInFunctions.Named` is the only place a function's n
 
 **How each is typed** is a table in Inference, the function table (`FunctionTyping`, one row per entry): the numbers of
 arguments it reads, what other forms give, its rule in words, the reasons to be NULL it adds to its arguments', the
-observation tests that establish it, whether it reads only its arguments (so a `COALESCE` may read it twice), and the method
+observation tests that establish it, whether it reads only its arguments (so a `COALESCE` may read it twice), whether it gives one value throughout a statement all the same, and the method
 that types a call. One arm of the expression switch looks a call up and types it through its row; nothing else matches a
 function by name. Window functions go a step further: their rows hold a `WindowRule` (what the function gives, and whether it
 adds `count-overflow`, `empty-frame` or `too-few-values`, or is refused over `bit`), which one method reads, so the eight kinds

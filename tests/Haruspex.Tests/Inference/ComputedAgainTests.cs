@@ -384,6 +384,165 @@ public class ComputedAgainTests
             ComputedAgain(Procedure($"SELECT ISNULL(MAX(inv.next_reading(m.id)), 0) AS r FROM inv.meter AS m GROUP BY m.id {having};"), "r");
     }
 
+    // ---- filters the server has of its own ------------------------------------------------------------------------------
+
+    private const string Shelf = "CREATE TABLE inv.dial (id int NOT NULL PRIMARY KEY, seen int NULL, read_again AS inv.next_reading(id));";
+
+    /// <summary><c>UNPIVOT</c> leaves out a NULL as a filter does, so one listed column that may be computed again is enough.</summary>
+    [Theory]
+    [InlineData("SELECT u.r FROM %D% UNPIVOT (r FOR c IN (a, b)) AS u;")]
+    [InlineData("SELECT u.r FROM %D% UNPIVOT (r FOR c IN (a)) AS u;")]
+    [InlineData("SELECT u.r FROM %D% UNPIVOT (r FOR c IN (b, a)) AS u WHERE u.r IS NOT NULL;")]
+    [InlineData("SELECT CASE WHEN u.r IS NOT NULL THEN u.r ELSE 0 END AS r FROM %D% UNPIVOT (r FOR c IN (a)) AS u;")]
+    [InlineData("SELECT ISNULL(u.r, 0) AS r FROM %D% UNPIVOT (r FOR c IN (a)) AS u;")]
+    [InlineData("SELECT COALESCE(u.r, 0) AS r FROM %D% UNPIVOT (r FOR c IN (a)) AS u;")]
+    [InlineData("SELECT MAX(u.r) AS r FROM %D% UNPIVOT (r FOR c IN (a)) AS u GROUP BY u.id;")]
+    [InlineData("WITH d AS (SELECT m.id, inv.next_reading(m.id) AS a FROM inv.meter AS m WHERE inv.next_reading(m.id) > 0) SELECT u.r FROM d UNPIVOT (r FOR c IN (a)) AS u;")]
+    [InlineData("SELECT w.r FROM (SELECT u.id, u.v FROM %D% UNPIVOT (v FOR c IN (a)) AS u) AS e UNPIVOT (r FOR c IN (v)) AS w;")]
+    [InlineData("SELECT u.r FROM (SELECT m.id, ISNULL(inv.next_reading(m.id), 0) AS a FROM inv.meter AS m) AS d UNPIVOT (r FOR c IN (a)) AS u;")]
+    public void The_value_of_an_unpivot_can_be_null_where_a_clr_scalar_function_computes_one(string query) =>
+        ComputedAgain(Procedure(query.Replace("%D%", "(SELECT m.id, inv.next_reading(m.id) AS a, m.site_id AS b FROM inv.meter AS m) AS d", StringComparison.Ordinal)), "r");
+
+    [Fact]
+    public void The_value_of_an_unpivot_can_be_null_where_a_view_or_a_computed_column_holds_the_call()
+    {
+        ComputedAgain(Procedure("SELECT u.v FROM inv.readings AS d UNPIVOT (v FOR c IN (r)) AS u;", Readings), "v");
+        ComputedAgain(Procedure("SELECT u.v FROM inv.dial AS d UNPIVOT (v FOR c IN (read_again)) AS u;", Shelf), "v", "inv.next_reading(id)");
+    }
+
+    [Theory]
+    [InlineData("SELECT u.r FROM inv.dial AS d UNPIVOT (r FOR c IN (seen)) AS u;")]
+    [InlineData("SELECT u.r FROM (SELECT d.seen, inv.next_reading(d.id) AS other FROM inv.dial AS d) AS d UNPIVOT (r FOR c IN (seen)) AS u;")]
+    [InlineData("SELECT u.r FROM (SELECT GREATEST(inv.next_reading(d.id), 0) AS a FROM inv.dial AS d) AS d UNPIVOT (r FOR c IN (a)) AS u;")]
+    [InlineData("SELECT u.id AS r FROM inv.dial AS d UNPIVOT (v FOR c IN (read_again)) AS u;")]
+    [InlineData("SELECT u.c AS r FROM inv.dial AS d UNPIVOT (v FOR c IN (read_again)) AS u;")]
+    [InlineData("SELECT d.id, inv.next_reading(d.id) AS a INTO #kept FROM inv.dial AS d; SELECT u.r FROM #kept AS k UNPIVOT (r FOR c IN (a)) AS u;")]
+    public void The_other_values_of_an_unpivot_are_never_null(string query) =>
+        NeverNull(Procedure(query, Shelf), "r");
+
+    /// <summary>A right side never null keeps a NULL out by comparing the left value, which the server may compute again after it.</summary>
+    [Theory]
+    [InlineData("SELECT x.r FROM (%CALL% INTERSECT %ONE%) AS x;")]
+    [InlineData("WITH x AS (%CALL% INTERSECT %ONE%) SELECT x.r FROM x;")]
+    [InlineData("SELECT x.r FROM (%CALL% INTERSECT %ONE% INTERSECT %ONE%) AS x;")]
+    [InlineData("SELECT x.r FROM (%CALL% INTERSECT %CALL% INTERSECT %ONE%) AS x;")]
+    [InlineData("SELECT x.r FROM (%CALL% INTERSECT %ONE% UNION ALL %ONE%) AS x;")]
+    [InlineData("SELECT x.r FROM (%ONE% UNION ALL %CALL% INTERSECT %ONE%) AS x;")]
+    [InlineData("SELECT x.r FROM ((%ONE% UNION ALL %CALL%) INTERSECT %ONE%) AS x;")]
+    [InlineData("SELECT x.r FROM (%CALL% INTERSECT %ONE% EXCEPT %ONE%) AS x;")]
+    [InlineData("SELECT x.r FROM (%CALL% INTERSECT %ONE%) AS x WHERE x.r IS NOT NULL;")]
+    [InlineData("SELECT ISNULL(x.r, 0) AS r FROM (%CALL% INTERSECT %ONE%) AS x;")]
+    [InlineData("SELECT a.r FROM inv.meter AS m CROSS APPLY (SELECT inv.next_reading(m.id) AS r INTERSECT SELECT 1) AS a;")]
+    public void An_intersects_value_can_be_null_where_a_clr_scalar_function_computes_the_left_one(string query) =>
+        ComputedAgain(Procedure(Sets(query)), "r");
+
+    [Theory]
+    [InlineData("SELECT x.r FROM (%ONE% INTERSECT %CALL%) AS x;")]
+    [InlineData("SELECT x.r FROM (%SEEN% INTERSECT %ONE%) AS x;")]
+    [InlineData("SELECT x.r FROM (%SEEN% INTERSECT %CALL% INTERSECT %ONE%) AS x;")]
+    [InlineData("SELECT x.r FROM (SELECT d.id, GREATEST(inv.next_reading(d.id), 0) AS r FROM inv.dial AS d INTERSECT %ONE%) AS x;")]
+    [InlineData("SELECT x.r FROM (SELECT inv.next_reading(d.id) AS other, d.seen AS r FROM inv.dial AS d INTERSECT SELECT 1, 1) AS x;")]
+    [InlineData("SELECT d.id, inv.next_reading(d.id) AS a INTO #kept FROM inv.dial AS d; SELECT x.r FROM (SELECT k.id, k.a AS r FROM #kept AS k INTERSECT %ONE%) AS x;")]
+    public void An_intersects_other_values_are_never_null(string query) =>
+        NeverNull(Procedure(Sets(query), Shelf), "r");
+
+    [Theory]
+    [InlineData("SELECT x.r FROM (%CALL% UNION ALL %BIG%) AS x WHERE x.r IS NOT NULL;")]
+    [InlineData("SELECT x.r FROM (%BIG% UNION ALL %CALL%) AS x WHERE x.r IS NOT NULL;")]
+    [InlineData("SELECT x.r FROM (%CALL% UNION %BIG%) AS x WHERE x.r IS NOT NULL;")]
+    [InlineData("SELECT x.r FROM (%CALL% EXCEPT %BIG%) AS x WHERE x.r IS NOT NULL;")]
+    [InlineData("WITH x AS (%CALL% UNION ALL %BIG%) SELECT CASE WHEN x.r IS NOT NULL THEN x.r ELSE 0 END AS r FROM x;")]
+    [InlineData("SELECT COALESCE(x.r, 0) AS r FROM (%CALL% UNION ALL %BIG%) AS x;")]
+    [InlineData("SELECT p.v AS r FROM (%CALL% UNION ALL %BIG%) AS x UNPIVOT (v FOR c IN (r)) AS p;")]
+    [InlineData("SELECT x.r FROM (%CALL% INTERSECT %BIG%) AS x WHERE x.r IS NOT NULL;")]
+    [InlineData("SELECT x.r FROM ((%TEXT% EXCEPT SELECT d.id, 5 FROM inv.dial AS d) INTERSECT %ONE%) AS x;")]
+    [InlineData("SELECT x.r FROM (%CALL% UNION ALL SELECT d.id, N'1' FROM inv.dial AS d) AS x WHERE x.r IS NOT NULL;")]
+    [InlineData("SELECT a.r FROM inv.meter AS m CROSS APPLY (VALUES (inv.next_reading(m.id)), (CAST(1 AS bigint))) AS a(r) WHERE a.r IS NOT NULL;")]
+    [InlineData("SELECT a.r FROM inv.meter AS m CROSS APPLY (VALUES (CAST(1 AS bigint)), (inv.next_reading(m.id))) AS a(r) WHERE a.r IS NOT NULL;")]
+    public void A_test_proves_nothing_of_a_clr_scalar_functions_value_a_set_operation_or_a_values_list_converts(string query) =>
+        ComputedAgain(Procedure(Converted(query), Shelf), "r", "inv.next_reading(");
+
+    [Theory]
+    [InlineData("SELECT x.r FROM (%SEEN% UNION ALL %BIG%) AS x WHERE x.r IS NOT NULL;")]
+    [InlineData("SELECT x.r FROM (%SEEN% EXCEPT %WIDE%) AS x WHERE x.r IS NOT NULL;")]
+    [InlineData("SELECT x.r FROM (%SEEN% INTERSECT %WIDE%) AS x WHERE x.r IS NOT NULL;")]
+    public void A_test_still_proves_a_converted_column_whose_values_no_clr_scalar_function_computes(string query) =>
+        NeverNull(Procedure(Converted(query), Shelf), "r");
+
+    private static string Converted(string query) => Sets(query
+        .Replace("%BIG%", "SELECT d.id, CAST(1 AS bigint) AS r FROM inv.dial AS d", StringComparison.Ordinal)
+        .Replace("%WIDE%", "SELECT d.id, CAST(inv.next_reading(d.id) AS bigint) AS r FROM inv.dial AS d", StringComparison.Ordinal)
+        .Replace("%TEXT%", "SELECT d.id, CAST(inv.next_reading(d.id) AS varchar(9)) AS r FROM inv.dial AS d", StringComparison.Ordinal));
+
+    [Fact]
+    public void An_except_proves_nothing_of_its_left_value_whatever_it_is()
+    {
+        foreach (var left in new[] { "%CALL%", "%SEEN%" })
+            Assert.NotEmpty(Rules(Procedure(Sets($"SELECT x.r FROM ({left} EXCEPT SELECT m.id, NULL FROM inv.meter AS m) AS x;"), Shelf), "r"));
+    }
+
+    private static string Sets(string query) => query
+        .Replace("%CALL%", "SELECT m.id, inv.next_reading(m.id) AS r FROM inv.meter AS m", StringComparison.Ordinal)
+        .Replace("%ONE%", "SELECT m.id, 1 AS r FROM inv.meter AS m", StringComparison.Ordinal)
+        .Replace("%SEEN%", "SELECT d.id, d.seen AS r FROM inv.dial AS d", StringComparison.Ordinal);
+
+    /// <summary>The queries of an inline function that test its parameter and give it.</summary>
+    public static TheoryData<string> TestedParameters =>
+    [
+        "SELECT @v AS r WHERE @v IS NOT NULL",
+        "SELECT @v AS r WHERE @v = 1",
+        "SELECT CASE WHEN @v IS NOT NULL THEN @v ELSE 0 END AS r",
+        "SELECT CASE WHEN @v IS NULL THEN 0 ELSE @v END AS r",
+        "SELECT IIF(@v IS NULL, 0, @v) AS r",
+        "SELECT ISNULL(@v, 0) AS r WHERE @v IS NOT NULL",
+        "SELECT MAX(@v) AS r FROM inv.meter AS k WHERE @v IS NOT NULL GROUP BY k.id",
+        "SELECT @v AS r FROM inv.meter AS k GROUP BY k.id HAVING @v IS NOT NULL",
+        "SELECT d.r FROM (SELECT @v AS r WHERE @v IS NOT NULL) AS d",
+        "SELECT @v AS r WHERE @v IS NOT NULL UNION ALL SELECT 0",
+        "SELECT t.r FROM inv.given(@v) AS t",
+        "SELECT t.r FROM inv.given_on(@v) AS t",
+    ];
+
+    /// <summary>The server puts the argument in place of the parameter, so it copies the call into the test and into what is given.</summary>
+    [Theory]
+    [MemberData(nameof(TestedParameters))]
+    public void A_test_proves_nothing_of_an_inline_functions_parameter_given_a_clr_scalar_functions_value(string body)
+    {
+        ComputedAgain(Procedure("SELECT t.r FROM inv.meter AS m CROSS APPLY inv.tested(inv.next_reading(m.id)) AS t;", Tested(body)), "r");
+        ComputedAgain(Procedure("SELECT t.r FROM (SELECT inv.next_reading(m.id) AS v FROM inv.meter AS m) AS x CROSS APPLY inv.tested(x.v) AS t;", Tested(body)), "r");
+    }
+
+    [Theory]
+    [MemberData(nameof(TestedParameters))]
+    public void A_test_proves_an_inline_functions_parameter_given_a_constant(string body) =>
+        NeverNull(Procedure("SELECT t.r FROM inv.tested(1) AS t;", Tested(body)), "r");
+
+    [Theory]
+    [MemberData(nameof(TestedParameters))]
+    public void A_test_proves_an_inline_functions_parameter_given_a_variable(string body) =>
+        NeverNull(Procedure("DECLARE @held int = inv.next_reading(1); SELECT t.r FROM inv.tested(@held) AS t;", Tested(body)), "r");
+
+    [Theory]
+    [MemberData(nameof(TestedParameters))]
+    public void A_test_proves_an_inline_functions_parameter_given_a_stored_column(string body) =>
+        NeverNull(Procedure("SELECT t.r FROM inv.dial AS d CROSS APPLY inv.tested(d.seen) AS t;", Tested(body)), "r");
+
+    private static string[] Tested(string body) =>
+    [
+        Shelf,
+        "CREATE FUNCTION inv.given(@w int) RETURNS TABLE AS RETURN SELECT @w AS r WHERE @w IS NOT NULL;",
+        "CREATE FUNCTION inv.given_on(@w int) RETURNS TABLE AS RETURN SELECT t.r FROM inv.given(@w) AS t;",
+        $"CREATE FUNCTION inv.tested(@v int) RETURNS TABLE AS RETURN {body};",
+    ];
+
+    /// <summary>A variable holds what was stored in it, so a test of one still proves it.</summary>
+    [Theory]
+    [InlineData("DECLARE @held int = inv.next_reading(1); IF @held IS NOT NULL SELECT @held AS r;")]
+    [InlineData("DECLARE @held int = inv.next_reading(1); SELECT CASE WHEN @held IS NOT NULL THEN @held ELSE 0 END AS r;")]
+    [InlineData("DECLARE @held int; SELECT @held = x.v FROM (SELECT inv.next_reading(m.id) AS v FROM inv.meter AS m WHERE m.id = 1) AS x; SELECT @held AS r WHERE @held IS NOT NULL;")]
+    public void A_test_proves_a_variable_a_clr_scalar_functions_value_was_stored_in(string body) =>
+        NeverNull(Procedure(body), "r");
+
     [Theory]
     [InlineData("CASE WHEN m.id > 0 THEN NEWID() END")]
     [InlineData("CASE WHEN SYSDATETIME() > '2000-01-01' THEN m.id END")]

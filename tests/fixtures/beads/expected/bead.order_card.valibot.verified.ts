@@ -31,7 +31,7 @@ export type OrderCardParts = v.InferOutput<typeof OrderCardPartsSchema>
 export const OrderCardRowSchema = v.object({
   id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
-   * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).
+   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain bead.order_card lineIds
    */
@@ -39,7 +39,7 @@ export const OrderCardRowSchema = v.object({
   prices: v.array(v.pipe(v.number(), v.finite(), v.minValue(-99999.99), v.maxValue(99999.99), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01"))),
   gifts: v.array(v.picklist([0, 1])),
   /**
-   * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).
+   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain bead.order_card tags
    */
