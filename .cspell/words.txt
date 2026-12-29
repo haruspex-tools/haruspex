@@ -459,6 +459,13 @@ subentity
 # A compiler of validators from TypeScript types (typia.io), which the plain types name
 typia
 
-# Options of SQL Server's FOR XML: ELEMENTS XSINIL writes a NULL as an element, and XMLSCHEMA the document's schema
+# Options of SQL Server's FOR XML: ELEMENTS XSINIL writes a NULL as an element, and XMLSCHEMA the document's schema, as XMLDATA does in an older form
 xmlschema
+xmldata
 xsinil
+# The directives an EXPLICIT column ends in: idrefs, nmtoken and nmtokens are types of XML attributes
+elementxsinil
+idrefs
+nmtoken
+nmtokens
+xmltext

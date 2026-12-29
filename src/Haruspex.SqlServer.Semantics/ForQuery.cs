@@ -8,7 +8,9 @@ namespace Haruspex.SqlServer.Semantics;
 /// <param name="Query">It without parentheses, or the first query of a statement's own set operation (<paramref name="Combined"/>).</param>
 /// <param name="Relation">The derived table or CTE it is, such as <c>derived table j</c>; null for any other place.</param>
 /// <param name="Combined">Whether the clause closes a set operation, which only a statement's own can.</param>
-public sealed record ForQuery(QueryExpression Syntax, QuerySpecification Query, string? Relation, bool Combined)
+/// <param name="Namespaces">Whether its statement has a <c>WITH XMLNAMESPACES</c>, which counts in every document of it.</param>
+/// <param name="Sent">Whether it is what a statement of a query file sends as text, without <c>TYPE</c>, of which some is checked only as the rows come.</param>
+public sealed record ForQuery(QueryExpression Syntax, QuerySpecification Query, string? Relation, bool Combined, bool Namespaces, bool Sent)
 {
     /// <summary>The clause.</summary>
     public ForClause Clause => Syntax.ForClause;

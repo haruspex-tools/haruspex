@@ -937,7 +937,9 @@ observed at compatibility 160 and 170 (`RefusedDerivedTableObservationTests.cs`)
 relation, or a view's or inline function's own, is refused for its names (13605, 13603, 13601) or for reading no table (13600, 6800),
 after what its query holds and before its relation's columns; a statement's own is checked only when it runs, but for
 `FOR XML …, TYPE` (`ForQueries`, `RefusedDocumentObservationTests.cs`). In the same places `DocumentRefusals` checks the columns a `FOR XML`
-writes its document from (6801, 6809, 6810, 6829, 6851, 6852, 6864; `XmlPathElements` for `PATH`, `RefusedXmlDocumentObservationTests`). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
+writes its document from (6801, 6809, 6810, 6829, 6851, 6852, 6853, 6864; `XmlPathElements` for `PATH`, `RefusedXmlDocumentObservationTests`), the names it writes
+(6846, 6849, 6850, 6861, 6867; `XmlNames`) and what `EXPLICIT` asks of its columns (6802, 6803, 6804, 6812, 6820, 6824, 6825, 6868; `ExplicitNames`;
+[decision 0272](../../docs/decisions/0272-a-document-s-names-are-read-as-sql-server-reads-them.md)). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
 `FOR JSON` on a query of a set operation (1086, `SetOperationFor`), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`), a minus before a string, binary or ODBC literal
 (403, `SignedLiteral`), `FOR XML` or `FOR JSON` on a cursor's query or a `SELECT INTO` (6819 and 13602, `DocumentForRows`) and a
 `FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`) and a call by a name in brackets or

@@ -111,7 +111,8 @@ before. `TYPE` is the exception: a statement's own `FOR XML` with it is checked 
   (`XmlPathElements`).
 - In `AUTO` a second table's columns go to an element of their own, so a name given twice counts only over one table source or a set operation.
   Nothing is said there of a binary column, nor of a name after one, since what the server refuses depends on the table's key.
-- Nothing is said where a column's name or type isn't known, as that of an `xml` method isn't here, or where a name isn't a plain XML name: the server has errors of its own for those.
+- Nothing is said where a column's name or type isn't known, as that of an `xml` method isn't here, or where a name isn't one haruspex can read. The names a document is written with, and what else `EXPLICIT` asks of its columns, are in
+  [decision 0272](0272-a-document-s-names-are-read-as-sql-server-reads-them.md).
 
 **A document where rows are taken.** `FOR XML` (6819) and `FOR JSON` (13602) on a cursor's query or a `SELECT INTO` are refused as the text is parsed, in the
 text's order with what else is, so over a missing table too (`DocumentForRows`; `A_document_for_a_cursor_or_a_select_into_is_refused`). A `SELECT` that sets
@@ -288,8 +289,7 @@ that ends in an error. A caller's `CATCH` runs, and its results are listed.
 A warning says so, and which calls fail, there and where a write names a temporary table's column twice (264)
 ([decision 0263](0263-a-statement-that-always-fails-is-warned-of.md)).
 
-**Left out.** `FOR XML EXPLICIT` with column names it can't read (6802, 6803, 6820, 6824), `FOR XML PATH` with a name that is no path (6846, 6849, 6850, 6854),
-a row's or a root's name that is no XML name (6850, 6861), a `geography` or `geometry` in either (6865), an `XMLSCHEMA` that has no place or no type for a column (6847, 6855, 6863), a binary column in `FOR XML AUTO` (6830, 6831), a name
+**Left out.** A `geography` or `geometry` in a `FOR XML` (6865), an `XMLSCHEMA` that has no place or no type for a column (6847, 6855, 6863), a binary column in `FOR XML AUTO` (6830, 6831), a name
 twice in `AUTO` over two tables whose columns stand in one element (6810), and `FOR XML AUTO` for a set operation over no table (6800) are refused too, and aren't
 checked: a value or a view's own query with one is typed.
 

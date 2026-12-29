@@ -12,8 +12,9 @@ namespace Haruspex.SqlServer.Inference;
 /// </summary>
 /// <remarks>
 /// <c>RAW</c> and <c>AUTO</c> write each column as an attribute, so each needs a name of its own, unless <c>ELEMENTS</c> writes them as elements; an <c>xml</c> is
-/// always an element. <c>PATH</c> reads the names as paths (<see cref="XmlPathElements"/>). Nothing is said where a column's name or type isn't known: the server may write that column
-/// otherwise, or refuse it for its type first (6865). Nor is anything said of a row's or a root's name that is no XML name, which it refuses first (6850, 6861, 6846).
+/// always an element. <c>PATH</c> reads the names as paths (<see cref="XmlPathElements"/>), and <c>EXPLICIT</c> as an element and its tag (<see cref="ExplicitNames"/>). Nothing is said where a
+/// column's name or type isn't known: the server may write that column otherwise, or refuse it for its type first (6865). Nor is anything said where it isn't known whether the server takes
+/// a row's or a root's name (<see cref="XmlNames"/>). What each mode is refused for comes in an order of its own (observed: <c>Which_fault_of_a_document_comes_first</c>).
 /// </remarks>
 /// <param name="types">The types of expressions.</param>
 /// <param name="binder">The binder of the module.</param>
@@ -21,7 +22,13 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="level">The declared level, or null when none is known.</param>
 internal sealed class DocumentRefusals(OperandTypes types, Binder binder, SourceSpan span, int? level)
 {
+    /// <summary>What creates a document with a prefix.</summary>
+    private const string Declared = "declare the prefix in a WITH XMLNAMESPACES before the statement, or leave it out";
+
     private readonly Dictionary<QueryExpression, ForQuery> documents = [];
+
+    /// <summary>Whether a document gone through so far wasn't read to its end, so that the server may refuse the module for that one first.</summary>
+    private bool passed;
 
     /// <summary>Notes which queries of a module's text have a document the server checks at CREATE.</summary>
     /// <param name="definition">A module's statements, or a view's or inline function's query.</param>
@@ -41,22 +48,32 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(found);
-        if (!documents.TryGetValue(query.Syntax, out var document)
-            || Binder.KnownNames(query) is not { } names || types.Selected(query, binder) is not { } given || given.Count != names.Count
+        if (!documents.TryGetValue(query.Syntax, out var document))
+            return;
+        var before = passed;
+        if (Binder.KnownNames(query) is not { } names || types.Selected(query, binder) is not { } given || given.Count != names.Count
             || names.Any(n => n is not null && SqlcmdVariableReference.FirstIn(n) is not null))
         {
+            passed = true;
             return;
         }
 
         List<Column> columns = [.. names.Zip(given, (name, type) => new Column(name, type))];
-        if (columns.All(c => c.Type is not null) && Of(document, columns) is var (what, error, remedy))
+        if ((columns.All(c => c.Type is not null) ? Of(document, columns) : Unread()) is var (what, error, remedy))
         {
             found.Add(new PlacedRefusal(query.Syntax, query.Syntax.StartOffset + query.Syntax.FragmentLength, new ModuleRefusal(
-                $"{document.Shown(span.At(query.Syntax))} {what}, which SQL Server refuses (error {error})", remedy)));
+                $"{document.Shown(span.At(query.Syntax))} {what}, which SQL Server refuses (error {error}{(before ? ", unless it finds another error first" : "")})", remedy)));
         }
     }
 
-    private static (string What, int Error, string Remedy)? Of(ForQuery document, List<Column> columns)
+    /// <summary>Gives no refusal for a document, which may have one that isn't read here.</summary>
+    private (string What, int Error, string Remedy)? Unread()
+    {
+        passed = true;
+        return null;
+    }
+
+    private (string What, int Error, string Remedy)? Of(ForQuery document, List<Column> columns)
     {
         var options = ((XmlForClause)document.Clause).Options;
         bool Has(params ReadOnlySpan<XmlForClauseOptions> kinds)
@@ -72,8 +89,10 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
 
         string? Named(XmlForClauseOptions kind) => options.FirstOrDefault(o => o.OptionKind == kind)?.Value?.Value;
         var row = Named(XmlForClauseOptions.Raw) ?? Named(XmlForClauseOptions.Path);
-        if ((row is { Length: > 0 } && !XmlPathElements.IsName(row)) || (Named(XmlForClauseOptions.Root) is { } root && !XmlPathElements.IsName(root)))
-            return null;
+        var root = Named(XmlForClauseOptions.Root);
+        var names = new XmlNames(document.Namespaces, Has(XmlForClauseOptions.ElementsXsiNil));
+        if (IsUnread(row, names) || IsUnread(root, names) || (Has(XmlForClauseOptions.XmlData) && (row ?? root) is not null))
+            return Unread();
 
         var elements = Has(XmlForClauseOptions.Elements, XmlForClauseOptions.ElementsXsiNil, XmlForClauseOptions.ElementsAbsent);
         var binary = !Has(XmlForClauseOptions.BinaryBase64);
@@ -81,17 +100,33 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
         // An inline schema is refused in PATH (6855) and with RAW('') (6863), and has no type for a sql_variant (6847), each in a place of its own among these.
         var schema = Has(XmlForClauseOptions.XmlSchema);
         if (schema && columns.Any(c => c.Type?.Type?.Type == BuiltInType.SqlVariant))
-            return null;
+            return Unread();
         if (Has(XmlForClauseOptions.Path))
-            return schema || Has(XmlForClauseOptions.XmlData) ? null : Path(columns, row);
+            return schema || Has(XmlForClauseOptions.XmlData) ? Unread() : Element("row", row, names) ?? Root(root, names) ?? Path(columns, row, names);
         if (Has(XmlForClauseOptions.Explicit))
-            return Explicit(columns, binary);
+            return Explicit(document, columns, elements, binary, root, names);
         if (Has(XmlForClauseOptions.Raw))
-            return Raw(columns, elements, binary, row is "", schema);
-        return ForQueries.NoTables(document.Query) is null && !elements ? Auto(document, columns, binary) : null;
+            return Raw(document, columns, elements, binary, row, root, names, schema);
+        return ForQueries.NoTables(document.Query) is null ? Auto(document, columns, elements, binary, root, names) : null;
     }
 
-    private static (string What, int Error, string Remedy)? Raw(List<Column> columns, bool elements, bool binary, bool unnamedRow, bool schema)
+    /// <summary>Whether it isn't known what the server makes of a row's or a root's name, a SQLCMD variable's value among them.</summary>
+    private static bool IsUnread(string? name, XmlNames names) =>
+        name is { Length: > 0 } && (SqlcmdVariableReference.FirstIn(name) is not null || names.Read(name) == XmlNameKind.Unknown);
+
+    private static (string What, int Error, string Remedy)? Root(string? name, XmlNames names) =>
+        name is "" ? ("has ROOT(''), which names no element", 6861, "name the root's element, or leave ROOT out") : Element("root", name, names);
+
+    /// <summary>What a row's or a root's name is refused for. A row's can be empty, for no element.</summary>
+    private static (string What, int Error, string Remedy)? Element(string of, string? name, XmlNames names) => name is null or "" ? null : names.Read(name) switch
+    {
+        XmlNameKind.None => ($"names its {of}'s element {ModuleRefusal.Shown(name)}, which is no XML name", 6850, "start it with a letter or an underscore, and use only letters, digits, and the characters _ - . after it"),
+        XmlNameKind.Undeclared => ($"names its {of}'s element {ModuleRefusal.Shown(name)}, whose prefix nothing declares", 6846, Declared),
+        XmlNameKind.IsXmlns => ($"names its {of}'s element {ModuleRefusal.Shown(name)}, and xmlns is reserved", 6867, "give the element another name"),
+        _ => null,
+    };
+
+    private (string What, int Error, string Remedy)? Raw(ForQuery document, List<Column> columns, bool elements, bool binary, string? row, string? root, XmlNames names, bool schema)
     {
         for (var i = 0; i < columns.Count; i++)
         {
@@ -101,58 +136,110 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
                 return Binary("RAW", columns[i], i);
         }
 
-        if (elements)
-            return null;
-        if (unnamedRow)
-            return schema ? null : ("has RAW('') without ELEMENTS, which gives its rows no element", 6864, "add ELEMENTS, or name the rows' element");
-        return Twice(columns);
+        if (row is "" && schema)
+            return Unread();
+        if (row is "" && !elements)
+            return ("has RAW('') without ELEMENTS, which gives its rows no element", 6864, "add ELEMENTS, or name the rows' element");
+        if ((Element("row", row, names) ?? Root(root, names)) is { } refused)
+            return refused;
+
+        // The server may refuse a name with a prefix, or xmlns (6846, 6867): with a WITH XMLNAMESPACES before one named twice, and otherwise after.
+        var prefixed = HasPrefix(columns);
+        return document.Namespaces && prefixed ? Unread() : (elements ? null : Twice(columns)) ?? (prefixed ? Unread() : null);
     }
 
     /// <summary>
     /// <c>AUTO</c> gives each table's columns an element of their own, so a name twice counts only where one table is read, or a set operation, which reads none as <c>AUTO</c> sees it.
     /// A binary column it may refuse for its table's key, or for having no table (6831, 6830), so one ends the reading.
     /// </summary>
-    private static (string What, int Error, string Remedy)? Auto(ForQuery document, List<Column> columns, bool binary)
+    private (string What, int Error, string Remedy)? Auto(ForQuery document, List<Column> columns, bool elements, bool binary, string? root, XmlNames names)
     {
         for (var i = 0; i < columns.Count; i++)
         {
-            if (columns[i] is { Name: null, IsXml: false })
+            if (!elements && columns[i] is { Name: null, IsXml: false })
                 return Unnamed(i);
             if (binary && columns[i].IsBinary)
-                return null;
+                return Unread();
         }
 
+        if (Root(root, names) is { } refused)
+            return refused;
         var single = document.Query.FromClause?.TableReferences is [NamedTableReference or VariableTableReference or QueryDerivedTable or InlineDerivedTable or SchemaObjectFunctionTableReference];
-        return single || document.Combined ? Twice(columns) : null;
+
+        // As in Raw, but with a WITH XMLNAMESPACES it looks at the tables' names too.
+        var twice = elements ? null : Twice(columns);
+        return document.Namespaces || (twice is not null && !(single || document.Combined)) ? Unread() : twice ?? (HasPrefix(columns) ? Unread() : null);
     }
 
-    private static (string What, int Error, string Remedy)? Explicit(List<Column> columns, bool binary)
+    private (string What, int Error, string Remedy)? Explicit(ForQuery document, List<Column> columns, bool elements, bool binary, string? root, XmlNames names)
     {
         var held = columns.FindIndex(c => c.IsBinary);
+        if (elements)
+            return ("is EXPLICIT with ELEMENTS", 6825, "leave ELEMENTS out, and end a column's name in !element to write it as one");
+        if (document.Namespaces)
+            return ("is EXPLICIT in a statement with WITH XMLNAMESPACES", 6868, "write it as PATH, or select the namespaces as columns of the document");
         if (binary && held >= 0)
             return Binary("EXPLICIT", columns[held], held);
-        return columns.Count < 3
-            ? ($"is EXPLICIT over {(columns.Count == 1 ? "1 column" : $"{columns.Count} columns")}", 6801, "select a Tag, a Parent and a column named as in [item!1!id], or write it as PATH")
-            : null;
+        if (Root(root, names) is { } refused)
+            return refused;
+        if (columns.Count < 3)
+            return ($"is EXPLICIT over {(columns.Count == 1 ? "1 column" : $"{columns.Count} columns")}", 6801, "select a Tag, a Parent and a column named as in [item!1!id], or write it as PATH");
+
+        // What a query file sends is checked for a NULL as each row comes, and one with no rows is sent.
+        if (columns[0].Type?.Type?.Type != BuiltInType.Int && !(document.Sent && columns[0].Type?.Type is null))
+            return ($"is EXPLICIT, and its first column, the Tag, is {columns[0].Kind}", 6803, "select the tag's number as an int, 1 AS Tag");
+        if (columns[1].Type is { Type: { } parent } && parent.Type != BuiltInType.Int)
+            return ($"is EXPLICIT, and its second column, the Parent, is {columns[1].Kind}", 6804, "select the parent's tag as an int, or NULL AS Parent");
+        if (!Is(columns[0], "Tag") || !Is(columns[1], "Parent"))
+            return ("is EXPLICIT, and its first two columns aren't named Tag and Parent", 6820, "name the first Tag and the second Parent");
+        var written = new ExplicitNames();
+        for (var i = 2; i < columns.Count; i++)
+        {
+            switch (written.Add(columns[i].Name))
+            {
+                case ExplicitName.NoTag:
+                    return ($"is EXPLICIT, and its column {(columns[i].Name is null ? i + 1 : columns[i].Shown)} doesn't name an element and its tag", 6802, "name it as in [item!1!id]");
+                case ExplicitName.NoDirective:
+                    return ($"is EXPLICIT, and its column {columns[i].Shown} ends in no directive", 6824, "end it with one, such as element or cdata, as in [item!1!id!element]");
+                case ExplicitName.OtherElement:
+                    return ($"is EXPLICIT, and its column {columns[i].Shown} names another element than a column before it does for the same tag", 6812, "name one element for each tag, or give this one a tag of its own");
+                case ExplicitName.Unknown:
+                    return Unread();
+            }
+        }
+
+        return null;
+
+        static bool Is(Column column, string name) => name.Equals(column.Name, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static (string What, int Error, string Remedy)? Path(List<Column> columns, string? row)
+    private (string What, int Error, string Remedy)? Path(List<Column> columns, string? row, XmlNames names)
     {
-        var written = new XmlPathElements();
+        var written = new XmlPathElements(names);
         foreach (var column in columns)
         {
             if (row is "" && XmlPathElements.IsOfRow(column.Name))
                 return ($"has the attribute {column.Shown}, and PATH('') gives its rows no element", 6864, "name the rows' element, or write the column as an element, without the @");
-            if (column.IsXml && XmlPathElements.IsAttribute(column.Name))
+            if (column.IsXml && written.IsAttribute(column.Name))
                 return ($"has the attribute {column.Shown}, which is of type xml", 6851, "write it as an element, without the @, or convert it to a string");
+            if (column.IsXml && written.IsText(column.Name))
+                return ($"names its column {column.Shown}, which is of type xml", 6853, "write it as an element or as [*], or convert it to a string");
             switch (written.Add(column.Name))
             {
                 case XmlPathName.AttributeAfterContent:
                     return ($"has the attribute {column.Shown} after content of the same element", 6852, "select an element's attributes before what it holds");
                 case XmlPathName.AttributeTwice:
                     return ($"names the attribute {column.Shown} twice", 6810, "give one of the two another name with AS");
+                case XmlPathName.EmptyStep:
+                    return ($"names its column {column.Shown}, a path with a step missing", 6849, "name it as in [a/b], with a name on each side of a slash");
+                case XmlPathName.NoName:
+                    return ($"names its column {column.Shown}, which is no path of XML names", 6850, "name each step with letters, digits, and the characters _ - . as in [a/b], or [a/@b] for an attribute");
+                case XmlPathName.Undeclared:
+                    return ($"names its column {column.Shown}, with a prefix that nothing declares", 6846, Declared);
+                case XmlPathName.IsXmlns:
+                    return ($"names its column {column.Shown}, and xmlns is reserved", 6867, "give the column another name");
                 case XmlPathName.NotRead:
-                    return null;
+                    return Unread();
             }
         }
 
@@ -163,6 +250,9 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
 
     private static (string What, int Error, string Remedy) Binary(string mode, Column column, int index) =>
         ($"is {mode}, and its column {(column.Name is null ? index + 1 : column.Shown)} is binary", 6829, "add BINARY BASE64");
+
+    /// <summary>Whether a column's name has a prefix or is <c>xmlns</c>, which <c>RAW</c> and <c>AUTO</c> may be refused for (6846, 6850, 6867).</summary>
+    private static bool HasPrefix(List<Column> columns) => columns.Any(c => c.Name is "xmlns" || c.Name?.Contains(':', StringComparison.Ordinal) == true);
 
     /// <summary>A name two attributes have, compared exactly, trailing spaces too.</summary>
     private static (string What, int Error, string Remedy)? Twice(List<Column> columns)
@@ -178,6 +268,9 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
         public bool IsXml => Type?.Type?.Type == BuiltInType.Xml;
 
         public bool IsBinary => Type?.Type?.Type.IsAnyOf(BuiltInType.Binary, BuiltInType.VarBinary, BuiltInType.Image) == true;
+
+        /// <summary>What a column that should be an <c>int</c> is instead.</summary>
+        public string Kind => Type?.Type is { } type ? $"of type {type}" : "NULL";
 
         public string Shown => ModuleRefusal.Shown(Name ?? "");
     }

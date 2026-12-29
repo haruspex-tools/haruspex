@@ -27,6 +27,9 @@ public class RefusedXmlDocumentObservationTests(SqlServerFixture server)
     /// <summary>The modes a binary column is written in.</summary>
     private static readonly string[] BinaryModes = ["RAW", "RAW, ELEMENTS", "RAW, BINARY BASE64", "EXPLICIT", "EXPLICIT, BINARY BASE64"];
 
+    /// <summary>What a path ends in to write a text, a comment or an instruction, which no <c>xml</c> can be, and last the two that take one.</summary>
+    private static readonly string[] Texts = ["text()", "data()", "comment()", "processing-instruction(p)", "*", "node()"];
+
     /// <summary>Names as <c>PATH</c> reads them; the last are taken.</summary>
     private static readonly string[] Paths =
     [
@@ -34,9 +37,49 @@ public class RefusedXmlDocumentObservationTests(SqlServerFixture server)
         "g.n AS [*], g.id AS [@id]", "g.n AS [node()], g.id AS [@id]", "g.n AS [text()], g.id AS [@id]", "g.n AS [data()], g.id AS [@id]", "g.n AS [comment()], g.id AS [@id]", "g.n AS [processing-instruction(p)], g.id AS [@id]",
         "g.n AS [a/text()], g.id AS [a/@id]", "g.id AS [a/@id], g.id AS [@id]", "g.id AS [@id], g.n, g.id AS [@id]", "(SELECT h.v AS a FROM dbo.h AS h FOR XML PATH, TYPE), g.id AS [@id]", "*, g.id AS [@id]", "g.n AS [é], g.id AS [@id]",
         "g.id AS [@id], g.id AS [@id]", "g.id AS [a/@id], g.id AS [a/b/@id], g.n AS [a/b/@n], g.id AS [a/b/@id]", "NULL AS [@id], g.id AS [@id]", "g.b AS [@id], g.id AS [@id]",
+        .. Texts.SelectMany(t => new[] { $"g.x AS [{t}]", $"g.x AS [a/{t}], g.n AS [1a]", $"g.n AS [1a], g.x AS [{t}]", $"g.x AS [{t}], g.id AS [@id]", $"g.id AS [a/@i], g.x AS [a/{t}]", $"g.n AS [{t}]" }),
         "g.x AS [@x]", "g.n, g.x AS [@x]", "g.id AS [@x], g.x AS [@x]", "g.n, g.id AS [@id], g.x AS [@x]",
         "g.id AS [@id], g.n", "g.n AS [a/b], g.id AS [c/@id]", "g.id AS [@id], g.id AS [@ID]", "g.id AS [a/@id], g.id AS [A/@id]", "g.id AS [a/@id], g.n AS b, g.id AS [a/@id]", "g.id AS [a/@id], g.id + 1, g.id AS [a/@id]", "g.id AS [a/b/c], g.id AS [a/d/@id]",
         "g.id, g.n AS id", "g.n AS a, g.id AS [a/b]", "g.id AS [@id], g.n AS [text()]",
+    ];
+
+    /// <summary>Names of a <c>PATH</c>'s column, of which the server looks at each step in turn.</summary>
+    private static readonly string[] Steps =
+    [
+        "a", "a/b", "a/@b", "@a", "a.b-c_d", "_a", "a1", "é", "x/é", "日", "xml", "xml-a", "XMLNS", "xml:lang", "@xml:lang", "xml:lang/a", "*", "a/*", "text()", "a/data()", "node()", "comment()", "processing-instruction(p)",
+        "/", "/a", "a/", "a//b", "a/@b/", "/1a", "1a/", "text()/", "@/a", "a//1b", "1a//b", "e:a//b", "xmlns//a", "text()//a",
+        "@", "@@a", "@a/b", "a/@b/c", "a b", " a", "a ", "1a", "-a", ".", "..", "a!b", "a$", "a(b", "foo()", "TEXT()", "text( )", "node()/a", "a/text()/b", "@text()", "*/a", "@*", "a*", "a/ b", "1a/e:b",
+        "e:a", "@e:a", "a/e:b", "e:a/b", "xsi:a", "@xsi:nil", "XML:a", "e:b/1a", "e:a/xmlns", "xmlns", "@xmlns", "a/xmlns", "a/xmlns/b", "xmlns/1a", "xmlns:a", "processing-instruction()", "processing-instruction(xml)",
+    ];
+
+    private static readonly string[] Directives = ["element", "elementxsinil", "xml", "hide", "cdata", "xmltext", "id", "idref", "idrefs", "nmtoken", "nmtokens"];
+
+    /// <summary>What <c>EXPLICIT</c> writes after its tag and its parent; the last of each kind are taken.</summary>
+    private static readonly string[] ExplicitColumns =
+    [
+        "g.id", "g.id + 1", "g.id AS a", "g.id AS [r!]", "g.id AS [r!!a]", "g.id AS [!1!a]", "g.id AS [!1]", "g.id AS [!]", "g.id AS [!!]", "g.id AS [r!x!a]", "g.id AS [r!0!a]", "g.id AS [r!00!a]", "g.id AS [r!-1!a]", "g.id AS [r!+1!a]", "g.id AS [r! 1!a]", "g.id AS [r!1.0!a]",
+        "g.id AS [r!1!a], g.id AS b", "g.id AS b, g.id AS [r!1!a]", "g.id AS [r!1!a!bad]", "g.id AS [r!1!a!]", "g.id AS [r!1!!]", "g.id AS [!!!]", "g.id AS [!1!a!bad]", "g.id AS [!1!a!element]", "g.id AS [r!x!a!bad]", "g.id AS [r!0!a!bad]", "g.id AS [r!1!a!bad!x]", "g.id AS [r!1!a!element ]",
+        "g.id AS [r!1!a!attribute]", "g.id AS [r!1!a!entity]", "g.id AS [r!1!a!cdata!element]", "g.x AS [r!1!!cdata]", "g.x AS [r!1!!cdata], g.id AS b", "g.id AS [r!1!a], g.id AS [q!1!b]", "g.id AS [r!1!a], g.id AS [R!01!b]",
+        "g.id AS [r!1!a], g.id AS [q!1!b], g.id AS b", "g.id AS [r!1!a], g.id AS [q!1!b!bad]", "g.id AS [r!1!a], g.id AS b, g.id AS [q!1!b]", "g.id AS [r!1!a!xmltext], g.id AS [r!1!b!xmltext], g.id AS b", "g.id AS [r!1!a!xmltext], g.id AS [q!2!b!xmltext], g.id AS b",
+        "g.id AS [r!1]", "g.id AS [r!1!]", "g.id AS [r!1!a]", "g.id AS [r!01!a]", "g.id AS [r!2!a]", "g.id AS [r!300!a]", "g.id AS [1r!1!a b]", "g.id AS [ r!1!1a]", "g.id AS [a:r!1!xmlns]", "g.id AS [r!1!é]", "g.x AS [r!1!a]", "g.id AS [r!1!a], g.n AS [r!1!a]", "g.id AS [r!1!a], g.n AS [q!2!n]",
+        .. Directives.SelectMany(d => new[] { $"g.id AS [r!1!a!{d}]", $"g.id AS [r!1!!{d.ToUpperInvariant()}]" }), "g.id AS [r!1!a!xml!hide]",
+    ];
+
+    /// <summary>What stands as an <c>EXPLICIT</c>'s tag or its parent, which are each an <c>int</c>, and the parent can be <c>NULL</c>.</summary>
+    private static readonly string[] Tags =
+    [
+        "g.id", "1", "0", "-1", "(1)", "1 + 1", "@i", "g.id % 2", "ISNULL(g.id, 0)", "ISNULL(NULL, 1)", "CASE WHEN g.id = 1 THEN 1 END", "NULLIF(g.id, 1)", "CAST(NULL AS int)", "COUNT(*) OVER ()", "SUM(CAST(1 AS smallint)) OVER ()", "ABS(CAST(1 AS smallint))", "(SELECT 1)", "(SELECT NULL)", "NULL + 1",
+        "NULL", "(NULL)", "'1'", "g.n", "g.s", "g.x", "1.0", "1e0", "2147483648", "CAST(1 AS bit)", "CAST(1 AS tinyint)", "CAST(NULL AS smallint)", "CAST(1 AS decimal(9, 0))", "@s", "COUNT_BIG(*) OVER ()", "ROW_NUMBER() OVER (ORDER BY g.id)", "NULLIF(1000, 1)",
+    ];
+
+    private static readonly string[] Tagged = ["1 AS tag, NULL AS PARENT", "1 AS [Tag ], NULL AS Parent", "1 AS b, NULL AS c", "1, NULL", "NULL AS Parent, 1 AS Tag", "1 AS Parent, 1 AS Tag", "1 AS Tag, 1 AS b", "1 AS b, 1 AS Parent"];
+
+    /// <summary>Set operations for <c>EXPLICIT</c>, whose tag and parent are of the type of all their queries.</summary>
+    private static readonly string[] TaggedQueries =
+    [
+        "SELECT 1 AS Tag, NULL AS Parent, 1 AS [r!1!a] UNION ALL SELECT 2, 1, 5", "SELECT 1 AS Tag, NULL AS Parent, 1 AS [r!1!a] UNION ALL SELECT 2, NULL, 5", "SELECT NULL AS Tag, NULL AS Parent, 1 AS [r!1!a] UNION ALL SELECT 2, 1, 5",
+        "SELECT CAST(1 AS smallint) AS Tag, NULL AS Parent, 1 AS [r!1!a] UNION ALL SELECT 2, 1, 5", "SELECT 1 AS Tag, NULL AS Parent, 1 AS [r!1!a] UNION ALL SELECT CAST(2 AS bigint), 1, 5", "SELECT 1 AS Tag, NULL AS Parent, 1 AS [r!1!a] UNION ALL SELECT 2, CAST(1 AS smallint), 5",
+        "SELECT 1 AS b, NULL AS Parent, 1 AS [r!1!a] UNION ALL SELECT 2 AS Tag, 1, 5", "SELECT 1 AS Tag, NULL AS Parent, 1 AS b UNION ALL SELECT 2, 1, 5 AS [r!1!a]",
     ];
 
     /// <summary>What a row's element is named: none has nowhere for the row's own attributes.</summary>
@@ -121,8 +164,7 @@ public class RefusedXmlDocumentObservationTests(SqlServerFixture server)
                 AsValue("SELECT 1 AS Tag, NULL AS Parent, g.b AS [r!1!b] FROM dbo.g AS g FOR XML EXPLICIT"), AsValue("SELECT 1 AS Tag, NULL AS Parent, g.b AS [r!1!b] FROM dbo.g AS g FOR XML EXPLICIT, BINARY BASE64"),
                 AsValue("SELECT g.id, g.b FROM dbo.g AS g FOR XML AUTO"), AsValue("SELECT g.b FROM dbo.g AS g FOR XML PATH"),
             ],
-            least: 8,
-            "6820");
+            least: 8);
 
     [Fact]
     public async Task An_explicit_document_has_three_columns_at_least() =>
@@ -132,6 +174,107 @@ public class RefusedXmlDocumentObservationTests(SqlServerFixture server)
                 AsValue("SELECT 1 AS Tag, NULL AS Parent, g.id AS [r!1!id] FROM dbo.g AS g FOR XML EXPLICIT"), AsValue("SELECT 1 AS TAG, NULL AS parent, g.id AS [r!1!id] FROM dbo.g AS g FOR XML EXPLICIT"),
             ],
             least: 2);
+
+    [Fact]
+    public async Task An_explicit_document_s_columns_name_an_element_and_a_tag() =>
+        await Compared([.. ExplicitColumns.Select(c => AsValue($"SELECT 1 AS Tag, NULL AS Parent, {c} FROM dbo.g AS g FOR XML EXPLICIT"))], least: 30, "6817", "6827", "6843");
+
+    [Fact]
+    public async Task An_explicit_document_starts_with_a_tag_and_a_parent() =>
+        await Compared(
+            [
+                .. Tags.Select(t => $"DECLARE @i int = 1, @s smallint = 1; {AsValue($"SELECT {t} AS Tag, 0 AS Parent, g.id AS [r!1!a] FROM dbo.g AS g FOR XML EXPLICIT")}"),
+                .. Tags.Select(t => $"DECLARE @i int = 1, @s smallint = 1; {AsValue($"SELECT 1 AS Tag, {t} AS Parent, g.id AS [r!1!a] FROM dbo.g AS g FOR XML EXPLICIT")}"),
+                .. Tagged.Select(t => AsValue($"SELECT {t}, g.id AS [r!1!a] FROM dbo.g AS g FOR XML EXPLICIT")), .. TaggedQueries.Select(q => $"{q} FOR XML EXPLICIT, TYPE"),
+                .. TaggedQueries.Select(q => AsValue($"SELECT d.* FROM (SELECT 1 AS o) AS o CROSS JOIN ({q}) AS d FOR XML EXPLICIT")),
+                AsValue("SELECT q.t AS Tag, q.p AS Parent, 1 AS [r!1!a] FROM (SELECT NULL AS p, 1 AS t) AS q FOR XML EXPLICIT"), AsValue("SELECT q.t AS Tag, q.p AS Parent, 1 AS [r!1!a] FROM (SELECT CAST(1 AS smallint) AS p, 1 AS t) AS q FOR XML EXPLICIT"),
+            ],
+            least: 40);
+
+    [Fact]
+    public async Task A_path_is_refused_for_the_first_of_its_steps_that_is_none() =>
+        await Compared(
+            [
+                .. Steps.Select(n => AsValue($"SELECT g.n AS [{n}] FROM dbo.g AS g FOR XML PATH")), .. Steps.Where(n => !n.StartsWith('@') && n != "日").Select(n => AsValue($"SELECT g.n AS [{n}], g.id AS [@id] FROM dbo.g AS g FOR XML PATH")),
+                .. Steps.Select(n => AsValue($"SELECT g.id AS k, g.n AS [{n}] FROM dbo.g AS g FOR XML PATH('')")),
+                .. Steps.Where(n => n.Contains("xsi", StringComparison.Ordinal)).Select(n => AsValue($"SELECT g.n AS [{n}] FROM dbo.g AS g FOR XML PATH, ELEMENTS XSINIL")),
+            ],
+            least: 46,
+            "6854",
+            "6879");
+
+    [Fact]
+    public async Task A_row_s_or_a_root_s_name_is_an_xml_name()
+    {
+        string[] names = ["r", "a.b-c_d", "_", "é", "xml", "xml:a", "XMLNS", "1a", "a b", " ", "a/b", "@a", "*", "text()", "-a", "a:b", "xsi:a", "xmlns", "xmlns:a", ""];
+        string[] modes = ["PATH('{0}')", "RAW('{0}')", "RAW('{0}'), ELEMENTS", "PATH, ROOT('{0}')", "RAW, ROOT('{0}')", "AUTO, ROOT('{0}')", "AUTO, ELEMENTS, ROOT('{0}')", "RAW('{0}'), XMLSCHEMA"];
+        await Compared([.. modes.SelectMany(m => names.Select(n => AsValue($"SELECT g.n FROM dbo.g AS g FOR XML {string.Format(CultureInfo.InvariantCulture, m, n)}")))], least: 50, "6863");
+    }
+
+    [Fact]
+    public async Task A_prefix_is_taken_where_it_is_declared()
+    {
+        string[] queries =
+        [
+            "SELECT g.n AS [e:a] FROM dbo.g AS g FOR XML PATH", "SELECT g.n FROM dbo.g AS g FOR XML PATH('e:r')", "SELECT g.n FROM dbo.g AS g FOR XML RAW, ROOT('e:r')", "SELECT g.n AS [1a] FROM dbo.g AS g FOR XML PATH", "SELECT g.n AS [a//b] FROM dbo.g AS g FOR XML PATH",
+            "SELECT g.n AS [xmlns] FROM dbo.g AS g FOR XML PATH", "SELECT 1 AS Tag, NULL AS Parent, g.id AS [r!1!a] FROM dbo.g AS g FOR XML EXPLICIT", "SELECT g.id AS a, g.b FROM dbo.g AS g FOR XML EXPLICIT", "SELECT g.id FROM dbo.g AS g FOR XML EXPLICIT, ROOT('1a')",
+            "SELECT g.id FROM dbo.g AS g FOR XML EXPLICIT, ELEMENTS", "SELECT g.id, g.id FROM dbo.g AS g FOR XML RAW", "SELECT g.id AS [a b], g.id AS [a b] FROM dbo.g AS g FOR XML RAW",
+        ];
+        const string With = "WITH XMLNAMESPACES ('urn:e' AS e)";
+        await Compared(
+            [
+                .. queries.Select(q => $"{With} {AsValue(q)}"), .. queries.Select(q => $"{With} SELECT 1 AS a; {AsValue(q)}"), .. queries.Select(q => $"{AsValue(q)}; {With} SELECT 1 AS a"),
+                .. queries.Select(q => $"{With}, c AS (SELECT 1 AS a) SELECT ({q}) AS z FROM c"), .. queries.Select(q => $"{With} UPDATE h SET h.v = LEN(({q})) FROM dbo.h AS h"),
+            ],
+            least: 11);
+
+        // Beside a name with a colon or xmlns, or a table's in AUTO, one named twice comes later, and haruspex says nothing.
+        string[] twice = ["SELECT g.id AS [xmlns], g.id AS [xmlns] FROM dbo.g AS g FOR XML RAW", "SELECT g.id AS [q:a], g.id AS [q:a] FROM dbo.g AS g FOR XML RAW", "SELECT g.id AS [a:], g.id AS [a:] FROM dbo.g AS g FOR XML RAW", "SELECT xmlns.id, xmlns.id FROM dbo.g AS xmlns FOR XML AUTO"];
+        await Compared([.. twice.Select(q => $"{With} {AsValue(q)}")], least: 0, "6846", "6850", "6867");
+        await Compared([.. twice.Select(AsValue)], least: 0);
+    }
+
+    [Theory]
+    [InlineData("SELECT (SELECT k.b FROM dbo.k AS k FOR XML AUTO) AS [c d] FOR XML PATH, TYPE", "6831")]
+    [InlineData("SELECT (SELECT k.b FROM dbo.k AS k FOR XML AUTO) AS a; SELECT (SELECT 1 AS [c d] FOR XML PATH) AS b", "6831")]
+    [InlineData("WITH XMLNAMESPACES ('u' AS p) SELECT (SELECT k.id AS [xmlns] FROM dbo.k AS k FOR XML AUTO) AS [c d] FOR XML PATH, TYPE", "6867")]
+    [InlineData("SELECT (SELECT 1 AS [c d] FOR XML PATH) AS b, (SELECT k.b FROM dbo.k AS k FOR XML AUTO) AS a", "6850")]
+    public async Task A_document_that_isn_t_read_may_be_refused_before_one_that_is(string body, string error)
+    {
+        var token = TestContext.Current.CancellationToken;
+        const string Table = "CREATE TABLE dbo.k (id int NULL, b varbinary(9) NULL);";
+        var definition = $"CREATE PROCEDURE dbo.p AS {body}";
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(Table, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        Assert.Equal(error, await RefusedModules.FirstError(session, definition, token));
+        Assert.Contains($"(error 6850{(error == "6850" ? "" : ", unless it finds another error first")})", Assert.Single(RefusedModules.Messages(Table, [definition], 170)), StringComparison.Ordinal);
+    }
+
+    /// <summary>Two faults of one document, in each order: the server refuses it for one, and it isn't always the first written.</summary>
+    [Fact]
+    public async Task Which_fault_of_a_document_comes_first()
+    {
+        string[] attributes = ["g.id + 1", "g.b", "g.id, g.id", "g.id"];
+        string[] rows = ["", "('1a')", "('a:b')", "('')"];
+        string[] roots = ["", ", ROOT('1b')", ", ROOT('c:d')", ", ROOT('')"];
+        string[] paths = ["g.n AS [/a]", "g.n AS [1a]", "g.n AS [e:a]", "g.n AS [xmlns]", "g.x AS [@x]", "g.n AS q, g.id AS [q/@i]", "g.n AS q, g.id AS [@i]", "g.id AS [w/@i], g.id AS [w/@i]", "g.id AS [@k]"];
+        string[] tags = ["1 AS Tag", "'a' AS Tag", "NULL AS Tag", "1 AS b", "'a' AS b", "g.b AS Tag"];
+        string[] parents = ["NULL AS Parent", "'a' AS Parent", "NULL AS c", "'a' AS c", "g.b AS c"];
+        string[] data = ["g.id AS [r!1!a]", "g.id AS b", "g.id AS [r!1!a!bad]", "g.id AS [r!x!a!bad]", "g.b AS b", "g.id + 1"];
+        await Compared(
+            [
+                .. attributes.SelectMany(_ => attributes, (a, b) => $"{a}, {b}").Concat(attributes).SelectMany(_ => rows, (c, r) => $"SELECT {c} FROM dbo.g AS g FOR XML RAW{r}").SelectMany(_ => roots, (q, r) => AsValue(q + r)),
+                .. paths.SelectMany(_ => rows, (c, r) => $"SELECT {c} FROM dbo.g AS g FOR XML PATH{r}").SelectMany(_ => roots, (q, r) => AsValue(q + r)),
+                .. paths.SelectMany(_ => paths, (a, b) => AsValue($"SELECT {a}, {b} FROM dbo.g AS g FOR XML PATH")),
+                .. tags.SelectMany(_ => parents, (t, p) => $"{t}, {p}").SelectMany(_ => data, (s, d) => AsValue($"SELECT {s}, {d} FROM dbo.g AS g FOR XML EXPLICIT")),
+                .. data.SelectMany(_ => data, (a, b) => AsValue($"SELECT 1 AS Tag, NULL AS Parent, {a}, {b} FROM dbo.g AS g FOR XML EXPLICIT")),
+                .. tags.SelectMany(_ => roots, (t, r) => AsValue($"SELECT {t}, NULL AS Parent, g.id AS b FROM dbo.g AS g FOR XML EXPLICIT{r}")), .. tags.SelectMany(_ => roots, (t, r) => AsValue($"SELECT {t} FROM dbo.g AS g FOR XML EXPLICIT{r}")),
+                .. tags.SelectMany(_ => roots, (t, r) => AsValue($"SELECT {t}, NULL AS Parent, g.b AS b FROM dbo.g AS g FOR XML EXPLICIT, ELEMENTS XSINIL{r}")), AsValue("SELECT g.id FROM dbo.g AS g FOR XML EXPLICIT, ELEMENTS"), AsValue("SELECT g.id FROM dbo.g AS g FOR XML EXPLICIT, ELEMENTS ABSENT"),
+            ],
+            least: 4);
+    }
 
     [Fact]
     public async Task A_statement_s_own_document_is_checked_at_create_with_type() =>
@@ -165,6 +308,7 @@ public class RefusedXmlDocumentObservationTests(SqlServerFixture server)
         string[] queries =
         [
             "SELECT g.id, g.id FROM dbo.g AS g FOR XML RAW", "SELECT g.id + 1 FROM dbo.g AS g FOR XML RAW", "SELECT g.n, g.id AS [@id] FROM dbo.g AS g FOR XML PATH", "SELECT g.id FROM dbo.g AS g FOR XML EXPLICIT, TYPE",
+            "SELECT g.n AS [1a] FROM dbo.g AS g FOR XML PATH", "SELECT g.n FROM dbo.g AS g FOR XML PATH, ROOT('a b')", "SELECT 1 AS Tag, NULL AS Parent, g.id AS b FROM dbo.g AS g FOR XML EXPLICIT",
             "SELECT d.a FROM (SELECT g.id, g.n FROM dbo.g AS g FOR XML RAW) AS d (a)",
         ];
         foreach (var level in Levels)
@@ -197,7 +341,11 @@ public class RefusedXmlDocumentObservationTests(SqlServerFixture server)
             Schema,
             [
                 AsValue("SELECT g.id, g.id FROM dbo.g AS g FOR XML RAW"), AsValue("SELECT g.id + 1 FROM dbo.g AS g FOR XML RAW"), AsValue("SELECT g.b FROM dbo.g AS g FOR XML RAW"), AsValue("SELECT g.id FROM dbo.g AS g FOR XML EXPLICIT"), AsValue("SELECT g.n, g.id AS [@id] FROM dbo.g AS g FOR XML PATH"),
-                AsValue("SELECT g.x AS [@x] FROM dbo.g AS g FOR XML PATH"), AsValue("SELECT g.id AS [@id] FROM dbo.g AS g FOR XML PATH('')"), "SELECT g.id, g.id FROM dbo.g AS g FOR XML RAW, TYPE", "SELECT g.id INTO #a FROM dbo.g AS g FOR XML RAW", "SELECT g.id INTO #a FROM dbo.g AS g FOR JSON PATH",
+                AsValue("SELECT g.x AS [@x] FROM dbo.g AS g FOR XML PATH"), AsValue("SELECT g.id AS [@id] FROM dbo.g AS g FOR XML PATH('')"),
+                AsValue("SELECT 1 AS Tag, NULL AS Parent, g.id FROM dbo.g AS g FOR XML EXPLICIT"), AsValue("SELECT 1 AS Tag, NULL AS Parent, g.id AS [r!1!a!bad] FROM dbo.g AS g FOR XML EXPLICIT"), AsValue("SELECT 'a' AS Tag, NULL AS Parent, g.id AS [r!1!a] FROM dbo.g AS g FOR XML EXPLICIT"),
+                AsValue("SELECT 1 AS Tag, 'a' AS Parent, g.id AS [r!1!a] FROM dbo.g AS g FOR XML EXPLICIT"), AsValue("SELECT 1 AS a, NULL AS Parent, g.id AS [r!1!a] FROM dbo.g AS g FOR XML EXPLICIT"), $"WITH XMLNAMESPACES ('urn:e' AS e) {AsValue("SELECT 1 AS Tag, NULL AS Parent, g.id AS [r!1!a] FROM dbo.g AS g FOR XML EXPLICIT")}",
+                AsValue("SELECT g.n AS [a//b] FROM dbo.g AS g FOR XML PATH"), AsValue("SELECT g.n AS [1a] FROM dbo.g AS g FOR XML PATH"), AsValue("SELECT g.n AS [e:a] FROM dbo.g AS g FOR XML PATH"), AsValue("SELECT g.n AS [xmlns] FROM dbo.g AS g FOR XML PATH"),
+                AsValue("SELECT g.n FROM dbo.g AS g FOR XML PATH('a b')"), AsValue("SELECT g.n FROM dbo.g AS g FOR XML RAW, ROOT('')"), AsValue("SELECT g.n AS [a/@b] FROM dbo.g AS g FOR XML PATH('r'), ROOT('q')"), "SELECT g.id, g.id FROM dbo.g AS g FOR XML RAW, TYPE", "SELECT g.id INTO #a FROM dbo.g AS g FOR XML RAW", "SELECT g.id INTO #a FROM dbo.g AS g FOR JSON PATH",
                 "SELECT g.id, g.id FROM dbo.g AS g FOR XML RAW",
             ],
             level,
