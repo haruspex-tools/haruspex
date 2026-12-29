@@ -127,10 +127,13 @@ public class StoredFactsTests
     [InlineData("CREATE TABLE #t (c char(3) NULL)", "#t", "''", " |   ")]
     [InlineData("CREATE TABLE #t (c char(3) NOT NULL)", "#t", "''", "   ")]
     [InlineData("CREATE TABLE #t (c nvarchar(4) NULL)", "#t", "N'   '", "   ")]
-    [InlineData("DECLARE @t TABLE (c varchar(4) NULL)", "@t", "'   '", "   ")]
+    [InlineData("DECLARE @t TABLE (c varchar(4) NULL)", "@t", "'   '", " |   ")]
+    [InlineData("DECLARE @t TABLE (c varchar(max) NULL)", "@t", "'   '", " |   ")]
+    [InlineData("DECLARE @t TABLE (c nvarchar(4) NULL)", "@t", "N'   '", "   ")]
     public void A_value_of_spaces_alone_is_stored_whole_or_as_one_space(string declare, string table, string value, string items)
     {
-        // Observed: A_temporary_table_keeps_one_space_of_a_value_of_spaces_alone_under_the_callers_ansi_padding_off.
+        // Observed: A_temporary_table_keeps_one_space_of_a_value_of_spaces_alone_under_the_callers_ansi_padding_off, and, for a table variable,
+        // A_conversion_to_varchar_cuts_trailing_spaces_under_the_callers_ansi_padding_off.
         var doc = Procedure($"{declare}; INSERT {table} (c) VALUES ({value}); SELECT t.c FROM {table} AS t;");
 
         Holds(doc, "c", IrValueMatch.Exact, items.Split('|'));

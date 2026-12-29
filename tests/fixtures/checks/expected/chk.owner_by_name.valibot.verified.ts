@@ -4,6 +4,7 @@ import * as v from 'valibot'
 
 export const OwnerByNameRowSchema = v.object({
   name: v.pipe(v.string(), v.minLength(2), v.maxLength(20)),
+  band: v.picklist(["ab ", "xyz"]),
 })
 export type OwnerByNameRow = v.InferOutput<typeof OwnerByNameRowSchema>
 

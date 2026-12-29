@@ -2700,7 +2700,7 @@ GREATEST(f, f) -> float number/float
 GREATEST(r, r) -> real number/float
 GREATEST(f24, f24) -> real number/float
 GREATEST(f25, f25) -> float number/float
-GREATEST(c3, c3) -> char(3) string {length=3}
+GREATEST(c3, c3) -> char(3) string {length<=3}
 GREATEST(v10, v10) -> varchar(10) string {length<=10}
 GREATEST(vx, vx) -> varchar(8000) string {length<=8000}
 GREATEST(nc3, nc3) -> nchar(3) string {length<=3}
@@ -11056,7 +11056,7 @@ CHOOSE(id, f, f) -> float number/float null:out-of-range
 CHOOSE(id, r, r) -> real number/float null:out-of-range
 CHOOSE(id, f24, f24) -> real number/float null:out-of-range
 CHOOSE(id, f25, f25) -> float number/float null:out-of-range
-CHOOSE(id, c3, c3) -> char(3) string null:out-of-range {length=3}
+CHOOSE(id, c3, c3) -> char(3) string null:out-of-range {length<=3}
 CHOOSE(id, v10, v10) -> varchar(10) string null:out-of-range {length<=10}
 CHOOSE(id, vx, vx) -> varchar(max) string null:out-of-range
 CHOOSE(id, nc3, nc3) -> nchar(3) string null:out-of-range {length<=3}
@@ -11096,7 +11096,7 @@ IIF(id > 1, f, f) -> float number/float
 IIF(id > 1, r, r) -> real number/float
 IIF(id > 1, f24, f24) -> real number/float
 IIF(id > 1, f25, f25) -> float number/float
-IIF(id > 1, c3, c3) -> char(3) string {length=3}
+IIF(id > 1, c3, c3) -> char(3) string {length<=3}
 IIF(id > 1, v10, v10) -> varchar(10) string {length<=10}
 IIF(id > 1, vx, vx) -> varchar(max) string
 IIF(id > 1, nc3, nc3) -> nchar(3) string {length<=3}

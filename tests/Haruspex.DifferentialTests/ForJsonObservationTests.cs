@@ -156,6 +156,11 @@ public partial class ForJsonObservationTests(SqlServerFixture server)
         { "CAST(1 AS float)", "1.000000000000000e+000" },
         { "CAST(0.1 AS real)", "1.0000000e-001" },
 
+        // Sixteen digits round the greatest floats up, to a number past the range of a double, which JSON.parse reads as an infinity.
+        { "CAST(1.7976931348623157e308 AS float)", "1.797693134862316e+308" },
+        { "CAST(-1.7976931348623155e308 AS float)", "-1.797693134862316e+308" },
+        { "CAST(1.7976931348623153e308 AS float)", "1.797693134862315e+308" },
+
         { "CAST('AB' AS char(5))", "\"AB   \"" },
         { "CAST(N'AB' AS nchar(5))", "\"AB   \"" },
         { "CAST('' AS char(3))", "\"   \"" },

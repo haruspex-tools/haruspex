@@ -251,7 +251,7 @@ internal sealed partial class Typer
     /// literal's length counts bytes of the database's code page, which the project does not show, so one with a character beyond
     /// ASCII is left out, and so is one holding a SQLCMD variable, whose text is not its value. Its set is the literals as they are
     /// returned (decision 0229): each unchanged, except that beside an nvarchar one, where none is of max, a varchar one over 4000
-    /// characters is cut to 4000. Null when the column is anything else.
+    /// characters is cut to 4000, and a shorter one's trailing spaces may be cut (<see cref="ConversionCuts"/>). Null when the column is anything else.
     /// </summary>
     private static Value? Literals(List<ScalarExpression> column, Diagnostics.SourceLocation at)
     {
@@ -261,7 +261,8 @@ internal sealed partial class Typer
             return null;
         var type = ScalarType.CharacterString(types.Any(t => t.IsNational), varying: true, types.Any(t => t.IsMax) ? -1 : types.Max(t => t.Length));
         var items = literals
-            .Select(l => type.IsMax || l.Value.Length <= type.Length ? l.Value : l.Value[..type.Length])
+            .Select((l, i) => (Text: type.IsMax || l.Value.Length <= type.Length ? l.Value : l.Value[..type.Length], Cuts: ConversionCuts(types[i], type)))
+            .SelectMany(l => l.Cuts ? new[] { l.Text, Cut(l.Text) } : [l.Text])
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .Select(t => new IrValue(t, IsString: true));

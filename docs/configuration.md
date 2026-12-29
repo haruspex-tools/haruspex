@@ -597,8 +597,10 @@ The collation decides how a `CHECK` constraint's set of strings is typed. For a 
 haruspex has proven (`SQL_Latin1_General_CP1_CI_AS`, `Latin1_General_CI_AS`, `Latin1_General_100_CI_AS`,
 `Latin1_General_100_CS_AS`, `Latin1_General_100_CI_AI`), a set of plain strings (ASCII letters and digits, space, `_`, `-`,
 `.`), written without `N`, is an enum: a value is first mapped to the string it equals under the collation, so `'PAID'` and `'paid '` both arrive as
-`"paid"` ([decision 0043](decisions/0043-a-value-set-is-canonical-by-a-fold-observed-from-the-server.md)). Any other set, and
-every set of an `nchar` or `nvarchar` column, is a comment saying the values match as the database compares strings; an
+`"paid"` ([decision 0043](decisions/0043-a-value-set-is-canonical-by-a-fold-observed-from-the-server.md)). Under a binary collation (`_BIN` or `_BIN2`), the values differ
+from the strings in trailing spaces alone. A `NOT NULL` `char(n)` or `nchar(n)` column is an enum of the strings with their padding, `"ab "` for `'ab'` in a `char(3)`; any other
+is a pattern the schema checks, each string followed by any spaces. Any other set, and
+every other set of an `nchar` or `nvarchar` column, is a comment saying the values match as the database compares strings; an
 override can still declare it exact (`"values": "exact"`). A string outside ASCII written without `N` gives no set where the
 collation isn't known, or where SQL Server may change it before it compares: write `N'é'` instead.
 

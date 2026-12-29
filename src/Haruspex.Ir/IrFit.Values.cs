@@ -258,7 +258,8 @@ public static partial class IrFit
 
             /// <summary>
             /// The value sets: every value given must be one of the accepting set's, matched as that set matches. A value of an exact
-            /// set is matched by any set that lists it; a set matched otherwise fits only one matched the same way, by the same fold.
+            /// set is matched by any set that lists it, a padded one listing it without its trailing spaces; a set matched otherwise fits
+            /// only one matched the same way, by the same fold.
             /// </summary>
             private void ValueSet(IrPathSegment[] path, IrValueSet? was, IrValueSet? now)
             {
@@ -270,7 +271,9 @@ public static partial class IrFit
                     return;
                 }
 
-                var added = now.Items.Except(was.Items).ToList();
+                // An exact item is one of a padded set's when it is but for its trailing spaces.
+                var padded = was.Match is IrPaddedMatch && now.Match is IrExactMatch;
+                var added = now.Items.Where(i => !was.Items.Contains(i) && !(padded && i.IsString && was.Items.Contains(i with { Text = i.Text.TrimEnd(' ') }))).ToList();
                 if (added.Count > 0)
                 {
                     Refuse(IrChangeKind.ValuesAdded, path, Refusal, null, IrClaimText.Items(added));

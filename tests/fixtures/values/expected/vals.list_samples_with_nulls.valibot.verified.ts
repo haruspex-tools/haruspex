@@ -28,7 +28,7 @@ export const ListSamplesWithNullsRowSchema = v.object({
   small: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-32768), v.maxValue(32767))),
   whole: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
   /** A bigint, exact only up to 2^53 once parsed. */
-  big: v.nullable(v.pipe(v.number(), v.finite())),
+  big: v.nullable(v.pipe(v.number(), v.finite(), v.minValue(-9223372036854776000), v.maxValue(9223372036854776000), v.integer("Not a whole number"))),
   /** decimal(19,2) runs from -99999999999999999.99 to 99999999999999999.99, which JavaScript reads as the nearest doubles. */
   dec19_2: v.nullable(v.pipe(v.number(), v.finite(), v.minValue(-100000000000000000), v.maxValue(100000000000000000), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01"))),
   /** decimal(38,0) runs from -99999999999999999999999999999999999999 to 99999999999999999999999999999999999999, which JavaScript reads as the nearest doubles. */

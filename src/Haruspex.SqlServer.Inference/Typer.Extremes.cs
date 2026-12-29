@@ -15,7 +15,7 @@ internal sealed partial class Typer
     /// so it is NULL only when every value is (observed:
     /// Greatest_and_least_skip_nulls_and_cap_a_max_string_at_8000_bytes_which_a_longer_value_fails). Values of different kinds
     /// take the type of highest precedence by a rule of their own (an integer literal counts its own digits beside a
-    /// decimal), which is not modelled.
+    /// decimal), which is not modelled. Of two <c>char(n)</c> values one's padding may be cut, as in a CASE (<see cref="PaddingCut"/>).
     /// </summary>
     private Value Extreme(FunctionCall call, ReadScope scope)
     {
@@ -25,7 +25,8 @@ internal sealed partial class Typer
         var types = values.Select(v => v.IsLiveJson ? null : TypeOf(v)).OfType<ScalarType>().ToList();
         if (types.Count < values.Count || ExtremeType(types) is not { } type)
             return NotModelled(call, "GREATEST or LEAST of values of different kinds is not modelled.");
-        return Typed(type, values.All(v => v.NullableBecause.Count > 0) ? Reasons(values) : [], call);
+        var extreme = Typed(type, values.All(v => v.NullableBecause.Count > 0) ? Reasons(values) : [], call);
+        return values.Any(v => PaddingCut(v, type, HasTwoChars(values))) ? Unfixed(extreme) : extreme;
     }
 
     private static ScalarType? ExtremeType(List<ScalarType> types)

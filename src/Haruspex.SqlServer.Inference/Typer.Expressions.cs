@@ -369,7 +369,7 @@ internal sealed partial class Typer
                 : folding.Kind == Folds.Maybe || !NeverConstant(arguments[0]) ? IntDigits.Foldable(values.Select(v => v.Digits)) : IntDigits.OfType,
             Pieces = EitherPieces(arguments, values, type),
         };
-        return WithSet(typed, JoinedSets(folding is { Kind: Folds.Known, Result: var only } ? [values[only]] : values, type, at));
+        return WithJoined(typed, folding is { Kind: Folds.Known, Result: var only } ? [values[only]] : values, values, type, at);
     }
 
     /// <summary>Whether an <c>ISNULL</c> is called anywhere in <paramref name="expression"/>.</summary>
@@ -446,7 +446,7 @@ internal sealed partial class Typer
         if (TypeOf(first) is not { } type)
             return NotModelled(call, "ISNULL of a value of this type is not modelled yet.");
         if (second is null)
-            return WithSet(Typed(type, first.NullableBecause, call), JoinedSets([first], type, At(call)));
+            return WithJoined(Typed(type, first.NullableBecause, call), [first], [first], type, At(call));
         if (second.Shape is UnknownShape)
             return second;
         var fits = (LiteralOf(b) is ({ } literal, var negative) ? Conversions.Fits(literal, type, negative) : null)
@@ -462,7 +462,7 @@ internal sealed partial class Typer
             ? Typed(type, [.. first.NullableBecause.Where(n => n.Rule == IrNullRule.ProposedRow)], call)
             : Typed(type, NullReasons.Join(NullReasons.Join(first.NullableBecause, second.NullableBecause), converting), call);
         // Its value is a's or b's converted to a's type, cut short or padded (decision 0229).
-        return WithSet(either with { Digits = either.Digits, Pieces = EitherPieces([a, b], [first, second], type) }, JoinedSets([first, second], type, At(call)));
+        return WithJoined(either with { Digits = either.Digits, Pieces = EitherPieces([a, b], [first, second], type) }, [first, second], [first, second], type, At(call));
     }
 
     // ---- CAST and CONVERT -------------------------------------------------------------------------------------------

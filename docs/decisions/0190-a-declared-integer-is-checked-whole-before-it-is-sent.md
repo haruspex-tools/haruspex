@@ -22,8 +22,10 @@ a fraction before anything is sent, giving the declaration's own verdict on ever
   not `number`, a listed fraction is a value the declaration's own check refuses by its type, so the reader leaves it out, as it
   leaves out a listed string, and a list of no whole number allows nothing (HAR3105). A value set states each value exactly, so
   it takes no `whole`. Beside `number`, a fraction stays.
-- **Where the Zod checks it.** On a number the IR marks whole, wherever it is read, and on a declared `int64`, which is read from
-  JSON as a bare number. `z.int32()` checks it already, and gets nothing more.
+- **Where the Zod checks it.** On a number the IR marks whole, wherever it is read, and on a `bigint` read from JSON, declared or
+  not. A column's `bigint` is held to its type's range too; a declared `int64` has no range in the IR, and its own check ignores the
+  format, so it gets none ([decision 0273](0273-a-generated-check-holds-every-fact-the-ir-has.md)). `z.int32()` checks it already, and
+  gets nothing more.
 - **Elsewhere.** The JSON Schema emitter writes a whole number as `"type": "integer"`, as the declaration did; 2020-12 counts `1.0`
   as an integer, as the declaration's own check does. Since every value is whole, an exclusive bound is written as the inclusive
   one a whole step inside (`exclusiveMaximum: 256` is `maximum: 255`), which is exact. Under `check --baseline` (decision 0185),

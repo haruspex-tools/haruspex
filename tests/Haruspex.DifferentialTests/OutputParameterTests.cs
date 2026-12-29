@@ -155,8 +155,8 @@ public class OutputParameterTests(SqlServerFixture server)
                 if (take.Error?.Name != keep.Error?.Name)
                     wrong.Add($"{keep.Name}: {Shown(keep)}, and as an input one: {Shown(take)}");
 
-                // A call the driver refuses by itself is one whose offset the server has none of, or puts its instant outside the years 1 to 9999.
-                if (keep.Error?.Code == "EPARAM" && !s.Type.HasOffset)
+                // The schema refuses what the type can't hold, so the driver never does.
+                if (keep.Error?.Code == "EPARAM")
                     wrong.Add($"{keep.Name}: {Shown(keep)}");
                 continue;
             }
@@ -222,8 +222,8 @@ public class OutputParameterTests(SqlServerFixture server)
     }
 
     /// <summary>
-    /// A value the schema takes and the driver refuses before it sends anything, an instant outside the years 1 to 9999 or an offset past 14 hours, ends that call and no more: the
-    /// caller's transaction takes the next one and holds what came before. Sent as text it was the server's error 8114, which left it usable too.
+    /// A value the type can't hold, a year before 1, an instant outside the years 1 to 9999 in UTC or an offset past 14 hours, is refused by the schema before the
+    /// connection is touched: the caller's transaction takes the next call and holds what came before.
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -241,11 +241,15 @@ public class OutputParameterTests(SqlServerFixture server)
             batches,
             valibot,
             useUtc: true,
-            [new("before", "note"), new("early", "keep", Params(("v", "0001-01-01T00:00:00+14:00"))), new("late", "keep", Params(("v", "9999-12-31T23:59:59-14:00"))), new("far", "keep", Params(("v", "2026-11-16T08:30:00+15:00"))), new("after", "note")]);
+            [new("before", "note"), new("early", "keep", Params(("v", "0001-01-01T00:00:00+14:00"))), new("late", "keep", Params(("v", "9999-12-31T23:59:59-14:00"))), new("far", "keep", Params(("v", "2026-11-16T08:30:00+15:00"))), new("after", "note"),
+                new("first", "keep", Params(("v", "0001-01-01T14:00:00+14:00"))), new("last", "keep", Params(("v", "9999-12-31T09:59:59.9999999-14:00"))), new("last minute", "keep", Params(("v", "9999-12-31T23:58:59.9999999-00:01")))]);
 
         Assert.Equal(1, Row(responses[0]).GetProperty("n").GetInt32());
-        Assert.All(responses.Skip(1).Take(3), refused => Assert.Equal((refused.Name, true, "EPARAM", null), (refused.Name, refused.Error?.IsRequestError, refused.Error?.Code, refused.Error?.Number)));
+        Assert.All(responses.Skip(1).Take(3), refused => Assert.Equal((refused.Name, "HaruspexParameterError"), (refused.Name, refused.Error?.Name)));
         Assert.Equal(2, Row(responses[4]).GetProperty("n").GetInt32());
+
+        // The first and the last instants the type holds are taken.
+        Assert.All(responses.Skip(5), taken => Assert.Equal((taken.Name, null), (taken.Name, taken.Error?.Message)));
     }
 
     /// <summary>The other scalar types, and an alias of one: what each is sent, as JSON, and what the procedure sets it to, as SQL. The money is one the

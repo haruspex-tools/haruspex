@@ -49,14 +49,14 @@ public class ZodDeclaredIntegerTests
 
     /// <summary>
     /// A declared <c>int32</c> is <c>z.int32()</c>, which checks it. A declared <c>int64</c> is a bare number read from JSON, so the
-    /// function refines it by its format; where a result shares its type, it stays the bare number a bigint read from JSON is.
+    /// function refines it by its format, and so does a result that shares its type, as it does any bigint read from JSON.
     /// </summary>
     [Fact]
     public void An_int32_checks_it_already_and_a_declared_int64_is_refined_by_its_format()
     {
         Assert.Equal("z.int32()", Field(Emitted(new IrScalar(IrScalarKind.Number, IrFormat.Int32, null))));
         Assert.Equal("z.number()" + Refine, Field(Emitted(new IrScalar(IrScalarKind.Number, IrFormat.Int64, null))));
-        Assert.Equal("z.number()", Field(Emitted(new IrScalar(IrScalarKind.Number, IrFormat.Int64, null), returned: true)));
+        Assert.Equal("z.number()" + Refine, Field(Emitted(new IrScalar(IrScalarKind.Number, IrFormat.Int64, null), returned: true)));
     }
 
     [Fact]

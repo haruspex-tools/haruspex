@@ -16,9 +16,9 @@ export type NextShiftRow = z.infer<typeof NextShiftRowSchema>
 /** till.next_shift: its parameters, checked before anything is sent. */
 export const NextShiftParamsSchema = z.strictObject({
   /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
-  opened_at: z.iso.datetime({ local: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/, { error: "Expected a datetime2(0) such as 2026-11-16T08:30:00, in whole seconds and no offset" }).nullable().optional(),
+  opened_at: z.iso.datetime({ local: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/, { error: "Expected a datetime2(0) such as 2026-11-16T08:30:00, in whole seconds and no offset" }).refine((value) => value >= "0001-01-01", { error: "Before 0001-01-01, the earliest datetime2" }).nullable().optional(),
   /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
-  day: z.iso.date().nullable().optional(),
+  day: z.iso.date().refine((value) => value >= "0001-01-01", { error: "Before 0001-01-01, the earliest date" }).nullable().optional(),
   /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
   logged_at: z.iso.datetime({ local: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d(\d[037]?)?)?$/, { error: "Expected a datetime such as 2026-11-16T08:30:00.997, with no offset, in thousandths of a second that end in 0, 3 or 7" }).refine((value) => value >= "1753-01-01", { error: "Before 1753-01-01, the earliest datetime" }).nullable().optional(),
   /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
@@ -26,9 +26,9 @@ export const NextShiftParamsSchema = z.strictObject({
   /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
   till_time: z.iso.time().regex(/^\d{2}:\d{2}:\d{2}(\.\d{1,3})?$/, { error: "Expected a time(3) such as 08:30:00, with at most 3 digits of a second" }).nullable().optional(),
   /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
-  stamped_at: z.iso.datetime({ offset: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?(Z|[+-]\d{2}:\d{2})$/, { error: "Expected a datetimeoffset(7) such as 2026-11-16T08:30:00+05:30, with at most 7 digits of a second and an offset" }).nullable().optional(),
+  stamped_at: z.iso.datetime({ offset: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?(Z|[+-](0\d|1[0-3]):\d{2}|[+-]14:00)$/, { error: "Expected a datetimeoffset(7) such as 2026-11-16T08:30:00+05:30, with at most 7 digits of a second and an offset of at most 14:00" }).refine((value) => value >= "0001-01-01", { error: "Before 0001-01-01, the earliest datetimeoffset" }).refine((value) => { const instant = Date.parse(value.replace(/^(.{16}):\d{2}(\.\d+)?/, '$1')); return instant >= -62135596800000 && instant < 253402300800000 }, { error: "Outside the years 1 to 9999 in UTC, the range of datetimeoffset" }).nullable().optional(),
   /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
-  clocked_at: z.iso.datetime({ local: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?$/, { error: "Expected a datetime2(7) such as 2026-11-16T08:30:00, with at most 7 digits of a second and no offset" }).nullable().optional(),
+  clocked_at: z.iso.datetime({ local: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?$/, { error: "Expected a datetime2(7) such as 2026-11-16T08:30:00, with at most 7 digits of a second and no offset" }).refine((value) => value >= "0001-01-01", { error: "Before 0001-01-01, the earliest datetime2" }).nullable().optional(),
 })
 export type NextShiftParams = z.infer<typeof NextShiftParamsSchema>
 

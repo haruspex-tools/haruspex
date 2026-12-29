@@ -64,12 +64,15 @@ public class UnionsTests
         Assert.False(Unions.Covers(NotCovered[name].Wider, NotCovered[name].Narrower));
 
     /// <summary>
-    /// Only a step's refine is known to be a check of a number's value: any other is kept, though this one's values are all numbers,
-    /// since which refines only narrow is said one by one.
+    /// Only a step's refine and a whole number's are known to be checks of a number's value: any other is kept, though this one's values
+    /// are all numbers, since which refines only narrow is said one by one.
     /// </summary>
     [Fact]
-    public void A_number_with_a_refine_that_is_no_step_is_kept() =>
-        Assert.False(Unions.Covers(Z("number"), Z("number").Then("refine", new WholeNumber(), new ObjectLiteral([]))));
+    public void A_number_with_a_refine_that_checks_no_number_is_kept()
+    {
+        Assert.False(Unions.Covers(Z("number"), Z("number").Then("refine", new TextAtMost(5), new ObjectLiteral([]))));
+        Assert.True(Unions.Covers(Z("number"), Z("number").Then("refine", new WholeNumber(), new ObjectLiteral([]))));
+    }
 
     [Fact]
     public void Of_two_equal_variants_the_first_stays_and_a_union_of_one_is_that_variant() =>

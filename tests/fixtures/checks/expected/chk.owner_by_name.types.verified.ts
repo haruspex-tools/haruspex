@@ -9,6 +9,7 @@
 
 export interface OwnerByNameRow {
   name: string
+  band: "ab " | "xyz"
 }
 
 /** chk.owner_by_name: its parameters. Nothing here checks them. */

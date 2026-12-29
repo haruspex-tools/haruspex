@@ -20,7 +20,7 @@ export const ListSamplesRowSchema = z.object({
   small: z.int().min(-32768).max(32767).optional(),
   whole: z.int32().optional(),
   /** A bigint, exact only up to 2^53 once parsed. */
-  big: z.number().optional(),
+  big: z.number().min(-9223372036854776000).max(9223372036854776000).refine((value) => Number.isInteger(value), { error: "Not a whole number" }).optional(),
   /** decimal(19,2) runs from -99999999999999999.99 to 99999999999999999.99, which JavaScript reads as the nearest doubles. */
   dec19_2: z.number().min(-100000000000000000).max(100000000000000000).multipleOf(1e-2).optional(),
   /** decimal(38,0) runs from -99999999999999999999999999999999999999 to 99999999999999999999999999999999999999, which JavaScript reads as the nearest doubles. */

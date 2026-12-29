@@ -11,7 +11,7 @@ export type UpdateThroughACteRow = z.infer<typeof UpdateThroughACteRowSchema>
 /** lib.update_through_a_cte: its parameters, checked before anything is sent. */
 export const UpdateThroughACteParamsSchema = z.strictObject({
   member_id: z.int32().nullable(),
-  returned_on: z.iso.date().nullable().optional(),
+  returned_on: z.iso.date().refine((value) => value >= "0001-01-01", { error: "Before 0001-01-01, the earliest date" }).nullable().optional(),
 })
 export type UpdateThroughACteParams = z.infer<typeof UpdateThroughACteParamsSchema>
 

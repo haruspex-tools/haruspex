@@ -3,8 +3,8 @@
   "source": {
     "dialect": "tsql",
     "files": {
-      "procedures/owner_by_name.sql": "dabec610cc605057c8c99730ba3711cc8eac089e9b649b0901e932ea00804e33",
-      "tables/owner.sql": "93e543a366f6bec9573d17b0f7fd547d4a8652c6cf25e459a3673ff3754c3a99"
+      "procedures/owner_by_name.sql": "9bb87edf272ae0c3fba22ecf703a3bc5f48c4bbdb5d27259abcdec83e4a83dc3",
+      "tables/owner.sql": "5c1cc674090a3c98ca245a862381d59897e7ddbce26756fd5fa8dc147bbf2f19"
     }
   },
   "objects": [
@@ -82,6 +82,42 @@
               "column": "chk.owner.name",
               "sql": "nvarchar(20)",
               "at": "tables/owner.sql:4:5"
+            }
+          ]
+        },
+        {
+          "name": "band",
+          "type": {
+            "kind": "string",
+            "sql": "char(3)",
+            "length": {
+              "value": 3,
+              "unit": "bytes",
+              "encoding": "single-byte",
+              "from": {
+                "type": "char(3)"
+              }
+            },
+            "values": {
+              "match": "exact",
+              "items": [
+                "ab ",
+                "xyz"
+              ],
+              "from": [
+                {
+                  "check": "chk.ck_owner_band"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "chk.owner.band",
+              "sql": "char(3)",
+              "at": "tables/owner.sql:8:5"
             }
           ]
         }

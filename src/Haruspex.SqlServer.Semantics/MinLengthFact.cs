@@ -6,7 +6,7 @@ public sealed record MinLengthFact(int Value, FactSource From)
 {
     /// <summary>
     /// Whether <see cref="Value"/> counts code points: a <c>LEN</c> under a supplementary-character collation, which counts a
-    /// surrogate pair as one character (<see cref="CheckReader"/>). Otherwise it counts UTF-16 code units.
+    /// surrogate pair as one character, or of a single-byte <c>char</c> or <c>varchar</c>, which has none (<see cref="CheckReader"/>). Otherwise it counts UTF-16 code units.
     /// </summary>
     public bool InCodePoints { get; init; }
 

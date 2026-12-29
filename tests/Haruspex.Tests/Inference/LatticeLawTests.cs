@@ -345,6 +345,14 @@ public class LatticeLawTests
         Assert.False(ScalarFacets.Below(In("1", "2"), In("1")));
         Assert.False(ScalarFacets.Below(In("3"), In("1", "2")));
 
+        // An exact set is below a padded one that holds its items but for their trailing spaces, and never above it.
+        IrFacets Strings(IrValueMatch match, params string[] items) => new(Values: new IrValueSet([.. items.Select(i => new IrValue(i, true))], match, [from]));
+        var (exact, padded) = (Strings(IrValueMatch.Exact, "ab ", "xyz"), Strings(IrValueMatch.Padded, "ab", "q", "xyz"));
+        Assert.True(ScalarFacets.Below(exact, padded));
+        Assert.False(ScalarFacets.Below(padded, exact));
+        Assert.False(ScalarFacets.Below(exact, Strings(IrValueMatch.Padded, "ab")));
+        Assert.All([ScalarFacets.Join(exact, padded), ScalarFacets.Join(padded, exact)], join => Assert.True(ScalarFacets.Same(padded, join)));
+
         Assert.True(ScalarFacets.Below(Digits(5, 2), Digits(5, 2)));
         Assert.False(ScalarFacets.Below(Digits(5, 2), Digits(6, 2)));
 

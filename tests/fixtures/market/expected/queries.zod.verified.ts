@@ -11,7 +11,7 @@ export type OrderCountRow = z.infer<typeof OrderCountRowSchema>
 
 /** queries/order_count.sql: its parameters, checked before anything is sent. */
 export const OrderCountParamsSchema = z.strictObject({
-  since: z.iso.date().nullable(),
+  since: z.iso.date().refine((value) => value >= "0001-01-01", { error: "Before 0001-01-01, the earliest date" }).nullable(),
 })
 export type OrderCountParams = z.infer<typeof OrderCountParamsSchema>
 

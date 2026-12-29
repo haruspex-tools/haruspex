@@ -32,7 +32,7 @@ internal static class ValibotParts
         ValibotExpression.Noted noted => [noted.Expression],
         ValibotExpression.ArrayLiteral array => array.Items,
         ValibotExpression.Name or ValibotExpression.Number or ValibotExpression.Text or ValibotExpression.PaddedValues or ValibotExpression.Canonical
-            or ValibotExpression.BigIntLiteral or ValibotExpression.Pattern or ValibotExpression.TextRange or ValibotExpression.CodePoints
+            or ValibotExpression.BigIntLiteral or ValibotExpression.Pattern or ValibotExpression.TextRange or ValibotExpression.InstantInRange or ValibotExpression.CodePoints
             or ValibotExpression.IntegerTextRange or ValibotExpression.MultipleOfStep or ValibotExpression.TextAtMost or ValibotExpression.Boolean or ValibotExpression.JsonTypeKeeps or ValibotExpression.JsonTypeChange or ValibotExpression.JsonTypeRefusesNothing or ValibotExpression.JsonTypeRefusal => [],
     };
 }

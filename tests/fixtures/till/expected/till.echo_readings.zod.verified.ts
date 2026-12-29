@@ -21,8 +21,8 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 
 /** A row of the table type till.reading_list, as a table-valued parameter sends it. */
 export const ReadingListRowSchema = z.strictObject({
-  taken_on: z.iso.date(),
-  taken_at: z.iso.datetime({ local: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/, { error: "Expected a datetime2(0) such as 2026-11-16T08:30:00, in whole seconds and no offset" }).nullable(),
+  taken_on: z.iso.date().refine((value) => value >= "0001-01-01", { error: "Before 0001-01-01, the earliest date" }),
+  taken_at: z.iso.datetime({ local: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/, { error: "Expected a datetime2(0) such as 2026-11-16T08:30:00, in whole seconds and no offset" }).refine((value) => value >= "0001-01-01", { error: "Before 0001-01-01, the earliest datetime2" }).nullable(),
   amount: z.number().min(-999.99).max(999.99).refine((value) => isMultipleOf(value, 1n, -2), { error: "Not a multiple of 0.01" }).nullable(),
   token: z.guid().nullable(),
   flagged: z.boolean().nullable(),

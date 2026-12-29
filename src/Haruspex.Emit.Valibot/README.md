@@ -39,7 +39,9 @@ if (emitted is Succeeded<string> { Value: var module })
 (`v.nullable`) or absent (`v.optional`). A fact the target can't hold exactly is a note, as in the Zod module. Where Valibot's
 own check differs from Zod's, the module writes another, each observed in `ValibotObservationTests` on Valibot 1.6.0:
 
-- **Numbers** are piped through `v.finite()`, since `v.number()` takes an infinity. A decimal's step is the shared exact helper
+- **Numbers** are piped through `v.finite()`, since `v.number()` takes an infinity. `FOR JSON` writes a float with sixteen digits, so the two greatest floats of either sign, from 1.7976931348623155e308,
+  arrive as a number past the range of a double. `JSON.parse` reads an infinity, which the schema refuses.
+  A `bigint` in JSON is a whole number in its range. A decimal's step is the shared exact helper
   `isMultipleOf`, since `v.multipleOf` refuses true multiples of a decimal step.
 - **GUIDs, dates and times** are held to Zod 4.6.7's own patterns, since `v.uuid()` refuses a GUID that isn't an RFC 4122 UUID and
   Valibot's ISO checks refuse forms `FOR JSON` writes. `ValibotParityTests` holds each to Zod's verdict on over 100,000 strings.

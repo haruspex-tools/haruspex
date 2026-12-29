@@ -41,9 +41,8 @@
           "maximum": 2147483647
         },
         "code": {
-          "description": "SQL type char(4). char(4) pads to 4 bytes and its collation isn't declared, so the length is 1 to 4 code points.",
+          "description": "SQL type char(4). char(4) counts bytes and its collation isn't declared, so the length is at most 4 code points.",
           "type": "string",
-          "minLength": 1,
           "maxLength": 4
         },
         "ref": {

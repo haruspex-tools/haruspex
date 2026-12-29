@@ -27,6 +27,9 @@ public class ZodVerdictTests
         ["BigRow"] = (IrEncoding.Rowset, BigInt(new IrBound("-9223372036854775808", true, Type), new IrBound("9223372036854775807", true, Type))),
         ["AtLeastZeroRow"] = (IrEncoding.Rowset, BigInt(new IrBound("0", true, Check), new IrBound("9223372036854775807", true, Type))),
         ["BetweenRow"] = (IrEncoding.Rowset, BigInt(new IrBound("2.5", false, Check), new IrBound("100", false, Check))),
+        ["BigJsonRow"] = (IrEncoding.Json, BigInt(new IrBound("-9223372036854775808", true, Type), new IrBound("9223372036854775807", true, Type))),
+        ["AtLeastZeroJsonRow"] = (IrEncoding.Json, BigInt(new IrBound("0", true, Check), new IrBound("9223372036854775807", true, Type))),
+        ["BandRow"] = (IrEncoding.Json, new IrScalar(IrScalarKind.String, null, "char(3)", new IrFacets(Values: new IrValueSet([new IrValue("ab ", true), new IrValue("xyz", true)], IrValueMatch.Exact, [Check])))),
         ["DateRow"] = (IrEncoding.Json, DateTime(IrScalarKind.Date, null, "date")),
         ["Time0Row"] = (IrEncoding.Json, DateTime(IrScalarKind.Time, null, "time(0)")),
         ["Time3Row"] = (IrEncoding.Json, DateTime(IrScalarKind.Time, null, "time(3)")),
@@ -74,6 +77,25 @@ public class ZodVerdictTests
         ("BetweenRow", "99", true),
         ("BetweenRow", "2", false),
         ("BetweenRow", "100", false),
+
+        // A bigint in JSON: the double JSON.parse makes of it, both ends of the range included, which are -2^63 and 2^63.
+        ("BigJsonRow", 0, true),
+        ("BigJsonRow", -5, true),
+        ("BigJsonRow", 9007199254740993, true),
+        ("BigJsonRow", 9223372036854775807, true),
+        ("BigJsonRow", -9223372036854775808, true),
+        ("BigJsonRow", 1.5, false),
+        ("BigJsonRow", 1e300, false),
+        ("BigJsonRow", 9223372036854777856.0, false),
+        ("BigJsonRow", -9223372036854777856.0, false),
+        ("BigJsonRow", "5", false),
+        ("AtLeastZeroJsonRow", 9223372036854775807, true),
+        ("AtLeastZeroJsonRow", -1, false),
+
+        // A set on a fixed-length column under a binary collation: each value with its padding, and no other form.
+        ("BandRow", "ab ", true),
+        ("BandRow", "xyz", true),
+        ("BandRow", "ab", false),
 
         // Dates and times in JSON: seconds always, a fraction of exactly the type's scale or none, an offset only on
         // datetimeoffset, a zero one as Z.

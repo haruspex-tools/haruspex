@@ -4,7 +4,7 @@
     "dialect": "tsql",
     "files": {
       "procedures/list_tickets.sql": "10da47117ac4751b09ff3f39d4c8e4ec9094624491c60cc4001f58a9f322a6d5",
-      "tables/owner.sql": "93e543a366f6bec9573d17b0f7fd547d4a8652c6cf25e459a3673ff3754c3a99",
+      "tables/owner.sql": "5c1cc674090a3c98ca245a862381d59897e7ddbce26756fd5fa8dc147bbf2f19",
       "tables/ticket.sql": "84d19fdd552f5d07972ebafdece5ede73c12b0b363b97d4efbe2eb5f56e6afca",
       "tables/ticket_event.sql": "dd507156f8eea7ce61e5cbe935051722b07f97d0090263daa823fd2d5d1b549d"
     }
@@ -656,6 +656,7 @@
             },
             "minLength": {
               "value": 1,
+              "unit": "code-points",
               "from": {
                 "check": "chk.ck_ticket_note"
               }

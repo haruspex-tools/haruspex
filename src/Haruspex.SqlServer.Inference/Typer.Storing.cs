@@ -94,10 +94,12 @@ internal sealed partial class Typer
     /// when no set is known to hold there, and empty when every item is a number outside the type. Into <c>char</c> or <c>varchar</c>
     /// only items of printable ASCII, which every code page has: another character may be stored as another (<c>N'é'</c> as
     /// <c>e</c> under a Greek collation, observed: A_character_its_code_page_lacks_is_stored_as_another), and a temporary table's
-    /// code page is tempdb's, which the project doesn't give.
+    /// code page is tempdb's, which the project doesn't give. A string stored in a varying column may lose its trailing spaces in
+    /// a table variable too: in its own conversion to a <c>varchar</c> (<see cref="ConversionCuts"/>), or, where it is neither national nor of <c>max</c>, in the
+    /// one that combines the rows of an INSERT's VALUES before any is converted to the column's type. A fixed-length column pads it again.
     /// </summary>
     private static IrValueSet? StoredSet(IrValueSet set, ScalarType from, ScalarType to, bool cutsPadding) =>
-        ConvertedSet(set, from, to, cutsPadding, stored: true);
+        ConvertedSet(set, from, to, cutsPadding || (to is { IsString: true, IsVarying: true } && (to is { IsNational: false, IsMax: false } || from is { IsString: true, IsNational: false, IsMax: false })), stored: true);
 
     /// <summary>
     /// Whether a string is stored in <paramref name="to"/> as it is written, but for its length: into a national type, unless it holds

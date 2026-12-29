@@ -25,14 +25,14 @@ const jsonText = (content: () => z.ZodType): z.ZodString => {
 export const MemberDigestsDigestSchema = z.object({
   nickname: z.string().max(20).optional(),
   /** A bigint, exact only up to 2^53 once parsed. */
-  loans: z.number(),
+  loans: z.number().min(-9223372036854776000).max(9223372036854776000).refine((value) => Number.isInteger(value), { error: "Not a whole number" }),
 })
 export type MemberDigestsDigest = z.infer<typeof MemberDigestsDigestSchema>
 
 export const MemberDigestsSummarySchema = z.object({
   nickname: z.string().max(20).nullable(),
   /** A bigint, exact only up to 2^53 once parsed. */
-  loans: z.number(),
+  loans: z.number().min(-9223372036854776000).max(9223372036854776000).refine((value) => Number.isInteger(value), { error: "Not a whole number" }),
 })
 export type MemberDigestsSummary = z.infer<typeof MemberDigestsSummarySchema>
 

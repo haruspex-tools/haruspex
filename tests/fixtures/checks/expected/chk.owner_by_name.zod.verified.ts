@@ -10,6 +10,7 @@ import { z } from 'zod'
 export const OwnerByNameRowSchema = z.object({
   /** At least 2 UTF-16 code units, which is at least 1 code point. */
   name: z.string().min(1).max(20),
+  band: z.enum(["ab ", "xyz"]),
 })
 export type OwnerByNameRow = z.infer<typeof OwnerByNameRowSchema>
 

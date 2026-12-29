@@ -11,7 +11,8 @@ namespace Haruspex.Emit.Valibot.Lowering;
 /// <remarks>
 /// Leaving a variant out changes neither what the schema accepts nor the inferred type (<c>string | "SPARE"</c> is
 /// <c>string</c>), so it claims exactly what it did. The test of "accepts every value of" is deliberately narrow: equal
-/// variants, a bare finite number over any number with value checks, and a string with at most a maximum length over a
+/// variants, a bare finite number over any number with value checks, whole numbers between two bounds over any
+/// whole numbers between them, and a string with at most a maximum length over a
 /// string or a picklist whose every value fits. Anything it doesn't recognise is kept, which is longer but never wrong. Objects
 /// are never compared: a <c>v.object</c> strips keys it doesn't know, so which variant takes a value matters to what comes
 /// out (see <see cref="TypeLowering"/>'s union).
@@ -49,6 +50,9 @@ internal static class Unions
                 || (narrowRoot is { Function: "picklist", Arguments: [ArrayLiteral numbers] } && numbers.Items.All(i => i is Number));
         }
 
+        if (wideRoot is { Function: "number" })
+            return CoversWhole(wideChecks, narrowRoot, narrowChecks);
+
         if (wideRoot is { Function: "string" } && wideChecks.All(c => c.Function == "maxLength"))
         {
             var limit = wideChecks.Select(Length).DefaultIfEmpty(int.MaxValue).Min();
@@ -63,6 +67,48 @@ internal static class Unions
 
         return false;
     }
+
+    /// <summary>
+    /// Whether whole numbers between two bounds, a bigint read from JSON, take every value of a narrower number: one whose values are
+    /// listed, each whole and between them, or one held whole between bounds no wider.
+    /// </summary>
+    private static bool CoversWhole(List<Call> wide, Call root, List<Call> narrow)
+    {
+        if (Range(V("number"), wide) is not { Whole: true } held || !wide.All(c => c.Function is "finite" or "minValue" or "maxValue" or "integer"))
+            return false;
+        if (Listed(root) is { } listed)
+            return listed.All(n => double.IsInteger(n) && n >= held.Least && n <= held.Greatest);
+        return Range(root, narrow) is { Whole: true } own && own.Least >= held.Least && own.Greatest <= held.Greatest;
+    }
+
+    /// <summary>What a number's checks hold it to: its bounds, exclusive ones read as inclusive, and whether it is whole; null for no number.</summary>
+    private static (double Least, double Greatest, bool Whole)? Range(Call root, List<Call> checks)
+    {
+        const double Safe = 9007199254740991;
+        if (root.Function != "number")
+            return null;
+        (double Least, double Greatest, bool Whole) range = (double.NegativeInfinity, double.PositiveInfinity, false);
+
+        foreach (var check in checks)
+        {
+            range = check switch
+            {
+                { Function: "minValue" or "gtValue", Arguments: [Number least, ..] } => range with { Least = Math.Max(range.Least, Value(least)) },
+                { Function: "maxValue" or "ltValue", Arguments: [Number greatest, ..] } => range with { Greatest = Math.Min(range.Greatest, Value(greatest)) },
+                { Function: "integer" } => range with { Whole = true },
+                { Function: "safeInteger" } => (Math.Max(range.Least, -Safe), Math.Min(range.Greatest, Safe), true),
+                _ => range,
+            };
+        }
+
+        return range;
+    }
+
+    /// <summary>The numbers a schema lists; null when it isn't a list of numbers.</summary>
+    private static List<double>? Listed(Call root) =>
+        root is { Function: "picklist", Arguments: [ArrayLiteral list] } && list.Items.All(i => i is Number) ? [.. list.Items.Cast<Number>().Select(Value)] : null;
+
+    private static double Value(Number number) => double.Parse(number.Value, System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>The expression without its notes, which don't change what it accepts.</summary>
     private static ValibotExpression Bare(ValibotExpression expression) => expression is Noted noted ? Bare(noted.Expression) : expression;

@@ -41,9 +41,9 @@ input without an error. mssql is pinned in the tests, which would show it there.
 
 **What a caller may notice.**
 
-- A value the schema takes and the type can't hold is refused by the driver, as its `EPARAM`, before anything is sent. As text it was the server's error 8114.
-  Only a `datetimeoffset` has such values: an offset past 14 hours, or one that puts the instant outside the years 1 to 9999 (`0001-01-01T00:00:00+14:00`). The
-  caller's transaction goes on after either error. The function refuses the offset itself: sent as it is, `+15:00` gave error 8023, a broken stream, and the caller's
+- A value the type can't hold is refused by the schema, before the connection is touched: a `date`, `datetime2` or `datetimeoffset` before the year 1, and a
+  `datetimeoffset` with an offset past 14 hours, or one that puts the instant outside the years 1 to 9999 (`0001-01-01T00:00:00+14:00`)
+  ([decision 0273](0273-a-generated-check-holds-every-fact-the-ir-has.md)). As text it was the server's error 8114. The function, `clockTime`, refuses the offset itself: sent as it is, `+15:00` gave error 8023, a broken stream, and the caller's
   transaction had ended (`ENOTBEGUN` at the next request).
 - Nothing is rounded that was not before. The server makes of each value what it makes of the text.
 - A test double that keeps what is bound sees a `Date` where it saw text, and one that gives an `OUTPUT` parameter's value gives a `Date`, as it does for a column.

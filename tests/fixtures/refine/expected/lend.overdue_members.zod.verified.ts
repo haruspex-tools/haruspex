@@ -16,7 +16,7 @@ export type OverdueMembersRow = z.infer<typeof OverdueMembersRowSchema>
 
 /** lend.overdue_members: its parameters, checked before anything is sent. */
 export const OverdueMembersParamsSchema = z.strictObject({
-  today: z.iso.date().nullable(),
+  today: z.iso.date().refine((value) => value >= "0001-01-01", { error: "Before 0001-01-01, the earliest date" }).nullable(),
 })
 export type OverdueMembersParams = z.infer<typeof OverdueMembersParamsSchema>
 

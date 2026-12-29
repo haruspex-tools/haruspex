@@ -39,8 +39,8 @@ public partial class MaskingTests
     public void A_case_that_may_give_a_masked_value_is_masked_whichever_branch_gives_it()
     {
         var doc = Procedure("""
-            SELECT CASE WHEN id = 1 THEN CAST(code AS char(6)) ELSE CAST('ABCDEF' AS char(6)) END AS chosen,
-                   CASE WHEN id = 1 THEN CAST(code_plain AS char(6)) ELSE CAST('ABCDEF' AS char(6)) END AS chosen_plain
+            SELECT CASE WHEN id = 1 THEN CAST(code AS binary(6)) ELSE CAST('ABCDEF' AS binary(6)) END AS chosen,
+                   CASE WHEN id = 1 THEN CAST(code_plain AS binary(6)) ELSE CAST('ABCDEF' AS binary(6)) END AS chosen_plain
             FROM clinic.patient;
             """);
 

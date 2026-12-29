@@ -155,6 +155,13 @@ internal abstract record ZodExpression
     public sealed record TextRange(string? Least, string? Greatest) : ZodExpression;
 
     /// <summary>
+    /// A predicate on a string, for <c>.refine</c>: a date and time with an offset is within the years 1 to 9999 in UTC, as a
+    /// <c>datetimeoffset</c> must be. The seconds are left out, since each end of the range is a whole minute, so the text read is of the
+    /// one form ECMA-262 fixes. False, never an error, for text that isn't such a date, which another check has refused.
+    /// </summary>
+    public sealed record InstantInRange : ZodExpression;
+
+    /// <summary>
     /// A predicate on a string, <c>(value) =&gt; value.length &lt;= n</c>, for <c>.refine</c>: at most <paramref name="Units"/> UTF-16
     /// code units, as JavaScript's <c>length</c> and SQL Server's <c>nvarchar</c> count them. Zod's own <c>.max</c> counts code points
     /// (4.6.7), so a character outside the Basic Multilingual Plane counts once there and twice here.

@@ -4,9 +4,9 @@
 -- 'open      ', 'sw', 'b'): the database compares under the collation and ignores trailing spaces, as it does
 -- under a binary one ('c+d   '), and on the literal's side too ('(x)' passes IN ('(x) ')). Ticket 5,
 -- written by tests/fixtures/checks/database/tables/ticket_late.sql, breaks a constraint added after it WITH NOCHECK.
-INSERT INTO chk.owner (owner_id, name, grade)
-VALUES (1, N'Al', N'A'),
-       (2, REPLICATE(N'n', 20), N'b');
+INSERT INTO chk.owner (owner_id, name, grade, band)
+VALUES (1, N'Al', N'A', 'ab'),
+       (2, REPLICATE(N'n', 20), N'b', 'xyz');
 
 INSERT INTO chk.ticket
     (ticket_id, owner_id, code, alt_code, status, priority, score, level, discount, rate, big, title, note, region, sigil,

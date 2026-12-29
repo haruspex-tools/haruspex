@@ -114,13 +114,18 @@ public static partial class IrCombination
         }
 
         /// <summary>
-        /// Both value sets' items, where both are matched alike (the same match, and the same fold meaning the same in both
-        /// documents) and are both strings or both numbers; otherwise none, claiming less. A canonical set's items are in ordinal
+        /// Both value sets' items, where both are matched alike (the same match, an exact set read as padded beside a padded one, and the
+        /// same fold meaning the same in both documents) and are both strings or both numbers; otherwise none, claiming less. A canonical set's items are in ordinal
         /// order, as the format requires.
         /// </summary>
         private IrValueSet? Values(IrValueSet? was, IrValueSet? now)
         {
-            if (was is null || now is null || was.Match != now.Match || (was.Match is IrCanonicalMatch { FoldName: var fold } && !SameFold(fold))
+            if (was is null || now is null)
+                return null;
+
+            // A database whose column is of a fixed length has the exact values, and one whose column varies has them padded.
+            (was, now) = IrValueSet.Alike(was, now);
+            if (was.Match != now.Match || (was.Match is IrCanonicalMatch { FoldName: var fold } && !SameFold(fold))
                 || was.Items.Any(i => i.IsString) != now.Items.Any(i => i.IsString))
             {
                 return null;

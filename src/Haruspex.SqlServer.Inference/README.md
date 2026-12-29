@@ -1681,6 +1681,16 @@ that returns one of its operands' values carries their sets, each converted to i
   `*`, and into `nvarchar(1)` an error, 8115), a number into `bit` (any but 0 is 1), a string into a number or a date, and a
   character beyond ASCII into a `varchar`, whose code page may lack it (`N'é'` is `e` under `Greek_CI_AS`, and nothing in a UTF-8
   `varchar(1)`).
+- **Converted to a `varchar(n)`** from another type, wherever the conversion is, a string set holds each item with and without its trailing spaces: the
+  caller's `ANSI_PADDING` off cuts them, and haruspex can't see it (`Typer.ConversionCuts`). A conversion to `varchar(max)` or a national type keeps them. Stored in a table
+  variable, a string set does so in a `varchar(n)` whatever its own type, and in any varying column if it is itself neither national nor of `max`, since an
+  `INSERT` of several rows of `VALUES` combines them, and may cut one, before it converts them to the column's type. A `char(n)` column pads it again
+  (`A_conversion_to_varchar_cuts_trailing_spaces_under_the_callers_ansi_padding_off`).
+- **A `char` beside another `char`** in a `CASE`, a `COALESCE`, an `ISNULL`, a `GREATEST` or a `LEAST` may be cut the same way, though the two are of one length and even
+  where no row takes the other (`Typer.PaddingCut`). So the result is at most n characters, not exactly, and its set holds each item both ways. The server cuts the later one, where the first is
+  computed and it is a column; a value doesn't say which it is, so the rule is wider. A `CAST` to its own type and `SELECT … INTO` keep it cut, and an `ISNULL` keeps one that a
+  nullable `char(n)` column holds cut
+  (`A_char_beside_a_computed_char_loses_its_trailing_spaces_under_the_callers_ansi_padding_off`).
 - **Stored in a temporary table**, by an insert or `SELECT … INTO`, a string set holds each item with and without its trailing
   spaces, which the caller's `ANSI_PADDING` off may cut ("Padding" under "What a declared column stores"). Beside a padded set
   that another write stores, such as a filter's, it is read as padded, each item without its trailing spaces, so the column
@@ -2461,7 +2471,8 @@ rows kept, is one of the literals, compared as the filter compared them ([decisi
 a filter keeps a row when its condition is TRUE and a CHECK refuses one when it is FALSE, and for a non-null value each form read
 is one or the other. So exact numbers give an `exact` set, for literals within the column's scale; strings a `padded` one under
 a binary collation, a `canonical` one under a code-page collation whose fold is proven, and one under the `collation` otherwise or
-with a `COLLATE` on either side. No string set is exact: every collation ignores trailing spaces
+with a `COLLATE` on either side. A `padded` set on a fixed-length column is `exact`, each item with its padding (`SqlTypes.AsStored`), as a
+CHECK's is. No other string set is exact: every collation ignores trailing spaces
 (`An_equality_keeps_every_value_its_collation_compares_equal_trailing_spaces_always`). `float`, `real`, `bit`, the dates and
 times, and a comparison that converts the column prove none, since the value kept is what converts equal, not the literal
 (`A_number_or_date_compared_with_a_literal_keeps_what_converts_equal_not_the_literal`). Nor do `<>`, `NOT IN`, `NOT`, a

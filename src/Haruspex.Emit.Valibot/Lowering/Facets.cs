@@ -89,11 +89,14 @@ internal static partial class Facets
     /// <c>ValibotObservationTests</c>), so a length in either, or in bytes of a single-byte collation, is checked as it is, a fixed one
     /// exactly. A length in bytes of a collation whose characters may take more than one is a maximum of code units, and a fixed one
     /// a minimum only of the fewest code units it can hold (<see cref="IrLength.FewestUtf16Units"/>). A length in code points, which
-    /// only a declaration states, is checked on the code points (<see cref="CodePoints"/>).
+    /// only a declaration states, is checked on the code points (<see cref="CodePoints"/>), and so is a minimum in them, but for one
+    /// beside a length in bytes of a single-byte collation, whose code points are its code units.
     /// </summary>
     private static ValibotExpression Lengths(ValibotExpression code, IrLength? length, IrMinLength? least)
     {
-        var fewest = least is { Unit: IrLengthUnit.Utf16 } ? least.Value : 0;
+        // In a single-byte collation a code point is one code unit, so a minimum in either is one of code units.
+        var inUnits = least is { Unit: IrLengthUnit.Utf16 } || length is { Unit: IrLengthUnit.Bytes, Encoding: IrByteEncoding.SingleByte };
+        var fewest = inUnits ? least?.Value ?? 0 : 0;
         var exactUnits = length is { Unit: IrLengthUnit.Utf16 } or { Unit: IrLengthUnit.Bytes, Encoding: IrByteEncoding.SingleByte };
         if (length is { IsFixed: true } && exactUnits && fewest <= length.Value)
             return code.Then("length", Count(length.Value));
@@ -103,7 +106,7 @@ internal static partial class Facets
             fewest = Math.Max(fewest, length.FewestUtf16Units);
         if (fewest > 0)
             code = code.Then("minLength", Count(fewest));
-        if (least is { Unit: IrLengthUnit.CodePoints })
+        if (least is { Unit: IrLengthUnit.CodePoints } && !inUnits)
             code = code.Then("check", new CodePoints(least.Value, Most: false), new Text($"Fewer than {Count(least.Value).Value} code points"));
 
         switch (length)
@@ -206,7 +209,7 @@ internal static partial class Facets
     /// <summary>
     /// <paramref name="code"/> refusing a fraction where the IR says the number is whole and the type doesn't already check it:
     /// <c>v.integer()</c>, which is <c>Number.isInteger</c>, last, after the notes. That is a number the IR marks whole, wherever it
-    /// is read; and in a parameter's declared content, a bigint read from JSON, which is otherwise a bare number. Exact on a
+    /// is read; and a bigint read from JSON, but for one of an exact set, which lists whole numbers alone. Exact on a
     /// caller's double, since <c>JSON.stringify</c> writes a whole double as a whole number's text and any other as a fraction's;
     /// and sound on a double <c>JSON.parse</c> read, since a whole number's text reads as a whole double (or infinity, which
     /// <c>v.finite()</c> refuses), so a type a result shares is checked alike. <c>v.safeInteger()</c> would refuse a whole number
@@ -214,7 +217,7 @@ internal static partial class Facets
     /// </summary>
     private static ValibotExpression Whole(ValibotExpression code, IrScalar scalar, bool json, bool sent, bool declared)
     {
-        var whole = scalar.Facets?.Whole is not null || (declared && scalar.Format == IrFormat.Int64);
+        var whole = scalar.Facets?.Whole is not null || (scalar.Format == IrFormat.Int64 && (declared || ExactNumbers(scalar.Facets) is null));
         var checkedWhole = scalar.Format switch
         {
             IrFormat.Uint8 or IrFormat.Int16 or IrFormat.Int32 => true,
@@ -277,12 +280,10 @@ internal static partial class Facets
                 if (ExactNumbers(facets) is { } values)
                     return new Noted(values, precision);
 
-                // The type's own range is left out (keeping the bare number this mapping always had); a CHECK's or an XML schema
-                // collection's is kept.
-                var code = Finite();
-                code = Lower(code, facets?.Min is { From.Kind: IrFactSourceKind.Check or IrFactSourceKind.XmlSchema } lower ? lower : null, 0, exclusiveAllowed: false);
-                code = Upper(code, facets?.Max is { From.Kind: IrFactSourceKind.Check or IrFactSourceKind.XmlSchema } upper ? upper : null, 0, exclusiveAllowed: false);
-                return new Noted(code, precision);
+                // JSON.parse reads each end of the type's range as its nearest double, -2^63 and 2^63, so inclusive bounds refuse no
+                // value the server writes. A declared int64 has no bounds, and gets none: its own check ignores the format
+                // (decision 0190). Whole checks that it is a whole number.
+                return new Noted(Upper(Lower(Finite(), facets?.Min, 0, exclusiveAllowed: false), facets?.Max, 0, exclusiveAllowed: false), precision);
             }
 
             case IrFormat.Decimal:

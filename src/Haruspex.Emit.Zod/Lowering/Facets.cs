@@ -257,7 +257,7 @@ internal static partial class Facets
     /// <summary>
     /// <paramref name="code"/> refusing a fraction where the IR says the number is whole and the type doesn't already check it:
     /// <c>.refine((value) =&gt; Number.isInteger(value))</c>, last, after the notes. That is a number the IR marks whole, wherever it
-    /// is read; and in a parameter's declared content, a bigint read from JSON, which is otherwise a bare number. Exact on a
+    /// is read; and a bigint read from JSON, but for one of an exact set, which lists whole numbers alone. Exact on a
     /// caller's double, since <c>JSON.stringify</c> writes a whole double as a whole number's text and any other as a fraction's;
     /// and sound on a double <c>JSON.parse</c> read, since a whole number's text reads as a whole double (or infinity, which
     /// <c>z.number()</c> refuses), so a type a result shares is refined alike. <c>.int()</c> would refuse a whole number past 2^53,
@@ -265,7 +265,7 @@ internal static partial class Facets
     /// </summary>
     private static ZodExpression Whole(ZodExpression code, IrScalar scalar, bool json, bool sent, bool declared)
     {
-        var whole = scalar.Facets?.Whole is not null || (declared && scalar.Format == IrFormat.Int64);
+        var whole = scalar.Facets?.Whole is not null || (scalar.Format == IrFormat.Int64 && (declared || ExactNumbers(scalar.Facets) is null));
         var checkedWhole = scalar.Format switch
         {
             IrFormat.Uint8 or IrFormat.Int16 or IrFormat.Int32 => true,
@@ -334,12 +334,10 @@ internal static partial class Facets
                 if (ExactNumbers(facets) is { } values)
                     return new Noted(values, precision);
 
-                // The type's own range is left out (keeping the bare number this mapping always had); a CHECK's or an XML schema
-                // collection's is kept.
-                var code = Z("number");
-                code = Lower(code, facets?.Min is { From.Kind: IrFactSourceKind.Check or IrFactSourceKind.XmlSchema } lower ? lower : null, 0, exclusiveAllowed: false);
-                code = Upper(code, facets?.Max is { From.Kind: IrFactSourceKind.Check or IrFactSourceKind.XmlSchema } upper ? upper : null, 0, exclusiveAllowed: false);
-                return new Noted(code, precision);
+                // JSON.parse reads each end of the type's range as its nearest double, -2^63 and 2^63, so inclusive bounds refuse no
+                // value the server writes. A declared int64 has no bounds, and gets none: its own check ignores the format
+                // (decision 0190). Whole checks that it is a whole number.
+                return new Noted(Upper(Lower(Z("number"), facets?.Min, 0, exclusiveAllowed: false), facets?.Max, 0, exclusiveAllowed: false), precision);
             }
 
             case IrFormat.Decimal:

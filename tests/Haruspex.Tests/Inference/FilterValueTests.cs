@@ -89,8 +89,17 @@ public class FilterValueTests
         Filtered(Procedure($"SELECT o.status FROM shop.orders AS o {filter};"), "status", IrValueMatch.Padded, items);
 
     [Fact]
-    public void A_char_columns_set_under_a_binary_collation_is_padded() =>
+    public void A_nullable_char_columns_set_under_a_binary_collation_is_padded() =>
         Filtered(Procedure("SELECT o.code FROM shop.orders AS o WHERE o.code IN ('ab', 'cd');"), "code", IrValueMatch.Padded, "ab", "cd");
+
+    [Fact]
+    public void A_fixed_length_columns_set_under_a_binary_collation_is_exact_with_its_padding_and_met_with_its_checks()
+    {
+        const string Boxes = "CREATE TABLE shop.boxes (box_id int NOT NULL PRIMARY KEY, code char(4) COLLATE Latin1_General_BIN2 NOT NULL, band char(3) COLLATE Latin1_General_BIN2 NOT NULL CHECK (band IN ('ab', 'cd', 'xyz')));";
+
+        Filtered(Procedure("SELECT b.code FROM shop.boxes AS b WHERE b.code IN ('ab', 'abcd', 'too long');", Boxes), "code", IrValueMatch.Exact, "ab  ", "abcd");
+        Filtered(Procedure("SELECT b.band FROM shop.boxes AS b WHERE b.band IN ('ab', 'zz');", Boxes), "band", IrValueMatch.Exact, "ab ");
+    }
 
     [Fact]
     public void A_case_insensitive_collation_whose_fold_is_proven_gives_a_canonical_set()

@@ -23,15 +23,15 @@ const jsonText = (content: () => z.ZodType): z.ZodString => {
 }
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapebb02a9 = z.object({
+const shape5e98b0 = z.object({
   type: z.enum(["node"]),
   schema: z.string().max(128),
   table: z.string().max(128),
   /** A bigint, exact only up to 2^53 once parsed. */
-  id: z.number(),
+  id: z.number().min(-9223372036854776000).max(9223372036854776000).refine((value) => Number.isInteger(value), { error: "Not a whole number" }),
 })
 
-export const JourneyIdsResult1ReachedSchema = shapebb02a9
+export const JourneyIdsResult1ReachedSchema = shape5e98b0
 export type JourneyIdsResult1Reached = z.infer<typeof JourneyIdsResult1ReachedSchema>
 
 export const JourneyIdsResult1LastCrossingSchema = z.object({
@@ -39,7 +39,7 @@ export const JourneyIdsResult1LastCrossingSchema = z.object({
   schema: z.string().max(128),
   table: z.string().max(128),
   /** A bigint, exact only up to 2^53 once parsed. */
-  id: z.number(),
+  id: z.number().min(-9223372036854776000).max(9223372036854776000).refine((value) => Number.isInteger(value), { error: "Not a whole number" }),
 })
 export type JourneyIdsResult1LastCrossing = z.infer<typeof JourneyIdsResult1LastCrossingSchema>
 
@@ -60,7 +60,7 @@ export const JourneyIdsResult1RowSchema = z.object({
 })
 export type JourneyIdsResult1Row = z.infer<typeof JourneyIdsResult1RowSchema>
 
-export const JourneyIdsResult2ReachedSchema = shapebb02a9
+export const JourneyIdsResult2ReachedSchema = shape5e98b0
 export type JourneyIdsResult2Reached = z.infer<typeof JourneyIdsResult2ReachedSchema>
 
 export const JourneyIdsResult2RowSchema = z.object({

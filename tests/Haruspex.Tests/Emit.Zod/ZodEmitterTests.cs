@@ -28,7 +28,7 @@ public partial class ZodEmitterTests
     private const string BigIntDigits = "z.string().regex(/^(0|-?[1-9]\\d{0,18})$/).refine((value) => /^-?\\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, { error: \"Outside the range of bigint\" })";
 
     [Theory]
-    [InlineData(IrEncoding.Json, IrScalarKind.Number, IrFormat.Int64, "bigint", "z.number()")]
+    [InlineData(IrEncoding.Json, IrScalarKind.Number, IrFormat.Int64, "bigint", "z.number().refine((value) => Number.isInteger(value), { error: \"Not a whole number\" })")]
     [InlineData(IrEncoding.Rowset, IrScalarKind.Number, IrFormat.Int64, "bigint", BigIntDigits)]
     // Without facets an integer format still states its range: the IR's format is a claim about the values.
     [InlineData(IrEncoding.Json, IrScalarKind.Number, IrFormat.Int32, "int", "z.int32()")]

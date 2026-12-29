@@ -81,7 +81,10 @@ internal static class SqlTypes
             ? Typer.VectorParameterShape(resolved.Scalar, model.CompatibilityLevel, at) ?? ToShape(SchemaRules.TypeFacts(resolved, collation ?? model.DefaultCollation), resolved, at, withFacets: true)
             : Unsupported(type, at);
 
-    /// <summary>A column's type, with every fact Semantics proved about its values.</summary>
+    /// <summary>
+    /// A column's type, with every fact Semantics proved about its values as the column holds them: a set under a binary collation is
+    /// exact where the column is of a fixed length (<see cref="AsStored"/>).
+    /// </summary>
     public static Shape ToShape(ColumnFacts facts, SqlType? declared, SourceLocation at) =>
         facts.Type is { } resolved ? ToShape(facts, resolved, at, withFacets: true) : Unsupported(declared, at);
 
@@ -177,6 +180,15 @@ internal static class SqlTypes
     /// <summary>The type an IR scalar's SQL text names, when inference models it: <c>decimal(19,2)</c>.</summary>
     public static ScalarType? Parse(string? sql) => Modelled(ScalarType.Parse(sql));
 
+    /// <summary>
+    /// A column's type for a value a caller sends rather than one the column holds: a string shorter than a fixed length is sent as it
+    /// is, and the server pads it, so a set under a binary collation stays padded.
+    /// </summary>
+    public static Shape ToSentShape(ColumnFacts facts, SqlType? declared, SourceLocation at) =>
+        ToShape(facts, declared, at) is not ScalarShape { Type.Facets: { } facets } scalar || facts.Values is not { } values
+            ? ToShape(facts, declared, at)
+            : scalar.WithFacets(facets with { Values = ValueSet(values) });
+
     /// <param name="facts">What is known of the values.</param>
     /// <param name="resolved">Their type, which <paramref name="facts"/> holds too.</param>
     /// <param name="at">Where the value is read.</param>
@@ -215,8 +227,43 @@ internal static class SqlTypes
             Digits: facts.Digits is { } digits ? new IrDigits(digits.Precision, digits.Scale, Source(digits.From)) : null,
             Min: Bound(facts.Min),
             Max: Bound(facts.Max),
-            Values: facts.Values is { } values ? ValueSet(values) : null);
+            Values: null);
+        if (facts.Values is { } values)
+            irFacets = irFacets with { Values = AsStored(ValueSet(values), irFacets.Length) };
         return irFacets.IsEmpty ? null : irFacets;
+    }
+
+    /// <summary>
+    /// A padded set as a column of <paramref name="length"/> holds it. A fixed length leaves each item one form, followed by spaces to
+    /// that length, so the set is exact; an item too long for the column is in no row, and is left out. The spaces are counted in the
+    /// length's own unit: a <c>char(3)</c> in UTF-8 holds <c>é</c> and one space (observed:
+    /// A_fixed_length_column_under_a_binary_collation_holds_each_item_padded_in_its_own_unit). In a code page the items of a padded set
+    /// are printable ASCII, a byte each. Any other set, a varying length, an unknown encoding or an item with
+    /// a character outside the Basic Multilingual Plane leaves the set as it is.
+    /// Why: docs/decisions/0273-a-generated-check-holds-every-fact-the-ir-has.md.
+    /// </summary>
+    /// <param name="set">The set a CHECK or a filter proves.</param>
+    /// <param name="length">The column's length; null when it has none.</param>
+    public static IrValueSet AsStored(IrValueSet set, IrLength? length)
+    {
+        if (set.Match is not IrPaddedMatch || length is not { IsFixed: true } || length is { Unit: IrLengthUnit.Bytes, Encoding: IrByteEncoding.Unknown } or { Unit: IrLengthUnit.CodePoints }
+            || !set.Items.All(i => i.IsString && !i.Text.Any(char.IsSurrogate)))
+        {
+            return set;
+        }
+
+        var utf8 = length is { Unit: IrLengthUnit.Bytes, Encoding: IrByteEncoding.Utf8 };
+        return set with
+        {
+            Items = [.. set.Items
+                .Select(i => i.Text.TrimEnd(' '))
+                .Select(t => (Text: t, Units: utf8 ? System.Text.Encoding.UTF8.GetByteCount(t) : t.Length))
+                .Where(i => i.Units <= length.Value)
+                .Select(i => i.Text + new string(' ', length.Value - i.Units))
+                .Distinct(StringComparer.Ordinal)
+                .Select(t => new IrValue(t, IsString: true))],
+            Match = IrValueMatch.Exact,
+        };
     }
 
     /// <summary>A value set as the IR holds it.</summary>

@@ -114,7 +114,7 @@ internal static class ScalarFacets
     /// allows <paramref name="b"/> allows: each facet <paramref name="b"/> has, <paramref name="a"/> has too, as tight or
     /// tighter. A length no longer (a fixed length is below a maximum as long), a minimum length no shorter, digits the
     /// same, a lower bound no lower and an upper bound no higher (at the same value, closed only where the other is), a value
-    /// set a subset of the other's, of the same match. Sources are not compared. Written apart from <see cref="Join"/>, so
+    /// set a subset of the other's, of the same match, or exact beside a padded one that holds its items' values. Sources are not compared. Written apart from <see cref="Join"/>, so
     /// that the law tests can check the join against it; the join is not always least in it (a fixed length beside a maximum
     /// is dropped, where the maximum would do).
     /// </summary>
@@ -129,7 +129,7 @@ internal static class ScalarFacets
             && Holds(a.Digits, b.Digits, (x, y) => x.Precision == y.Precision && x.Scale == y.Scale)
             && Holds(a.Min, b.Min, (x, y) => BoundBelow(x, y, BoundSide.Lower))
             && Holds(a.Max, b.Max, (x, y) => BoundBelow(x, y, BoundSide.Upper))
-            && Holds(a.Values, b.Values, (x, y) => x.Match == y.Match && x.Items.All(y.Items.Contains));
+            && Holds(a.Values, b.Values, (x, y) => IrValueSet.Alike(x, y) is var (p, q) && q.Match == y.Match && p.Match == q.Match && p.Items.All(q.Items.Contains));
 
         static bool Holds<T>(T? x, T? y, Func<T, T, bool> tighter) where T : class => y is null || (x is not null && tighter(x, y));
 
@@ -221,7 +221,12 @@ internal static class ScalarFacets
 
     private static IrValueSet? Union(IrValueSet? a, IrValueSet? b)
     {
-        if (a is null || b is null || a.Match != b.Match || a.Items.Any(i => i.IsString) != b.Items.Any(i => i.IsString))
+        if (a is null || b is null)
+            return null;
+
+        // An exact set beside a padded one is read as padded, which holds each of its values.
+        (a, b) = IrValueSet.Alike(a, b);
+        if (a.Match != b.Match || a.Items.Any(i => i.IsString) != b.Items.Any(i => i.IsString))
             return null;
 
         // A canonical set's items are in ordinal order, as the IR README says; two may fold alike now, which the README allows.
