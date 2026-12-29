@@ -179,6 +179,23 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
         await CompareAsync([.. signs.Concat(bits).Concat(branches).Select(e => $"SELECT {e} AS z FROM dbo.g AS g")], s => s.Contains("MAX(", StringComparison.Ordinal) || s.Contains("MIN(", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(100)]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task The_least_int_is_an_int_only_where_the_signs_before_it_make_it_negative(int level)
+    {
+        string[] numbers =
+        [
+            "-2147483648", "- 2147483648", "-/* a */2147483648", "-(2147483648)", "-((2147483648))", "(-2147483648)", "-(-2147483648)", "- -2147483648", "-(-(-2147483648))", "- - -2147483648", "2147483648", "+2147483648", "-+2147483648", "+-2147483648", "-(+2147483648)", "+(-2147483648)",
+            "-02147483648", "-2147483648.0", "-2147483648.", "-2147483649", "-2147483647", "-(2147483648 + 0)", "-2147483648 + 0", "-2147483648 % 7", "-2147483648 / 7", "(-2147483648) / 7", "7 / -2147483648", "ISNULL(-2147483648, 1)", "COALESCE(-2147483648, 1)", "IIF(1 = 1, -2147483648, 2)",
+            "NULLIF(-2147483648, 1)", "-NULLIF(2147483648, 1)", "-ISNULL(2147483648, 1)", "(SELECT -2147483648)", "-(SELECT 2147483648)",
+        ];
+        string[] uses = ["SELECT ~({0}) AS z;", "SELECT ({0}) & 1 AS z;", "SELECT 1 | ({0}) AS z;", "SELECT 1 AS z WHERE ~({0}) = 1;"];
+        string[] bare = ["SELECT ~-2147483648 AS z;", "SELECT ~2147483648 AS z;", "SELECT -2147483648 & 1 AS z;", "SELECT 2147483648 & 1 AS z;", "SELECT 1 ^ -2147483648 AS z;", "SELECT -2147483648 ^ -2147483648 AS z;"];
+        await RefusedModules.Compared(server, "CREATE TABLE dbo.g (i int);", [.. numbers.SelectMany(n => uses.Select(u => string.Format(CultureInfo.InvariantCulture, u, n))), .. bare], level, 60);
+    }
+
     [Fact]
     public async Task A_column_that_is_only_null_is_the_null_literal_to_what_reads_it_unless_something_gives_it_a_type()
     {

@@ -12,7 +12,7 @@
 
 | Form | Its type |
 |---|---|
-| a whole number that fits an `int` | `int` |
+| a whole number that fits an `int`, `-2147483648` among them | `int` |
 | `+`, `-`, `*`, `/`, `%`, `&`, `^` or a bar between two | the higher of the two |
 | `~`, or a minus before one | its own; a minus before a `tinyint` gives a `smallint` |
 | `CAST`, `TRY_CAST` or `CONVERT` of one, or of `NULL`, to one of the four types | that type |

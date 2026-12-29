@@ -38,6 +38,7 @@ internal sealed record WorkedConstant(BuiltInType Type, long? Value)
             {
                 ParenthesisExpression inner => Read(inner.Expression),
                 IntegerLiteral literal => int.TryParse(literal.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? new WorkedConstant(type, number) : null,
+                UnaryExpression unary when OperandTypes.IsLeastInt(unary) is { } least => least ? new WorkedConstant(type, int.MinValue) : null,
                 UnaryExpression unary => Read(unary.Expression) is { Value: { } value } ? Held(type, Signed(unary.UnaryExpressionType, value, type)) : null,
                 BinaryExpression product when OperandTypes.IsProduct(product) => Product(product),
                 BinaryExpression binary => Read(binary.FirstExpression) is { Value: { } first } && Read(binary.SecondExpression) is { Value: { } second }

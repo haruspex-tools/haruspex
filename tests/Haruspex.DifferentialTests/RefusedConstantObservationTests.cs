@@ -24,7 +24,7 @@ public class RefusedConstantObservationTests(SqlServerFixture server)
     /// <summary>Constants made in other ways; {0} is a variable's name, since a file has one of its own.</summary>
     private static readonly string[] Others =
     [
-        "-(-2147483648)", "~1", "~-2", "~CAST(1 AS tinyint)", "-CAST(1 AS tinyint)", "-CAST(-32768 AS smallint)", "-(1 + 1)", "-(1 - 2)", "+(1 + 1)", "2147483647 + 1 - 1", "((2) * (3)) - 6",
+        "-(-2147483648)", "-2147483648 + 1", "~-2147483648", "~1", "~-2", "~CAST(1 AS tinyint)", "-CAST(1 AS tinyint)", "-CAST(-32768 AS smallint)", "-(1 + 1)", "-(1 - 2)", "+(1 + 1)", "2147483647 + 1 - 1", "((2) * (3)) - 6",
         "CAST(1 + 1 AS int)", "CAST(1 + 1 AS bigint)", "CAST(300 AS tinyint)", "CAST(-1 AS tinyint)", "CAST(NULL AS int)", "CAST(NULL AS bigint)", "CONVERT(int, 5)", "CONVERT(smallint, 5)", "TRY_CAST(5 AS int)", "CAST(CAST(5 AS bigint) AS int)",
         "NULLIF(5, 5)", "NULLIF(70000, 70000)", "NULLIF(NULLIF(70000, 4), 5)", "NULLIF(70000, NULL)", "NULLIF((300), 1)", "NULLIF(CAST(5 AS int), 1)", "NULLIF(5, 1) + 1", "NULLIF(1 + 1, 2)", "NULLIF(70000, CAST(NULL AS int))",
         "COALESCE(1, 2)", "COALESCE(NULL, 2)", "COALESCE(NULL, NULL, 0)", "COALESCE(CAST(NULL AS int), 3)", "COALESCE(NULLIF(5, 1), 3)", "COALESCE(NULLIF(2, 300), g.si)", "COALESCE(1, g.id)", "COALESCE(1, g.bi)", "COALESCE(1, g.si)", "COALESCE(1, @i)", "COALESCE(NULLIF(5, 5), 3)",

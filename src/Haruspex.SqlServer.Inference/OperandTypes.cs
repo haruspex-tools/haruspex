@@ -266,6 +266,7 @@ internal sealed class OperandTypes(Summaries summaries)
         {
             // A NULL that a minus makes an int.
             UnaryExpression unary when Of(unary.Expression, scope, binder) == OperandType.Null => new OperandType(Int, false),
+            UnaryExpression unary when IsLeastInt(unary) is { } negative => new OperandType(negative ? Int : new ScalarType(BuiltInType.Numeric, Precision: 38), false),
             UnaryExpression unary => Of(unary.Expression, scope, binder) is { Type: not null } operand
                 && OperandPairs.Refusal(unary.UnaryExpressionType, operand.Type, null) is null ? Signed(unary.UnaryExpressionType, operand) with { Declared = false } : null,
             BinaryExpression binary => Computed(binary, scope, binder),
@@ -641,6 +642,20 @@ internal sealed class OperandTypes(Summaries summaries)
         : type == BuiltInType.Char ? given with { Type = given.Type with { Type = BuiltInType.VarChar } }
         : type == BuiltInType.NChar ? given with { Type = given.Type with { Type = BuiltInType.NVarChar } }
         : given;
+
+    /// <summary>
+    /// Whether 2147483648 with the signs before it is negative, and so the least <c>int</c>; null for any other expression. Without a minus, or with
+    /// two, it is a <c>numeric</c>, as every larger literal is (observed: <c>OperandTypeObservationTests</c>).
+    /// </summary>
+    /// <param name="expression">An expression.</param>
+    internal static bool? IsLeastInt(ScalarExpression expression) => expression switch
+    {
+        ParenthesisExpression { Collation: null } inner => IsLeastInt(inner.Expression),
+        UnaryExpression { UnaryExpressionType: UnaryExpressionType.Positive } sign => IsLeastInt(sign.Expression),
+        UnaryExpression { UnaryExpressionType: UnaryExpressionType.Negative } sign => !IsLeastInt(sign.Expression),
+        IntegerLiteral or NumericLiteral when ((Literal)expression).Value.TrimStart('0') == "2147483648" => false,
+        _ => null,
+    };
 
     /// <summary>What a sign makes of a number: a <c>smallint</c> of a <c>tinyint</c> with a minus, which has no negative, and else its own type.</summary>
     private static OperandType Signed(UnaryExpressionType sign, OperandType given) =>
