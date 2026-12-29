@@ -7,7 +7,7 @@ namespace Haruspex.DifferentialTests;
 // nullable unless it is never NULL in any state (decision 0146). Their states are which keys are open in the session, what the
 // database holds and the caller may see when the procedure runs (decision 0174), and whether a key, passphrase, password or
 // authenticator fits the bytes it is given (decision 0193). Every key, certificate, password and passphrase here is invented, made
-// by the test on the server from NEWID() and gone with its transaction or database; none is printed. Inference's README.md,
+// by the test on the server from NEWID() and gone with its transaction or database; none is printed. docs/built-in-functions.md,
 // "Cryptographic functions", gives the rules these rest on.
 public partial class FunctionObservationTests
 {

@@ -8,7 +8,7 @@ namespace Haruspex.SqlServer.Inference;
 // name or id, OBJECT_DEFINITION, STATS_DATE, the property functions and the application locks. Each has the type the server
 // fixes and is nullable unless it is never NULL in any state (decision 0146). What a name or id names when the procedure runs, and
 // what the caller may see of it, are states the project doesn't fix, so a lookup is never non-null from the project's own
-// contents. README.md in this folder ("Catalogue functions") gives the rules, observed in FunctionObservationTests.Catalogue.cs.
+// contents. docs/built-in-functions.md ("Catalogue functions") gives the rules, observed in FunctionObservationTests.Catalogue.cs.
 internal sealed partial class Typer
 {
     /// <summary>What a lookup reads in an argument's place, and so what it is given there.</summary>

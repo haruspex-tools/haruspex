@@ -3,7 +3,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
 
-// GREATEST and LEAST: the extreme of their values. README.md in this folder ("Built-in functions") gives the rule, observed
+// GREATEST and LEAST: the extreme of their values. docs/built-in-functions.md gives the rule, observed
 // in FunctionObservationTests.MathsAndLogic.cs.
 internal sealed partial class Typer
 {

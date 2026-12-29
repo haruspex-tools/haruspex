@@ -4,7 +4,7 @@ using Haruspex.SqlServer.Inference;
 namespace Haruspex.DifferentialTests;
 
 // REGEXP_MATCHES' substring_matches: the JSON it holds for each kind of pattern, how many items, and how FOR JSON nests it.
-// Inference's README.md, "Regular expressions", gives the rules these rest on.
+// docs/built-in-functions.md, "Regular expressions", gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     [Fact]

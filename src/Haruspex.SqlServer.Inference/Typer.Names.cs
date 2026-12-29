@@ -5,7 +5,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Inference;
 
 // The functions that read or give an object's or a database's name: PARSENAME and DB_NAME. Each is nvarchar(128), a sysname,
-// whatever it is given. README.md in this folder ("Names") gives the rules, observed in FunctionObservationTests.Names.cs.
+// whatever it is given. docs/built-in-functions.md ("Names") gives the rules, observed in FunctionObservationTests.Names.cs.
 internal sealed partial class Typer
 {
     /// <summary>

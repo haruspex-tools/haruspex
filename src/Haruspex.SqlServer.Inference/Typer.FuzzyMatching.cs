@@ -6,7 +6,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Inference;
 
 // The fuzzy-matching functions of SQL Server 2025: EDIT_DISTANCE, EDIT_DISTANCE_SIMILARITY, JARO_WINKLER_DISTANCE and
-// JARO_WINKLER_SIMILARITY. The rules, observed in FunctionObservationTests.FuzzyMatching.cs, are in README.md in this folder
+// JARO_WINKLER_SIMILARITY. The rules, observed in FunctionObservationTests.FuzzyMatching.cs, are in docs/built-in-functions.md
 // ("Fuzzy matching"), and why a call is typed whatever its collation in
 // docs/decisions/0157-a-function-claims-what-holds-wherever-its-value-is-read.md.
 internal sealed partial class Typer

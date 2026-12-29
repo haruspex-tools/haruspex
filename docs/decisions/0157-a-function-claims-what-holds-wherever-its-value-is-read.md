@@ -60,4 +60,4 @@ of those readings can cross is a claim the server can break, so it is left out, 
 reading keeps, are claimed in full. Where a call can't run, nothing typed of it is ever compared with a value, so typing it as
 where it runs claims nothing false and keeps the common case working.
 
-**See also:** the Inference README, "Formatting, checksums and tests"; [decision 0067](0067-a-function-a-compatibility-level-lacks-is-unknown-only-at-a-level-known-to-lack-it.md).
+**See also:** [built-in functions](../built-in-functions.md), "Formatting, checksums and tests"; [decision 0067](0067-a-function-a-compatibility-level-lacks-is-unknown-only-at-a-level-known-to-lack-it.md).

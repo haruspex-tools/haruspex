@@ -1,7 +1,7 @@
 namespace Haruspex.DifferentialTests;
 
 // JSON_PATH_EXISTS, JSON_MODIFY and UNISTR: their types, when each is NULL, the values each gives, the arguments each refuses
-// and how FOR JSON nests JSON_MODIFY's result. Inference's README.md, "JSON paths and UNISTR", gives the rules these rest on.
+// and how FOR JSON nests JSON_MODIFY's result. docs/built-in-functions.md, "JSON paths and UNISTR", gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     [Fact]

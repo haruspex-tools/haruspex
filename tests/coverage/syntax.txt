@@ -18,7 +18,7 @@
 #          within <Node>: a part of another construct, which its entry describes.
 #          A statement with no example claims what a statement the walker has no case for gives: unknown
 #          unsupported-statement; the test checks the walker has no case for it.
-# Section  a heading of src/Haruspex.SqlServer.Inference/README.md that explains it, or empty.
+# Section  a heading of docs/built-in-functions.md or src/Haruspex.SqlServer.Inference/README.md that explains it, or empty.
 # What     one sentence: how its result is typed and when it is null, or what haruspex says instead.
 # Example  a procedure body over the tables in CoverageProbe; \| writes a bar inside it.
 #

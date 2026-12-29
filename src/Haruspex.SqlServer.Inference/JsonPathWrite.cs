@@ -7,7 +7,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <summary>
 /// What <c>JSON_MODIFY</c> makes of JSON whose shape is known: the shape with a value written at a path, or appended there. It is
 /// the write beside <see cref="JsonPathWalk"/>'s read, a walk of the type along the path, the abstract counterpart of the server's
-/// change to a document; README.md, "JSON paths and UNISTR", gives the rules, and
+/// change to a document; docs/built-in-functions.md, "JSON paths and UNISTR", gives the rules, and
 /// docs/decisions/0160-json-a-function-writes-is-typed-where-its-input-s-shape-is-known.md why.
 /// </summary>
 /// <remarks>

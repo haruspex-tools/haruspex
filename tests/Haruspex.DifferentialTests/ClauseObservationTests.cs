@@ -6,7 +6,7 @@ namespace Haruspex.DifferentialTests;
 /// What a clause of a call changes: <c>DISTINCT</c> and <c>ALL</c> in an aggregate, <c>WITHIN GROUP</c> in <c>STRING_AGG</c>,
 /// <c>TRIM</c>'s side, <c>RETURNING json</c> in a JSON constructor, and <c>COLLATE</c>; and that this server refuses
 /// <c>JSON_VALUE … RETURNING</c>. A row of the function table reads a clause only where a test here, or one it cites, shows what
-/// the clause does; any other clause makes a call unknown (Haruspex.SqlServer.Inference's README.md, "Clauses"; decision 0113).
+/// the clause does; any other clause makes a call unknown (docs/built-in-functions.md, "Clauses"; decision 0113).
 /// Types are read as the server describes them (<c>sys.dm_exec_describe_first_result_set</c>), what can be NULL from values.
 /// Observed on SQL Server 2025 RTM-CU10.
 /// </summary>

@@ -11,7 +11,7 @@ namespace Haruspex.SqlServer.Inference;
 
 // The function table: a row for each built-in function of the catalogue (BuiltInFunctions), saying how inference types a call
 // of it, and the one path a call is typed by (Function, below). A function the catalogue lacks is not modelled. The typing methods are
-// the typer's own methods, which is why the table is a part of it; README.md in this folder ("Built-in functions", "Window
+// the typer's own methods, which is why the table is a part of it; docs/built-in-functions.md, README.md in this folder ("Window
 // functions") and the guide's chapter docs/internals/08-the-sql-server-type-system-as-data.md explain the rules.
 internal sealed partial class Typer
 {

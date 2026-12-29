@@ -1,7 +1,7 @@
 namespace Haruspex.DifferentialTests;
 
 // What JSON_MODIFY writes: where a key goes, what a NULL value does under a lax and a strict path, what append does, the JSON form
-// of each kind of value, and which key a path finds. Inference's README.md, "JSON paths and UNISTR", gives the rules these rest
+// of each kind of value, and which key a path finds. docs/built-in-functions.md, "JSON paths and UNISTR", gives the rules these rest
 // on, and docs/decisions/0160-json-a-function-writes-is-typed-where-its-input-s-shape-is-known.md why each is typed as it is.
 public partial class FunctionObservationTests
 {

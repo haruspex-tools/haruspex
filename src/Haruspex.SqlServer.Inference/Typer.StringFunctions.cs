@@ -9,7 +9,7 @@ namespace Haruspex.SqlServer.Inference;
 
 // The string functions that read characters or codes, or build a string from a count: ASCII to DIFFERENCE, and ISJSON. Each is typed for
 // string arguments (and integer counts, codes and positions) only; the server converts other values to strings first, at
-// lengths of its own, which is not modelled. README.md in this folder ("Strings") gives the rules, observed in
+// lengths of its own, which is not modelled. docs/built-in-functions.md ("Strings") gives the rules, observed in
 // FunctionObservationTests.Strings.cs.
 internal sealed partial class Typer
 {

@@ -9,7 +9,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Inference;
 
 // The date functions: parts and differences, the from-parts constructors, and rounding, offsets and ISDATE. Types come from
-// ScalarType.cs; README.md in this folder ("Dates") gives the rules and the observations they rest on (FunctionObservationTests
+// ScalarType.cs; docs/built-in-functions.md ("Dates") gives the rules and the observations they rest on (FunctionObservationTests
 // in the differential tests, its Dates part for the rounding, offset and ISDATE functions).
 internal sealed partial class Typer
 {

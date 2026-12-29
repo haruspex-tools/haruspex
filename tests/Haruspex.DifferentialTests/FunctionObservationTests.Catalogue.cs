@@ -7,7 +7,7 @@ namespace Haruspex.DifferentialTests;
 // The catalogue functions: the lookups of an object, a schema, a database, a type, a column, an index, a file or a filegroup by
 // name or id, OBJECT_DEFINITION, STATS_DATE, the application locks and the property functions. Each has a type the server fixes,
 // and is nullable unless it is never NULL in any state (decision 0146); a lookup's state is what its name or id names when the
-// procedure runs and what the caller may see, which the project doesn't fix. Inference's README.md, "Catalogue functions", gives
+// procedure runs and what the caller may see, which the project doesn't fix. docs/built-in-functions.md, "Catalogue functions", gives
 // the rules these rest on.
 public partial class FunctionObservationTests
 {

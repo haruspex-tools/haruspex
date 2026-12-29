@@ -56,4 +56,4 @@ Each caller checks for a NULL it may never see.
 
 **In the code:** the catalogue rows of `Typer.FunctionTable.cs`, `Typer.Catalogue.cs`; `FunctionTests.Catalogue.cs`,
 `FunctionObservationTests.Catalogue.cs`; the rules in
-[the inference reference](../../src/Haruspex.SqlServer.Inference/README.md#catalogue-functions).
+[the built-in functions](../built-in-functions.md#catalogue-functions).

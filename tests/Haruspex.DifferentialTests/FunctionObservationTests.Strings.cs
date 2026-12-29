@@ -1,7 +1,7 @@
 namespace Haruspex.DifferentialTests;
 
 // The string functions that read characters or codes, or build a string from a count: their types for each kind of string,
-// and every way each is NULL besides a NULL argument. Inference's README.md, "Strings", gives the rules these rest on.
+// and every way each is NULL besides a NULL argument. docs/built-in-functions.md, "Strings", gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     /// <summary>One row of strings: char(3), varchar(10), varchar(max), nchar(3), nvarchar(10), nvarchar(max), and integers.</summary>

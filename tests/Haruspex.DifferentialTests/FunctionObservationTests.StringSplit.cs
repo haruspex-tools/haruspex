@@ -1,7 +1,7 @@
 namespace Haruspex.DifferentialTests;
 
 // STRING_SPLIT as a table source: its columns' types, when there are rows, and the compatibility levels that have it.
-// Inference's README.md, "STRING_SPLIT", gives the rules these rest on.
+// docs/built-in-functions.md, "STRING_SPLIT", gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     [Fact]

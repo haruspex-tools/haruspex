@@ -137,6 +137,7 @@ A few words have a fixed meaning everywhere in the documentation.
 | [Diagnostics](diagnostics/README.md) | Every code haruspex reports, with a page each: what it means, why, and what to do. |
 | [Why a type is what it is](reasons/README.md) | Every reason the IR gives for a type, a null rule, an unknown reason or a cardinality, with a page each: what it means, and the test it rests on. |
 | [What each construct gives in the IR](ir-by-construct.md) | For each T-SQL construct, the null reasons, facets, unknown reasons and nodes it writes in the IR. |
+| [Built-in functions](built-in-functions.md) | How each built-in function is typed and when it is null, the clauses a call may have, what a compatibility level refuses, and the observations each rule rests on. |
 | [XML values](xml-values.md) | How `xml` values, their methods, `FOR XML`, `OPENXML` and schema collections are typed, and the observations each rule rests on. |
 | [JSON that may be several objects](json-of-several-objects.md) | When JSON without its array wrapper is warned of as more than one object, and how its rows are counted. |
 | [Session values](session-values.md) | How the values a call reads from its session, its database or its server are typed, and the observations each rule rests on. |
