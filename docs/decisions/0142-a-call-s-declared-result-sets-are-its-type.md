@@ -4,7 +4,8 @@
 
 **Decision.** `EXEC … WITH RESULT SETS` types the call by its declaration, whatever the call runs: a procedure of the project,
 one haruspex can't read, a system procedure or dynamic SQL. The server holds the call to it, so a call that succeeds returned
-exactly the declared sets, each present, each column of its declared type, and never null only where `NOT NULL` is written. Each
+exactly the declared sets, each present, each column of its declared type, and never null only where `NOT NULL` is written, and not everywhere it is
+([decision 0268](0268-a-declared-not-null-holds-only-where-the-server-checks-it.md), which corrects this record). Each
 column claims its type's facets, as a value converted to it does, and nothing of the callee's value. A column declared without
 `NULL` or `NOT NULL` is nullable, since it follows the caller's `ANSI_NULL_DFLT`, and so is one of an alias type declared
 `NOT NULL`, which adds nothing there. A nullable column's reason is `nullable-column`, at the column of the declaration
@@ -19,7 +20,7 @@ is reported (HAR2105). A declared column narrower than the callee's is a lint, r
 
 The rules are observed on SQL Server 2025 in `ExecObservationTests.ResultSets.cs`: the count (11535, 11536), the width and a
 type with no conversion (11537, 11538, before any row), conversion as `CAST` converts (a string cut short, a `tinyint`, `smallint` or `int` too long for `char` or `varchar` written `*`, an
-error otherwise even under `ANSI_WARNINGS` off), `NOT NULL` (11553, after the rows before it), the default under
+error otherwise even under `ANSI_WARNINGS` off), `NOT NULL` (11553, after the rows before it; `DeclaredNotNullObservationTests` has the NULLs it lets through), the default under
 `ANSI_NULL_DFLT_OFF`, the collation, dynamic SQL, errors caught by a caller's `CATCH`, the forms, and `INSERT … EXEC … WITH
 RESULT SETS`, a syntax error.
 
@@ -35,7 +36,7 @@ thin query file names a procedure's fields in the application's words, without a
   is usually written to rename, not to narrow. Left for later, with a test per conversion.
 - *Take a declared column's nullability from the callee* where the callee's is never null. A conversion sits between them: under
   `ANSI_WARNINGS` off a `CAST`'s overflow is NULL, and only the observed cases are known not to be. A declaration that means
-  non-null says so with `NOT NULL`, which the server enforces.
+  non-null says so with `NOT NULL`, which the server enforces but for the NULLs of decision 0268.
 - *A null reason of its own*, such as `declared-result-column`. `nullable-column` already says "declared nullable, or not declared
   `NOT NULL`", which is this case, and a new reason is an IR change every reader must learn.
 - *End every path whose callee may not match*, rather than only those that never can. A path that may fail is a path the IR
@@ -43,7 +44,7 @@ thin query file names a procedure's fields in the application's words, without a
 - *Read a view's columns from inference.* What inference proves of a view's column can be narrower than the server's metadata,
   which is what the server enforces; claiming the narrower would be unsound.
 
-**Reason.** The server's enforcement is the proof: every claim made rests on an error the server raises otherwise, each observed,
+**Reason.** The server's enforcement is the proof, where it enforces: every claim made rests on an error the server raises otherwise, each observed,
 and anything the declaration doesn't settle is either nullable or unknown with a reason.
 
 **What it costs.** A declared column claims less than the callee's column may prove (no value set, no bound beyond its type's),

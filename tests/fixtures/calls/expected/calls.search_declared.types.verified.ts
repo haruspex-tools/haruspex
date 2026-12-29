@@ -8,8 +8,16 @@
 // - Several result sets are a tuple in their order, or an object of them by name, where the driver gives recordsets.
 
 export interface SearchDeclaredRow {
-  batchId: number
-  product: string
+  /**
+   * May be null: the server may compute it again after a filter tested it (computed-again): the query that EXEC sp_executesql \@sql, N'…', \@p = \@product gets it from isn't known, and SQL Server lets such a NULL through a declared NOT NULL.
+   * Why: haruspex explain calls.search_declared batchId
+   */
+  batchId: number | null
+  /**
+   * May be null: the server may compute it again after a filter tested it (computed-again): the query that EXEC sp_executesql \@sql, N'…', \@p = \@product gets it from isn't known, and SQL Server lets such a NULL through a declared NOT NULL.
+   * Why: haruspex explain calls.search_declared product
+   */
+  product: string | null
   grams: number | null
 }
 

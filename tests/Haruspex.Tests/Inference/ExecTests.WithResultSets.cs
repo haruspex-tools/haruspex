@@ -6,7 +6,7 @@ namespace Haruspex.Tests.Inference;
 
 /// <summary>
 /// <c>EXEC … WITH RESULT SETS</c>: the declaration types the call, since the server enforces it. Each rule is observed in the
-/// differential tests' <c>ExecObservationTests.ResultSets.cs</c>.
+/// differential tests' <c>ExecObservationTests.ResultSets.cs</c>. Where a declared <c>NOT NULL</c> isn't enforced: <see cref="DeclaredNotNullTests"/>.
 /// </summary>
 public partial class ExecTests
 {
@@ -159,15 +159,15 @@ public partial class ExecTests
     [InlineData("EXEC dbo.nowhere")]
     public void The_declaration_types_a_call_whose_callee_is_not_known(string call)
     {
-        // Observed: With_result_sets_types_dynamic_sql_as_it_types_a_procedure. The server enforces the declaration whatever the
-        // text runs, so the call is typed by it.
+        // Observed: With_result_sets_types_dynamic_sql_as_it_types_a_procedure. The server converts each value to the declared type
+        // whatever the text runs, so the call is typed by it. It doesn't always check a NOT NULL (DeclaredNotNullTests).
         var doc = Infer(("p", $"CREATE PROCEDURE dbo.p AS {call} WITH RESULT SETS ((id int NOT NULL, name nvarchar(50) NULL));"));
 
         var result = Assert.Single(Results(doc));
         Assert.False(result.MayBeAbsentOrMissing);
         Assert.Equal(["id", "name"], Names(doc, result.Type));
         var id = Field(doc, "id");
-        Assert.False(id.Nullable);
+        Assert.Equal([IrNullRule.ComputedAgain], id.NullableBecause.Select(r => r.Rule));
         Assert.Equal("-2147483648", Scalar(id).Facets?.Min?.Value);
         Assert.Equal("2147483647", Scalar(id).Facets?.Max?.Value);
         var name = Field(doc, "name");

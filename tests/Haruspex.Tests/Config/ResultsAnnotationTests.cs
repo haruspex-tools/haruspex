@@ -442,4 +442,20 @@ public class ResultsAnnotationTests
         Assert.Equal("HAR3151", Only(run).Code);
         Assert.Equal(["a"], Row(run.Expected(), "dir.apply_changes").Fields.Select(f => f.Name));
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_declaration_of_never_null_stands_where_a_call_declares_the_same_sets(bool annotated)
+    {
+        // The server doesn't always check a call's NOT NULL (DeclaredNotNullTests), so a callee that isn't read makes each such column nullable, unless
+        // its declaration says otherwise. error may be null by the declaration, so the call's NOT NULL proves nothing of it.
+        var run = Run("dir.renamed", annotated ? On() : "", files: ("db/renamed.sql", """
+            CREATE PROCEDURE dir.renamed AS
+            EXEC dir.apply_changes N'x' WITH RESULT SETS ((id int NOT NULL, done varchar(10) NOT NULL, failure nvarchar(100) NOT NULL));
+            """));
+
+        var row = Row(run.Expected(), "dir.renamed");
+        Assert.Equal(annotated ? ["failure"] : ["id", "done", "failure"], row.Fields.Where(f => f.Nullable).Select(f => f.Name));
+    }
 }

@@ -15,18 +15,24 @@
       "type": "object",
       "properties": {
         "batchId": {
-          "description": "SQL type int.",
-          "type": "integer",
+          "description": "SQL type int. May be null: computed-again (procedures/search_declared.sql:7:1). May be null: the server may compute it again after a filter tested it (computed-again): the query that EXEC sp_executesql @sql, N'…', @p = @product gets it from isn't known, and SQL Server lets such a NULL through a declared NOT NULL. Why: haruspex explain calls.search_declared batchId",
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": -2147483648,
           "maximum": 2147483647
         },
         "product": {
-          "description": "SQL type nvarchar(30).",
-          "type": "string",
+          "description": "SQL type nvarchar(30). May be null: computed-again (procedures/search_declared.sql:7:1). May be null: the server may compute it again after a filter tested it (computed-again): the query that EXEC sp_executesql @sql, N'…', @p = @product gets it from isn't known, and SQL Server lets such a NULL through a declared NOT NULL. Why: haruspex explain calls.search_declared product",
+          "type": [
+            "string",
+            "null"
+          ],
           "maxLength": 30
         },
         "grams": {
-          "description": "SQL type int. May be null: nullable-column (grams of result set 1 declared at procedures/search_declared.sql:7:73).",
+          "description": "SQL type int. May be null: nullable-column (grams of result set 1 declared at procedures/search_declared.sql:8:73).",
           "type": [
             "integer",
             "null"

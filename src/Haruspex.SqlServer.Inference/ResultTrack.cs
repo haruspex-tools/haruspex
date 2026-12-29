@@ -70,6 +70,10 @@ internal sealed class ResultTrack : IEquatable<ResultTrack>
     /// <summary>The same results, stopped after any number of them: what a client has received when an error cuts a call short.</summary>
     public ResultTrack Prefixes() => new(Positions, [.. Enumerable.Range(0, Counts.Max + 1)]);
 
+    /// <summary>The same results with each changed by <paramref name="change"/>, which is given its position.</summary>
+    public ResultTrack Changed(Func<int, ResultShape, ResultShape> change) =>
+        new([.. Positions.Select((p, i) => p.ConvertAll(r => r with { Result = change(i, r.Result) }))], Counts);
+
     /// <summary>Every result some path returns, at any position.</summary>
     public IEnumerable<Produced> All => Positions.SelectMany(p => p);
 

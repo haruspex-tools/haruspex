@@ -302,6 +302,11 @@ examples of what 0.1.0 does, not all of it:
     computes `dbo.pick` again after the test, and gave NULL; with `WHERE x.v IN (1, 2)` it gave other numbers. So such a value is nullable and has no set of values after the test
     ([`computed-again`](reasons/computed-again.md)). Lists of columns, parameters, constants, subqueries and dates keep their claims, but for an inline function's parameter whose argument holds a subquery
     or a call, `RAND()` and `GETDATE()` included. A call of a built-in function that reads only its arguments doesn't count. For the claim, store the value first, in a temporary table or a table variable.
+  - **A column that `EXEC … WITH RESULT SETS` declares `NOT NULL` may be null** where haruspex can't read what the call runs, such as dynamic SQL, and where the procedure's own column is a value
+    SQL Server may compute again or that a `UNION` or a `VALUES` list may round to NULL. SQL Server doesn't always check the declaration, and let a NULL through. To state that a field of a procedure
+    that runs dynamic SQL is never null, leave out the clause and declare the procedure's results with `haruspex.results`, or give the field's path `"nullable": false` in the config file. A query file
+    that runs dynamic SQL itself takes neither, so move the SQL into a procedure
+    ([`computed-again`](reasons/computed-again.md#a-column-declared-not-null), [decision 0268](decisions/0268-a-declared-not-null-holds-only-where-the-server-checks-it.md)).
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and

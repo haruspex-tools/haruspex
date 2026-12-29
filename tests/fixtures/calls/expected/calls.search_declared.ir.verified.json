@@ -3,7 +3,7 @@
   "source": {
     "dialect": "tsql",
     "files": {
-      "procedures/search_declared.sql": "169a212ddcb43defb82b32f05b381afdf07474d5d3d52bdb26f99f5075167e16"
+      "procedures/search_declared.sql": "9da2f1692436fa2f486445b0502d38b3b5759d4da02cf4584df12bca0f411e85"
     }
   },
   "objects": [
@@ -11,7 +11,7 @@
       "id": "calls.search_declared",
       "name": "SearchDeclared",
       "kind": "procedure",
-      "at": "procedures/search_declared.sql:3:1",
+      "at": "procedures/search_declared.sql:4:1",
       "returnsCode": false,
       "parameters": [
         {
@@ -77,7 +77,14 @@
             }
           },
           "presence": "always",
-          "nullable": false
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "computed-again",
+              "at": "procedures/search_declared.sql:7:1",
+              "detail": "the query that EXEC sp_executesql @sql, N'…', @p = @product gets it from isn't known, and SQL Server lets such a NULL through a declared NOT NULL"
+            }
+          ]
         },
         {
           "name": "product",
@@ -93,7 +100,14 @@
             }
           },
           "presence": "always",
-          "nullable": false
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "computed-again",
+              "at": "procedures/search_declared.sql:7:1",
+              "detail": "the query that EXEC sp_executesql @sql, N'…', @p = @product gets it from isn't known, and SQL Server lets such a NULL through a declared NOT NULL"
+            }
+          ]
         },
         {
           "name": "grams",
@@ -121,7 +135,7 @@
           "nullableBecause": [
             {
               "rule": "nullable-column",
-              "at": "grams of result set 1 declared at procedures/search_declared.sql:7:73"
+              "at": "grams of result set 1 declared at procedures/search_declared.sql:8:73"
             }
           ]
         }

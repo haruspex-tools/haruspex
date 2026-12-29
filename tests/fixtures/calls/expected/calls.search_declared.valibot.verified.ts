@@ -3,8 +3,16 @@
 import * as v from 'valibot'
 
 export const SearchDeclaredRowSchema = v.object({
-  batchId: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  product: v.pipe(v.string(), v.maxLength(30)),
+  /**
+   * May be null: the server may compute it again after a filter tested it (computed-again): the query that EXEC sp_executesql \@sql, N'…', \@p = \@product gets it from isn't known, and SQL Server lets such a NULL through a declared NOT NULL.
+   * Why: haruspex explain calls.search_declared batchId
+   */
+  batchId: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
+  /**
+   * May be null: the server may compute it again after a filter tested it (computed-again): the query that EXEC sp_executesql \@sql, N'…', \@p = \@product gets it from isn't known, and SQL Server lets such a NULL through a declared NOT NULL.
+   * Why: haruspex explain calls.search_declared product
+   */
+  product: v.nullable(v.pipe(v.string(), v.maxLength(30))),
   grams: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
 })
 export type SearchDeclaredRow = v.InferOutput<typeof SearchDeclaredRowSchema>

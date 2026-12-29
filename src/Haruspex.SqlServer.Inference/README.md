@@ -1045,7 +1045,11 @@ is observed in `tests/Haruspex.DifferentialTests/ExecObservationTests.ResultSets
   (`A_for_json_result_declared_as_a_column_arrives_as_its_pieces_one_row_each`). Typed by the declaration, each row is a
   string of the declared type, which is what arrives; none is traced as JSON.
 - **Only `NOT NULL` makes a column non-null.** A NULL in one fails the call, after the rows before it
-  (`A_column_declared_not_null_fails_the_call_on_a_null_after_the_rows_before_it`). A column declared neither `NULL` nor
+  (`A_column_declared_not_null_fails_the_call_on_a_null_after_the_rows_before_it`), where the server checks it. It checks one where it converts the value or takes the
+  query's own column for nullable. So a column is nullable all the same where the callee's may hold a NULL that is let through: one of a value computed again, one that a `UNION` or a `VALUES`
+  list converts, and any column of a query that isn't read (`Walker.LettingThrough`, `DeclaredNotNullObservationTests`,
+  [decision 0268](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0268-a-declared-not-null-holds-only-where-the-server-checks-it.md)). Where the callee's results are
+  declared in the config file or by `haruspex.results`, a column that declaration says is never null stays so. A column declared neither `NULL` nor
   `NOT NULL` follows the caller's `ANSI_NULL_DFLT`, read when the batch is compiled, and an alias type's `NOT NULL` adds
   nothing (`A_column_declared_neither_null_nor_not_null_follows_the_sessions_null_default`), so both are nullable, with
   the reason `nullable-column`. The callee's own column proves nothing of the declared one: a conversion is between them.
@@ -1062,7 +1066,7 @@ is observed in `tests/Haruspex.DifferentialTests/ExecObservationTests.ResultSets
   too. An unknown set leaves the others typed: the count is still exact.
 - **Dynamic SQL is typed by it**, as any callee is: `sp_executesql` and `EXEC` of a string take the clause and convert alike
   (`With_result_sets_types_dynamic_sql_as_it_types_a_procedure`). So is a procedure the project doesn't have, or one whose
-  results can't be known. What such a call does to the caller's temporary tables is still not known, so they are forgotten,
+  results can't be known, but none of its columns is then never null. What such a call does to the caller's temporary tables is still not known, so they are forgotten,
   as without the clause. A declaration of the callee's results in the config file gives way to the call's own, which the
   server enforces.
 - **Errors.** The declaration's errors are raised at the set or the row, after the sets before it have reached the client,
@@ -1078,7 +1082,7 @@ path of the callee returns as many sets, or every set it may return at a positio
 path continues past it, and it is reported (`HAR2105`, a warning). A declared column narrower than the callee's is a lint
 (`HAR2104`, a warning; the declaration still types the call): a string or binary value cut short, a number that may not fit
 (written `*` where the rule above says so, otherwise an error), text that may not be XML, a type the callee's doesn't convert to without a
-`CAST`, and `NOT NULL` over a column that may be null. A decimal rounded to fewer places, a date or time to fewer fractional digits, and national text into a code page that
+`CAST`, and `NOT NULL` over a column that may be null, which may also let the NULL through. A decimal rounded to fewer places, a date or time to fewer fractional digits, and national text into a code page that
 lacks some of its characters are not reported: each value still arrives, close to the callee's.
 
 What becomes of each type sent through each declared one is `SentConversion`'s, checked pair by pair against the server

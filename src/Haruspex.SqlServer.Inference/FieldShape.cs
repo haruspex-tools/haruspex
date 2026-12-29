@@ -39,6 +39,12 @@ internal sealed record FieldShape(string? Name, Shape Type, IrPresence Presence,
     /// </summary>
     public SentType? Sent { get; init; }
 
+    /// <summary>
+    /// Of <see cref="NullableBecause"/>, the reasons whose NULL SQL Server may let through a declared result set's <c>NOT NULL</c>, for a rowset's column
+    /// (<see cref="Typer.LetThrough"/>). In equality, which costs no merge: two fields with the same reasons at the same places have the same ones of these.
+    /// </summary>
+    public EquatableArray<IrNullReason> LetThrough { get; init; } = [];
+
     /// <summary>Whether a strict read not certain to run would require the key (<see cref="IrField.MayBeRequired"/>): a claim, so in equality.</summary>
     public bool MayBeRequired { get; init; }
 
@@ -47,8 +53,8 @@ internal sealed record FieldShape(string? Name, Shape Type, IrPresence Presence,
 
     /// <summary>Whether the two claim the same, whatever columns they read.</summary>
     public bool Equals(FieldShape? other) =>
-        other is not null && Name == other.Name && Type == other.Type && Presence == other.Presence && NullableBecause == other.NullableBecause && MayBeRequired == other.MayBeRequired && Reads == other.Reads;
+        other is not null && Name == other.Name && Type == other.Type && Presence == other.Presence && NullableBecause == other.NullableBecause && LetThrough == other.LetThrough && MayBeRequired == other.MayBeRequired && Reads == other.Reads;
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Name, Type, Presence, NullableBecause, MayBeRequired, Reads);
+    public override int GetHashCode() => HashCode.Combine(Name, Type, Presence, NullableBecause, LetThrough, MayBeRequired, Reads);
 }
