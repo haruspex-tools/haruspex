@@ -337,6 +337,10 @@ internal sealed partial class Typer
     private static bool HasUnion(SetNode node) =>
         node.Left is not null && ((node.Right is not null && !node.Intersect) || HasUnion(node.Left) || (node.Right is not null && HasUnion(node.Right)));
 
+    /// <summary>Whether an INTERSECT is among the node's operators.</summary>
+    private static bool HasIntersect(SetNode node) =>
+        node.Intersect || (node.Left is { } left && HasIntersect(left)) || (node.Right is { } right && HasIntersect(right));
+
     /// <summary>Whether every operator of the node is UNION or UNION ALL.</summary>
     private static bool OnlyUnions(SetNode node) =>
         node.Left is null || (node.Right is not null && !node.Intersect && OnlyUnions(node.Left) && OnlyUnions(node.Right));
@@ -364,6 +368,10 @@ internal sealed partial class Typer
         var converted = node.Out.Aggregate(value.ListConverted, (all, i) => NullReasons.Join(all, columns[i].Value.ListConverted));
         if (converted != value.ListConverted)
             value = value with { ListConverted = converted, Digits = value.Digits, Pieces = value.Pieces };
+
+        // After the mark, which an INTERSECT takes from its left side alone, whatever is known of its right.
+        if (value.ComputedAgain is not null || (HasIntersect(node) && node.Out.Any(i => IsReadTwice(columns[i].Value))))
+            value = WithNoSet(value);
         return columns.Select(c => c.Value.MaskedBy).FirstOrDefault(by => by is not null) is { } masked ? value.Masked(masked, at) : value;
     }
 

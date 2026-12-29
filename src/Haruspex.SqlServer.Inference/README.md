@@ -3030,6 +3030,8 @@ assembly is never read. Each rule is observed in `ClrFunctionObservationTests`, 
     computes the value again (`Isnull_over_a_marked_clr_functions_value_can_be_null_where_something_tests_it`). The test can come from more places than can be listed: an `APPLY`, another column with the same call, a loop join. So this takes away
     claims that hold: no NULL came from an `ISNULL` whose value nothing tests, nor from one written inside, before the test (`Isnull_inside_the_test_let_no_null_through`). `GREATEST`, `LEAST`, `CONCAT` and `CONCAT_WS` gave none either, and keep their claim
     (`Greatest_least_and_concat_of_a_marked_clr_functions_value_were_not_null_as_the_others_were`).
+  - **No set, and no range but its type's,** is claimed of an integer, a `float`, a `real` or money, or an alias type over one, that may be null and may be computed again: the value may not be one the query gives (`Typer.WithNoSet`,
+    which runs after the mark is set, on a column named or given by a star). An `ISNULL` goes by either argument and its own type, an `INTERSECT` by its left side; there `read-twice` counts too. A value never null keeps its set.
   - **Where it clears:** rows stored, in a temporary table (`SELECT … INTO` and `INSERT … EXEC` included), a table variable and a
     multi-statement function's table, keep what they hold
     (`A_filter_holds_of_rows_a_marked_clr_function_computed_and_stored_first`): `TempColumn.Read`, and a declared table's

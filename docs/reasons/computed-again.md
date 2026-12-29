@@ -25,6 +25,8 @@ A value in a `VALUES` list of several rows, or in a `UNION ALL`, that reads no t
 parameters, constants, subqueries, the date and time functions and `RAND` in such a list keep their claims. An inline function's parameter there doesn't, where the
 caller's argument holds a subquery or a call that may give another value each time it is written, which `RAND()` does. `GETDATE()` counts there too.
 
+A whole number, a `float`, a `real` or money that may be null and has this reason has no set of values, and no range but its type's: the value may not be one the query gives. Nor has an `ISNULL` or an `INTERSECT` over one. A `decimal` and a string keep their set.
+
 ### A column declared `NOT NULL`
 
 A column that `EXEC … WITH RESULT SETS` declares `NOT NULL` has it where the query's own column does, and where haruspex can't read the query: dynamic SQL, a procedure the

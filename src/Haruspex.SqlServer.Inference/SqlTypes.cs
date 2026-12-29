@@ -92,6 +92,9 @@ internal static class SqlTypes
         return Converted(ToShape(SchemaRules.TypeFacts(resolved, collation: null), resolved, at, withFacets: true));
     }
 
+    /// <summary>What a type itself says of its values, such as an <c>int</c>'s range; null when it says nothing.</summary>
+    public static IrFacets? OwnFacets(ScalarType type) => Facets(SchemaRules.TypeFacts(ResolvedType.Of(type), collation: null));
+
     /// <summary>
     /// A value converted to a type the server's rules computed, with what else is proved of it (<paramref name="facts"/>, whose type
     /// is that one): XML's <c>value()</c> of a node whose schema gives facets that survive the conversion.
