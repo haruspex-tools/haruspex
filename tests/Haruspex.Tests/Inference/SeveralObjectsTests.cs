@@ -19,6 +19,10 @@ public class SeveralObjectsTests
         GO
         CREATE TABLE shop.tag (k varchar(9) NOT NULL PRIMARY KEY, big bigint NOT NULL UNIQUE);
         GO
+        CREATE TABLE shop.place (id int NOT NULL PRIMARY KEY, g geography NULL, m geometry NULL, h hierarchyid NULL);
+        GO
+        CREATE SYNONYM shop.elsewhere FOR other.dbo.item;
+        GO
         CREATE VIEW shop.first_item AS SELECT TOP (1) i.id FROM shop.item AS i ORDER BY i.id;
         GO
         """;
@@ -136,6 +140,241 @@ public class SeveralObjectsTests
     [Fact]
     public void A_guard_that_finds_a_row_changes_nothing() =>
         Assert.Single(Warnings("IF NOT EXISTS (SELECT 1 FROM shop.item WHERE qty = @n) THROW 50000, 'none', 1; SELECT i.id FROM shop.item AS i WHERE i.qty = @n FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;"));
+
+    // ---- content that isn't known (decision 0275) ---------------------------------------------------------------------
+
+    private const string Namespaces = "WITH XMLNAMESPACES ('urn:q' AS q)";
+
+    [Theory]
+    [InlineData($"{Namespaces} SELECT 0 AS c FROM shop.item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData($"{Namespaces}, x AS (SELECT i.qty FROM shop.item AS i) SELECT x.qty FROM x FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData($"{Namespaces} SELECT {Many} AS d;")]
+    [InlineData($"{Namespaces} SELECT i.id, {Many} AS d FROM shop.item AS i FOR JSON PATH;")]
+    [InlineData($"{Namespaces} INSERT shop.box (id, doc) VALUES (@id, {Many});")]
+    [InlineData($"{Namespaces} INSERT shop.box (id, doc) SELECT i.id, {Many} FROM shop.item AS i;")]
+    [InlineData($"DECLARE @b TABLE (id int, doc nvarchar(max)); {Namespaces} INSERT @b (id, doc) VALUES (@id, {Many}); SELECT b.doc FROM @b AS b;")]
+    [InlineData($"CREATE TABLE #b (id int, doc nvarchar(max)); {Namespaces} INSERT #b (id, doc) VALUES (@id, {Many}); SELECT b.doc FROM #b AS b;")]
+    [InlineData($"{Namespaces} UPDATE shop.box SET doc = {Many} WHERE id = @id;")]
+    [InlineData($"{Namespaces} MERGE shop.box AS b USING (SELECT @id AS id) AS s ON b.id = s.id WHEN NOT MATCHED THEN INSERT (id, doc) VALUES (s.id, {Many});")]
+    [InlineData($"DECLARE @j nvarchar(max); {Namespaces} SELECT @j = {Many}; SELECT @j AS d;")]
+    [InlineData($"{Namespaces} SELECT 1 AS id, {Many} AS doc INTO #x; SELECT x.doc FROM #x AS x;")]
+    [InlineData("SELECT NULLIF(v.c, N'') AS d FROM shop.item AS i CROSS JOIN (VALUES (N'')) AS v (c) FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT (SELECT NULLIF(v.c, N'') AS d FROM shop.item AS i CROSS JOIN (VALUES (N'')) AS v (c) FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER) AS d;")]
+    [InlineData("SELECT i.qty AS a FROM shop.item AS i UNION ALL SELECT 2 FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("(SELECT i.qty AS a FROM shop.item AS i UNION ALL SELECT 2) UNION ALL SELECT 3 FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT i.id AS a, i.qty AS a FROM shop.item AS i FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT * FROM shop.missing FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT (SELECT m.a FROM shop.missing AS m FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS d;")]
+    [InlineData("SELECT i.id AS [$(Label)] FROM shop.item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT i.id FROM shop.item AS i WHERE i.id = @id GROUP BY ALL i.id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT (SELECT i.id FROM shop.item AS i GROUP BY ALL i.id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS d;")]
+    [InlineData("SELECT x.d FROM (SELECT i.id FROM shop.item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS x (d);")]
+    [InlineData("WITH x (d) AS (SELECT i.id FROM shop.item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) SELECT x.d FROM x;")]
+    [InlineData("SELECT x.d FROM shop.box AS b CROSS APPLY (SELECT i.id FROM shop.item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS x (d);")]
+    [InlineData("SELECT p.h FROM shop.place AS p FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT p.g.STAsText() AS t FROM shop.place AS p FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT i.qty AS a, 2 AS b FROM shop.item AS i UNION ALL SELECT * FROM shop.missing AS m FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT m.*, 1 AS z, 2 AS z FROM shop.missing AS m FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT *, 1 AS id FROM shop.item AS i GROUP BY ALL i.id, i.code, i.qty FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT *, 1 AS z FROM shop.item AS i GROUP BY ALL i.id, i.code, i.qty FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT d.n FROM (SELECT i.id AS n FROM shop.item AS i) AS d GROUP BY ALL d.n FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT MAX(m.a) AS m FROM shop.missing AS m GROUP BY GROUPING SETS ((), ()) FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT MAX(m.a) OVER () AS m FROM shop.missing AS m FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT m.a, (SELECT MAX(i.id) FROM shop.item AS i) AS b FROM shop.missing AS m FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT m.a, (SELECT COUNT(1) FROM shop.item AS i) AS b FROM shop.missing AS m FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT m.a FROM shop.missing AS m ORDER BY m.a FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    public void Rows_whose_content_is_not_known_are_warned_of_too(string body) => Assert.Single(Warnings(body));
+
+    // One row at most, a list, or text that FOR JSON never writes.
+    [Theory]
+    [InlineData($"{Namespaces} SELECT i.qty FROM shop.item AS i WHERE i.id = @id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData($"{Namespaces} SELECT TOP (1) i.qty FROM shop.item AS i ORDER BY i.id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData($"{Namespaces}, x AS (SELECT MAX(i.qty) AS q FROM shop.item AS i) SELECT x.q FROM x FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData($"{Namespaces} SELECT 1 AS a UNION ALL SELECT 2 ORDER BY a OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData($"{Namespaces} SELECT i.qty FROM shop.item AS i FOR JSON PATH;")]
+    [InlineData($"{Namespaces} SELECT '[' + {Many} + ']' AS d;")]
+    [InlineData($"{Namespaces} SELECT o.id, (SELECT i.qty FROM shop.item AS i WHERE i.id = o.id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS d FROM shop.item AS o;")]
+    [InlineData("SET ROWCOUNT 1; SELECT i.id AS a, i.qty AS a FROM shop.item AS i FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT TOP (1) i.id FROM shop.item AS i GROUP BY ALL i.id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT d.n FROM (SELECT 1 AS n) AS d GROUP BY ALL d.n FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT * FROM (SELECT 1 AS a, 2 AS b) AS d GROUP BY ALL d.a, d.b FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT d.id FROM (SELECT TOP (1) i.id FROM shop.item AS i) AS d GROUP BY ALL d.id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT x.d FROM (SELECT i.id FROM shop.item AS i WHERE i.id = 1 FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS x (d);")]
+    [InlineData("SELECT i.qty + 1 FROM shop.item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT i.id AS a, i.qty AS a FROM shop.item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT i.id AS [a..b] FROM shop.item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT 1 AS a UNION ALL SELECT 2 FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT 1 AS a UNION ALL SELECT i.qty FROM shop.item AS i FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT o.value AS a FROM OPENJSON('[1,2]') AS o UNION ALL SELECT N'3' FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("(SELECT 1 AS a UNION ALL SELECT 2) UNION ALL SELECT i.qty FROM shop.item AS i FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData($"{Namespaces} SELECT 1 AS a UNION ALL SELECT i.qty FROM shop.item AS i FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")]
+    public void One_row_or_a_document_that_is_refused_is_not_whatever_it_holds(string body) => Assert.Empty(Warnings(body));
+
+    private const string Undone = "CREATE TABLE #t (n int NULL); BEGIN TRAN; INSERT #t (n) VALUES (1); ROLLBACK; INSERT #t (n) VALUES (2);";
+
+    // The names are checked whatever is known of the values, by the first query of a set operation.
+    [Theory]
+    [InlineData("SELECT COUNT(*) FROM shop.item AS i GROUP BY ALL i.qty FOR JSON PATH")]
+    [InlineData("SELECT COUNT(*) FROM shop.item AS i GROUP BY ALL i.qty FOR JSON AUTO")]
+    [InlineData("SELECT TOP (5) COUNT(*) FROM shop.item AS i GROUP BY ALL i.qty FOR JSON PATH")]
+    [InlineData("SELECT i.qty AS a, COUNT(*) AS a FROM shop.item AS i GROUP BY ALL i.qty FOR JSON PATH")]
+    [InlineData("SELECT i.qty AS [a..b] FROM shop.item AS i GROUP BY ALL i.qty FOR JSON PATH")]
+    [InlineData("SELECT o.value AS n FROM OPENJSON('[1,2]') AS o GROUP BY ALL o.value FOR JSON AUTO")]
+    [InlineData("SELECT COUNT(*) FROM shop.item AS i GROUP BY ALL i.id UNION ALL SELECT 9 FOR JSON PATH")]
+    [InlineData("SELECT 9 UNION ALL SELECT i.id FROM shop.item AS i GROUP BY ALL i.id FOR JSON PATH")]
+    [InlineData("SELECT m.a AS z, m.b AS z FROM shop.missing AS m FOR JSON PATH")]
+    [InlineData("SELECT m.a AS [z..y] FROM shop.missing AS m FOR JSON PATH")]
+    [InlineData("SELECT m.*, 1 AS z, 2 AS z FROM shop.missing AS m FOR JSON PATH")]
+    [InlineData("SELECT m.*, 1 AS [z..y] FROM shop.missing AS m FOR JSON PATH")]
+    [InlineData("SELECT i.qty + 1, 2 FROM shop.item AS i UNION ALL SELECT * FROM shop.missing AS m FOR JSON PATH")]
+    [InlineData("SELECT i.qty AS a, 2 AS a FROM shop.item AS i UNION ALL SELECT * FROM shop.missing AS m FOR JSON PATH")]
+    [InlineData("SELECT p.g FROM shop.place AS p FOR JSON PATH")]
+    [InlineData("SELECT p.g FROM shop.place AS p FOR JSON AUTO")]
+    [InlineData("SELECT p.m FROM shop.place AS p FOR JSON PATH")]
+    [InlineData("SELECT p.*, 1 AS id FROM shop.place AS p FOR JSON PATH")]
+    [InlineData("SELECT d.g FROM (SELECT p.g FROM shop.place AS p) AS d FOR JSON PATH")]
+    [InlineData("SELECT *, 1 AS id FROM shop.item AS i GROUP BY ALL i.id, i.code, i.qty FOR JSON PATH")]
+    [InlineData("SELECT i.*, 1 AS id FROM shop.item AS i GROUP BY ALL i.id, i.code, i.qty FOR JSON PATH")]
+    [InlineData("SELECT * FROM shop.item AS i JOIN shop.item AS k ON k.id = i.id GROUP BY ALL i.id, i.code, i.qty, k.id, k.code, k.qty FOR JSON PATH")]
+    [InlineData("SELECT m.*, 1 AS z FROM shop.missing AS m FOR JSON PATH")]
+    [InlineData("SELECT * FROM shop.missing AS m CROSS JOIN shop.item AS i FOR JSON PATH")]
+    [InlineData("SELECT geography::UnionAggregate(p.g) AS g FROM shop.place AS p GROUP BY ALL p.id FOR JSON PATH")]
+    [InlineData("SELECT geography::UnionAggregate(p.g) AS g FROM shop.place AS p GROUP BY p.id FOR JSON PATH")]
+    [InlineData("SELECT m.a, CAST(NULL AS geography) AS g FROM shop.missing AS m FOR JSON PATH")]
+    [InlineData("SELECT m.a, CONVERT(geometry, m.b) AS g FROM shop.missing AS m FOR JSON PATH")]
+    [InlineData("SELECT m.a, TRY_CAST(m.b AS sys.geography) AS g FROM shop.missing AS m FOR JSON PATH")]
+    [InlineData("SELECT d.g FROM (SELECT CAST(m.b AS geography) AS g FROM shop.missing AS m) AS d FOR JSON PATH")]
+    [InlineData("SELECT i.nope FROM shop.item AS i FOR JSON PATH")]
+    [InlineData("SELECT i.nope FROM shop.item AS i GROUP BY ALL i.nope FOR JSON PATH")]
+    [InlineData("SELECT m.a FROM shop.missing AS m JOIN shop.item AS i ON i.nope = m.a FOR JSON PATH")]
+    [InlineData("SELECT p.g FROM shop.place AS p UNION ALL SELECT q.g FROM shop.place AS q FOR JSON PATH")]
+    [InlineData("SELECT i.id AS a, i.qty AS b FROM shop.item AS i UNION ALL SELECT 1 FOR JSON PATH")]
+    [InlineData("SELECT i.id AS a, i.qty AS b FROM shop.item AS i UNION ALL SELECT m.a FROM shop.missing AS m FOR JSON PATH")]
+    public void A_query_that_is_refused_is_not_warned_of_whatever_is_known_of_its_values(string query)
+    {
+        Assert.Empty(Warnings($"{query}, WITHOUT_ARRAY_WRAPPER;"));
+        Assert.Empty(Warnings($"{Namespaces} {query}, WITHOUT_ARRAY_WRAPPER;"));
+        Assert.Empty(Warnings($"SELECT 1 AS one; {query}, WITHOUT_ARRAY_WRAPPER;"));
+    }
+
+    [Theory]
+    [InlineData($"{Undone} SELECT t.n AS a, t.n AS a FROM #t AS t FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    [InlineData("SELECT (SELECT COUNT(*) FROM shop.item AS i GROUP BY ALL i.qty FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS d;")]
+    [InlineData("SELECT (SELECT m.a AS z, m.b AS z FROM shop.missing AS m FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS d;")]
+    [InlineData("SELECT (SELECT p.g FROM shop.place AS p FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS d;")]
+    [InlineData($"SELECT * FROM {Many} AS c;")]
+    [InlineData($"SELECT 1 AS a FROM {Many} AS c;")]
+    [InlineData($"SELECT * FROM {Many} AS c (a, b);")]
+    [InlineData($"WITH c AS {Many} SELECT * FROM c;")]
+    [InlineData($"{Namespaces}, c AS {Many} SELECT * FROM c;")]
+    [InlineData($"WITH c (d) AS {Many} SELECT 1 AS a;")]
+    [InlineData($"WITH c (d) AS (SELECT {Many}) SELECT 1 AS a;")]
+    [InlineData($"WITH c AS {Many} SELECT 1 AS a;")]
+    [InlineData("DECLARE @g geography; SELECT i.id, @g AS g FROM shop.item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
+    // A column that isn't there refuses the procedure, whichever statement reads it.
+    [InlineData($"SELECT {Many} AS d; SELECT 1 AS a FROM shop.item AS i WHERE i.nope = 1;")]
+    // Another query of a procedure that is never created.
+    [InlineData($"SELECT {Many} AS d; SELECT 1 AS a FROM (SELECT 1) AS x;")]
+    public void Nor_is_one_that_stands_in_a_statement_that_is_refused(string body) => Assert.Empty(Warnings(body));
+
+    [Theory]
+    [InlineData("SELECT * FROM (SELECT i.id FROM shop.item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS c;", false)]
+    [InlineData("SELECT i.id AS a, i.qty AS a FROM shop.item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", false)]
+    [InlineData("SELECT p.g FROM shop.place AS p FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", false)]
+    [InlineData("SELECT MAX(m.a) AS m FROM shop.missing AS m FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", false)]
+    [InlineData("SELECT m.a FROM shop.missing AS m FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", true)]
+    public void A_query_file_is_warned_of_as_a_procedure_is(string text, bool warned) =>
+        Assert.Equal(warned, InferQuery.Inferred(Tables, text).Diagnostics.Any(d => d.Code.ToString() == "HAR2111"));
+
+    // An aggregate without a GROUP BY gives one row whatever it reads (observed: An_aggregate_is_one_object_whatever_it_reads).
+    [Theory]
+    [InlineData("SELECT MAX(m.a) AS m FROM shop.missing AS m")]
+    [InlineData("SELECT MAX(a) AS m FROM shop.missing")]
+    [InlineData("SELECT MAX(m.a) + 1 AS m FROM shop.missing AS m")]
+    [InlineData("SELECT COUNT(1) AS m FROM shop.item AS i")]
+    [InlineData("SELECT MAX(m.a) AS m FROM shop.missing AS m GROUP BY ()")]
+    [InlineData("SELECT MAX(m.a) AS m FROM shop.missing AS m GROUP BY (), ()")]
+    [InlineData("SELECT (SELECT MAX(m.b)) AS m FROM shop.missing AS m")]
+    [InlineData("SELECT (SELECT (SELECT MAX(m.b))) AS m FROM shop.missing AS m")]
+    [InlineData("SELECT (SELECT MAX(i.qty)) AS m FROM shop.item AS i")]
+    [InlineData("SELECT 1 AS m FROM shop.item AS i ORDER BY MAX(i.qty)")]
+    [InlineData("SELECT MAX(i.qty) AS m FROM shop.item AS i GROUP BY ()")]
+    [InlineData("SELECT d.m FROM (SELECT MAX(m.a) AS m FROM shop.missing AS m) AS d")]
+    [InlineData("WITH c AS (SELECT MAX(m.a) AS m FROM shop.missing AS m) SELECT c.m FROM c")]
+    [InlineData("SELECT MAX(e.id) AS m FROM shop.elsewhere AS e")]
+    [InlineData("CREATE TABLE ##t (n int NULL); INSERT ##t (n) VALUES (1), (2); SELECT MAX(t.n) AS m FROM ##t AS t")]
+    [InlineData($"{Undone} SELECT MAX(t.n) AS m FROM #t AS t")]
+    [InlineData($"{Undone} SELECT d.m FROM (SELECT MAX(t.n) AS m FROM #t AS t) AS d")]
+    [InlineData($"{Namespaces} SELECT MAX(m.a) AS m FROM shop.missing AS m")]
+    [InlineData("SELECT (SELECT d.x FROM (SELECT MAX(m.b) AS x) AS d) AS m FROM shop.missing AS m")]
+    [InlineData("SELECT (SELECT d.x FROM (SELECT MAX(i.qty) AS x) AS d) AS m FROM shop.item AS i")]
+    [InlineData("SELECT (SELECT p.[1] FROM (SELECT MAX(m.b) AS q, 1 AS k) AS s PIVOT (MAX(q) FOR k IN ([1])) AS p) AS m FROM shop.missing AS m")]
+    [InlineData("SELECT (SELECT p.[1] FROM (SELECT MAX(i.qty) AS q, 1 AS k) AS s PIVOT (MAX(q) FOR k IN ([1])) AS p) AS m FROM shop.item AS i")]
+    [InlineData("SELECT (SELECT p.v FROM (SELECT MAX(m.b) AS q) AS s UNPIVOT (v FOR w IN (q)) AS p) AS m FROM shop.missing AS m")]
+    [InlineData("SELECT (SELECT z.v FROM (SELECT p.[1] FROM (SELECT MAX(m.b) AS q, 1 AS k) AS s PIVOT (MAX(q) FOR k IN ([1])) AS p) AS y UNPIVOT (v FOR w IN ([1])) AS z) AS m FROM shop.missing AS m")]
+    [InlineData("SELECT (SELECT d.x FROM (SELECT 1 AS one) AS o CROSS APPLY (SELECT MAX(m.b) AS x) AS d) AS m FROM shop.missing AS m")]
+    public void An_aggregate_is_one_row_whatever_it_reads(string query)
+    {
+        Assert.Empty(Warnings($"{query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;"));
+        Assert.Empty(Warnings($"{query} FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;"));
+    }
+
+    // One that reads the query's column where it can't be the query's own is refused (observed: An_aggregate_of_an_outer_query_s_column_is_refused_elsewhere).
+    [Theory]
+    [InlineData("SELECT d.x FROM shop.missing AS m CROSS APPLY (SELECT MAX(m.b) AS x) AS d")]
+    [InlineData("SELECT d.x FROM shop.missing AS m OUTER APPLY (SELECT MAX(m.b) AS x) AS d")]
+    [InlineData("SELECT d.x FROM shop.missing AS m CROSS APPLY (SELECT MAX(b) AS x) AS d")]
+    [InlineData("SELECT d.x FROM shop.item AS i CROSS APPLY (SELECT MAX(i.qty) AS x) AS d")]
+    [InlineData("SELECT v.x FROM shop.missing AS m CROSS APPLY (VALUES (MAX(m.b))) AS v (x)")]
+    [InlineData("SELECT p.v FROM shop.missing AS m CROSS APPLY (SELECT MAX(m.b) AS q) AS s UNPIVOT (v FOR w IN (q)) AS p")]
+    [InlineData("SELECT p.v FROM shop.missing AS m CROSS APPLY (SELECT MAX(b) AS q) AS s UNPIVOT (v FOR w IN (q)) AS p")]
+    [InlineData("SELECT p.v FROM shop.item AS i CROSS APPLY (SELECT MAX(i.qty) AS q) AS s UNPIVOT (v FOR w IN (q)) AS p")]
+    [InlineData("SELECT p.[1] FROM shop.missing AS m CROSS APPLY (SELECT MAX(m.b) AS q, 1 AS k) AS s PIVOT (MAX(q) FOR k IN ([1])) AS p")]
+    [InlineData("SELECT z.v FROM shop.missing AS m CROSS APPLY (SELECT MAX(m.b) AS q, 1 AS k) AS s PIVOT (MAX(q) FOR k IN ([1])) AS p UNPIVOT (v FOR w IN ([1])) AS z")]
+    [InlineData("SELECT p.v FROM shop.missing AS m CROSS APPLY (SELECT MAX(b) AS q FROM shop.elsewhere AS e) AS s UNPIVOT (v FOR w IN (q)) AS p")]
+    [InlineData("SELECT (SELECT MAX(b) FROM shop.elsewhere AS e) AS x FROM (SELECT * FROM shop.missing) AS d")]
+    [InlineData("SELECT (SELECT MAX(m.b + i.qty) FROM shop.item AS i) AS x FROM shop.missing AS m")]
+    [InlineData("SELECT m.a FROM shop.missing AS m WHERE m.b = (SELECT MAX(m.b))")]
+    [InlineData("SELECT m.a FROM shop.missing AS m JOIN shop.item AS i ON i.id = (SELECT MAX(m.b))")]
+    public void An_aggregate_over_the_query_s_columns_anywhere_leaves_the_warning_out(string query) =>
+        Assert.Empty(Warnings($"{query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;"));
+
+    [Theory]
+    [InlineData("SELECT d.x FROM shop.missing AS m CROSS APPLY (SELECT MAX(i.id) AS x FROM shop.item AS i) AS d")]
+    [InlineData("SELECT d.x FROM shop.missing AS m CROSS APPLY (SELECT MAX(i.id) AS x FROM shop.item AS i WHERE i.qty = m.b) AS d")]
+    [InlineData("SELECT d.x FROM shop.missing AS m CROSS JOIN (SELECT MAX(a) AS x FROM shop.missing) AS d")]
+    [InlineData("SELECT m.a FROM shop.missing AS m WHERE m.b = (SELECT MAX(k.b) FROM shop.missing AS k)")]
+    [InlineData("SELECT d.x FROM shop.missing AS m CROSS APPLY (SELECT COUNT(*) AS x) AS d")]
+    [InlineData("SELECT p.[1] FROM shop.missing AS m CROSS APPLY (SELECT i.id, i.qty, 1 AS k FROM shop.item AS i) AS s PIVOT (MAX(qty) FOR k IN ([1])) AS p")]
+    [InlineData("SELECT p.v FROM shop.missing AS m CROSS APPLY (SELECT MAX(i.qty) AS q FROM shop.item AS i) AS s UNPIVOT (v FOR w IN (q)) AS p")]
+    [InlineData("SELECT p.v FROM shop.missing AS m CROSS APPLY (SELECT MAX(i.id) AS q FROM shop.item AS i WHERE i.id < m.b) AS s UNPIVOT (v FOR w IN (q)) AS p")]
+    [InlineData("SELECT CAST(p.g AS nvarchar(99)) AS g FROM shop.place AS p")]
+    [InlineData("SELECT CONVERT(varchar(99), p.g) AS g FROM shop.place AS p")]
+    public void One_of_another_query_s_rows_changes_nothing_nor_does_text_made_of_a_spatial_value(string query) =>
+        Assert.Single(Warnings($"{query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;"));
+
+    // In a subquery it is the query's that has the columns it reads. One that may be the subquery's own is left out, though it may be the outer query's, whose rows are then several.
+    [Theory]
+    [InlineData("SELECT MAX(m.a) AS m FROM shop.missing AS m", false)]
+    [InlineData("SELECT MAX(m.a) AS m FROM shop.missing AS m WHERE m.b = i.id", false)]
+    [InlineData("SELECT COUNT(1) AS m FROM shop.missing AS m", false)]
+    [InlineData("SELECT MAX(a) AS m FROM shop.missing AS m", false)]
+    [InlineData("SELECT MAX(qty) AS m FROM shop.missing AS m", false)]
+    [InlineData("SELECT MAX(i.qty) AS m FROM shop.missing AS m", true)]
+    [InlineData("SELECT m.a FROM shop.missing AS m", true)]
+    [InlineData("SELECT MAX(m.a) AS m FROM shop.missing AS m GROUP BY m.b", true)]
+    public void So_is_one_in_a_subquery_that_reads_its_own_table(string query, bool warned) =>
+        Assert.Equal(warned ? 1 : 0, Warnings($"SELECT i.id, ({query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS d FROM shop.item AS i;").Count);
+
+    [Fact]
+    public void Rows_under_xml_namespaces_keep_an_unknown_content()
+    {
+        var document = InferProcedure.Inferred("*.*", [("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE shop.p AS {Namespaces} SELECT i.id FROM shop.item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]).Expected();
+        var result = Assert.Single(Assert.Single(document.Objects).Results!);
+
+        Assert.Equal(IrCardinality.Many, result.Cardinality);
+        Assert.IsType<IrUnknownType>(result.Type);
+    }
 
     // ---- where its text goes ------------------------------------------------------------------------------------------
 

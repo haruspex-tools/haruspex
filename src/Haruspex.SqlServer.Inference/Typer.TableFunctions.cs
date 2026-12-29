@@ -216,7 +216,8 @@ internal sealed partial class Typer
                     })
                     : Unlisted(function.Name.ToString(), row, at);
             },
-            LocalRelationValues.Unknown);
+            LocalRelationValues.Unknown,
+            warned: select);
         return refused ?? read;
     }
 }

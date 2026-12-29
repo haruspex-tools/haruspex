@@ -26,11 +26,18 @@ internal static class SeveralObjects
     public static JsonForClause? Clause(QueryExpression query) =>
         Typer.ForOf(query) is JsonForClause json && json.Options.Any(o => o.OptionKind == JsonForClauseOptions.WithoutArrayWrapper) ? json : null;
 
-    /// <summary>A warning for each clause of <paramref name="several"/>, in the order of their files and positions.</summary>
-    public static IEnumerable<Diagnostic> In(DatabaseModel model, IReadOnlyList<QueryFile> queries, IReadOnlySet<SourceLocation> several)
+    /// <summary>
+    /// A warning for each clause typing found (<see cref="Summaries.Several"/>), in the order of their files and positions. One in an object or a query file that SQL Server
+    /// surely refuses is left out: it never runs, and <see cref="InferenceCodes.RefusedObject"/> says so. So is one in a statement refused for a column that isn't there
+    /// (<see cref="NotFoundColumns.Refuses"/>), so this is asked after that class gives its warnings.
+    /// </summary>
+    public static IEnumerable<Diagnostic> In(DatabaseModel model, IReadOnlyList<QueryFile> queries, Summaries summaries)
     {
-        if (several.Count == 0)
+        if (summaries.Several.Count == 0)
             return [];
+
+        List<SourceSpan> refused = [.. RefusedObjects.Spans(model, summaries), .. RefusedFiles.Spans(summaries, queries)];
+        var several = summaries.Several.Where(at => !refused.Exists(r => r.Holds(at)) && !summaries.NotFound.Refuses(at, queries));
 
         var read = new Dictionary<SourceLocation, string?>();
         foreach (var (span, body) in JsonTextNotes.Bodies(model, queries))

@@ -78,4 +78,19 @@ internal sealed record Row(EquatableArray<RowColumn> Columns, UnknownShape? Unli
     /// <see cref="Rows"/> say it.
     /// </summary>
     public bool? Several { get; init; }
+
+    /// <summary>
+    /// Whether nothing that the query reads, or a set operation's first query, is a table to <c>AUTO</c>, for the same warning; false for any other row whose
+    /// <see cref="Sources"/> say it.
+    /// </summary>
+    public bool FirstReadsNoTable { get; init; }
+
+    /// <summary>
+    /// The columns whose names <c>FOR JSON</c> checks, for the same warning, where <see cref="Columns"/> lists none: those a <c>GROUP BY ALL</c> query writes, and a
+    /// set operation's first query's. Their values aren't known.
+    /// </summary>
+    public EquatableArray<RowColumn> Named { get; init; } = [];
+
+    /// <summary>Whether a <c>*</c> over columns that aren't known may give a name twice, for the same warning.</summary>
+    public bool MayRepeatName { get; init; }
 }

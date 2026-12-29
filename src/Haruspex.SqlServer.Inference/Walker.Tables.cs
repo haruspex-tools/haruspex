@@ -73,7 +73,7 @@ internal sealed partial class Walker
                 identity[i])
             { Widths = c.Widths });
             return new KnownTable(name, [.. columns]) { Held = row.AsHeld() };
-        }, why => Unknown(name, why));
+        }, why => Unknown(name, why), warned: select);
         return state.WithTemp(name, table);
     }
 
@@ -233,7 +233,7 @@ internal sealed partial class Walker
         if (target.Direct is not { IsTemporary: true } name || state.Temp(name) is not KnownTable table)
         {
             if (SeveralObjects.IsIn(spec.InsertSource))
-                _ = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, spec.Columns.Count, at, scope), _ => default);
+                _ = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, spec.Columns.Count, at, scope), _ => default, warned: insert);
             return state;
         }
 
@@ -242,7 +242,7 @@ internal sealed partial class Walker
         if (targets.Any(i => i < 0))
             return state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnresolvedColumn, "The insert names a column the table does not have.", at)));
 
-        var (rows, count) = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, targets.Count, at, scope), why => ([[.. targets.Select(_ => Value.Unknown(why))]], HeldRows.Many));
+        var (rows, count) = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, targets.Count, at, scope), why => ([[.. targets.Select(_ => Value.Unknown(why))]], HeldRows.Many), warned: insert);
         if (rows is null)
             return state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement, "The insert's values do not match its columns one to one.", at)));
 
@@ -407,7 +407,8 @@ internal sealed partial class Walker
 
         return typer.WithCtes(update.WithCtesAndXmlNamespaces, Reading(state), statement =>
             Set(spec.SetClauses, written, typer.Attach(statement.In(binder.BindUpdate(spec, statement.Names).Scope)), state, At(update), Binder.WrittenSource(spec.Target, null, alone: spec.FromClause is null), DmlTarget.KnownAs(spec, model.Names)),
-            why => Unread(spec.SetClauses, target, why, state, At(update)));
+            why => Unread(spec.SetClauses, target, why, state, At(update)),
+            warned: update);
     }
 
     /// <summary>
@@ -549,7 +550,7 @@ internal sealed partial class Walker
             }
 
             return after;
-        }, why => Unread([.. spec.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>().SelectMany(u => u.SetClauses)], written.Direct, why, state, at));
+        }, why => Unread([.. spec.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>().SelectMany(u => u.SetClauses)], written.Direct, why, state, at), warned: merge);
     }
 
     /// <summary>

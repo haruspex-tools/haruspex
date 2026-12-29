@@ -290,4 +290,13 @@ internal sealed partial class Typer
         },
         UnresolvedTarget => AutoSource.NotObserved,
     };
+
+    /// <summary>
+    /// Whether <c>AUTO</c> refuses a row's query because its <c>FROM</c> has no table (13600). A set operation's first query decides, whatever the others
+    /// read (observed: For_json_refuses_what_it_can_t_write).
+    /// </summary>
+    private static bool ReadsNoTable(Row row) => row.Sources is { } sources ? HasNoTable(sources) : row.FirstReadsNoTable;
+
+    /// <summary>Whether none of a query's sources is a table to <c>AUTO</c>, or may be one.</summary>
+    private static bool HasNoTable(IEnumerable<BoundSource> sources) => sources.All(s => SourceKind(s) == AutoSource.NotTable);
 }

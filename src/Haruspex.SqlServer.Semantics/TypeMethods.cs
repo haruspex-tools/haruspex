@@ -67,6 +67,15 @@ public static class TypeMethods
         _ => null,
     };
 
+    /// <summary>The type <c>geography</c> or <c>geometry</c>, in lower case, where a type's name as written is one of them, with or without its schema; null for any other.</summary>
+    /// <param name="type">The name, or null where there is none.</param>
+    public static string? Spatial(SchemaObjectName? type) => Spatial(type?.BaseIdentifier.Value);
+
+    /// <summary>The same of a type's name alone.</summary>
+    /// <param name="type">The name, or null where there is none.</param>
+    public static string? Spatial(string? type) => "geography".Equals(type, StringComparison.OrdinalIgnoreCase) ? "geography"
+        : "geometry".Equals(type, StringComparison.OrdinalIgnoreCase) ? "geometry" : null;
+
     /// <summary>Whether a call of this name and number of arguments on a column of the type is surely a method's.</summary>
     /// <param name="type">What <see cref="Of"/> gives; null for a type whose methods aren't known.</param>
     /// <param name="method">The name as written.</param>

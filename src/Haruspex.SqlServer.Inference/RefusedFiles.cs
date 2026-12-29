@@ -30,6 +30,12 @@ internal static class RefusedFiles
             .Select(r => InferenceCodes.RefusedObject.At(r.Why.Statement ?? r.File.Span.Start, r.Why.Detail(r.File.Path, "file")));
     }
 
+    /// <summary>Where each of <paramref name="queries"/> stands that SQL Server surely refuses to run, whether or not its first error is known.</summary>
+    /// <param name="summaries">The run's summaries, once every query file has been walked.</param>
+    /// <param name="queries">The query files walked.</param>
+    public static IEnumerable<SourceSpan> Spans(Summaries summaries, IReadOnlyList<QueryFile> queries) =>
+        queries.Where(q => summaries.RefusedFiles.ContainsKey(q) || summaries.Refusals.GetValueOrDefault(q) is { Sure: true }).Select(q => q.Span);
+
     /// <summary>The first error SQL Server surely refuses <paramref name="file"/> with, or null where there is none or haruspex isn't sure.</summary>
     /// <param name="summaries">The run's summaries.</param>
     /// <param name="file">A query file.</param>

@@ -40,6 +40,12 @@ internal static class RefusedObjects
     public static IEnumerable<string> Readable(DatabaseModel model, Summaries summaries) =>
         Refusals(model, summaries).Where(r => r.Found is not null && r.Kind is "view" or "function").Select(r => r.Name);
 
+    /// <summary>Where each object of <paramref name="model"/> stands that SQL Server surely refuses to create, for itself or for another.</summary>
+    /// <param name="model">The project.</param>
+    /// <param name="summaries">The run's summaries.</param>
+    public static IEnumerable<SourceSpan> Spans(DatabaseModel model, Summaries summaries) =>
+        Refusals(model, summaries).Where(r => r.Found is not null).Select(r => r.Span);
+
     private static IEnumerable<(SourceSpan Span, string Name, string Kind, FoundRefusal? Found, bool Declared)> Refusals(DatabaseModel model, Summaries summaries)
     {
         ArgumentNullException.ThrowIfNull(model);

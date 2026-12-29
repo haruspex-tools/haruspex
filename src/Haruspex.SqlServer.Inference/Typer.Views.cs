@@ -365,7 +365,8 @@ internal sealed partial class Typer
                     })
                     : Unlisted(view.Name.ToString(), row, at);
             },
-            LocalRelationValues.Unknown);
+            LocalRelationValues.Unknown,
+            warned: select);
         return refused ?? read;
     }
 

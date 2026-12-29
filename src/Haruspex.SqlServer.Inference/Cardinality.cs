@@ -56,7 +56,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     private IrCardinality Unlimited(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted)
     {
         IrCardinality rows;
-        if (counted != CountedAs.KeylessForEachRow && query.GroupByClause is null && (query.HavingClause is not null || HasAggregate(query, scope)))
+        if (counted != CountedAs.KeylessForEachRow && query.GroupByClause is null && (query.HavingClause is not null || HasAggregate(query, scope) || (counted == CountedAs.Committed && MayBeOneAggregate(query, scope.Bound))))
         {
             // An aggregate query without GROUP BY returns exactly one row, over no rows too; HAVING may filter it out
             // (observed: An_aggregate_without_group_by_returns_exactly_one_row_even_over_no_rows,
@@ -72,6 +72,11 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         else if (counted != CountedAs.KeylessForEachRow && query.GroupByClause is null && AllOneRow(query, scope))
         {
             rows = query.WhereClause is null ? IrCardinality.One : IrCardinality.AtMostOne;
+        }
+        else if (counted == CountedAs.Committed && query.GroupByClause is { All: false, GroupByOption: GroupByOption.None } group && group.GroupingSpecifications.All(g => g is GrandTotalGroupingSpecification))
+        {
+            // GROUP BY () makes one group of every row, or none over no rows, and so does GROUP BY (), (). No claim says so yet.
+            rows = IrCardinality.AtMostOne;
         }
         else
         {
@@ -132,6 +137,8 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// counts only when every column its arguments read is of this query's own sources; an argument that reads none is not
     /// counted, which only claims less. A subquery's aggregates are its own.
     /// </summary>
+    /// <param name="query">The query.</param>
+    /// <param name="scope">Its scope.</param>
     private bool HasAggregate(QuerySpecification query, ReadScope scope)
     {
         var finder = new AggregateFinder();
@@ -329,7 +336,8 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
 
         order?.AddRange(scope.Bound.Sources.Where(fixedSources.Contains));
         var conditions = new List<Fixing>();
-        if (query.WhereClause?.SearchCondition is { } where)
+        // GROUP BY ALL returns the groups its WHERE leaves empty too, so what that compares fixes nothing.
+        if (query.GroupByClause is not { All: true } && query.WhereClause?.SearchCondition is { } where)
             conditions.AddRange(Conjuncts(where).Select(c => new Fixing(c, null)));
         foreach (var reference in query.FromClause?.TableReferences ?? [])
             JoinConditions(reference, scope, conditions);
