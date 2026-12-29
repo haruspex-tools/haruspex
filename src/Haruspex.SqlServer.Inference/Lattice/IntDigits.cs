@@ -49,6 +49,9 @@ internal sealed record IntDigits
     /// <summary>An integer literal's own digits, which the server counts exactly.</summary>
     public static IntDigits Literal(int digits) => new(digits, digits);
 
+    /// <summary>From <paramref name="least"/> digits to <paramref name="most"/>, which are the same or 10.</summary>
+    public static IntDigits Between(int least, int most) => new(least, most);
+
     /// <summary>
     /// The digits the server counts for an int literal written <paramref name="text"/> (digits, perhaps with a sign and leading
     /// zeros), <paramref name="negative"/> when a minus sign is before it: its own, at least one, except that a negative one of

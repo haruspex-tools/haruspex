@@ -300,6 +300,73 @@ public partial class FoldingObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task An_intersect_and_an_except_count_the_digits_of_their_first_query_and_a_union_its_types()
+    {
+        // Beside decimal(38,38) in a UNION, an int of n digits gives decimal(38, 38 - n). A run of one operation is one step, through its parentheses, and any other is a step of its own.
+        (string Query, string Type)[] expected =
+        [
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n INTERSECT SELECT 3) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n INTERSECT SELECT 70000) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 70000 AS n INTERSECT SELECT 3) AS q{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT -70000 AS n INTERSECT SELECT 3) AS q{0}", "decimal(38,32)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT x.a AS n FROM (SELECT 3 AS a) AS x INTERSECT SELECT y.a FROM (SELECT 70000 AS a) AS y) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULL AS n INTERSECT SELECT 70000) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n INTERSECT SELECT MAX(3)) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT MAX(3) AS n INTERSECT SELECT 3) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT CAST(3 AS smallint) AS n INTERSECT SELECT 3) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n INTERSECT SELECT CAST(3 AS bigint)) AS q{0}", "decimal(38,19)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n INTERSECT (SELECT 70000 UNION SELECT 800)) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM ((SELECT 3 AS n UNION ALL SELECT 70000) INTERSECT SELECT 800) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n INTERSECT SELECT 70000 UNION SELECT 800) AS q{0}", "decimal(38,28)"),
+            ("WITH c AS (SELECT 3 AS n), w AS (SELECT c.n FROM c INTERSECT SELECT 70000) SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT w.n FROM w{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT 3 INTERSECT SELECT 70000){0}", "decimal(38,37)"),
+            ("SELECT 3 AS v INTERSECT SELECT 70000 UNION ALL SELECT CAST(0.5 AS decimal(38,38)){0}", "decimal(38,37)"),
+            ("SELECT q.n + CAST(0.5 AS decimal(38,38)) AS v FROM (SELECT 3 AS n INTERSECT SELECT 70000) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n EXCEPT SELECT 3) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n EXCEPT SELECT 70000) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 70000 AS n EXCEPT SELECT 3) AS q{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT -70000 AS n EXCEPT SELECT 3) AS q{0}", "decimal(38,32)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT x.a AS n FROM (SELECT 3 AS a) AS x EXCEPT SELECT y.a FROM (SELECT 70000 AS a) AS y) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULL AS n EXCEPT SELECT 70000) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n EXCEPT SELECT MAX(3)) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT MAX(3) AS n EXCEPT SELECT 3) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT CAST(3 AS smallint) AS n EXCEPT SELECT 3) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n EXCEPT SELECT CAST(3 AS bigint)) AS q{0}", "decimal(38,19)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n EXCEPT (SELECT 70000 UNION SELECT 800)) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM ((SELECT 3 AS n UNION ALL SELECT 70000) EXCEPT SELECT 800) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n EXCEPT SELECT 70000 UNION SELECT 800) AS q{0}", "decimal(38,28)"),
+            ("WITH c AS (SELECT 3 AS n), w AS (SELECT c.n FROM c EXCEPT SELECT 70000) SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT w.n FROM w{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT 3 EXCEPT SELECT 70000){0}", "decimal(38,37)"),
+            ("SELECT 3 AS v EXCEPT SELECT 70000 UNION ALL SELECT CAST(0.5 AS decimal(38,38)){0}", "decimal(38,37)"),
+            ("SELECT q.n + CAST(0.5 AS decimal(38,38)) AS v FROM (SELECT 3 AS n EXCEPT SELECT 70000) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT 3 INTERSECT SELECT 70000{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT 3 EXCEPT SELECT 70000{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v INTERSECT (SELECT 3 INTERSECT SELECT 70000){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v EXCEPT (SELECT 3 EXCEPT SELECT 70000){0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n UNION SELECT 3) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n UNION SELECT 70000) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION (SELECT 3 UNION SELECT 70000){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION (SELECT 3 UNION (SELECT 70000 UNION SELECT 800)){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT 3 UNION SELECT 70000){0}", "decimal(38,28)"),
+            ("SELECT 3 AS v UNION SELECT 70000 UNION ALL SELECT CAST(0.5 AS decimal(38,38)){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n UNION ALL SELECT 3) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n UNION ALL SELECT 70000) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT 3 UNION ALL SELECT 70000){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT 3 UNION ALL (SELECT 70000 UNION ALL SELECT 800)){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION (SELECT 3 UNION ALL SELECT 70000){0}", "decimal(38,28)"),
+            ("SELECT 3 AS v UNION ALL SELECT 70000 UNION SELECT CAST(0.5 AS decimal(38,38)){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT CAST(3 AS smallint) UNION ALL SELECT NULL){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT CAST(3 AS tinyint) UNION ALL SELECT NULL){0}", "decimal(38,35)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT CAST(3 AS bigint) UNION ALL SELECT 3){0}", "decimal(38,19)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v INTERSECT (SELECT 3 INTERSECT SELECT CAST(3 AS bigint)){0}", "decimal(38,19)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION (SELECT CAST(3 AS smallint) UNION (SELECT NULL UNION SELECT CAST(3 AS tinyint))){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT IIF(1 = 1, 4, p.id) FROM k2.product AS p UNION ALL SELECT COALESCE(NULL, 5)){0}", "decimal(38,37)"),
+        ];
+        var others = expected.Zip(await Everywhere(Described, [.. expected.Select(e => e.Query)])).Where(a => a.First.Type != a.Second).Select(a => $"{a.First.Query}: {a.Second}").ToList();
+        Assert.True(others.Count == 0, string.Join("\n", others));
+    }
+
+    [Fact]
     public async Task Nullif_of_two_literals_is_folded_inside_arithmetic_but_not_beside_other_values()
     {
         // NULLIF(1, 0) is tinyint, and as a UNION's query, or beside a COALESCE's or a CASE's other values, counts tinyint's 3
