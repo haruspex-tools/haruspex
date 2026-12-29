@@ -196,8 +196,52 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// </summary>
     public void Warn(Diagnostic warning)
     {
-        if (warned.Add(warning))
+        if (Assigned.Reading is { } reading)
+            reading.Add(warning);
+        else if (warned.Add(warning))
             warnings.Add(warning);
+    }
+
+    /// <summary>What <paramref name="read"/> reads, and what it says beside that, kept from the document until it is given (<see cref="Give"/>).</summary>
+    public (LocalRelationValues Rows, ReadingRecords Records) Recorded(Func<LocalRelationValues> read)
+    {
+        var (outer, own) = (Assigned.Reading, new ReadingRecords());
+        Assigned.Reading = own;
+        try
+        {
+            return (read(), own);
+        }
+        finally
+        {
+            Assigned.Reading = outer;
+        }
+    }
+
+    /// <summary>Gives what a reading said, with the places of one call, to the reading around the call or to the document.</summary>
+    public void Give(ReadingRecords records, Places places)
+    {
+        foreach (var warning in records.Warnings)
+            Warn(places.Of(warning));
+        foreach (var unknown in records.Assigned)
+            Assigned.Record(places.Of(unknown));
+    }
+
+    /// <summary>Which calls may share a reading of a table-valued function.</summary>
+    public SharedReadings Shared { get; } = new(model);
+
+    /// <summary>
+    /// For the tests that hold a shared reading to one made for the call alone: given both, and what each said, for every call of a table-valued function. Null otherwise, and then none is read twice.
+    /// </summary>
+    internal static AsyncLocal<Action<ReadTwice>?> Twice { get; } = new();
+
+    private ViewSummaries Alone => field ??= new(model, shares: false);
+
+    /// <summary>A call read both ways.</summary>
+    internal sealed class ReadTwice((LocalRelationValues Rows, ReadingRecords Records) shared, (LocalRelationValues Rows, ReadingRecords Records) alone)
+    {
+        public (LocalRelationValues Rows, ReadingRecords Records) Shared { get; } = shared;
+
+        public (LocalRelationValues Rows, ReadingRecords Records) Alone { get; } = alone;
     }
 
     /// <summary>
@@ -260,7 +304,12 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public LocalRelationValues TableFunction(Function function, EquatableMap<LocalName, Value> arguments, RowsRead read, SourceSpan reader)
     {
         Reads.Reached(reader, function.Span);
-        return views.Function(function, arguments, read, this);
+        if (Twice.Value is not { } compare)
+            return views.Function(function, arguments, read, reader, this);
+        var shared = Recorded(() => views.Function(function, arguments, read, reader, this));
+        compare(new ReadTwice(shared, Recorded(() => Alone.Function(function, arguments, read, reader, this))));
+        Give(shared.Records, Places.AsTheyAre());
+        return shared.Rows;
     }
 
     /// <summary>One procedure's results, as the outermost call.</summary>

@@ -26,7 +26,7 @@ The choice is made per kind of callee, by asking what a call can pass in that ch
 | Callee | Summarised | Keyed by | Why |
 |---|---|---|---|
 | View | once per document | the view, and how it is read: uncommitted, by a scan, `FOR SYSTEM_TIME` | A view takes no arguments. Each way of reading it withdraws claims, so each is another reading. |
-| Table-valued function | once per set of arguments | the function, the shape of each argument, and how it is read, as for a view | An inline function is a view with parameters; what an argument is known to be (never null, a set of values) flows into its rows. |
+| Table-valued function | once per set of arguments, whichever places in the caller they name | the function, the shape of each argument, and how it is read, as for a view | An inline function is a view with parameters; what an argument is known to be (never null, a set of values) flows into its rows. |
 | Scalar function | once per document | the function, and whether it is read uncommitted or by a scan | Its result must hold for every call, so each parameter is assumed nullable (unless `RETURNS NULL ON NULL INPUT` says the body never sees a null). |
 | Trigger | not as a shape | the write or the DDL statement that fires it | Two things matter: whether it may return a result set, which makes the procedure's results unknown, and whether it may change or roll back the procedure's temporary tables. |
 | Procedure | once per call context | the callee, the caller's temporary tables at the call, and flags such as read uncommitted | A callee reads and writes its caller's temporary tables, so the same procedure called from two places can return different shapes. |
@@ -389,7 +389,13 @@ such prefix, which is what a `CATCH` block starts from.
 - `FunctionSummaries`: scalar functions' summaries; Tarjan's algorithm in `FunctionSummaries.FindComponents`, and the
   iteration in `FunctionSummaries.Solve`.
 - `ViewSummaries`: views, read once per way of reading them (`ViewSummaries.Read`), and table-valued functions, read once
-  per set of arguments (`ViewSummaries.Function`).
+  per set of arguments (`ViewSummaries.Function`). What an argument holds names places in the calling body (where it may be null, where its
+  length comes from), so the same argument written twice would be two sets, and a function that calls another twice at each
+  level would double the readings. So those places are numbered before the call is looked up, the body is read with the numbers,
+  and each call has its own places put back (`PlaceNames`), in the rows and in the warnings and unknowns the reading gave
+  (`ReadingRecords`). A place outside the calling body stays as it is, since the function's body might meet it by another way.
+  A call is read with its own places where a number might not be told from a place the body reads (`SharedReadings`): of a
+  function that reaches a cycle of objects, or from a body that makes or changes an object.
 - `FiredTriggers`: what the triggers a statement fires may do, followed through cascades, other triggers and the procedures they call:
   whether they may return result sets, roll back, or change a temporary table. `DdlStatements`: which DDL event a statement raises.
 - `ProcedureCalls`: following `EXEC`, the cache of walks, and the fixed point for procedures that call themselves.

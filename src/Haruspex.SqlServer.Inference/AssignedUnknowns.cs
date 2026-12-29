@@ -22,16 +22,30 @@ internal sealed class AssignedUnknowns
 
     private readonly Dictionary<string, SortedSet<(IrUnknownReason Reason, string Detail)>> byPlace = new(StringComparer.Ordinal);
 
+    /// <summary>What the reading of a table-valued function in progress says, which takes what is recorded, for each call to be given with its own places; null outside one.</summary>
+    public ReadingRecords? Reading { get; set; }
+
+    /// <summary>Records one unknown at a place.</summary>
+    public void Record((string Place, IrUnknownReason Reason, string Detail) unknown)
+    {
+        if (Reading is { } reading)
+        {
+            reading.Add(unknown);
+            return;
+        }
+
+        if (!byPlace.TryGetValue(unknown.Place, out var found))
+            byPlace[unknown.Place] = found = new(Order);
+        found.Add((unknown.Reason, unknown.Detail));
+    }
+
     /// <summary>Records every unknown in <paramref name="shape"/>, the value assigned, by its place.</summary>
     public void Record(Shape shape)
     {
         switch (shape)
         {
             case UnknownShape unknown:
-                var key = unknown.At.ToString();
-                if (!byPlace.TryGetValue(key, out var found))
-                    byPlace[key] = found = new(Order);
-                found.Add((unknown.Reason, unknown.Detail));
+                Record((unknown.At.ToString(), unknown.Reason, unknown.Detail));
                 break;
             case OpaqueShape opaque:
                 Record(opaque.Why);

@@ -111,6 +111,11 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         Pieces = null;
     }
 
+    /// <summary>The value with each part that may name a place given again, as <see cref="Places"/> changes it, and every other fact as it is.</summary>
+    public Value WithPlaces(
+        Shape shape, EquatableArray<IrNullReason> because, UnknownShape? jsonWhy, EquatableArray<TextPiece>? pieces, string? maskedBy, ComputedAgain? computedAgain, ComputedAgain? differs, IrNullReason? copied) =>
+        this with { Shape = shape, NullableBecause = because, JsonWhy = jsonWhy, MaskedBy = maskedBy, ComputedAgain = computedAgain, Differs = differs, Copied = copied, Digits = Digits, Pieces = pieces };
+
     /// <summary>
     /// For an <c>int</c>, how many integer digits the server counts for it beside a decimal (<see cref="IntDigits"/>):
     /// <see cref="IntDigits.OfType"/> for a column, a variable, a parameter, a function's result or arithmetic; a literal its

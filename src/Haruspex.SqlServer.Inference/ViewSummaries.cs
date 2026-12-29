@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Haruspex.Collections;
+using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
@@ -14,49 +15,66 @@ namespace Haruspex.SqlServer.Inference;
 /// </summary>
 /// <remarks>Each reading starts inside another, so each asks first whether enough stack is left: <see cref="ObjectChains"/> refuses a chain that is too deep before any is read, and this is for one that its count misses.</remarks>
 /// <param name="model">The model whose views and functions these are.</param>
-internal sealed class ViewSummaries(DatabaseModel model)
+/// <param name="shares">Whether calls whose arguments differ only in the calling body's places share a reading (<see cref="SharedReadings"/>), which only a test leaves off.</param>
+internal sealed class ViewSummaries(DatabaseModel model, bool shares = true)
 {
     private readonly Dictionary<(ObjectName, RowsRead), LocalRelationValues> done = [];
     private readonly HashSet<ObjectName> reading = [];
-    private readonly Dictionary<Reading, LocalRelationValues> calls = [];
+    private readonly Dictionary<Reading, (LocalRelationValues Rows, ReadingRecords Records)> calls = [];
 
     /// <summary>
     /// What a call of a table-valued function returns, with its parameters holding <paramref name="arguments"/>: an inline
     /// function's query read with them (<see cref="Typer.ReadInline"/>), a multi-statement one's declared return
     /// table (<see cref="Walker.ReadReturnTable"/>), a CLR one's declared columns (<see cref="Typer.ReadClrTable"/>).
     /// </summary>
+    /// <remarks>
+    /// Where it may (<see cref="SharedReadings"/>), the body is read with the calling body's places numbered (<see cref="PlaceNames"/>), so that functions that each call the one below twice take one reading each and
+    /// not twice as many at every level.
+    /// </remarks>
     /// <param name="read">How it reads its tables here.</param>
+    /// <param name="reader">The body that calls it.</param>
     /// <param name="summaries">What the function's body may ask of the document's other objects.</param>
-    public LocalRelationValues Function(Function function, EquatableMap<LocalName, Value> arguments, RowsRead read, Summaries summaries)
+    public LocalRelationValues Function(Function function, EquatableMap<LocalName, Value> arguments, RowsRead read, SourceSpan reader, Summaries summaries)
     {
-        var key = new Reading(function.Name, read, arguments);
-        if (calls.TryGetValue(key, out var found))
-            return found;
-        RuntimeHelpers.EnsureSufficientExecutionStack();
-        if (!reading.Add(function.Name))
-            return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Refused, $"{function.Name} reads itself through the functions and views it reads, which SQL Server refuses.", function.Span.Start));
-
-        try
+        var fields = new List<FieldFacts>();
+        var numbered = shares && summaries.Shared.May(function, reader) ? PlaceNames.Of(arguments, reader, f => fields.Add(FieldFacts.Of(f))) : null;
+        if (numbered is null)
         {
-            found = function switch
+            fields.Clear();
+            Places.AsTheyAre(f => fields.Add(FieldFacts.Of(f))).Of(arguments);
+        }
+
+        var key = new Reading(function.Name, read, numbered?.Arguments ?? arguments, [.. fields]);
+        if (!calls.TryGetValue(key, out var found))
+        {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
+            if (!reading.Add(function.Name))
+                return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Refused, $"{function.Name} reads itself through the functions and views it reads, which SQL Server refuses.", function.Span.Start));
+            try
             {
-                InlineFunction inline => new Typer(model, function.Span, SchemaSearch.Within(function), summaries, arguments, function.AnsiNullsOff, read).ReadInline(inline),
-                TableFunction { Body: ClrBody } external => new Typer(model, function.Span, SchemaSearch.Within(function), summaries, arguments, function.AnsiNullsOff, read).ReadClrTable(external),
-                TableFunction declared => new Walker(model, function.Span, SchemaSearch.Within(function), summaries, arguments, ansiNullsOff: function.AnsiNullsOff, read: read).ReadReturnTable(declared),
-                _ => throw new ArgumentException("Not a table-valued function.", nameof(function)),
-            };
-        }
-        finally
-        {
-            reading.Remove(function.Name);
+                calls[key] = found = summaries.Recorded(() => Body(function, key.Arguments, read, summaries));
+            }
+            finally
+            {
+                reading.Remove(function.Name);
+            }
         }
 
-        calls[key] = found;
-        return found;
+        var back = numbered?.Names.Back ?? Places.AsTheyAre();
+        summaries.Give(found.Records, back);
+        return numbered is null ? found.Rows : back.Of(found.Rows);
     }
 
+    private LocalRelationValues Body(Function function, EquatableMap<LocalName, Value> arguments, RowsRead read, Summaries summaries) => function switch
+    {
+        InlineFunction inline => new Typer(model, function.Span, SchemaSearch.Within(function), summaries, arguments, function.AnsiNullsOff, read).ReadInline(inline),
+        TableFunction { Body: ClrBody } external => new Typer(model, function.Span, SchemaSearch.Within(function), summaries, arguments, function.AnsiNullsOff, read).ReadClrTable(external),
+        TableFunction declared => new Walker(model, function.Span, SchemaSearch.Within(function), summaries, arguments, ansiNullsOff: function.AnsiNullsOff, read: read).ReadReturnTable(declared),
+        _ => throw new ArgumentException("Not a table-valued function.", nameof(function)),
+    };
+
     /// <summary>A placeholder location for an unknown about the view as a whole; each read reports its own location instead.</summary>
-    private static readonly Diagnostics.SourceLocation Nowhere = new("", 0, 0);
+    private static readonly SourceLocation Nowhere = new("", 0, 0);
 
     /// <summary>A view's rows, read once per document and per way of reading it.</summary>
     /// <param name="read">
@@ -92,5 +110,6 @@ internal sealed class ViewSummaries(DatabaseModel model)
     /// One reading of a table-valued function: the function, how it reads its tables, and each argument's value by its
     /// parameter. Two calls with equal arguments, compared by value, read the same rows.
     /// </summary>
-    private sealed record Reading(ObjectName Function, RowsRead Read, EquatableMap<LocalName, Value> Arguments);
+    /// <param name="Fields">What a field's equality leaves out, of every field in the arguments, since the rows may hold it.</param>
+    private sealed record Reading(ObjectName Function, RowsRead Read, EquatableMap<LocalName, Value> Arguments, EquatableArray<FieldFacts> Fields);
 }

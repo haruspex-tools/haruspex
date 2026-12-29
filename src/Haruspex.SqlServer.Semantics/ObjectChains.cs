@@ -33,7 +33,7 @@ public static class ObjectChains
         var uses = new int[objects.Count][];
         for (var i = 0; i < objects.Count; i++)
         {
-            var names = new Names(objects[i].Name.Schema);
+            var names = new Names(objects[i].Name.Schema, anyDatabase: false);
             levels[i] = ForEach;
             foreach (var text in Texts(objects[i]))
             {
@@ -46,6 +46,45 @@ public static class ObjectChains
         }
 
         return Deepest(uses, levels) is var (chain, sum) && sum > most ? new ObjectChain([.. chain.Select(i => objects[i])], sum) : null;
+    }
+
+    /// <summary>
+    /// The objects a reading of which may come back to an object being read: those on a cycle of reads, and those that reach one. A name of another database counts as this one's, and a scalar function that calls itself
+    /// counts too, so there may be more than SQL Server would refuse.
+    /// </summary>
+    /// <remarks>What uses nothing is taken out, then what uses only what was taken out, and so on: what is left reaches a cycle. A trigger isn't counted, since a read fires none.</remarks>
+    public static IReadOnlySet<SchemaObject> ReachingACycle(DatabaseModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var left = new Dictionary<SchemaObject, int>(ReferenceEqualityComparer.Instance);
+        var users = new Dictionary<SchemaObject, List<SchemaObject>>(ReferenceEqualityComparer.Instance);
+        foreach (var one in (SchemaObject[])[.. model.Tables, .. model.Views, .. model.Functions, .. model.Procedures, .. model.Synonyms])
+        {
+            var names = new Names(one.Name.Schema, anyDatabase: true);
+            foreach (var text in Texts(one))
+                text.Accept(names);
+            var uses = names.Found.SelectMany(n => Named(model, n)).Concat(one is Synonym { For: { Server: null } target } ? Named(model, new ObjectName(target.Schema ?? "dbo", target.Name)) : []).ToHashSet(ReferenceEqualityComparer.Instance);
+            left[one] = uses.Count;
+            foreach (var used in uses.Cast<SchemaObject>())
+            {
+                if (!users.TryGetValue(used, out var its))
+                    users[used] = its = [];
+                its.Add(one);
+            }
+        }
+
+        var settled = new Stack<SchemaObject>(left.Where(o => o.Value == 0).Select(o => o.Key));
+        while (settled.TryPop(out var one))
+        {
+            left.Remove(one);
+            foreach (var user in users.GetValueOrDefault(one) ?? [])
+            {
+                if (--left[user] == 0)
+                    settled.Push(user);
+            }
+        }
+
+        return left.Keys.ToHashSet<SchemaObject>(ReferenceEqualityComparer.Instance);
     }
 
     private static IEnumerable<TSqlFragment> Texts(SchemaObject one) => one switch
@@ -142,13 +181,13 @@ public static class ObjectChains
     }
 
     /// <summary>The names a text gives of tables, views, functions and procedures, each as every object of the database it may mean.</summary>
-    private sealed class Names(string own) : TSqlFragmentVisitor
+    private sealed class Names(string own, bool anyDatabase) : TSqlFragmentVisitor
     {
         public HashSet<ObjectName> Found { get; } = [];
 
         public override void Visit(SchemaObjectName node)
         {
-            if (node.ServerIdentifier is not null || node.DatabaseIdentifier is not null || node.BaseIdentifier is not { Value: var name })
+            if (node.ServerIdentifier is not null || (node.DatabaseIdentifier is not null && !anyDatabase) || node.BaseIdentifier is not { Value: var name })
                 return;
             if (node.SchemaIdentifier is { Value: { Length: > 0 } given })
             {
