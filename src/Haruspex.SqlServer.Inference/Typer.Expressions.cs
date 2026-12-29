@@ -241,11 +241,11 @@ internal sealed partial class Typer
 
     /// <param name="values">Each value, the expression it came from (for a literal's digits and value), and where an overflow
     /// converting it would happen.</param>
-    /// <param name="queries">Whether the values are a set operation's queries, each as it stands, rather than inside an
-    /// expression (<see cref="OperandOf"/>).</param>
-    private ChainType Chained(IReadOnlyList<(Value Value, ScalarExpression Expression, SourceLocation At)> values, bool queries = false)
+    /// <param name="queries">For a set operation's queries, each as it stands rather than inside an expression (<see cref="OperandOf"/>), the
+    /// operands its steps combine, by their fewest digits or their most (<see cref="DigitsOf(List{RowColumn}, SetNode, bool)"/>); null for any other values.</param>
+    private ChainType Chained(IReadOnlyList<(Value Value, ScalarExpression Expression, SourceLocation At)> values, Func<bool, IReadOnlyList<Operand>>? queries = null)
     {
-        var operands = values.Select(v => OperandOf(v.Value, v.Expression, query: queries)).ToList();
+        var operands = values.Select(v => OperandOf(v.Value, v.Expression, query: queries is not null)).ToList();
         var types = operands.Select(o => o?.Type).ToList();
         static string Name(Value value, ScalarType? type) => type?.Text ?? value.Shape switch
         {
@@ -260,22 +260,25 @@ internal sealed partial class Typer
             return distinct.Count == 1 ? distinct[0] : string.Join(", ", distinct.SkipLast(1)) + " and " + distinct[^1];
         }
 
+        // A set operation's column and a star's have no expression, so no text to name them by.
+        static string Folding(ScalarExpression expression, SourceLocation at) => expression.ScriptTokenStream is null ? $"the column {Text(at)}" : Text(expression);
+
         if (types.Any(t => t is null))
             return new ChainType(null, [], $"combining {Names(values.Select((v, i) => Name(v.Value, types[i])))} is not modelled yet.");
         var known = operands.OfType<Operand>().ToList();
         if (TypeChain.Clash(known) is var (first, second, kind))
             return new ChainType(null, [], $"SQL Server refuses to combine {first.Text} and {second.Text}: there is no implicit conversion between them ({(kind == ConversionKind.Explicit ? "257" : "206, an operand type clash")}).");
-        if (TypeChain.Of(known) is not { } type)
+        if (TypeChain.Of(queries?.Invoke(false) ?? known) is not { } type)
             return new ChainType(null, [], $"combining {Names(known.Select(o => o.Type.Text))} is not modelled yet.");
 
         // An int the server may or may not fold to a literal counts between that literal's digits and 10; when that changes the
         // scale, which values come back is not known (observed: An_int_constant_counts_its_own_digits_beside_a_decimal). When it
         // changes only the precision, the most digits hold every value.
         // Never null: each value's operand was found above, and one by its fewest digits is found with it (OperandOf).
-        if (values.Any(v => Uncertain(v.Value)) && TypeChain.Of([.. values.Select(v => OperandOf(v.Value, v.Expression, least: true, query: queries)!)]) is var fewest
+        if (values.Any(v => Uncertain(v.Value)) && TypeChain.Of(queries?.Invoke(true) ?? [.. values.Select(v => OperandOf(v.Value, v.Expression, least: true)!)]) is var fewest
             && (fewest is null || fewest.Type != type.Type || fewest.Scale != type.Scale))
         {
-            return new ChainType(null, [], $"its type depends on whether SQL Server folds {Names(values.Where(v => Uncertain(v.Value)).Select(v => Text(v.Expression)))} to a constant, whose digits it would count.");
+            return new ChainType(null, [], $"its type depends on whether SQL Server folds {Names(values.Where(v => Uncertain(v.Value)).Select(v => Folding(v.Expression, v.At)))} to a constant, whose digits it would count.");
         }
 
         var converted = values.Select((v, i) =>

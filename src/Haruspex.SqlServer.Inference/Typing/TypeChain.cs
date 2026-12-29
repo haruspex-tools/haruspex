@@ -32,6 +32,13 @@ internal static class TypeChain
     public static ScalarType? Of(IReadOnlyList<Operand> types) => Clash(types) is null && Modelled(types) ? Fold(types) : null;
 
     /// <summary>
+    /// The chain's last step (<see cref="Of"/>) as the operand of another, which counts the digits its own operands do; null where there is
+    /// none, or which type is higher isn't known.
+    /// </summary>
+    public static Operand? Combined(IReadOnlyList<Operand> operands) =>
+        operands.Count == 0 ? null : operands.Skip(1).Aggregate((Operand?)operands[0], (x, y) => x is null ? null : Pair(x, y));
+
+    /// <summary>
     /// Whether the chain's kinds are ones the rule is observed for: any but binary, rowversion and image; binary values alone; or
     /// values of rowversion alone.
     /// </summary>
@@ -50,7 +57,7 @@ internal static class TypeChain
         var types = operands.Select(o => o.Type).ToList();
 
         // The chain's result is a type: the digits its operands counted were the operands', and stay with them.
-        if (operands.Skip(1).Aggregate((Operand?)operands[0], (x, y) => x is null ? null : Pair(x, y)) is not { Type: var folded })
+        if (Combined(operands) is not { Type: var folded })
             return null;
         if (folded.Type.IsAnyOf(BuiltInType.DateTimeOffset, BuiltInType.DateTime2))
             return folded with { Precision = types.Max(t => t.FractionalSeconds) };

@@ -1762,7 +1762,7 @@ operators, with no difference; that took 14 minutes, so the grid kept as a test 
   `bigint` (19,0)), an integer literal one of its own digits (`2` is (1,0), `00012` (2,0)), but a negative one of five
   digits one of six (`-70000` is (6,0), `-9999` (4,0) and `-100000` (6,0) as their own, `IntDigits.CountOf`; observed in every
   operator and at every compatibility level, `A_negative_int_literal_counts_its_own_digits_but_six_when_it_has_five`),
-  and `MAX(3)`, `LAG(3)` and the like their type's (`What_an_aggregate_or_a_window_picks_counts_its_types_digits_though_every_row_has_one_literal`),
+  and `MAX(3)`, `LAG(3)` and the like their type's (`What_an_aggregate_or_a_window_picks_counts_its_types_digits_though_every_row_has_one_literal`), as an `UNPIVOT`'s value does (`The_value_of_an_unpivot_counts_its_types_digits_but_a_literal_it_keeps_its_own`),
   `money` (19,4), `smallmoney` (10,4); a decimal literal is `numeric` of its own digits (`1.0` is `numeric(2,1)`, `-1.0` and
   `-70000.0` too: the sign is not a digit). A sign binds more loosely than `*`, `/` and `%`, so `-70000 * d` is
   `-(70000 * d)` on the server, counting five, where the parser gives `(-70000) * d`; `Typer.SignedProduct` types the product
@@ -3192,8 +3192,10 @@ where folding did).
   a derived table's, CTE's or view's literal column or a `VALUES` list's of one row (inside an expression these count 10:
   "What the server folds"); the NULL cast to int (`CAST`, `CONVERT`, `TRY_` forms, nested) 1; a `CASE` or `IIF` with a
   constant condition and `COALESCE(NULL, 1)`, folded to that literal. Arithmetic, a scalar subquery, a `CAST` of a number,
-  `ISNULL`, a `CASE` reading a column, a set operation of literals and a `VALUES` list of several rows, even of one literal,
-  count 10 (`A_values_lists_int_column_is_a_constant_in_one_row_only`). A value carries the digits (`Value.Digits`,
+  `ISNULL`, a `CASE` reading a column, a `UNION` of literals and a `VALUES` list of several rows, even of one literal,
+  count 10 (`A_values_lists_int_column_is_a_constant_in_one_row_only`). An `INTERSECT` or an `EXCEPT` counts its first query's digits, whatever
+  the others': `3 EXCEPT 70000` counts 1. This is after each step (`QueryChain`): `(3 UNION ALL 70000)` counts 5 in another
+  `UNION ALL`, and 10 in a `UNION` (`An_intersect_and_an_except_count_the_digits_of_their_first_query_and_a_union_its_types`, `Typer.DigitsOf`). A value carries the digits (`Value.Digits`,
   `IntDigits`): exact where the server folds, or where it never does; for a `CASE`, `IIF`, `CHOOSE`, `COALESCE` or `NULLIF`
   that has a literal among its results and may be folded, a range from the fewest to 10. Where the range changes the scale, the
   column is unknown (its reason names the expression); where it changes only the precision, the most digits hold every value.

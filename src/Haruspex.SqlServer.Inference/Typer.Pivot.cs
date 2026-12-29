@@ -189,8 +189,10 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// The value column of an <c>UNPIVOT</c>: what each of its columns holds, joined, never null, since a NULL makes no row. Unknown
-    /// when any is, and for JSON, which is not observed through it.
+    /// The value column of an <c>UNPIVOT</c>: what each of its columns holds, joined, never null, since a NULL makes no row. It is no
+    /// constant, even over literals, so an <c>int</c> counts its type's digits (observed:
+    /// The_value_of_an_unpivot_counts_its_types_digits_but_a_literal_it_keeps_its_own). Unknown when any is, and for JSON, which is not
+    /// observed through it.
     /// </summary>
     private static Value ListedValue(UnpivotTable unpivot, List<RowColumn> read, SourceLocation at)
     {
@@ -200,7 +202,7 @@ internal sealed partial class Typer
         if (read.Any(c => c.Value.IsLiveJson))
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{what}: JSON through UNPIVOT is not modelled.", at));
         var joined = read.Skip(1).Aggregate(read[0].Value, (a, b) => Value.Join(a, b.Value, at, what));
-        return joined.WithNullableBecause([]);
+        return joined.PickedFromRows([]);
     }
 
     /// <summary>The name column of an <c>UNPIVOT</c>: <c>nvarchar(128)</c>, never null, one of its columns' names as declared.</summary>

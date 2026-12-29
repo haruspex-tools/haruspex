@@ -99,6 +99,119 @@ public partial class FoldingTests
         Assert.StartsWith("decimal(38,28)", Typed(Procedure($"SELECT s.frac AS v FROM dbo.sale AS s UNION ALL SELECT w.v FROM (SELECT {picked} AS v {From}) AS w;")), StringComparison.Ordinal);
     }
 
+    [Theory]
+    // The_value_of_an_unpivot_counts_its_types_digits_but_a_literal_it_keeps_its_own: beside decimal(38,38), n digits give decimal(38, 38 - n).
+    // Whether the IIF is folded isn't told, so it is unknown where the server gives decimal(38,28).
+    [InlineData("", "u.n FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,28)")]
+    [InlineData("", "u.n FROM (SELECT 3 AS a) AS s UNPIVOT (n FOR c IN (a)) AS u", "decimal(38,28)")]
+    [InlineData("", "u.n FROM (SELECT -70000 AS a, -70000 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,28)")]
+    [InlineData("", "u.n FROM (SELECT x.a, x.b FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS x) AS s UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,28)")]
+    [InlineData("WITH s AS (SELECT 3 AS a, 4 AS b) ", "u.n FROM s UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,28)")]
+    [InlineData("", "u.n FROM (VALUES (3, 4)) AS s(a, b) UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,28)")]
+    [InlineData("", "u.n FROM (SELECT 1 AS one) AS o CROSS APPLY (VALUES (3, 4)) AS s(a, b) UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,28)")]
+    [InlineData("", "w.n FROM (SELECT u.n FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u) AS w", "decimal(38,28)")]
+    [InlineData("", "IIF(1 = 1, u.n, 2) FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u", "unknown")]
+    [InlineData("", "COALESCE(u.n, 2) FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,28)")]
+    [InlineData("", "u.k FROM (SELECT 7 AS k, 3 AS a, 4 AS b) AS s UNPIVOT (n FOR c IN (a, b)) AS u", "decimal(38,37)")]
+    [InlineData("", "q.k FROM (SELECT 7 AS k, 1 AS y, 3 AS v) AS s PIVOT (MAX(v) FOR y IN ([1], [2])) AS q", "decimal(38,37)")]
+    [InlineData("", "q.[1] FROM (SELECT 7 AS k, 1 AS y, 3 AS v) AS s PIVOT (MAX(v) FOR y IN ([1], [2])) AS q", "decimal(38,28)")]
+    [InlineData("", "q.[1] FROM (SELECT 7 AS k, 1 AS y, 3 AS v) AS s PIVOT (SUM(v) FOR y IN ([1], [2])) AS q", "decimal(38,28)")]
+    [InlineData("", "q.[1] FROM (SELECT 7 AS k, 1 AS y, 3 AS v) AS s PIVOT (COUNT(v) FOR y IN ([1], [2])) AS q", "decimal(38,28)")]
+    [InlineData("", "t.n FROM (VALUES (3)) AS t(n)", "decimal(38,37)")]
+    [InlineData("", "t.n FROM (VALUES (3), (4)) AS t(n)", "decimal(38,28)")]
+    [InlineData("", "t.n FROM (SELECT 1 AS one) AS o CROSS APPLY (VALUES (3)) AS t(n)", "decimal(38,37)")]
+    [InlineData("", "t.n FROM (SELECT 1 AS one) AS o CROSS APPLY (VALUES (3), (4)) AS t(n)", "decimal(38,28)")]
+    [InlineData("", "t.n FROM (SELECT 1 AS one) AS o OUTER APPLY (VALUES (3)) AS t(n)", "decimal(38,37)")]
+    [InlineData("", "w.n FROM (SELECT t.n FROM (VALUES (3)) AS t(n)) AS w", "decimal(38,37)")]
+    [InlineData("", "w.n FROM (SELECT 3 AS n UNION ALL SELECT 4) AS w", "decimal(38,28)")]
+    [InlineData("WITH w AS (SELECT 3 AS n) ", "w.n FROM w", "decimal(38,37)")]
+    public void The_value_of_an_unpivot_counts_its_types_digits_but_a_literal_it_keeps_its_own(string with, string query, string type) =>
+        Assert.StartsWith(type, Typed(Procedure($"{with}SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT {query};")), StringComparison.Ordinal);
+
+    [Theory]
+    // An_intersect_and_an_except_count_the_digits_of_their_first_query_and_a_union_its_types: beside decimal(38,38), n digits give decimal(38, 38 - n).
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n INTERSECT SELECT 3) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n INTERSECT SELECT 70000) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 70000 AS n INTERSECT SELECT 3) AS q", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT -70000 AS n INTERSECT SELECT 3) AS q", "decimal(38,32)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT x.a AS n FROM (SELECT 3 AS a) AS x INTERSECT SELECT y.a FROM (SELECT 70000 AS a) AS y) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULL AS n INTERSECT SELECT 70000) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n INTERSECT SELECT MAX(3)) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT MAX(3) AS n INTERSECT SELECT 3) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT CAST(3 AS smallint) AS n INTERSECT SELECT 3) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n INTERSECT SELECT CAST(3 AS bigint)) AS q", "decimal(38,19)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n INTERSECT (SELECT 70000 UNION SELECT 800)) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM ((SELECT 3 AS n UNION ALL SELECT 70000) INTERSECT SELECT 800) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n INTERSECT SELECT 70000 UNION SELECT 800) AS q", "decimal(38,28)")]
+    [InlineData("WITH c AS (SELECT 3 AS n), w AS (SELECT c.n FROM c INTERSECT SELECT 70000) SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT w.n FROM w", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT 3 INTERSECT SELECT 70000)", "decimal(38,37)")]
+    [InlineData("SELECT 3 AS v INTERSECT SELECT 70000 UNION ALL SELECT CAST(0.5 AS decimal(38,38))", "decimal(38,37)")]
+    [InlineData("SELECT q.n + CAST(0.5 AS decimal(38,38)) AS v FROM (SELECT 3 AS n INTERSECT SELECT 70000) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n EXCEPT SELECT 3) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n EXCEPT SELECT 70000) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 70000 AS n EXCEPT SELECT 3) AS q", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT -70000 AS n EXCEPT SELECT 3) AS q", "decimal(38,32)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT x.a AS n FROM (SELECT 3 AS a) AS x EXCEPT SELECT y.a FROM (SELECT 70000 AS a) AS y) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULL AS n EXCEPT SELECT 70000) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n EXCEPT SELECT MAX(3)) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT MAX(3) AS n EXCEPT SELECT 3) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT CAST(3 AS smallint) AS n EXCEPT SELECT 3) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n EXCEPT SELECT CAST(3 AS bigint)) AS q", "decimal(38,19)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n EXCEPT (SELECT 70000 UNION SELECT 800)) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM ((SELECT 3 AS n UNION ALL SELECT 70000) EXCEPT SELECT 800) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n EXCEPT SELECT 70000 UNION SELECT 800) AS q", "decimal(38,28)")]
+    [InlineData("WITH c AS (SELECT 3 AS n), w AS (SELECT c.n FROM c EXCEPT SELECT 70000) SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT w.n FROM w", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT 3 EXCEPT SELECT 70000)", "decimal(38,37)")]
+    [InlineData("SELECT 3 AS v EXCEPT SELECT 70000 UNION ALL SELECT CAST(0.5 AS decimal(38,38))", "decimal(38,37)")]
+    [InlineData("SELECT q.n + CAST(0.5 AS decimal(38,38)) AS v FROM (SELECT 3 AS n EXCEPT SELECT 70000) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT 3 INTERSECT SELECT 70000", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT 3 EXCEPT SELECT 70000", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v INTERSECT (SELECT 3 INTERSECT SELECT 70000)", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v EXCEPT (SELECT 3 EXCEPT SELECT 70000)", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n UNION SELECT 3) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n UNION SELECT 70000) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION (SELECT 3 UNION SELECT 70000)", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION (SELECT 3 UNION (SELECT 70000 UNION SELECT 800))", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT 3 UNION SELECT 70000)", "decimal(38,28)")]
+    [InlineData("SELECT 3 AS v UNION SELECT 70000 UNION ALL SELECT CAST(0.5 AS decimal(38,38))", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n UNION ALL SELECT 3) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT 3 AS n UNION ALL SELECT 70000) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT 3 UNION ALL SELECT 70000)", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT 3 UNION ALL (SELECT 70000 UNION ALL SELECT 800))", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION (SELECT 3 UNION ALL SELECT 70000)", "decimal(38,28)")]
+    [InlineData("SELECT 3 AS v UNION ALL SELECT 70000 UNION SELECT CAST(0.5 AS decimal(38,38))", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT CAST(3 AS smallint) UNION ALL SELECT NULL)", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT CAST(3 AS tinyint) UNION ALL SELECT NULL)", "decimal(38,35)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT CAST(3 AS bigint) UNION ALL SELECT 3)", "decimal(38,19)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v INTERSECT (SELECT 3 INTERSECT SELECT CAST(3 AS bigint))", "decimal(38,19)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION (SELECT CAST(3 AS smallint) UNION (SELECT NULL UNION SELECT CAST(3 AS tinyint)))", "decimal(38,33)")]
+    public void An_intersect_and_an_except_count_the_digits_of_their_first_query_and_a_union_its_types(string query, string type) =>
+        Assert.StartsWith(type, Typed(Procedure(query + ";")), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("(SELECT IIF(1 = 1, 4, 70000) INTERSECT SELECT 3)")]
+    [InlineData("(SELECT COALESCE(5, t.id) FROM dbo.t AS t EXCEPT SELECT 3)")]
+    [InlineData("SELECT * FROM (SELECT COALESCE(5, t.id) AS n FROM dbo.t AS t) AS q")]
+    [InlineData("(SELECT IIF(1 = 1, 4, t.id) FROM dbo.t AS t UNION ALL SELECT COALESCE(NULL, 5))")]
+    [InlineData("SELECT q.* FROM (SELECT COALESCE(5, t.id) AS n FROM dbo.t AS t EXCEPT SELECT 3) AS q")]
+    // Neither a set operation's column nor a star's has an expression of its own to name.
+    public void A_column_without_an_expression_that_may_be_folded_is_unknown_and_says_where_it_is(string query)
+    {
+        var typed = Typed(Procedure($"SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL {query};"));
+        Assert.Contains("whether SQL Server folds the column at p.sql:2:", typed, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("SELECT * FROM (SELECT CONCAT('[', t.short, ']') AS j FROM dbo.t AS t) AS q")]
+    [InlineData("(SELECT CONCAT('[', t.short, ']') FROM dbo.t AS t EXCEPT SELECT '[]')")]
+    [InlineData("SELECT * FROM (SELECT (SELECT t.id FROM dbo.t AS t FOR JSON PATH) AS j) AS q")]
+    [InlineData("SELECT * FROM (SELECT t.short AS j FROM dbo.t AS t) AS q")]
+    public void A_column_without_an_expression_beside_json_is_typed_or_unknown(string query)
+    {
+        Assert.NotEmpty(Typed(Procedure($"SELECT (SELECT t.id FROM dbo.t AS t FOR JSON PATH) AS v UNION ALL {query};")));
+        Assert.NotEmpty(Typed(Procedure($"SELECT JSON_QUERY('[1]') AS v UNION ALL {query};")));
+    }
+
     [Fact]
     public void The_greatest_of_one_literal_divides_to_the_scale_the_server_gives() =>
         // numeric(7,6), which it was before, refuses the .333333333333 the server returns.

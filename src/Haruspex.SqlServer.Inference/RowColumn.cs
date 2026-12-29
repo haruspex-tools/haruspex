@@ -49,6 +49,9 @@ internal sealed record RowColumn(string? Name, Value Value, SourceLocation At, T
     /// <summary>Whether it is only NULL, which has no type, so that a query over it reads the NULL literal (<c>Typer.NullColumns.cs</c>).</summary>
     public bool IsNullLiteral { get; init; }
 
+    /// <summary>For a set operation's column, what it counts where the same operation goes on outside its parentheses; null for any other.</summary>
+    public RunDigits? InRun { get; init; }
+
     /// <summary>What is known of its every value.</summary>
     public SentContent Content { get; init; }
 

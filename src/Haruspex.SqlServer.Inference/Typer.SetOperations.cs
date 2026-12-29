@@ -95,7 +95,8 @@ internal sealed partial class Typer
     /// <list type="bullet">
     /// <item>Names are the first query's; each column's type is the one of highest precedence over every query's at once, an
     /// integer literal with its own digits, as COALESCE's (observed:
-    /// A_chain_of_set_operations_is_typed_over_all_its_queries_at_once_so_an_integer_literal_keeps_its_digits); a NULL literal
+    /// A_chain_of_set_operations_is_typed_over_all_its_queries_at_once_so_an_integer_literal_keeps_its_digits), but what it counts after a step
+    /// of another operation is <see cref="DigitsOf(List{RowColumn}, SetNode, bool)"/>'s; a NULL literal
     /// adds nothing but its null.</item>
     /// <item>INTERSECT binds tighter than UNION and EXCEPT, which apply left to right (observed:
     /// Intersect_binds_tighter_than_union_and_except_whatever_the_parser_shows); the parser gives the chain left to right, so
@@ -128,12 +129,12 @@ internal sealed partial class Typer
 
         // Regroup: INTERSECT first, then UNION and EXCEPT left to right. Each node says which queries' values come out of it.
         var nodes = Enumerable.Range(0, rows.Count).Select(i => new SetNode([i], null, null, false, rows[i].Rows)).ToList();
-        var pending = operators.Select(o => o.BinaryQueryExpressionType).ToList();
+        var pending = operators.Select(o => new SetKind(o.BinaryQueryExpressionType, o.All)).ToList();
         for (var i = 0; i < pending.Count;)
         {
-            if (pending[i] == BinaryQueryExpressionType.Intersect)
+            if (pending[i].Type == BinaryQueryExpressionType.Intersect)
             {
-                nodes[i] = Join(nodes[i], nodes[i + 1], BinaryQueryExpressionType.Intersect);
+                nodes[i] = Join(nodes[i], nodes[i + 1], pending[i]);
                 nodes.RemoveAt(i + 1);
                 pending.RemoveAt(i);
             }
@@ -151,7 +152,8 @@ internal sealed partial class Typer
         for (var c = 0; c < count; c++)
         {
             var first = rows[0].Columns[c];
-            var value = SetColumn([.. rows.Select(r => r.Columns[c])], node, first.At, atOnce);
+            var each = rows.Select(r => r.Columns[c]).ToList();
+            var value = SetColumn(each, node, first.At, atOnce);
             if (!atOnce && HoldsAsLongAs(value, BuiltInType.NVarChar.MostLength))
                 value = SetReplaced(value, null);
             columns.Add(new RowColumn(first.Name, value, first.At)
@@ -171,6 +173,7 @@ internal sealed partial class Typer
                 // A set operation takes its first query's names, so whether it has one, and what makes it have none, too.
                 Unnamed = first.Unnamed,
                 NameNotKnown = first.NameNotKnown,
+                InRun = node.Kind is { } kind ? new RunDigits(kind, DigitsOf(each, node, c => c.Run)) : null,
             });
         }
 
@@ -181,20 +184,118 @@ internal sealed partial class Typer
     /// One step of a set operation: which queries' values come out (<paramref name="Out"/>), and the tree it was built from,
     /// for nulls.
     /// </summary>
-    private sealed record SetNode(EquatableArray<int> Out, SetNode? Left, SetNode? Right, bool Intersect, IrCardinality Rows);
+    private sealed record SetNode(EquatableArray<int> Out, SetNode? Left, SetNode? Right, bool Intersect, IrCardinality Rows)
+    {
+        /// <summary>The operation; null for a query.</summary>
+        public SetKind? Kind { get; init; }
+
+        /// <summary>The right side of an <c>EXCEPT</c>, none of whose values come out.</summary>
+        public SetNode? Removed { get; init; }
+
+        /// <summary>
+        /// What the server combines in this step: its two sides, and in the place of one that is the same operation, that one's, unless it is an
+        /// <c>EXCEPT</c> (<see cref="QueryChain"/>).
+        /// </summary>
+        public IEnumerable<SetNode> Run => new[] { Left, Right ?? Removed }.OfType<SetNode>()
+            .SelectMany(side => side.Kind == Kind && Kind?.Type != BinaryQueryExpressionType.Except ? side.Run : [side]);
+    }
 
     /// <summary>A UNION ALL of <paramref name="count"/> queries of one row each: every one's values come out, and it is many.</summary>
     private static SetNode UnionAll(int count) =>
         Enumerable.Range(1, count - 1).Aggregate(
             new SetNode([0], null, null, false, IrCardinality.One),
-            (left, i) => Join(left, new SetNode([i], null, null, false, IrCardinality.One), BinaryQueryExpressionType.Union));
+            (left, i) => Join(left, new SetNode([i], null, null, false, IrCardinality.One), new SetKind(BinaryQueryExpressionType.Union, All: true)));
 
-    private static SetNode Join(SetNode left, SetNode right, BinaryQueryExpressionType type) => type switch
+    private static SetNode Join(SetNode left, SetNode right, SetKind kind) => kind.Type switch
     {
-        BinaryQueryExpressionType.Intersect => new SetNode(left.Out, left, right, true, left.Rows != IrCardinality.Many || right.Rows != IrCardinality.Many ? IrCardinality.AtMostOne : IrCardinality.Many),
-        BinaryQueryExpressionType.Except => new SetNode(left.Out, left, null, false, left.Rows != IrCardinality.Many ? IrCardinality.AtMostOne : IrCardinality.Many),
-        _ => new SetNode([.. left.Out, .. right.Out], left, right, false, IrCardinality.Many),
+        BinaryQueryExpressionType.Intersect => new SetNode(left.Out, left, right, true, left.Rows != IrCardinality.Many || right.Rows != IrCardinality.Many ? IrCardinality.AtMostOne : IrCardinality.Many) { Kind = kind },
+        BinaryQueryExpressionType.Except => new SetNode(left.Out, left, null, false, left.Rows != IrCardinality.Many ? IrCardinality.AtMostOne : IrCardinality.Many) { Kind = kind, Removed = right },
+        _ => new SetNode([.. left.Out, .. right.Out], left, right, false, IrCardinality.Many) { Kind = kind },
     };
+
+    /// <summary>
+    /// How many digits each int of a set operation's column counts beside a decimal it meets in a later step.
+    /// </summary>
+    /// <param name="Each">Each query's operand, counting what the step it leaves counts, a NULL literal's left out.</param>
+    /// <param name="Run">The column where a run of the same operation goes on outside it, in parentheses.</param>
+    /// <param name="Result">The column where anything else reads it.</param>
+    private sealed record SetDigits(EquatableArray<Operand> Each, Operand? Run, Operand? Result);
+
+    /// <summary>
+    /// The digits of a set operation's column, step by step. In one step an int counts its own. After it, an int column of a <c>UNION</c> or a
+    /// <c>UNION ALL</c> counts its type's, and one of an <c>INTERSECT</c> or an <c>EXCEPT</c> the first query's, whatever the others count (observed:
+    /// <c>An_intersect_and_an_except_count_the_digits_of_their_first_query_and_a_union_its_types</c>).
+    /// </summary>
+    /// <param name="columns">That column of every query.</param>
+    /// <param name="node">The set operation.</param>
+    /// <param name="least">Whether to count the fewest digits a value may have, rather than the most.</param>
+    private static SetDigits DigitsOf(List<RowColumn> columns, SetNode node, bool least)
+    {
+        var each = columns.Select(c => c.IsNullLiteral ? null : OperandOf(c.Value, c.Expression ?? new NullLiteral(), least, query: true)).ToArray();
+        var (run, result) = Step(node);
+        return new SetDigits([.. each.OfType<Operand>()], run, result);
+
+        (Operand? Run, Operand? Result) Step(SetNode step)
+        {
+            if (step.Kind is not { } kind)
+                return (each[step.Out[0]], each[step.Out[0]]);
+
+            var parts = new List<Operand?>();
+            Operand? first = null;
+            foreach (var part in step.Run)
+            {
+                var given = Step(part).Result;
+                first = parts.Count == 0 ? given : first;
+
+                // A query in parentheses that is the same operation is of this run too.
+                if (given is not null && part.Kind is null && InRunOf(columns[part.Out[0]], kind) is { } inner)
+                    each[part.Out[0]] = given = given with { Digits = least ? inner.Least : inner.Most };
+                parts.Add(given);
+            }
+
+            // What isn't an integer counts its type's digits after the step, whatever its queries counted in it.
+            if (TypeChain.Combined([.. parts.OfType<Operand>()]) is not { } all)
+                return (first, first);
+            if (!all.Type.IsInteger)
+                return (all, all);
+            var digits = kind.Type == BinaryQueryExpressionType.Union ? null : OfFirst(first, all.Type);
+            foreach (var i in Queries(step))
+            {
+                if (each[i] is { Type.IsInteger: true } one && (digits is not null || one.Type == all.Type))
+                    each[i] = one with { Digits = digits };
+            }
+
+            return (all, new Operand(all.Type, digits));
+        }
+
+        // A NULL literal counts 1 as an int, as the NULL cast to one does; a query of another type is converted, and counts the column's.
+        static int? OfFirst(Operand? first, ScalarType type) =>
+            first is null ? (type.Type == BuiltInType.Int ? 1 : null) : first.Type == type ? first.Digits : null;
+
+        static IEnumerable<int> Queries(SetNode step) => step.Kind is null ? step.Out : step.Run.SelectMany(Queries);
+    }
+
+    /// <summary>
+    /// What an int column of a query in parentheses counts where that query is of one run with the operation around it (<see cref="RowColumn.InRun"/>); null
+    /// where it isn't, and for a column of another type, which counts its type's digits (observed: the same).
+    /// </summary>
+    private static IntDigits? InRunOf(RowColumn column, SetKind? around) =>
+        around is { Type: not BinaryQueryExpressionType.Except } && column.InRun is { } run && run.Kind == around && TypeOf(column.Value)?.Type == BuiltInType.Int ? run.Digits : null;
+
+    /// <summary>
+    /// A query's value, with the digits its run gives it where the server may fold one of that run's own queries, so that whether its digits are certain
+    /// is asked of what this step counts and not of the column alone.
+    /// </summary>
+    private static Value AsCounted(RowColumn column, SetKind? around) =>
+        InRunOf(column, around) is { IsUncertain: true } digits ? column.Value with { Digits = digits } : column.Value;
+
+    /// <summary>The operation the query numbered <paramref name="query"/> stands in directly; null when it isn't in <paramref name="node"/>.</summary>
+    private static SetKind? Around(SetNode node, int query) =>
+        node.Run.Select(part => part.Kind is not null ? Around(part, query) : part.Out[0] == query ? node.Kind : null).FirstOrDefault(k => k is not null);
+
+    /// <summary>One of the counts <see cref="DigitsOf(List{RowColumn}, SetNode, bool)"/> gives, from its fewest to its most; the type's where it isn't an int's.</summary>
+    private static IntDigits DigitsOf(List<RowColumn> columns, SetNode node, Func<SetDigits, Operand?> of) =>
+        IntDigits.Between(of(DigitsOf(columns, node, least: true))?.Digits ?? 10, of(DigitsOf(columns, node, least: false))?.Digits ?? 10);
 
     /// <summary>Why a column of a set operation's node may be null, given each query's own reasons.</summary>
     private static EquatableArray<IrNullReason> SetNulls(SetNode node, IReadOnlyList<EquatableArray<IrNullReason>> because)
@@ -308,7 +409,8 @@ internal sealed partial class Typer
         // Each query's value is converted to the column's type, which may overflow or round it to fewer places, NULL under the
         // caller's options; that is one more reason that query's value may be null, before INTERSECT and EXCEPT decide whose
         // nulls come out.
-        var combined = Chained([.. given.Select(c => (c.Value, c.Expression ?? new NullLiteral(), c.At))], queries: true);
+        var counted = columns.Select((c, i) => (Value: AsCounted(c, Around(node, i)), Column: c)).Where(c => !c.Column.IsNullLiteral);
+        var combined = Chained([.. counted.Select(c => (c.Value, c.Column.Expression ?? new NullLiteral(), c.Column.At))], least => DigitsOf(columns, node, least).Each);
         if (combined.Type is not { } type)
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{column}: {combined.Why}", at));
         var next = 0;
@@ -345,11 +447,10 @@ internal sealed partial class Typer
             }
         }
 
-        // A set operation is not folded to a constant: an int column of one counts 10 digits (observed:
-        // An_int_constant_counts_its_own_digits_beside_a_decimal).
+        var digits = type.Type == BuiltInType.Int ? DigitsOf(columns, node, c => c.Result) : IntDigits.OfType;
         return value.Shape is ScalarShape scalar
-            ? value with { Shape = scalar with { Type = scalar.Type with { Facets = WithValues(scalar.Type.Facets, SetValues(output, type, at)) } }, Digits = IntDigits.OfType }
-            : value with { Digits = IntDigits.OfType };
+            ? value with { Shape = scalar with { Type = scalar.Type with { Facets = WithValues(scalar.Type.Facets, SetValues(output, type, at)) } }, Digits = digits }
+            : value with { Digits = digits };
     }
 
     /// <summary>A value the server computes, of this type: never folded to a constant, so it counts its type's digits.</summary>
