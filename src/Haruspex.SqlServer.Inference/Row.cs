@@ -63,6 +63,9 @@ internal sealed record Row(EquatableArray<RowColumn> Columns, UnknownShape? Unli
     /// </summary>
     public Row? AsPlain { get; init; }
 
+    /// <summary>The row as it is where the query has no FROM and is a statement's own (<see cref="CountedAs.Statement"/>); null where it isn't such a query, or is one row at most whatever reads it.</summary>
+    public Row? AsStatement { get; init; }
+
     /// <summary>What from outside the query it looks up a row by a key with, so that it may repeat a row it is read for (<see cref="Cardinality.LookedUp(BoundQuery, ReadScope, bool, bool, bool)"/>).</summary>
     public KeyedBy LookedUp { get; init; }
 

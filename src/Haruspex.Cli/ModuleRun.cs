@@ -252,9 +252,7 @@ internal static class ModuleRun
     }
 
     /// <summary>Whether every source is a folder with no <c>.sql</c> file in it or below it.</summary>
-    public static bool NoScripts(IEnumerable<string> sources) => sources.All(s => Directory.Exists(s)
-        && !Directory.EnumerateFiles(s, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 })
-            .Any(f => f.EndsWith(".sql", StringComparison.OrdinalIgnoreCase)));
+    public static bool NoScripts(IEnumerable<string> sources) => sources.All(s => Directory.Exists(s) && !SqlScriptFolder.HasScripts(s));
 
     private static Outcome<string> Out(RunRequest request, Settings settings) =>
         (request.Out is { } given ? request.Resolve(given) : settings.Config.Out) is { } output

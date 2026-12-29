@@ -69,7 +69,7 @@ internal static class ScriptParser
             {
                 diagnostics.Add(new Diagnostic(
                     SourceCodes.ParseError,
-                    $"The server reads {quoted.Text} as {(setting ? "a name" : "a string")} the first time the batch runs and as {(setting ? "a string" : "a name")} the next, since a SET after it changes QUOTED_IDENTIFIER and the batch's GO has a count; so the script isn't read. Put the SET in a batch of its own.",
+                    $"The server reads {FragmentText.Shown(quoted)} as {(setting ? "a name" : "a string")} the first time the batch runs and as {(setting ? "a string" : "a name")} the next, since a SET after it changes QUOTED_IDENTIFIER and the batch's GO has a count; so the script isn't read. Put the SET in a batch of its own.",
                     new SourceLocation(file, quoted.Line, quoted.Column)));
                 return null;
             }
@@ -111,8 +111,8 @@ internal static class ScriptParser
         var fragment = new TSql170Parser(quotedIdentifier).Parse(new StringReader(text), out var errors, start.Offset, start.Line, start.Column);
 
         // A parse error is a position the parser gives, not a fragment: the one place a location is made from a line and column.
-        foreach (var error in errors)
-            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, error.Message, new SourceLocation(file, error.Line, error.Column)));
+        foreach (var (error, message) in SyntaxErrors.Shown(errors, text, start.Offset))
+            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, message, new SourceLocation(file, error.Line, error.Column)));
         return errors.Count == 0 ? ServerReading.AsServer(fragment as TSqlScript) : null;
     }
 
@@ -181,7 +181,7 @@ internal static class ScriptParser
                 var why = body ? "a SET in a module's body, which the server ignores and its parser doesn't" : "SET ANSI_DEFAULTS, which its parser doesn't follow";
                 diagnostics.Add(new Diagnostic(
                     SourceCodes.ParseError,
-                    $"The server reads {token.Text} as {(server ? "a name" : "a string")} where haruspex's parser would read it as {(server ? "a string" : "a name")}, after {why}; so the script isn't read.",
+                    $"The server reads {FragmentText.Shown(token)} as {(server ? "a name" : "a string")} where haruspex's parser would read it as {(server ? "a string" : "a name")}, after {why}; so the script isn't read.",
                     new SourceLocation(file, token.Line, token.Column)));
                 return null;
             }

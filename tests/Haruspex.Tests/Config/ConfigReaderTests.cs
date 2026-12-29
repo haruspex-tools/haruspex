@@ -85,6 +85,7 @@ public class ConfigReaderTests
               "objects": "strict",
               "check": { "unknowns": "fail" },
               "session": { "ansiWarnings": true, "concatNullYieldsNull": false, "numericRoundAbort": true },
+              "assume": { "scansFindEachKeyOnce": true },
               "naming": { "replace": [{ "pattern": "#$", "with": "Row" }], "case": "camel" },
               "schemas": {
                 "sales": { "include": ["get_*", "list_*",], "exclude": ["*_internal"] },
@@ -112,7 +113,7 @@ public class ConfigReaderTests
         Assert.Equal(Path.GetFullPath(Path.Combine(directory, "..", "generated")), config.Out);
         Assert.Equal(["sales", "Ledger.", "reference"], config.Schemas.Select(s => s.Name));
         Assert.Equal(["get_*", "list_*"], config.Schemas[0].Include!.Select(p => p.Pattern.Text));
-        Assert.Equal(11, config.Schemas[0].Include![0].At.Line);
+        Assert.Equal(12, config.Schemas[0].Include![0].At.Line);
         Assert.Equal(["*_internal"], config.Schemas[0].Exclude.Select(p => p.Pattern.Text));
         Assert.Equal("", config.Schemas[0].Prefix);
         Assert.Equal("Ledger", config.Schemas[1].Prefix);
@@ -120,6 +121,7 @@ public class ConfigReaderTests
         Assert.True(config.SelectsAnything);
         Assert.Equal(ObjectsPolicy.Strict, config.Objects);
         Assert.Equal(new SessionOptions(AnsiWarnings: true, ConcatNullYieldsNull: false, NumericRoundAbort: true), config.Session);
+        Assert.Equal(new Assumptions(ScansFindEachKeyOnce: true), config.Assume);
         Assert.Equal(NamingCase.Camel, config.Naming.Case);
         Assert.Equal("Row", Assert.Single(config.Naming.Replace).With);
 
@@ -251,6 +253,7 @@ public class ConfigReaderTests
         Assert.False(config.SelectsAnything);
         Assert.Equal(ObjectsPolicy.Strip, config.Objects);
         Assert.True(config.Session.IsNotKnown);
+        Assert.Equal(Assumptions.None, config.Assume);
         Assert.Equal(NamingRules.Default, config.Naming);
         Assert.Null(config.Source);
         Assert.Null(config.Out);
@@ -393,8 +396,8 @@ public class ConfigReaderTests
     {
         // The file as a whole, and its settings' types.
         { "[]", "haruspex.json:1:1: error HAR3005: must be an object." },
-        { """{ "colour": "red" }""", "haruspex.json:1:3: error HAR3004: colour: unknown setting \"colour\". The settings here are $schema, source, baseline, references, builds, collation, catalogCollation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge." },
-        { """{ "include": ["sales.*"] }""", "haruspex.json:1:3: error HAR3004: include: unknown setting \"include\". The settings here are $schema, source, baseline, references, builds, collation, catalogCollation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge." },
+        { """{ "colour": "red" }""", "haruspex.json:1:3: error HAR3004: colour: unknown setting \"colour\". The settings here are $schema, source, baseline, references, builds, collation, catalogCollation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, assume, check, acknowledge." },
+        { """{ "include": ["sales.*"] }""", "haruspex.json:1:3: error HAR3004: include: unknown setting \"include\". The settings here are $schema, source, baseline, references, builds, collation, catalogCollation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, assume, check, acknowledge." },
         { """{ "$schema": 1 }""", "haruspex.json:1:14: error HAR3005: $schema: must be a string." },
         { """{ "source": "" }""", "haruspex.json:1:13: error HAR3005: source: must not be empty." },
         { """{ "baseline": "" }""", "haruspex.json:1:15: error HAR3005: baseline: must not be empty." },
@@ -431,6 +434,11 @@ public class ConfigReaderTests
         { """{ "session": [] }""", "haruspex.json:1:14: error HAR3005: session: must be an object." },
         { """{ "session": { "ansiWarnings": "on" } }""", "haruspex.json:1:32: error HAR3005: session.ansiWarnings: must be true or false; leave the option out when it is not known." },
         { """{ "session": { "arithAbort": null } }""", "haruspex.json:1:30: error HAR3005: session.arithAbort: must be true or false; leave the option out when it is not known." },
+        // What is assumed: only what is built, each true or false; what is decided and not built says so.
+        { """{ "assume": true }""", "haruspex.json:1:13: error HAR3005: assume: must be an object." },
+        { """{ "assume": { "scansFindEachKeyOnce": "yes" } }""", "haruspex.json:1:39: error HAR3005: assume.scansFindEachKeyOnce: must be true or false." },
+        { """{ "assume": { "noRaces": true } }""", "haruspex.json:1:15: error HAR3004: assume.noRaces: unknown setting \"noRaces\". The settings here are scansFindEachKeyOnce." },
+        { """{ "assume": { "checksHoldUnderNolock": true } }""", "haruspex.json:1:15: error HAR3004: assume.checksHoldUnderNolock: unknown setting \"checksHoldUnderNolock\": this version of haruspex can't assume it. A row read with NOLOCK keeps no claim from a CHECK constraint. The settings here are scansFindEachKeyOnce." },
         { """{ "session": { "language": "us_english" } }""", "haruspex.json:1:16: error HAR3004: session.language: unknown setting \"language\". The settings here are ansiWarnings, arithAbort, concatNullYieldsNull, numericRoundAbort, unmask." },
 
         // The split into modules.

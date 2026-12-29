@@ -327,6 +327,17 @@
         }
       }
     },
+    "assume": {
+      "description": "What haruspex is to assume though SQL Server doesn't promise it, each off unless true. Each gives back claims that a rare race can break, and the IR and each generated file's header name it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scansFindEachKeyOnce": {
+          "description": "True, a scan is taken to find each key once, so a lookup by a whole key is one row at most however SQL Server reads it. While another session changes a row that the query reads, a result may still have two rows for one key, or lack it. Rows read with NOLOCK, at READ UNCOMMITTED or under FOR SYSTEM_TIME are never assumed so.",
+          "type": "boolean"
+        }
+      }
+    },
     "procedures": {
       "description": "Overrides per procedure, keyed by its two-part name (schema.name, with T-SQL brackets around a part that holds a dot). name and paths need a selected procedure; results alone may be declared for any procedure, in the project or not.",
       "type": "object",

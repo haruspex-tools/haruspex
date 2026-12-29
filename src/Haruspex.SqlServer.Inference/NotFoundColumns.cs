@@ -1,3 +1,4 @@
+using System.Globalization;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
@@ -35,8 +36,9 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="bindings">The run's binders.</param>
 /// <param name="types">The types of expressions, which hold each statement's CTEs for <paramref name="stored"/>.</param>
 /// <param name="stored">What says whether the server reads what an <c>UPDATE</c> sets.</param>
+/// <param name="refusal">The first refusal of a module or a query file, sure or not (<see cref="ModuleRefusals"/>), or null.</param>
 internal sealed partial class NotFoundColumns(
-    DatabaseModel model, Func<IReadOnlyList<ObjectName>> callers, CreatedModules created, Bindings bindings, OperandTypes types, WrittenColumns stored)
+    DatabaseModel model, Func<IReadOnlyList<ObjectName>> callers, CreatedModules created, Bindings bindings, OperandTypes types, WrittenColumns stored, Func<object, FoundRefusal?> refusal)
 {
     /// <summary>A column the server can't find, where it is read, and what decides when the server refuses it.</summary>
     /// <param name="Column">The binder's resolution: its detail and the error.</param>
@@ -453,11 +455,22 @@ internal sealed partial class NotFoundColumns(
             .ToList();
 
         var refused = Refused(queries, refusedObjects);
-        foreach (var (at, column, owner) in places)
+
+        // A file the server only parses isn't refused, and calls nothing either.
+        var parsed = queries.Where(q => FileSettings.IsOnlyParsed(q.Statements)).Select(q => q.Path).ToHashSet(StringComparer.Ordinal);
+        foreach (var (at, column, owner) in places.Where(p => !(p.Owner.Kind == "file" && parsed.Contains(p.Owner.Name)) && !(p.Found.Caller is { } caller && parsed.Contains(caller))))
         {
-            if (Warning(at, column, owner, refused) is { } message)
+            if (Warning(at, column, owner, refused, First(owner, queries)) is { } message)
                 yield return InferenceCodes.ColumnNotFound.At(at, message);
         }
+    }
+
+    /// <summary>Whether <paramref name="file"/> names a column the server can't find, whatever reports it: its error may be the first the file gives.</summary>
+    /// <param name="file">A query file walked.</param>
+    public bool IsIn(QueryFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return found.Keys.Any(k => k.At.File == file.Path);
     }
 
     /// <summary>
@@ -502,10 +515,24 @@ internal sealed partial class NotFoundColumns(
                 && (StatementNames.NamesColumn(body) || StatementNames.Refusing(body, model, f.Name.Schema) is not null || StatementNames.AsksWhatChanged(body) || LevelRefuses(body)))
             .Select(f => f.Name.ToString());
 
-    private string? Warning(SourceLocation at, Found column, Owner owner, HashSet<string> refused)
+    /// <summary>The first refusal of <paramref name="owner"/> for something other than a name it can't find, or null.</summary>
+    private FoundRefusal? First(Owner owner, IReadOnlyList<QueryFile> queries) =>
+        (owner.Module ?? (object?)queries.FirstOrDefault(q => owner.Kind == "file" && q.Path == owner.Name)) is { } text ? refusal(text) : null;
+
+    /// <param name="at">Where the column is read.</param>
+    /// <param name="column">The column.</param>
+    /// <param name="owner">What reads it.</param>
+    /// <param name="refused">The views and functions that may not be there.</param>
+    /// <param name="first">The first refusal of <paramref name="owner"/> for something else.</param>
+    private string? Warning(SourceLocation at, Found column, Owner owner, HashSet<string> refused, FoundRefusal? first)
     {
         var detail = Lowered(column.Column.Problem.Detail.TrimEnd('.'));
-        var error = column.Column.Refusal;
+
+        // Some refusals end the check, a variable set beside a column it can't hold among them, and the server gives no later one; after others it
+        // goes on and gives both (observed: BindingObservationTests.AfterARefusal). Which end it isn't kept here, so the message allows for one that comes before.
+        // A statement that may wait until it runs is passed over, so one after it comes first too. One for another object's sake, a type the server refuses, is named below.
+        var before = owner.Deferred && first is { IsForAnother: false, Why.Statement: var statementAt } && (statementAt is not { } place || Reaches(place, at) || MayWait());
+        var error = string.Create(CultureInfo.InvariantCulture, $"{column.Column.Refusal}{(before ? ", unless it finds another error first" : "")}");
         var file = owner.Kind == "file";
 
         // A type, XML schema collection or linked server SQL Server can't find refuses the module for itself, and its error may
@@ -573,6 +600,9 @@ internal sealed partial class NotFoundColumns(
 
         return RefusedAtCreate();
 
+        bool MayWait() => column.Temporary is not null
+            || (owner.Statements is { } statements && StatementAt(statements, at) is { } waiting && Absents(Bound(waiting), owner, refused).Any());
+
         string Refuses()
         {
             SaidRefused.Add(owner.Name);
@@ -583,6 +613,9 @@ internal sealed partial class NotFoundColumns(
         string RefusedAtCreate() => $"{Refuses()}: {detail} (error {error}).";
         string RefusedForOneOf(IReadOnlyList<Absent> others) => $"{Refuses()}: {detail} (error {error}), or, if it meets {Listed(others)} first and can't find it, for that.";
     }
+
+    /// <summary>Whether <paramref name="place"/> is at or before <paramref name="at"/> in their file.</summary>
+    private static bool Reaches(SourceLocation place, SourceLocation at) => place.Line < at.Line || (place.Line == at.Line && place.Column <= at.Column);
 
     /// <summary>An object that may not be there when the module is created, as a message names it.</summary>
     /// <param name="Name">Its name, with what it is where that is the reason: <c>the synonym shop.lines</c>.</param>

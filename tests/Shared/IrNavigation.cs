@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Haruspex.Ir;
 
 namespace Haruspex.TestSupport;
@@ -55,8 +56,11 @@ internal static class IrNavigation
     public static void AssertRefused(IrDocument doc, string call, string given, int error)
     {
         Assert.Null(doc.Objects[0].Results);
-        Assert.Contains(doc.Unknowns, u => u.Detail.Contains($"{call} is given {given}, which SQL Server refuses (error {error})", StringComparison.Ordinal));
+        Assert.Contains(doc.Unknowns, u => u.Detail.Contains($"{Shown(call)} is given {given}, which SQL Server refuses (error {error})", StringComparison.Ordinal));
     }
+
+    /// <summary>The SQL as a message shows it, which hides what each string or binary literal holds: <c>f(N'a')</c> as <c>f(N'…')</c>.</summary>
+    public static string Shown(string sql) => Regex.Replace(Regex.Replace(sql, "'(?:[^']|'')*'", "'…'"), "0x[0-9A-Fa-f]*", "0x…");
 
     /// <summary>Asserts nothing in the document is unknown, listing what is.</summary>
     public static void AllTyped(IrDocument doc) =>

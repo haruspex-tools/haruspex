@@ -362,7 +362,7 @@ internal sealed class SqlProject
             .ToList();
 
         // Inferred only to check their declarations against: what inference couldn't check of them is not this run's to report.
-        IrDocument? Declared() => others.Count == 0 ? null : IrInference.Infer(model, others, declarations, config.Session, columns: columns, endpoints: endpoints, parameters: parameters, functions: functions).Value;
+        IrDocument? Declared() => others.Count == 0 ? null : IrInference.Infer(model, others, declarations, config.Session, columns: columns, endpoints: endpoints, parameters: parameters, functions: functions, assumed: config.Assume).Value;
         var declaredDocument = Declared();
 
         // On a baseline, a declaration of a callee that isn't selected, whose results it infers otherwise, is left out before its
@@ -381,7 +381,7 @@ internal sealed class SqlProject
         }
 
         LeftOutOfBaseline = leftOut;
-        var inferred = IrInference.Infer(model, selected, declarations, config.Session, Queries, columns, endpoints, parameters, functions).Select(d => d with { Source = recorded(d.Source) });
+        var inferred = IrInference.Infer(model, selected, declarations, config.Session, Queries, columns, endpoints, parameters, functions, config.Assume).Select(d => d with { Source = recorded(d.Source) });
         // Each script the locations point into is recorded with its hash, for explain to match a file against before it shows a line.
         var applied = inferred.Then(document => ConfigApplication.Apply(document, config, Procedures, selectedByFile, outputDirectory, declaredDocument, Queries,
                 at => SourceLocation.TryParse(at, out var place) ? ProcedureAt(place) : null))

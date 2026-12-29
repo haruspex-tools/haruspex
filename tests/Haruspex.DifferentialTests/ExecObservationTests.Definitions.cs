@@ -1,4 +1,6 @@
+using System.Globalization;
 using Haruspex.DifferentialTests.Server;
+using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
 
@@ -77,6 +79,47 @@ public partial class ExecObservationTests
         Assert.Equal(
             "before: 7",
             (await Run(Script($"CREATE OR ALTER PROCEDURE dbo.obs_archive AS RETURN 0;\nGO\n{Real.Replace("ALTER", "CREATE OR ALTER", StringComparison.Ordinal)}"), "EXEC dbo.obs_archive @before = 7;")).ToString());
+    }
+
+    /// <summary>What defines <c>obs_item</c> after <c>obs_Item</c>, giving 'a' and not 1, and how each is read.</summary>
+    public static TheoryData<string, string, string> InAnotherCase { get; } = new()
+    {
+        { "CREATE PROCEDURE dbo.obs_Item AS SELECT 1 AS v;", "CREATE OR ALTER PROCEDURE dbo.obs_item AS SELECT 'a' AS v;", "EXEC dbo.obs_Item;" },
+        { "CREATE VIEW dbo.obs_Item AS SELECT 1 AS v;", "CREATE OR ALTER VIEW dbo.obs_item AS SELECT 'a' AS v;", "SELECT v FROM dbo.obs_Item;" },
+        { "CREATE FUNCTION dbo.obs_Item() RETURNS int AS BEGIN RETURN 1 END;", "CREATE OR ALTER FUNCTION dbo.obs_item() RETURNS varchar(5) AS BEGIN RETURN 'a' END;", "SELECT dbo.obs_Item() AS v;" },
+        { "CREATE PROCEDURE dbo.obs_Item AS SELECT 1 AS v;", "DROP PROCEDURE IF EXISTS dbo.obs_item;\nGO\nCREATE PROCEDURE dbo.obs_item AS SELECT 'a' AS v;", "EXEC dbo.obs_Item;" },
+        { "CREATE VIEW dbo.obs_Item AS SELECT 1 AS v;", "IF OBJECT_ID('dbo.obs_item') IS NOT NULL DROP VIEW dbo.obs_item;\nGO\nCREATE VIEW dbo.obs_item AS SELECT 'a' AS v;", "SELECT v FROM dbo.obs_Item;" },
+    };
+
+    [Theory]
+    [MemberData(nameof(InAnotherCase))]
+    public async Task A_definition_in_another_case_replaces_the_first_or_makes_a_second_object_by_the_collation(string first, string second, string read)
+    {
+        // No statement fails either way, so nothing but the collation says which a script does.
+        Assert.Equal("a", await Read("Latin1_General_100_CI_AS"));
+        Assert.Equal("1", await Read("Latin1_General_100_CS_AS"));
+
+        async Task<string?> Read(string collation)
+        {
+            var token = TestContext.Current.CancellationToken;
+            await using var scratch = await server.ScratchAsync(collation);
+            foreach (var batch in Script($"{first}\nGO\n{second}\nGO\nCREATE PROCEDURE dbo.obs_read AS {read}"))
+                await scratch.ExecuteAsync(batch, token);
+            await using var connection = await scratch.OpenAsync(token);
+            await using var command = new SqlCommand("EXEC dbo.obs_read;", connection);
+            return Convert.ToString(await command.ExecuteScalarAsync(token), CultureInfo.InvariantCulture);
+        }
+    }
+
+    [Theory]
+    [InlineData("ALTER PROCEDURE dbo.obs_item AS SELECT 'a' AS v;", 208)]
+    [InlineData("DROP PROCEDURE dbo.obs_item;", 3701)]
+    public async Task An_alter_or_a_drop_in_another_case_is_refused_where_case_counts(string statement, int refused)
+    {
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CS_AS");
+        var token = TestContext.Current.CancellationToken;
+        await scratch.ExecuteAsync("CREATE PROCEDURE dbo.obs_Item AS SELECT 1 AS v;", token);
+        Assert.Equal(refused, (await Assert.ThrowsAsync<SqlException>(() => scratch.ExecuteAsync(statement, token))).Number);
     }
 
     [Fact]

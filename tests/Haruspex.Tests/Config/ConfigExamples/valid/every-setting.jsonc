@@ -17,6 +17,7 @@
   "comments": "all",
   "check": { "unknowns": "fail" },
   "session": { "ansiWarnings": true, "arithAbort": true, "concatNullYieldsNull": true, "numericRoundAbort": false, "unmask": false },
+  "assume": { "scansFindEachKeyOnce": true },
   "acknowledge": [
     { "code": "HAR1008", "subject": "StampBuildInfo", "why": "it stamps the build's number and adds no scripts" },
     { "code": "HAR1008", "subject": "SignAssemblies", "why": "it signs the CLR assemblies and adds no scripts" },

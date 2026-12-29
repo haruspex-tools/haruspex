@@ -349,6 +349,8 @@ internal static class MssqlPrinter
             output.Append("// ").Append(Comment(builds)).Append('\n');
         if (IrSourceText.CompatibilityLevel(document.Source) is { } level)
             output.Append("// ").Append(Comment(level)).Append('\n');
+        foreach (var assumed in IrSourceText.Assumptions(document.Source))
+            output.Append("// ").Append(Comment(assumed)).Append('\n');
         if (options.ServerOnly)
             output.Append("import 'server-only'\n");
         output.Append("import sql from 'mssql'\n");

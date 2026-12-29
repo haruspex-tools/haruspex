@@ -40,7 +40,7 @@ dotnet run --project src/Haruspex.Cli -- generate tests/fixtures/orders/database
   returned (`sales.get_order.rows.verified.json`, "The rows SQL Server returned", below). It has a seed and
   runs, and the differential tests deploy it, call every procedure and check every value against the IR.
 - **A project for the CLI**: a fixture whose `haruspex.json` names a `source` folder (`Fixture.IsProject`; today `shop`,
-  `market`, `glossary`, `relays`, `tariffs`, `waybills` and `scales`). Its config chooses the procedures and names them, so what it must produce is the command's files, each as a
+  `market`, `glossary`, `relays`, `tariffs`, `waybills`, `scales` and `ferry`). Its config chooses the procedures and names them, so what it must produce is the command's files, each as a
   snapshot named for it: the IR (`haruspex.ir.verified.json`), one file for each emitter its config names
   (`haruspex.zod.verified.ts` and the rest) and the list of what the command wrote (`haruspex.files.verified.json`). A config
   that splits the output (`market`, `"split": "schema"`) writes a file for each module and emitter instead

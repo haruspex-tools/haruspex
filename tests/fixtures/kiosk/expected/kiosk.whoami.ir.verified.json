@@ -133,28 +133,28 @@
       "object": "kiosk.whoami",
       "path": "results[0][].host",
       "reason": "sqlcmd-variable",
-      "detail": "The literal 'kiosk-$(Region)' holds the SQLCMD variable $(Region), which a deployment replaces with its value, so its length, value and type are not the text's.",
+      "detail": "The literal '…' holds the SQLCMD variable $(Region), which a deployment replaces with its value, so its length, value and type are not the text's.",
       "at": "procedures/whoami.sql:6:8"
     },
     {
       "object": "kiosk.whoami",
       "path": "results[0][].region",
       "reason": "sqlcmd-variable",
-      "detail": "The literal '$(Region)' holds the SQLCMD variable $(Region), which a deployment replaces with its value, so its length, value and type are not the text's.",
+      "detail": "The literal '…' holds the SQLCMD variable $(Region), which a deployment replaces with its value, so its length, value and type are not the text's.",
       "at": "procedures/whoami.sql:4:8"
     },
     {
       "object": "kiosk.whoami",
       "path": "results[0][].region_length",
       "reason": "sqlcmd-variable",
-      "detail": "The literal '$(Region)' holds the SQLCMD variable $(Region), which a deployment replaces with its value, so its length, value and type are not the text's.",
+      "detail": "The literal '…' holds the SQLCMD variable $(Region), which a deployment replaces with its value, so its length, value and type are not the text's.",
       "at": "procedures/whoami.sql:7:12"
     },
     {
       "object": "kiosk.whoami",
       "path": "results[0][].region_n",
       "reason": "sqlcmd-variable",
-      "detail": "The literal N'$(Region)' holds the SQLCMD variable $(Region), which a deployment replaces with its value, so its length, value and type are not the text's.",
+      "detail": "The literal N'…' holds the SQLCMD variable $(Region), which a deployment replaces with its value, so its length, value and type are not the text's.",
       "at": "procedures/whoami.sql:5:8"
     }
   ],

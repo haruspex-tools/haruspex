@@ -201,7 +201,7 @@
           "maxLength": 4000
         },
         "body": {
-          "description": "Not known (json-shape-unknown): The body of the reply to EXEC sys.sp_invoke_external_rest_endpoint @url = @url, @method = N'GET', @res... is the service's, and is not known: its @url is built at run time: @url at procedures/linked_page.sql:4:50 may be any text. May be null: unknown (procedures/linked_page.sql:4:1). To change it: override its type under \"paths\" in the config file, with \"type\" and \"import\". Why: haruspex explain billing.linked_page body"
+          "description": "Not known (json-shape-unknown): The body of the reply to EXEC sys.sp_invoke_external_rest_endpoint @url = @url, @method = N'…', @respo... is the service's, and is not known: its @url is built at run time: @url at procedures/linked_page.sql:4:50 may be any text. May be null: unknown (procedures/linked_page.sql:4:1). To change it: override its type under \"paths\" in the config file, with \"type\" and \"import\". Why: haruspex explain billing.linked_page body"
         }
       },
       "required": [
@@ -224,7 +224,7 @@
       "type": "object",
       "properties": {
         "body": {
-          "description": "Not known (json-shape-unknown): The body of the reply to EXEC sys.sp_invoke_external_rest_endpoint @url = N'https://billing.example/v2... is the service's, and is not known: it sends to GET https://billing.example/v2/invoices, an operation of openapi/billing.json whose response is not known: the document lists responses for 200, 404 only and no default, so a reply of another status (a gateway's 401 or 429, a platform's 500) may hold any body: give the operation a default response, or the service \"unlisted\", the JSON Schema of such a body. May be null: unknown (procedures/list_invoices.sql:5:1). To change it: override its type under \"paths\" in the config file, with \"type\" and \"import\". Why: haruspex explain billing.list_invoices body"
+          "description": "Not known (json-shape-unknown): The body of the reply to EXEC sys.sp_invoke_external_rest_endpoint @url = N'…', @method = N'…', @respo... is the service's, and is not known: it sends to GET https://billing.example/v2/invoices, an operation of openapi/billing.json whose response is not known: the document lists responses for 200, 404 only and no default, so a reply of another status (a gateway's 401 or 429, a platform's 500) may hold any body: give the operation a default response, or the service \"unlisted\", the JSON Schema of such a body. May be null: unknown (procedures/list_invoices.sql:5:1). To change it: override its type under \"paths\" in the config file, with \"type\" and \"import\". Why: haruspex explain billing.list_invoices body"
         }
       },
       "required": [

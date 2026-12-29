@@ -22,6 +22,12 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
     /// </summary>
     public SchemaObjectName? Named { get; init; }
 
+    /// <summary>
+    /// Those of <see cref="Objects"/> that the collation only may take for an alias or a CTE of the write, so that the write may name no object by them:
+    /// <c>Cafe</c> in <c>UPDATE [Cafe] … FROM dbo.t AS [Café]</c>.
+    /// </summary>
+    public EquatableArray<SchemaObjectName> MayBeAlias { get; init; } = [];
+
     /// <summary>The name the write's columns are qualified by (<see cref="KnownAs(TableReference, FromClause?, NameComparison)"/>), but for a <c>MERGE</c>'s alias.</summary>
     public string? Known { get; init; }
 
@@ -42,6 +48,7 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(names);
         var objects = new List<SchemaObjectName>();
+        var mayBeAlias = new List<SchemaObjectName>();
         var temps = new List<LocalName>();
         LocalName? direct = null;
         string? unmodelled = null;
@@ -51,7 +58,7 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
             unmodelled = $"A write whose WITH names the CTE {repeated.ExpressionName.Value} after one whose name it may share is not modelled.";
         var ctes = with?.CommonTableExpressions.ToList() ?? [];
         Resolve(target, aliases: true, []);
-        return new DmlTarget([.. objects], [.. temps], direct, unmodelled) { Named = objects.Count == 1 && temps.Count == 0 && direct is null ? namedObject : null, Known = KnownAs(target, from, names) };
+        return new DmlTarget([.. objects], [.. temps], direct, unmodelled) { Named = objects.Count == 1 && temps.Count == 0 && direct is null ? namedObject : null, Known = KnownAs(target, from, names), MayBeAlias = [.. mayBeAlias] };
 
         // The CTEs a name surely means, or else every one it may mean, and whether it may mean none of them.
         (List<CommonTableExpression> Ctes, bool OrNone) CtesNamed(string one)
@@ -84,6 +91,7 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
                     break;
                 case NamedTableReference { SchemaObject: { SchemaIdentifier: null, DatabaseIdentifier: null, ServerIdentifier: null } name } named:
                     var one = name.BaseIdentifier.Value;
+                    var isMaybeAlias = false;
 
                     // UPDATE x … FROM t AS x: the target is the source of that alias. A source without an alias is its own name.
                     if (aliases && from is not null)
@@ -96,7 +104,10 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
                         }
 
                         foreach (var mayBe in sources.Where(s => Alias(s) is { } alias && names.Compare(alias, one) == NameMatch.Unsure))
+                        {
+                            isMaybeAlias = true;
                             Resolve(mayBe, aliases: false, seen);
+                        }
                     }
 
                     var (mayMean, orNone) = CtesNamed(one);
@@ -112,6 +123,8 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
                     {
                         objects.Add(name);
                         namedObject ??= name;
+                        if (isMaybeAlias || mayMean.Count > 0)
+                            mayBeAlias.Add(name);
                     }
 
                     break;
@@ -133,12 +146,14 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
         {
             foreach (var name in NamesRead(query))
             {
+                var isMaybeCte = false;
                 if (name is { SchemaIdentifier: null, DatabaseIdentifier: null, ServerIdentifier: null })
                 {
                     var (mayMean, orNone) = CtesNamed(name.BaseIdentifier.Value);
                     ReadCtes(mayMean, seen);
                     if (!orNone)
                         continue;
+                    isMaybeCte = mayMean.Count > 0;
                 }
 
                 if (Binder.Temporary(name) is { } temporary)
@@ -148,6 +163,8 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
                 else
                 {
                     objects.Add(name);
+                    if (isMaybeCte)
+                        mayBeAlias.Add(name);
                 }
             }
         }

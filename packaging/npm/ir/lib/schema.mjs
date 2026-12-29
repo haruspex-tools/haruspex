@@ -64,6 +64,15 @@ export const schema = /** @type {any} */ ({
      "type": "string",
      "minLength": 1
     },
+    "assumptions": {
+     "type": "array",
+     "minItems": 1,
+     "uniqueItems": true,
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
     "session": {
      "type": "object",
      "minProperties": 1,
@@ -130,6 +139,15 @@ export const schema = /** @type {any} */ ({
       "collation": {
        "type": "string",
        "minLength": 1
+      },
+      "assumptions": {
+       "type": "array",
+       "minItems": 1,
+       "uniqueItems": true,
+       "items": {
+        "type": "string",
+        "minLength": 1
+       }
       },
       "session": {
        "type": "object",
@@ -748,6 +766,15 @@ export const schema = /** @type {any} */ ({
            "required": [
             "collation"
            ]
+          },
+          {
+           "type": "object",
+           "properties": {
+            "assumptions": true
+           },
+           "required": [
+            "assumptions"
+           ]
           }
          ]
         },
@@ -773,6 +800,15 @@ export const schema = /** @type {any} */ ({
              },
              "required": [
               "collation"
+             ]
+            },
+            {
+             "type": "object",
+             "properties": {
+              "assumptions": true
+             },
+             "required": [
+              "assumptions"
              ]
             }
            ]
@@ -1100,6 +1136,15 @@ export const schema = /** @type {any} */ ({
            "required": [
             "collation"
            ]
+          },
+          {
+           "type": "object",
+           "properties": {
+            "assumptions": true
+           },
+           "required": [
+            "assumptions"
+           ]
           }
          ]
         },
@@ -1125,6 +1170,15 @@ export const schema = /** @type {any} */ ({
              },
              "required": [
               "collation"
+             ]
+            },
+            {
+             "type": "object",
+             "properties": {
+              "assumptions": true
+             },
+             "required": [
+              "assumptions"
              ]
             }
            ]
@@ -1418,6 +1472,15 @@ export const schema = /** @type {any} */ ({
            "required": [
             "collation"
            ]
+          },
+          {
+           "type": "object",
+           "properties": {
+            "assumptions": true
+           },
+           "required": [
+            "assumptions"
+           ]
           }
          ]
         },
@@ -1443,6 +1506,15 @@ export const schema = /** @type {any} */ ({
              },
              "required": [
               "collation"
+             ]
+            },
+            {
+             "type": "object",
+             "properties": {
+              "assumptions": true
+             },
+             "required": [
+              "assumptions"
              ]
             }
            ]
@@ -1700,6 +1772,15 @@ export const schema = /** @type {any} */ ({
             "required": [
              "collation"
             ]
+           },
+           {
+            "type": "object",
+            "properties": {
+             "assumptions": true
+            },
+            "required": [
+             "assumptions"
+            ]
            }
           ]
          },
@@ -1725,6 +1806,15 @@ export const schema = /** @type {any} */ ({
               },
               "required": [
                "collation"
+              ]
+             },
+             {
+              "type": "object",
+              "properties": {
+               "assumptions": true
+              },
+              "required": [
+               "assumptions"
               ]
              }
             ]

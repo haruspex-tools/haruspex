@@ -110,11 +110,12 @@ public class LostRowTests
     [InlineData("SELECT (SELECT TOP (1) t.a FROM dbo.k_table AS t) AS n")]
     [InlineData("DECLARE @t TABLE (n int NULL); INSERT @t VALUES (NULL); SELECT (SELECT TOP (1) u.q FROM @t UNPIVOT (q FOR w IN (n)) AS u) AS n")]
     [InlineData("SELECT dbo.plain() AS n")]
+    // An aggregate gives a row over the one that is lost, and one whatever it reads twice (observed: An_aggregate_over_the_lost_row_keeps_the_row_that_reads_it).
+    [InlineData("SELECT (SELECT MAX(u.q) FROM (SELECT MAX(k.a) AS n FROM dbo.k AS k) AS s UNPIVOT (q FOR w IN (n)) AS u) AS n")]
     public void One_that_loses_nothing_has_exactly_one(string query) => Assert.Equal(IrCardinality.One, Rows(query));
 
-    /// <summary>These are taken for lookups that may repeat the row, but none loses it.</summary>
+    /// <summary>This is taken for a lookup that may repeat the row, but it doesn't lose it.</summary>
     [Theory]
-    [InlineData("SELECT (SELECT MAX(u.q) FROM (SELECT MAX(k.a) AS n FROM dbo.k AS k) AS s UNPIVOT (q FOR w IN (n)) AS u) AS n")]
     [InlineData($"SELECT CASE WHEN EXISTS ({Lost}) THEN 1 ELSE 0 END AS n")]
     public void One_that_loses_nothing_but_may_be_repeated_has_at_least_one(string query)
     {

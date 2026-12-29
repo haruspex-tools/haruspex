@@ -182,6 +182,7 @@ public class IrReadersTests
         (typeof(IrSource), nameof(IrSource.Builds), Source, Source, null),
         (typeof(IrSource), nameof(IrSource.CompatibilityLevel), Source, Source, null),
         (typeof(IrSource), nameof(IrSource.Collation), Source, null, null),
+        (typeof(IrSource), nameof(IrSource.Assumptions), Source, null, null),
         (typeof(IrSource), nameof(IrSource.Path), Source, Source, Provenance),
         (typeof(IrSource), nameof(IrSource.Paths), Source, Source, null),
         (typeof(IrSource), nameof(IrSource.Files), Source, Source, Provenance),
@@ -264,7 +265,7 @@ public class IrReadersTests
     [Fact]
     public void Every_property_of_the_ir_is_read_by_the_fit_and_the_comparison_or_listed_with_the_reason_it_is_not()
     {
-        // What is found of the whole document, a changed collation, is of what the parameters send.
+        // What is found of the whole document, a changed collation or assumption, is read beside the parameters.
         var results = Read(Fit(f => f.Change.Object.Length > 0 && !f.Change.Path.StartsWith("parameters", StringComparison.Ordinal)));
         var parameters = Read(Fit(f => !f.Change.Path.StartsWith("results", StringComparison.Ordinal)));
         var comparison = Read([(one, other) => [.. IrComparison.Compare(one, other).Select(c => c.ToString())]]);

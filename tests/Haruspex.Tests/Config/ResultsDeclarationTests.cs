@@ -375,7 +375,7 @@ public class ResultsDeclarationTests
     }
 
     [Theory]
-    [InlineData("rpt.staged", "the call at procedures.sql:14:1, which is not followed: EXEC (N'SELECT 1') runs dynamic SQL")]
+    [InlineData("rpt.staged", "the call at procedures.sql:14:1, which is not followed: EXEC (N'…') runs dynamic SQL")]
     // Under INSERT … EXEC, rpt.search's own dynamic SQL is the call not followed: its result sets go into #s too.
     [InlineData("rpt.staged_through", "the call at procedures.sql:3:1, which is not followed: EXEC sp_executesql @sql runs dynamic SQL")]
     public void An_unknowable_exec_under_insert_exec_is_a_warning_naming_the_statement(string procedure, string statement)

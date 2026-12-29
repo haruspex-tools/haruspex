@@ -80,7 +80,7 @@
             {
               "rule": "parameter",
               "at": "procedures/set_mode.sql:4:30",
-              "detail": "JSON_VALUE(@options, 'strict $.mode') reads JSON null as NULL."
+              "detail": "JSON_VALUE(@options, '…') reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -113,7 +113,7 @@
             {
               "rule": "parameter",
               "at": "procedures/set_mode.sql:5:33",
-              "detail": "JSON_QUERY(@options, '$.limits') reads JSON null as NULL."
+              "detail": "JSON_QUERY(@options, '…') reads JSON null as NULL."
             }
           ]
         }
@@ -171,7 +171,7 @@
       "object": "crate.set_mode",
       "path": "results[0][].limits",
       "reason": "json-shape-unknown",
-      "detail": "Its type is known, and it may be null because of an unknown here: JSON_QUERY(@options, '$.limits') reads JSON that is not built here or declared, so its shape is unknown.",
+      "detail": "Its type is known, and it may be null because of an unknown here: JSON_QUERY(@options, '…') reads JSON that is not built here or declared, so its shape is unknown.",
       "at": "procedures/set_mode.sql:5:33"
     }
   ],

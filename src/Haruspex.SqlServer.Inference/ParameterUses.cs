@@ -32,10 +32,11 @@ namespace Haruspex.SqlServer.Inference;
 internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Binder binder)
 {
     /// <summary>
-    /// Each use, once, by where the parameter is and how it is used there: one place may be several uses, as <c>@p IN (1, 2.5)</c>
-    /// compares <c>@p</c> with each value, and each must agree for the type to be decided.
+    /// Each use, once, by where the parameter is, how it is used there and where what it is used with is: one place may be several uses, as
+    /// <c>@p IN (1, 2.5)</c> compares <c>@p</c> with each value, and each must agree for the type to be decided. The last of the three tells them apart, since
+    /// how a use is said is cut short.
     /// </summary>
-    private readonly Dictionary<(SourceLocation At, string How), ParameterUse> found = [];
+    private readonly Dictionary<(SourceLocation At, string How, int With), ParameterUse> found = [];
 
     /// <summary>For a parameter passed to a procedure or a function a script changes, which gives it no type, the first such use and why.</summary>
     private readonly Dictionary<LocalName, string> doubted = [];
@@ -206,7 +207,7 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
         if (Parameter(one, scope) is not { } parameter || !IsColumnOrLiteral(other) || Typed(other, scope, typer) is not { } type)
             return;
         if (ParameterRules.Compared(type, how) is { } taken)
-            Add(parameter, taken, $"compared with {FragmentText.OneLine(other)}");
+            Add(parameter, taken, $"compared with {FragmentText.OneLine(other)}", other);
     }
 
     /// <summary>
@@ -222,7 +223,7 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
             if (Parameter(one, scope) is { } parameter && IsColumnOrLiteral(other) && Typed(other, scope, typer) is { } type
                 && ParameterRules.Arithmetic(type, binary.BinaryExpressionType) is { } taken)
             {
-                Add(parameter, taken, $"in {FragmentText.OneLine(binary)}");
+                Add(parameter, taken, $"in {FragmentText.OneLine(binary)}", other);
             }
         }
     }
@@ -340,10 +341,12 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
         }
     }
 
-    private void Add(Used parameter, ScalarType type, string how)
+    /// <summary>Keeps a use.</summary>
+    /// <param name="with">The operand that gives the type, where one place may have several.</param>
+    private void Add(Used parameter, ScalarType type, string how, ScalarExpression? with = null)
     {
         var at = source.At(parameter.At);
-        found.TryAdd((at, how), new ParameterUse(parameter.Name, type, how, at));
+        found.TryAdd((at, how, with?.StartOffset ?? -1), new ParameterUse(parameter.Name, type, how, at));
     }
 
     // ---- what an operand is ------------------------------------------------------------------------------------------

@@ -178,8 +178,8 @@ module, named from its file by the naming rules: `get_order_card.sql` is named G
 }
 ```
 
-A query file is one batch, run through `sp_executesql` as it is written, with no `GO`
-([HAR1014](diagnostics/HAR1014.md)). Its parameters are the variables it uses without declaring. Each is typed from its uses,
+A query file is one batch, run through `sp_executesql` as it is written. A `GO` between two statements or one with a count is an
+error ([HAR1014](diagnostics/HAR1014.md)); one at the end or the start of the file is left out of what is sent. Its parameters are the variables it uses without declaring. Each is typed from its uses,
 as SQL Server's own `sp_describe_undeclared_parameters` types it: compared with a column, `where o.order_id = @order_id`, it takes
 the column's type, `int`; passed to a procedure, the procedure's parameter's type; and so on
 ([the rules](../src/Haruspex.SqlServer.Inference/README.md#query-files)). Where nothing in the file decides a parameter's type,
@@ -478,6 +478,7 @@ can tell from its first lines whether it applies. A file that uses every setting
   "comments": "surprises",                  // or "none", "all"; see "Comments"
 
   "session": { "ansiWarnings": true },      // what the callers' connections set; see "The callers' session"
+  "assume": { "scansFindEachKeyOnce": true }, // a race you accept; see "What you accept"
 
   "check": { "unknowns": "report" },        // or "fail"; see "What check fails on"
 
@@ -1548,6 +1549,41 @@ assumed. A procedure that sets one of these options otherwise in its body overri
 returns; haruspex then leaves its results unknown. Other options that change no claim haruspex makes (`DATEFIRST`,
 `LANGUAGE`, `DATEFORMAT`) are not settings; writing one is an unknown setting.
 
+## What you accept: `assume`
+
+**For a team that can't change the SQL, and would sooner have a useful type than one that allows for a rare race.** Without this setting haruspex claims only what SQL Server guarantees. Some results are wrong only when another
+connection writes at the wrong moment, and you may decide to live with that. Leave it out unless you have.
+
+```jsonc
+"assume": {
+  "scansFindEachKeyOnce": true
+}
+```
+
+**`scansFindEachKeyOnce`.** SQL Server may find one row by reading a whole index from end to end, a scan. While another connection changes that row, or replaces it by one with the same key, the scan can meet the key twice or not at all, so a query for one row returns two rows, or none.
+So haruspex types such a query as any number of rows, and says so ([HAR2112](diagnostics/HAR2112.md)). With the setting it is one row at most:
+
+```sql
+SELECT l.due, b.title
+FROM lend.loan AS l
+LEFT JOIN lend.book AS b ON b.book_id = l.book_id
+WHERE l.loan_id = @loan_id;
+```
+
+What you accept with it: now and then, while another connection is changing or replacing a row that the query reads, the result has two rows for one key, or lacks it.
+
+- **If you can change the query, write `SELECT TOP (1)` instead.** It never gives two rows, whatever other connections do. It can still miss the one.
+- **Two rows make the generated function throw**, since its schema has one at most. An application that takes the types alone, or doesn't run the schema, gets the second row under a type that rules it out.
+- **A wrong value that breaks no claim comes through.** A `COUNT(*)` or a `SUM` may include a row twice, and nothing shows it. That is so without the setting too.
+- **A missed row looks like a row that isn't there.** Only where the result is exactly one row, after a check that holds the row, does the call fail.
+- **It doesn't cover `NOLOCK`, `READ UNCOMMITTED` or `FOR SYSTEM_TIME`.** A key read so proves nothing, with the setting or without it, nor does one read through a view or a function that does so anywhere inside, or that haruspex can't read
+  ([the full list, and why](decisions/0245-a-team-can-accept-a-rare-race-by-name.md)).
+
+It holds for the whole project, and for a baseline read from its source. `true` or `false`; `false` is the same as leaving it out. The IR lists what is assumed (`source.assumptions`), each generated file's header says it, and `check` fails when it changes. Against a baseline given as an
+IR file that was made under another setting, `check` warns ([HAR6027](diagnostics/HAR6027.md)), since a result may then fit only by what is assumed.
+
+`checksHoldUnderNolock` is refused. It is to let a row read with `NOLOCK` keep what a `CHECK` proves, and it isn't built.
+
 ## What the IR records of each setting
 
 **For a reader of `haruspex.ir.json`** who wants to know which setting made a claim. The IR names some things in its own words,
@@ -1577,6 +1613,7 @@ so a setting and what it leaves in the document don't always share a name. Setti
 | `endpoints` | `declarations.endpoints`, and an override `endpoint-json` |
 | `services` | an override `endpoint-json` on each object that reads an operation's response, and `declarations.endpoints`, one for each operation such a claim rests on, with `document` naming the service's `url` and its `openapi` document |
 | `session` | `source.session` |
+| `assume` | `source.assumptions`, the names that are `true`, sorted |
 
 The IR's own list of what rests on a person's word, rather than on the source, is in
 [its specification](../src/Haruspex.Ir/README.md#what-rests-on-a-persons-word).

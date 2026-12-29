@@ -31,4 +31,10 @@ public sealed record Redefinition(ObjectName Name, RedefiningStatement Statement
 
     /// <summary>The name that some text writes as neither this object's nor another's, but which may be either's; null for any other change.</summary>
     public Respelling? Respelling { get; init; }
+
+    /// <summary>
+    /// The name an earlier definition in the script gives, which differs from the one this statement writes in case alone: the two are one object or two by whether the
+    /// database's collation counts case, which isn't known. Null for any other change.
+    /// </summary>
+    public ObjectName? InAnotherCaseThan { get; init; }
 }

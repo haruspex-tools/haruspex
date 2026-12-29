@@ -16,12 +16,14 @@ internal static class ReturnedTypes
     /// <param name="results">What the call returned.</param>
     /// <param name="declared">Whether haruspex was told of the database's collation
     /// (<see cref="Inference.Collation"/>).</param>
-    public static IEnumerable<(string Signature, string Message)> Differences(IrDocument ir, IrObject target, IReadOnlyList<ObservedResultSet> results, bool declared)
+    /// <param name="schema">The script of the schema.</param>
+    /// <param name="procedure">The procedure's <c>CREATE PROCEDURE</c>.</param>
+    public static IEnumerable<(string Signature, string Message)> Differences(IrDocument ir, IrObject target, IReadOnlyList<ObservedResultSet> results, bool declared, string schema, string procedure)
     {
         foreach (var (path, sql, observed) in Columns(ir, target, results))
         {
             var (ours, theirs) = (Plain(sql), Plain(observed));
-            if (ours == theirs || (!declared && IsWidest(ours, theirs)))
+            if (ours == theirs || MayBeLonger(path[(path.LastIndexOf('.') + 1)..], ours, theirs, declared, schema, procedure))
                 continue;
             var (ourName, theirName) = (ours.Split('(')[0], theirs.Split('(')[0]);
             yield return (
@@ -52,13 +54,21 @@ internal static class ReturnedTypes
 
     /// <summary>
     /// Whether haruspex claims a string longer than SQL Server makes it, as it does for one cut by characters whose collation
-    /// it isn't told (decision 0243). Told of it, it claims the length exactly, so a longer one is then a finding.
+    /// it doesn't know (decision 0243).
     /// </summary>
     /// <param name="ours">The IR's type.</param>
     /// <param name="theirs">The server's.</param>
     public static bool IsWidest(string ours, string theirs) =>
         ours.Split('(', ')') is ["varchar" or "nvarchar", var claimed, _] && theirs.Split('(', ')') is [var name, var made, _] && ours.StartsWith(name + "(", StringComparison.Ordinal)
         && int.TryParse(claimed, CultureInfo.InvariantCulture, out var longest) && int.TryParse(made, CultureInfo.InvariantCulture, out var length) && longest > length;
+
+    /// <summary>
+    /// Whether a column's type may be longer than SQL Server's: any string's where the collation isn't declared. Told of it,
+    /// haruspex claims the length exactly but for a string cut out of a computed column (<see cref="ComputedCuts"/>), so any
+    /// other that is longer is a finding.
+    /// </summary>
+    public static bool MayBeLonger(string column, string ours, string theirs, bool declared, string schema, string procedure) =>
+        IsWidest(ours, theirs) && (!declared || ComputedCuts.Of(schema, procedure).Contains(column));
 
     // The driver reports numeric as decimal, which are one type under two names.
     private static string Plain(string type)

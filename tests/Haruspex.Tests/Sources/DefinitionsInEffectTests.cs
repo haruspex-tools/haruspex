@@ -26,6 +26,13 @@ public class DefinitionsInEffectTests
         return SqlScriptFolder.Read(dir.Path);
     }
 
+    private static SchemaReadResult ReadUnder(string? collation, string script)
+    {
+        using var dir = new TempDirectory();
+        dir.File("item.sql", script);
+        return SqlScriptFolder.Read(dir.Path, collation: collation, catalogCollation: collation is null ? null : CatalogCollations.DatabaseDefault);
+    }
+
     private static Procedure Archive(SchemaReadResult read) => read.Model.FindProcedure(ArchiveOrders) ?? throw new InvalidOperationException("No shop.archive_orders.");
 
     [Fact]
@@ -344,5 +351,71 @@ public class DefinitionsInEffectTests
         Assert.Equal("shop.bin_small", Target(read));
         Assert.Equal(SourceCodes.DefinedTwice, Assert.Single(two.Diagnostics).Code);
         Assert.Empty(two.Model.Synonyms);
+    }
+
+    private const string Counts = "Latin1_General_100_CS_AS";
+    private const string Ignores = "Latin1_General_100_CI_AS";
+
+    /// <summary>A definition, and one of a name in another case that the server takes without an error whether the two are one or not.</summary>
+    public static TheoryData<string, string> InAnotherCase { get; } = new()
+    {
+        { "create procedure shop.Item as select 1 as v;", "create or alter procedure shop.item as select 'a' as v;" },
+        { "create procedure shop.Item as select 1 as v;", "create or alter procedure SHOP.Item as select 'a' as v;" },
+        { "create or alter procedure shop.Item as select 1 as v;", "create or alter procedure shop.item as select 'a' as v;" },
+        { "create view shop.Item as select 1 as v;", "create or alter view shop.item as select 'a' as v;" },
+        { "create function shop.Item() returns int as begin return 1 end;", "create or alter function shop.item() returns varchar(5) as begin return 'a' end;" },
+        { "create procedure shop.Item as select 1 as v;", "drop procedure if exists shop.item;\nGO\ncreate procedure shop.item as select 'a' as v;" },
+        { "create view shop.Item as select 1 as v;", "if object_id('shop.item') is not null drop view shop.item;\nGO\ncreate view shop.item as select 'a' as v;" },
+    };
+
+    [Theory]
+    [MemberData(nameof(InAnotherCase))]
+    public void A_definition_in_another_case_is_a_second_object_where_case_counts_and_a_doubt_where_that_is_not_known(string first, string second)
+    {
+        var script = $"{first}\nGO\n{second}";
+
+        var replaced = ReadUnder(Ignores, script);
+        Assert.Empty(replaced.Diagnostics);
+        Assert.Null(Item(replaced).Redefinition);
+        Assert.NotEqual(1, Item(replaced).At);
+
+        var twice = Assert.Single(ReadUnder(Counts, script).Diagnostics);
+        Assert.Equal(SourceCodes.DefinedTwice, twice.Code);
+        Assert.Contains("differ only in case", twice.Message, StringComparison.Ordinal);
+
+        var either = ReadUnder(null, script);
+        Assert.Empty(either.Diagnostics);
+        Assert.Equal(new ObjectName("shop", "Item").ToString(), Item(either).Redefinition?.InAnotherCaseThan?.ToString());
+    }
+
+    [Theory]
+    [InlineData("alter procedure shop.item as select 'b' as v;")]
+    [InlineData("create or alter procedure shop.item as select 'b' as v;")]
+    [InlineData("create or alter procedure shop.Item as select 'b' as v;")]
+    [InlineData("drop procedure shop.item;")]
+    [InlineData("drop procedure shop.item;\nGO\ncreate procedure shop.item as select 'b' as v;")]
+    public void Nothing_later_in_the_script_settles_whether_two_names_are_one_object(string later)
+    {
+        var read = ReadUnder(null, $"create procedure shop.Item as select 1 as v;\nGO\ncreate or alter procedure shop.item as select 'a' as v;\nGO\n{later}");
+
+        Assert.Empty(read.Diagnostics);
+        Assert.NotNull(Item(read).Redefinition?.InAnotherCaseThan);
+    }
+
+    [Theory]
+    [InlineData("drop procedure if exists shop.item;\nGO\ncreate procedure shop.Item as select 1 as v;")]
+    [InlineData("create procedure shop.Item as return 0;\nGO\nalter procedure shop.item as select 1 as v;")]
+    public void A_name_in_another_case_that_the_server_would_refuse_or_that_finds_nothing_is_no_doubt(string script)
+    {
+        var read = ReadUnder(null, script);
+
+        Assert.Empty(read.Diagnostics);
+        Assert.Null(Item(read).Redefinition);
+    }
+
+    private static (Redefinition? Redefinition, int At) Item(SchemaReadResult read)
+    {
+        var item = Assert.Single(read.Model.Procedures.Concat<SchemaObject>(read.Model.Functions).Concat(read.Model.Views));
+        return (item switch { Procedure procedure => procedure.Redefinition, Function function => function.Redefinition, View view => view.Redefinition, _ => null }, item.Span.Start.Line);
     }
 }

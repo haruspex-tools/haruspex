@@ -36,7 +36,7 @@
                   {
                     "rule": "parameter",
                     "at": "procedures/mark_crate.sql:7:10",
-                    "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+                    "detail": "OPENJSON(@mark) WITH ( code varchar(3) '…', tracking nvarchar(3) '…', sealed ... reads JSON null as NULL."
                   }
                 ]
               }
@@ -126,7 +126,7 @@
             {
               "rule": "parameter",
               "at": "procedures/mark_crate.sql:15:48",
-              "detail": "JSON_VALUE(@mark, '$.owner') reads JSON null as NULL."
+              "detail": "JSON_VALUE(@mark, '…') reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -183,7 +183,7 @@
             {
               "rule": "parameter",
               "at": "procedures/mark_crate.sql:7:10",
-              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '…', tracking nvarchar(3) '…', sealed ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -248,7 +248,7 @@
             {
               "rule": "parameter",
               "at": "procedures/mark_crate.sql:7:10",
-              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '…', tracking nvarchar(3) '…', sealed ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -298,7 +298,7 @@
             {
               "rule": "parameter",
               "at": "procedures/mark_crate.sql:7:10",
-              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '…', tracking nvarchar(3) '…', sealed ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -357,7 +357,7 @@
             {
               "rule": "parameter",
               "at": "procedures/mark_crate.sql:7:10",
-              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '…', tracking nvarchar(3) '…', sealed ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -422,7 +422,7 @@
             {
               "rule": "parameter",
               "at": "procedures/mark_crate.sql:7:10",
-              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '…', tracking nvarchar(3) '…', sealed ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -472,7 +472,7 @@
             {
               "rule": "parameter",
               "at": "procedures/mark_crate.sql:7:10",
-              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '…', tracking nvarchar(3) '…', sealed ... reads JSON null as NULL."
             }
           ],
           "reads": [
@@ -530,7 +530,7 @@
             {
               "rule": "parameter",
               "at": "procedures/mark_crate.sql:7:10",
-              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '…', tracking nvarchar(3) '…', sealed ... reads JSON null as NULL."
             }
           ],
           "reads": [

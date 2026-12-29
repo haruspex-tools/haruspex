@@ -146,15 +146,9 @@ public partial class RefusedObjectTests
                 Assert.Null(Object(doc, reader).Results);
         }
 
-        if (kind == "file")
-        {
-            Assert.Empty(Refusals(outcome));
-            return;
-        }
-
         var warning = Assert.Single(Refusals(outcome));
         Assert.Equal($"{name}: {why}, so the {noun}; {remedy}.", warning.Message);
-        Assert.Equal(("defined.sql", 1, 1), Where(warning));
+        Assert.Equal((kind == "file" ? "q.sql" : "defined.sql", 1, 1), Where(warning));
     }
 
     [Theory]
@@ -313,10 +307,7 @@ public partial class RefusedObjectTests
                 Assert.Contains($"SQL Server refuses to create the project's trigger dbo.m on dbo.audit (defined.sql:1:1): {construct} needs compatibility level {from}", Assert.Single(below.Outcome.Expected().Unknowns, u => u.Object == below.Reader).Detail, StringComparison.Ordinal);
             else
                 Assert.Contains(below.Outcome.Expected().Unknowns, u => u.Object == below.Reader && u.Detail == detail);
-            if (kind == "file")
-                Assert.Empty(Refusals(below.Outcome));
-            else
-                Assert.Equal(detail, Assert.Single(Refusals(below.Outcome)).Message);
+            Assert.Equal(detail, Assert.Single(Refusals(below.Outcome)).Message);
 
             if (query.Contains("(SELECT 1) AS d", StringComparison.Ordinal))
                 continue;

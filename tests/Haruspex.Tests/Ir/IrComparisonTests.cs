@@ -325,6 +325,19 @@ public partial class IrComparisonTests
     }
 
     [Fact]
+    public void What_is_assumed_is_a_claim_of_the_whole_document_and_of_its_baseline()
+    {
+        var hand = Hand(new() { ["Row"] = Row(Field("id", Int)) }, "Row");
+        IrDocument Assumed(string[] own, string[] baseline) =>
+            hand with { Source = hand.Source with { Assumptions = [.. own], Baseline = new IrSource("tsql") { Assumptions = [.. baseline] } } };
+
+        Assert.Equal(["source.assumptions: changed from none declared to scansFindEachKeyOnce"], Changes(Assumed([], []), Assumed(["scansFindEachKeyOnce"], [])));
+        Assert.Equal(["source.assumptions: changed from scansFindEachKeyOnce to none declared"], Changes(Assumed(["scansFindEachKeyOnce"], []), Assumed([], [])));
+        Assert.Equal(["source.baseline.assumptions: changed from none declared to scansFindEachKeyOnce"], Changes(Assumed([], []), Assumed([], ["scansFindEachKeyOnce"])));
+        Assert.Empty(IrComparison.Compare(Assumed(["b", "a"], []), Assumed(["a", "b"], [])));
+    }
+
+    [Fact]
     public void The_declared_compatibility_level_is_a_claim_of_the_whole_document_and_of_its_baseline()
     {
         var hand = Hand(new() { ["Row"] = Row(Field("id", Int)) }, "Row");

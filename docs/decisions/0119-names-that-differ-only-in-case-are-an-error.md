@@ -46,5 +46,16 @@ temporary table whose name differs only in case from one the caller holds is not
 it are unknown, naming both (`Walker.CaseVariantTemps`). A callee that only reads `#T` is followed: on a case-sensitive server
 the read fails, so no type it is given is wrong.
 
-**In the code:** `CaseVariants`, `SchemaDeclarations.Twice`, `Walker.CaseVariantTemps`; tests in `CaseVariantsTests`,
+**Added 28 Dec 2026: a definition that replaces another.** A second `CREATE` of a name in another case is refused where case doesn't count, so it is an error whatever
+the collation. `CREATE OR ALTER` isn't: it replaces `dbo.Cafe` by `dbo.cafe` there, and makes a second object where case counts, without an error either way. The same holds of a
+`CREATE` after a `DROP … IF EXISTS` or a drop under `OBJECT_ID` that names the object in another case (observed: `ExecObservationTests.Definitions.cs`). The reader took each for a
+replacement. Now the collation says: one that ignores case makes it a replacement, one that counts case makes it HAR1002, and where that isn't known the definition is in doubt, so
+what reads it is unknown. An error there would stop projects that deploy, since most databases ignore case. Nothing later in the script settles the doubt, as each statement may be
+about either object. An `ALTER`, or a `DROP` without `IF EXISTS`, is refused where the name isn't the object's (208, 3701), so an `ALTER` is still taken for the object's.
+
+A plain `CREATE` of a name in another case isn't an error where what it follows may have been rolled back ([decision 0264](0264-a-definition-counts-only-where-it-is-surely-committed.md)):
+whether it was, and whether case counts, decide between one object and two (observed: `UncommittedDefinitionObservationTests`). So the object is in doubt for the rest of the script, for the transaction. Nor is one after only
+an `ALTER`, unless case surely counts, and that `ALTER` is the doubt.
+
+**In the code:** `CaseVariants`, `SchemaDeclarations.Twice`, `ScriptDefinitions`, `Walker.CaseVariantTemps`; tests in `CaseVariantsTests`,
 `SqlProjectTests`, `ConstructTests.CaseVariants.cs`, `BindingObservationTests` and `NameComparisonObservationTests`.

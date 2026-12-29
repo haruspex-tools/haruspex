@@ -158,7 +158,7 @@ public partial class ExpressionObservationTests(SqlServerFixture server)
     {
         // COALESCE(x, y) is CASE WHEN x IS NOT NULL THEN x ELSE y END, which evaluates a subquery x twice: the test may see a
         // value and the result NULL. A subquery that is NULL half the time, read 2,000 times, makes COALESCE NULL about a
-        // quarter of the time though its last argument is 0. ISNULL reads it once and is never NULL.
+        // quarter of the time though its last argument is 0. ISNULL of it was never NULL.
         var outcome = await Run("""
             SELECT SUM(CASE WHEN c IS NULL THEN 1 ELSE 0 END) AS coalesce_nulls, SUM(CASE WHEN i IS NULL THEN 1 ELSE 0 END) AS isnull_nulls
             FROM (SELECT COALESCE((SELECT CASE WHEN CRYPT_GEN_RANDOM(1) < 0x80 THEN 1 END), 0) AS c,

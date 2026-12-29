@@ -44,7 +44,12 @@ public class KeyScanTests
     private static IrResult Last(string tables, string body) =>
         (InferProcedure.Infer("dbo.p", [("tables.sql", tables), ("p.sql", $"CREATE PROCEDURE dbo.p @id int AS BEGIN {body} END")]).Objects[0].Results ?? throw new InvalidOperationException("Unknown results."))[^1];
 
-    private static IrCardinality Rows(string index, string body) => Last(Tables(index), body).Cardinality;
+    private static IrCardinality Rows(string index, string body)
+    {
+        var rows = Last(Tables(index), body).Cardinality;
+        AssumedScans.ComesBack(rows, ("tables.sql", Tables(index)), ("p.sql", $"CREATE PROCEDURE dbo.p @id int AS BEGIN {body} END"));
+        return rows;
+    }
 
     /// <summary>The kinds that leave the clustered key a claim, and those that don't: a view that joins the table to another, or that may.</summary>
     private static readonly string[] Alone = [Columnstore, IndexedView];
