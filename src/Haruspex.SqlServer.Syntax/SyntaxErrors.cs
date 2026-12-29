@@ -25,7 +25,7 @@ public static class SyntaxErrors
         ArgumentNullException.ThrowIfNull(errors);
         if (errors.Count == 0)
             return [];
-        var tokens = new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(new StringReader(text), out var unread) ?? [];
+        var tokens = new SqlParser(true).GetTokenStream(new StringReader(text), out var unread) ?? [];
         return [.. errors.Select(e => (e, Shown(e, text, tokens, e.Offset - start, unread.Count == 0)))];
     }
 
@@ -37,7 +37,7 @@ public static class SyntaxErrors
                 return "Expected but did not find a closing quotation mark after the character string that starts here.";
             case OpenName:
                 return "Expected but did not find a closing bracket or quotation mark after the name that starts here.";
-            case OpenComment or UnnamedArgument:
+            case OpenComment or UnnamedArgument or SqlParser.TooDeep:
                 return error.Message;
         }
 

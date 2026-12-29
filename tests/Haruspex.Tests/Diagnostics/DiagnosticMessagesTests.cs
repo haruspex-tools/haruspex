@@ -278,6 +278,7 @@ public class DiagnosticMessagesTests
         (1025, () => Cli([GetBook, "CREATE PROCEDURE lib.get_book;2 AS SELECT b.title FROM lib.book AS b;"])),
         (1026, () => Project("", dsp: "SqlDwDatabaseSchemaProvider")),
         (1027, () => Query("CREATE VIEW lib.recent AS SELECT b.title FROM lib.book AS b;")),
+        (1028, () => Cli([$"CREATE PROCEDURE lib.p AS SELECT b.id FROM lib.book AS b WHERE {string.Concat(Enumerable.Repeat("NOT ", 25_001))}b.id = 1;"])),
 
         (2001, () => Cli(["CREATE PROCEDURE lib.p AS SET NOCOUNT, NOEXEC ON;\nSELECT b.id FROM lib.book AS b;"])),
         (2003, () => Cli(["CREATE PROCEDURE lib.p AS SELECT b.id FROM lib.book AS b;", "ALTER PROCEDURE lib.p AS SELECT b.title AS id FROM lib.book AS b;"])),

@@ -1,4 +1,6 @@
 using Haruspex.Diagnostics;
+using Haruspex.SqlServer.Syntax;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Sources;
 
@@ -148,4 +150,14 @@ public static class SourceCodes
     /// its results unknown, and its function ran (docs/decisions/0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md).
     /// </summary>
     public static DiagnosticCode QueryMustStartBatch { get; } = new(1027, DiagnosticSeverity.Error, "A query file begins with a statement that must start a batch");
+
+    /// <summary>
+    /// SQL too deep for haruspex to read, or objects that read each other in too deep a chain (<see cref="SqlDepth"/>): a limit of haruspex's own, which SQL Server may not have
+    /// (docs/decisions/0274-sql-that-is-too-deep-is-an-error.md).
+    /// </summary>
+    public static DiagnosticCode TooDeep { get; } = new(1028, DiagnosticSeverity.Error, "SQL too deep to read");
+
+    /// <summary>The code of a parse's error: <see cref="ParseError"/>, or <see cref="TooDeep"/> where it is haruspex's limit.</summary>
+    /// <param name="error">The error.</param>
+    internal static DiagnosticCode Of(ParseError error) => error.Number == SqlParser.TooDeep ? TooDeep : ParseError;
 }

@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Xml.Linq;
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
-using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Sources.Dacpacs;
 
@@ -411,9 +410,9 @@ internal static class PackageReader
         var span = PackageLocation.Whole(PackageLocation.File(package, name), 1);
         var script = ModelXml.Property(element, ModelXml.ForObjectScript) ?? "";
         using var reader = new StringReader(script);
-        var target = new TSql170Parser(true).ParseSchemaObjectName(reader, out var errors);
+        var target = new Syntax.SqlParser(true).ParseSchemaObjectName(reader, out var errors);
         foreach (var (error, message) in Syntax.SyntaxErrors.Shown(errors, script))
-            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, message, new SourceLocation(span.File, error.Line, error.Column)));
+            diagnostics.Add(new Diagnostic(SourceCodes.Of(error), message, new SourceLocation(span.File, error.Line, error.Column)));
         return errors.Count > 0 ? null : new Synonym(name, span, new SynonymTarget(
             target.ServerIdentifier?.Value, target.DatabaseIdentifier?.Value, target.SchemaIdentifier?.Value, target.BaseIdentifier.Value, Syntax.FragmentText.OneLine(target)));
     }

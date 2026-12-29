@@ -52,7 +52,7 @@ internal static class ScriptParser
 
         // Each "…" is one token whichever the setting, so one pass over the tokens finds where each batch starts and the setting
         // there. A text that doesn't even split into tokens fails as one parse, whose errors say where.
-        var tokens = new TSql170Parser(quotedIdentifier).GetTokenStream(new StringReader(text), out var tokenErrors);
+        var tokens = new SqlParser(quotedIdentifier).GetTokenStream(new StringReader(text), out var tokenErrors);
         if (tokenErrors.Count > 0)
             return Parsed(text, file, quotedIdentifier, Place.First, diagnostics) is { } whole ? new ParsedScript(whole, []) : null;
 
@@ -108,11 +108,11 @@ internal static class ScriptParser
     /// </summary>
     private static TSqlScript? Parsed(string text, string file, bool quotedIdentifier, Place start, ICollection<Diagnostic> diagnostics)
     {
-        var fragment = new TSql170Parser(quotedIdentifier).Parse(new StringReader(text), out var errors, start.Offset, start.Line, start.Column);
+        var fragment = new SqlParser(quotedIdentifier).Parse(new StringReader(text), out var errors, start.Offset, start.Line, start.Column);
 
         // A parse error is a position the parser gives, not a fragment: the one place a location is made from a line and column.
         foreach (var (error, message) in SyntaxErrors.Shown(errors, text, start.Offset))
-            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, message, new SourceLocation(file, error.Line, error.Column)));
+            diagnostics.Add(new Diagnostic(SourceCodes.Of(error), message, new SourceLocation(file, error.Line, error.Column)));
         return errors.Count == 0 ? ServerReading.AsServer(fragment as TSqlScript) : null;
     }
 

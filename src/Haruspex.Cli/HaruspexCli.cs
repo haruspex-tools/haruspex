@@ -1,8 +1,11 @@
 using System.CommandLine;
+using System.Runtime.ExceptionServices;
 using Haruspex.Cli.Output;
 using Haruspex.Config;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Sources;
+using Haruspex.SqlServer.Syntax;
 
 namespace Haruspex.Cli;
 
@@ -79,6 +82,41 @@ internal static class HaruspexCli
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(error);
 
+        // The new thread has this one's culture and async locals, as every thread started has. A fault that RunHere doesn't turn into a
+        // message is thrown again here, as it would be without the thread.
+        var code = 0;
+        ExceptionDispatchInfo? fault = null;
+        var thread = new Thread(
+            () =>
+            {
+#pragma warning disable CA1031 // Any exception that left a thread would end the process: each is handed back to the caller.
+                try
+                {
+                    code = RunHere(args, output, error, workingDirectory, terminal);
+                }
+                catch (Exception e)
+                {
+                    fault = ExceptionDispatchInfo.Capture(e);
+                }
+#pragma warning restore CA1031
+            },
+            StackBytes);
+        thread.Start();
+        thread.Join();
+        fault?.Throw();
+        return code;
+    }
+
+    /// <summary>
+    /// The stack every run has, on every system: SQL is read by calls inside calls, and a stack that overflows ends the process with no message. The system's own differs, 1.5 MB on Windows and usually 8 MB elsewhere.
+    /// It holds <see cref="SqlDepth.Most"/> levels of SQL, and deeper SQL is refused before it is read (docs/decisions/0274-sql-that-is-too-deep-is-an-error.md). It is address space: memory is used as the
+    /// stack grows into it.
+    /// </summary>
+    internal const int StackBytes = 256 * 1024 * 1024;
+
+    private static int RunHere(string[] args, TextWriter output, TextWriter error, string workingDirectory, Terminal? terminal)
+    {
+
         // LF on every platform, as in every file haruspex writes, so a run prints the same bytes on Windows as elsewhere and a CI
         // log or a test compares them as they are.
         output.NewLine = "\n";
@@ -128,7 +166,13 @@ internal static class HaruspexCli
         {
             return parsed.Invoke(new InvocationConfiguration { Output = output, Error = error, EnableDefaultExceptionHandler = false });
         }
-#pragma warning disable CA1031 // The last line of defence: any fault becomes a message and a distinct exit code.
+        catch (InsufficientExecutionStackException)
+        {
+            // Its trace has a line for every call on the stack.
+            error.WriteLine($"haruspex: internal error: the objects of the source use each other in a chain too deep to read, which wasn't found before they were read. The limit is haruspex's own ({SourceCodes.TooDeep}).");
+            return ExitCodes.Internal;
+        }
+#pragma warning disable CA1031 // The last line of defence: any fault that can be caught becomes a message and a distinct exit code. A stack that overflows can't be (StackBytes).
         catch (Exception e)
 #pragma warning restore CA1031
         {

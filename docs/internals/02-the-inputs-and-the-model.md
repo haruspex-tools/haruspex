@@ -154,6 +154,11 @@ before a script too, in an order the folder doesn't say; that isn't followed, an
 is assumed for both. The ODBC `sqlcmd` turns `QUOTED_IDENTIFIER` off unless it is run with `-I`
 ([what haruspex assumes](../../README.md#what-it-guarantees-and-what-it-cant-see)).
 
+A tree is read by calls inside calls, one for each level: by the parser, by ScriptDom's visitors and by haruspex. SQL that a program writes can be deep enough to use up the stack, and a .NET program that does so ends at once, with
+no message. So a run has a stack of its own, the same size on every system, and every parse first counts how deep its text goes (`SqlDepth`). It counts from the tokens, which are a flat list, and keeps what is open in a list of its own rather than on the
+stack. What is deeper than the stack surely holds is an error, and so is a chain of views, functions or procedures whose depths add up to more (`ObjectChains`,
+[decision 0274](../decisions/0274-sql-that-is-too-deep-is-an-error.md)).
+
 ## Why the model hides ScriptDom
 
 The parser's syntax tree already holds every declaration, so the model could be the tree with an index over it. Then every

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
@@ -77,6 +78,8 @@ public sealed class Bindings(DatabaseModel model)
     {
         if (columns.TryGetValue(module, out var found))
             return found;
+        // Listing one module's columns lists those of each it reads, a call inside a call (ObjectChains refuses a chain that is too deep before).
+        RuntimeHelpers.EnsureSufficientExecutionStack();
         if (!listing.Add(module))
             return null;
         try

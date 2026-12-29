@@ -86,7 +86,7 @@ internal static class PackageProperties
         if (script is null)
             return (true, null, false, null);
         using var reader = new StringReader(script);
-        var parsed = ServerReading.AsServer(new TSql170Parser(true).ParseExpression(reader, out var errors));
+        var parsed = ServerReading.AsServer(new SqlParser(true).ParseExpression(reader, out var errors));
         return (errors.Count, parsed) switch
         {
             (0, StringLiteral literal) => (true, literal.Value, literal.IsNational, null),

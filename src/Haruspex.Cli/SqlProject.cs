@@ -4,6 +4,7 @@ using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Sources;
 using Haruspex.SqlServer.Sources.Dacpacs;
 using Haruspex.SqlServer.Sources.Projects;
@@ -128,12 +129,16 @@ internal sealed class SqlProject
 
     /// <summary>
     /// The model with its descriptions found under the config file's names (<c>MS_Description</c> unless it gives others), and
-    /// the reading's diagnostics with a note for each passed over (docs/decisions/0128-a-column-s-description-reaches-the-fields-that-are-that-column.md).
+    /// the reading's diagnostics with a note for each passed over (docs/decisions/0128-a-column-s-description-reaches-the-fields-that-are-that-column.md),
+    /// and an error where its objects go too deep in each other (<see cref="ObjectChains"/>).
     /// </summary>
     private static (DatabaseModel Model, IReadOnlyList<Diagnostic> Diagnostics) Described(DatabaseModel model, IReadOnlyList<Diagnostic> read, IReadOnlyCollection<string>? names)
     {
         var (described, notes) = DescriptionFinder.Find(model, names ?? DescriptionFinder.DefaultNames);
-        return (described, [.. read, .. notes]);
+
+        // Before anything reads one object through another, which too deep a chain would overflow the stack in.
+        Diagnostic[] chain = ObjectChains.Find(model) is { } deep ? [new Diagnostic(SourceCodes.TooDeep, deep.Message, deep.Objects[0].Span.Start)] : [];
+        return (described, [.. read, .. notes, .. chain]);
     }
 
     /// <summary>The database's default collation, as the source records it or else as the config file declares it; null when neither does.</summary>

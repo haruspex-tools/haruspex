@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Haruspex.Collections;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
@@ -11,6 +12,7 @@ namespace Haruspex.SqlServer.Inference;
 /// view or function reads others; one that reads itself through them cannot be created, and is unknown here.
 /// The idea, and the alternatives, are in docs/internals/07-summaries-and-recursion.md.
 /// </summary>
+/// <remarks>Each reading starts inside another, so each asks first whether enough stack is left: <see cref="ObjectChains"/> refuses a chain that is too deep before any is read, and this is for one that its count misses.</remarks>
 /// <param name="model">The model whose views and functions these are.</param>
 internal sealed class ViewSummaries(DatabaseModel model)
 {
@@ -30,6 +32,7 @@ internal sealed class ViewSummaries(DatabaseModel model)
         var key = new Reading(function.Name, read, arguments);
         if (calls.TryGetValue(key, out var found))
             return found;
+        RuntimeHelpers.EnsureSufficientExecutionStack();
         if (!reading.Add(function.Name))
             return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Refused, $"{function.Name} reads itself through the functions and views it reads, which SQL Server refuses.", function.Span.Start));
 
@@ -64,6 +67,7 @@ internal sealed class ViewSummaries(DatabaseModel model)
     {
         if (done.TryGetValue((view.Name, read), out var found))
             return found;
+        RuntimeHelpers.EnsureSufficientExecutionStack();
 
         // A view changed after its definition, or defined twice (Sources).
         if (view.Redefinition is { } change)
