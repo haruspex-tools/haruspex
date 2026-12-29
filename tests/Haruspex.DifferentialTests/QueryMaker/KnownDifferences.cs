@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Haruspex.DifferentialTests.Validation;
 using Haruspex.Ir;
 
 namespace Haruspex.DifferentialTests.QueryMaker;
@@ -33,7 +34,7 @@ internal static class KnownDifferences
     /// on the rows of, or as a column's text that is objects separated by commas, two or more, and nothing else. A set that fits none
     /// of its several types has a known cause when all it breaks of one of them has: that is the type of the statement it came from.
     /// </summary>
-    public static string? Of(Validation.Violation violation, Inferred inferred)
+    public static string? Of(Violation violation, Inferred inferred)
     {
         if (!inferred.SeveralObjects || inferred.Object is not { } target)
             return null;
@@ -41,7 +42,7 @@ internal static class KnownDifferences
             ?? violation.OfOtherTypes.Select(o => o.Select(v => OfOne(v, target)).ToList()).FirstOrDefault(o => !o.Contains(null))?[0];
     }
 
-    private static string? OfOne(Validation.Violation violation, IrObject target)
+    private static string? OfOne(Violation violation, IrObject target)
     {
         if (violation.Claim == "a string holding JSON" && SeveralObjects(violation.Text ?? Quoted(violation.Value)))
             return WithoutArrayWrapperColumn;
@@ -60,7 +61,7 @@ internal static class KnownDifferences
     {
         try
         {
-            return JsonNode.Parse(value) is JsonValue quoted && quoted.TryGetValue<string>(out var text) ? text : null;
+            return JsonNode.Parse(JsonText.WithoutHalves(value)) is JsonValue quoted && quoted.TryGetValue<string>(out var text) ? text : null;
         }
         catch (JsonException)
         {
@@ -74,6 +75,7 @@ internal static class KnownDifferences
     {
         if (text is null)
             return false;
+        text = JsonText.WithoutHalves(text);
         try
         {
             try
