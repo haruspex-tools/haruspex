@@ -66,3 +66,9 @@ The test checks that every example parses and holds its construct, then infers e
 tables in `CoverageProbe`, and checks the unknowns it gives. So the page's claims are what haruspex does, not what was
 believed when the entry was written. The examples are invented, over a toy shop. An entry's What field is its own: the test
 can't read it, so a reviewer reads it against the example.
+
+## The names: `names.txt`
+
+What each property of ScriptDom's nodes that may hold a name names: the object it means and who reads it, or why it names none. `WrittenNames` must tell of every object a piece of
+SQL names, and a plain identifier or a string can't be told from a column or a password, so a person decides for each property. `NamePropertiesTests` fails when ScriptDom has one
+that isn't there. Before putting a new one under a reason that says it names no object, find a statement that has it and look up what SQL Server takes it for.

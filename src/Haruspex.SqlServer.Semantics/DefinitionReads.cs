@@ -26,9 +26,7 @@ public static class DefinitionReads
         ArgumentNullException.ThrowIfNull(fragment);
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(schema);
-        var variables = new VariableFinder();
-        fragment.Accept(variables);
-        var finder = new Finder(model, SchemaSearch.Within(schema), variables.Tables);
+        var finder = new Finder(model, SchemaSearch.Within(schema), ScopedFinder.TableVariables(fragment));
         fragment.Accept(finder);
         return (finder.Found, finder.First);
     }
@@ -45,9 +43,7 @@ public static class DefinitionReads
         ArgumentNullException.ThrowIfNull(fragment);
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(schema);
-        var variables = new VariableFinder();
-        fragment.Accept(variables);
-        var finder = new Finder(model, SchemaSearch.Within(schema), variables.Tables);
+        var finder = new Finder(model, SchemaSearch.Within(schema), ScopedFinder.TableVariables(fragment));
         fragment.Accept(finder);
         return finder.FirstSource;
     }
@@ -119,7 +115,7 @@ public static class DefinitionReads
         && (model.FindTable(name) is not null || model.FindReadable(name) is not null || model.FindFunction(name) is not null || model.FindProcedure(name) is not null);
 
     /// <summary>The one object of this database a name without a schema surely means, looked for where <paramref name="search"/> says; null when none is.</summary>
-    private static SchemaObject? Found(DatabaseModel model, string name, SchemaSearch search) =>
+    internal static SchemaObject? Found(DatabaseModel model, string name, SchemaSearch search) =>
         SchemaNames.Resolve([.. model.Tables, .. model.Readable], name, search, model.NameChangesIn(NameSet.Objects), model.Names) is OneObject { Named: var found } && IsHere(model, found.Name) ? found : null;
 
     /// <summary>Whether a name of another database the source holds is a table there, without a masked column.</summary>
@@ -129,26 +125,9 @@ public static class DefinitionReads
             || (model.Databases.TryGetValue(database, out var other) && other.FindTable(new ObjectName(schema, name)) is { } table
                 && IsHere(other, table.Name) && !table.Columns.Any(c => c.IsMasked || c.IsComputed)));
 
-    /// <summary>The tables a body declares as variables, by name.</summary>
-    private sealed class VariableFinder : TSqlFragmentVisitor
+    private sealed class Finder(DatabaseModel model, SchemaSearch search, Dictionary<string, TableDefinition> variables) : ScopedFinder(model, search, variables)
     {
-        // Two that differ only in case are refused (HAR1022).
-        public Dictionary<string, TableDefinition> Tables { get; } = new(NameComparison.Folded);
-
-        public override void Visit(DeclareTableVariableBody node)
-        {
-            if (node.VariableName is { Value: var name })
-                Tables[name] = node.Definition;
-        }
-    }
-
-    private sealed class Finder(DatabaseModel model, SchemaSearch search, Dictionary<string, TableDefinition> variables) : TSqlFragmentVisitor
-    {
-        private readonly HashSet<WithCtesAndXmlNamespaces> read = new(ReferenceEqualityComparer.Instance);
-        private readonly HashSet<TableReference> applied = new(ReferenceEqualityComparer.Instance);
         private readonly HashSet<ObjectName> found = [];
-        private readonly Stack<List<TableReference>> scopes = new();
-        private List<string> ctes = [];
 
         public IReadOnlyCollection<ObjectName> Found => found;
 
@@ -161,54 +140,6 @@ public static class DefinitionReads
         private readonly HashSet<TableReference> targets = new(ReferenceEqualityComparer.Instance);
 
         public override void Visit(DataModificationSpecification node) => targets.Add(node.Target);
-
-        // A CTE's name is in scope in its own query, in those after it and in the statement, and nowhere else.
-        public override void ExplicitVisit(SelectStatement node) => Statement(node, () => base.ExplicitVisit(node));
-
-        public override void ExplicitVisit(InsertStatement node) => Statement(node, () => base.ExplicitVisit(node));
-
-        public override void ExplicitVisit(UpdateStatement node) => Statement(node, () => base.ExplicitVisit(node));
-
-        public override void ExplicitVisit(DeleteStatement node) => Statement(node, () => base.ExplicitVisit(node));
-
-        public override void ExplicitVisit(MergeStatement node) => Statement(node, () => base.ExplicitVisit(node));
-
-        public override void ExplicitVisit(WithCtesAndXmlNamespaces node)
-        {
-            if (!read.Add(node))
-                return;
-            foreach (var cte in node.CommonTableExpressions)
-            {
-                ctes.Add(cte.ExpressionName.Value);
-                cte.QueryExpression.Accept(this);
-            }
-        }
-
-        public override void ExplicitVisit(QuerySpecification node) => Scope(node.FromClause, () => base.ExplicitVisit(node));
-
-        public override void ExplicitVisit(UpdateSpecification node) => Scope(node.FromClause, () => base.ExplicitVisit(node));
-
-        public override void ExplicitVisit(DeleteSpecification node) => Scope(node.FromClause, () => base.ExplicitVisit(node));
-
-        // A derived table sees its FROM clause's other sources only where it is applied to them.
-        public override void ExplicitVisit(UnqualifiedJoin node)
-        {
-            if (node.UnqualifiedJoinType is UnqualifiedJoinType.CrossApply or UnqualifiedJoinType.OuterApply)
-                applied.UnionWith(Sources(node.SecondTableReference));
-            base.ExplicitVisit(node);
-        }
-
-        public override void ExplicitVisit(QueryDerivedTable node)
-        {
-            if (applied.Contains(node) || !scopes.TryPop(out var beside))
-            {
-                base.ExplicitVisit(node);
-                return;
-            }
-
-            base.ExplicitVisit(node);
-            scopes.Push(beside);
-        }
 
         // Every kind of source but those that read no object of their own, or whose name is read below, is unproven: OPENROWSET, OPENQUERY,
         // CHANGETABLE and any a later version adds.
@@ -223,7 +154,7 @@ public static class DefinitionReads
                     Object(searched, function: false);
                     break;
                 case SchemaObjectFunctionTableReference call:
-                    if (!IsNodes(call) && (SystemRowsetCall.Called(call.SchemaObject, model.Names) is null || !SystemRowsetCall.IsSurelySystems(call.SchemaObject, model.Names)))
+                    if (!IsNodes(call) && (SystemRowsetCall.Called(call.SchemaObject, Model.Names) is null || !SystemRowsetCall.IsSurelySystems(call.SchemaObject, Model.Names)))
                         Object(call.SchemaObject, function: true);
                     break;
                 case QueryDerivedTable or InlineDerivedTable or JoinTableReference or JoinParenthesisTableReference or OdbcQualifiedJoinTableReference
@@ -253,34 +184,9 @@ public static class DefinitionReads
             var callee = new ObjectName(schema.Value, call.FunctionName.Value);
 
             // A scalar function is always called with its schema. One of another database, or of a longer name, is unproven.
-            if (target.Count > 1 || !(SystemViews.IsSystemSchema(callee.Schema, model.Names) || Finds(callee)))
+            if (target.Count > 1 || !(SystemViews.IsSystemSchema(callee.Schema, Model.Names) || Finds(callee)))
                 Note(string.Join('.', target.SkipLast(1).Select(i => i.Value).Append(callee.ToString())));
         }
-
-        private void Statement(StatementWithCtesAndXmlNamespaces node, Action visit)
-        {
-            var outer = ctes;
-            ctes = [.. outer];
-            node.WithCtesAndXmlNamespaces?.Accept(this);
-            visit();
-            ctes = outer;
-        }
-
-        private void Scope(FromClause? from, Action visit)
-        {
-            scopes.Push([.. (from?.TableReferences ?? []).SelectMany(Sources)]);
-            visit();
-            scopes.Pop();
-        }
-
-        /// <summary>The sources of a FROM clause's reference, its joins opened.</summary>
-        private static IEnumerable<TableReference> Sources(TableReference reference) => reference switch
-        {
-            JoinTableReference join => Sources(join.FirstTableReference).Concat(Sources(join.SecondTableReference)),
-            JoinParenthesisTableReference parenthesis => Sources(parenthesis.Join),
-            OdbcQualifiedJoinTableReference odbc => Sources(odbc.TableReference),
-            _ => [reference],
-        };
 
         private void Object(SchemaObjectName name, bool function, bool isTarget = false)
         {
@@ -291,10 +197,10 @@ public static class DefinitionReads
 
                 // A temporary table's values are its own (observed: A_masked_column_of_a_temporary_table_is_not_masked_to_the_session_that_made_it).
                 _ when one.StartsWith('#') => true,
-                { DatabaseIdentifier.Value: var database } => !function && IsUnmaskedTable(model, database, name.SchemaIdentifier?.Value, one),
-                { SchemaIdentifier.Value: var schema } => SystemViews.IsSystemSchema(schema, model.Names) || Finds(new ObjectName(schema, one)),
-                _ => (!function && ctes.Any(c => model.Names.Compare(c, one) == NameMatch.Same))
-                    || (!ctes.Any(c => model.Names.Compare(c, one) == NameMatch.Unsure) && DefinitionReads.Found(model, one, search) is { Name: var own } && Finds(own)),
+                { DatabaseIdentifier.Value: var database } => !function && IsUnmaskedTable(Model, database, name.SchemaIdentifier?.Value, one),
+                { SchemaIdentifier.Value: var schema } => SystemViews.IsSystemSchema(schema, Model.Names) || Finds(new ObjectName(schema, one)),
+                _ => (!function && Ctes.Any(c => Model.Names.Compare(c, one) == NameMatch.Same))
+                    || (!Ctes.Any(c => Model.Names.Compare(c, one) == NameMatch.Unsure) && DefinitionReads.Found(Model, one, Search) is { Name: var own } && Finds(own)),
             };
             if (!here)
                 Note(FragmentText.OneLine(name));
@@ -302,7 +208,7 @@ public static class DefinitionReads
                 return;
             if (!here)
                 FirstSource = FragmentText.OneLine(name);
-            else if (Synonyms(name).FirstOrDefault(s => Unproven(s, model)) is { } synonym)
+            else if (Synonyms(name).FirstOrDefault(s => Unproven(s, Model)) is { } synonym)
                 FirstSource = $"{FragmentText.OneLine(name)}, which stands for {synonym.For}";
         }
 
@@ -310,91 +216,14 @@ public static class DefinitionReads
         private IEnumerable<Synonym> Synonyms(SchemaObjectName name) => name switch
         {
             { DatabaseIdentifier: not null } => [],
-            { SchemaIdentifier.Value: var schema } => model.FindReadable(new ObjectName(schema, name.BaseIdentifier.Value)) is Synonym synonym ? [synonym] : [],
-            _ => DefinitionReads.Found(model, name.BaseIdentifier.Value, search) is Synonym found ? [found] : [],
+            { SchemaIdentifier.Value: var schema } => Model.FindReadable(new ObjectName(schema, name.BaseIdentifier.Value)) is Synonym synonym ? [synonym] : [],
+            _ => DefinitionReads.Found(Model, name.BaseIdentifier.Value, Search) is Synonym found ? [found] : [],
         };
-
-        /// <summary>Whether a call in FROM is XML's <c>nodes()</c> of a column in scope.</summary>
-        private bool IsNodes(SchemaObjectFunctionTableReference call) =>
-            call.Columns.Count > 0 && XmlMethods.Named(call.SchemaObject.BaseIdentifier.Value) == XmlMethod.Nodes
-            && IsMethodsColumn([.. call.SchemaObject.Identifiers.SkipLast(1).Select(i => i.Value)], type => type == TypeMethods.Xml);
-
-        /// <summary>
-        /// Whether the parts before a call's name are surely a column whose type has the method, so that the call is the method's: <c>doc</c>, <c>o.doc</c> or
-        /// <c>dbo.orders.doc</c>. SQL Server takes the name for a function's schema where the column's type hasn't (observed:
-        /// <c>A_column_whose_type_has_no_methods_does_not_hide_a_function</c>), so a column whose type isn't known doesn't count.
-        /// </summary>
-        /// <param name="parts">The parts before the call's name.</param>
-        /// <param name="has">Whether the type, as <see cref="TypeMethods.Of"/> gives it, has the method.</param>
-        private bool IsMethodsColumn(IReadOnlyList<string> parts, Func<string?, bool> has)
-        {
-            foreach (var sources in scopes)
-            {
-                var named = sources.Select(s => (Source: s, Match: parts.Count == 1 ? NameMatch.Same : Exposes(s, [.. parts.SkipLast(1)]))).Where(s => s.Match != NameMatch.Different).ToList();
-                if (named.Count == 0)
-                    continue;
-
-                // The nearest scope that has the column decides; one that may have it leaves the rest unread.
-                var having = named.Select(s => s.Match == NameMatch.Same ? HasColumn(s.Source, parts[^1], has) : null).ToList();
-                if (having.Any(h => h is true))
-                    return true;
-                if (having.Any(h => h is null) || parts.Count > 1)
-                    return false;
-            }
-
-            return false;
-        }
-
-        private NameMatch Exposes(TableReference source, IReadOnlyList<string> qualifier) => (source, qualifier) switch
-        {
-            (TableReferenceWithAlias { Alias.Value: var alias }, [var only]) => model.Names.Compare(alias, only),
-            (NamedTableReference { Alias: null, SchemaObject.BaseIdentifier.Value: var name }, [var only]) => model.Names.Compare(name, only),
-            (NamedTableReference { Alias: null, SchemaObject: { SchemaIdentifier.Value: var schema, BaseIdentifier.Value: var name } }, [var first, var second]) =>
-                (model.Names.Compare(schema, first), model.Names.Compare(name, second)) switch
-                {
-                    (NameMatch.Same, NameMatch.Same) => NameMatch.Same,
-                    (NameMatch.Different, _) or (_, NameMatch.Different) => NameMatch.Different,
-                    _ => NameMatch.Unsure,
-                },
-            _ => NameMatch.Different,
-        };
-
-        /// <summary>Whether a source surely has a column of this name whose type has the method; false where it surely has none of the name, null where neither is known.</summary>
-        private bool? HasColumn(TableReference source, string column, Func<string?, bool> has) => source switch
-        {
-            // The one column of nodes() is xml.
-            VariableMethodCallTableReference { Columns: var columns } => Among(columns, c => c.Value, _ => has(TypeMethods.Xml), column, model.Names),
-            SchemaObjectFunctionTableReference { Columns: { Count: > 0 } columns } call when XmlMethods.Named(call.SchemaObject.BaseIdentifier.Value) == XmlMethod.Nodes =>
-                Among(columns, c => c.Value, _ => has(TypeMethods.Xml), column, model.Names),
-            NamedTableReference named when Table(named.SchemaObject) is { } table => Among(table.Columns, c => c.Name, c => has(TypeMethods.Of(c.Type)), column, model.Names),
-
-            // The server's collation compares a table variable's columns, which no source records.
-            VariableTableReference { Variable.Name: var name } when variables.GetValueOrDefault(name) is { } declared =>
-                Among(declared.ColumnDefinitions, c => c.ColumnIdentifier.Value, c => has(c.DataType is XmlDataTypeReference ? TypeMethods.Xml : null), column, NameComparison.Server),
-            _ => null,
-        };
-
-        private static bool? Among<T>(IEnumerable<T> columns, Func<T, string> name, Func<T, bool> has, string written, NameComparison names)
-        {
-            var may = columns.Select(c => (Column: c, Match: names.Compare(name(c), written))).Where(c => c.Match != NameMatch.Different).ToList();
-            return may switch
-            {
-                [] => false,
-                [(var only, NameMatch.Same)] when has(only) => true,
-                _ => null,
-            };
-        }
-
-        private Table? Table(SchemaObjectName name) =>
-            name.DatabaseIdentifier is not null || name.ServerIdentifier is not null ? null
-            : name.SchemaIdentifier is { Value: var schema } ? model.FindTable(new ObjectName(schema, name.BaseIdentifier.Value))
-            : ctes.Any(c => model.Names.Compare(c, name.BaseIdentifier.Value) != NameMatch.Different) ? null
-            : DefinitionReads.Found(model, name.BaseIdentifier.Value, search) as Table;
 
         /// <summary>Whether this database surely has the object, noted as read when it does.</summary>
         private bool Finds(ObjectName name)
         {
-            if (!IsHere(model, name))
+            if (!IsHere(Model, name))
                 return false;
             found.Add(name);
             return true;

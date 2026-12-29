@@ -235,6 +235,7 @@ no record was deleted to make them.
 | [0267](0267-a-message-shows-no-string-the-sql-holds.md) | 28 Dec 2026 | A message shows no string the SQL holds |
 | [0268](0268-a-declared-not-null-holds-only-where-the-server-checks-it.md) | 29 Dec 2026 | A declared `NOT NULL` holds only where the server checks it |
 | [0277](0277-ansi-nulls-off-is-read-by-each-form-s-own-rule.md) | 29 Dec 2026 | ANSI_NULLS off is read by each form's own rule |
+| [0281](0281-what-each-statement-does-to-what-it-names-is-a-closed-list.md) | 29 Dec 2026 | What each statement does to what it names is a closed list |
 
 ## Writing a record
 

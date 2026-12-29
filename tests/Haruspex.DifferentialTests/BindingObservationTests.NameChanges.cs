@@ -76,6 +76,86 @@ public partial class BindingObservationTests
                 [.. EverywhereOwned, "CREATE TABLE dbo.obs_d (n int NULL);", $"CREATE PROCEDURE obs_a.obs_do {options} AS {body}"],
                 $"EXEC obs_a.obs_do; SELECT ISNULL(STRING_AGG(SCHEMA_NAME(schema_id), ',') WITHIN GROUP (ORDER BY SCHEMA_NAME(schema_id)), '-') AS s FROM sys.objects WHERE name = '{name}';"));
 
+    /// <summary>
+    /// A statement that is neither a query nor a write, in a procedure of <c>obs_a</c>, of a table that all three schemas have: <c>changed</c> says which one it
+    /// was. Each table has two rows, the second added after its statistics were made.
+    /// </summary>
+    [Theory]
+    [InlineData("TRUNCATE TABLE obs_m;", "EXISTS (SELECT 1 FROM sys.partitions AS p WHERE p.object_id = t.object_id AND p.rows = 0)")]
+    [InlineData("ALTER TABLE obs_m ADD extra int NULL;", "COL_LENGTH(SCHEMA_NAME(t.schema_id) + '.obs_m', 'extra') IS NOT NULL")]
+    [InlineData("CREATE INDEX obs_ix ON obs_m (who);", "EXISTS (SELECT 1 FROM sys.indexes AS i WHERE i.object_id = t.object_id AND i.name = 'obs_ix')")]
+    [InlineData("GRANT SELECT ON obs_m TO public;", "EXISTS (SELECT 1 FROM sys.database_permissions AS p WHERE p.class = 1 AND p.major_id = t.object_id)")]
+    [InlineData("UPDATE STATISTICS obs_m;", "EXISTS (SELECT 1 FROM sys.stats AS s CROSS APPLY sys.dm_db_stats_properties(s.object_id, s.stats_id) AS p WHERE s.object_id = t.object_id AND p.rows = 2)")]
+    [InlineData("DBCC CHECKIDENT ('obs_m', RESEED, 50) WITH NO_INFOMSGS;", "IDENT_CURRENT(SCHEMA_NAME(t.schema_id) + '.obs_m') = 50")]
+    [InlineData("DISABLE TRIGGER obs_quiet ON obs_m;", "EXISTS (SELECT 1 FROM sys.triggers AS r WHERE r.parent_id = t.object_id AND r.is_disabled = 1)")]
+    public async Task A_table_another_statement_of_a_body_names_without_a_schema_is_the_callers(string statement, string changed)
+    {
+        static string Table(string schema) =>
+            $"CREATE TABLE {schema}.obs_m (n int IDENTITY NOT NULL, who int NOT NULL); INSERT INTO {schema}.obs_m VALUES (1); CREATE STATISTICS obs_st ON {schema}.obs_m (who); INSERT INTO {schema}.obs_m VALUES (2);";
+        static string Trigger(string schema) => $"CREATE TRIGGER {schema}.obs_quiet ON {schema}.obs_m AFTER INSERT AS RETURN;";
+
+        Assert.Equal(
+            "dbo: s: dbo // obs_other: s: obs_b",
+            await AsBoth(
+                [.. EverywhereOwned, Table("dbo"), Table("obs_a"), Table("obs_b"), Trigger("dbo"), Trigger("obs_a"), Trigger("obs_b"), $"CREATE PROCEDURE obs_a.obs_do AS {statement}"],
+                $"EXEC obs_a.obs_do; SELECT ISNULL(STRING_AGG(SCHEMA_NAME(t.schema_id), ',') WITHIN GROUP (ORDER BY SCHEMA_NAME(t.schema_id)), '-') AS s FROM sys.tables AS t WHERE t.name = 'obs_m' AND {changed};"));
+    }
+
+    /// <summary>
+    /// A procedure that makes a temporary table which its caller has too, and what it then reads by the name: its own, or the caller's where its own was dropped by a
+    /// database's trigger or was never made. A cursor whose table was dropped before it was opened reads neither.
+    /// </summary>
+    [Theory]
+    [InlineData("CREATE TABLE #obs_n (who varchar(10)); INSERT INTO #obs_n VALUES ('body'); UPDATE STATISTICS #obs_n; SELECT who FROM #obs_n;", "who: body")]
+    [InlineData("CREATE TABLE #obs_n (who varchar(10)); INSERT INTO #obs_n VALUES ('body'); UPDATE STATISTICS dbo.obs_counted; SELECT who FROM #obs_n;", "who: caller")]
+    [InlineData("SET NOEXEC ON; CREATE TABLE #obs_n (who varchar(10)); INSERT INTO #obs_n VALUES ('body'); SET NOEXEC OFF; SELECT who FROM #obs_n;", "who: caller")]
+    [InlineData("SET FMTONLY ON; CREATE TABLE #obs_n (who varchar(10)); INSERT INTO #obs_n VALUES ('body'); SET FMTONLY OFF; SELECT who FROM #obs_n;", "who: caller")]
+    [InlineData("CREATE TABLE #obs_n (who varchar(10)); INSERT INTO #obs_n VALUES ('body'); DECLARE @who varchar(10); DECLARE c CURSOR LOCAL FOR SELECT who FROM #obs_n; OPEN c; FETCH NEXT FROM c INTO @who; SELECT @who AS who;", "who: body")]
+    [InlineData("CREATE TABLE #obs_n (who varchar(10)); INSERT INTO #obs_n VALUES ('body'); DECLARE @who varchar(10); DECLARE c CURSOR LOCAL FOR SELECT who FROM #obs_n; DROP TABLE #obs_n; OPEN c; FETCH NEXT FROM c INTO @who; SELECT @who AS who;", " ! 16943")]
+    [InlineData("CREATE TABLE #obs_n (who varchar(10)); INSERT INTO #obs_n VALUES ('body'); DECLARE @who varchar(10); DECLARE c CURSOR LOCAL STATIC FOR SELECT who FROM #obs_n; DROP TABLE #obs_n; OPEN c; FETCH NEXT FROM c INTO @who; SELECT @who AS who;", " ! 16943")]
+    [InlineData("CREATE TABLE #obs_n (who varchar(10)); INSERT INTO #obs_n VALUES ('body'); DECLARE @who varchar(10); DECLARE @c CURSOR; SET @c = CURSOR FOR SELECT who FROM #obs_n; DROP TABLE #obs_n; OPEN @c; FETCH NEXT FROM @c INTO @who; SELECT @who AS who;", " ! 16943")]
+    public async Task A_body_that_makes_a_temporary_table_may_still_read_its_callers(string body, string expected) =>
+        Assert.Equal(expected, (await Run(
+            [
+                "CREATE TABLE dbo.obs_counted (n int NOT NULL);",
+                "CREATE TRIGGER obs_statistics ON DATABASE FOR UPDATE_STATISTICS AS IF OBJECT_ID('tempdb..#obs_n') IS NOT NULL DROP TABLE #obs_n;",
+                $"CREATE PROCEDURE dbo.obs_do AS {body}",
+            ],
+            "SET NOCOUNT ON; CREATE TABLE #obs_n (who varchar(10)); INSERT INTO #obs_n VALUES ('caller'); EXEC dbo.obs_do;")).ToString());
+
+    [Fact]
+    public async Task A_write_through_a_join_changes_the_table_variable_whose_column_it_sets() =>
+        Assert.Equal("variable,kept: 9,1", (await Run(
+            ["CREATE TABLE dbo.obs_hive (id int NOT NULL, n int NOT NULL); INSERT INTO dbo.obs_hive VALUES (1, 1);"],
+            """
+            SET NOCOUNT ON; DECLARE @t TABLE (id int NOT NULL, n int NOT NULL); INSERT INTO @t VALUES (1, 1);
+            UPDATE d SET n = 9 FROM (SELECT t.n FROM @t AS t JOIN dbo.obs_hive AS h ON h.id = t.id) AS d;
+            SELECT (SELECT t.n FROM @t AS t) AS variable, (SELECT h.n FROM dbo.obs_hive AS h) AS kept;
+            """)).ToString());
+
+    /// <summary>Each form takes every column of <c>obs_wide</c>, so a column added to it changes what the form gives or whether it is accepted.</summary>
+    [Theory]
+    [InlineData("SELECT COUNT(*) AS n FROM dbo.obs_wide AS w JOIN dbo.obs_same AS s ON s.id = w.id WHERE EXISTS (SELECT w.* EXCEPT SELECT s.*);")]
+    [InlineData("SELECT x.* FROM dbo.obs_wide AS w CROSS APPLY (SELECT w.*) AS x;")]
+    [InlineData("DELETE s OUTPUT w.* FROM dbo.obs_same AS s JOIN dbo.obs_wide AS w ON w.id = s.id;")]
+    [InlineData("SELECT CHECKSUM(*) AS n FROM dbo.obs_wide;")]
+    [InlineData("SELECT BINARY_CHECKSUM(*) AS n FROM dbo.obs_wide;")]
+    [InlineData("DELETE s OUTPUT dbo.obs_wide.* FROM dbo.obs_same AS s JOIN dbo.obs_wide ON obs_wide.id = s.id;")]
+    [InlineData("MERGE dbo.obs_wide AS t USING dbo.obs_same AS s ON t.id = s.id WHEN MATCHED AND EXISTS (SELECT t.* EXCEPT SELECT s.*) THEN DELETE; SELECT @@ROWCOUNT AS n;")]
+    [InlineData("UPDATE dbo.obs_wide SET id = CHECKSUM(*) + 5; SELECT w.id FROM dbo.obs_wide AS w;")]
+    [InlineData("DELETE FROM dbo.obs_wide WHERE CHECKSUM(*) = 1; SELECT @@ROWCOUNT AS n;")]
+    [InlineData("UPDATE dbo.obs_wide SET id = 2 WHERE EXISTS (SELECT obs_wide.* EXCEPT SELECT s.* FROM dbo.obs_same AS s); SELECT @@ROWCOUNT AS n;")]
+    [InlineData("UPDATE dbo.obs_wide SET id = 2 FROM dbo.obs_same AS s WHERE s.id = obs_wide.id AND EXISTS (SELECT obs_wide.* EXCEPT SELECT s.*); SELECT @@ROWCOUNT AS n;")]
+    public async Task A_star_of_an_outer_source_of_a_write_or_in_a_checksum_takes_every_column(string sql)
+    {
+        string[] setup = ["CREATE TABLE dbo.obs_wide (id int NOT NULL); INSERT INTO dbo.obs_wide VALUES (1);", "CREATE TABLE dbo.obs_same (id int NOT NULL); INSERT INTO dbo.obs_same VALUES (1);"];
+        var before = await Run(setup, sql);
+        var after = await Run([.. setup, "ALTER TABLE dbo.obs_wide ADD extra int NOT NULL DEFAULT 7;"], sql);
+
+        Assert.Null(before.Error);
+        Assert.NotEqual(before.ToString(), after.ToString());
+    }
+
     [Fact]
     // An object of any kind takes the name in its schema: a procedure obs_a.obs_no_a hides dbo's table of that name, and a
     // query can't read a procedure.
