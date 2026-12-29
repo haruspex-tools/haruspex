@@ -113,7 +113,7 @@ internal sealed partial class Typer
     /// <param name="least">Whether to count the fewest digits the value may have, rather than the most.</param>
     /// <param name="query">Whether it is a set operation's query as it stands, rather than inside an expression.</param>
     /// <param name="arithmetic">Whether it is an operand of arithmetic, where NULLIF of two literals is folded.</param>
-    private static Operand? OperandOf(Value value, ScalarExpression expression, bool least = false, bool query = false, bool arithmetic = false)
+    private Operand? OperandOf(Value value, ScalarExpression expression, bool least = false, bool query = false, bool arithmetic = false)
     {
         if (TypeOf(value) is not { } type)
             return null;
@@ -121,13 +121,19 @@ internal sealed partial class Typer
             return new Operand(type, IntDigits.CountOf(literal.Value, negative));
 
         // Inside an expression the server counts a column's type's digits even when it is a derived table's literal; only as a
-        // set operation's query, as it stands, does a column count its literal's digits. NULLIF of two literals it folds in
-        // arithmetic only; beside a COALESCE's, a CASE's or a query's other values it counts its type's (observed:
-        // Nullif_of_two_literals_is_folded_inside_arithmetic_but_not_beside_other_values,
+        // set operation's query, as it stands, does a column count its literal's digits. NULLIF of two literals is folded too, but one that is
+        // a tinyint or a smallint counts its literal's digits in arithmetic only, and its type's anywhere else (observed:
+        // Nullif_of_two_literals_is_folded_and_outside_arithmetic_a_tinyint_counts_its_types_digits,
         // A_derived_tables_literal_counts_its_own_digits_only_as_a_set_operations_query).
         if (arithmetic && FoldedNullIfDigits(expression) is { } folded)
             return new Operand(type, folded);
-        if (!query && Strip(expression) is ColumnReferenceExpression)
+        if (arithmetic && IsShortInteger(type) && IsNullCastToOneType(expression))
+            return new Operand(type, 1);
+        if (!query && IsOfAColumn(expression))
+            return Operand.OfType(type);
+
+        // Nor is a variable or a subquery ever folded, alone or not (observed: Only_expressions_over_literals_are_folded_when_a_type_is_derived).
+        if (IsVariableOrSubquery(expression))
             return Operand.OfType(type);
         if (type.Type == BuiltInType.Int && (least ? value.Digits.Least : value.Digits.Most) is var d and < 10)
             return new Operand(type, d);
@@ -241,11 +247,11 @@ internal sealed partial class Typer
 
     /// <param name="values">Each value, the expression it came from (for a literal's digits and value), and where an overflow
     /// converting it would happen.</param>
-    /// <param name="queries">For a set operation's queries, each as it stands rather than inside an expression (<see cref="OperandOf"/>), the
-    /// operands its steps combine, by their fewest digits or their most (<see cref="DigitsOf(List{RowColumn}, SetNode, bool)"/>); null for any other values.</param>
-    private ChainType Chained(IReadOnlyList<(Value Value, ScalarExpression Expression, SourceLocation At)> values, Func<bool, IReadOnlyList<Operand>>? queries = null)
+    /// <param name="query">Whether they are a set operation's queries, each as it stands rather than inside an expression (<see cref="OperandOf"/>).</param>
+    /// <param name="step">For a set operation's queries, what its last step combines (<see cref="StepOf"/>); null where that is these values.</param>
+    private ChainType Chained(IReadOnlyList<(Value Value, ScalarExpression Expression, SourceLocation At)> values, bool query = false, StepOperands? step = null)
     {
-        var operands = values.Select(v => OperandOf(v.Value, v.Expression, query: queries is not null)).ToList();
+        var operands = values.Select(v => OperandOf(v.Value, v.Expression, query: query)).ToList();
         var types = operands.Select(o => o?.Type).ToList();
         static string Name(Value value, ScalarType? type) => type?.Text ?? value.Shape switch
         {
@@ -268,18 +274,17 @@ internal sealed partial class Typer
         var known = operands.OfType<Operand>().ToList();
         if (TypeChain.Clash(known) is var (first, second, kind))
             return new ChainType(null, [], $"SQL Server refuses to combine {first.Text} and {second.Text}: there is no implicit conversion between them ({(kind == ConversionKind.Explicit ? "257" : "206, an operand type clash")}).");
-        if (TypeChain.Of(queries?.Invoke(false) ?? known) is not { } type)
+        if (TypeChain.Of(step is null ? known : [.. step.Most]) is not { } type)
             return new ChainType(null, [], $"combining {Names(known.Select(o => o.Type.Text))} is not modelled yet.");
 
         // An int the server may or may not fold to a literal counts between that literal's digits and 10; when that changes the
-        // scale, which values come back is not known (observed: An_int_constant_counts_its_own_digits_beside_a_decimal). When it
-        // changes only the precision, the most digits hold every value.
+        // type, which values come back is not known (observed: An_int_constant_counts_its_own_digits_beside_a_decimal). When it
+        // changes only the precision, this type holds every value, but what combines it with another decimal would keep too few of that one's places.
+        var uncertain = values.Where((v, i) => step?.Uncertain[i] ?? Uncertain(v.Value)).ToList();
         // Never null: each value's operand was found above, and one by its fewest digits is found with it (OperandOf).
-        if (values.Any(v => Uncertain(v.Value)) && TypeChain.Of(queries?.Invoke(true) ?? [.. values.Select(v => OperandOf(v.Value, v.Expression, least: true)!)]) is var fewest
-            && (fewest is null || fewest.Type != type.Type || fewest.Scale != type.Scale))
-        {
-            return new ChainType(null, [], $"its type depends on whether SQL Server folds {Names(values.Where(v => Uncertain(v.Value)).Select(v => Folding(v.Expression, v.At)))} to a constant, whose digits it would count.");
-        }
+        List<Operand> Fewest() => step is null ? [.. values.Select(v => OperandOf(v.Value, v.Expression, least: true, query: query)!)] : [.. step.Fewest];
+        if (uncertain.Count > 0 && TypeChain.Of(Fewest()) != type)
+            return new ChainType(null, [], $"its type depends on whether SQL Server folds {Names(uncertain.Select(v => Folding(v.Expression, v.At)))} to a constant, whose digits it would count.");
 
         var converted = values.Select((v, i) =>
         {
@@ -359,7 +364,9 @@ internal sealed partial class Typer
         // Its value is one of its arguments', converted, or folded, that argument's (decision 0229).
         var typed = Typed(type, reasons, coalesce) with
         {
-            Digits = type.Type == BuiltInType.Int && !NeverConstant(arguments[0]) ? IntDigits.Foldable(values.Select(v => v.Digits)) : IntDigits.OfType,
+            Digits = type.Type != BuiltInType.Int ? IntDigits.OfType
+                : folding is { Kind: Folds.Known, Result: var one } ? (TypeOf(values[one])?.Type == BuiltInType.Int ? values[one].Digits : IntDigits.OfType)
+                : folding.Kind == Folds.Maybe || !NeverConstant(arguments[0]) ? IntDigits.Foldable(values.Select(v => v.Digits)) : IntDigits.OfType,
             Pieces = EitherPieces(arguments, values, type),
         };
         return WithSet(typed, JoinedSets(folding is { Kind: Folds.Known, Result: var only } ? [values[only]] : values, type, at));
@@ -492,9 +499,10 @@ internal sealed partial class Typer
 
         // The NULL literal converts to any type, and is NULL there (CAST(NULL AS date) is a common way to type a NULL).
         // As an int it counts 1 integer digit beside a decimal, as a literal would (observed:
-        // An_int_constant_counts_its_own_digits_beside_a_decimal: CAST(NULL AS int) beside decimal(38,38) is decimal(38,37)).
+        // An_int_constant_counts_its_own_digits_beside_a_decimal: CAST(NULL AS int) beside decimal(38,38) is decimal(38,37)). With a
+        // style, even NULL, it is never folded and counts its type's (observed: A_null_converted_with_a_style_counts_its_types_digits).
         if (IsNullLiteral(operand))
-            return new Value(shape, [new IrNullReason(IrNullRule.NullLiteral, At(operand).ToString())]) { Digits = to.Type == BuiltInType.Int ? IntDigits.Literal(1) : IntDigits.OfType };
+            return new Value(shape, [new IrNullReason(IrNullRule.NullLiteral, At(operand).ToString())]) { Digits = to.Type == BuiltInType.Int && !styled ? IntDigits.Literal(1) : IntDigits.OfType };
 
         // A string's length changes nothing of these types, and may of any other: a string, a binary, xml or a variant.
         var anyLength = to.IsNumber || to.IsBit || to.IsDateOrTime || to.Type == BuiltInType.UniqueIdentifier;
@@ -518,20 +526,25 @@ internal sealed partial class Typer
             ?? (from is not null && (Conversions.Converts(from, to, styled && (attempt || !to.IsBinary)) || (!attempt && Conversions.FailsRatherThanNull(from, to))));
         // A NULL cast to int and cast again stays that constant; CAST(1 AS int) counts an int's 10 digits (same observation).
         if (fits && from?.Type.Text == to.Text && !styled)
-            return value.Digits == IntDigits.Literal(1) && IsNullCast(operand) ? value : value with { Digits = IntDigits.OfType, Pieces = value.Pieces };
+        {
+            // What is folded to NULL here, or was in a column's own query, is that constant too, and which it is isn't always known here.
+            var mayBeNull = value.Digits.Least == 1 && value.NullableBecause.Count > 0;
+            return mayBeNull && value.Digits.Most == 1 && IsNullCast(operand) ? value : value with { Digits = mayBeNull ? IntDigits.Unknown : IntDigits.OfType, Pieces = value.Pieces };
+        }
+
         return Value.Computed(shape, NullReasons.Join(value.NullableBecause, ConversionReasons(summaries.Session, value, operand, to, fits, At(call), attempt)))
             with
         { Digits = IntDigits.OfType, Pieces = ConvertedPieces(value, to, shape, call) };
     }
 
-    /// <summary>The NULL literal, cast or converted, however many times.</summary>
+    /// <summary>The NULL literal, cast or converted without a style, however many times.</summary>
     private bool IsNullCast(ScalarExpression expression) => Strip(expression) switch
     {
         NullLiteral or ColumnReferenceExpression => IsNullOrNullColumn(expression),
         CastCall cast => IsNullCast(cast.Parameter),
-        ConvertCall convert => IsNullCast(convert.Parameter),
+        ConvertCall { Style: null } convert => IsNullCast(convert.Parameter),
         TryCastCall cast => IsNullCast(cast.Parameter),
-        TryConvertCall convert => IsNullCast(convert.Parameter),
+        TryConvertCall { Style: null } convert => IsNullCast(convert.Parameter),
         _ => false,
     };
 
@@ -719,8 +732,8 @@ internal sealed partial class Typer
             return Plus(binary, left, right, lt, rt);
         }
         // NULLIF over a literal whose fold isn't worked out here may count its literal's digits or its type's (observed:
-        // Nullif_of_two_literals_is_folded_inside_arithmetic_but_not_beside_other_values).
-        if (NullIfMayFold(first) || NullIfMayFold(second))
+        // Nullif_of_two_literals_is_folded_and_outside_arithmetic_a_tinyint_counts_its_types_digits).
+        if (NullIfMayFold(first) || NullIfMayFold(second) || MayCountANull(left, first) || MayCountANull(right, second))
             return NotModelled(binary, "its type depends on whether SQL Server folds an operand to a constant, whose digits it would count.");
         if (OperandOf(left, first, arithmetic: true) is not { } l || OperandOf(right, second, arithmetic: true) is not { } r)
             return NotModelled(binary, "an operand of this type is not modelled yet.");
@@ -730,14 +743,14 @@ internal sealed partial class Typer
             return NotModelled(binary, "arithmetic on these types is not modelled yet.");
 
         // An int the server may fold to a literal counts that literal's digits (observed:
-        // An_int_constant_counts_its_own_digits_beside_a_decimal); when its fewest digits give another scale, not modelled.
+        // An_int_constant_counts_its_own_digits_beside_a_decimal); when its fewest digits give another type, not modelled.
         var mayOverflow = Arithmetic.MayOverflow(op, l, r, NumberOf(second));
         var rounds = Arithmetic.Rounds(op, l, r);
         if (Uncertain(left) || Uncertain(right))
         {
             // Never null: both operands were found above, and one by its fewest digits is found with it (OperandOf).
             var (lf, rf) = (OperandOf(left, first, least: true, arithmetic: true)!, OperandOf(right, second, least: true, arithmetic: true)!);
-            if (Arithmetic.TypeOf(op, lf, rf) is not { } fewest || fewest.Scale != type.Scale || fewest.Type != type.Type)
+            if (Arithmetic.TypeOf(op, lf, rf) is not { } fewest || fewest != type)
                 return NotModelled(binary, "its type depends on whether SQL Server folds an operand to a constant, whose digits it would count.");
             mayOverflow |= Arithmetic.MayOverflow(op, lf, rf, NumberOf(second));
             rounds |= Arithmetic.Rounds(op, lf, rf);

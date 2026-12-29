@@ -190,10 +190,10 @@ public partial class FoldingTests
 
     [Theory]
     [InlineData("(SELECT IIF(1 = 1, 4, 70000) INTERSECT SELECT 3)")]
-    [InlineData("(SELECT COALESCE(5, t.id) FROM dbo.t AS t EXCEPT SELECT 3)")]
-    [InlineData("SELECT * FROM (SELECT COALESCE(5, t.id) AS n FROM dbo.t AS t) AS q")]
+    [InlineData("(SELECT IIF(1 = 1, 5, t.id) FROM dbo.t AS t EXCEPT SELECT 3)")]
+    [InlineData("SELECT * FROM (SELECT IIF(1 = 1, 5, t.id) AS n FROM dbo.t AS t) AS q")]
     [InlineData("(SELECT IIF(1 = 1, 4, t.id) FROM dbo.t AS t UNION ALL SELECT COALESCE(NULL, 5))")]
-    [InlineData("SELECT q.* FROM (SELECT COALESCE(5, t.id) AS n FROM dbo.t AS t EXCEPT SELECT 3) AS q")]
+    [InlineData("SELECT q.* FROM (SELECT IIF(1 = 1, 5, t.id) AS n FROM dbo.t AS t EXCEPT SELECT 3) AS q")]
     // Neither a set operation's column nor a star's has an expression of its own to name.
     public void A_column_without_an_expression_that_may_be_folded_is_unknown_and_says_where_it_is(string query)
     {
@@ -211,6 +211,220 @@ public partial class FoldingTests
         Assert.NotEmpty(Typed(Procedure($"SELECT (SELECT t.id FROM dbo.t AS t FOR JSON PATH) AS v UNION ALL {query};")));
         Assert.NotEmpty(Typed(Procedure($"SELECT JSON_QUERY('[1]') AS v UNION ALL {query};")));
     }
+
+    [Theory]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, 4)", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(-70000, 4)", "decimal(38,32)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(2147483647, 4)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, 70000)", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(3, 4)", "decimal(38,35)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(300, 4)", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(3, 3)", "decimal(38,35)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(3000000000, 4)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(NULLIF(70000, 4), 5)", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF((70000), 4)", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT (NULLIF(70000, 4))", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT +NULLIF(70000, 4)", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT -NULLIF(70000, 4)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, NULL)", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, '4')", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, 4.0)", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, $4)", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, @d)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT @d", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT (SELECT 3)", "decimal(38,28)")]
+    [InlineData("SELECT @d * 1.5 AS v", "numeric(13,1)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, (SELECT 4))", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, (NULLIF(70000, 4)))", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT ISNULL(NULL, 3)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT ISNULL(NULL, 70000)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(3 AS int)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(70000 AS int)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT -(3)", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT -(70000)", "decimal(38,32)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT (70000)", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(CAST(NULL AS int) AS int)", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CAST(70000 AS int), 4)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(NULLIF(3, 3) AS int)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(COUNT(*), 0)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULLIF(70000, 4) AS n) AS q", "decimal(38,33)")]
+    [InlineData("WITH q AS (SELECT NULLIF(70000, 4) AS n) SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM q", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULLIF(70000, 4) AS n EXCEPT SELECT 9) AS q", "decimal(38,33)")]
+    [InlineData("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), NULLIF(70000, 4)) AS v", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULLIF(70000, 70000) AS n) AS q", "decimal(38,37)")]
+    [InlineData("WITH q AS (SELECT NULLIF(70000, 70000) AS n) SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULLIF(70000, 70000) AS n EXCEPT SELECT 9) AS q", "decimal(38,37)")]
+    [InlineData("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), NULLIF(70000, 70000)) AS v", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULLIF(-70000, 4) AS n) AS q", "decimal(38,32)")]
+    [InlineData("WITH q AS (SELECT NULLIF(-70000, 4) AS n) SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM q", "decimal(38,32)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULLIF(-70000, 4) AS n EXCEPT SELECT 9) AS q", "decimal(38,32)")]
+    [InlineData("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), NULLIF(-70000, 4)) AS v", "decimal(38,32)")]
+    [InlineData("SELECT IIF(p.id > 0, CAST(0.5 AS decimal(38,38)), NULLIF(70000, 4)) AS v FROM dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, q.n) FROM (SELECT 3 AS n) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, q.n) FROM (SELECT 70000 AS n) AS q", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, q.n) FROM (SELECT NULLIF(70000, 4) AS n) AS q", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, q.n) FROM (SELECT CAST(NULL AS int) AS n) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, q.n, NULL) FROM (SELECT 3 AS n) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, +q.n) FROM (SELECT 3 AS n) AS q", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(q.n AS int) FROM (SELECT 3 AS n) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + +NULLIF(3, 4) AS v", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + +NULLIF(70000, 4) AS v", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + COALESCE(NULL, (NULLIF(3, 4))) AS v", "decimal(38,37)")]
+    [InlineData("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), +q.n) AS v FROM (SELECT 3 AS n) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + +q.n AS v FROM (SELECT 3 AS n) AS q", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CAST(3 AS int), 1 + 2)", "unknown: ")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(LEN('abc'), 3)", "unknown: ")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(IIF(1 = 1, NULL, 3) AS int)", "unknown: ")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(NULLIF(CAST(3 AS int), 3) AS int)", "unknown: ")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(CAST(q.n AS int) AS int) FROM (SELECT CAST(NULL AS int) AS n) AS q", "unknown: ")]
+    // The observation of the same name; what may be folded to NULL by a rule not worked out here is unknown.
+    public void What_folds_to_an_int_literal_or_to_a_constant_column_counts_its_digits_as_a_query(string query, string type) =>
+        Assert.StartsWith(type, Typed(Procedure(query + ";", "@d int")), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + CAST(NULL AS smallint) AS v", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + CAST(NULL AS tinyint) AS v", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + CAST(NULL AS bigint) AS v", "decimal(38,19)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + CAST(CAST(NULL AS smallint) AS smallint) AS v", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + CONVERT(smallint, NULL) AS v", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + TRY_CAST(NULL AS smallint) AS v", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + COALESCE(NULL, CAST(NULL AS smallint)) AS v", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(CAST(NULL AS smallint), 4) AS v", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + +CAST(NULL AS smallint) AS v", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + -CAST(NULL AS smallint) AS v", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + CAST(3 AS smallint) AS v", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) * CAST(NULL AS smallint) AS v", "decimal(38,36)")]
+    [InlineData("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), CAST(NULL AS smallint)) AS v", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + q.n AS v FROM (SELECT CAST(NULL AS smallint) AS n) AS q", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(CAST(3 AS smallint), 3) AS v", "unknown: ")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + CAST(CAST(NULL AS int) AS smallint) AS v", "unknown: ")]
+    // The observation of the same name.
+    public void A_null_and_a_nullif_of_constants_count_one_digit_in_arithmetic_whatever_integer_they_are(string query, string type) =>
+        Assert.StartsWith(type, Typed(Procedure(query + ";", "@d int")), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, CAST(NULL AS int)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, NULL) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(q.m, CAST(NULL AS int)) AS v FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(q.m, NULL) AS v FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), NULLIF(q.m, CAST(NULL AS int))) AS v FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), NULLIF(q.m, NULL)) AS v FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT w.x FROM (SELECT NULLIF(q.m, CAST(NULL AS int)) AS x FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p) AS w", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT w.x FROM (SELECT NULLIF(q.m, NULL) AS x FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p) AS w", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.k, TRY_CAST(NULL AS smallint)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.z, CONVERT(int, NULL)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, CAST(NULL AS varchar(9))) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, NULLIF(CAST(NULL AS int), 4)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, IIF(1 = 1, NULL, 4)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, CAST(NULL AS int)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(COALESCE(NULL, q.m), CAST(NULL AS int)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(NULLIF(q.m, CAST(NULL AS int)), CAST(NULL AS int)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, q.z) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, 4) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, (SELECT CAST(NULL AS int))) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, q.z) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, @@ROWCOUNT) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(@d, CAST(NULL AS int)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF((SELECT 4), CAST(NULL AS int)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(p.id, CAST(NULL AS int)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CAST(NULL AS int), q.m) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(CAST(NULL AS int), q.m) AS v FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,37)")]
+    [InlineData("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), NULLIF(CAST(NULL AS int), q.m)) AS v FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT w.x FROM (SELECT NULLIF(CAST(NULL AS int), q.m) AS x FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p) AS w", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CAST(NULL AS int), (SELECT 4)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CONVERT(int, NULL), p.id) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(NULLIF(CAST(NULL AS int), q.m), @d) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, ABS(CAST(NULL AS int))) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "unknown: ")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, NULLIF(CAST(NULL AS int), q.m)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN dbo.t AS p", "unknown: ")]
+    // The observation of the same name; where whether the second is a NULL constant isn't worked out, the digits are uncertain.
+    public void A_nullif_with_a_null_constant_is_its_first_argument_and_a_null_one_counts_one_digit(string query, string type) =>
+        Assert.StartsWith(type, Typed(Procedure(query + ";", "@d int")), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CONVERT(int, NULL)", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CONVERT(int, NULL, 1)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + CONVERT(int, NULL, 1) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CONVERT(int, NULL, 0)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CONVERT(int, NULL, NULL)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CONVERT(int, NULL, @d)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT TRY_CONVERT(int, NULL, 1)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + TRY_CONVERT(int, NULL, NULL) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CONVERT(int, CONVERT(int, NULL, 1))", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(CONVERT(int, NULL, 1) AS int)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CONVERT(int, NULL, 1), NULL)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CONVERT(int, NULL, 1), CAST(NULL AS int))", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(CONVERT(int, NULL, 1), CAST(NULL AS int)) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CONVERT(int, NULL, 1), NULLIF(CAST(NULL AS int), @d))", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, CONVERT(int, NULL, 1))", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(CAST(NULL AS int), CONVERT(int, NULL, 1))", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT +CONVERT(int, NULL, 1)", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + CONVERT(smallint, NULL) AS v", "decimal(38,37)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + CONVERT(smallint, NULL, 1) AS v", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(TRY_CONVERT(smallint, NULL, 1), NULL) AS v", "unknown: ")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + CAST(CONVERT(smallint, NULL, 1) AS smallint) AS v", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CONVERT(int, q.z, 1) FROM (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CONVERT(int, q.m, 1), NULL) FROM (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    // The observation of the same name; a smallint NULLIF that isn't two literals may count one digit, so it is uncertain.
+    public void A_null_converted_with_a_style_counts_its_types_digits(string query, string type) =>
+        Assert.StartsWith(type, Typed(Procedure(query + ";", "@d int")), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, d.n) FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(1, d.n) AS v FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "decimal(38,37)")]
+    [InlineData("SELECT NULLIF(1, d.n) / 3.0 AS v FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "numeric(8,6)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, (d.n)) FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, d.n) FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(q.m, d.n) AS v FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(@d, d.n) FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(NULLIF(70000, d.n), d.n) FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, d.n) FROM (VALUES (NULL), (NULL)) AS d (n) CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, d.n) FROM (SELECT NULL AS n UNION ALL SELECT NULL) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, d.n) FROM (SELECT e.n FROM (SELECT NULL AS n) AS e) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("WITH d AS (SELECT NULL AS n) SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, d.n) FROM d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "decimal(38,33)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, CAST(d.n AS int)) FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "unknown: ")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, d.n + 1) FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN dbo.t AS p", "unknown: ")]
+    // The observation of the same name; where the column is written inside a second argument, the digits are uncertain.
+    public void A_nullif_with_a_column_that_is_only_null_is_its_first_argument(string query, string type) =>
+        Assert.StartsWith(type, Typed(Procedure(query + ";", "@d int")), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@ROWCOUNT, 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@ERROR, 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@TRANCOUNT, 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@FETCH_STATUS, 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@NESTLEVEL, 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@CURSOR_ROWS, 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@MAX_CONNECTIONS, 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(CAST(@@ROWCOUNT AS int), 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@ROWCOUNT + 1, 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(DATEPART(month, GETDATE()), 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(DATEPART(year, SYSDATETIME()), 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(DATEPART(year, GETUTCDATE()), 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(DATEPART(year, CURRENT_TIMESTAMP), 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(DATEPART(year, SYSUTCDATETIME()), 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(DATEPART(year, SYSDATETIMEOFFSET()), 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(YEAR(GETDATE()), 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(DATEDIFF(day, '20200101', GETDATE()), 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@OPTIONS, 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@TEXTSIZE, 0) AS v", "decimal(38,28)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@LOCK_TIMEOUT, 0) AS v", "decimal(38,28)")]
+    // The observation of the same name.
+    public void A_nullif_over_the_time_or_a_value_of_the_session_is_never_folded(string query, string type) =>
+        Assert.StartsWith(type, Typed(Procedure(query + ";", "@d int")), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v INTERSECT (SELECT CAST(3 AS bigint) INTERSECT SELECT CAST(3 AS money) INTERSECT SELECT 0)", "decimal(38,19)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v INTERSECT (SELECT CAST(3 AS money) INTERSECT SELECT CAST(3 AS bigint))", "decimal(38,19)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT CAST(3 AS bigint) INTERSECT SELECT CAST(3 AS money))", "decimal(38,23)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(3 AS bigint) INTERSECT SELECT CAST(3 AS money)", "decimal(38,23)")]
+    [InlineData("SELECT DISTINCT x.n AS v FROM (SELECT CAST(3 AS bigint) AS n UNION SELECT CAST(3 AS bigint)) AS x UNION ALL SELECT 2147483647 UNION ALL SELECT CAST(3 AS money) INTERSECT SELECT CAST(0.5 AS decimal(38,38))", "decimal(38,19)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT IIF(1 = 1, 4, 70000) AS n EXCEPT SELECT CAST(1.5 AS decimal(10,2)))", "unknown: ")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT COALESCE(NULL, 5) AS n EXCEPT SELECT CAST(1.5 AS decimal(10,2))) AS q", "decimal(38,30)")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT CAST(1.5 AS decimal(10,2)) AS n INTERSECT SELECT IIF(1 = 0, 70000, 4)) AS q", "unknown: ")]
+    [InlineData("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULL AS n UNION ALL SELECT 1.5 UNION ALL SELECT COALESCE(NULL, 5)) AS q", "decimal(38,37)")]
+    // The observation of the same name; beside an int that may be folded the decimal's precision isn't certain.
+    public void A_run_in_parentheses_gives_every_operand_to_the_step_around_it_and_a_folded_int_widens_no_decimal(string query, string type) =>
+        Assert.StartsWith(type, Typed(Procedure(query + ";", "@d int")), StringComparison.Ordinal);
 
     [Fact]
     public void The_greatest_of_one_literal_divides_to_the_scale_the_server_gives() =>
@@ -246,9 +460,9 @@ public partial class FoldingTests
         Assert.StartsWith(type + " ", Typed(Procedure($"SELECT {expression} AS v FROM dbo.sale AS s;")) + " ", StringComparison.Ordinal);
 
     [Fact]
-    public void Nullif_of_two_literals_counts_the_digits_it_folds_to_inside_an_expression_and_its_types_as_a_query()
+    public void Nullif_of_two_literals_counts_the_digits_it_folds_to_and_a_tinyint_its_types_as_a_query()
     {
-        // Nullif_of_two_literals_is_folded_inside_arithmetic_but_not_beside_other_values.
+        // Nullif_of_two_literals_is_folded_and_outside_arithmetic_a_tinyint_counts_its_types_digits.
         Assert.StartsWith("decimal(38,37)", Typed(Procedure("SELECT s.frac + NULLIF(1, 0) AS v FROM dbo.sale AS s;")), StringComparison.Ordinal);
         Assert.StartsWith("decimal(38,37)", Typed(Procedure("SELECT s.frac + NULLIF(5, 5.0) AS v FROM dbo.sale AS s;")), StringComparison.Ordinal);
         Assert.StartsWith("decimal(38,33)", Typed(Procedure("SELECT s.frac + NULLIF(70000, 0) AS v FROM dbo.sale AS s;")), StringComparison.Ordinal);

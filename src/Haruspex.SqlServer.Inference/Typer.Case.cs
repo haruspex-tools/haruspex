@@ -367,11 +367,15 @@ internal sealed partial class Typer
         if (value.Shape is UnknownShape)
             return value;
         var smallest = SmallestInteger(nullIf.FirstExpression);
+
+        // Folded to its first argument or to NULL, an int counts that one's digits, wherever it stands (observed:
+        // What_folds_to_an_int_literal_or_to_a_constant_column_counts_its_digits_as_a_query), though not always known here which.
+        var digits = Folded(nullIf) is { } folded ? IntDigits.Literal(folded.Null ? 1 : folded.Digits) : DigitsOfNullIf(nullIf, value.Digits);
         if (IsNullLiteral(nullIf.SecondExpression))
         {
             return smallest is not null && LiteralOf(nullIf.FirstExpression) is var (literal, negative)
-                ? OwnValue(Typed(smallest, value.NullableBecause, nullIf), NumberValue(literal.Value.TrimStart('+'), negative), literal)
-                : value;
+                ? OwnValue(Typed(smallest, value.NullableBecause, nullIf), NumberValue(literal.Value.TrimStart('+'), negative), literal) with { Digits = digits }
+                : value with { Digits = digits };
         }
 
         if (value.IsLiveJson)
@@ -386,12 +390,24 @@ internal sealed partial class Typer
         if (value.Shape is JsonTextShape)
             return new Value(value.Shape, because);
         if (smallest is not null)
-            return Typed(smallest, because, nullIf);
+            return Typed(smallest, because, nullIf) with { Digits = digits };
+        return value with { NullableBecause = because, Digits = digits };
+    }
 
-        // Folded only when neither argument is never constant (observed:
-        // Only_expressions_over_literals_are_folded_when_a_type_is_derived).
-        var never = NeverConstant(nullIf.FirstExpression) || NeverConstant(nullIf.SecondExpression);
-        return value with { NullableBecause = because, Digits = never ? IntDigits.OfType : IntDigits.Foldable([value.Digits]) };
+    /// <summary>Whether <paramref name="first"/>, an integer literal or one cast to int, is another number than the literal <paramref name="second"/>.</summary>
+    private static bool DifferAsWritten(ScalarExpression first, ScalarExpression second) =>
+        IntegerWritten(first) is { } written && ExactOf(written) is { } a && ExactOf(second) is { } b && a.CompareTo(b) != 0;
+
+    /// <summary>The integer literal <paramref name="expression"/> is, or casts; null for anything else.</summary>
+    private static ScalarExpression? IntegerWritten(ScalarExpression expression)
+    {
+        var written = Strip(expression) switch
+        {
+            CastCall cast => cast.Parameter,
+            ConvertCall { Style: null } convert => convert.Parameter,
+            var other => other,
+        };
+        return LiteralOf(written) is (IntegerLiteral, _) ? written : null;
     }
 
     /// <summary>

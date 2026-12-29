@@ -367,7 +367,264 @@ public partial class FoldingObservationTests(SqlServerFixture server)
     }
 
     [Fact]
-    public async Task Nullif_of_two_literals_is_folded_inside_arithmetic_but_not_beside_other_values()
+    public async Task What_folds_to_an_int_literal_or_to_a_constant_column_counts_its_digits_as_a_query()
+    {
+        // Beside decimal(38,38) n digits give decimal(38, 38 - n). A NULLIF of an int literal is that literal, or NULL, of one digit; one of a literal a tinyint or a smallint
+        // holds counts that type's 3 or 5. COALESCE(NULL, a) and +a are a, so a column that is a literal is still one as a query, and never inside an expression.
+        (string Query, string Type)[] expected =
+        [
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, 4){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(-70000, 4){0}", "decimal(38,32)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(2147483647, 4){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, 70000){0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(3, 4){0}", "decimal(38,35)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(300, 4){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(3, 3){0}", "decimal(38,35)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(3000000000, 4){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(NULLIF(70000, 4), 5){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF((70000), 4){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT (NULLIF(70000, 4)){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT +NULLIF(70000, 4){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT -NULLIF(70000, 4){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, NULL){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, '4'){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, 4.0){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, $4){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, @d){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT @d{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT (SELECT 3){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, (SELECT 4)){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, (NULLIF(70000, 4))){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT ISNULL(NULL, 3){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT ISNULL(NULL, 70000){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(3 AS int){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(70000 AS int){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT -(3){0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT -(70000){0}", "decimal(38,32)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT (70000){0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(CAST(NULL AS int) AS int){0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CAST(70000 AS int), 4){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(NULLIF(3, 3) AS int){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(COUNT(*), 0){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULLIF(70000, 4) AS n) AS q{0}", "decimal(38,33)"),
+            ("WITH q AS (SELECT NULLIF(70000, 4) AS n) SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM q{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULLIF(70000, 4) AS n EXCEPT SELECT 9) AS q{0}", "decimal(38,33)"),
+            ("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), NULLIF(70000, 4)) AS v{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULLIF(70000, 70000) AS n) AS q{0}", "decimal(38,37)"),
+            ("WITH q AS (SELECT NULLIF(70000, 70000) AS n) SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULLIF(70000, 70000) AS n EXCEPT SELECT 9) AS q{0}", "decimal(38,37)"),
+            ("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), NULLIF(70000, 70000)) AS v{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULLIF(-70000, 4) AS n) AS q{0}", "decimal(38,32)"),
+            ("WITH q AS (SELECT NULLIF(-70000, 4) AS n) SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM q{0}", "decimal(38,32)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULLIF(-70000, 4) AS n EXCEPT SELECT 9) AS q{0}", "decimal(38,32)"),
+            ("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), NULLIF(-70000, 4)) AS v{0}", "decimal(38,32)"),
+            ("SELECT IIF(p.credits > 0, CAST(0.5 AS decimal(38,38)), NULLIF(70000, 4)) AS v FROM k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, q.n) FROM (SELECT 3 AS n) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, q.n) FROM (SELECT 70000 AS n) AS q{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, q.n) FROM (SELECT NULLIF(70000, 4) AS n) AS q{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, q.n) FROM (SELECT CAST(NULL AS int) AS n) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, q.n, NULL) FROM (SELECT 3 AS n) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, +q.n) FROM (SELECT 3 AS n) AS q{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(q.n AS int) FROM (SELECT 3 AS n) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + +NULLIF(3, 4) AS v{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + +NULLIF(70000, 4) AS v{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + COALESCE(NULL, (NULLIF(3, 4))) AS v{0}", "decimal(38,37)"),
+            ("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), +q.n) AS v FROM (SELECT 3 AS n) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + +q.n AS v FROM (SELECT 3 AS n) AS q{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CAST(3 AS int), 1 + 2){0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(LEN('abc'), 3){0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(IIF(1 = 1, NULL, 3) AS int){0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(NULLIF(CAST(3 AS int), 3) AS int){0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(CAST(q.n AS int) AS int) FROM (SELECT CAST(NULL AS int) AS n) AS q{0}", "decimal(38,37)"),
+        ];
+        var others = expected.Zip(await Everywhere(Described, [.. expected.Select(e => e.Query)])).Where(a => a.First.Type != a.Second).Select(a => $"{a.First.Query}: {a.Second}").ToList();
+        Assert.True(others.Count == 0, string.Join("\n", others));
+    }
+
+    [Fact]
+    public async Task A_null_and_a_nullif_of_constants_count_one_digit_in_arithmetic_whatever_integer_they_are()
+    {
+        // A smallint counts 5 digits and a tinyint 3, but NULL in arithmetic one, where nothing cast it from another type; a bigint its 19.
+        (string Query, string Type)[] expected =
+        [
+            ("SELECT CAST(0.5 AS decimal(38,38)) + CAST(NULL AS smallint) AS v{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + CAST(NULL AS tinyint) AS v{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + CAST(NULL AS bigint) AS v{0}", "decimal(38,19)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + CAST(CAST(NULL AS smallint) AS smallint) AS v{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + CONVERT(smallint, NULL) AS v{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + TRY_CAST(NULL AS smallint) AS v{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + COALESCE(NULL, CAST(NULL AS smallint)) AS v{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(CAST(NULL AS smallint), 4) AS v{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + +CAST(NULL AS smallint) AS v{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + -CAST(NULL AS smallint) AS v{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + CAST(3 AS smallint) AS v{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) * CAST(NULL AS smallint) AS v{0}", "decimal(38,36)"),
+            ("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), CAST(NULL AS smallint)) AS v{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + q.n AS v FROM (SELECT CAST(NULL AS smallint) AS n) AS q{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(CAST(3 AS smallint), 3) AS v{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + CAST(CAST(NULL AS int) AS smallint) AS v{0}", "decimal(38,33)"),
+        ];
+        var others = expected.Zip(await Everywhere(Described, [.. expected.Select(e => e.Query)])).Where(a => a.First.Type != a.Second).Select(a => $"{a.First.Query}: {a.Second}").ToList();
+        Assert.True(others.Count == 0, string.Join("\n", others));
+    }
+
+    [Fact]
+    public async Task A_nullif_with_a_null_constant_is_its_first_argument_and_a_null_one_counts_one_digit()
+    {
+        // NULLIF(a, NULL cast to anything) is a, so a column that is a literal counts its own digits as a query and an int's 10 inside an expression; but a NULL that a
+        // column or a subquery gives doesn't drop the NULLIF. A NULL constant compared with anything, even a column, counts one digit.
+        (string Query, string Type)[] expected =
+        [
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, CAST(NULL AS int)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, NULL) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(q.m, CAST(NULL AS int)) AS v FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(q.m, NULL) AS v FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), NULLIF(q.m, CAST(NULL AS int))) AS v FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), NULLIF(q.m, NULL)) AS v FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT w.x FROM (SELECT NULLIF(q.m, CAST(NULL AS int)) AS x FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p) AS w{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT w.x FROM (SELECT NULLIF(q.m, NULL) AS x FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p) AS w{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.k, TRY_CAST(NULL AS smallint)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.z, CONVERT(int, NULL)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, CAST(NULL AS varchar(9))) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, NULLIF(CAST(NULL AS int), 4)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, IIF(1 = 1, NULL, 4)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, CAST(NULL AS int)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(COALESCE(NULL, q.m), CAST(NULL AS int)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(NULLIF(q.m, CAST(NULL AS int)), CAST(NULL AS int)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, q.z) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, 4) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, (SELECT CAST(NULL AS int))) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, q.z) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, @@ROWCOUNT) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(@d, CAST(NULL AS int)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF((SELECT 4), CAST(NULL AS int)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(p.credits, CAST(NULL AS int)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CAST(NULL AS int), q.m) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(CAST(NULL AS int), q.m) AS v FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,37)"),
+            ("SELECT COALESCE(CAST(0.5 AS decimal(38,38)), NULLIF(CAST(NULL AS int), q.m)) AS v FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT w.x FROM (SELECT NULLIF(CAST(NULL AS int), q.m) AS x FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p) AS w{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CAST(NULL AS int), (SELECT 4)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CONVERT(int, NULL), p.credits) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(NULLIF(CAST(NULL AS int), q.m), @d) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, ABS(CAST(NULL AS int))) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, NULLIF(CAST(NULL AS int), q.m)) FROM (SELECT 70000 AS m, 3 AS k, CAST(NULL AS int) AS z, CAST(NULL AS smallint) AS s) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+        ];
+        var others = expected.Zip(await Everywhere(Described, [.. expected.Select(e => e.Query)])).Where(a => a.First.Type != a.Second).Select(a => $"{a.First.Query}: {a.Second}").ToList();
+        Assert.True(others.Count == 0, string.Join("\n", others));
+    }
+
+    [Fact]
+    public async Task A_null_converted_with_a_style_counts_its_types_digits()
+    {
+        // Without a style it is the NULL constant, which counts one digit; with one, even NULL, the server doesn't fold it.
+        (string Query, string Type)[] expected =
+        [
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CONVERT(int, NULL){0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CONVERT(int, NULL, 1){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + CONVERT(int, NULL, 1) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CONVERT(int, NULL, 0){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CONVERT(int, NULL, NULL){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CONVERT(int, NULL, @d){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT TRY_CONVERT(int, NULL, 1){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + TRY_CONVERT(int, NULL, NULL) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CONVERT(int, CONVERT(int, NULL, 1)){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(CONVERT(int, NULL, 1) AS int){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CONVERT(int, NULL, 1), NULL){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CONVERT(int, NULL, 1), CAST(NULL AS int)){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(CONVERT(int, NULL, 1), CAST(NULL AS int)) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CONVERT(int, NULL, 1), NULLIF(CAST(NULL AS int), @d)){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(NULL, CONVERT(int, NULL, 1)){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT COALESCE(CAST(NULL AS int), CONVERT(int, NULL, 1)){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT +CONVERT(int, NULL, 1){0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + CONVERT(smallint, NULL) AS v{0}", "decimal(38,37)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + CONVERT(smallint, NULL, 1) AS v{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(TRY_CONVERT(smallint, NULL, 1), NULL) AS v{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + CAST(CONVERT(smallint, NULL, 1) AS smallint) AS v{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CONVERT(int, q.z, 1) FROM (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(CONVERT(int, q.m, 1), NULL) FROM (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+        ];
+        var others = expected.Zip(await Everywhere(Described, [.. expected.Select(e => e.Query)])).Where(a => a.First.Type != a.Second).Select(a => $"{a.First.Query}: {a.Second}").ToList();
+        Assert.True(others.Count == 0, string.Join("\n", others));
+    }
+
+    [Fact]
+    public async Task A_nullif_with_a_column_that_is_only_null_is_its_first_argument()
+    {
+        // A column that is only NULL has no type, and is the NULL literal here too, whatever it is read through.
+        (string Query, string Type)[] expected =
+        [
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, d.n) FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(1, d.n) AS v FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,37)"),
+            ("SELECT NULLIF(1, d.n) / 3.0 AS v FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "numeric(8,6)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, (d.n)) FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(q.m, d.n) FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(q.m, d.n) AS v FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(@d, d.n) FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(NULLIF(70000, d.n), d.n) FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, d.n) FROM (VALUES (NULL), (NULL)) AS d (n) CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, d.n) FROM (SELECT NULL AS n UNION ALL SELECT NULL) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, d.n) FROM (SELECT e.n FROM (SELECT NULL AS n) AS e) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("WITH d AS (SELECT NULL AS n) SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, d.n) FROM d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, CAST(d.n AS int)) FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT NULLIF(70000, d.n + 1) FROM (SELECT NULL AS n) AS d CROSS JOIN (SELECT 70000 AS m, CAST(NULL AS int) AS z) AS q CROSS JOIN k2.product AS p{0}", "decimal(38,33)"),
+        ];
+        var others = expected.Zip(await Everywhere(Described, [.. expected.Select(e => e.Query)])).Where(a => a.First.Type != a.Second).Select(a => $"{a.First.Query}: {a.Second}").ToList();
+        Assert.True(others.Count == 0, string.Join("\n", others));
+    }
+
+    [Fact]
+    public async Task A_nullif_over_the_time_or_a_value_of_the_session_is_never_folded()
+    {
+        // Every one is an int of 10 digits.
+        (string Query, string Type)[] expected =
+        [
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@ROWCOUNT, 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@ERROR, 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@TRANCOUNT, 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@FETCH_STATUS, 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@NESTLEVEL, 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@CURSOR_ROWS, 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@MAX_CONNECTIONS, 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(CAST(@@ROWCOUNT AS int), 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@ROWCOUNT + 1, 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(DATEPART(month, GETDATE()), 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(DATEPART(year, SYSDATETIME()), 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(DATEPART(year, GETUTCDATE()), 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(DATEPART(year, CURRENT_TIMESTAMP), 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(DATEPART(year, SYSUTCDATETIME()), 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(DATEPART(year, SYSDATETIMEOFFSET()), 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(YEAR(GETDATE()), 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(DATEDIFF(day, '20200101', GETDATE()), 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@OPTIONS, 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@TEXTSIZE, 0) AS v{0}", "decimal(38,28)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) + NULLIF(@@LOCK_TIMEOUT, 0) AS v{0}", "decimal(38,28)"),
+        ];
+        var others = expected.Zip(await Everywhere(Described, [.. expected.Select(e => e.Query)])).Where(a => a.First.Type != a.Second).Select(a => $"{a.First.Query}: {a.Second}").ToList();
+        Assert.True(others.Count == 0, string.Join("\n", others));
+    }
+
+    [Fact]
+    public async Task A_run_in_parentheses_gives_every_operand_to_the_step_around_it_and_a_folded_int_widens_no_decimal()
+    {
+        // bigint counts 19 digits and money 15, whichever the column is; and decimal(10,2) beside a folded 4 or 5 is decimal(10,2), not decimal(12,2).
+        (string Query, string Type)[] expected =
+        [
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v INTERSECT (SELECT CAST(3 AS bigint) INTERSECT SELECT CAST(3 AS money) INTERSECT SELECT 0){0}", "decimal(38,19)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v INTERSECT (SELECT CAST(3 AS money) INTERSECT SELECT CAST(3 AS bigint)){0}", "decimal(38,19)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT CAST(3 AS bigint) INTERSECT SELECT CAST(3 AS money)){0}", "decimal(38,23)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT CAST(3 AS bigint) INTERSECT SELECT CAST(3 AS money){0}", "decimal(38,23)"),
+            ("SELECT DISTINCT x.n AS v FROM (SELECT CAST(3 AS bigint) AS n UNION SELECT CAST(3 AS bigint)) AS x UNION ALL SELECT 2147483647 UNION ALL SELECT CAST(3 AS money) INTERSECT SELECT CAST(0.5 AS decimal(38,38)){0}", "decimal(38,19)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL (SELECT IIF(1 = 1, 4, 70000) AS n EXCEPT SELECT CAST(1.5 AS decimal(10,2))){0}", "decimal(38,30)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT COALESCE(NULL, 5) AS n EXCEPT SELECT CAST(1.5 AS decimal(10,2))) AS q{0}", "decimal(38,30)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT CAST(1.5 AS decimal(10,2)) AS n INTERSECT SELECT IIF(1 = 0, 70000, 4)) AS q{0}", "decimal(38,30)"),
+            ("SELECT CAST(0.5 AS decimal(38,38)) AS v UNION ALL SELECT q.n FROM (SELECT NULL AS n UNION ALL SELECT 1.5 UNION ALL SELECT COALESCE(NULL, 5)) AS q{0}", "decimal(38,37)"),
+        ];
+        var others = expected.Zip(await Everywhere(Described, [.. expected.Select(e => e.Query)])).Where(a => a.First.Type != a.Second).Select(a => $"{a.First.Query}: {a.Second}").ToList();
+        Assert.True(others.Count == 0, string.Join("\n", others));
+    }
+
+    [Fact]
+    public async Task Nullif_of_two_literals_is_folded_and_outside_arithmetic_a_tinyint_counts_its_types_digits()
     {
         // NULLIF(1, 0) is tinyint, and as a UNION's query, or beside a COALESCE's or a CASE's other values, counts tinyint's 3
         // digits. In arithmetic it is folded, however deeply nested in NULLIFs of literals, to its first

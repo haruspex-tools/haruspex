@@ -73,17 +73,18 @@ internal sealed partial class Typer
     /// <summary>
     /// The digits the server counts in arithmetic for <c>NULLIF(a, b)</c> whose arguments are literals or such NULLIFs, which it
     /// folds, however deep, to <c>a</c>'s integer, or to NULL (one digit) when the two are equal or <c>a</c> folds to NULL; null
-    /// for any other expression (observed: <c>Nullif_of_two_literals_is_folded_inside_arithmetic_but_not_beside_other_values</c>).
+    /// for any other expression (observed: <c>Nullif_of_two_literals_is_folded_and_outside_arithmetic_a_tinyint_counts_its_types_digits</c>).
     /// </summary>
-    private static int? FoldedNullIfDigits(ScalarExpression expression) =>
-        Strip(expression) is NullIfExpression && Folded(expression) is { } folded ? (folded.Null ? 1 : folded.Digits) : null;
+    private int? FoldedNullIfDigits(ScalarExpression expression) =>
+        FoldsTo(expression) is NullIfExpression && Folded(expression) is { } folded ? (folded.Null ? 1 : folded.Digits) : null;
 
     /// <summary>
     /// The integer constant <paramref name="expression"/> folds to: an integer literal, signed, or a NULLIF of such constants;
     /// NULL when a NULLIF's arguments are equal or its first is NULL. Null when it is anything else.
     /// </summary>
-    private static (bool Null, decimal Value, int Digits)? Folded(ScalarExpression expression)
+    private (bool Null, decimal Value, int Digits)? Folded(ScalarExpression expression)
     {
+        expression = FoldsTo(expression);
         if (IntegerLiteralOf(expression) is var (literal, negative) && NumberOf(expression) is { } number)
             return (false, number, IntDigits.CountOf(literal.Value, negative));
         if (Strip(expression) is not NullIfExpression nullIf || Folded(nullIf.FirstExpression) is not { } a)
@@ -93,7 +94,9 @@ internal sealed partial class Typer
 
         // A string that is not a number fails the comparison (245), so no value comes back and either count holds.
         decimal? b;
-        if (Folded(nullIf.SecondExpression) is { } inner)
+        if (IsDroppedFor(nullIf))
+            b = null;
+        else if (Folded(nullIf.SecondExpression) is { } inner)
             b = inner.Null ? null : inner.Value;
         else if (NumberOf(nullIf.SecondExpression) is { } value)
             b = value;
@@ -105,12 +108,143 @@ internal sealed partial class Typer
     }
 
     /// <summary>
+    /// What <paramref name="expression"/> is to the server, through what it drops: parentheses, a plus sign, a NULLIF of a column and a constant
+    /// NULL (<see cref="IsDroppedFor"/>), and a <c>COALESCE</c> that constants decide, for the argument they pick, as <c>COALESCE(NULL, a)</c> is <c>a</c> (observed:
+    /// <c>What_folds_to_an_int_literal_or_to_a_constant_column_counts_its_digits_as_a_query</c>).
+    /// </summary>
+    private ScalarExpression FoldsTo(ScalarExpression expression)
+    {
+        var stripped = Strip(expression);
+        if (stripped is UnaryExpression { UnaryExpressionType: UnaryExpressionType.Positive } plus && LiteralOf(plus) is null)
+            return FoldsTo(plus.Expression);
+        if (stripped is NullIfExpression nullIf && IsDroppedFor(nullIf) && FoldsTo(nullIf.FirstExpression) is ColumnReferenceExpression column)
+            return column;
+        if (stripped is not CoalesceExpression coalesce)
+            return stripped;
+        var arguments = coalesce.Expressions.Where(e => !IsNullLiteral(e)).ToList();
+        if (arguments.Count == 1)
+            return FoldsTo(arguments[0]);
+        return arguments.Count > 0 && CoalesceFolding(arguments, endsBare: IsNullLiteral(coalesce.Expressions[^1])) is { Kind: Folds.Known, Result: var taken }
+            ? FoldsTo(arguments[taken])
+            : stripped;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="expression"/> is a column to the server (<see cref="FoldsTo"/>), or a cast of one that isn't only NULL: inside an expression an int
+    /// one counts its type's digits, though the column holds one literal.
+    /// </summary>
+    private bool IsOfAColumn(ScalarExpression expression) => FoldsTo(expression) switch
+    {
+        ColumnReferenceExpression => true,
+        CastCall cast => OfTyped(cast.Parameter),
+        ConvertCall convert => OfTyped(convert.Parameter),
+        TryCastCall cast => OfTyped(cast.Parameter),
+        TryConvertCall convert => OfTyped(convert.Parameter),
+        _ => false,
+    };
+
+    private bool OfTyped(ScalarExpression operand) => !IsNullOrNullColumn(FoldsTo(operand)) && IsOfAColumn(operand);
+
+    /// <summary>
     /// Whether <paramref name="expression"/> is a NULLIF over an integer literal that the server may fold in arithmetic but
     /// <see cref="Folded"/> can't work out: its second argument is not a literal or such a NULLIF, yet may be constant.
     /// </summary>
     private bool NullIfMayFold(ScalarExpression expression) =>
         Strip(expression) is NullIfExpression nullIf && FoldedNullIfDigits(expression) is null && LiteralRooted(nullIf.FirstExpression)
         && !NeverConstant(nullIf.SecondExpression);
+
+    /// <summary>
+    /// Whether the server takes <paramref name="nullIf"/> as its first argument alone, which counts what it does by itself, because the second is a NULL constant
+    /// (observed: <c>A_nullif_with_a_null_constant_is_its_first_argument_and_a_null_one_counts_one_digit</c>). A NULL that a column with a type holds isn't one
+    /// here, though a column that is only NULL is, so where a column is written in any other second, false is "not known to be".
+    /// </summary>
+    private bool IsDroppedFor(NullIfExpression nullIf) =>
+        IsNullConstant(nullIf.SecondExpression) && (IsNullLiteral(nullIf.SecondExpression) || !ColumnMentions.In(nullIf.SecondExpression));
+
+    /// <summary>
+    /// The digits of a NULLIF that isn't two literals: its first argument's where that or the second is a NULL constant (<see cref="IsDroppedFor"/>), an int's 10
+    /// where the server doesn't fold it, and either where which it does isn't worked out here.
+    /// </summary>
+    private IntDigits DigitsOfNullIf(NullIfExpression nullIf, IntDigits first)
+    {
+        var own = IsVariableOrSubquery(nullIf.FirstExpression) ? IntDigits.OfType : first;
+        // Two constants that are different numbers fold to the first.
+        if (IsDroppedFor(nullIf) || IsNullConstant(nullIf.FirstExpression) || DifferAsWritten(nullIf.FirstExpression, nullIf.SecondExpression))
+            return own;
+        var firstStays = IsNeverComputed(nullIf.FirstExpression);
+        if (firstStays && IsNoNullConstant(nullIf.SecondExpression))
+            return IntDigits.OfType;
+        if (!IsNeverComputed(nullIf.SecondExpression))
+            return firstStays ? IntDigits.Between(own.Least, 10) : IntDigits.Unknown;
+        return IntegerWritten(nullIf.FirstExpression) is not null ? IntDigits.OfType : IntDigits.Between(own.Least, 10);
+    }
+
+    /// <summary>
+    /// Whether the server never folds <paramref name="nullIf"/> to NULL: its first argument is never computed when a type is derived, or it is a number as written
+    /// and the second is never computed or another number.
+    /// </summary>
+    private bool NeverFoldedToNull(NullIfExpression nullIf) =>
+        IsNeverComputed(nullIf.FirstExpression) || DifferAsWritten(nullIf.FirstExpression, nullIf.SecondExpression)
+        || (IntegerWritten(nullIf.FirstExpression) is not null && IsNeverComputed(nullIf.SecondExpression));
+
+    /// <summary>
+    /// Whether the server never works <paramref name="expression"/> out when it derives a type: it is never constant, or never folded, or reads the time or a value of
+    /// the session (<see cref="SessionReadFinder"/>).
+    /// </summary>
+    private bool IsNeverComputed(ScalarExpression expression) =>
+        NeverConstant(expression) || NeverFolded(expression) || SessionReadFinder.Computes(expression);
+
+    private bool IsNoNullConstant(ScalarExpression expression) =>
+        IsNeverComputed(expression) || (LiteralOf(expression) is ({ } literal, _) && literal is not NullLiteral);
+
+    /// <summary>Whether <paramref name="expression"/> is a variable or a subquery, never folded alone or not (observed: <c>Only_expressions_over_literals_are_folded_when_a_type_is_derived</c>).</summary>
+    private bool IsVariableOrSubquery(ScalarExpression expression) =>
+        Strip(expression) is ScalarSubquery || (Strip(expression) is VariableReference variable && InlinedAs(variable) == InlinedVariable.NeverFolded);
+
+    private static bool IsShortInteger(ScalarType type) => type.Type.IsAnyOf(BuiltInType.SmallInt, BuiltInType.TinyInt);
+
+    /// <summary>
+    /// Whether <paramref name="expression"/> is the NULL literal cast to a type, however many times to the same one, which arithmetic counts one digit
+    /// for where that is <c>smallint</c> or <c>tinyint</c>; anywhere else, and cast from another type, it counts its type's (observed:
+    /// <c>A_null_and_a_nullif_of_constants_count_one_digit_in_arithmetic_whatever_integer_they_are</c>).
+    /// </summary>
+    private bool IsNullCastToOneType(ScalarExpression expression)
+    {
+        SqlDataTypeOption? only = null;
+        while (true)
+        {
+            var (type, inner) = CastFrom(FoldsTo(expression));
+            if (inner is null)
+                return only is not null && IsNullOrNullColumn(FoldsTo(expression));
+            if (type is not null)
+            {
+                if (type is not SqlDataTypeReference { SqlDataTypeOption: var option } || (only is { } before && before != option))
+                    return false;
+                only = option;
+            }
+
+            expression = inner;
+        }
+    }
+
+    /// <summary>What a cast or a conversion without a style takes, with the type it gives, and what a NULLIF gives back, with none; nulls for anything else.</summary>
+    private static (DataTypeReference? Type, ScalarExpression? Inner) CastFrom(ScalarExpression expression) => expression switch
+    {
+        CastCall cast => (cast.DataType, cast.Parameter),
+        ConvertCall { Style: null } convert => (convert.DataType, convert.Parameter),
+        TryCastCall cast => (cast.DataType, cast.Parameter),
+        TryConvertCall { Style: null } convert => (convert.DataType, convert.Parameter),
+        NullIfExpression nullIf => (null, nullIf.FirstExpression),
+        _ => (null, null),
+    };
+
+    /// <summary>
+    /// Whether arithmetic may count one digit for a <c>smallint</c> or <c>tinyint</c> value because the server folds it to NULL, by a rule not worked out here:
+    /// a NULL constant of another form than <see cref="IsNullCastToOneType"/>, or a NULLIF whose arguments may be equal constants.
+    /// </summary>
+    private bool MayCountANull(Value value, ScalarExpression expression) =>
+        TypeOf(value) is { } type && IsShortInteger(type) && !IsNullCastToOneType(expression) && FoldedNullIfDigits(expression) is null
+        && (FoldsTo(expression) is NullIfExpression nullIf ? !NeverFoldedToNull(nullIf) : FoldsTo(expression) is not ColumnReferenceExpression && IsNullConstant(expression));
 
     private static bool LiteralRooted(ScalarExpression expression) =>
         IntegerLiteralOf(expression) is not null || (Strip(expression) is NullIfExpression nullIf && LiteralRooted(nullIf.FirstExpression));

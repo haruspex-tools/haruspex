@@ -2232,10 +2232,17 @@ comparison with NULL, `OR 1 = 1` and `AND 1 = 0` are folded. Every such int coun
 
 Two places count differently. A derived table's literal counts its own digits as a set operation's query as it stands, alone,
 in parentheses or as what a constant `IIF` folds to, but its type's inside any expression
-(`A_derived_tables_literal_counts_its_own_digits_only_as_a_set_operations_query`); `Typer.OperandOf` is told which. And `NULLIF` of two
-literals is `tinyint` as a query and beside a `COALESCE`'s or `CASE`'s other values, but in arithmetic is folded to its first
-literal, or to NULL (one digit) when they are equal, nested in NULLIFs of literals however deep; a `NULLIF` of a literal and
-some other constant is unknown there (`Nullif_of_two_literals_is_folded_inside_arithmetic_but_not_beside_other_values`).
+(`A_derived_tables_literal_counts_its_own_digits_only_as_a_set_operations_query`); `Typer.OperandOf` is told which. A plus sign and a `COALESCE`
+that constants decide are what they give: `COALESCE(NULL, q.n)` is `q.n` (`Typer.FoldsTo`). And `NULLIF` of two literals is folded to its first, or
+to NULL (one digit) when they are equal, nested however deep, so `NULLIF(70000, 4)` counts 5 digits
+(`What_folds_to_an_int_literal_or_to_a_constant_column_counts_its_digits_as_a_query`). But a `NULLIF` of a small literal is a `tinyint` or a
+`smallint`, which counts its type's digits except in arithmetic (`Nullif_of_two_literals_is_folded_and_outside_arithmetic_a_tinyint_counts_its_types_digits`),
+where NULL cast to one of those counts one too (`A_null_and_a_nullif_of_constants_count_one_digit_in_arithmetic_whatever_integer_they_are`).
+A `NULLIF` whose second argument is a NULL constant, not one a column with a type holds
+(`A_nullif_with_a_column_that_is_only_null_is_its_first_argument`), is its first, so `NULLIF(q.n, CAST(NULL AS int))` is `q.n`; and one
+whose first is counts one digit (`A_nullif_with_a_null_constant_is_its_first_argument_and_a_null_one_counts_one_digit`).
+A `NULLIF` of other constants (`NULLIF(LEN('abc'), 3)`) is of uncertain digits, unless it reads the time or an `@@` value, which is never folded
+(`A_nullif_over_the_time_or_a_value_of_the_session_is_never_folded`).
 
 **When it decides how a value nests**, the plan matters: a derived table's `json_query(N'[1]')` is folded into a `COALESCE`
 over it, and a parameter's value under `OPTION (RECOMPILE)`. JSON built from a table's rows never is (`Typer.BuiltFromRows`): a
@@ -3181,15 +3188,17 @@ where folding did).
 - **An int constant's digits** (`An_int_constant_counts_its_own_digits_beside_a_decimal`). Beside a decimal an
   int counts 10 integer digits, but one the server treats as a constant counts its own: a literal; as a set operation's query,
   a derived table's, CTE's or view's literal column or a `VALUES` list's of one row (inside an expression these count 10:
-  "What the server folds"); the NULL cast to int (`CAST`, `CONVERT`, `TRY_` forms, nested) 1; a `CASE` or `IIF` with a
+  "What the server folds"); the NULL cast to int (`CAST`, `CONVERT`, `TRY_` forms, nested) 1, but its type's where it is converted with a style
+  (`A_null_converted_with_a_style_counts_its_types_digits`); a `CASE` or `IIF` with a
   constant condition and `COALESCE(NULL, 1)`, folded to that literal. Arithmetic, a scalar subquery, a `CAST` of a number,
   `ISNULL`, a `CASE` reading a column, a `UNION` of literals and a `VALUES` list of several rows, even of one literal,
   count 10 (`A_values_lists_int_column_is_a_constant_in_one_row_only`). An `INTERSECT` or an `EXCEPT` counts its first query's digits, whatever
   the others': `3 EXCEPT 70000` counts 1. This is after each step (`QueryChain`): `(3 UNION ALL 70000)` counts 5 in another
-  `UNION ALL`, and 10 in a `UNION` (`An_intersect_and_an_except_count_the_digits_of_their_first_query_and_a_union_its_types`, `Typer.DigitsOf`). A value carries the digits (`Value.Digits`,
+  `UNION ALL`, and 10 in a `UNION`; a `bigint` beside `money` there counts its 19 (`RunOperands`) (`An_intersect_and_an_except_count_the_digits_of_their_first_query_and_a_union_its_types`, `Typer.DigitsOf`). A value carries the digits (`Value.Digits`,
   `IntDigits`): exact where the server folds, or where it never does; for a `CASE`, `IIF`, `CHOOSE`, `COALESCE` or `NULLIF`
-  that has a literal among its results and may be folded, a range from the fewest to 10. Where the range changes the scale, the
-  column is unknown (its reason names the expression); where it changes only the precision, the most digits hold every value.
+  that has a literal among its results and may be folded, a range from the fewest to 10. Where the range changes the type, the
+  column is unknown (its reason names the expression), even where only the precision differs: that type holds every value, but beside another decimal
+  it would keep too few of that one's places (`A_run_in_parentheses_gives_every_operand_to_the_step_around_it_and_a_folded_int_widens_no_decimal`).
   Neither end may be claimed for the other: a division's scale grows with the divisor's digits and an addition's shrinks past
   38, so too few digits rejects a division's values and too many an addition's. Decimal arithmetic counts the same digits
   (`decimal(38,38) + CAST(NULL AS int)` is `decimal(38,37)`), and turns unknown on the same range.
