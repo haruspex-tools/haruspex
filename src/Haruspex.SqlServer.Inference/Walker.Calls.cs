@@ -227,6 +227,9 @@ internal sealed partial class Walker
     /// <param name="declared">The result sets the call declares (<see cref="DeclaredSets"/>), or null.</param>
     private Called Call(ExecuteSpecification execute, FlowState state, bool inserting = false, ResultTrack? declared = null)
     {
+        // The rows an INSERT … EXEC received go with it when it fails. Those a call inside the procedure it runs sent before an error stay, where a CATCH in
+        // that procedure takes the error, as they stay sent to a client (observed: Rows_sent_before_an_error_the_procedure_catches_stay_in_the_table).
+        var undone = inserting;
         inserting |= context.Inserting;
         var target = binder.BindCall(execute);
         var at = target.At;
@@ -265,7 +268,7 @@ internal sealed partial class Walker
                 declared = DeclaredUnread(declared, stated, Text(execute), at);
                 var forgotten = Forgotten(state, new UnknownShape(why.Reason, $"the call declares its result sets, but what it does to temporary tables is not known: {why.Detail}", why.At), at);
                 if (needEscapes)
-                    Escaped([forgotten.WithResults(inserting ? state.Results : state.Results.Then(declared.Prefixes()))]);
+                    Escaped([forgotten.WithResults(undone ? state.Results : state.Results.Then(declared.Prefixes()))]);
                 return new Called(forgotten, declared, null);
             }
 
@@ -275,7 +278,7 @@ internal sealed partial class Walker
                 var forgotten = Forgotten(state, new UnknownShape(why.Reason, $"{procedure}'s results are declared, but what it does to temporary tables is not known: {why.Detail}", why.At), at);
                 var received = Declared(results, procedure, at);
                 if (needEscapes)
-                    Escaped([forgotten.WithResults(inserting ? state.Results : state.Results.Then(received.Prefixes()))]);
+                    Escaped([forgotten.WithResults(undone ? state.Results : state.Results.Then(received.Prefixes()))]);
                 return new Called(forgotten, received, null);
             }
 
@@ -286,17 +289,17 @@ internal sealed partial class Walker
         declaredUsed = Walked.Union(declaredUsed, walked.Declared);
         var own = target is ProcedureCall call ? Created(call.Procedure) : [];
         if (declared is not null)
-            return CallDeclared(walked, declared, state, own, inserting, needEscapes, Text(execute), name?.ToString() ?? Text(execute), at);
+            return CallDeclared(walked, declared, state, own, undone, needEscapes, Text(execute), name?.ToString() ?? Text(execute), at);
         if (needEscapes)
         {
             Escaped([.. walked.Escapes.Select(e =>
             {
                 var back = Returned(state, e, own, at);
-                return inserting ? back : back.WithResults(state.Results.Then(e.Results));
+                return undone ? back : back.WithResults(state.Results.Then(e.Results));
             })]);
         }
         if (walked.End is not { } end)
-            return new Called(null, ResultTrack.None, null) { RefusedInserting = inserting ? walked.RefusedInserting : InsertingRefusals.None };
+            return new Called(null, ResultTrack.None, null, undone ? null : walked.Unread) { RefusedInserting = inserting ? walked.RefusedInserting : InsertingRefusals.None };
 
         // Under INSERT … EXEC, a call inside the callee that is not followed sends it rows not known here: a declaration of the
         // callee's results stands in for them all, as for a call whose results can't be known; without one they are not known.

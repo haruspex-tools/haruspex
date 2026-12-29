@@ -1117,6 +1117,13 @@ to it, as with `INSERT`. What a successful one never received is left out:
   that statement ends its path;
 - `INSERT … EXEC` cannot be nested (8164, `Insert_exec_cannot_be_nested`), so under `CallContext.Inserting` it ends its path too.
 
+An error takes the rows with it only where it fails the `INSERT … EXEC` itself (`An_insert_exec_that_fails_leaves_none_of_the_rows_sent_before_the_error`).
+Where a procedure that it runs catches the error of a call of its own, what that call sent before the error stays in the table
+(`Rows_sent_before_an_error_the_procedure_catches_stay_in_the_table`), whether a statement fails or the call's own declaration does. So a call's
+error paths keep the sets sent on them, as they do outside `INSERT … EXEC`, but for those of the `INSERT … EXEC`'s own call. A declaration further
+out then counts them too: a callee whose own `TRY` takes the error of one set too many has returned as many as were declared, and the call succeeds
+(`A_callees_own_try_takes_the_error_of_a_set_more_than_its_caller_declares`).
+
 Without a column list, the rows go into every column but an identity column, which takes its next value. `SELECT … INTO`
 copies a column's IDENTITY when the column's expression becomes that column as the query compiles, the same simplification
 by which `FOR JSON AUTO` nests it (below, "FOR JSON AUTO and ROOT"), so each column of a temporary table knows whether it is one
@@ -1211,7 +1218,8 @@ declaration is never applied here: the config layer applies it, and checks it ag
 
 A call of a procedure that is already being walked does not walk it again: it gives what is assumed of it, at first that
 it never returns, then the result sets its last walk returned, until a walk returns what was assumed (at most 20 walks,
-`FixedPoint.MostPasses`, the one cap every solver has). The assumption must hold for the temporary tables the recursive call starts from, which the
+`FixedPoint.MostPasses`, the one cap every solver has). The sets it may have sent when an error ends it are assumed in the same way, since a `TRY`
+around the recursive call goes on after them (`What_a_recursive_call_sent_before_an_error_it_catches_has_arrived`). The assumption must hold for the temporary tables the recursive call starts from, which the
 procedure may have written before calling itself; so the walk starts from the join of the tables it was called with and
 those of every recursive call met, and when a call widens them, it starts over from the wider tables. A recursive call both
 under `INSERT … EXEC` and outside it is `unresolved-recursion`. A walk that returns what was assumed is a fixed

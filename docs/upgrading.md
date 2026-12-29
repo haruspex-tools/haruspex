@@ -307,6 +307,10 @@ examples of what 0.1.0 does, not all of it:
     that runs dynamic SQL is never null, leave out the clause and declare the procedure's results with `haruspex.results`, or give the field's path `"nullable": false` in the config file. A query file
     that runs dynamic SQL itself takes neither, so move the SQL into a procedure
     ([`computed-again`](reasons/computed-again.md#a-column-declared-not-null), [decision 0268](decisions/0268-a-declared-not-null-holds-only-where-the-server-checks-it.md)).
+  - **A column of a table that `INSERT … EXEC` fills** also takes the rows that a procedure sent before it failed, where the procedure that called it caught the error. Those rows stay in the
+    table, and haruspex left them out: a column was typed never null, one of a few known values or JSON by the rows of the `CATCH` alone.
+  - **A procedure that calls itself in a `TRY`** may return the result sets that the inner call sent before it failed. Those that it sends only before an error were left out. Where it may send
+    more at each depth, its results are now unknown ([`unresolved-recursion`](reasons/unresolved-recursion.md)): declare them with `haruspex.results`.
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and

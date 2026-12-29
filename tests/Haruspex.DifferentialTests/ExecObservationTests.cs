@@ -215,7 +215,69 @@ public partial class ExecObservationTests(SqlServerFixture server)
         Assert.Equal("v: 1", (await Run(setup, "DECLARE @t TABLE (v int); INSERT INTO @t EXEC dbo.obs_leaf; SELECT v FROM @t;")).ToString());
     }
 
+    [Theory]
+    [InlineData("SELECT CAST(NULL AS varchar(10)) AS v; THROW 50001, 'x', 1;", "EXEC dbo.obs_sent")]
+    [InlineData("SELECT CAST(NULL AS varchar(10)) AS v; THROW 50001, 'x', 1;", "EXEC dbo.obs_mid")]
+    [InlineData("SELECT CAST(NULL AS varchar(10)) AS v; RAISERROR('x', 16, 1);", "EXEC dbo.obs_sent")]
+    [InlineData("EXEC (N'SELECT CAST(NULL AS varchar(10)) AS v'); THROW 50001, 'x', 1;", "EXEC dbo.obs_sent")]
+    [InlineData("SELECT CAST(NULL AS varchar(10)) AS v; THROW 50001, 'x', 1;", "EXEC dbo.obs_sent WITH RESULT SETS ((v varchar(10) NULL))")]
+    [InlineData("SELECT CAST(NULL AS varchar(10)) AS v; SELECT 'b' AS v;", "EXEC dbo.obs_sent WITH RESULT SETS ((v varchar(10) NULL))")] // 11535
+    [InlineData("SELECT CAST(NULL AS varchar(10)) AS v;", "EXEC dbo.obs_sent WITH RESULT SETS ((v varchar(10) NULL), (v varchar(10) NULL))")] // 11536
+    [InlineData("SELECT CAST(NULL AS varchar(10)) AS v; CREATE TABLE #m (v int); INSERT #m EXEC dbo.obs_leaf;", "EXEC dbo.obs_sent")] // 8164
+    public async Task Rows_sent_before_an_error_the_procedure_catches_stay_in_the_table(string sent, string call)
+    {
+        string[] setup = [
+            "CREATE PROCEDURE dbo.obs_leaf AS SELECT 1 AS v;",
+            $"CREATE PROCEDURE dbo.obs_sent AS {sent}",
+            "CREATE PROCEDURE dbo.obs_mid AS EXEC dbo.obs_sent;",
+            $"CREATE PROCEDURE dbo.obs_caught AS BEGIN TRY {call}; END TRY BEGIN CATCH SELECT 'last' AS v; END CATCH;",
+        ];
+
+        foreach (var (made, table) in new[] { ("CREATE TABLE #obs_t", "#obs_t"), ("DECLARE @t TABLE", "@t") })
+        {
+            Assert.Equal("v: last;null", (await Run(setup, $"{made} (v varchar(100) NULL); INSERT {table} EXEC dbo.obs_caught; SELECT ISNULL(t.v, 'null') AS v FROM {table} AS t ORDER BY 1;")).ToString());
+        }
+    }
+
+    [Fact]
+    public async Task An_insert_exec_that_fails_leaves_none_of_the_rows_sent_before_the_error()
+    {
+        string[] setup = ["CREATE PROCEDURE dbo.obs_sent AS SELECT CAST(NULL AS varchar(10)) AS v; THROW 50001, 'x', 1;"];
+
+        foreach (var (made, table) in new[] { ("CREATE TABLE #obs_t", "#obs_t"), ("DECLARE @t TABLE", "@t") })
+        {
+            Assert.Equal("v: a", (await Run(setup, $"{made} (v varchar(100) NULL); INSERT {table} VALUES ('a'); BEGIN TRY INSERT {table} EXEC dbo.obs_sent; END TRY BEGIN CATCH PRINT 'failed'; END CATCH; SELECT t.v FROM {table} AS t;")).ToString());
+        }
+    }
+
+    [Theory]
+    [InlineData("SELECT 'a' AS v; SELECT 'b' AS v;", "(v varchar(10) NOT NULL)", "v: a")]
+    [InlineData("SELECT 'a' AS v; SELECT 'b' AS v; SELECT 'c' AS v;", "(v varchar(10) NOT NULL), (v varchar(10) NOT NULL)", "v: a;b")]
+    public async Task A_callees_own_try_takes_the_error_of_a_set_more_than_its_caller_declares(string sent, string declared, string stored)
+    {
+        string[] setup = [
+            $"CREATE PROCEDURE dbo.obs_sent AS {sent}",
+            "CREATE PROCEDURE dbo.obs_caught AS BEGIN TRY EXEC dbo.obs_sent; END TRY BEGIN CATCH PRINT 'caught'; END CATCH;",
+            $"CREATE PROCEDURE dbo.obs_declares AS EXEC dbo.obs_caught WITH RESULT SETS ({declared});",
+        ];
+
+        Assert.Equal(stored, (await Run(setup, "CREATE TABLE #obs_t (v varchar(100) NULL); INSERT #obs_t EXEC dbo.obs_declares; SELECT t.v FROM #obs_t AS t ORDER BY t.v;")).ToString());
+    }
+
     // ---- nesting and recursion ---------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task What_a_recursive_call_sent_before_an_error_it_catches_has_arrived()
+    {
+        string[] setup = ["""
+            CREATE PROCEDURE dbo.obs_quiet @n int AS
+            IF @n = 0 BEGIN SELECT CAST(NULL AS varchar(10)) AS v; THROW 50001, 'x', 1; END
+            BEGIN TRY EXEC dbo.obs_quiet 0; END TRY BEGIN CATCH PRINT 'caught'; END CATCH;
+            """];
+
+        Assert.Equal("v: null", (await Run(setup, "EXEC dbo.obs_quiet 1;")).ToString());
+        Assert.Equal("n: 1", (await Run(setup, "CREATE TABLE #obs_t (v varchar(10) NULL); INSERT #obs_t EXEC dbo.obs_quiet 1; SELECT COUNT(*) AS n FROM #obs_t AS t WHERE t.v IS NULL;")).ToString());
+    }
 
     [Fact]
     public async Task Calls_nest_at_most_32_deep()

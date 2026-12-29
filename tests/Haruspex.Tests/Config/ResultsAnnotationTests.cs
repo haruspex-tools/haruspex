@@ -481,6 +481,6 @@ public class ResultsAnnotationTests
         var why = Assert.Single(failure.NullableBecause);
         Assert.Equal(IrNullRule.ComputedAgain, why.Rule);
         Assert.Contains("dir.apply_changes", why.Detail, StringComparison.Ordinal);
-        Assert.All(run.Diagnostics.Where(d => d.Code.ToString() == "HAR2104" && d.Message.Contains("11553", StringComparison.Ordinal)), d => Assert.Contains("reaches the caller", d.Message, StringComparison.Ordinal));
+        Assert.Contains("reaches the caller", Assert.Single(run.Diagnostics, d => d.Code.ToString() == "HAR2104" && d.Message.Contains("11553", StringComparison.Ordinal)).Message, StringComparison.Ordinal);
     }
 }
