@@ -213,6 +213,7 @@ public partial class RefusedObjectTests
     [InlineData("MERGE @t AS t USING (SELECT 1 AS k) AS s ON t.k = s.k WHEN MATCHED THEN UPDATE SET k = 1, k = 2 WHEN NOT MATCHED THEN INSERT (i) VALUES (@f % 2);", "k = 1 and k = 2 both set the column k, which SQL Server refuses (error 264)")]
     [InlineData("DECLARE @w TABLE (a int, b AS a + 1); INSERT INTO @w (a, a, b) VALUES (1, 2, 3)", "the INSERT names the column a twice, which SQL Server refuses (error 264)")]
     [InlineData("DECLARE @w TABLE (a int, r rowversion); INSERT INTO @w (a, a, r) VALUES (1, 2, 3)", "the INSERT names the column a twice, which SQL Server refuses (error 264)")]
+    [InlineData("WITH q AS (SELECT i FROM @t) INSERT INTO q (i, i) VALUES (1, 2)", "the INSERT names the column i twice, which SQL Server refuses (error 264)")]
     [InlineData("DELETE FROM @t OUTPUT 1, @g INTO @t (i, i)", "the OUTPUT INTO names the column i twice, which SQL Server refuses (error 264)")]
     public void A_column_named_twice_in_a_list_refuses_the_module_in_its_place(string body, string message)
     {
@@ -244,13 +245,15 @@ public partial class RefusedObjectTests
     [InlineData("DECLARE @w TABLE (a int, b AS a + 1); DELETE FROM @t OUTPUT 1, 2, 3 INTO @w (a, b, a)")]
     [InlineData("DECLARE @w TABLE (a int, r rowversion); INSERT INTO @w (a, r, a) VALUES (1, 2, 3)")]
     [InlineData("INSERT INTO @t (i, i, nope) VALUES (1, 2, 3)")]
-    [InlineData("WITH q AS (SELECT i FROM @t) INSERT INTO q (i, i) VALUES (1, 2)")]
     public void A_list_the_server_takes_or_refuses_for_another_error_first_is_not_said_to_name_a_column_twice(string body) =>
         Assert.Empty(Refusals(InKind("procedure", "", $"{Variables}{body}", "Latin1_General_100_CI_AS", 170).Outcome));
 
     [Fact]
     public void A_cte_named_as_a_table_is_not_taken_for_the_table_written() =>
-        Assert.Empty(Refusals(InKind("procedure", "", "WITH q AS (SELECT i, i AS k FROM dbo.q) INSERT INTO q (i, i) VALUES (1, 2)", "Latin1_General_100_CI_AS", 170, "CREATE TABLE dbo.q (i int, k int);").Outcome));
+        Assert.Contains(
+            "which are both the column i of one table",
+            Assert.Single(Refusals(InKind("procedure", "", "WITH q AS (SELECT i, i AS k FROM dbo.q) INSERT INTO q (i, k) VALUES (1, 2)", "Latin1_General_100_CI_AS", 170, "CREATE TABLE dbo.q (i int, k int);").Outcome)).Message,
+            StringComparison.Ordinal);
 
     [Theory]
     [InlineData("INSERT INTO #q (i, i) VALUES (1, 2)")]

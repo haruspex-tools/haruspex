@@ -146,7 +146,7 @@ internal sealed class ConversionRefusals(OperandTypes types, Binder binder, int?
     {
         if (given is null || written is null || written.Count != given.Count)
             return;
-        var stored = Storable(written).TakeWhile(c => !c.Column.IsIdentity || c.Table is not DeclaredTable).Zip(given).ToList();
+        var stored = Storable(written, DmlEvents.Insert).TakeWhile(c => !c.Column.IsIdentity || c.Table is not DeclaredTable).Zip(given).ToList();
         for (var i = 0; i < stored.Count; i++)
         {
             // Placed where the list names the column, so that one named again later (264, Walker.RefusalsAtCreate) comes after it.
@@ -167,7 +167,7 @@ internal sealed class ConversionRefusals(OperandTypes types, Binder binder, int?
         ArgumentNullException.ThrowIfNull(scope);
         if (written is null)
             return;
-        foreach (var (column, clause) in Storable(written).TakeWhile(c => !c.Column.IsIdentity).Zip(Setting(clauses)))
+        foreach (var (column, clause) in Storable(written, DmlEvents.Update).TakeWhile(c => !c.Column.IsIdentity).Zip(Setting(clauses)))
         {
             var target = types.Of(column.Table, column.Column);
             if (Taken(clause, Text(clause), Assigned(clause.AssignmentKind, target, scope.TypeOf(clause.NewValue), clause.Column, clause.NewValue, clause), target, found, storedBy))
@@ -245,10 +245,10 @@ internal sealed class ConversionRefusals(OperandTypes types, Binder binder, int?
         new($"{what} converts {refused.From.Text} to {refused.To.Text} implicitly, which SQL Server refuses (error {refused.Error})", remedy);
 
     /// <summary>The columns up to the first the server refuses to write, or that it writes again.</summary>
-    private IEnumerable<StoredColumn> Storable(IEnumerable<StoredColumn> columns)
+    private IEnumerable<StoredColumn> Storable(IReadOnlyList<StoredColumn> columns, DmlEvents write)
     {
-        var before = new HashSet<Column>(ReferenceEqualityComparer.Instance);
-        return columns.TakeWhile(c => !c.Column.IsComputed && types.Of(c.Column.Type)?.Type?.Type != BuiltInType.Timestamp && before.Add(c.Column));
+        var again = StoredColumn.Twice(columns, write)?.Second ?? columns.Count;
+        return columns.Take(again).TakeWhile(c => !c.Column.IsComputed && types.Of(c.Column.Type)?.Type?.Type != BuiltInType.Timestamp);
     }
 
     private static int End(TSqlFragment fragment) => fragment.StartOffset + fragment.FragmentLength;

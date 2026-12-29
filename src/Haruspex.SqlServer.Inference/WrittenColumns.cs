@@ -131,8 +131,8 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     }
 
     /// <summary>
-    /// The columns each action of a <c>MERGE</c> through another source stores its values in, or null where they aren't all plain columns of one table, or where one of the
-    /// table's columns is named twice, in one action or by two names, for which the server refuses the module before it looks at a value (4405, 264).
+    /// The columns each action of a <c>MERGE</c> through another source stores its values in, or null where they aren't all plain columns of one table (4405), or where one of the
+    /// table's columns is named twice, for which the server refuses the module before it looks at a value (264), or by two names, where it may look at one first (<see cref="MergedTwice"/>).
     /// </summary>
     /// <param name="merge">The write.</param>
     /// <param name="names">The names in force, its CTEs included.</param>
@@ -183,9 +183,11 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         [
             .. ConversionRefusals.Setting(all).Select(c => c.Column),
             .. all.OfType<FunctionCallSetClause>().Select(Binder.MutatedColumn).OfType<string>()
-                .Select(name => new ColumnReferenceExpression { MultiPartIdentifier = new MultiPartIdentifier { Identifiers = { new Identifier { Value = name } } } }),
+                .Select(Reference),
         ];
     }
+
+    private static ColumnReferenceExpression Reference(string name) => new() { MultiPartIdentifier = new MultiPartIdentifier { Identifiers = { new Identifier { Value = name } } } };
 
     /// <summary>
     /// Whether a source has a plain column of a table, and is written through as far as its first table. That is enough where no column is named: an <c>UPDATE</c> that
@@ -282,11 +284,76 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
             first ??= column;
             if (column is null or { TakesNoWrite: true } || first is null || !column.Path.SequenceEqual(first.Path, ReferenceEqualityComparer.Instance))
                 return null;
-            found.Add(new StoredColumn(name, column.Table, column.Column));
+            found.Add(new StoredColumn(name, column.Table, column.Column) { Views = [.. Views(column)] });
         }
 
         return found;
     }
+
+    /// <summary>The views on the way to a column: the writes each has an <c>INSTEAD OF</c> trigger for, and which of its columns this one is.</summary>
+    private List<(DmlEvents Instead, int Ordinal)> Views(Plain column)
+    {
+        var views = new List<(DmlEvents Instead, int Ordinal)>();
+        foreach (var (source, ordinal) in column.Path.Zip(column.Ordinals))
+        {
+            if (source.Target is RelationTarget { Relation: ViewRelation { View: var view } })
+                views.Add((model.TriggersOn(view.Name).Where(t => t.InsteadOf).Aggregate(DmlEvents.None, (events, t) => events | t.Events), ordinal));
+        }
+
+        return views;
+    }
+
+    /// <summary>
+    /// The two names by which a <c>MERGE</c> through another source stores values in one column, in one action or in two, for which the server refuses the module (264); null where it does no such thing,
+    /// a trigger runs in place of one of its actions and its view tells the two apart, or where its columns go isn't known (observed: <c>RefusedWriteObservationTests</c>).
+    /// </summary>
+    /// <param name="merge">The write.</param>
+    /// <param name="names">The names in force, its CTEs included.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public (StoredColumn First, StoredColumn Second)? MergedTwice(MergeSpecification merge, NameEnvironment names, Binder binder)
+    {
+        ArgumentNullException.ThrowIfNull(merge);
+        ArgumentNullException.ThrowIfNull(binder);
+        if (binder.WrittenTable(merge.Target, null, names) is not null)
+            return null;
+        var known = DmlTarget.KnownAs(merge, model.Names);
+        var stored = new List<StoredColumn>();
+        foreach (var action in merge.ActionClauses.Select(c => c.Action))
+        {
+            var columns = action switch
+            {
+                UpdateMergeAction update => [.. ConversionRefusals.Setting(update.SetClauses).Select(c => c.Column)],
+                InsertMergeAction insert => insert.Columns,
+                _ => null,
+            };
+            if (columns is null || (columns.Count == 0 && action is UpdateMergeAction))
+                continue;
+            if (Through(merge.Target, null, columns, names, binder, stored: true, known) is not { } found)
+                return null;
+            stored.AddRange(found);
+        }
+
+        // The actions together may write two tables, or one read twice, which is refused for that (4405).
+        if (stored.Count == 0 || Through(merge.Target, null, [.. stored.Select(s => Reference(s.Name))], names, binder, stored: true, known: null) is null)
+            return null;
+
+        var events = FiredTriggers.MergeEvents(merge);
+        foreach (var (column, i) in stored.Select((c, i) => (c, i)))
+        {
+            if (stored.Take(i).FirstOrDefault(s => s.Name != column.Name && column.Repeats(s, events)) is { } earlier)
+                return (earlier, column);
+        }
+
+        return null;
+    }
+
+    /// <summary>The project's table a write names by a synonym, or null where it names anything else.</summary>
+    /// <param name="target">What it writes.</param>
+    /// <param name="from">Its <c>FROM</c>, whose alias the target may be.</param>
+    /// <param name="names">The names in force, its CTEs included.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public ITable? ThroughSynonym(TableReference target, FromClause? from, NameEnvironment names, Binder binder) =>
+        DmlTarget.Source(target, from, model.Names) is { } source && Source(source, names, binder) is { Sources: [{ ThroughSynonym: true, Target: TableTarget { Table: var table } }] } ? table : null;
 
     /// <summary>The scope a source is read in alone.</summary>
     private static QueryScope? Source(TableReference source, NameEnvironment names, Binder binder) =>
@@ -296,10 +363,10 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     private Plain? Follow(Resolution column, Binder binder) => column switch
     {
         TableColumn { Source: { Syntax: not NamedTableReference { TemporalClause: not null } } source, Table: var table, Column: var read }
-            when ReferenceEquals(model.FindTable(table.Name), table) && model.FindTableRedefinition(table.Name) is null => new Plain(table, read, [source]),
+            when ReferenceEquals(model.FindTable(table.Name), table) && model.FindTableRedefinition(table.Name) is null => new Plain(table, read, [source], []),
         RelationColumn { Source: var source, Relation: var relation, Ordinal: >= 0 and var ordinal } => relation switch
         {
-            TableVariable { Declaration: var declared } => declared.Columns.ElementAtOrDefault(ordinal) is { } read ? new Plain(declared, read, [source]) : null,
+            TableVariable { Declaration: var declared } => declared.Columns.ElementAtOrDefault(ordinal) is { } read ? new Plain(declared, read, [source], []) : null,
             DerivedTable derived => Under(source, Selected(derived.Query, binder), ordinal),
             CommonTable { IsRecursive: false } common => Under(source, types.QueryOf(common) is { } query ? Selected(query, binder) : null, ordinal),
             ViewRelation { View: var view } => Under(source, ColumnsOf(view), ordinal),
@@ -310,7 +377,7 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     };
 
     private static Plain? Under(BoundSource source, IReadOnlyList<Plain?>? columns, int ordinal) =>
-        columns?.ElementAtOrDefault(ordinal) is { } column ? column with { Path = [source, .. column.Path] } : null;
+        columns?.ElementAtOrDefault(ordinal) is { } column ? column with { Path = [source, .. column.Path], Ordinals = [ordinal, .. column.Ordinals] } : null;
 
     /// <summary>The columns a query selects, null for one that isn't a table's own; null altogether where the server writes through no such query, or a star in it can't be expanded.</summary>
     private List<Plain?>? Selected(BoundQuery query, Binder binder)
@@ -435,8 +502,8 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     }
 
     /// <summary>
-    /// A table's column, and the sources on the way down to it, outermost first. One takes no write where a view <c>WITH CHECK OPTION</c> over a <c>TOP</c> is on the
+    /// A table's column, and the sources on the way down to it, outermost first, with which of the columns of each but the last it is. One takes no write where a view <c>WITH CHECK OPTION</c> over a <c>TOP</c> is on the
     /// way, though the rows can still be deleted.
     /// </summary>
-    private sealed record Plain(ITable Table, Column Column, EquatableArray<BoundSource> Path, bool TakesNoWrite = false);
+    private sealed record Plain(ITable Table, Column Column, EquatableArray<BoundSource> Path, EquatableArray<int> Ordinals, bool TakesNoWrite = false);
 }

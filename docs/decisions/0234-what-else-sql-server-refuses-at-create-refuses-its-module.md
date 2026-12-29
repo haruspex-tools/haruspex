@@ -267,9 +267,29 @@ another error first (observed at 100, 160 and 170):
 - a column that isn't there (207);
 - a computed column or rowversion named before the second mention in an `INSERT` or `OUTPUT INTO` (271, 273); named after it, 264 comes first;
 - a table variable's identity column anywhere in the list (1077);
-- what wasn't observed: an identity column in an `OUTPUT INTO` or a `MERGE`, and a computed column or rowversion in a `MERGE`;
-- a table that isn't the project's or a table variable: a temporary table, whose names are read when the statement runs, a view, a synonym or a CTE;
-- an `UPDATE` of an inline function, `UPDATE dbo.f() SET a = 1, a = 2`, though it is a `SET` and refused with 264.
+- what wasn't observed: an identity column in an `OUTPUT INTO`;
+- a table that isn't the project's or a table variable: a temporary table, whose names are read when the statement runs, or a synonym, whose module is unknown without a warning, but typed for an `INSERT` into a
+  graph table and an `OUTPUT INTO`.
+
+A `MERGE` is refused for it before a computed column, a rowversion or an identity column of its list.
+
+**One column by two names.** A view, an inline function, a CTE or a derived table may give a column of its table two names, `SELECT v, v AS v2`. A write that stores a value in both is refused as one that names it twice
+is (264; observed: `A_column_stored_twice_through_another_source_is_refused_unless_a_trigger_runs_instead`):
+
+- so is an `INSERT` that lists no columns, through a source that has the column twice;
+- two actions of a `MERGE` may store the column by one name, and not one by each;
+- it is taken where an `INSTEAD OF` trigger for that write runs on the view, or on one it reads, and the two are different columns of that view. With more than one such view, the first on the way decides. So a view that names a
+  column twice, over one with a trigger that has it once, is refused, and so is one name written twice, whatever the trigger. A trigger of the table changes nothing;
+- it is found where a name written twice is, but in a `MERGE`: there it comes after every value is bound, and a value of the wrong type for the column may be found before it or after. No rule was found for
+  which, so the warning says that there may be another error first (observed: `Another_error_may_come_before_a_merge_s_two_names_of_one_column`).
+
+It is said only where every column stored is a plain column of one table. Through a `DISTINCT` or a `GROUP BY` the server creates the module, but for a `MERGE` whose `INSERT` names a column twice. Through a
+`UNION ALL` it may refuse any write that names one twice (264). That `MERGE` and those writes are typed. So is
+an `INSERT` through a view from a query with a star, an `UPDATE` that changes one of the two with `.WRITE`, and what is refused for something else: too few or too many values (109, 110, 213), a column that is computed (271) or isn't there
+(207), two tables (4405) and a trigger for one action of a `MERGE` and not another (5316).
+
+**A graph table's pseudo column.** A write that sets or lists one, `$from_id` say, through a view, a CTE or a derived table of plain columns alone is refused (207), as is one through a synonym by the rule of the table. The module is
+unknown, without a warning. One that has an expression or a pseudo column among its columns may have it, so the module is typed.
 
 Where the collation may or may not take two names for one, the module is unknown without a warning.
 

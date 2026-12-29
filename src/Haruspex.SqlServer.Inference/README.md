@@ -367,11 +367,13 @@ column has tempdb's collation or its query's, which the project doesn't give, so
 forms when it is compiled (10723). A SET list that sets one column twice is refused the same way (264), whichever form sets it,
 a property of the column (`g.STSrid`) and its `.WRITE` or `.modify` included (`SetColumns`, `Walker.SetTwice`; [decision
 0227](../../docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)), and so is a column
-list that names one twice (`Walker.NamedTwice`; [decision
+list that names one twice (`Walker.NamedTwice`), or a write that stores two values in it by the two names a view or a CTE gives it
+(`StoredColumn.Twice`, `WrittenColumns.MergedTwice`; [decision
 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). For a table a write surely names, one of the project's or a table variable, a graph pseudo column of the
 table's own kind (a node table's `$node_id`, an edge table's `$edge_id`, `$from_id` and `$to_id`) is refused where it is set (271) and
 taken where it is listed, and any other is refused either way (207): the module is unknown, without a warning (`Walker.PseudoColumn`,
-`GraphTableObservationTests.Writes.cs`). A write to a table that may not be there, a temporary table, a view or a CTE says nothing.
+`GraphTableObservationTests.Writes.cs`). So it is through a synonym, and any is refused through a view, a CTE or a derived table of plain
+columns (207). A write to a table that may not be there or a temporary table says nothing, nor does one through a source with a column of another kind.
 `$rowguid` and `$identity` name a column of the table, so the server sets and lists them; no check that compares names claims anything
 of them, or of any other column without a name of its own.
 

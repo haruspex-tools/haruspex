@@ -42,6 +42,8 @@ public partial class RefusedConversionObservationTests
         "UPDATE q SET i = @g FROM (SELECT i FROM @t) AS q",
         "WITH q AS (SELECT i FROM @t) UPDATE q SET i = @g",
         "WITH q AS (SELECT i FROM @t) INSERT INTO q (i) VALUES (@g)",
+        "WITH q AS (SELECT i FROM @t) INSERT INTO q (i, i) VALUES (1, 2)",
+        "INSERT INTO dbo.vw (id, id) VALUES (1, 2)",
         "SELECT 1 AS z, 1 UNION ALL SELECT @d",
         "SELECT CHOOSE(@d, 1, 2) AS z",
 
@@ -371,9 +373,7 @@ public partial class RefusedConversionObservationTests
         "SELECT dbo.two(@d, @g) AS z",
 
         "INSERT INTO @t (i, [I ]) VALUES (1, 2)",
-        "INSERT INTO dbo.vw (id, id) VALUES (1, 2)",
         "INSERT INTO dbo.syn (id, id) VALUES (1, 2)",
-        "WITH q AS (SELECT i FROM @t) INSERT INTO q (i, i) VALUES (1, 2)",
         "INSERT INTO @t (i, i) SELECT * FROM @t",
         "DELETE FROM @t OUTPUT 1 INTO @t (i, i)",
         "DELETE FROM @t OUTPUT 1, 2, 3 INTO @t (i, i)",

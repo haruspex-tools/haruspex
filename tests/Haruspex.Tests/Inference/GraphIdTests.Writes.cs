@@ -17,6 +17,14 @@ public partial class GraphIdTests
         GO
         CREATE VIEW yard.tags AS SELECT g, v FROM yard.tag;
         GO
+        CREATE VIEW yard.ends AS SELECT miles, $from_id AS f, $to_id AS t FROM yard.road;
+        GO
+        CREATE VIEW yard.everything AS SELECT * FROM yard.road;
+        GO
+        CREATE SYNONYM yard.other_road FOR yard.road;
+        GO
+        CREATE SYNONYM yard.other_roads FOR yard.roads;
+        GO
         """;
 
     [Theory]
@@ -43,6 +51,18 @@ public partial class GraphIdTests
     [InlineData("DECLARE @t TABLE (a int); UPDATE @t SET $from_id = 1")]
     [InlineData("DECLARE @t TABLE (a int); INSERT INTO @t ($node_id) VALUES (1)")]
     [InlineData("DECLARE @t TABLE (a int); DELETE yard.road OUTPUT deleted.miles INTO @t ($from_id)")]
+    // Through a view, a CTE or a derived table of plain columns, which has none (207), and through a synonym.
+    [InlineData("INSERT INTO yard.roads ($from_id, miles) VALUES (NULL, 1)")]
+    [InlineData("MERGE yard.roads AS t USING yard.depot AS s ON s.depot_id = t.miles WHEN NOT MATCHED THEN INSERT (miles, $to_id) VALUES (1, NULL);")]
+    [InlineData("WITH lane AS (SELECT m FROM dbo.lane) INSERT INTO lane ($from_id, m) VALUES (NULL, 1)")]
+    [InlineData("WITH c AS (SELECT miles FROM yard.road) UPDATE c SET $from_id = NULL")]
+    [InlineData("WITH road AS (SELECT n FROM yard.plain) UPDATE road SET $from_id = NULL")]
+    [InlineData("WITH c AS (SELECT 1 AS n) UPDATE yard.road SET $from_id = NULL")]
+    [InlineData("UPDATE q SET $from_id = NULL FROM (SELECT miles FROM yard.road) AS q")]
+    [InlineData("UPDATE yard.joined SET $from_id = NULL")]
+    [InlineData("UPDATE yard.other_road SET $from_id = NULL")]
+    [InlineData("INSERT INTO yard.other_road ($node_id, miles) VALUES (NULL, 1)")]
+    [InlineData("INSERT INTO yard.other_roads ($from_id, miles) VALUES (NULL, 1)")]
     public void A_write_that_sets_or_names_a_pseudo_column_the_server_refuses_is_not_typed(string write)
     {
         var outcome = InferProcedure.Inferred("yard.p", ("tables.sql", Tables), ("views.sql", Views), ("p.sql", $"CREATE PROCEDURE yard.p AS\n{write};\nSELECT 5 AS z;"));
@@ -54,18 +74,15 @@ public partial class GraphIdTests
     }
 
     [Theory]
-    // A target that may not be there says nothing: the server creates a write to a table it doesn't have, or a temporary table, and
-    // haruspex doesn't follow a pseudo column through a view or a CTE (refused with 207, observed). An edge listing its own ids, and
-    // a node its own, are created.
+    // A target that may not be there says nothing: the server creates a write to a table it doesn't have, or a temporary table. An edge listing its own ids, and
+    // a node its own, are created, through a synonym too and through a view that selects them.
+    [InlineData("INSERT INTO yard.other_road ($from_id, $to_id, miles) VALUES (NULL, NULL, 1)")]
+    [InlineData("INSERT INTO yard.ends ($from_id, $to_id, miles) VALUES (NULL, NULL, 1)")]
+    [InlineData("INSERT INTO yard.everything ($from_id, $to_id, miles) VALUES (NULL, NULL, 1)")]
     [InlineData("UPDATE yard.nowhere SET $from_id = NULL")]
     [InlineData("INSERT INTO yard.nowhere ($from_id, a) VALUES (NULL, 1)")]
     [InlineData("INSERT INTO v ($from_id, $to_id) SELECT a.$node_id, b.$node_id FROM yard.depot AS a CROSS JOIN yard.depot AS b CROSS APPLY (SELECT 1 AS q) AS v")]
     [InlineData("CREATE TABLE #x (a int); UPDATE #x SET $from_id = NULL")]
-    [InlineData("INSERT INTO yard.roads ($from_id, miles) VALUES (NULL, 1)")]
-    [InlineData("WITH lane AS (SELECT m FROM dbo.lane) INSERT INTO lane ($from_id, m) VALUES (NULL, 1)")]
-    [InlineData("WITH c AS (SELECT miles FROM yard.road) UPDATE c SET $from_id = NULL")]
-    [InlineData("WITH road AS (SELECT n FROM yard.plain) UPDATE road SET $from_id = NULL")]
-    [InlineData("UPDATE yard.joined SET $from_id = NULL")]
     [InlineData("INSERT INTO yard.road ($edge_id, miles) VALUES (NULL, 1)")]
     [InlineData("INSERT INTO yard.depot ($node_id, depot_id, name) VALUES (NULL, 1, N'a')")]
     public void A_pseudo_column_written_where_the_server_may_take_it_claims_nothing(string write)

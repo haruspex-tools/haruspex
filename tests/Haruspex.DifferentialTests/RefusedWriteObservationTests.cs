@@ -212,8 +212,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
             [
                 // A DELETE through a table joined to a VALUES is refused for its OUTPUT, and not looked for (docs/decisions/0234).
                 .. queries.SelectMany(q => forms.Where(f => !q.Contains("(VALUES", StringComparison.Ordinal) || !f.StartsWith("DELETE q OUTPUT", StringComparison.Ordinal)).Select(f => $"{Declared} WITH q AS ({q}) {f}")),
-                // An UPDATE of a function that sets a column twice is refused (264), and not looked for (docs/decisions/0234).
-                .. sources.SelectMany(t => forms.Where(f => t != "dbo.of_n(1)" || f != "UPDATE q SET a = 1, a = 2").Select(f => $"{Declared} {AimedAt(f, t)}")),
+                .. sources.SelectMany(t => forms.Select(f => $"{Declared} {AimedAt(f, t)}")),
             ],
             least: 150);
 
@@ -251,6 +250,186 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         foreach (var definition in definitions)
             Assert.Equal((definition, "206"), (definition, await RefusedModules.FirstError(session, definition, token)));
         Assert.Empty(RefusedModules.Warned(Schema, definitions, 170));
+    }
+
+    /// <summary>What gives one column of a table two names, and what stands between it and the table.</summary>
+    private const string Renamed = """
+        CREATE TABLE dbo.k (id int NOT NULL PRIMARY KEY, v int NULL, w int NULL, c AS v + 1, rv rowversion);
+        CREATE TABLE dbo.i (id int IDENTITY PRIMARY KEY, v int NULL, w int NULL);
+        CREATE TABLE dbo.k2 (id int NOT NULL PRIMARY KEY, z int NULL);
+        GO
+        CREATE TRIGGER dbo.k2_instead ON dbo.k2 INSTEAD OF INSERT, UPDATE AS RETURN;
+        GO
+        CREATE VIEW dbo.two AS SELECT id, v, v AS v2, w, c, rv FROM dbo.k;
+        GO
+        CREATE VIEW dbo.twice AS SELECT id, v, v2, w FROM dbo.two;
+        GO
+        CREATE VIEW dbo.starred AS SELECT * FROM dbo.twice;
+        GO
+        CREATE VIEW dbo.numbered AS SELECT id, id AS id2, v, v AS v2, w FROM dbo.i;
+        GO
+        CREATE VIEW dbo.table_trigger AS SELECT id, z AS v, z AS v2, z AS w FROM dbo.k2;
+        GO
+        CREATE VIEW dbo.on_insert AS SELECT id, v, v AS v2, w FROM dbo.k;
+        GO
+        CREATE TRIGGER dbo.on_insert_t ON dbo.on_insert INSTEAD OF INSERT AS RETURN;
+        GO
+        CREATE VIEW dbo.over_on_insert AS SELECT id, v, v2, w FROM dbo.on_insert;
+        GO
+        CREATE VIEW dbo.on_update AS SELECT id, v, v AS v2, w FROM dbo.k;
+        GO
+        CREATE TRIGGER dbo.on_update_t ON dbo.on_update INSTEAD OF UPDATE AS RETURN;
+        GO
+        CREATE VIEW dbo.on_delete AS SELECT id, v, v AS v2, w FROM dbo.k;
+        GO
+        CREATE TRIGGER dbo.on_delete_t ON dbo.on_delete INSTEAD OF DELETE AS RETURN;
+        GO
+        CREATE VIEW dbo.on_all AS SELECT id, v, v AS v2, w FROM dbo.k;
+        GO
+        CREATE TRIGGER dbo.on_all_t ON dbo.on_all INSTEAD OF INSERT, UPDATE, DELETE AS RETURN;
+        GO
+        CREATE VIEW dbo.single AS SELECT id, v, w FROM dbo.k;
+        GO
+        CREATE TRIGGER dbo.single_t ON dbo.single INSTEAD OF INSERT, UPDATE AS RETURN;
+        GO
+        CREATE VIEW dbo.doubled AS SELECT id, v, v AS v2, w FROM dbo.single;
+        GO
+        CREATE VIEW dbo.doubled_apart AS SELECT id, v, v AS v2, w FROM dbo.single;
+        GO
+        CREATE TRIGGER dbo.doubled_apart_t ON dbo.doubled_apart INSTEAD OF INSERT, UPDATE AS RETURN;
+        GO
+        CREATE VIEW dbo.joined AS SELECT k.id, k.v, k.v AS v2, k.w, k2.z FROM dbo.k AS k JOIN dbo.k2 AS k2 ON k2.id = k.id;
+        GO
+        CREATE VIEW dbo.itself AS SELECT k.id, k.v, o.v AS v2, k.w FROM dbo.k AS k JOIN dbo.k AS o ON o.id = k.id;
+        GO
+        CREATE VIEW dbo.checked AS SELECT id, v, v AS v2, w FROM dbo.k WHERE v > 0 WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.topped AS SELECT TOP (5) id, v, v AS v2, w FROM dbo.k ORDER BY id;
+        GO
+        CREATE VIEW dbo.once AS SELECT DISTINCT id, v, v AS v2, w FROM dbo.k;
+        GO
+        CREATE VIEW dbo.united AS SELECT id, v, v AS v2, w FROM dbo.k UNION ALL SELECT id, z, z, z FROM dbo.k2;
+        GO
+        CREATE FUNCTION dbo.inline_f() RETURNS TABLE AS RETURN SELECT id, v, v AS v2, w FROM dbo.k;
+        GO
+        CREATE SYNONYM dbo.other_two FOR dbo.two;
+        GO
+        CREATE SYNONYM dbo.other_k FOR dbo.k;
+        """;
+
+    /// <summary>Errors of a write that isn't checked: values too few or too many, a computed column, two tables, a trigger for one action of a MERGE and not another, and identity columns.</summary>
+    private static readonly string[] BesideATwice = ["109", "110", "120", "207", "213", "271", "273", "1077", "4405", "5316", "8101", "8102", "13544"];
+
+    private static readonly string[] Lists = ["v, v", "v, v2", "v2, V", "v, w", "v, w, v2"];
+
+    private const string Matching = "AS t USING (SELECT 1 AS k) AS s ON t.id = s.k WHEN MATCHED THEN UPDATE SET";
+
+    private const string Missing = "AS t USING (SELECT 1 AS k) AS s ON t.id = s.k WHEN NOT MATCHED THEN INSERT";
+
+    /// <summary>
+    /// One column stored twice is refused through a view, an inline function or a CTE too, and by the two names one gives it, but where a trigger runs instead of the write and its view tells the two apart.
+    /// </summary>
+    [Fact]
+    public async Task A_column_stored_twice_through_another_source_is_refused_unless_a_trigger_runs_instead()
+    {
+        string[] sources =
+        [
+            "dbo.two", "dbo.twice", "dbo.starred", "dbo.numbered", "dbo.table_trigger", "dbo.on_insert", "dbo.over_on_insert", "dbo.on_update", "dbo.on_delete", "dbo.on_all", "dbo.doubled", "dbo.doubled_apart", "dbo.joined", "dbo.itself", "dbo.checked", "dbo.topped", "dbo.inline_f()",
+        ];
+        string[] queries =
+        [
+            "SELECT id, v, v AS v2, w FROM dbo.k", "SELECT * FROM dbo.twice", "SELECT id, v, v2, w FROM dbo.on_all", "SELECT id, v, v AS v2, w FROM dbo.single", "SELECT id, v, v AS v2, w FROM dbo.doubled_apart", "SELECT id, v, (v) AS v2, w FROM dbo.k WHERE v IN (SELECT z FROM dbo.k2)",
+        ];
+        List<string> statements = [.. sources.SelectMany(s => Writes("", s)), .. queries.SelectMany(q => Writes($"WITH q AS ({q}) ", "q"))];
+
+        string[] unwritable = ["dbo.once", "dbo.united"];
+
+        // Through these the server creates every write but a MERGE's INSERT that names a column twice, which haruspex doesn't look for.
+        statements.AddRange(unwritable.SelectMany(s => Writes("", s)).Where(w => !w.Contains("INSERT (v, v)", StringComparison.Ordinal)));
+        statements.AddRange(
+        [
+            "UPDATE x SET v = 1, v2 = 2 FROM dbo.two AS x JOIN dbo.k2 AS b ON b.id = x.id", "UPDATE x SET v = 1, v2 = 2 FROM dbo.on_update AS x", "UPDATE x SET x.v = 1, x.v2 = 2 FROM dbo.two AS x", "UPDATE q SET v = 1, v2 = 2 FROM (SELECT v, v AS v2 FROM dbo.k) AS q",
+            "UPDATE f SET v = 1, v2 = 1 FROM dbo.inline_f() AS f", "WITH q (a, b) AS (SELECT v, v FROM dbo.inline_f()) UPDATE q SET a = 1, b = 1", "WITH q AS (SELECT 1 AS a) INSERT INTO dbo.k (v, v) VALUES (1, 1)", "WITH q AS (SELECT 1 AS a) INSERT INTO dbo.two (v, v2) VALUES (1, 1)",
+            $"WITH q AS (SELECT id, v, v AS v2 FROM dbo.single) INSERT INTO q (v, id, v2) SELECT 1, 1, {Date}", $"WITH q AS (SELECT id, v, v AS v2 FROM dbo.single) UPDATE q SET v = 1, v2 = {Date}", "UPDATE q SET v = 1, v2 = 2 FROM (SELECT v, v AS v2 FROM dbo.single) AS q",
+            "INSERT INTO dbo.two (v, v2) SELECT 1, 1", "INSERT INTO dbo.two (v, v2) SELECT 1", "INSERT INTO dbo.two (v, v2) DEFAULT VALUES", "INSERT INTO dbo.on_delete SELECT 1, 1, 1, 1", "INSERT INTO dbo.on_delete DEFAULT VALUES", "WITH q (a, b) AS (SELECT v, v FROM dbo.k) INSERT INTO q VALUES (1, 1)",
+            $"MERGE dbo.two {Missing} (v, v2) DEFAULT VALUES;", $"MERGE dbo.on_delete {Missing} DEFAULT VALUES;", $"MERGE dbo.on_delete {Matching} v = 1 WHEN NOT MATCHED THEN INSERT DEFAULT VALUES;", $"MERGE dbo.on_insert {Missing} DEFAULT VALUES;",
+            $"MERGE dbo.two {Matching} v = 1 WHEN NOT MATCHED BY SOURCE THEN UPDATE SET v2 = 1;", $"MERGE dbo.two {Matching} v = 1 WHEN NOT MATCHED BY SOURCE THEN UPDATE SET v = 1;", "DECLARE @n int; UPDATE dbo.two SET @n = v = 1, v2 = 2", "INSERT TOP (1) INTO dbo.two (v, v2) VALUES (1, 1)",
+            "DECLARE @t TABLE (id int IDENTITY, v int); WITH q (id, a, b) AS (SELECT id, v, v FROM @t) INSERT INTO q (a, b) VALUES (1, 1)", "DECLARE @t TABLE (id int IDENTITY, v int); WITH q (id, a, b) AS (SELECT id, v, v FROM @t) INSERT INTO q (id, a, b) VALUES (1, 1, 1)",
+            "DECLARE @t TABLE (id int IDENTITY, v int); WITH q (id, a, b) AS (SELECT id, v, v FROM @t) INSERT INTO q (a, b, id) VALUES (1, 1, 1)", "DECLARE @t TABLE (id int IDENTITY, v int); WITH q (id, a, b) AS (SELECT id, v, v FROM @t) UPDATE q SET a = 1, b = 1",
+        ]);
+
+        // In their order among a value the column can't store, a column the server fills itself and an identity column.
+        (string Table, string Again)[] pairs = [("dbo.two", "v"), ("dbo.two", "v2"), ("dbo.k", "v")];
+        statements.AddRange(pairs.SelectMany(p => Ordered(p.Table, p.Again)));
+        statements.AddRange(["INSERT INTO dbo.numbered (id, id2) VALUES (1, 1)", "UPDATE dbo.numbered SET id = 1, id2 = 1", "UPDATE dbo.numbered SET v = 1, v2 = 1, id = 1", "INSERT INTO dbo.numbered (id, v, v2) VALUES (1, 1, 1)", "INSERT INTO dbo.numbered VALUES (1, 1, 1)"]);
+
+        foreach (var level in new[] { 100, 160, 170 })
+            await RefusedModules.Compared(server, Renamed, statements, level, least: 150, BesideATwice);
+
+        static IEnumerable<string> Writes(string with, string target) =>
+            from columns in Lists
+            let set = string.Join(" = 1, ", columns.Split(", ")) + " = 1"
+            let values = string.Join(", ", columns.Split(", ").Select(_ => "1"))
+            from write in new[]
+            {
+                $"INSERT INTO {target} ({columns}) VALUES ({values})", $"UPDATE {target} SET {set}", $"MERGE {target} {Matching} {set};", $"MERGE {target} {Missing} ({columns}) VALUES ({values});",
+                $"MERGE {target} {Matching} {columns.Split(", ")[0]} = 1 WHEN NOT MATCHED THEN INSERT ({columns.Split(", ")[1]}) VALUES (1);",
+            }
+            select with + write;
+
+        static IEnumerable<string> Ordered(string t, string again) =>
+        [
+            $"INSERT INTO {t} (v, c, {again}) VALUES (1, 1, 1)", $"INSERT INTO {t} (v, {again}, c) VALUES (1, 1, 1)", $"INSERT INTO {t} (v, rv, {again}) VALUES (1, 1, 1)", $"INSERT INTO {t} (v, {again}, rv) VALUES (1, 1, 1)",
+            $"INSERT INTO {t} (v, {again}) SELECT {Date}, 1", $"INSERT INTO {t} (v, {again}) SELECT 1, {Date}", $"INSERT INTO {t} (v, {again}, w) SELECT 1, 1, {Date}", $"INSERT INTO {t} (w, v, {again}) SELECT {Date}, 1, 1", $"INSERT INTO {t} (v, {again}) SELECT 1, 1 / {Date}",
+            $"INSERT INTO {t} (v, {again}) OUTPUT inserted.id + {Date} AS z VALUES (1, 1)", $"UPDATE {t} SET v = 1, {again} = 1, c = 1", $"UPDATE {t} SET v = 1, {again} = 1, rv = 1", $"UPDATE {t} SET v = {Date}, {again} = 1", $"UPDATE {t} SET v = 1, {again} = {Date}",
+            $"UPDATE {t} SET v = 1, {again} = 1, w = {Date}", $"UPDATE {t} SET v = 1, {again} = 1 OUTPUT inserted.id + {Date} AS z", $"UPDATE {t} SET v = 1, {again} = (SELECT 1 / {Date})", $"MERGE {t} {Missing} (v, c, {again}) VALUES (1, 1, 1);", $"MERGE {t} {Missing} (rv, v, {again}) VALUES (1, 1, 1);",
+            $"MERGE {t} {Missing} (v, {again}, w) VALUES (1, 1, {Date});", $"MERGE {t} {Missing} (v, {again}) VALUES (1, 1) OUTPUT inserted.id + {Date} AS z;", $"MERGE {t} {Matching} v = 1, {again} = 1, w = {Date};", $"MERGE {t} {Matching} v = {Date}, {again} = 1;",
+        ];
+    }
+
+    /// <summary>
+    /// A MERGE's two names of one column are found once every value is bound, and what one of them can't store may come first, by no rule found, so the warning says there may be another error.
+    /// </summary>
+    [Fact]
+    public async Task Another_error_may_come_before_a_merge_s_two_names_of_one_column()
+    {
+        (string Merge, string Error)[] merges =
+        [
+            ($"MERGE dbo.two {Matching} v = 1, v2 = 1;", "264"), ($"MERGE dbo.two {Matching} v = 1, v2 = {Date};", "206"), ($"MERGE dbo.two {Matching} v = {Date}, v2 = 1;", "264"), ($"MERGE dbo.two {Missing} (v, v2) VALUES (1, {Date});", "206"),
+            ($"MERGE dbo.two {Matching} v = {Date} WHEN NOT MATCHED THEN INSERT (v2) VALUES (1);", "206"), ($"MERGE dbo.two {Matching} v = 1 WHEN NOT MATCHED THEN INSERT (v2) VALUES ({Date});", "264"), ($"MERGE dbo.two {Missing} (v, v2) VALUES (1);", "109"),
+            ($"MERGE dbo.numbered {Matching} id = 1, id2 = 1;", "8102"), ($"MERGE dbo.numbered {Missing} VALUES (1, 1, 1, 1);", "8101"),
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        foreach (var batch in Renamed.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var (merge, error) in merges)
+        {
+            var definition = $"CREATE PROCEDURE dbo.p0 AS {merge}";
+            Assert.Equal((merge, error), (merge, await RefusedModules.FirstError(session, definition, token)));
+            Assert.Contains("(error 264, unless it finds another error first), so the procedure cannot be created", Assert.Single(RefusedModules.Messages(Renamed, [definition], 170)), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task A_column_stored_twice_through_a_synonym_is_refused_and_not_warned_of()
+    {
+        string[] synonyms = ["dbo.other_k", "dbo.other_two"];
+        string[] writes =
+        [
+            .. synonyms.Select(t => $"INSERT INTO {t} (v, v) VALUES (1, 1)"), .. synonyms.Select(t => $"UPDATE {t} SET v = 1, v = 1"), .. synonyms.Select(t => $"MERGE {t} {Matching} v = 1, v = 1;"),
+            "INSERT INTO dbo.other_two (v, v2) VALUES (1, 1)", "UPDATE dbo.other_two SET v = 1, v2 = 1", $"MERGE dbo.other_two {Matching} v = 1, v2 = 1;",
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        foreach (var batch in Renamed.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+        string[] definitions = [.. writes.Select((w, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {w}"))];
+        foreach (var definition in definitions)
+            Assert.Equal((definition, "264"), (definition, await RefusedModules.FirstError(session, definition, token)));
+        Assert.Empty(RefusedModules.Warned(Renamed, definitions, 170));
     }
 
     [Fact]
@@ -387,6 +566,23 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
             ],
             level,
             least: 2);
+
+    [Theory]
+    [InlineData(110)]
+    [InlineData(120)]
+    [InlineData(130)]
+    [InlineData(140)]
+    [InlineData(150)]
+    public async Task A_column_stored_twice_through_another_source_is_refused_alike_at_the_levels_between(int level) =>
+        await RefusedModules.Compared(
+            server,
+            Renamed,
+            [
+                "INSERT INTO dbo.two (v, v2) VALUES (1, 1)", "INSERT INTO dbo.two (v, v) VALUES (1, 1)", "UPDATE dbo.two SET v = 1, v2 = 1", $"MERGE dbo.two {Matching} v = 1, v2 = 1;", $"MERGE dbo.two {Missing} (v, v2) VALUES (1, 1);", "INSERT INTO dbo.on_delete VALUES (1, 1, 1, 1)",
+                "WITH q (a, b) AS (SELECT v, v FROM dbo.k) UPDATE q SET a = 1, b = 1", "INSERT INTO dbo.on_insert (v, v2) VALUES (1, 1)", "UPDATE dbo.on_update SET v = 1, v2 = 1", "INSERT INTO dbo.two (v, w) VALUES (1, 1)", "UPDATE dbo.once SET v = 1, v2 = 1",
+            ],
+            level,
+            least: 4);
 
     private async Task Compared(IReadOnlyList<string> statements, int least)
     {
