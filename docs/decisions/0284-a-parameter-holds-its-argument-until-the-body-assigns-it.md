@@ -27,4 +27,10 @@ are read only where nothing assigns a parameter.
 **What it costs.** A cursor's query takes a parameter as it was when the cursor was declared, which the walk doesn't follow, so there it is any value of its type, or NULL, as a variable is. That is so
 even where the body never changes the parameter, and the claim that is lost was true. A parameter given JSON text is any text of its type from there, as a procedure's is.
 
-**In the code:** `Walker.Walk` and `Typer.Variable`; `AssignedParameterTests` and `AssignedParameterObservationTests`.
+**A scalar function's lookup.** A function that looks a row up by a variable of its own may give its caller's row twice, so the query that calls it isn't held to one row
+([decision 0242](0242-a-scan-can-repeat-or-miss-a-row.md)). A parameter the body assigns is now such a variable. Observed, the caller's row came twice where the body gave the parameter what a query found, by `SELECT @p = … FROM` or by `SET`
+(`A_scalar_function_with_a_lookup_of_its_own_gives_the_callers_row_twice_whatever_it_is_given`). The same test saw it once in two forms, where the server used a seek: `SET @p = (SELECT … WHERE id = @p)`, since a `SET` whose own query reads
+the parameter keeps the server from inlining the function, and a `SET` under `IF @p IS NULL`. Those lose the claim with the others, and so does a body that only tidies its parameter, `SET @p = ISNULL(@p, 0)`: the claim would rest on the plan
+the server picks, which nothing promises.
+
+**In the code:** `Walker.Walk`, `Typer.Variable` and `Cardinality.BodyLookedUp`; `AssignedParameterTests`, `AssignedParameterObservationTests` and `RepeatedLookupTests`.

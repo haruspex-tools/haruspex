@@ -2632,7 +2632,7 @@ or a function's body. So any table looked up by a whole key counts, at any depth
 - in a scalar subquery that joins its own tables and reads nothing of the outer row (`A_join_inside_a_scalar_subquery_gives_the_outer_row_twice`);
 - in a query nested in an `EXISTS`, an `IN` or an `ANY`. That one was seen only where a hint had the lookup scan (`A_lookup_nested_in_exists_or_in_gives_the_outer_row_twice`);
 - in a view, a CTE, a derived table or an inline function that joins or looks up a row of its own, where the query that reads it fixes the row, though it reads nothing of the outer one
-  (`A_relation_whose_row_the_caller_fixes_gives_the_outer_row_twice`), and in a scalar function that does so, given a literal or nothing, or that keeps what one query found in a variable and looks the next row up by
+  (`A_relation_whose_row_the_caller_fixes_gives_the_outer_row_twice`), and in a scalar function that does so, given a literal or nothing, or that keeps what one query found in a variable, or in a parameter, and looks the next row up by
   it (`A_scalar_function_with_a_lookup_of_its_own_gives_the_callers_row_twice_whatever_it_is_given`);
 - by a condition other than an equality (`NOT (s.code <> p.code)`, `BETWEEN`, two bounds, `OR`, `HAVING`), or by another name for the key: a computed column, or a column that `CROSS APPLY (VALUES …)` hands on
   (`A_key_named_in_any_condition_gives_the_outer_row_twice`);

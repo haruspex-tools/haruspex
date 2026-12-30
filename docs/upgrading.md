@@ -281,6 +281,8 @@ examples of what 0.1.0 does, not all of it:
   - **A scalar function called with its database's name**, `Ledger.dbo.f(p.code)`, may look a row up by a scan, so a query that calls one may have any
     number of rows ([decision 0242](decisions/0242-a-scan-can-repeat-or-miss-a-row.md)). It may also be a CLR function or aggregate, so a filter may not
     prove a value beside it to be never null.
+  - **A scalar function that changes its own parameter and then looks a row up by it** may give its caller's row twice, so a query that calls one may have any number of rows, and the array of a `FOR JSON` query that does is no longer
+    held to one item ([decision 0284](decisions/0284-a-parameter-holds-its-argument-until-the-body-assigns-it.md)).
   - **A T-SQL function that calls a function the source doesn't hold**, or reads such a view or table, missing or in another database, may reach a CLR function, so a filter no longer proves its value never
     null. The reason `computed-again` names what to add; adding a reference to its database is enough only for a table
     ([decision 0150](decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md)).
