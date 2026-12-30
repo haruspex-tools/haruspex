@@ -127,6 +127,32 @@ internal static class SqlTypes
             : shape;
 
     /// <summary>
+    /// A shape of a <c>char(n)</c>, <c>nchar(n)</c> or <c>binary(n)</c> without the length its type pads a value to: at most n. The length is
+    /// a fact of the value, which a value of the type has only where something padded it. Any other shape is as it is.
+    /// Why: docs/decisions/0285-an-exact-length-is-a-fact-of-the-value.md.
+    /// </summary>
+    public static Shape AtMostItsLength(Shape shape) => shape switch
+    {
+        ScalarShape { BuiltIn.IsFixedLength: true, Type.Facets: { } facets } scalar when facets.Length is { IsFixed: true } || IsOfTheType(facets.MinLength) =>
+            scalar.WithFacets(facets with { Length = facets.Length is { } length ? length with { IsFixed = false } : null, MinLength = IsOfTheType(facets.MinLength) ? null : facets.MinLength }),
+        JsonTextShape { Text: { } text } json => json with { Text = (ScalarShape)AtMostItsLength(text) },
+        _ => shape,
+    };
+
+    /// <summary>
+    /// As <see cref="AtMostItsLength"/>, but a <c>char(n)</c> as it is: where a short value of the type's own is given without being padded. One of <c>char(n)</c>
+    /// is padded there (observed: A_fixed_length_value_is_as_long_as_the_value_it_comes_from_and_no_claim_says_more).
+    /// </summary>
+    public static Shape AtMostWherePassedShort(Shape shape) => shape switch
+    {
+        ScalarShape { BuiltIn: { IsFixedLength: true } type } when type.IsBinary || type.IsNational => AtMostItsLength(shape),
+        JsonTextShape { Text: { BuiltIn.IsFixedLength: true, BuiltIn.IsNational: true } } => AtMostItsLength(shape),
+        _ => shape,
+    };
+
+    private static bool IsOfTheType(IrMinLength? length) => length is { From.Kind: IrFactSourceKind.Type };
+
+    /// <summary>
     /// The built-in types inference gives a value of, and what each is in the IR. A type not listed reaches the IR as unknown
     /// (<see cref="IrUnknownReason.UnsupportedSqlType"/>); <c>json</c> is text (<see cref="JsonTextShape"/>), not a scalar.
     /// </summary>

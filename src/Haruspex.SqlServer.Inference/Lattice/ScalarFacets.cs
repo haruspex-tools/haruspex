@@ -32,7 +32,7 @@ internal static class ScalarFacets
 {
     /// <summary>
     /// The facets true of a value of either side: a fact only one side has is dropped, and of two the looser is kept (the
-    /// longer maximum length, the shorter minimum, the lower minimum and the higher maximum, the union of two sets).
+    /// longer maximum length, which a fixed length is too beside another, the shorter minimum, the lower minimum and the higher maximum, the union of two sets).
     /// </summary>
     public static IrFacets? Join(IrFacets? a, IrFacets? b)
     {
@@ -40,19 +40,28 @@ internal static class ScalarFacets
             return null;
 
         var length = a.Length is { } la && b.Length is { } lb && la == lb with { From = la.From } ? la
-            : a.Length is { IsFixed: false } x && b.Length is { IsFixed: false } y && x.Unit == y.Unit && x.Encoding == y.Encoding
-                ? x.Value >= y.Value ? x : y
+            : a.Length is { } x && b.Length is { } y && x.Unit == y.Unit && x.Encoding == y.Encoding
+                ? (x.Value >= y.Value ? x : y) with { IsFixed = false }
                 : null;
+        // A fixed length is a minimum too, so where both sides are of one, a minimum either states beside it holds of both if the length implies it.
         // The minimum both allow: the one the other implies, or, of two in different units that don't imply each other, the fewer
         // code units both hold. Its source is the left's, which implies it as the right does: with minima in two units, keeping the
         // weaker one's own source would make the join's witness depend on how three are grouped.
-        var minLength = a.MinLength is { } ma && b.MinLength is { } mb
-            ? (mb.Implies(ma) ? ma : ma.Implies(mb) ? mb : new IrMinLength(Math.Min(ma.FewestUtf16Units, mb.FewestUtf16Units), ma.From)) with { From = ma.From }
-            : null;
+        var minLength = length is { IsFixed: true }
+            ? a.MinLength is not { } stated || LeastOf(b)?.Implies(stated) == true ? a.MinLength : b.MinLength is { } other && LeastOf(a)?.Implies(other) == true ? other : null
+            : LeastOf(a) is { } ma && LeastOf(b) is { } mb
+                ? (mb.Implies(ma) ? ma : ma.Implies(mb) ? mb : new IrMinLength(Math.Min(ma.FewestUtf16Units, mb.FewestUtf16Units), ma.From)) with { From = ma.From }
+                : null;
         var digits = a.Digits is { } da && b.Digits is { } db && da == db with { From = da.From } ? da : null;
         var joined = new IrFacets(length, minLength, digits, Bounds.Looser(a.Min, b.Min, BoundSide.Lower, BoundOf), Bounds.Looser(a.Max, b.Max, BoundSide.Upper, BoundOf), Union(a.Values, b.Values));
         return joined.IsEmpty ? null : joined;
     }
+
+    /// <summary>The minimum length a value of these facets has: the one they say, or that of their fixed length where it says no less.</summary>
+    private static IrMinLength? LeastOf(IrFacets facets) =>
+        facets.Length is { IsFixed: true } padded && new IrMinLength(padded.FewestUtf16Units, padded.From) is var whole && facets.MinLength?.Implies(whole) != true
+            ? whole
+            : facets.MinLength;
 
     /// <summary>
     /// The facets true of a value both describe, when both hold of it: each fact either has, and of two the tighter (the shorter
@@ -112,11 +121,10 @@ internal static class ScalarFacets
     /// <summary>
     /// Whether <paramref name="a"/> proves at least what <paramref name="b"/> does, facet by facet, so that every value it
     /// allows <paramref name="b"/> allows: each facet <paramref name="b"/> has, <paramref name="a"/> has too, as tight or
-    /// tighter. A length no longer (a fixed length is below a maximum as long), a minimum length no shorter, digits the
+    /// tighter. A length no longer (a fixed length is below a maximum as long), a minimum length no shorter (a fixed length is one too), digits the
     /// same, a lower bound no lower and an upper bound no higher (at the same value, closed only where the other is), a value
     /// set a subset of the other's, of the same match, or exact beside a padded one that holds its items' values. Sources are not compared. Written apart from <see cref="Join"/>, so
-    /// that the law tests can check the join against it; the join is not always least in it (a fixed length beside a maximum
-    /// is dropped, where the maximum would do).
+    /// that the law tests can check the join against it.
     /// </summary>
     public static bool Below(IrFacets? a, IrFacets? b)
     {
@@ -125,7 +133,7 @@ internal static class ScalarFacets
         if (a is null)
             return false;
         return Holds(a.Length, b.Length, (x, y) => x.Unit == y.Unit && x.Encoding == y.Encoding && (y.IsFixed ? x.IsFixed && x.Value == y.Value : x.Value <= y.Value))
-            && Holds(a.MinLength, b.MinLength, (x, y) => x.Implies(y))
+            && Holds(LeastOf(a), LeastOf(b), (x, y) => x.Implies(y))
             && Holds(a.Digits, b.Digits, (x, y) => x.Precision == y.Precision && x.Scale == y.Scale)
             && Holds(a.Min, b.Min, (x, y) => BoundBelow(x, y, BoundSide.Lower))
             && Holds(a.Max, b.Max, (x, y) => BoundBelow(x, y, BoundSide.Upper))
@@ -146,7 +154,7 @@ internal static class ScalarFacets
         if (a is null || b is null)
             return a is null && b is null;
         return Same(a.Length, b.Length, (x, y) => x with { From = y.From } == y)
-            && Same(a.MinLength, b.MinLength, (x, y) => (x.Value, x.Unit) == (y.Value, y.Unit))
+            && Same(LeastOf(a), LeastOf(b), (x, y) => (x.Value, x.Unit) == (y.Value, y.Unit))
             && Same(a.Digits, b.Digits, (x, y) => x with { From = y.From } == y)
             && Same(a.Min, b.Min, (x, y) => x with { From = y.From } == y)
             && Same(a.Max, b.Max, (x, y) => x with { From = y.From } == y)

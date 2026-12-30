@@ -150,6 +150,8 @@ internal sealed partial class Typer
         if (type is { Collection: not null } || SchemaRules.ResolveType(model, type)?.Type == BuiltInType.Json)
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedSqlType, $"{column}, declared of the type {type}, is not modelled.", at));
         EquatableArray<IrNullReason> because = notNull ? [] : [new IrNullReason(IrNullRule.NullableColumn, $"{column} of result set {position + 1} declared at {at}")];
-        return Value.Computed(shape, because);
+
+        // A column of the declared type already isn't converted, so a short value arrives as it is.
+        return Value.Computed(SqlTypes.AtMostWherePassedShort(shape), because);
     }
 }

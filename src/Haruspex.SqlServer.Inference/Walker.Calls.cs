@@ -539,7 +539,7 @@ internal sealed partial class Walker
 
         // Assign keeps the variable's declared type, which the value is converted to; only why it may be null is taken.
         Value Nulls(LocalName name, EquatableArray<IrNullReason> because) =>
-            Value.Computed(variableShapes.TryGetValue(name, out var shape) ? shape : new NeverShape(at), because);
+            Value.Computed(variableShapes.TryGetValue(name, out var shape) ? SqlTypes.AtMostWherePassedShort(shape) : new NeverShape(at), because);
     }
 
     /// <summary>

@@ -151,7 +151,7 @@ internal sealed partial class Typer
         var because = schema?.Reach is { Required: true, Node.HasValue: true } ? receiver.NullableBecause : NoNodeFound(call);
         return schema is ({ } collection, { Node: { } node })
             ? Value.Computed(SqlTypes.ToConvertedShape(XmlValueFacts.Of(node, ResolvedType.Of(type), collection.Name), At(call)), because)
-            : Typed(type, because, call);
+            : TypedPadded(type, because, call);
     }
 
     /// <summary>The reason a value read from XML is NULL where its path finds no node: <c>xml-value</c>, at the call.</summary>

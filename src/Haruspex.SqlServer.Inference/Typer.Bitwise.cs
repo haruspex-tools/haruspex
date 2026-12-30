@@ -72,7 +72,14 @@ internal sealed partial class Typer
             because = NullReasons.Join(because, StringConverted(right, binary.SecondExpression, r, type, binary));
         }
 
-        return Typed(type, because, binary);
+        // A shift keeps the value's own length, and || adds the two, as + does.
+        var made = Typed(type, because, binary);
+        return symbol switch
+        {
+            "<<" or ">>" => OfLength(made, [left], type, At(binary), beside: false),
+            "||" when type.IsFixedLength => SumOfLengths(made, left, right, l.Type, r.Type, type, At(binary)),
+            _ => made,
+        };
     }
 
     private static bool Versioned(ScalarType type) => type.Family == TypeFamily.RowVersion;

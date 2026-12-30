@@ -39,7 +39,8 @@ internal sealed partial class Walker
         {
             case Accepted when column is not null:
                 var stored = SqlTypes.ToConvertedShape(column, at);
-                return Value.Computed(stored, Converting(value, stored, at, summaries.Session, assigned));
+                // A nullable column may store it short, and the variable is given it as it was written.
+                return Value.Computed(SqlTypes.AtMostItsLength(stored), Converting(value, stored, at, summaries.Session, assigned));
             case Refused refused:
                 return Value.Unknown(Unsupported(IrUnknownReason.Refused, $"{Text(set)} sets {refused.Why}, which SQL Server refuses (error {refused.Error}).", at));
             case Undecided undecided:

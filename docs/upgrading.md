@@ -166,6 +166,10 @@ examples of what 0.1.0 does, not all of it:
 - **Two `char` values in one `CASE`, `COALESCE`, `ISNULL`, `GREATEST` or `LEAST`** give a string of at most their length, where it was exactly that. SQL Server may cut one's trailing
   spaces where the caller's `ANSI_PADDING` is off. A check that refused a shorter string now takes it.
   An `ISNULL` of a `char` column that may be null gives the same, since such a column may hold its value without them.
+- **Some computed `binary(n)`, `nchar(n)` and `char(n)` values** are at most n long, where they were exactly n. SQL Server doesn't pad a short `binary(n)` or `nchar(n)` that `OPENJSON … WITH` reads, a
+  parameter holds or a function returns, and while the caller's `ANSI_PADDING` is off it cuts others. A check that refused a shorter value now takes it. The TypeScript types don't change, so code still
+  compiles, but code that counts on n bytes should test for them. What a call may send is the same, and what an `OUTPUT` parameter gives back may be shorter. To have the exact length again, cast to another
+  length and back: `CAST(CAST(@id AS binary(17)) AS binary(16))` ([decision 0285](decisions/0285-an-exact-length-is-a-fact-of-the-value.md)).
 - **A `FOR JSON` result that isn't one JSON value** fails as a `ResultError` that names the procedure, where it was the error `JSON.parse` throws. Code that catches that error round a call
   should test for `'HaruspexResultError'`.
 - **Each function sets `stream` and `arrayRowMode` to `false`** on the request it is given, whatever the pool's options are. The module compiles with `@types/mssql` 9.1.5 or later.

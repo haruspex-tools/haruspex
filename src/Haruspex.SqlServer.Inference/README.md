@@ -1712,6 +1712,8 @@ that returns one of its operands' values carries their sets, each converted to i
   computed and it is a column; a value doesn't say which it is, so the rule is wider. A `CAST` to its own type and `SELECT … INTO` keep it cut, and an `ISNULL` keeps one that a
   nullable `char(n)` column holds cut
   (`A_char_beside_a_computed_char_loses_its_trailing_spaces_under_the_callers_ansi_padding_off`).
+- **A length** follows the value too, not the type: a `char(n)`, `nchar(n)` or `binary(n)` that such an expression gives is n long only where each operand is, or is converted from another type or
+  length (`Typer.OfLength`; [decision 0285](../../docs/decisions/0285-an-exact-length-is-a-fact-of-the-value.md)).
 - **Stored in a temporary table**, by an insert or `SELECT … INTO`, a string set holds each item with and without its trailing
   spaces, which the caller's `ANSI_PADDING` off may cut ("Padding" under "What a declared column stores"). Beside a padded set
   that another write stores, such as a filter's, it is read as padded, each item without its trailing spaces, so the column
@@ -3523,7 +3525,7 @@ Every rule is observed in `JsonTracingObservationTests`.
   through the database's code page, which may change a character that is not ASCII (`α` from a Greek column comes back `a`:
   `Openjson_with_converts_a_varchar_to_the_databases_code_page`), so its value set holds only when every value is ASCII. An
   `nchar(n)` column is not padded, so it is at most n, not exactly n, unless it reads an `nchar(n)` value, which FOR JSON writes
-  padded (`Openjson_with_does_not_pad_nchar_but_pads_char`; this holds of `OPENJSON` over any document). `AS JSON` holds the object or array there, live. Without `WITH`, `key` is one of an object's keys or a tuple's positions, and `type` one of the JSON types its values
+  padded (`Openjson_with_does_not_pad_nchar_but_pads_char`), nor is a `binary(n)` (`ExactLengthObservationTests`; this holds of `OPENJSON` over any document). `AS JSON` holds the object or array there, live. Without `WITH`, `key` is one of an object's keys or a tuple's positions, and `type` one of the JSON types its values
   can be (`Openjson_without_with_over_json_built_here_gives_its_keys_and_their_types`): a key `FOR JSON` leaves out when null
   is never 0; `value` is never null when no value can be JSON null.
 - **`JSON_VALUE`** over JSON built here (`Typer.TracedJsonValue`): never null where the path finds a scalar that is never JSON null,

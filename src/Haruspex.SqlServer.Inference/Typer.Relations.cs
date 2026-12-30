@@ -84,6 +84,15 @@ internal sealed partial class Typer
             : SqlTypes.ToConvertedShape(model, type, at);
     }
 
+    /// <summary>
+    /// What a variable of <paramref name="declared"/> holds once given <paramref name="value"/>: of its type, padded where the value is of another type or length, or is padded
+    /// already. A short <c>binary(n)</c> or <c>nchar(n)</c> of the variable's own type may stay short, and so may a value of a type not known.
+    /// </summary>
+    internal static Shape GivenItsOwnType(Value value, Shape declared) =>
+        declared is ScalarShape { BuiltIn: { IsFixedLength: true } to } && (TypeOf(value) is not { } from || (from == to && MayBeShort(value)))
+            ? SqlTypes.AtMostWherePassedShort(declared)
+            : declared;
+
     private Value Variable(VariableReference variable, ReadScope scope)
     {
         // What the walk says a variable or a parameter holds, which it keeps under the declared name (the state is joined, and passed to a callee, by
@@ -106,7 +115,7 @@ internal sealed partial class Typer
             if (IsVector(declared))
                 return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"a cursor's query takes {name} as it was when the cursor was declared, which is not followed, so it may be a vector of another length than its type's.", At(variable)));
 
-            return Value.Computed(declared, Because(IrNullRule.Variable, name, declared), value.IsLiveJson) with { IsLongJson = value.IsLongJson };
+            return Value.Computed(SqlTypes.AtMostWherePassedShort(declared), Because(IrNullRule.Variable, name, declared), value.IsLiveJson) with { IsLongJson = value.IsLongJson };
         }
 
         // A variable holding JSON built here holds it as text.

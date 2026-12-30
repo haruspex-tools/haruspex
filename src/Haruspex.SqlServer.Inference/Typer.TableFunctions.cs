@@ -88,7 +88,7 @@ internal sealed partial class Typer
     {
         var declared = SqlTypes.ToConvertedShape(model, parameter.Type, parameter.At);
         var json = SchemaRules.ResolveType(model, parameter.Type)?.Type == BuiltInType.Json;
-        var any = Value.Computed(declared, [new IrNullReason(IrNullRule.Parameter, parameter.Name)]);
+        var any = Value.Computed(SqlTypes.AtMostWherePassedShort(declared), [new IrNullReason(IrNullRule.Parameter, parameter.Name)]);
         if (declared is UnknownShape unknown)
             return MaskAlone(argument, scope) is { } alone ? Value.Unknown(unknown).Masked(alone, At(argument)) : Value.Unknown(unknown);
 

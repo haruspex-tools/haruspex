@@ -84,10 +84,20 @@ internal sealed partial class Typer
         // Every value of the set is outside the type: the write fails, or stores NULL, so it stores no value but NULL.
         if (stored is { Items.Count: 0 })
             return Value.StoredNull(because, at);
-        var kept = !to.IsString && own is not null && Conversions.Preserves(operand, to) ? own with { Values = null } : typeOnly;
+        // A fixed-length column pads what it stores, so its own facts hold of it and not the value's.
+        var kept = !to.IsString && !to.IsFixedLength && own is not null && Conversions.Preserves(operand, to) ? Moved(own with { Values = null }, from, to) : typeOnly;
         var facets = (kept ?? new IrFacets()) with { Values = stored };
         return Value.Computed(column.WithFacets(facets.IsEmpty ? null : facets), because) with { MaskedBy = value.MaskedBy, Digits = IntDigits.OfType };
     }
+
+    /// <summary>
+    /// The facts of a value put unchanged in <paramref name="to"/>, less an exact length where that is a <c>varchar(n)</c> or a <c>varbinary(n)</c>: the server takes trailing spaces or
+    /// zero bytes away there while the caller's <c>ANSI_PADDING</c> is off (observed: A_fixed_length_value_is_as_long_as_the_value_it_comes_from_and_no_claim_says_more).
+    /// </summary>
+    private static IrFacets? Moved(IrFacets? facets, ScalarType from, ScalarType to) =>
+        facets is { Length: { IsFixed: true } length } && to is { IsVarying: true, IsMax: false } && (to.IsBinary || (!to.IsNational && from != to))
+            ? facets with { Length = length with { IsFixed = false } }
+            : facets;
 
     /// <summary>
     /// A value set converted to the column's type, as each item is stored (<see cref="ConvertedSet"/>, which gives the rules); null

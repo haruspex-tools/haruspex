@@ -84,8 +84,34 @@ internal sealed partial class Typer
     private static Value WithJoined(Value value, IReadOnlyList<Value> taken, IReadOnlyList<Value> operands, ScalarType type, SourceLocation at)
     {
         var beside = HasTwoChars(operands);
-        return WithSet(!type.IsVarying && taken.Any(v => PaddingCut(v, type, beside)) ? Unfixed(value) : value, JoinedSets(taken, type, at, beside: beside));
+        return WithSet(OfLength(value, taken, type, at, beside), JoinedSets(taken, type, at, beside: beside));
     }
+
+    /// <summary>
+    /// The value of an expression that returns one of <paramref name="taken"/> in its type <paramref name="type"/>: padded to its length where that is a fixed one and
+    /// each it may return is, or is of another type or length, which the server pads as it converts it; at most its length otherwise.
+    /// Why: docs/decisions/0285-an-exact-length-is-a-fact-of-the-value.md.
+    /// </summary>
+    /// <param name="value">The value, of its type alone.</param>
+    /// <param name="taken">The values it may be.</param>
+    /// <param name="type">Its type.</param>
+    /// <param name="at">Where it is.</param>
+    /// <param name="beside">Whether two of its operands are a <c>char(n)</c> (<see cref="PaddingCut"/>).</param>
+    private static Value OfLength(Value value, IReadOnlyList<Value> taken, ScalarType type, SourceLocation at, bool beside) =>
+        type.IsFixedLength && taken.All(v => !PaddingCut(v, type, beside) && !(TypeOf(v) == type && MayBeShort(v))) ? Padded(value, type, at) : value;
+
+    /// <summary>A value of the type alone, with the length the type pads a value to: for one that is converted from another type or length, or made of the type.</summary>
+    private static Value Padded(Value value, ScalarType type, SourceLocation at) =>
+        value with { Shape = SqlTypes.ToConvertedShape(type, at), Digits = value.Digits, Pieces = value.Pieces };
+
+    /// <summary>
+    /// Whether a value of a fixed-length type may be shorter than the type: not known to be padded. An <c>nchar(n)</c> is where it is known to hold all but the last code
+    /// unit, which a conversion leaves out of a surrogate pair that doesn't fit; an <c>nchar(1)</c> converted always may be.
+    /// </summary>
+    private static bool MayBeShort(Value value) =>
+        value.Shape switch { ScalarShape scalar => scalar, JsonTextShape { Text: { } text } => text, _ => null } is { BuiltIn: { IsFixedLength: true } type } shape
+        && !(shape.Type.Facets?.Length is { IsFixed: true }
+            || (type.IsNational && shape.Type.Facets?.MinLength is { From.Kind: IrFactSourceKind.Type } least && least.FewestUtf16Units >= type.Length - 1));
 
     /// <summary>Whether two or more of an expression's operands are a <c>char(n)</c>, of any length: one of them may then be cut (<see cref="PaddingCut"/>).</summary>
     private static bool HasTwoChars(IEnumerable<Value> operands) => operands.Count(v => TypeOf(v) is { } type && IsChar(type)) > 1;

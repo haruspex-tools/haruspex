@@ -199,7 +199,8 @@ is kept as tests in `tests/Haruspex.DifferentialTests/ForJsonObservationTests.cs
   in a UTF-8 collation `char(3)` holding `é` arrives as `"é "` (kept as a test in `CheckConstraintObservationTests`). A nullable
   `char(n)` column of a table created while `ANSI_PADDING` is off is the exception: its values arrive with their trailing
   spaces cut (`A_nullable_char_column_created_with_ansi_padding_off_cuts_trailing_spaces_but_nchar_and_not_null_pad`), so it is
-  at most n, as a nullable `binary(n)` column is ("Binary values").
+  at most n, as a nullable `binary(n)` column is ("Binary values"). A computed value is n long only where something padded it: a `binary(n)`
+  or `nchar(n)` that `OPENJSON … WITH` reads, or that a parameter holds, is at most n ([decision 0285](decisions/0285-an-exact-length-is-a-fact-of-the-value.md)).
 - A binary value is base64 text of the standard alphabet, padded, on one line, `""` for no bytes, whatever its length
   (`For_json_writes_a_binary_value_as_padded_base64_on_one_line`, in `BinaryObservationTests`).
 
@@ -250,7 +251,8 @@ in `tests/Haruspex.DifferentialTests/JsonFunctionObservationTests.cs`:
   NULL from any body. That includes a JSON body returned as a type shorter than `nvarchar(max)` (observed:
   `nvarchar(10)` cuts the text to `[{"id":1,"`), and any body with control flow. A T-SQL body's value is converted to that
   type as a variable's is (cut short, rounded, padded; an overflow is an error, or NULL with `ANSI_WARNINGS` and
-  `ARITHABORT` off), so the type keeps its length, digits and range (`A_scalar_functions_value_is_converted_to_its_declared_return_type`).
+  `ARITHABORT` off), so the type keeps its length, digits and range (`A_scalar_functions_value_is_converted_to_its_declared_return_type`),
+  but a `binary(n)` or `nchar(n)` is at most n, since a short value of that type isn't padded.
   A CLR function's keeps them too (the inference reference, "CLR functions").
 - **A function that calls itself**, directly or through others, gives a recursive type named after it
   (`<Function>Node`): its object, or the object items of its array. It is found as a least fixed point, starting from

@@ -40,7 +40,8 @@ internal sealed partial class Typer
             return NotModelled(call, "SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.");
         }
 
-        return Typed(type, Reasons(values), call);
+        // Bits move within the value's own bytes, so it stays as long as it was (observed: A_fixed_length_value_is_as_long_as_the_value_it_comes_from_and_no_claim_says_more).
+        return OfLength(Typed(type, Reasons(values), call), [values[0]], type, At(call), beside: false);
     }
 
     /// <summary>

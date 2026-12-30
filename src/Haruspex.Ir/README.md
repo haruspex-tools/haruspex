@@ -887,10 +887,12 @@ takes at least one of each, but a fixed length or a minimum is a minimum only of
 (an `nchar(4)` holding two emoji is two). `IrLength.FewestUtf16Units` gives the same for a minimum in UTF-16 code units, which is
 how a fixed length becomes a minimum when two documents are combined. A minimum in code points is claimed as it is, and is at least
 as many code units (`IrMinLength.FewestUtf16Units`); two minima in different units are compared by what each guarantees in the
-other's (`IrMinLength.Implies`): 6 code units imply 3 code points, but 4 code units and 3 code points imply neither. A value converted to `nchar(n)` rather than stored, by
-`CAST`, a variable or a parameter read in the body, is `maxLength` n and `minLength` n - 1: under a supplementary-character (`_SC`)
+other's (`IrMinLength.Implies`): 6 code units imply 3 code points, but 4 code units and 3 code points imply neither. A value converted to `nchar(n)` from another type or length, by
+`CAST` or a variable, is `maxLength` n and `minLength` n - 1: under a supplementary-character (`_SC`)
 collation a conversion cuts a value before a pair that doesn't fit and doesn't pad it
-([decision 0095](../../docs/decisions/0095-a-length-is-the-server-s-and-a-target-claims-the-fewest-code-points-it-can-hold.md)).
+([decision 0095](../../docs/decisions/0095-a-length-is-the-server-s-and-a-target-claims-the-fewest-code-points-it-can-hold.md)). One that
+may be short, such as a parameter read in the body, has no `minLength` ([decision 0285](../../docs/decisions/0285-an-exact-length-is-a-fact-of-the-value.md)). A parameter's own type is what a caller
+may send; an `OUTPUT` one of `binary(n)` or `nchar(n)` may give back a shorter value than its `length`.
 
 Every count (a length, `digits`, `minItems`, `maxItems`) is a whole number from 0 to 2,147,483,647.
 

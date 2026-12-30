@@ -17,6 +17,6 @@ export type SignImage = z.infer<typeof SignImageSchema>
 
 /** gallery.sign_image: what its OUTPUT parameters hold when it ends. */
 export const SignImageOutputSchema = z.object({
-  signature: z.instanceof(Buffer).check(z.length(32)).nullable(),
+  signature: z.instanceof(Buffer).check(z.maxLength(32)).nullable(),
 })
 export type SignImageOutput = z.infer<typeof SignImageOutputSchema>

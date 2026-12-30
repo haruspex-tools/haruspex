@@ -299,7 +299,7 @@ internal sealed class FunctionSummaries
             ? new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"{function.Name} returns json that is not built in a form read here.", at)
             : function.Body is ClrBody
                 ? SqlTypes.ToClrShape(model, returnType, at)
-                : SqlTypes.ToConvertedShape(model, returnType, at);
+                : SqlTypes.AtMostWherePassedShort(SqlTypes.ToConvertedShape(model, returnType, at));
         var declaredOnly = new FunctionReturn(declared, returnsJson, null, [new IrNullReason(IrNullRule.FunctionResult, at.ToString())], nullOnNull);
 
         // A function of nvarchar may return JSON assembled as text, which a shorter type cuts short, and a cut array is never
@@ -346,13 +346,13 @@ internal sealed class FunctionSummaries
         {
             return Typer.WithDefault(parameter, json
                 ? new Value(content, because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true }
-                : Value.Computed(new JsonTextShape(content) { Text = SqlTypes.ToConvertedShape(model, type, at) as ScalarShape }, because));
+                : Value.Computed(new JsonTextShape(content) { Text = SqlTypes.AtMostWherePassedShort(SqlTypes.ToConvertedShape(model, type, at)) as ScalarShape }, because));
         }
 
         // A json value nests as JSON (observed for variables and columns), and its shape is in the data.
         return json
             ? new Value(new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"{parameter.Name} is a json parameter: its shape is in the data.", at), because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true }
-            : Value.Computed(SqlTypes.ToConvertedShape(model, type, at), because);
+            : Value.Computed(SqlTypes.AtMostWherePassedShort(SqlTypes.ToConvertedShape(model, type, at)), because);
     }
 
     /// <summary><c>nvarchar(max)</c> and <c>json</c> hold any JSON text unchanged.</summary>

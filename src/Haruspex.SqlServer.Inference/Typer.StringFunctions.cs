@@ -65,7 +65,7 @@ internal sealed partial class Typer
             because = NullReasons.Join(because, [OutOfRangeAt(call)]);
         if (type.Type == BuiltInType.BigInt && NumberOf(call.Parameters[0]) is null)
             because = NullReasons.Join(because, Overflow(call));
-        return Typed(ScalarType.CharacterString(national: false, varying: false, 1), because, call);
+        return TypedPadded(ScalarType.CharacterString(national: false, varying: false, 1), because, call);
     }
 
     /// <summary>

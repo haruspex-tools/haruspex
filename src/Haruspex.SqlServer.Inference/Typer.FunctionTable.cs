@@ -589,7 +589,7 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.LangId, null, "smallint, never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.SmallInt), [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.Dbts, null, "varbinary(8), never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(RowversionValue, [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.MinActiveRowversion, (0, 0), "varbinary(8), never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(RowversionValue, [], e), readsOnlyItsArguments: false),
-        Typing(ScalarFunctions.HostId, (0, 0), "char(10), never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(new ScalarType(BuiltInType.Char, 10), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.HostId, (0, 0), "char(10), never null", [], [NeverNull, Restarted], (a, e, s) => a.TypedPadded(new ScalarType(BuiltInType.Char, 10), [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.CurrentRequestId, (0, 0), "int, never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.AppName, (0, 0), "nvarchar(128), never null", [], [NoNames, NeverNull, Restarted], (a, e, s) => a.Typed(Sysname, [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.HostName, (0, 0), "nvarchar(128), never null", [], [NoNames, NeverNull, Restarted], (a, e, s) => a.Typed(Sysname, [], e), readsOnlyItsArguments: false),
