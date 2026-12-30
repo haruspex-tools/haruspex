@@ -35,6 +35,7 @@ public class ProjectEquivalenceTests
         { Path.Combine("orchard", "orchard.sqlproj"), Path.Combine("orchard", "orchard.dacpac"), ["deploy/pre.sql", "deploy/post.sql", "deploy/seed.sql"] },
         { Path.Combine("mill", "mill.sqlproj"), Path.Combine("mill", "mill.dacpac"), ["Scripts/Script.PostDeployment.sql"] },
         { Path.Combine("aviary", "aviary.sqlproj"), Path.Combine("aviary", "aviary.dacpac"), [] },
+        { Path.Combine("apiary", "apiary.sqlproj"), Path.Combine("apiary", "apiary.dacpac"), [] },
     };
 
     [Theory]

@@ -29,4 +29,7 @@ public abstract record Module : SchemaObject
     /// claim (<see cref="SessionOptions.Unmask"/>), so this is all that is kept of the clause. False for a view, which has none.
     /// </summary>
     public bool RunsAsAnother { get; init; }
+
+    /// <summary>Whether it is <c>WITH SCHEMABINDING</c>, so that the server refuses to drop or change what it names. A CLR or encrypted one whose text the source lacks is false.</summary>
+    public bool IsSchemaBound { get; init; }
 }

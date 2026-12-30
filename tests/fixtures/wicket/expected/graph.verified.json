@@ -9,6 +9,7 @@
       "id": "object:wicket.admit",
       "kind": "procedure",
       "name": "wicket.admit",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/admit.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:wicket.admit_at",
       "kind": "procedure",
       "name": "wicket.admit_at",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/admit_at.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:wicket.admit_checked",
       "kind": "procedure",
       "name": "wicket.admit_checked",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/admit_checked.sql:2:1"
@@ -39,6 +42,7 @@
       "id": "object:wicket.admit_default",
       "kind": "procedure",
       "name": "wicket.admit_default",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/admit_default.sql:3:1"
@@ -49,6 +53,7 @@
       "id": "object:wicket.admit_quietly",
       "kind": "procedure",
       "name": "wicket.admit_quietly",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/admit_quietly.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:wicket.check_zone",
       "kind": "procedure",
       "name": "wicket.check_zone",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/check_zone.sql:3:1"
@@ -69,6 +75,7 @@
       "id": "object:wicket.count_passages",
       "kind": "procedure",
       "name": "wicket.count_passages",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/count_passages.sql:2:1"
@@ -79,6 +86,7 @@
       "id": "object:wicket.log_then_admit",
       "kind": "procedure",
       "name": "wicket.log_then_admit",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/log_then_admit.sql:2:1"
@@ -89,6 +97,7 @@
       "id": "object:wicket.passage",
       "kind": "table",
       "name": "wicket.passage",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/passage.sql:1:1"
@@ -99,6 +108,7 @@
       "id": "object:wicket.peek",
       "kind": "procedure",
       "name": "wicket.peek",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/peek.sql:2:1"
@@ -109,6 +119,7 @@
       "id": "object:wicket.scan",
       "kind": "procedure",
       "name": "wicket.scan",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/scan.sql:2:1"
@@ -119,6 +130,7 @@
       "id": "object:wicket.ticket",
       "kind": "table",
       "name": "wicket.ticket",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/ticket.sql:1:1"
@@ -129,6 +141,7 @@
       "id": "object:wicket.warn_then_log",
       "kind": "procedure",
       "name": "wicket.warn_then_log",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/warn_then_log.sql:2:1"

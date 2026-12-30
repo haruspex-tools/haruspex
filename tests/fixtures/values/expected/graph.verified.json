@@ -9,6 +9,7 @@
       "id": "object:vals.get_sample",
       "kind": "procedure",
       "name": "vals.get_sample",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_sample.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:vals.list_nested",
       "kind": "procedure",
       "name": "vals.list_nested",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_nested.sql:4:1"
@@ -29,6 +31,7 @@
       "id": "object:vals.list_nested_with_nulls",
       "kind": "procedure",
       "name": "vals.list_nested_with_nulls",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_nested_with_nulls.sql:3:1"
@@ -39,6 +42,7 @@
       "id": "object:vals.list_samples",
       "kind": "procedure",
       "name": "vals.list_samples",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_samples.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:vals.list_samples_with_nulls",
       "kind": "procedure",
       "name": "vals.list_samples_with_nulls",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_samples_with_nulls.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:vals.sample",
       "kind": "table",
       "name": "vals.sample",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/sample.sql:3:1"
@@ -69,6 +75,7 @@
       "id": "object:vals.sample_rows",
       "kind": "procedure",
       "name": "vals.sample_rows",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sample_rows.sql:2:1"
@@ -79,6 +86,7 @@
       "id": "object:vals.sample_tag",
       "kind": "table",
       "name": "vals.sample_tag",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/sample_tag.sql:2:1"

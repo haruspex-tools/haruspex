@@ -9,6 +9,7 @@
       "id": "object:Application.People",
       "kind": "table",
       "name": "Application.People",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/People.sql:4:1"
@@ -19,6 +20,7 @@
       "id": "object:Sales.OrderLines",
       "kind": "table",
       "name": "Sales.OrderLines",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/OrderLines.sql:5:1"
@@ -29,6 +31,7 @@
       "id": "object:Sales.Orders",
       "kind": "table",
       "name": "Sales.Orders",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/Orders.sql:4:1"
@@ -39,6 +42,7 @@
       "id": "object:Warehouse.StockItems",
       "kind": "table",
       "name": "Warehouse.StockItems",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/StockItems.sql:5:1"
@@ -49,6 +53,7 @@
       "id": "object:Website.GetOrder",
       "kind": "procedure",
       "name": "Website.GetOrder",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/GetOrder.sql:1:1"

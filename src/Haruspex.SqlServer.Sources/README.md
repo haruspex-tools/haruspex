@@ -155,6 +155,9 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   its last `CREATE`, and one two scripts create, or one created again after a drop that may not run, is HAR1002 (decision 0112); one that a `CREATE SYNONYM` under `IF`, in a block
   or a body, or in a deployment script may move to another target is HAR1002 too. Every
   object keeps where it was read (`SourceSpan`).
+- **The statements are kept where they are asked for.** `statements: true` gives the model every statement that defines no module, every definition of a module and the objects of the kinds that
+  only a graph asks for, a queue or a security policy (`KeptSource`, `StatementKeeper`). An element of a package is kept as the statement that would declare it (`PackageStatements`), so a reader
+  has one form for both. One that may name an object and can't be given so is listed as not read. Generation doesn't ask, and holds none of them.
 - **Settings a definition keeps are kept.** A procedure, function or view records whether `SET ANSI_NULLS OFF` came before
   it in its file, since SQL Server keeps the setting it was created with. Each batch is parsed with the `QUOTED_IDENTIFIER` the
   server has where it starts, as every `SET` before it leaves it (`ScriptParser`, decision 0112), so `"x"` after `SET

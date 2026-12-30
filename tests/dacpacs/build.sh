@@ -110,6 +110,7 @@ projects() {
   build "$work/projects/gauge" gauge "$out/gauge"
   build "$work/projects/turnstile" turnstile "$out/turnstile"
   build "$work/projects/aviary" aviary "$out/aviary"
+  build "$work/projects/apiary" apiary "$out/apiary"
 }
 
 # A legacy SSDT project builds with Visual Studio's SSDT on Windows. Here it builds with Microsoft.Build.Sql's own copy of the

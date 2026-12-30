@@ -9,6 +9,7 @@
       "id": "object:tallies.customer_counts",
       "kind": "procedure",
       "name": "tallies.customer_counts",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/customer_counts.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:tallies.customer_totals",
       "kind": "procedure",
       "name": "tallies.customer_totals",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/customer_totals.sql:3:1"
@@ -29,6 +31,7 @@
       "id": "object:tallies.sale",
       "kind": "table",
       "name": "tallies.sale",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/sale.sql:1:1"
@@ -39,6 +42,7 @@
       "id": "object:tallies.sale_codes",
       "kind": "procedure",
       "name": "tallies.sale_codes",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sale_codes.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:tallies.sale_count",
       "kind": "procedure",
       "name": "tallies.sale_count",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sale_count.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:tallies.sale_marks",
       "kind": "procedure",
       "name": "tallies.sale_marks",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sale_marks.sql:3:1"
@@ -69,6 +75,7 @@
       "id": "object:tallies.sale_notes",
       "kind": "procedure",
       "name": "tallies.sale_notes",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sale_notes.sql:2:1"

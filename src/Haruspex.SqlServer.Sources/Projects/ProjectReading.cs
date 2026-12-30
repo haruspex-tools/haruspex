@@ -54,10 +54,11 @@ internal sealed class ProjectReading
     /// <param name="queries">The application's query files, read with the root database's scripts (<see cref="SchemaDeclarations.ReadQueries"/>).</param>
     /// <param name="declaredCollation">The config file's <c>collation</c>, used only when the project's isn't read.</param>
     /// <param name="declaredCatalog">The config file's <c>catalogCollation</c>, used only when the project says none.</param>
-    public SqlProjectReadResult Read(string root, IReadOnlyList<QueryFile>? queries = null, string? declaredCollation = null, string? declaredCatalog = null)
+    /// <param name="statements">Whether to keep the statements as they were parsed (<see cref="DatabaseModel.Kept"/>).</param>
+    public SqlProjectReadResult Read(string root, IReadOnlyList<QueryFile>? queries = null, string? declaredCollation = null, string? declaredCatalog = null, bool statements = false)
     {
         var others = new Dictionary<string, Other>(StringComparer.OrdinalIgnoreCase);
-        var own = Database(root, null, null, others, queries, declaredCollation, declaredCatalog);
+        var own = Database(root, null, null, others, queries, declaredCollation, declaredCatalog, statements);
         // A database whose project wasn't read is left out, as a package not found is: a name in it is unknown as without the reference.
         var databases = new Dictionary<string, DatabaseModel>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, other) in others)
@@ -78,10 +79,11 @@ internal sealed class ProjectReading
     /// by, the first for a name winning; with no <paramref name="others"/>, as for a database read one level down, it is passed
     /// over, and a package of it only found and recorded.
     /// </summary>
-    private DatabaseRead Database(string root, string? rootReferrer, DatabaseReference? rootReference, Dictionary<string, Other>? others, IReadOnlyList<QueryFile>? queries = null, string? declaredCollation = null, string? declaredCatalog = null)
+    private DatabaseRead Database(string root, string? rootReferrer, DatabaseReference? rootReference, Dictionary<string, Other>? others, IReadOnlyList<QueryFile>? queries = null, string? declaredCollation = null, string? declaredCatalog = null, bool statements = false)
     {
         var queue = new List<(string Path, string? Referrer, DatabaseReference? Reference)> { (root, rootReferrer, rootReference) };
         var scripts = new List<ScriptFile>();
+        var (own, referred) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
         var deployment = new List<ProjectItem>();
         var roots = new List<DacPackage>();
         var unread = new List<UnreadPart>();
@@ -119,7 +121,9 @@ internal sealed class ProjectReading
                 otherPlatform = project.OtherPlatform;
             }
 
-            scripts.AddRange(project.Scripts.Select(s => new ScriptFile(s.Path, Path.GetRelativePath(folder, s.Path).Replace('\\', '/'), s.Settings, ScriptUse.Project)));
+            List<ScriptFile> its = [.. project.Scripts.Select(s => new ScriptFile(s.Path, Path.GetRelativePath(folder, s.Path).Replace('\\', '/'), s.Settings, ScriptUse.Project))];
+            scripts.AddRange(its);
+            (i == 0 ? own : referred).UnionWith(its.Select(s => s.Relative));
             deployment.AddRange(project.Deployment);
             var name = Path.GetFileName(located);
             foreach (var each in project.References)
@@ -136,7 +140,9 @@ internal sealed class ProjectReading
         // In order of their relative paths, as a folder's are, so the outcome doesn't depend on the order of the items; a script two
         // projects build is read twice, and what it defines is defined twice, as in their packages. The packages of the database
         // come after, read as a DACPAC's are.
-        var declarations = new SchemaDeclarations { Names = NameComparison.Of(settings?.Collation ?? collation ?? declaredCollation, settings?.CatalogCollation ?? declaredCatalog) };
+        var declarations = new SchemaDeclarations { Names = NameComparison.Of(settings?.Collation ?? collation ?? declaredCollation, settings?.CatalogCollation ?? declaredCatalog), Keeper = statements ? new StatementKeeper { IsProject = true } : null };
+        foreach (var script in referred.Except(own))
+            declarations.Keeper?.Refer(script);
         SqlScriptFolder.ReadInto(declarations, scripts.OrderBy(s => s.Relative, StringComparer.Ordinal));
         var ofOthers = others is null ? null : new Dictionary<string, DacPackage>(StringComparer.OrdinalIgnoreCase);
         var built = read.Select(p => Path.GetFileNameWithoutExtension(p) + ".dacpac").ToList();

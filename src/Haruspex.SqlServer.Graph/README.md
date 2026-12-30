@@ -19,10 +19,12 @@ Every body is read before any edge is made, since what one means may be in anoth
 ## Example
 
 ```csharp
-var graph = ObjectGraph.Of(SqlScriptFolder.Read("database").Model);
+var graph = ObjectGraph.Of(SqlScriptFolder.Read("database", statements: true).Model);
 foreach (var edge in graph.Edges.Where(e => e.To == "object:apiary.hive"))
     Console.WriteLine($"{edge.From} {edge.Kind} it");
 ```
+
+The builder needs the statements that the model doesn't hold (`DatabaseModel.Kept`), which a read keeps only where it is asked to. It refuses a model without them, since the graph would look whole.
 
 ## What a name gives
 
@@ -40,7 +42,7 @@ foreach (var edge in graph.Edges.Where(e => e.To == "object:apiary.hive"))
 | Reason | Scope | When |
 |---|---|---|
 | `missing-object` | `any`, or `names` for what is only named | Nothing in the project has the name. What is read, written or run may do more: a view, or a table with a trigger. So may a value of a type, which may be a CLR one |
-| `kind-not-held` | as above | As above, where the name may be of a kind that the model doesn't hold: an aggregate, a queue, a rule, a default or a security policy. `DBCC CHECKCONSTRAINTS` takes a constraint's name too, whose table isn't written, so its scope is `any` |
+| `kind-not-held` | as above | As above, where the name may be of a kind that has no node, such as an external table. `DBCC CHECKCONSTRAINTS` takes a constraint's name too, whose table isn't written, so its scope is `any` |
 | `name-may-change` | as above | A statement may give the name to another object, or the collation may take it for another's |
 | `whole-schema` | `names` | A permission on a schema holds whatever else is in it |
 | `maybe-this-database` | `names` | The database may be this one, and nothing here has the name |
@@ -52,7 +54,7 @@ foreach (var edge in graph.Edges.Where(e => e.To == "object:apiary.hive"))
 | `clr-body` | `any` | The code of the module or the type is in an assembly |
 | `type-method` | `any` | A method or a property of a value, whose type may be a CLR one |
 | `no-body` | `any` | The source lists the module without its text |
-| `defined-twice` | `any` | Another statement defines, changes or drops the object too, so the definition that stands may not be the one that was read. The edges of the one that was read are `possible` |
+| `defined-twice` | `any` | Another statement defines, changes or drops the object too, so the definition that stands may not be the one that was read. The edges of the one that was read are `possible`. Where every other definition is in a script and nothing runs SQL from a string, each is read too, with `possible` edges, and there is no entry |
 | `procedure-number` | `any` | A number of a numbered procedure other than the first, which isn't read |
 | `statement-not-handled` | `any` | A kind of statement or table source that no rule reads |
 | `name-not-handled` | `any` | A name that no rule reads |

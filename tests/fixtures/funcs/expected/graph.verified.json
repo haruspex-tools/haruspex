@@ -9,6 +9,7 @@
       "id": "object:gym.lenient",
       "kind": "procedure",
       "name": "gym.lenient",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/lenient.sql:1:1"
@@ -19,6 +20,7 @@
       "id": "object:gym.member",
       "kind": "table",
       "name": "gym.member",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/member.sql:1:1"
@@ -29,6 +31,7 @@
       "id": "object:gym.member_dates",
       "kind": "procedure",
       "name": "gym.member_dates",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/member_dates.sql:1:1"
@@ -39,6 +42,7 @@
       "id": "object:gym.member_names",
       "kind": "procedure",
       "name": "gym.member_names",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/member_names.sql:1:1"
@@ -49,6 +53,7 @@
       "id": "object:gym.name_matches",
       "kind": "procedure",
       "name": "gym.name_matches",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/name_matches.sql:4:1"
@@ -59,6 +64,7 @@
       "id": "object:gym.series",
       "kind": "procedure",
       "name": "gym.series",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/series.sql:1:1"
@@ -69,6 +75,7 @@
       "id": "object:gym.transaction_state",
       "kind": "procedure",
       "name": "gym.transaction_state",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/transaction_state.sql:1:1"
@@ -79,6 +86,7 @@
       "id": "object:gym.visit",
       "kind": "table",
       "name": "gym.visit",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/visit.sql:1:1"
@@ -89,6 +97,7 @@
       "id": "object:gym.visit_money",
       "kind": "procedure",
       "name": "gym.visit_money",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/visit_money.sql:1:1"
@@ -99,6 +108,7 @@
       "id": "object:gym.visit_nulls_ignored",
       "kind": "procedure",
       "name": "gym.visit_nulls_ignored",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/visit_nulls_ignored.sql:6:1"
@@ -109,6 +119,7 @@
       "id": "object:gym.visit_totals",
       "kind": "procedure",
       "name": "gym.visit_totals",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/visit_totals.sql:1:1"
@@ -119,6 +130,7 @@
       "id": "object:gym.visit_windows",
       "kind": "procedure",
       "name": "gym.visit_windows",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/visit_windows.sql:1:1"

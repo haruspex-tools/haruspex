@@ -109,5 +109,13 @@ public static class SchemaNames
         UserType => "type",
         XmlSchemaCollection => "XML schema collection",
         Sequence => "sequence",
+        OtherObject { Kind: var other } => other switch
+        {
+            OtherObjectKind.Aggregate => "aggregate",
+            OtherObjectKind.Queue => "queue",
+            OtherObjectKind.Rule => "rule",
+            OtherObjectKind.Default => "default",
+            OtherObjectKind.SecurityPolicy => "security policy",
+        },
     };
 }

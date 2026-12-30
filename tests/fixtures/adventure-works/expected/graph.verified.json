@@ -9,6 +9,7 @@
       "id": "object:Production.BillOfMaterials",
       "kind": "table",
       "name": "Production.BillOfMaterials",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/BillOfMaterials.sql:5:1"
@@ -19,6 +20,7 @@
       "id": "object:Production.GetComponents",
       "kind": "function",
       "name": "Production.GetComponents",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/GetComponents.sql:1:1"
@@ -29,6 +31,7 @@
       "id": "object:Production.GetProductTree",
       "kind": "procedure",
       "name": "Production.GetProductTree",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/GetProductTree.sql:1:1"
@@ -39,6 +42,7 @@
       "id": "object:Production.Product",
       "kind": "table",
       "name": "Production.Product",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/Product.sql:4:1"
@@ -49,6 +53,7 @@
       "id": "type:dbo.Flag",
       "kind": "type",
       "name": "dbo.Flag",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/schemas.sql:5:1"
@@ -59,6 +64,7 @@
       "id": "type:dbo.Name",
       "kind": "type",
       "name": "dbo.Name",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/schemas.sql:7:1"

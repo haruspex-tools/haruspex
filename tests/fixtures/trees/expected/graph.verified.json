@@ -9,6 +9,7 @@
       "id": "object:bom.component",
       "kind": "table",
       "name": "bom.component",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/component.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:bom.components",
       "kind": "function",
       "name": "bom.components",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/components.sql:4:1"
@@ -29,6 +31,7 @@
       "id": "object:bom.get_assembly",
       "kind": "procedure",
       "name": "bom.get_assembly",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_assembly.sql:2:1"
@@ -39,6 +42,7 @@
       "id": "object:bom.list_parts",
       "kind": "procedure",
       "name": "bom.list_parts",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_parts.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:bom.part",
       "kind": "table",
       "name": "bom.part",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/part.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:bom.parts_by_name",
       "kind": "function",
       "name": "bom.parts_by_name",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/parts_by_name.sql:2:1"
@@ -69,6 +75,7 @@
       "id": "object:bom.parts_in_a_list",
       "kind": "function",
       "name": "bom.parts_in_a_list",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/parts_in_a_list.sql:2:1"
@@ -79,6 +86,7 @@
       "id": "object:bom.parts_or_note",
       "kind": "function",
       "name": "bom.parts_or_note",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/parts_or_note.sql:2:1"
@@ -89,6 +97,7 @@
       "id": "object:bom.rows_by_name",
       "kind": "function",
       "name": "bom.rows_by_name",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/rows_by_name.sql:3:1"
@@ -99,6 +108,7 @@
       "id": "object:bom.show_nested",
       "kind": "procedure",
       "name": "bom.show_nested",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/show_nested.sql:2:1"
@@ -109,6 +119,7 @@
       "id": "object:cat.category",
       "kind": "table",
       "name": "cat.category",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/category.sql:1:1"
@@ -119,6 +130,7 @@
       "id": "object:cat.category_contents",
       "kind": "function",
       "name": "cat.category_contents",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/category_contents.sql:2:1"
@@ -129,6 +141,7 @@
       "id": "object:cat.category_tree",
       "kind": "function",
       "name": "cat.category_tree",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/category_tree.sql:2:1"
@@ -139,6 +152,7 @@
       "id": "object:cat.category_within",
       "kind": "function",
       "name": "cat.category_within",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/category_within.sql:2:1"
@@ -149,6 +163,7 @@
       "id": "object:cat.get_category",
       "kind": "procedure",
       "name": "cat.get_category",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_category.sql:2:1"
@@ -159,6 +174,7 @@
       "id": "object:cat.item",
       "kind": "table",
       "name": "cat.item",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/item.sql:1:1"
@@ -169,6 +185,7 @@
       "id": "object:cat.item_card",
       "kind": "function",
       "name": "cat.item_card",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/item_card.sql:2:1"
@@ -179,6 +196,7 @@
       "id": "object:cat.item_label",
       "kind": "function",
       "name": "cat.item_label",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/item_label.sql:2:1"
@@ -189,6 +207,7 @@
       "id": "object:cat.item_rows",
       "kind": "procedure",
       "name": "cat.item_rows",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/item_rows.sql:2:1"
@@ -199,6 +218,7 @@
       "id": "object:cat.item_tag",
       "kind": "function",
       "name": "cat.item_tag",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/item_tag.sql:3:1"
@@ -209,6 +229,7 @@
       "id": "object:cat.list_items",
       "kind": "procedure",
       "name": "cat.list_items",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_items.sql:2:1"

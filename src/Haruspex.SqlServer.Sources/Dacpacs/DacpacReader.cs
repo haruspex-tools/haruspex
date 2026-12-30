@@ -37,7 +37,8 @@ public static class DacpacReader
     /// </param>
     /// <param name="collation">The database's collation, as the config file names it, used only when the source records none.</param>
     /// <param name="catalogCollation">The collation it compares names by, as the config file names it used only when the source records none.</param>
-    public static DacpacReadResult Read(string path, IReadOnlyList<string>? searchFolders = null, IReadOnlyCollection<string>? builds = null, IReadOnlyList<QueryFile>? queries = null, string? collation = null, string? catalogCollation = null)
+    /// <param name="statements">Whether to keep the statements as they were parsed (<see cref="DatabaseModel.Kept"/>).</param>
+    public static DacpacReadResult Read(string path, IReadOnlyList<string>? searchFolders = null, IReadOnlyCollection<string>? builds = null, IReadOnlyList<QueryFile>? queries = null, string? collation = null, string? catalogCollation = null, bool statements = false)
     {
         ArgumentNullException.ThrowIfNull(path);
         var diagnostics = new List<Diagnostic>();
@@ -46,7 +47,7 @@ public static class DacpacReader
             return new DacpacReadResult(new SchemaDeclarations().ToModel(), null, [], [.. diagnostics]) { Opened = [.. packages.Opened] };
 
         var settings = PackageReader.Settings(root);
-        var own = new SchemaDeclarations { Names = NameComparison.Of(settings?.Collation ?? collation, settings?.CatalogCollation ?? catalogCollation) };
+        var own = new SchemaDeclarations { Names = NameComparison.Of(settings?.Collation ?? collation, settings?.CatalogCollation ?? catalogCollation), Keeper = statements ? new StatementKeeper(root.Name) : null };
         var others = new Dictionary<string, DacPackage>(StringComparer.OrdinalIgnoreCase);
         var unread = packages.ReadInto(own, [root], others);
         own.ReadQueries(queries);

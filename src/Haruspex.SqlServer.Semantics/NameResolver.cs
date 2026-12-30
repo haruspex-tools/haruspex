@@ -17,7 +17,8 @@ internal sealed class NameResolver(DatabaseModel model)
     // An object of any kind takes its name in its schema, so every kind is looked among, whatever the statement needs (observed:
     // An_exec_without_a_schema_runs_whatever_object_takes_the_name).
     private readonly List<SchemaObject> objects =
-        [.. model.Tables, .. model.Readable, .. model.Procedures, .. model.Sequences, .. model.Triggers, .. model.TriggersThroughVariable.DistinctBy(t => t.Name)];
+        [.. model.Tables, .. model.Readable, .. model.Procedures, .. model.Sequences, .. model.Triggers, .. model.TriggersThroughVariable.DistinctBy(t => t.Name),
+            .. (model.Kept?.Others ?? []).DistinctBy(o => o.Name)];
 
     /// <summary>What a name of a table, a view, a procedure or any other of <c>sys.objects</c> means.</summary>
     /// <param name="parts">The name.</param>

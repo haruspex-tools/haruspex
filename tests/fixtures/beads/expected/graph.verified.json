@@ -9,6 +9,7 @@
       "id": "object:bead.channels",
       "kind": "function",
       "name": "bead.channels",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/channels.sql:3:1"
@@ -19,6 +20,7 @@
       "id": "object:bead.order",
       "kind": "table",
       "name": "bead.order",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/order.sql:1:1"
@@ -29,6 +31,7 @@
       "id": "object:bead.order_card",
       "kind": "procedure",
       "name": "bead.order_card",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/order_card.sql:4:1"
@@ -39,6 +42,7 @@
       "id": "object:bead.order_ids",
       "kind": "procedure",
       "name": "bead.order_ids",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/order_ids.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:bead.order_line",
       "kind": "table",
       "name": "bead.order_line",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/order_line.sql:1:1"
@@ -59,6 +64,7 @@
       "id": "object:bead.order_object",
       "kind": "procedure",
       "name": "bead.order_object",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/order_object.sql:4:1"
@@ -69,6 +75,7 @@
       "id": "object:bead.order_tag",
       "kind": "table",
       "name": "bead.order_tag",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/order_tag.sql:1:1"

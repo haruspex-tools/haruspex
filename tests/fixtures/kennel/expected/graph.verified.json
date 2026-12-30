@@ -9,6 +9,7 @@
       "id": "object:kennel.booking",
       "kind": "table",
       "name": "kennel.booking",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/booking.sql:1:1"
@@ -19,6 +20,7 @@
       "id": "object:kennel.coalesce_into_variable",
       "kind": "procedure",
       "name": "kennel.coalesce_into_variable",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/coalesce_into_variable.sql:3:1"
@@ -29,6 +31,7 @@
       "id": "object:kennel.coalesce_under_json_query",
       "kind": "procedure",
       "name": "kennel.coalesce_under_json_query",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/coalesce_under_json_query.sql:3:1"
@@ -39,6 +42,7 @@
       "id": "object:kennel.cursor_row",
       "kind": "procedure",
       "name": "kennel.cursor_row",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/cursor_row.sql:3:1"
@@ -49,6 +53,7 @@
       "id": "object:kennel.dog",
       "kind": "table",
       "name": "kennel.dog",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/dog.sql:1:1"
@@ -59,6 +64,7 @@
       "id": "object:kennel.merge_every_action",
       "kind": "procedure",
       "name": "kennel.merge_every_action",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/merge_every_action.sql:3:1"
@@ -69,6 +75,7 @@
       "id": "object:kennel.merge_joined_source",
       "kind": "procedure",
       "name": "kennel.merge_joined_source",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/merge_joined_source.sql:2:1"
@@ -79,6 +86,7 @@
       "id": "object:kennel.merge_two_actions",
       "kind": "procedure",
       "name": "kennel.merge_two_actions",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/merge_two_actions.sql:2:1"
@@ -89,6 +97,7 @@
       "id": "object:kennel.owner",
       "kind": "table",
       "name": "kennel.owner",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/owner.sql:1:1"
@@ -99,6 +108,7 @@
       "id": "object:kennel.rollup_and_having",
       "kind": "procedure",
       "name": "kennel.rollup_and_having",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/rollup_and_having.sql:2:1"
@@ -109,6 +119,7 @@
       "id": "object:kennel.stay",
       "kind": "table",
       "name": "kennel.stay",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/stay.sql:1:1"
@@ -119,6 +130,7 @@
       "id": "object:kennel.update_reads_its_target",
       "kind": "procedure",
       "name": "kennel.update_reads_its_target",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/update_reads_its_target.sql:3:1"
@@ -129,6 +141,7 @@
       "id": "object:kennel.where_reaches_inside",
       "kind": "procedure",
       "name": "kennel.where_reaches_inside",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/where_reaches_inside.sql:2:1"

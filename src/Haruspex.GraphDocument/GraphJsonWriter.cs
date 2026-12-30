@@ -71,6 +71,8 @@ public static class GraphJsonWriter
         Optional(json, "server", node.Server);
         Optional(json, "database", node.Database);
         Optional(json, "origin", node.Origin);
+        if (node.IsSchemaBound)
+            json.WriteBoolean("schemaBound", true);
         if (node.Definitions.Count > 0)
             Array(json, "definitions", node.Definitions.Distinct().Order(GraphPlace.InSourceOrder), static (json, at) => json.WriteString("at", at.ToString()));
     }

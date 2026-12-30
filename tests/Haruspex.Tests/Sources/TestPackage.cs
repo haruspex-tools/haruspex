@@ -83,6 +83,20 @@ internal static class TestPackage
     public static string ScalarFunction(string schema, string name, string body) =>
         $"""<Element Type="SqlScalarFunction" Name="[{schema}].[{name}]"><Relationship Name="FunctionBody"><Entry><Element Type="SqlScriptFunctionImplementation"><Property Name="BodyScript"><Value><![CDATA[ {body}]]></Value></Property><Annotation Type="SysCommentsObjectAnnotation"><Property Name="HeaderContents" Value="CREATE FUNCTION {schema}.{name} () RETURNS int AS" /></Annotation></Element></Entry></Relationship><Relationship Name="Type"><Entry><Element Type="SqlTypeSpecifier"><Relationship Name="Type"><Entry><References ExternalSource="BuiltIns" Name="[int]" /></Entry></Relationship></Element></Entry></Relationship></Element>""";
 
+    /// <summary>Copies the package at <paramref name="package"/> to <paramref name="path"/>, its <c>model.xml</c> as <paramref name="change"/> gives it.</summary>
+    public static void Copy(string package, string path, Func<string, string> change)
+    {
+        File.Copy(package, path);
+        using var zip = ZipFile.Open(path, ZipArchiveMode.Update);
+        var entry = zip.GetEntry("model.xml")!;
+        string text;
+        using (var reader = new StreamReader(entry.Open()))
+            text = reader.ReadToEnd();
+        entry.Delete();
+        using var writer = new StreamWriter(zip.CreateEntry("model.xml").Open(), new UTF8Encoding(false));
+        writer.Write(change(text));
+    }
+
     /// <summary>Adds a part to the package at <paramref name="path"/>, such as <c>postdeploy.sql</c>, with a byte order mark as a build writes it.</summary>
     public static void Part(string path, string name, string text)
     {

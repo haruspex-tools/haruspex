@@ -9,6 +9,7 @@
       "id": "object:flow.bill_of_materials",
       "kind": "procedure",
       "name": "flow.bill_of_materials",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/bill_of_materials.sql:3:1"
@@ -19,6 +20,7 @@
       "id": "object:flow.caught_report",
       "kind": "procedure",
       "name": "flow.caught_report",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/caught_report.sql:3:1"
@@ -29,6 +31,7 @@
       "id": "object:flow.chain_up",
       "kind": "procedure",
       "name": "flow.chain_up",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/chain_up.sql:3:1"
@@ -39,6 +42,7 @@
       "id": "object:flow.component",
       "kind": "table",
       "name": "flow.component",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/part.sql:8:1"
@@ -49,6 +53,7 @@
       "id": "object:flow.employee",
       "kind": "table",
       "name": "flow.employee",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/employee.sql:1:1"
@@ -59,6 +64,7 @@
       "id": "object:flow.notes_or_names",
       "kind": "procedure",
       "name": "flow.notes_or_names",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/notes_or_names.sql:4:1"
@@ -69,6 +75,7 @@
       "id": "object:flow.org_chart",
       "kind": "procedure",
       "name": "flow.org_chart",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/org_chart.sql:3:1"
@@ -79,6 +86,7 @@
       "id": "object:flow.part",
       "kind": "table",
       "name": "flow.part",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/part.sql:1:1"
@@ -89,6 +97,7 @@
       "id": "object:flow.part_counts",
       "kind": "procedure",
       "name": "flow.part_counts",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/part_counts.sql:4:1"
@@ -99,6 +108,7 @@
       "id": "object:flow.part_list",
       "kind": "procedure",
       "name": "flow.part_list",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/part_list.sql:3:1"
@@ -109,6 +119,7 @@
       "id": "object:flow.region",
       "kind": "table",
       "name": "flow.region",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/region.sql:1:1"
@@ -119,6 +130,7 @@
       "id": "object:flow.region_card",
       "kind": "procedure",
       "name": "flow.region_card",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/region_card.sql:4:1"
@@ -129,6 +141,7 @@
       "id": "object:flow.region_flags",
       "kind": "procedure",
       "name": "flow.region_flags",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/region_flags.sql:3:1"
@@ -139,6 +152,7 @@
       "id": "object:flow.region_report",
       "kind": "procedure",
       "name": "flow.region_report",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/region_report.sql:4:1"
@@ -149,6 +163,7 @@
       "id": "object:flow.region_sales",
       "kind": "procedure",
       "name": "flow.region_sales",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/region_sales.sql:3:1"
@@ -159,6 +174,7 @@
       "id": "object:flow.sale",
       "kind": "table",
       "name": "flow.sale",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/sale.sql:2:1"
@@ -169,6 +185,7 @@
       "id": "object:flow.sale_adjustments",
       "kind": "procedure",
       "name": "flow.sale_adjustments",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sale_adjustments.sql:5:1"
@@ -179,6 +196,7 @@
       "id": "object:flow.sale_card",
       "kind": "procedure",
       "name": "flow.sale_card",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sale_card.sql:4:1"
@@ -189,6 +207,7 @@
       "id": "object:flow.sale_digest",
       "kind": "procedure",
       "name": "flow.sale_digest",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sale_digest.sql:4:1"
@@ -199,6 +218,7 @@
       "id": "object:flow.sale_letters",
       "kind": "procedure",
       "name": "flow.sale_letters",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sale_letters.sql:5:1"
@@ -209,6 +229,7 @@
       "id": "object:flow.sale_line",
       "kind": "procedure",
       "name": "flow.sale_line",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sale_line.sql:4:1"
@@ -219,6 +240,7 @@
       "id": "object:flow.sale_receipt",
       "kind": "procedure",
       "name": "flow.sale_receipt",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sale_receipt.sql:5:1"
@@ -229,6 +251,7 @@
       "id": "object:flow.sale_totals",
       "kind": "procedure",
       "name": "flow.sale_totals",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sale_totals.sql:4:1"
@@ -239,6 +262,7 @@
       "id": "object:flow.sale_trail",
       "kind": "procedure",
       "name": "flow.sale_trail",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sale_trail.sql:5:1"
@@ -249,6 +273,7 @@
       "id": "object:flow.sales_by_mode",
       "kind": "procedure",
       "name": "flow.sales_by_mode",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sales_by_mode.sql:4:1"
@@ -259,6 +284,7 @@
       "id": "object:flow.staff_moves",
       "kind": "procedure",
       "name": "flow.staff_moves",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/staff_moves.sql:4:1"

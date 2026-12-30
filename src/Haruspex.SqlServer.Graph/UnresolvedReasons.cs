@@ -6,7 +6,7 @@ public static class UnresolvedReasons
     /// <summary>A name that nothing in the project has.</summary>
     public const string MissingObject = "missing-object";
 
-    /// <summary>A name that nothing in the project has, though it may be of a kind that isn't read: an aggregate, a queue, a rule, a default or a security policy.</summary>
+    /// <summary>A name that nothing in the project has, though it may be of a kind that has no node: an external table or a constraint.</summary>
     public const string KindNotHeld = "kind-not-held";
 
     /// <summary>A name that a statement may give to another object, or that the collation may take for another's.</summary>

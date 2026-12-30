@@ -9,6 +9,7 @@
       "id": "object:parcels.claimed_options",
       "kind": "procedure",
       "name": "parcels.claimed_options",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/claimed_options.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:parcels.get_parcel",
       "kind": "procedure",
       "name": "parcels.get_parcel",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_parcel.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:parcels.modified_options",
       "kind": "procedure",
       "name": "parcels.modified_options",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/modified_options.sql:4:1"
@@ -39,6 +42,7 @@
       "id": "object:parcels.options_by_view",
       "kind": "procedure",
       "name": "parcels.options_by_view",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/options_by_view.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:parcels.options_of",
       "kind": "function",
       "name": "parcels.options_of",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/options_of.sql:1:1"
@@ -59,6 +64,7 @@
       "id": "object:parcels.options_of_one",
       "kind": "procedure",
       "name": "parcels.options_of_one",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/options_of_one.sql:2:1"
@@ -69,6 +75,7 @@
       "id": "object:parcels.options_text",
       "kind": "procedure",
       "name": "parcels.options_text",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/options_text.sql:2:1"
@@ -79,6 +86,7 @@
       "id": "object:parcels.parcel",
       "kind": "table",
       "name": "parcels.parcel",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/parcel.sql:4:1"
@@ -89,6 +97,7 @@
       "id": "object:parcels.parcel_feed",
       "kind": "procedure",
       "name": "parcels.parcel_feed",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/parcel_feed.sql:2:1"
@@ -99,6 +108,7 @@
       "id": "object:parcels.parcel_options",
       "kind": "view",
       "name": "parcels.parcel_options",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/parcel_options.sql:1:1"
@@ -109,6 +119,7 @@
       "id": "object:parcels.parcel_paths",
       "kind": "procedure",
       "name": "parcels.parcel_paths",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/parcel_paths.sql:6:1"
@@ -119,6 +130,7 @@
       "id": "object:parcels.quote_options",
       "kind": "procedure",
       "name": "parcels.quote_options",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/quote_options.sql:3:1"
@@ -129,6 +141,7 @@
       "id": "object:parcels.routes",
       "kind": "procedure",
       "name": "parcels.routes",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/routes.sql:2:1"
@@ -139,6 +152,7 @@
       "id": "object:parcels.staged_options",
       "kind": "procedure",
       "name": "parcels.staged_options",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/staged_options.sql:2:1"
@@ -149,6 +163,7 @@
       "id": "object:parcels.staged_routes",
       "kind": "procedure",
       "name": "parcels.staged_routes",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/staged_routes.sql:2:1"

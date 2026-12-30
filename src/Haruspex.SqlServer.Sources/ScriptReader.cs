@@ -76,7 +76,11 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         {
             var before = ansiNullsOff;
             foreach (var statement in batch.Statements)
+            {
                 Read(statement);
+                into.Keeper?.Add(statement, file);
+            }
+
             if (ansiNullsOff != before && parsed.Counted.Any(c => c.Holds(batch.StartOffset)))
                 ReadAgain(batch, before);
         }

@@ -12,6 +12,7 @@
       "kind": "procedure",
       "name": "apiary.move",
       "origin": "statement",
+      "schemaBound": true,
       "definitions": [
         {
           "at": "a.sql:2:9"

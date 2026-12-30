@@ -14,9 +14,9 @@ internal static class GraphSources
     static GraphSources()
     {
         foreach (var fixture in Fixture.All)
-            Read[fixture.Name] = new(() => Of(SqlScriptFolder.Read(fixture.Database).Model));
+            Read[fixture.Name] = new(() => Of(SqlScriptFolder.Read(fixture.Database, statements: true).Model));
         foreach (var package in Packages)
-            Read[package] = new(() => Of(DacpacReader.Read(PathOf(package)).Model));
+            Read[package] = new(() => Of(DacpacReader.Read(PathOf(package), statements: true).Model));
     }
 
     /// <summary>The DACPACs, by their paths under <c>tests/dacpacs</c>.</summary>

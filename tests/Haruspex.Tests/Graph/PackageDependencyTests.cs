@@ -66,6 +66,7 @@ public class PackageDependencyTests
         return edge.From == edge.To ? "the module itself, which it leaves out"
             : to.Origin == "system" ? "the system's own"
             : to.Origin == "statement" ? "made by a body alone"
+            : to.Definitions.Count > 0 && to.Definitions.All(d => d.File.EndsWith("/postdeploy.sql", StringComparison.Ordinal)) ? "made by the deployment script alone, which the package's model leaves out"
             : to.Database is not null ? "in another database, which it records by the package's name"
             : edge.Sites.All(s => s.In is not null) ? "shared by a temporary object or a cursor"
             : to.Kind == "assembly" ? "the assembly a module's code is in, which it records apart from the body"

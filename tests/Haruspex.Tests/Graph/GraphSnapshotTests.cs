@@ -19,6 +19,6 @@ public class GraphSnapshotTests
     {
         var read = Fixture.Named(fixture);
         var collation = read.Config is { } config ? ConfigReader.Read(config).Expected().Collation : null;
-        Snapshot.Match(GraphJsonWriter.Write(ObjectGraph.Of(SqlScriptFolder.Read(read.Database, collation: collation).Model.WithDeclaredCollation(collation))), read.Expected, "graph", "json");
+        Snapshot.Match(GraphJsonWriter.Write(ObjectGraph.Of(SqlScriptFolder.Read(read.Database, collation: collation, statements: true).Model.WithDeclaredCollation(collation))), read.Expected, "graph", "json");
     }
 }

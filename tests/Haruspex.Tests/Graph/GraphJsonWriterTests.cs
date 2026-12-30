@@ -13,7 +13,7 @@ public class GraphJsonWriterTests
         "sql-server",
         [
             new GraphNode("object:far.ledger.dbo.entry", "far.ledger.dbo.entry") { Database = "ledger", Server = "far" },
-            new GraphNode("object:apiary.move", "apiary.move") { Kind = "procedure", Origin = "statement", Definitions = [Late, Early] },
+            new GraphNode("object:apiary.move", "apiary.move") { Kind = "procedure", Origin = "statement", Definitions = [Late, Early], IsSchemaBound = true },
         ],
         [
             new GraphEdge("object:apiary.move", GraphEdgeKind.Writes, "object:far.ledger.dbo.entry",

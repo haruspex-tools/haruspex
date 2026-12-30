@@ -9,6 +9,7 @@
       "id": "object:billing.call_api",
       "kind": "procedure",
       "name": "billing.call_api",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/call_api.sql:3:1"
@@ -19,6 +20,7 @@
       "id": "object:billing.get_plan",
       "kind": "procedure",
       "name": "billing.get_plan",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_plan.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:billing.get_plan_v2",
       "kind": "procedure",
       "name": "billing.get_plan_v2",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_plan_v2.sql:3:1"
@@ -39,6 +42,7 @@
       "id": "object:billing.linked_page",
       "kind": "procedure",
       "name": "billing.linked_page",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/linked_page.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:billing.list_invoices",
       "kind": "procedure",
       "name": "billing.list_invoices",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_invoices.sql:3:1"
@@ -59,6 +64,7 @@
       "id": "object:billing.list_plans",
       "kind": "procedure",
       "name": "billing.list_plans",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_plans.sql:2:1"
@@ -69,6 +75,7 @@
       "id": "object:billing.plan_link",
       "kind": "table",
       "name": "billing.plan_link",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/plan_link.sql:2:1"
@@ -79,6 +86,7 @@
       "id": "object:billing.plan_summary",
       "kind": "procedure",
       "name": "billing.plan_summary",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/plan_summary.sql:3:1"
@@ -89,6 +97,7 @@
       "id": "object:billing.plans_by_tier",
       "kind": "procedure",
       "name": "billing.plans_by_tier",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/plans_by_tier.sql:3:1"

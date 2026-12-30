@@ -9,6 +9,7 @@
       "id": "object:pay.author",
       "kind": "table",
       "name": "pay.author",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/author.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:pay.author_card_rows",
       "kind": "procedure",
       "name": "pay.author_card_rows",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/author_card_rows.sql:3:1"
@@ -29,6 +31,7 @@
       "id": "object:pay.author_cards",
       "kind": "procedure",
       "name": "pay.author_cards",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/author_cards.sql:4:1"
@@ -39,6 +42,7 @@
       "id": "object:pay.author_documents",
       "kind": "procedure",
       "name": "pay.author_documents",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/author_documents.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:pay.author_stats",
       "kind": "procedure",
       "name": "pay.author_stats",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/author_stats.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:pay.book",
       "kind": "table",
       "name": "pay.book",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/book.sql:1:1"
@@ -69,6 +75,7 @@
       "id": "object:pay.book_tag",
       "kind": "table",
       "name": "pay.book_tag",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/book_tag.sql:1:1"
@@ -79,6 +86,7 @@
       "id": "object:pay.get_author",
       "kind": "procedure",
       "name": "pay.get_author",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_author.sql:3:1"
@@ -89,6 +97,7 @@
       "id": "object:pay.list_books",
       "kind": "procedure",
       "name": "pay.list_books",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_books.sql:3:1"
@@ -99,6 +108,7 @@
       "id": "object:pay.review",
       "kind": "table",
       "name": "pay.review",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/review.sql:1:1"
@@ -109,6 +119,7 @@
       "id": "object:pay.review_digest",
       "kind": "procedure",
       "name": "pay.review_digest",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/review_digest.sql:3:1"
@@ -119,6 +130,7 @@
       "id": "object:pay.reviews_by_book",
       "kind": "procedure",
       "name": "pay.reviews_by_book",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/reviews_by_book.sql:2:1"

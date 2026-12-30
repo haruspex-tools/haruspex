@@ -181,6 +181,7 @@ public sealed class DatabaseModel
             NameChanges = NameChanges,
             UnreadScripts = UnreadScripts,
             TriggersThroughVariable = TriggersThroughVariable,
+            Kept = Kept,
         };
 
     /// <summary>
@@ -189,6 +190,12 @@ public sealed class DatabaseModel
     /// nothing of the trigger's own body may be judged by a table that it may not be on.
     /// </summary>
     public IReadOnlyList<Trigger> TriggersThroughVariable { get; init; } = [];
+
+    /// <summary>
+    /// The source's statements, which a graph of the objects reads the foreign keys, the checks and the policies from. Null where the read wasn't asked to keep them, which
+    /// isn't the same as a source without any.
+    /// </summary>
+    public KeptSource? Kept { get; init; }
 
     /// <summary>The XML schema collections, in source order: what a typed <c>xml</c> column, variable or parameter is bound to.</summary>
     public IReadOnlyList<XmlSchemaCollection> XmlSchemaCollections

@@ -969,23 +969,33 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         || BuiltInType.SystemAlias(new SqlType(SqlTypeKind.Named, parts.Name, [], parts.Schema)) is not null
         || (parts.Schema is null && (NameComparison.Folds(parts.Name, "geography") || NameComparison.Folds(parts.Name, "geometry") || NameComparison.Folds(parts.Name, "hierarchyid")));
 
-    private static NameParts? Parts(SchemaObjectName name) =>
+    private NameParts? Parts(SchemaObjectName name) =>
         name.BaseIdentifier is { Value: { Length: > 0 } one }
-            ? new NameParts(Blank(name.ServerIdentifier), Blank(name.DatabaseIdentifier), Blank(name.SchemaIdentifier), one)
+            ? Here(new NameParts(Blank(name.ServerIdentifier), Blank(name.DatabaseIdentifier), Blank(name.SchemaIdentifier), one))
             : null;
 
-    private static NameParts? Parts(IReadOnlyList<string> parts) => parts switch
+    /// <summary>
+    /// A name without its database, where that is the variable a deployment gives this database's own name in. One with no schema keeps it: <c>$(DatabaseName)..hive</c> is
+    /// looked for in the caller's schema and not the module's.
+    /// </summary>
+    private NameParts Here(NameParts parts) =>
+        parts is { Server: null, Database: { } database, Schema: not null } && Model.Kept is { NamesItsDatabase: true } && !Model.Databases.ContainsKey(database)
+            && database.Equals("$(DatabaseName)", StringComparison.OrdinalIgnoreCase)
+            ? parts with { Database = null }
+            : parts;
+
+    private NameParts? Parts(IReadOnlyList<string> parts) => parts switch
     {
         [.., ""] or [] => null,
         [var one] => new NameParts(null, null, null, one),
         [var schema, var one] => new NameParts(null, null, Blank(schema), one),
-        [var database, var schema, var one] => new NameParts(null, Blank(database), Blank(schema), one),
+        [var database, var schema, var one] => Here(new NameParts(null, Blank(database), Blank(schema), one)),
         [var server, var database, var schema, var one] => new NameParts(Blank(server), Blank(database), Blank(schema), one),
         _ => null,
     };
 
     /// <summary>The name in a string, read as the server reads one; null where it isn't a name.</summary>
-    private static NameParts? InString(string text)
+    private NameParts? InString(string text)
     {
         var name = new SqlParser(quotedIdentifier: true).ParseSchemaObjectName(new StringReader(text), out var errors);
         return errors.Count == 0 && name is not null ? Parts(name) : null;

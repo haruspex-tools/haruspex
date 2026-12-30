@@ -62,6 +62,7 @@ internal static class PackageReader
         if (!sqlServer)
             into.Diagnostics.Add(SourceCodes.OtherPlatform.At(new FileLocation(package.Path), TargetPlatform.Warning(package.Name, package.Dsp)));
         var tables = new TableReader(package.Name, package.Origin, sqlServer && (declaredBuild || package.Origin == PackageOrigin.Built), into.Diagnostics, sqlServer);
+        var statements = into.Keeper is { } keeper ? new PackageStatements(keeper, package.Name) : null;
         var modules = new List<XElement>();
         var ddlTriggers = new List<XElement>();
         var notModelled = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -85,6 +86,7 @@ internal static class PackageReader
                     into.Define(into.Tables, table.Name, table, table.Span.Start);
                     into.CascadingKeys.AddRange(keys);
                     into.AddedConstraints.AddRange(added);
+                    statements?.Table(element, [.. parts[ModelXml.NameOf(element) ?? ""]], [.. defaults[ModelXml.NameOf(element) ?? ""]]);
                     break;
                 case ModelXml.SqlTableType:
                     var tableType = tables.ReadType(element);
@@ -113,16 +115,19 @@ internal static class PackageReader
                     break;
                 case ModelXml.SqlIndex when IndexedObject(element) is not { } on || !defined.IsTable(on):
                     ReadKeyScan(element, isColumnstore: false, package.Name, into);
+                    statements?.Other(element);
                     break;
                 case ModelXml.SqlForeignKeyConstraint when ElementName.ObjectOrNull(Owner(element)) is null:
                     // One whose own table the package leaves out is read with no table, and may be of any.
                     if (TableReader.Cascading(element, WrittenName.Any, PackageLocation.Whole(package.Name + "/" + ModelXml.NameOf(element), 1).Start) is { } unplaced)
                         into.CascadingKeys.Add(unplaced);
+                    statements?.Other(element);
                     break;
                 case ModelXml.SqlSecurityPolicy:
                     // A predicate whose table the package leaves empty may be of any.
                     foreach (var predicate in ModelXml.Elements(element, ModelXml.Predicates))
                         into.KeyScans.AddPolicy(ModelXml.References(predicate, ModelXml.TargetObject).Select(t => ElementName.ObjectOrNull(ModelXml.NameOf(t))).FirstOrDefault(), ElementName.Object(ModelXml.Named(element)));
+                    statements?.Other(element);
                     break;
                 case ModelXml.SqlExtendedProperty:
                     if (PackageProperties.Read(element, package.Name, defined) is { } property)
@@ -138,6 +143,7 @@ internal static class PackageReader
                     break;
                 default:
                     notModelled[type] = notModelled.GetValueOrDefault(type) + 1;
+                    statements?.Other(element);
                     break;
             }
         }
@@ -243,6 +249,7 @@ internal static class PackageReader
             {
                 var kind = $"{ModelXml.TypeOf(element)} without its text";
                 notModelled[kind] = notModelled.GetValueOrDefault(kind) + 1;
+                into.Keeper?.Miss(ModelXml.TypeOf(element), PackageLocation.Whole(file, 1).Start);
             }
 
             switch (module)

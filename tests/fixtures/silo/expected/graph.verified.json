@@ -9,6 +9,7 @@
       "id": "object:silo.bin",
       "kind": "table",
       "name": "silo.bin",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/bin.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:silo.delivery",
       "kind": "table",
       "name": "silo.delivery",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/delivery.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:silo.get_bin",
       "kind": "procedure",
       "name": "silo.get_bin",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_bin.sql:2:1"
@@ -39,6 +42,7 @@
       "id": "object:silo.get_delivery",
       "kind": "procedure",
       "name": "silo.get_delivery",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_delivery.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:silo.get_delivery_and_count",
       "kind": "procedure",
       "name": "silo.get_delivery_and_count",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_delivery_and_count.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:silo.get_delivery_by_id",
       "kind": "procedure",
       "name": "silo.get_delivery_by_id",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_delivery_by_id.sql:2:1"
@@ -69,6 +75,7 @@
       "id": "object:silo.get_first_sale_and_bin",
       "kind": "procedure",
       "name": "silo.get_first_sale_and_bin",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_first_sale_and_bin.sql:2:1"
@@ -79,6 +86,7 @@
       "id": "object:silo.get_sale",
       "kind": "procedure",
       "name": "silo.get_sale",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_sale.sql:2:1"
@@ -89,6 +97,7 @@
       "id": "object:silo.get_sale_and_bin",
       "kind": "procedure",
       "name": "silo.get_sale_and_bin",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_sale_and_bin.sql:2:1"
@@ -99,6 +108,7 @@
       "id": "object:silo.sale",
       "kind": "table",
       "name": "silo.sale",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/sale.sql:2:1"
@@ -109,6 +119,8 @@
       "id": "object:silo.sale_by_weight",
       "kind": "view",
       "name": "silo.sale_by_weight",
+      "origin": "source",
+      "schemaBound": true,
       "definitions": [
         {
           "at": "views/sale_by_weight.sql:1:1"

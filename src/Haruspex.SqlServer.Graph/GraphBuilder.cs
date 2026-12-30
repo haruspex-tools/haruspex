@@ -13,6 +13,8 @@ namespace Haruspex.SqlServer.Graph;
 /// <param name="model">The project's model.</param>
 internal sealed class GraphBuilder(DatabaseModel model)
 {
+    private readonly KeptSource kept = model.Kept ?? throw new ArgumentException("The model was read without its statements.", nameof(model));
+    private bool? runsStrings;
     private readonly ModelNames names = new(model);
     private readonly NodeList nodes = new();
     private readonly EdgeList edges = new();
@@ -64,36 +66,29 @@ internal sealed class GraphBuilder(DatabaseModel model)
         foreach (var view in model.Views)
         {
             Define(view, "view");
-            if (view.Query is { } query)
-                Read(view, query, view.Redefinition);
-            else
-                NotHeld(view, view.IsEncrypted ? UnresolvedReasons.Encrypted : UnresolvedReasons.NoBody, view.Redefinition);
+            Changed(view, view.Redefinition);
+            ReadOne(view, NodeIds.Of(view), view.Redefinition is null);
         }
 
         foreach (var function in model.Functions)
         {
             Define(function, "function");
-            switch (function)
-            {
-                case InlineFunction inline:
-                    Read(function, inline.Query, function.Redefinition);
-                    break;
-                case TableFunction { Body: var body }:
-                    Body(function, body, function.Redefinition);
-                    break;
-                case ScalarFunction { Body: var body }:
-                    Body(function, body, function.Redefinition);
-                    break;
-            }
+            Changed(function, function.Redefinition);
+            ReadOne(function, NodeIds.Of(function), function.Redefinition is null);
         }
 
         foreach (var procedure in model.Procedures)
         {
             Define(procedure, "procedure");
-            Body(procedure, procedure.Body, procedure.Redefinition);
+            Changed(procedure, procedure.Redefinition);
+            ReadOne(procedure, NodeIds.Of(procedure), procedure.Redefinition is null);
             if (procedure.Numbered)
                 Entry(NodeIds.Of(procedure), procedure.Span, UnresolvedReasons.ProcedureNumber);
         }
+
+        OtherDefinitions();
+        foreach (var other in kept.Others)
+            Define(other, Kind(other.Kind));
 
         // One whose name or table a variable gives is there once for each table it may be on.
         List<Trigger> triggers = [.. model.Triggers, .. model.TriggersThroughVariable.DistinctBy(t => (t.Name, t.Span))];
@@ -118,12 +113,12 @@ internal sealed class GraphBuilder(DatabaseModel model)
         foreach (var collection in model.XmlSchemaCollections)
             Define(collection, "xml-schema-collection");
         foreach (var assembly in model.Assemblies)
-            nodes.Define(NodeIds.Of(WantedSet.Assemblies, assembly.Name), assembly.Name, "assembly", assembly.Span);
+            nodes.Define(NodeIds.Of(WantedSet.Assemblies, assembly.Name), assembly.Name, "assembly", assembly.Span, kept.IsReferred(assembly.Span));
         foreach (var same in model.DdlTriggers.GroupBy(t => NodeIds.Of(t.OnServer ? WantedSet.ServerTriggers : WantedSet.DatabaseTriggers, t.Name), StringComparer.Ordinal))
         {
             foreach (var trigger in same)
             {
-                nodes.Define(same.Key, trigger.Name, "ddl-trigger", trigger.Span);
+                nodes.Define(same.Key, trigger.Name, "ddl-trigger", trigger.Span, kept.IsReferred(trigger.Span));
 
                 // It is in no schema, so what it names without one is looked for as a caller's is: in every schema.
                 Body(same.Key, trigger.Span, trigger.Body, SchemaSearch.Caller, same.Count() == 1, inDmlTrigger: false);
@@ -131,12 +126,63 @@ internal sealed class GraphBuilder(DatabaseModel model)
         }
     }
 
-    private void Define(SchemaObject named, string kind) => nodes.Define(NodeIds.Of(named), named.Name.ToString(), kind, named.Span);
+    private void Define(SchemaObject named, string kind) =>
+        nodes.Define(NodeIds.Of(named), named.Name.ToString(), kind, named.Span, kept.IsReferred(named.Span), named is Module { IsSchemaBound: true });
 
-    private void Body(SchemaObject module, ModuleBody body, Redefinition? redefinition)
+    /// <summary>
+    /// The definitions of a module that the model doesn't hold, where a script has more than one or only a deployment script has it. Which stands isn't known, so what each does is
+    /// possible.
+    /// </summary>
+    private void OtherDefinitions()
     {
-        Changed(module, redefinition);
-        Body(NodeIds.Of(module), module.Span, body, SchemaSearch.Within(module), redefinition is null, inDmlTrigger: false);
+        HashSet<SourceSpan> held = [.. model.Views.Select(v => v.Span), .. model.Functions.Select(f => f.Span), .. model.Procedures.Select(p => p.Span)];
+        HashSet<string> defined = [.. model.Views.Concat<SchemaObject>(model.Functions).Concat(model.Procedures).Select(NodeIds.Of)];
+        foreach (var other in kept.Definitions.Where(d => !held.Contains(d.Span)))
+        {
+            var id = NodeIds.Of(other);
+            Define(other, Kind(other));
+            if (!defined.Contains(id))
+                made.Add((WantedSet.Objects, other.Name.Schema, other.Name.Name, id));
+            ReadOne(other, id, stands: false);
+        }
+    }
+
+    private static string Kind(Module module) => module switch
+    {
+        View => "view",
+        Function => "function",
+        _ => "procedure",
+    };
+
+    /// <summary>One definition of a view, a function or a procedure.</summary>
+    private void ReadOne(Module module, string id, bool stands)
+    {
+        switch (module)
+        {
+            case View { Query: { } query }:
+                Query(query);
+                break;
+            case View { IsEncrypted: var isEncrypted }:
+                Entry(id, module.Span, isEncrypted ? UnresolvedReasons.Encrypted : UnresolvedReasons.NoBody);
+                break;
+            case InlineFunction { Query: var query }:
+                Query(query);
+                break;
+            case TableFunction { Body: var body }:
+                Body(id, module.Span, body, SchemaSearch.Within(module), stands, inDmlTrigger: false);
+                break;
+            case ScalarFunction { Body: var body }:
+                Body(id, module.Span, body, SchemaSearch.Within(module), stands, inDmlTrigger: false);
+                break;
+            case Procedure { Body: var body }:
+                Body(id, module.Span, body, SchemaSearch.Within(module), stands, inDmlTrigger: false);
+                break;
+            case Trigger { Body: var body }:
+                Body(id, module.Span, body, SchemaSearch.Within(module), stands, inDmlTrigger: true);
+                break;
+        }
+
+        void Query(SelectStatement query) => bodies.Add(new ReadBody(id, stands, names.In(query, new NamePlace(module.Span, SchemaSearch.Within(module)))));
     }
 
     private void Body(string id, SourceSpan span, ModuleBody body, SchemaSearch search, bool stands, bool inDmlTrigger)
@@ -168,23 +214,37 @@ internal sealed class GraphBuilder(DatabaseModel model)
         bodies.Add(new ReadBody(id, stands, new WrittenNames([new WrittenName(written, NameUse.References, WriteOperations.None, names.Assembly(assembly), span.Start, span.Start)], [])));
     }
 
-    private void Read(SchemaObject module, SelectStatement query, Redefinition? redefinition)
+    /// <summary>
+    /// That another definition or a change of a module may stand. It may do anything, unless what is recorded is a definition or a drop that a script's own statement makes: every
+    /// definition is read (<see cref="OtherDefinitions"/>), and what a drop leaves is one of them or nothing.
+    /// </summary>
+    private void Changed(Module module, Redefinition? redefinition)
     {
-        Changed(module, redefinition);
-        bodies.Add(new ReadBody(NodeIds.Of(module), redefinition is null, names.In(query, new NamePlace(module.Span, SchemaSearch.Within(module)))));
-    }
-
-    private void NotHeld(SchemaObject module, string reason, Redefinition? redefinition)
-    {
-        Changed(module, redefinition);
-        Entry(NodeIds.Of(module), module.Span, reason);
-    }
-
-    private void Changed(SchemaObject module, Redefinition? redefinition)
-    {
-        if (redefinition is not null)
+        if (redefinition is not null && !IsRead(module, redefinition))
             Entry(NodeIds.Of(module), module.Span, UnresolvedReasons.DefinedTwice);
     }
+
+    private bool IsRead(Module module, Redefinition why) =>
+        (IsDefinition(why) ? kept.Definitions.Any(d => d.Span.Start == why.At && d.Name.Equals(module.Name)) : IsDrop(why) && kept.Statements.Any(s => s.Span.Start == why.At))
+        && model.Replaced(NameSet.Objects, module.Name) is null
+        && !RunsStrings;
+
+    private static bool IsDrop(Redefinition why) => why.Statement is RedefiningStatement.DropProcedure or RedefiningStatement.DropFunction or RedefiningStatement.DropView;
+
+    private static bool IsDefinition(Redefinition why) =>
+        why.Statement is RedefiningStatement.CreateProcedure or RedefiningStatement.CreateOrAlterProcedure or RedefiningStatement.AlterProcedure
+            or RedefiningStatement.CreateFunction or RedefiningStatement.CreateOrAlterFunction or RedefiningStatement.AlterFunction
+            or RedefiningStatement.CreateView or RedefiningStatement.CreateOrAlterView or RedefiningStatement.AlterView;
+
+    // Only the first change of a module is recorded, and what a string holds isn't always known, so any that is run may define one again.
+    private bool RunsStrings => runsStrings ??= kept.Statements.Select(s => (s.Span, s.Statements))
+        .Concat(kept.Definitions.OfType<Procedure>().Select(p => (p.Span, p.Body)).Concat(model.Triggers.Concat(model.TriggersThroughVariable).Select(t => (t.Span, t.Body)))
+            .Concat(model.DdlTriggers.Select(t => (t.Span, t.Body))).Where(m => m.Body is SqlBody).Select(m => (m.Span, ((SqlBody)m.Body).Statements)))
+        .Any(text => names.In(text.Statements, new NamePlace(text.Span, SchemaSearch.Caller)).Unfollowed.Any(RunsString));
+
+    private static bool RunsString(UnfollowedUse use) =>
+        use.Reason is UnfollowedReason.DynamicSql or UnfollowedReason.ProcedureVariable
+        || (use.Reason == UnfollowedReason.SystemProcedure && (SystemNames.May(use.What, "sp_MSforeachtable") || SystemNames.May(use.What, "sp_MSforeachdb")));
 
     /// <summary>That an object may do anything, for a reason that is of the whole of it.</summary>
     private void Entry(string id, SourceSpan span, string reason) => edges.Unresolved(id, span.Start, span.Start, reason, GraphScope.Any, []);
@@ -327,6 +387,7 @@ internal sealed class GraphBuilder(DatabaseModel model)
 
     private IEnumerable<GraphUnread> Unread() =>
     [
+        .. kept.NotRead.Select(n => new GraphUnread("element", GraphScope.Any) { Name = n.Type, At = NodeList.Place(n.At) }),
         .. model.Unread.Select(u => new GraphUnread("package", GraphScope.Any) { Name = u.Name }),
         .. model.UnreadScripts.Select(s => new GraphUnread(s.IsString ? "string" : "script", s.Names is null ? GraphScope.Any : GraphScope.Names)
         {
@@ -334,6 +395,15 @@ internal sealed class GraphBuilder(DatabaseModel model)
             Names = [.. (s.Names ?? []).Select(n => new GraphName(null, null, n))],
         }),
     ];
+
+    private static string Kind(OtherObjectKind kind) => kind switch
+    {
+        OtherObjectKind.Aggregate => "aggregate",
+        OtherObjectKind.Queue => "queue",
+        OtherObjectKind.Rule => "rule",
+        OtherObjectKind.Default => "default",
+        OtherObjectKind.SecurityPolicy => "security-policy",
+    };
 
     private static string? Kind(MadeKind kind) => kind switch
     {

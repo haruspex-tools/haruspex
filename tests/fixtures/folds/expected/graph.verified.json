@@ -9,6 +9,7 @@
       "id": "object:store.budget",
       "kind": "view",
       "name": "store.budget",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/budget.sql:4:1"
@@ -19,6 +20,7 @@
       "id": "object:store.budget_report",
       "kind": "procedure",
       "name": "store.budget_report",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/budget_report.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:store.product",
       "kind": "table",
       "name": "store.product",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/product.sql:1:1"
@@ -39,6 +42,7 @@
       "id": "object:store.product_card",
       "kind": "view",
       "name": "store.product_card",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/product_card.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:store.product_cards",
       "kind": "procedure",
       "name": "store.product_cards",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/product_cards.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:store.product_links",
       "kind": "procedure",
       "name": "store.product_links",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/product_links.sql:2:1"
@@ -69,6 +75,7 @@
       "id": "object:store.product_refs",
       "kind": "procedure",
       "name": "store.product_refs",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/product_refs.sql:4:1"
@@ -79,6 +86,7 @@
       "id": "object:store.tag",
       "kind": "table",
       "name": "store.tag",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/tag.sql:1:1"

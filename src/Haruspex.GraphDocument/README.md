@@ -41,13 +41,14 @@ Console.WriteLine(GraphJsonWriter.Write(graph));
 | `unresolved` | the document | What can't be told of an object's own uses |
 | `unread` | the document | What of the source wasn't read |
 | `id` | a node | The set of names it is in, a colon and its name, as the first definition spells it. Two graphs' ids are matched by `nameComparison`, not by their bytes |
-| `kind` | a node, an edge, a part that wasn't read | A node's kind, left out where the source doesn't say. An edge's is `reads`, `writes`, `executes`, `fires` or `references`. A part's is `package`, `script` or `string` |
-| `name` | a node, a name, a package | A name; null in a list of names where it may be any |
+| `kind` | a node, an edge, a part that wasn't read | A node's kind, left out where the source doesn't say. An edge's is `reads`, `writes`, `executes`, `fires` or `references`. A part's is `element`, `package`, `script` or `string` |
+| `name` | a node, a name, a package, an element | A name, or an element's type; null in a list of names where it may be any |
 | `server` | a node | The linked server that a name gives |
 | `database` | a node | The database that a name gives, where it isn't the one that was read |
-| `origin` | a node | `system`, or `statement` for an object that only a statement in a body makes. Left out where it isn't told |
+| `origin` | a node | `source` for an object of the project, `reference` for one of another project or package of the same database, `system` for the server's own, or `statement` for an object that only a statement in a body makes. Left out where it isn't told |
+| `schemaBound` | a node | `true` where a definition of the module is `WITH SCHEMABINDING`; left out otherwise |
 | `definitions` | a node | Where it is defined |
-| `at` | a definition, a site, an entry, a script | A place: file, line and column |
+| `at` | a definition, a site, an entry, a script, an element | A place: file, line and column |
 | `from` | an edge | The id of the object that does it |
 | `to` | an edge | The id of the object it is done to |
 | `sites` | an edge | Each statement that does it, at the first place that names the object. A statement that surely does one thing and may do more has two |

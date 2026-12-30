@@ -9,6 +9,7 @@
       "id": "object:gallery.add_image",
       "kind": "procedure",
       "name": "gallery.add_image",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/add_image.sql:1:1"
@@ -19,6 +20,7 @@
       "id": "object:gallery.get_image",
       "kind": "procedure",
       "name": "gallery.get_image",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_image.sql:1:1"
@@ -29,6 +31,7 @@
       "id": "object:gallery.get_image_json",
       "kind": "procedure",
       "name": "gallery.get_image_json",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_image_json.sql:1:1"
@@ -39,6 +42,7 @@
       "id": "object:gallery.image_facts",
       "kind": "procedure",
       "name": "gallery.image_facts",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/image_facts.sql:1:1"
@@ -49,6 +53,7 @@
       "id": "object:gallery.legacy_scan",
       "kind": "table",
       "name": "gallery.legacy_scan",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/legacy_scan.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:gallery.list_scans",
       "kind": "procedure",
       "name": "gallery.list_scans",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_scans.sql:1:1"
@@ -69,6 +75,7 @@
       "id": "object:gallery.list_scans_json",
       "kind": "procedure",
       "name": "gallery.list_scans_json",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_scans_json.sql:1:1"
@@ -79,6 +86,7 @@
       "id": "object:gallery.list_versions",
       "kind": "procedure",
       "name": "gallery.list_versions",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_versions.sql:1:1"
@@ -89,6 +97,7 @@
       "id": "object:gallery.product_image",
       "kind": "table",
       "name": "gallery.product_image",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/product_image.sql:3:1"
@@ -99,6 +108,7 @@
       "id": "object:gallery.sign_image",
       "kind": "procedure",
       "name": "gallery.sign_image",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sign_image.sql:1:1"

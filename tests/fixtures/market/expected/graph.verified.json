@@ -9,6 +9,7 @@
       "id": "object:admin.get_prefs",
       "kind": "procedure",
       "name": "admin.get_prefs",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_prefs.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:admin.list_retired_users",
       "kind": "procedure",
       "name": "admin.list_retired_users",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_retired_users.sql:1:1"
@@ -29,6 +31,7 @@
       "id": "object:admin.list_users",
       "kind": "procedure",
       "name": "admin.list_users",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_users.sql:1:1"
@@ -39,6 +42,7 @@
       "id": "object:admin.users",
       "kind": "table",
       "name": "admin.users",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/users.sql:1:1"
@@ -49,6 +53,7 @@
       "id": "object:sales.get_order",
       "kind": "procedure",
       "name": "sales.get_order",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_order.sql:1:1"
@@ -59,6 +64,7 @@
       "id": "object:sales.list_orders",
       "kind": "procedure",
       "name": "sales.list_orders",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_orders.sql:1:1"
@@ -69,6 +75,7 @@
       "id": "object:sales.order_feed",
       "kind": "procedure",
       "name": "sales.order_feed",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/order_feed.sql:3:1"
@@ -79,6 +86,7 @@
       "id": "object:sales.orders",
       "kind": "table",
       "name": "sales.orders",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/orders.sql:1:1"
@@ -89,6 +97,7 @@
       "id": "object:shop.get_product",
       "kind": "procedure",
       "name": "shop.get_product",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_product.sql:2:1"
@@ -99,6 +108,7 @@
       "id": "object:shop.list_products",
       "kind": "procedure",
       "name": "shop.list_products",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_products.sql:2:1"
@@ -109,6 +119,7 @@
       "id": "object:shop.list_staff",
       "kind": "procedure",
       "name": "shop.list_staff",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_staff.sql:2:1"
@@ -119,6 +130,7 @@
       "id": "object:shop.products",
       "kind": "table",
       "name": "shop.products",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/products.sql:1:1"

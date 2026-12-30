@@ -9,6 +9,7 @@
       "id": "object:mart.bowl_price",
       "kind": "view",
       "name": "mart.bowl_price",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/price_views.sql:16:1"
@@ -19,6 +20,7 @@
       "id": "object:mart.customer",
       "kind": "table",
       "name": "mart.customer",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/customer.sql:1:1"
@@ -29,6 +31,7 @@
       "id": "object:mart.customer_activity",
       "kind": "procedure",
       "name": "mart.customer_activity",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/customer_activity.sql:5:1"
@@ -39,6 +42,7 @@
       "id": "object:mart.customer_contact",
       "kind": "view",
       "name": "mart.customer_contact",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/customer_contact.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:mart.customer_purchases",
       "kind": "procedure",
       "name": "mart.customer_purchases",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/customer_purchases.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:mart.customer_tree",
       "kind": "procedure",
       "name": "mart.customer_tree",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/customer_tree.sql:3:1"
@@ -69,6 +75,7 @@
       "id": "object:mart.get_purchase",
       "kind": "procedure",
       "name": "mart.get_purchase",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_purchase.sql:4:1"
@@ -79,6 +86,7 @@
       "id": "object:mart.last_purchase",
       "kind": "procedure",
       "name": "mart.last_purchase",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/last_purchase.sql:3:1"
@@ -89,6 +97,7 @@
       "id": "object:mart.list_products",
       "kind": "procedure",
       "name": "mart.list_products",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_products.sql:2:1"
@@ -99,6 +108,7 @@
       "id": "object:mart.list_purchases",
       "kind": "procedure",
       "name": "mart.list_purchases",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_purchases.sql:4:1"
@@ -109,6 +119,7 @@
       "id": "object:mart.open_contacts",
       "kind": "procedure",
       "name": "mart.open_contacts",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/open_contacts.sql:2:1"
@@ -119,6 +130,8 @@
       "id": "object:mart.open_purchase",
       "kind": "view",
       "name": "mart.open_purchase",
+      "origin": "source",
+      "schemaBound": true,
       "definitions": [
         {
           "at": "views/open_purchase.sql:3:1"
@@ -129,6 +142,7 @@
       "id": "object:mart.open_purchase_by_id",
       "kind": "procedure",
       "name": "mart.open_purchase_by_id",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/open_purchase_by_id.sql:3:1"
@@ -139,6 +153,7 @@
       "id": "object:mart.open_purchase_contact",
       "kind": "view",
       "name": "mart.open_purchase_contact",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/open_purchase_contact.sql:2:1"
@@ -149,6 +164,7 @@
       "id": "object:mart.price",
       "kind": "table",
       "name": "mart.price",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/price.sql:3:1"
@@ -159,6 +175,7 @@
       "id": "object:mart.price_all",
       "kind": "view",
       "name": "mart.price_all",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/price_views.sql:2:1"
@@ -169,6 +186,7 @@
       "id": "object:mart.price_now",
       "kind": "view",
       "name": "mart.price_now",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/price_views.sql:9:1"
@@ -179,6 +197,7 @@
       "id": "object:mart.price_versions",
       "kind": "procedure",
       "name": "mart.price_versions",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/price_versions.sql:2:1"
@@ -189,6 +208,7 @@
       "id": "object:mart.product",
       "kind": "table",
       "name": "mart.product",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/product.sql:2:1"
@@ -199,6 +219,7 @@
       "id": "object:mart.product_all",
       "kind": "view",
       "name": "mart.product_all",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/product_all.sql:2:1"
@@ -209,6 +230,7 @@
       "id": "object:mart.product_sizes",
       "kind": "procedure",
       "name": "mart.product_sizes",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/product_sizes.sql:3:1"
@@ -219,6 +241,7 @@
       "id": "object:mart.purchase",
       "kind": "table",
       "name": "mart.purchase",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/purchase.sql:1:1"
@@ -229,6 +252,7 @@
       "id": "object:mart.purchase_line",
       "kind": "table",
       "name": "mart.purchase_line",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/purchase_line.sql:1:1"
@@ -239,6 +263,7 @@
       "id": "object:mart.purchase_line_detail",
       "kind": "view",
       "name": "mart.purchase_line_detail",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/purchase_line_detail.sql:2:1"
@@ -249,6 +274,7 @@
       "id": "object:mart.purchase_lines",
       "kind": "procedure",
       "name": "mart.purchase_lines",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/purchase_lines.sql:2:1"
@@ -259,6 +285,7 @@
       "id": "object:mart.purchase_overview",
       "kind": "procedure",
       "name": "mart.purchase_overview",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/purchase_overview.sql:2:1"
@@ -269,6 +296,7 @@
       "id": "object:mart.purchase_summary",
       "kind": "view",
       "name": "mart.purchase_summary",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/purchase_summary.sql:3:1"
@@ -279,6 +307,7 @@
       "id": "object:mart.purchases_json",
       "kind": "procedure",
       "name": "mart.purchases_json",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/purchases_json.sql:2:1"

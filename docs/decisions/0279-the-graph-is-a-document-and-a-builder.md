@@ -18,9 +18,12 @@
 left out is `[]`, so `[a.b].c` and `a.b.c` are two ids. An object that nothing defines may be spelt in several ways, and its id is the first in ordinal order, so that the order of the
 files changes nothing. Such names are gathered ignoring case, since the collation of another database isn't known, so two objects of one that tells case apart are one node.
 
-**What it doesn't say yet.** The model marks no object as a reference's, so a node says where it comes from (`origin`) only where that is told: `system`, or `statement` for one that only a
-statement in a body makes. A test holds that an object of the project has no `origin`, since `source` would be wrong of one that a reference gives. The kind of an object is left out where the
-source doesn't say it, as of one in another database.
+**What the builder needs.** The model holds what a result's shape rests on, and a graph needs more: an index's filter, a key's action, a second definition of a procedure. So a read that is asked to
+keeps the source's statements (`DatabaseModel.Kept`), as ScriptDom parsed them. An element of a package is kept as the statement that would declare it, which gives the builder one form to read. A
+model read without them is refused, since its graph would look whole. Generation doesn't ask for them, so it holds no more than it did.
+
+**Where a node comes from.** `origin` tells the project's own objects (`source`) from those of another project or package of the same database (`reference`), the server's (`system`) and one that
+only a statement in a body makes (`statement`). The kind of an object is left out where the source doesn't say it, as of one in another database.
 
 **How it is held to be right.** `GraphAgreementTests` compares it with three older readers of names. `PackageDependencyTests` compares it with the dependencies that a DACPAC's build recorded for
 each body: each is an edge, and each edge that the package doesn't record has a reason from a closed list. That comparison leaves out what the graph doesn't have yet: computed columns, checks,

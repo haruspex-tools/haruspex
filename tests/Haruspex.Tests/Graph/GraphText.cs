@@ -26,7 +26,7 @@ internal static class GraphText
         using var dir = new TempDirectory();
         foreach (var (path, sql) in files)
             dir.File(path, sql);
-        return SqlScriptFolder.Read(dir.Path).Model;
+        return SqlScriptFolder.Read(dir.Path, statements: true).Model;
     }
 
     /// <summary>What one object does, and what can't be told of it.</summary>

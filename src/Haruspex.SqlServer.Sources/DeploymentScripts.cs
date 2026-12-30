@@ -52,7 +52,10 @@ internal static class DeploymentScripts
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(into);
-        Sent(SqlcmdIncludes.Without(SqlcmdVariables.Substitute(text, SqlcmdVariables.Values(), null, Unset)), file, into);
+        var values = SqlcmdVariables.Values();
+        var sent = SqlcmdVariables.Substitute(text, values, null, Unset);
+        into.Keeper?.Variables(values);
+        Sent(SqlcmdIncludes.Without(sent), file, into);
     }
 
     /// <summary>
@@ -122,6 +125,7 @@ internal static class DeploymentScripts
                 Advance(file, values, including.Add(file), listings);
             }
         }, Unset);
+        into.Keeper?.Variables(values);
         Sent(SqlcmdIncludes.Without(sent), relative, into);
         foreach (var (file, set) in later)
             ReadIncluding(file, set, including.Add(file), folder, listings, into);
@@ -177,6 +181,8 @@ internal static class DeploymentScripts
         {
             var before = Counts.Of(into);
             WeakeningStatements.Read(script, file, into, deployment: true, counted);
+            foreach (var statement in script.Batches.SelectMany(b => b.Statements))
+                into.Keeper?.Add(statement, file, isDeployed: true);
             if (ThroughVariable(into, before) is { } at)
                 NotRead(at, $"{file} changes an object it names through a SQLCMD variable it doesn't set, whose value is the deployment's", null, sent, into);
             return;

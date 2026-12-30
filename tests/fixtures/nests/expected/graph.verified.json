@@ -9,6 +9,7 @@
       "id": "object:nest.customer_tree",
       "kind": "procedure",
       "name": "nest.customer_tree",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/customer_tree.sql:3:1"
@@ -19,6 +20,7 @@
       "id": "object:nest.customers",
       "kind": "table",
       "name": "nest.customers",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/customers.sql:1:1"
@@ -29,6 +31,7 @@
       "id": "object:nest.dotted_keys",
       "kind": "procedure",
       "name": "nest.dotted_keys",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/dotted_keys.sql:2:1"
@@ -39,6 +42,7 @@
       "id": "object:nest.lines_first",
       "kind": "procedure",
       "name": "nest.lines_first",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/lines_first.sql:3:1"
@@ -49,6 +53,7 @@
       "id": "object:nest.lines_of",
       "kind": "function",
       "name": "nest.lines_of",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/lines_of.sql:1:1"
@@ -59,6 +64,7 @@
       "id": "object:nest.named_sources",
       "kind": "procedure",
       "name": "nest.named_sources",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/named_sources.sql:3:1"
@@ -69,6 +75,7 @@
       "id": "object:nest.nested_documents",
       "kind": "procedure",
       "name": "nest.nested_documents",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/nested_documents.sql:3:1"
@@ -79,6 +86,7 @@
       "id": "object:nest.notes",
       "kind": "table",
       "name": "nest.notes",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/notes.sql:1:1"
@@ -89,6 +97,7 @@
       "id": "object:nest.one_order",
       "kind": "procedure",
       "name": "nest.one_order",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/one_order.sql:2:1"
@@ -99,6 +108,7 @@
       "id": "object:nest.order_count",
       "kind": "procedure",
       "name": "nest.order_count",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/order_count.sql:2:1"
@@ -109,6 +119,7 @@
       "id": "object:nest.order_dates",
       "kind": "view",
       "name": "nest.order_dates",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/order_dates.sql:1:1"
@@ -119,6 +130,7 @@
       "id": "object:nest.order_lines",
       "kind": "table",
       "name": "nest.order_lines",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/order_lines.sql:2:1"
@@ -129,6 +141,7 @@
       "id": "object:nest.orders",
       "kind": "table",
       "name": "nest.orders",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/orders.sql:1:1"
@@ -139,6 +152,7 @@
       "id": "object:nest.orders_and_lines",
       "kind": "procedure",
       "name": "nest.orders_and_lines",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/orders_and_lines.sql:3:1"
@@ -149,6 +163,7 @@
       "id": "object:nest.orders_and_lines_with_nulls",
       "kind": "procedure",
       "name": "nest.orders_and_lines_with_nulls",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/orders_and_lines_with_nulls.sql:2:1"
@@ -159,6 +174,7 @@
       "id": "object:nest.orders_with_lines",
       "kind": "procedure",
       "name": "nest.orders_with_lines",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/orders_with_lines.sql:2:1"
@@ -169,6 +185,7 @@
       "id": "object:nest.other_sources",
       "kind": "procedure",
       "name": "nest.other_sources",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/other_sources.sql:4:1"
@@ -179,6 +196,7 @@
       "id": "object:nest.rooted_orders",
       "kind": "procedure",
       "name": "nest.rooted_orders",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/rooted_orders.sql:2:1"
@@ -189,6 +207,7 @@
       "id": "object:nest.rooted_tree",
       "kind": "procedure",
       "name": "nest.rooted_tree",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/rooted_tree.sql:2:1"
@@ -199,6 +218,7 @@
       "id": "object:nest.scattered_orders",
       "kind": "procedure",
       "name": "nest.scattered_orders",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/scattered_orders.sql:3:1"
@@ -209,6 +229,7 @@
       "id": "object:nest.unmatched_orders",
       "kind": "procedure",
       "name": "nest.unmatched_orders",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/unmatched_orders.sql:2:1"

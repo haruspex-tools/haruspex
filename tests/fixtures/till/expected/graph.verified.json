@@ -9,6 +9,7 @@
       "id": "object:till.add_lines",
       "kind": "procedure",
       "name": "till.add_lines",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/add_lines.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:till.basket_total",
       "kind": "procedure",
       "name": "till.basket_total",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/basket_total.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:till.count_serials",
       "kind": "procedure",
       "name": "till.count_serials",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/count_serials.sql:2:1"
@@ -39,6 +42,7 @@
       "id": "object:till.echo_echoes",
       "kind": "procedure",
       "name": "till.echo_echoes",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/echo_echoes.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:till.echo_readings",
       "kind": "procedure",
       "name": "till.echo_readings",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/echo_readings.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:till.find_products",
       "kind": "procedure",
       "name": "till.find_products",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/find_products.sql:2:1"
@@ -69,6 +75,7 @@
       "id": "object:till.grade_of",
       "kind": "procedure",
       "name": "till.grade_of",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/grade_of.sql:2:1"
@@ -79,6 +86,7 @@
       "id": "object:till.next_shift",
       "kind": "procedure",
       "name": "till.next_shift",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/next_shift.sql:2:1"
@@ -89,6 +97,7 @@
       "id": "object:till.price_band",
       "kind": "procedure",
       "name": "till.price_band",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/price_band.sql:2:1"
@@ -99,6 +108,7 @@
       "id": "object:till.print_receipt",
       "kind": "procedure",
       "name": "till.print_receipt",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/print_receipt.sql:2:1"
@@ -109,6 +119,7 @@
       "id": "object:till.product",
       "kind": "table",
       "name": "till.product",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/product.sql:1:1"
@@ -119,6 +130,7 @@
       "id": "object:till.ring_up",
       "kind": "procedure",
       "name": "till.ring_up",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/ring_up.sql:2:1"
@@ -129,6 +141,7 @@
       "id": "object:till.shift_times",
       "kind": "procedure",
       "name": "till.shift_times",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/shift_times.sql:2:1"
@@ -139,6 +152,7 @@
       "id": "type:till.echo_list",
       "kind": "type",
       "name": "till.echo_list",
+      "origin": "source",
       "definitions": [
         {
           "at": "types/echo_list.sql:2:1"
@@ -149,6 +163,7 @@
       "id": "type:till.line_list",
       "kind": "type",
       "name": "till.line_list",
+      "origin": "source",
       "definitions": [
         {
           "at": "types/line_list.sql:2:1"
@@ -159,6 +174,7 @@
       "id": "type:till.odd list",
       "kind": "type",
       "name": "till.odd list",
+      "origin": "source",
       "definitions": [
         {
           "at": "types/odd_names.sql:2:1"
@@ -169,6 +185,7 @@
       "id": "type:till.reading_list",
       "kind": "type",
       "name": "till.reading_list",
+      "origin": "source",
       "definitions": [
         {
           "at": "types/reading_list.sql:2:1"
@@ -179,6 +196,7 @@
       "id": "type:till.serial_list",
       "kind": "type",
       "name": "till.serial_list",
+      "origin": "source",
       "definitions": [
         {
           "at": "types/serial_list.sql:2:1"
@@ -189,6 +207,7 @@
       "id": "type:till.tag_list",
       "kind": "type",
       "name": "till.tag_list",
+      "origin": "source",
       "definitions": [
         {
           "at": "types/tag_list.sql:2:1"

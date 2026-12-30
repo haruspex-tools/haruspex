@@ -9,6 +9,7 @@
       "id": "object:archive.entry",
       "kind": "table",
       "name": "archive.entry",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/archive_entry.sql:3:1"
@@ -19,6 +20,7 @@
       "id": "object:lex.entries_with_notes",
       "kind": "procedure",
       "name": "lex.entries_with_notes",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/entries_with_notes.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:lex.entry",
       "kind": "table",
       "name": "lex.entry",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/entry.sql:2:1"
@@ -39,6 +42,7 @@
       "id": "object:lex.label",
       "kind": "table",
       "name": "lex.label",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/label.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:lex.note",
       "kind": "table",
       "name": "lex.note",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/note.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:lex.search_archive",
       "kind": "procedure",
       "name": "lex.search_archive",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/search_archive.sql:3:1"
@@ -69,6 +75,7 @@
       "id": "object:lex.search_entries",
       "kind": "procedure",
       "name": "lex.search_entries",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/search_entries.sql:2:1"
@@ -79,6 +86,7 @@
       "id": "object:lex.search_labels",
       "kind": "procedure",
       "name": "lex.search_labels",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/search_labels.sql:2:1"
@@ -89,6 +97,7 @@
       "id": "object:lex.search_notes",
       "kind": "procedure",
       "name": "lex.search_notes",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/search_notes.sql:3:1"
@@ -99,6 +108,7 @@
       "id": "type:lex.label_ref",
       "kind": "type",
       "name": "lex.label_ref",
+      "origin": "source",
       "definitions": [
         {
           "at": "types/label_ref.sql:1:1"

@@ -9,6 +9,7 @@
       "id": "object:shop.all_lines",
       "kind": "procedure",
       "name": "shop.all_lines",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/all_lines.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:shop.current_prices",
       "kind": "procedure",
       "name": "shop.current_prices",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/current_prices.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:shop.lines_of",
       "kind": "function",
       "name": "shop.lines_of",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/lines_of.sql:2:1"
@@ -39,6 +42,7 @@
       "id": "object:shop.list_orders",
       "kind": "procedure",
       "name": "shop.list_orders",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_orders.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:shop.list_parcels",
       "kind": "procedure",
       "name": "shop.list_parcels",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_parcels.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:shop.order_card",
       "kind": "procedure",
       "name": "shop.order_card",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/order_card.sql:2:1"
@@ -69,6 +75,7 @@
       "id": "object:shop.order_json",
       "kind": "function",
       "name": "shop.order_json",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/order_json.sql:2:1"
@@ -79,6 +86,7 @@
       "id": "object:shop.order_line",
       "kind": "table",
       "name": "shop.order_line",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/order_line.sql:2:1"
@@ -89,6 +97,7 @@
       "id": "object:shop.order_lines",
       "kind": "procedure",
       "name": "shop.order_lines",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/order_lines.sql:2:1"
@@ -99,6 +108,7 @@
       "id": "object:shop.order_summary",
       "kind": "procedure",
       "name": "shop.order_summary",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/order_summary.sql:2:1"
@@ -109,6 +119,7 @@
       "id": "object:shop.orders",
       "kind": "table",
       "name": "shop.orders",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/orders.sql:2:1"
@@ -119,6 +130,7 @@
       "id": "object:shop.orders_with_lines",
       "kind": "procedure",
       "name": "shop.orders_with_lines",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/orders_with_lines.sql:2:1"
@@ -129,6 +141,7 @@
       "id": "object:shop.parcel",
       "kind": "table",
       "name": "shop.parcel",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/parcel.sql:2:1"
@@ -139,6 +152,7 @@
       "id": "object:shop.picking",
       "kind": "procedure",
       "name": "shop.picking",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/picking.sql:2:1"
@@ -149,6 +163,7 @@
       "id": "object:shop.price",
       "kind": "table",
       "name": "shop.price",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/price.sql:2:1"
@@ -159,6 +174,7 @@
       "id": "object:shop.reprice",
       "kind": "procedure",
       "name": "shop.reprice",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/reprice.sql:2:1"

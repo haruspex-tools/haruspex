@@ -47,18 +47,19 @@ public static class SqlProjectReader
     /// </param>
     /// <param name="collation">The database's collation, as the config file names it, used only when the source records none.</param>
     /// <param name="catalogCollation">The collation it compares names by, as the config file names it used only when the source records none.</param>
-    public static SqlProjectReadResult Read(string path, IReadOnlyList<string>? searchFolders = null, IReadOnlyCollection<string>? builds = null, IReadOnlyList<QueryFile>? queries = null, string? collation = null, string? catalogCollation = null) =>
-        Read(path, searchFolders ?? [], PackageCache.Default, builds ?? [], queries: queries, collation: collation, catalogCollation: catalogCollation);
+    /// <param name="statements">Whether to keep the statements as they were parsed (<see cref="DatabaseModel.Kept"/>).</param>
+    public static SqlProjectReadResult Read(string path, IReadOnlyList<string>? searchFolders = null, IReadOnlyCollection<string>? builds = null, IReadOnlyList<QueryFile>? queries = null, string? collation = null, string? catalogCollation = null, bool statements = false) =>
+        Read(path, searchFolders ?? [], PackageCache.Default, builds ?? [], queries: queries, collation: collation, catalogCollation: catalogCollation, statements: statements);
 
     /// <summary>
     /// Reads the project at <paramref name="path"/>, finding the packages it refers to in <paramref name="cache"/>, and each path on
     /// disk through <paramref name="listings"/> when given.
     /// </summary>
-    internal static SqlProjectReadResult Read(string path, IReadOnlyList<string> searchFolders, PackageCache cache, IReadOnlyCollection<string>? builds = null, FolderListings? listings = null, IReadOnlyList<QueryFile>? queries = null, string? collation = null, string? catalogCollation = null)
+    internal static SqlProjectReadResult Read(string path, IReadOnlyList<string> searchFolders, PackageCache cache, IReadOnlyCollection<string>? builds = null, FolderListings? listings = null, IReadOnlyList<QueryFile>? queries = null, string? collation = null, string? catalogCollation = null, bool statements = false)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(searchFolders);
         var root = Path.GetFullPath(path);
-        return new ProjectReading(Path.GetDirectoryName(root) ?? ".", [.. searchFolders.Select(Path.GetFullPath)], cache, builds ?? [], listings).Read(root, queries, collation, catalogCollation);
+        return new ProjectReading(Path.GetDirectoryName(root) ?? ".", [.. searchFolders.Select(Path.GetFullPath)], cache, builds ?? [], listings).Read(root, queries, collation, catalogCollation, statements);
     }
 }

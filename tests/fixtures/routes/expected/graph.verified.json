@@ -9,6 +9,7 @@
       "id": "object:transit.crossing",
       "kind": "table",
       "name": "transit.crossing",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/crossing.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:transit.journey_ids",
       "kind": "procedure",
       "name": "transit.journey_ids",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/journey_ids.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:transit.journeys",
       "kind": "procedure",
       "name": "transit.journeys",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/journeys.sql:3:1"
@@ -39,6 +42,7 @@
       "id": "object:transit.reach",
       "kind": "procedure",
       "name": "transit.reach",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/reach.sql:3:1"
@@ -49,6 +53,7 @@
       "id": "object:transit.stop",
       "kind": "table",
       "name": "transit.stop",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/stop.sql:2:1"

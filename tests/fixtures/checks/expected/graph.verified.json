@@ -9,6 +9,7 @@
       "id": "object:chk.legacy_tag",
       "kind": "table",
       "name": "chk.legacy_tag",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/legacy_tag.sql:5:1"
@@ -19,6 +20,7 @@
       "id": "object:chk.legacy_tags",
       "kind": "procedure",
       "name": "chk.legacy_tags",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/legacy_tags.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:chk.list_tickets",
       "kind": "procedure",
       "name": "chk.list_tickets",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_tickets.sql:3:1"
@@ -39,6 +42,7 @@
       "id": "object:chk.owner",
       "kind": "table",
       "name": "chk.owner",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/owner.sql:1:1"
@@ -49,6 +53,7 @@
       "id": "object:chk.owner_by_name",
       "kind": "procedure",
       "name": "chk.owner_by_name",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/owner_by_name.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:chk.ticket",
       "kind": "table",
       "name": "chk.ticket",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/ticket.sql:7:1"
@@ -69,6 +75,7 @@
       "id": "object:chk.ticket_event",
       "kind": "table",
       "name": "chk.ticket_event",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/ticket_event.sql:1:1"
@@ -79,6 +86,7 @@
       "id": "object:chk.ticket_rows",
       "kind": "procedure",
       "name": "chk.ticket_rows",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/ticket_rows.sql:2:1"
@@ -89,6 +97,7 @@
       "id": "type:chk.pct",
       "kind": "type",
       "name": "chk.pct",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/types.sql:4:1"
@@ -99,6 +108,7 @@
       "id": "type:chk.short_code",
       "kind": "type",
       "name": "chk.short_code",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/types.sql:2:1"
