@@ -431,6 +431,33 @@ public sealed class UnwrittenEdgeTests
         Assert.All(graph.Unresolved, u => Assert.Contains(graph.Nodes, n => n.Id == u.In));
     }
 
+    // Nothing makes the table, so no definition says how it is spelt.
+    [Fact]
+    public void A_table_that_bodies_only_change_is_one_node_however_it_is_spelt()
+    {
+        var graph = GraphText.Of("""
+            CREATE TABLE apiary.hive (id int NOT NULL PRIMARY KEY);
+            GO
+            CREATE PROCEDURE apiary.tie AS ALTER TABLE apiary.fresh ADD CONSTRAINT fk_hive FOREIGN KEY (hive_id) REFERENCES apiary.hive (id), CONSTRAINT ck_one CHECK (apiary.missing() > 0);
+            GO
+            CREATE PROCEDURE apiary.tie_again AS ALTER TABLE Apiary.Fresh ADD CONSTRAINT fk_again FOREIGN KEY (other_id) REFERENCES apiary.hive (id), CONSTRAINT ck_two CHECK (apiary.missing() > 1);
+            """);
+
+        var fresh = Assert.Single(graph.Nodes, n => n.Name.Equals("apiary.fresh", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(2, Assert.Single(graph.Edges, e => e.From == fresh.Id && e.To == "object:apiary.hive").Sites.Count);
+        Assert.Contains(graph.Unresolved, u => u.In == fresh.Id);
+        Assert.All(graph.Edges, e => Assert.Contains(graph.Nodes, n => n.Id == e.From));
+        Assert.All(graph.Unresolved, u => Assert.Contains(graph.Nodes, n => n.Id == u.In));
+    }
+
+    [Fact]
+    public void A_table_that_a_body_changes_says_that_it_is_defined_twice() =>
+        Assert.Contains(GraphText.From(GraphText.Of("""
+            CREATE TABLE apiary.hive (id int NOT NULL PRIMARY KEY);
+            GO
+            CREATE PROCEDURE apiary.change AS ALTER TABLE apiary.hive ADD note int NULL;
+            """), "apiary.hive"), l => l.StartsWith("! apiary.hive defined-twice", StringComparison.Ordinal));
+
     // Which statement runs last isn't always told, so a key that another statement may take away is only possible.
     [Theory]
     [InlineData("ALTER TABLE apiary.frame DROP CONSTRAINT fk_hive;")]
