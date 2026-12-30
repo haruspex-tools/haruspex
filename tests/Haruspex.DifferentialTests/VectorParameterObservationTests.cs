@@ -123,6 +123,7 @@ public class VectorParameterObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_vector_parameter_takes_the_text_of_its_dimensions_numbers_rounding_each_to_a_real_and_refuses_the_rest()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         foreach (var level in Levels)
         {
             var calls = Texts.SelectMany(t => new MssqlDriver.Call[]
@@ -145,6 +146,7 @@ public class VectorParameterObservationTests(SqlServerFixture server)
     [Fact]
     public async Task The_driver_sends_a_vector_only_as_text_of_a_string_type_long_enough_to_hold_it()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         const string Text = "[1,2,3]";
         const string Taken = "[1.0000000e+000,2.0000000e+000,3.0000000e+000]";
         (string Name, object? Value, string Outcome)[] sent =
@@ -182,6 +184,7 @@ public class VectorParameterObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_vector_default_is_checked_only_when_the_call_leaves_it_out_and_an_output_one_comes_back_as_text()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         const string Defaults = """
             CREATE PROCEDURE dbo.obs_vp_default @probe vector(3) = '[1,2,3]' AS SELECT CAST(@probe AS varchar(max)) AS v;
             GO
@@ -213,6 +216,7 @@ public class VectorParameterObservationTests(SqlServerFixture server)
     [Fact]
     public async Task No_alias_type_is_made_of_a_vector_and_a_table_type_s_vector_column_takes_text_with_the_same_refusals()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         const string Rows = "CREATE TYPE dbo.obs_vp_rows AS TABLE (id int NOT NULL, v vector(3) NULL);";
         const string Read = "CREATE PROCEDURE dbo.obs_vp_tvp @rows dbo.obs_vp_rows READONLY AS SELECT (SELECT id, CAST(v AS varchar(max)) AS v FROM @rows FOR JSON PATH) AS v;";
         static MssqlDriver.TableValue Table(string type, params object?[] values) =>
@@ -250,6 +254,7 @@ public class VectorParameterObservationTests(SqlServerFixture server)
     [Fact]
     public async Task The_generated_schema_refuses_exactly_what_the_server_refuses_of_the_text_json_stringify_writes()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         // Each value is parsed by the generated parameters' schema and sent as the generated function sends it, JSON.stringify's
         // text as nvarchar(max), whatever the schema said: the schema accepts it exactly when the server takes it. The schema is
         // generated from a project that states the level the database is at.

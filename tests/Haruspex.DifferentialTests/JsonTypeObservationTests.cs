@@ -26,7 +26,7 @@ public class JsonTypeObservationTests(SqlServerFixture server)
     /// <summary>A session in a new database holding the table, which the caller disposes of with the database.</summary>
     private async Task<(ScratchDatabase Database, ScratchSession Session)> OpenAsync()
     {
-        await server.RequireAsync();
+        await server.NeedsAsync(ServerFeature.JsonType);
         var database = await server.ScratchAsync();
         var session = await database.SessionAsync(TestContext.Current.CancellationToken);
         await Answer(session, Table);

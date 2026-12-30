@@ -50,6 +50,14 @@ public sealed record ServerFeature(string Name, string Sample, int Error)
 
     public static ServerFeature TableAsSelect { get; } = new("CREATE TABLE … WITH (DISTRIBUTION) AS SELECT", "CREATE TABLE #made WITH (DISTRIBUTION = ROUND_ROBIN) AS SELECT 1 AS a;", 102);
 
+    public static ServerFeature Chunks { get; } = new(
+        "AI_GENERATE_CHUNKS",
+        "SELECT c.chunk FROM AI_GENERATE_CHUNKS(SOURCE = 'abc', CHUNK_TYPE = FIXED, CHUNK_SIZE = 2) AS c;",
+        102)
+    {
+        Setting = "ALTER DATABASE SCOPED CONFIGURATION SET PREVIEW_FEATURES = ON;",
+    };
+
     public static ServerFeature ExternalModels { get; } = new("sys.external_models", "SELECT COUNT(*) AS a FROM sys.external_models;", 208);
 
     /// <summary>A batch that lets 2025 run the sample, which 2022 isn't sent; null for none.</summary>

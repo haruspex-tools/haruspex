@@ -25,6 +25,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_vector_reaches_the_driver_as_json_text_of_its_dimensions_finite_reals_and_nests_as_an_array()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         // What a client is told depends on what it negotiates: SqlClient, which these tests run on, negotiates the vector feature and
         // is told vector(n); the mssql driver doesn't, and receives text (below). Stored, a value keeps its declared type.
         Assert.Equal(
@@ -101,6 +102,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_vector_is_null_only_where_its_column_or_variable_holds_null()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         Assert.Equal(
             "a,b,c: null,null,[1.0000000e+000,2.0000000e+000]",
             (await Run([Table], """
@@ -113,6 +115,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_conversion_to_a_vector_is_an_error_for_text_that_is_not_one_and_null_under_try_cast()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         // Text, json and a vector of the same dimensions convert. Text or json that isn't a vector of n is an error under CAST and
         // CONVERT, with the caller's options off too, and NULL under the TRY_ forms; a number past real's range is an error under
         // both, and so is a vector of other dimensions.
@@ -139,6 +142,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_vector_converts_to_text_or_json_and_to_nothing_else()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         // To text: its JSON, too long for the string an error under CAST, the caller's options off too, and NULL under TRY_CAST.
         // To json: the array. Nothing else (529).
         Assert.Equal(
@@ -169,6 +173,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_vector_of_float32_is_the_default_and_float16_needs_preview_features()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         // float32, the default, is written or not, with PREVIEW_FEATURES off; float16 is refused (195) until it is on, which a
         // session reads when it connects; 1998 dimensions at most (2717); at every compatibility level from 100.
         var token = TestContext.Current.CancellationToken;
@@ -209,6 +214,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task The_vector_functions_are_null_only_for_a_null_argument()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         // A NULL vector, the NULL literal among them, or a NULL metric or norm, literal or variable, gives NULL. Anything else gives a
         // value, a zero vector too, whose cosine distance is 1 and which VECTOR_NORMALIZE leaves as it is.
         string[] nulls =
@@ -237,6 +243,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Vector_distance_and_vector_norm_are_float_and_overflow_past_real_only_where_they_sum()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         Assert.Equal(
             "a float, b float",
             await Describe("DECLARE @v vector(3) = '[1,2,3]'; SELECT VECTOR_DISTANCE('cosine', @v, @v) AS a, VECTOR_NORM(@v, 'norm2') AS b"));
@@ -270,6 +277,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_vector_scaled_by_its_norm_keeps_its_dimensions_and_a_zero_vector_stays_zero()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         // Stored, its type is the argument's vector(n); SqlClient, which negotiates vectors, is told so. Of a zero vector, the zero
         // vector (above, The_vector_functions_are_null_only_for_a_null_argument).
         Assert.Equal("a vector(3), b vector(1998)", await Describe("DECLARE @v vector(3) = '[3,4,0]', @w vector(1998); SELECT VECTOR_NORMALIZE(@v, 'norm2') AS a, VECTOR_NORMALIZE(@w, 'norm1') AS b"));
@@ -289,6 +297,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task The_vector_functions_refuse_what_is_not_a_vector_vectors_of_two_dimensions_and_a_metric_they_do_not_know()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         foreach (var (expression, error) in new[]
         {
             ("VECTOR_DISTANCE('cosine', @v, '[1,2,3]')", 8116), ("VECTOR_DISTANCE('cosine', @v, @j)", 8116), ("VECTOR_DISTANCE('cosine', 1, @v)", 8116),
@@ -307,6 +316,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task The_vector_functions_are_there_at_every_compatibility_level()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync("ALTER DATABASE SCOPED CONFIGURATION SET PREVIEW_FEATURES = OFF;", token);
@@ -329,6 +339,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Vectorproperty_is_sql_variant_and_null_for_a_property_it_does_not_know()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         Assert.Equal("a sql_variant, b sql_variant", await Describe("DECLARE @v vector(3); SELECT VECTORPROPERTY(@v, 'Dimensions') AS a, VECTORPROPERTY(@v, 'BaseType') AS b"));
         Assert.Equal(
             "a,b,c,d,e,f: smallint,nvarchar,v,null,null,null",
@@ -344,6 +355,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Ai_generate_chunks_gives_chunks_of_its_sources_type_never_null_and_no_rows_for_a_null_or_empty_source()
     {
+        await server.NeedsAsync(ServerFeature.Chunks);
         // chunk is the source's type made varying, max kept; the others are bigint, bigint and int. SqlClient's describe says each
         // may be NULL, but no case gives a NULL.
         Assert.Equal(
@@ -388,6 +400,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Ai_generate_chunks_needs_compatibility_level_170()
     {
+        await server.NeedsAsync(ServerFeature.Chunks);
         // Below 170 the server doesn't parse it (102), PREVIEW_FEATURES off or not.
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
@@ -405,6 +418,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Ai_generate_chunks_refuses_a_source_that_is_not_a_string()
     {
+        await server.NeedsAsync(ServerFeature.Chunks);
         foreach (var source in new[] { "1", "CAST('ab' AS text)", "CAST(N'ab' AS ntext)", "CAST('<a/>' AS xml)", "CAST('[1]' AS json)", "0x0102", "CAST('[1]' AS vector(1))", "CAST(1 AS sql_variant)", "NEWID()" })
             Assert.Equal((source, 8116), (source, (await Run([], $"SELECT c.chunk FROM AI_GENERATE_CHUNKS(SOURCE = {source}, CHUNK_TYPE = FIXED, CHUNK_SIZE = 4) AS c;")).Error));
     }
@@ -412,6 +426,7 @@ public class VectorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Ai_generate_embeddings_is_json_and_compiles_without_calling_its_model()
     {
+        await server.NeedsAsync(ServerFeature.ExternalModels);
         // In a database of its own, an external model that points at nothing on the test server's own host. Nothing here calls it:
         // the query is described and compiled, with TOP (0), and the server's settings are read, never changed. REST endpoints
         // stay off server-wide, as the server has them.
