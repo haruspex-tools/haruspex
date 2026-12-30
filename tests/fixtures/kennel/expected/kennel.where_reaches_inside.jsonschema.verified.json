@@ -15,7 +15,7 @@
       "type": "object",
       "properties": {
         "chip": {
-          "description": "SQL type varchar(15). varchar(15) counts bytes and its collation isn't declared, so the length is at most 15 code points.",
+          "description": "SQL type varchar(15). varchar(15) counts bytes and its collation isn't known, so the length is at most 15 code points.",
           "type": "string",
           "maxLength": 15
         }
@@ -35,7 +35,7 @@
           "maximum": 2147483647
         },
         "chip_or_stray": {
-          "description": "SQL type varchar(15). varchar(15) counts bytes and its collation isn't declared, so the length is at most 15 code points.",
+          "description": "SQL type varchar(15). varchar(15) counts bytes and its collation isn't known, so the length is at most 15 code points.",
           "type": "string",
           "maxLength": 15
         },

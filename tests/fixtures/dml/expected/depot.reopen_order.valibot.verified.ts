@@ -13,7 +13,7 @@ export const ReopenOrderRowSchema = v.object({
   placed_at: v.date(),
   /**
    * One of "open", "picked", "cancelled", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units.
    */
   status: v.pipe(v.string(), v.maxLength(10)),
   note: v.nullable(v.pipe(v.string(), v.maxLength(200))),

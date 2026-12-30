@@ -23,7 +23,7 @@ const jsonText = (content: () => z.ZodType): z.ZodString => {
 }
 
 export const ProductRefsResult1RefSchema = z.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   system: z.string().max(10).nullable(),
   id: z.int32(),
 })

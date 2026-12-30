@@ -63,7 +63,7 @@
           "maximum": 9223372036854775807
         },
         "code": {
-          "description": "SQL type char(3). char(3) pads to 3 bytes and its collation isn't declared, so the length is 1 to 3 code points. May be null: nullable-column (till.reading_list.code).",
+          "description": "SQL type char(3). char(3) pads to 3 bytes and its collation isn't known, so the length is 1 to 3 code points. May be null: nullable-column (till.reading_list.code).",
           "type": [
             "string",
             "null"

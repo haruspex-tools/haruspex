@@ -12,7 +12,7 @@ export const PartCountsRowSchema = v.object({
   part_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
    * One of "each", "kg", "m", as the database compares strings.
-   * varchar(4) counts bytes and its collation isn't declared, so the length is at most 4 UTF-16 code units.
+   * varchar(4) counts bytes and its collation isn't known, so the length is at most 4 UTF-16 code units.
    */
   unit: v.nullable(v.pipe(v.string(), v.maxLength(4))),
   /**

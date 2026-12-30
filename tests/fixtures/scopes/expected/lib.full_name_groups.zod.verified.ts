@@ -15,7 +15,7 @@ export type FullNameGroupsResult1Row = z.infer<typeof FullNameGroupsResult1RowSc
 export const FullNameGroupsResult2RowSchema = z.object({
   member_id: z.int32(),
   name: z.string().max(40),
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80. */
   email: z.string().max(80).nullable(),
   referred_by: z.int32().nullable(),
   /**

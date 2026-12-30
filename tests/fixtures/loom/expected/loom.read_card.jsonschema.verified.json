@@ -50,7 +50,7 @@
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
         },
         "initials": {
-          "description": "SQL type char(3). char(3) pads to 3 bytes and its collation isn't declared, so the length is 1 to 3 code points. May be null: xml-value (procedures/read_card.sql:5:6). May be null: XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null (xml-value). Why: haruspex explain loom.read_card initials",
+          "description": "SQL type char(3). char(3) pads to 3 bytes and its collation isn't known, so the length is 1 to 3 code points. May be null: xml-value (procedures/read_card.sql:5:6). May be null: XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null (xml-value). Why: haruspex explain loom.read_card initials",
           "type": [
             "string",
             "null"
@@ -67,7 +67,7 @@
           "contentMediaType": "application/xml"
         },
         "note": {
-          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 code points. May be null: xml-value (procedures/read_card.sql:5:6). May be null: XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null (xml-value). Why: haruspex explain loom.read_card note",
+          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't known, so the length is at most 20 code points. May be null: xml-value (procedures/read_card.sql:5:6). May be null: XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null (xml-value). Why: haruspex explain loom.read_card note",
           "type": [
             "string",
             "null"

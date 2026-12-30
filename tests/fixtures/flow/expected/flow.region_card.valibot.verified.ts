@@ -22,7 +22,7 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 }
 
 export const RegionCardRowSchema = v.object({
-  /** char(3) pads to 3 bytes and its collation isn't declared, so the length is 1 to 3 UTF-16 code units. */
+  /** char(3) pads to 3 bytes and its collation isn't known, so the length is 1 to 3 UTF-16 code units. */
   code: v.pipe(v.string(), v.minLength(1), v.maxLength(3)),
   name: v.pipe(v.string(), v.maxLength(30)),
   /**

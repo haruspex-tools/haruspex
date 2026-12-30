@@ -70,7 +70,7 @@
       "type": "object",
       "properties": {
         "sku": {
-          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 code points. May be null: json-null-or-absent (procedures/first_line.sql:5:29). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.first_line sku",
+          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't known, so the length is at most 20 code points. May be null: json-null-or-absent (procedures/first_line.sql:5:29). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.first_line sku",
           "type": [
             "string",
             "null"

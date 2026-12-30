@@ -35,7 +35,7 @@
           "maximum": 9999.99
         },
         "soil": {
-          "description": "SQL type varchar(5). Facts: values from the check plot.ck_bed_soil. One of \"clay\", \"loam\", \"sand\", as the database compares strings. varchar(5) counts bytes and its collation isn't declared, so the length is at most 5 code points.",
+          "description": "SQL type varchar(5). Facts: values from the check plot.ck_bed_soil. One of \"clay\", \"loam\", \"sand\", as the database compares strings. varchar(5) counts bytes and its collation isn't known, so the length is at most 5 code points.",
           "type": "string",
           "maxLength": 5
         },

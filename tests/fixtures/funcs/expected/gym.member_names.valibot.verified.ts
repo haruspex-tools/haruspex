@@ -21,35 +21,35 @@ const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readon
 export const MemberNamesResult1RowSchema = v.object({
   member_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
-   * varchar(5) counts bytes and its collation isn't declared, so the length is at most 5 UTF-16 code units.
+   * varchar(5) counts bytes and its collation isn't known, so the length is at most 5 UTF-16 code units.
    * Its type is varchar(5), where gym.member.code is char(5): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.code_left'
    */
   code_left: v.pipe(v.string(), v.maxLength(5)),
   /**
-   * varchar(5) counts bytes and its collation isn't declared, so the length is at most 5 UTF-16 code units.
+   * varchar(5) counts bytes and its collation isn't known, so the length is at most 5 UTF-16 code units.
    * Its type is varchar(5), where gym.member.code is char(5): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.code_trimmed'
    */
   code_trimmed: v.pipe(v.string(), v.maxLength(5)),
   nickname_trimmed: v.nullable(v.pipe(v.string(), v.maxLength(20))),
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 UTF-16 code units. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40 UTF-16 code units. */
   name_unx: v.pipe(v.string(), v.maxLength(40)),
   /**
-   * varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 UTF-16 code units.
+   * varchar(40) counts bytes and its collation isn't known, so the length is at most 40 UTF-16 code units.
    * Its type is varchar(40), where gym.member.code is char(5): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.code_upper'
    */
   code_upper: v.pipe(v.string(), v.maxLength(40)),
   nickname_lower: v.nullable(v.pipe(v.string(), v.maxLength(20))),
   /**
-   * varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 UTF-16 code units.
+   * varchar(80) counts bytes and its collation isn't known, so the length is at most 80 UTF-16 code units.
    * Its type is varchar(80), where gym.member.plan_name is varchar(10): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.plan_lower'
    */
   plan_lower: v.pipe(v.string(), v.maxLength(80)),
   /**
-   * varchar(24) counts bytes and its collation isn't declared, so the length is at most 24 UTF-16 code units.
+   * varchar(24) counts bytes and its collation isn't known, so the length is at most 24 UTF-16 code units.
    * Its type is varchar(24), where gym.member.name is varchar(40): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.name_start'
    */
@@ -59,7 +59,7 @@ export const MemberNamesResult1RowSchema = v.object({
    * Why: haruspex explain gym.member_names '#1.nickname_end'
    */
   nickname_end: v.nullable(v.pipe(v.string(), v.maxLength(8))),
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 UTF-16 code units. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40 UTF-16 code units. */
   name_rest: v.pipe(v.string(), v.maxLength(40)),
   prefs_start: v.nullable(v.string()),
   /**
@@ -83,7 +83,7 @@ export const MemberNamesResult1RowSchema = v.object({
    */
   joined_bytes: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
-   * varchar(8000) counts bytes and its collation isn't declared, so the length is at most 8000 UTF-16 code units.
+   * varchar(8000) counts bytes and its collation isn't known, so the length is at most 8000 UTF-16 code units.
    * Its type is varchar(8000), where gym.member.name is varchar(40): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.name_doubled'
    */
@@ -120,7 +120,7 @@ export type MemberNamesResult1Row = v.InferOutput<typeof MemberNamesResult1RowSc
 export const MemberNamesResult2RowSchema = v.object({
   id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
-   * varchar(320) counts bytes and its collation isn't declared, so the length is at most 320 UTF-16 code units.
+   * varchar(320) counts bytes and its collation isn't known, so the length is at most 320 UTF-16 code units.
    * Its type is varchar(320), where gym.member.name is varchar(40): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#2.shout'
    */

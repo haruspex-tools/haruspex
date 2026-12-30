@@ -188,7 +188,7 @@ export const PriceFormsRowSchema = z.object({
    */
   narrow: z.number().min(-99.99).max(99.99).multipleOf(1e-2).nullable(),
   /**
-   * varchar(7) counts bytes and its collation isn't declared, so the length is at most 7.
+   * varchar(7) counts bytes and its collation isn't known, so the length is at most 7.
    * Its type is varchar(7), where shop.price.amount is decimal(5,2): what it is computed with makes it another type.
    * Why: haruspex explain shop.price_forms text
    */

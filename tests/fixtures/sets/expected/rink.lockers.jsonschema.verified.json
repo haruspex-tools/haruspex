@@ -43,7 +43,7 @@
           "maximum": 2147483647
         },
         "name": {
-          "description": "SQL type varchar(40). varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 code points. May be null: unmatched-row (procedures/lockers.sql:8:6). May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain rink.lockers '#1.name'",
+          "description": "SQL type varchar(40). varchar(40) counts bytes and its collation isn't known, so the length is at most 40 code points. May be null: unmatched-row (procedures/lockers.sql:8:6). May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain rink.lockers '#1.name'",
           "type": [
             "string",
             "null"
@@ -93,7 +93,7 @@
           "maxLength": 1
         },
         "name": {
-          "description": "SQL type varchar(40). varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 code points. May be null: unmatched-row (procedures/lockers.sql:13:6). May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain rink.lockers '#2.name'",
+          "description": "SQL type varchar(40). varchar(40) counts bytes and its collation isn't known, so the length is at most 40 code points. May be null: unmatched-row (procedures/lockers.sql:13:6). May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain rink.lockers '#2.name'",
           "type": [
             "string",
             "null"

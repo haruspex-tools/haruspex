@@ -34,9 +34,11 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
     }
     return undefined
   }
+  // JSON.stringify's own type leaves out the undefined it gives for a value it writes nothing for.
+  const write = (item: unknown): string | undefined => JSON.stringify(item)
   let text: string | undefined
   try {
-    text = JSON.stringify(value)
+    text = write(value)
   } catch (error) {
     // JSON.stringify again, only on failure, to find a bigint's path; a cycle's message names its property.
     const parents = new WeakMap<object, readonly [object, string]>()
@@ -78,7 +80,7 @@ export const MaybePlaceResult1RowSchema = z.object({
 export type MaybePlaceResult1Row = z.infer<typeof MaybePlaceResult1RowSchema>
 
 export const MaybePlaceResult2RowSchema = z.object({
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20. */
   sku: z.string().max(20),
   /**
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).

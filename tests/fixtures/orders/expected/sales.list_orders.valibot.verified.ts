@@ -34,7 +34,7 @@ const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readon
 export const ListOrdersRowSchema = v.object({
   order_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   placed_at: v.date(),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units. */
   status: v.pipe(v.string(), v.maxLength(20)),
   /** The driver may round decimal(19,2) past its bounds in a row, so they are not checked. */
   total: v.pipe(v.number(), v.finite(), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01")),

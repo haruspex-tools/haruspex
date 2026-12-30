@@ -15,7 +15,7 @@
       "type": "object",
       "properties": {
         "size": {
-          "description": "SQL type varchar(3). varchar(3) counts bytes and its collation isn't declared, so the length is at most 3 code points. May be null: json-null-or-absent (procedures/tag_crate.sql:6:5). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.tag_crate size",
+          "description": "SQL type varchar(3). varchar(3) counts bytes and its collation isn't known, so the length is at most 3 code points. May be null: json-null-or-absent (procedures/tag_crate.sql:6:5). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.tag_crate size",
           "type": [
             "string",
             "null"
@@ -23,7 +23,7 @@
           "maxLength": 3
         },
         "fragile": {
-          "description": "SQL type varchar(4). varchar(4) counts bytes and its collation isn't declared, so the length is at most 4 code points. May be null: json-null-or-absent (procedures/tag_crate.sql:7:5). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.tag_crate fragile",
+          "description": "SQL type varchar(4). varchar(4) counts bytes and its collation isn't known, so the length is at most 4 code points. May be null: json-null-or-absent (procedures/tag_crate.sql:7:5). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.tag_crate fragile",
           "type": [
             "string",
             "null"
@@ -31,7 +31,7 @@
           "maxLength": 4
         },
         "zone": {
-          "description": "SQL type varchar(5). varchar(5) counts bytes and its collation isn't declared, so the length is at most 5 code points. May be null: json-null-or-absent (procedures/tag_crate.sql:8:5). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.tag_crate zone",
+          "description": "SQL type varchar(5). varchar(5) counts bytes and its collation isn't known, so the length is at most 5 code points. May be null: json-null-or-absent (procedures/tag_crate.sql:8:5). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.tag_crate zone",
           "type": [
             "string",
             "null"
@@ -39,7 +39,7 @@
           "maxLength": 5
         },
         "depth": {
-          "description": "SQL type varchar(25). varchar(25) counts bytes and its collation isn't declared, so the length is at most 25 code points. May be null: json-null-or-absent (procedures/tag_crate.sql:9:5). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.tag_crate depth",
+          "description": "SQL type varchar(25). varchar(25) counts bytes and its collation isn't known, so the length is at most 25 code points. May be null: json-null-or-absent (procedures/tag_crate.sql:9:5). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.tag_crate depth",
           "type": [
             "string",
             "null"

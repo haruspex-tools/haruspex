@@ -55,7 +55,7 @@
           "maxLength": 1
         },
         "noted_by": {
-          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 code points. May be null: xml-value (procedures/pattern_facts.sql:8:5). May be null: XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null (xml-value). Why: haruspex explain loom.pattern_facts noted_by",
+          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't known, so the length is at most 20 code points. May be null: xml-value (procedures/pattern_facts.sql:8:5). May be null: XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null (xml-value). Why: haruspex explain loom.pattern_facts noted_by",
           "type": [
             "string",
             "null"

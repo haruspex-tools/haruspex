@@ -9,7 +9,7 @@ import * as v from 'valibot'
 export const FinishesResult1RowSchema = v.object({
   build_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   finish: v.picklist(["Paint", "Tape"]),
-  /** varchar(12) counts bytes and its collation isn't declared, so the length is at most 12 UTF-16 code units. */
+  /** varchar(12) counts bytes and its collation isn't known, so the length is at most 12 UTF-16 code units. */
   colour: v.pipe(v.string(), v.maxLength(12)),
 })
 export type FinishesResult1Row = v.InferOutput<typeof FinishesResult1RowSchema>
@@ -17,14 +17,14 @@ export type FinishesResult1Row = v.InferOutput<typeof FinishesResult1RowSchema>
 export const FinishesResult2RowSchema = v.object({
   build_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
-   * varchar(12) counts bytes and its collation isn't declared, so the length is at most 12 UTF-16 code units.
+   * varchar(12) counts bytes and its collation isn't known, so the length is at most 12 UTF-16 code units.
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain tally.finishes '#2.Paint'
    */
   Paint: v.nullable(v.pipe(v.string(), v.maxLength(12))),
   /**
-   * varchar(12) counts bytes and its collation isn't declared, so the length is at most 12 UTF-16 code units.
+   * varchar(12) counts bytes and its collation isn't known, so the length is at most 12 UTF-16 code units.
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain tally.finishes '#2.Tape'

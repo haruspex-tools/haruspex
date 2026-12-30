@@ -21,7 +21,7 @@ const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readon
   )
 
 export const SessionBoardResult1PeopleItemSchema = v.object({
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 UTF-16 code units. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40 UTF-16 code units. */
   name: v.pipe(v.string(), v.maxLength(40)),
   skates: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(255))),
 })
@@ -31,7 +31,7 @@ export const SessionBoardResult1RowSchema = v.object({
   id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
    * One of "public", "lesson", "hockey", as the database compares strings.
-   * varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 UTF-16 code units.
+   * varchar(8) counts bytes and its collation isn't known, so the length is at most 8 UTF-16 code units.
    */
   kind: v.pipe(v.string(), v.maxLength(8)),
   /**
@@ -45,7 +45,7 @@ export const SessionBoardResult1RowSchema = v.object({
 export type SessionBoardResult1Row = v.InferOutput<typeof SessionBoardResult1RowSchema>
 
 export const SessionBoardResult2ReachSchema = noArray(v.object({
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 UTF-16 code units. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80 UTF-16 code units. */
   contact: v.optional(v.pipe(v.string(), v.maxLength(80))),
 }))
 export type SessionBoardResult2Reach = v.InferOutput<typeof SessionBoardResult2ReachSchema>

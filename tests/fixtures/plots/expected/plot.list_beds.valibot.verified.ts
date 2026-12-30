@@ -27,7 +27,7 @@ export const ListBedsRowSchema = v.object({
   area_m2: v.nullable(v.pipe(v.number(), v.finite(), v.minValue(-9999.99), v.maxValue(9999.99), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01"))),
   /**
    * One of "clay", "loam", "sand", as the database compares strings.
-   * varchar(5) counts bytes and its collation isn't declared, so the length is at most 5 UTF-16 code units.
+   * varchar(5) counts bytes and its collation isn't known, so the length is at most 5 UTF-16 code units.
    */
   soil: v.pipe(v.string(), v.maxLength(5)),
   /**

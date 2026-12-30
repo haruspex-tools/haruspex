@@ -14,7 +14,7 @@ export const ListBedsRowSchema = z.object({
   area_m2: z.number().min(-9999.99).max(9999.99).multipleOf(1e-2).nullable(),
   /**
    * One of "clay", "loam", "sand", as the database compares strings.
-   * varchar(5) counts bytes and its collation isn't declared, so the length is at most 5.
+   * varchar(5) counts bytes and its collation isn't known, so the length is at most 5.
    */
   soil: z.string().max(5),
   /**

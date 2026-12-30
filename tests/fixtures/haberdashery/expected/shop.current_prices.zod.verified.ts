@@ -7,7 +7,7 @@
 import { z } from 'zod'
 
 export const CurrentPricesRowSchema = z.object({
-  /** varchar(12) counts bytes and its collation isn't declared, so the length is at most 12. */
+  /** varchar(12) counts bytes and its collation isn't known, so the length is at most 12. */
   sku: z.string().max(12),
   amount: z.number().min(-9999999.99).max(9999999.99).multipleOf(1e-2),
 })

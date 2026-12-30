@@ -22,7 +22,7 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 }
 
 export const StrongRegionsRowSchema = v.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   region: v.nullable(v.pipe(v.string(), v.maxLength(10))),
   /**
    * The driver may round decimal(38,2) past its bounds in a row, so they are not checked.

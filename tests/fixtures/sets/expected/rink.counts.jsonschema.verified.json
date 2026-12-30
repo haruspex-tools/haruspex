@@ -64,7 +64,7 @@
           "maximum": 2147483647
         },
         "contact": {
-          "description": "SQL type varchar(80). varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 code points.",
+          "description": "SQL type varchar(80). varchar(80) counts bytes and its collation isn't known, so the length is at most 80 code points.",
           "type": "string",
           "maxLength": 80
         }

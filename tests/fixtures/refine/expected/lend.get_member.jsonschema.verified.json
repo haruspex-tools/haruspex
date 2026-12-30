@@ -51,7 +51,7 @@
           "maxLength": 20
         },
         "email": {
-          "description": "SQL type varchar(80). varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 code points. Left out when null: nullable-column (lend.member.email).",
+          "description": "SQL type varchar(80). varchar(80) counts bytes and its collation isn't known, so the length is at most 80 code points. Left out when null: nullable-column (lend.member.email).",
           "type": "string",
           "maxLength": 80
         },

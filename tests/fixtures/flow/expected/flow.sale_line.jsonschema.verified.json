@@ -43,7 +43,7 @@
           "maximum": 9999999.99
         },
         "channel": {
-          "description": "SQL type varchar(6). Facts: values from the check flow.ck_sale_channel. One of \"web\", \"store\", \"phone\", as the database compares strings. varchar(6) counts bytes and its collation isn't declared, so the length is at most 6 code points.",
+          "description": "SQL type varchar(6). Facts: values from the check flow.ck_sale_channel. One of \"web\", \"store\", \"phone\", as the database compares strings. varchar(6) counts bytes and its collation isn't known, so the length is at most 6 code points.",
           "type": "string",
           "maxLength": 6
         }

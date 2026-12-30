@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 export const ProductSizesRowSchema = z.object({
   product_id: z.int32(),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20. */
   code: z.string().max(20),
   label: z.string().max(80),
   dimension: z.enum(["height", "width"]),

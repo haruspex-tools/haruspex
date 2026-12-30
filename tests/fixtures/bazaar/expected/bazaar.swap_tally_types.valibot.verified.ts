@@ -27,7 +27,7 @@ export const SwapTallyTypesResult1RowSchema = v.object({
   /** The driver may round numeric(18,0) past its bounds in a row, so they are not checked. */
   share: v.pipe(v.number(), v.finite(), v.check((value) => isMultipleOf(value, 1n, 0), "Not a multiple of 1")),
   grade: v.pipe(v.string(), v.minLength(1), v.maxLength(1)),
-  /** varchar(1) counts bytes and its collation isn't declared, so the length is at most 1 UTF-16 code unit. */
+  /** varchar(1) counts bytes and its collation isn't known, so the length is at most 1 UTF-16 code unit. */
   mark: v.pipe(v.string(), v.maxLength(1)),
   opened: v.date(),
   logged: v.date(),
@@ -58,7 +58,7 @@ export const SwapTallyTypesResult2RowSchema = v.object({
    */
   grade: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(1))),
   /**
-   * varchar(1) counts bytes and its collation isn't declared, so the length is at most 1 UTF-16 code unit.
+   * varchar(1) counts bytes and its collation isn't known, so the length is at most 1 UTF-16 code unit.
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain bazaar.swap_tally_types '#2.mark'

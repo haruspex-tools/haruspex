@@ -21,14 +21,14 @@ const jsonText = (content: () => z.ZodType): z.ZodString => {
 }
 
 export const WhereReachesInsideChipJsonSchema = z.object({
-  /** varchar(15) counts bytes and its collation isn't declared, so the length is at most 15. */
+  /** varchar(15) counts bytes and its collation isn't known, so the length is at most 15. */
   chip: z.string().max(15),
 })
 export type WhereReachesInsideChipJson = z.infer<typeof WhereReachesInsideChipJsonSchema>
 
 export const WhereReachesInsideRowSchema = z.object({
   dog_id: z.int32(),
-  /** varchar(15) counts bytes and its collation isn't declared, so the length is at most 15. */
+  /** varchar(15) counts bytes and its collation isn't known, so the length is at most 15. */
   chip_or_stray: z.string().max(15),
   /** A string holding JSON, checked against the schema inside. */
   chip_json: jsonText(() => WhereReachesInsideChipJsonSchema),

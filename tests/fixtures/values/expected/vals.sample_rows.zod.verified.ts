@@ -43,11 +43,11 @@ export const SampleRowsRowSchema = z.object({
   smallDt: z.date().nullable(),
   legacyDt: z.date().nullable(),
   guid: z.guid().nullable(),
-  /** char(5) counts bytes and its collation isn't declared, so the length is at most 5. */
+  /** char(5) counts bytes and its collation isn't known, so the length is at most 5. */
   code: z.string().max(5).nullable(),
   /** nchar(5) is exactly 5 UTF-16 code units, which is 3 to 5 code points. */
   ncode: z.string().min(3).max(5).nullable(),
-  /** varchar(5) counts bytes and its collation isn't declared, so the length is at most 5. */
+  /** varchar(5) counts bytes and its collation isn't known, so the length is at most 5. */
   vcode: z.string().max(5).nullable(),
   body: z.string().nullable(),
 })

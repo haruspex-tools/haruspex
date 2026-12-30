@@ -43,7 +43,7 @@ export const SaleLineResult1LineSchema = v.object({
   amount: v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(9999999.99), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01")),
   /**
    * One of "web", "store", "phone", as the database compares strings.
-   * varchar(6) counts bytes and its collation isn't declared, so the length is at most 6 UTF-16 code units.
+   * varchar(6) counts bytes and its collation isn't known, so the length is at most 6 UTF-16 code units.
    */
   channel: v.pipe(v.string(), v.maxLength(6)),
 })

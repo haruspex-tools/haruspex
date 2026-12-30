@@ -30,7 +30,7 @@
           "maxLength": 40
         },
         "size_code": {
-          "description": "SQL type char(3). char(3) counts bytes and its collation isn't declared, so the length is at most 3 code points.",
+          "description": "SQL type char(3). char(3) counts bytes and its collation isn't known, so the length is at most 3 code points.",
           "type": "string",
           "maxLength": 3
         },

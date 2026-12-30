@@ -88,7 +88,7 @@ commit its licence text from upstream in [packaging/licenses](packaging/licenses
 
 The emit-check test (`tests/emit-check`) writes the Zod generated from the fixtures and compiles it with
 `tsc --noEmit` (strict) against a pinned `zod`, and `tests/emit-lint` lints the same modules with ESLint's recommended rules
-and typescript-eslint's strict and stylistic sets, failing on any warning
+and typescript-eslint's strict and stylistic sets, without types and with them, failing on any warning
 ([decision 0062](docs/decisions/0062-generated-files-pass-typescript-eslint-s-strict-rules-with-no-disable-header.md)). Each
 runs `npm ci` in its folder the first time, and again when its `package-lock.json` has changed since. The lint has a
 package of its own because typescript-eslint reads TypeScript through the compiler's JavaScript API, which the TypeScript

@@ -10,11 +10,11 @@ import { z } from 'zod'
 
 export const ListStallsRowSchema = z.object({
   stall_id: z.int32(),
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40. */
   region: z.string().max(40),
   /**
    * One of "food", "craft", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10.
    */
   kind: z.string().max(10),
   /**

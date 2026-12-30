@@ -7,7 +7,7 @@
 import { z } from 'zod'
 
 export const CursorRowRowSchema = z.object({
-  /** varchar(15) counts bytes and its collation isn't declared, so the length is at most 15. */
+  /** varchar(15) counts bytes and its collation isn't known, so the length is at most 15. */
   chip: z.string().max(15).nullable(),
   /**
    * May be null: it is a variable that may not have been given a value that is never null (variable).

@@ -14,7 +14,7 @@ export type CteEndsWithItsStatementResult1Row = z.infer<typeof CteEndsWithItsSta
 
 export const CteEndsWithItsStatementResult2RowSchema = z.object({
   shelf_id: z.int32(),
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   label: z.string().max(10),
 })
 export type CteEndsWithItsStatementResult2Row = z.infer<typeof CteEndsWithItsStatementResult2RowSchema>

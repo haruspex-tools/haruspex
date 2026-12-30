@@ -11,7 +11,7 @@ import * as v from 'valibot'
 export const VisitTotalsResult1RowSchema = v.object({
   /**
    * One of "basic", "plus", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units.
    */
   plan_name: v.pipe(v.string(), v.maxLength(10)),
   /**
@@ -20,7 +20,7 @@ export const VisitTotalsResult1RowSchema = v.object({
    */
   nicknames: v.nullable(v.pipe(v.string(), v.maxLength(4000))),
   /**
-   * varchar(8000) counts bytes and its collation isn't declared, so the length is at most 8000 UTF-16 code units.
+   * varchar(8000) counts bytes and its collation isn't known, so the length is at most 8000 UTF-16 code units.
    * Its type is varchar(8000), where gym.member.name is varchar(40): what it is computed with makes it another type.
    * Why: haruspex explain gym.visit_totals '#1.names'
    */
@@ -35,7 +35,7 @@ export type VisitTotalsResult1Row = v.InferOutput<typeof VisitTotalsResult1RowSc
 
 export const VisitTotalsResult2RowSchema = v.object({
   /**
-   * varchar(8000) counts bytes and its collation isn't declared, so the length is at most 8000 UTF-16 code units.
+   * varchar(8000) counts bytes and its collation isn't known, so the length is at most 8000 UTF-16 code units.
    * Its type is varchar(8000), where gym.visit.minutes is int: what it is computed with makes it another type.
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
@@ -49,7 +49,7 @@ export const VisitTotalsResult2RowSchema = v.object({
    */
   all_prefs: v.nullable(v.string()),
   /**
-   * varchar(8000) counts bytes and its collation isn't declared, so the length is at most 8000 UTF-16 code units.
+   * varchar(8000) counts bytes and its collation isn't known, so the length is at most 8000 UTF-16 code units.
    * Its type is varchar(8000), where gym.member.name is varchar(40): what it is computed with makes it another type.
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.

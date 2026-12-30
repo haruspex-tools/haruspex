@@ -13,10 +13,10 @@ export const AuthorsReportRowSchema = v.object({
   titles: v.pipe(v.string(), v.regex(/^(0|-?[1-9]\d{0,18})$/), v.check((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, "Outside the range of bigint")),
   /**
    * One of "fiction", "history", "science", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units.
    */
   genre: v.pipe(v.string(), v.maxLength(10)),
-  /** varchar(13) counts bytes and its collation isn't declared, so the length is at most 13 UTF-16 code units. */
+  /** varchar(13) counts bytes and its collation isn't known, so the length is at most 13 UTF-16 code units. */
   first_isbn: v.nullable(v.pipe(v.string(), v.maxLength(13))),
 })
 export type AuthorsReportRow = v.InferOutput<typeof AuthorsReportRowSchema>

@@ -32,7 +32,7 @@ export const GetMemberRowSchema = z.object({
   id: z.int32(),
   name: z.string().max(60),
   nickname: z.string().max(20).optional(),
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80. */
   email: z.string().max(80).optional(),
   /** A bigint, exact only up to 2^53 once parsed. */
   loans: z.number().min(-9223372036854776000).max(9223372036854776000).refine((value) => Number.isInteger(value), { error: "Not a whole number" }),

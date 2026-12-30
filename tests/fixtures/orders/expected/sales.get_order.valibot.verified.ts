@@ -66,7 +66,7 @@ export const GetOrderSalespersonSchema = noArray(v.object({
 export type GetOrderSalesperson = v.InferOutput<typeof GetOrderSalespersonSchema>
 
 export const GetOrderLineProductSchema = v.object({
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units. */
   sku: v.pipe(v.string(), v.maxLength(20)),
   name: v.pipe(v.string(), v.maxLength(100)),
   weightKg: v.optional(v.pipe(v.number(), v.finite(), v.minValue(-999999.999), v.maxValue(999999.999), v.check((value) => isMultipleOf(value, 1n, -3), "Not a multiple of 0.001"))),
@@ -89,7 +89,7 @@ export const GetOrderRowSchema = v.object({
   placedAt: v.pipe(v.string(), v.regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z)|(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?)$/), v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/)),
   shippedAt: v.optional(v.pipe(v.string(), v.regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$/), v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/))),
   deliveryTime: v.optional(v.pipe(v.string(), v.regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/), v.regex(/^\d{2}:\d{2}:\d{2}$/))),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units. */
   status: v.pipe(v.string(), v.maxLength(20)),
   /** decimal(19,2) runs from -99999999999999999.99 to 99999999999999999.99, which JavaScript reads as the nearest doubles. */
   total: v.pipe(v.number(), v.finite(), v.minValue(-100000000000000000), v.maxValue(100000000000000000), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01")),

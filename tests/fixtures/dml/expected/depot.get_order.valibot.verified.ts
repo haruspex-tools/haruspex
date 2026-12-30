@@ -20,7 +20,7 @@ export const GetOrderRowSchema = v.object({
   id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
    * One of "open", "picked", "cancelled", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units.
    */
   status: v.pipe(v.string(), v.maxLength(10)),
   note: v.optional(v.pipe(v.string(), v.maxLength(200))),

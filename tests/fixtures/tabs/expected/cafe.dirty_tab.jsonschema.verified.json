@@ -34,7 +34,7 @@
           "maximum": 2147483647
         },
         "note": {
-          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 code points. May be null: nullable-column (cafe.tab.note).",
+          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't known, so the length is at most 20 code points. May be null: nullable-column (cafe.tab.note).",
           "type": [
             "string",
             "null"
@@ -58,7 +58,7 @@
           "maximum": 2147483647
         },
         "note": {
-          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 code points. May be null: nullable-column (cafe.tab.note).",
+          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't known, so the length is at most 20 code points. May be null: nullable-column (cafe.tab.note).",
           "type": [
             "string",
             "null"

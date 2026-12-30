@@ -7,7 +7,7 @@
 import { z } from 'zod'
 
 export const GetDeliveryByIdRowSchema = z.object({
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20. */
   ticket: z.string().max(20),
   tonnes: z.int32(),
   /**

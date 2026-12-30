@@ -20,7 +20,7 @@ export const LinesFirstOItemSchema = z.object({
 export type LinesFirstOItem = z.infer<typeof LinesFirstOItemSchema>
 
 export const LinesFirstRowSchema = z.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8. */
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8. */
   sku: z.string().max(8),
   o: z.array(LinesFirstOItemSchema).min(1),
 })

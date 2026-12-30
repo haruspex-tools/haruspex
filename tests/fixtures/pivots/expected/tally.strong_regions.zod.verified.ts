@@ -9,7 +9,7 @@
 import { z } from 'zod'
 
 export const StrongRegionsRowSchema = z.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   region: z.string().max(10).nullable(),
   /**
    * The driver may round decimal(38,2) past its bounds in a row, so they are not checked.

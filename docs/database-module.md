@@ -15,7 +15,9 @@ application's.
 `haruspex generate` writes the database module as two files beside the IR:
 
 - `haruspex.zod.ts`, a [Zod](https://zod.dev) schema and a type for each procedure's and query file's parameters and results. It imports Zod
-  alone, so browser code may import it too.
+  alone, so browser code may import it too, unless it has a binary value in a rowset or a parameter. Such a module names Node's `Buffer`, so it compiles only
+  where `@types/node` is installed, and loads only where there is a global `Buffer`; `import type` needs the types alone. [`split`](configuration.md#splitting-the-output-into-modules-split)
+  can keep those procedures in a module of their own. A binary value in a `FOR JSON` result is base64 text, and needs neither.
 - `haruspex.mssql.ts`, a function for each procedure and query file, which runs it through the mssql driver. It imports the schemas from
   the file beside it, and the driver.
 
@@ -193,7 +195,7 @@ try {
 ## Where the functions run
 
 On the server. They take a connection, and a connection holds the database's credentials. In a Next.js application they are
-for route handlers, server actions and server components; the types and schemas, in their own file, may go anywhere.
+for route handlers, server actions and server components; the types and schemas, in their own file, may go anywhere, but for a module with [a binary value](#two-files).
 [`serverOnly`](configuration.md#what-is-written-emit), in the configuration, makes a build fail where browser code imports
 the functions' file.
 

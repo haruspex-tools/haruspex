@@ -23,7 +23,7 @@ export const PartListRowSchema = v.object({
   name: v.pipe(v.string(), v.maxLength(30)),
   /**
    * One of "each", "kg", "m", as the database compares strings.
-   * varchar(4) counts bytes and its collation isn't declared, so the length is at most 4 UTF-16 code units.
+   * varchar(4) counts bytes and its collation isn't known, so the length is at most 4 UTF-16 code units.
    * May be null: it is, or may be, the NULL literal (null-literal).
    * Why: haruspex explain flow.part_list unit
    */

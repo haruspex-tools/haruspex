@@ -22,7 +22,7 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 }
 
 export const SalesByYearResult1RowSchema = v.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   region: v.nullable(v.pipe(v.string(), v.maxLength(10))),
   /**
    * The driver may round decimal(38,2) past its bounds in a row, so they are not checked.
@@ -44,7 +44,7 @@ export const SalesByYearResult1RowSchema = v.object({
 export type SalesByYearResult1Row = v.InferOutput<typeof SalesByYearResult1RowSchema>
 
 export const SalesByYearResult2RowSchema = v.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   region: v.nullable(v.pipe(v.string(), v.maxLength(10))),
   /**
    * May be null: COUNT is an int, which past 2,147,483,647 rows the engine or the caller's session may make null (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (count-overflow).
@@ -62,7 +62,7 @@ export const SalesByYearResult2RowSchema = v.object({
 export type SalesByYearResult2Row = v.InferOutput<typeof SalesByYearResult2RowSchema>
 
 export const SalesByYearResult3RowSchema = v.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   region: v.nullable(v.pipe(v.string(), v.maxLength(10))),
   /**
    * Its type is bigint, where tally.sale.units is int: what it is computed with makes it another type.

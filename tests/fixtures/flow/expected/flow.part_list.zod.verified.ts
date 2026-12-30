@@ -13,7 +13,7 @@ export const PartListRowSchema = z.object({
   name: z.string().max(30),
   /**
    * One of "each", "kg", "m", as the database compares strings.
-   * varchar(4) counts bytes and its collation isn't declared, so the length is at most 4.
+   * varchar(4) counts bytes and its collation isn't known, so the length is at most 4.
    * May be null: it is, or may be, the NULL literal (null-literal).
    * Why: haruspex explain flow.part_list unit
    */

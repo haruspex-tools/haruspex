@@ -42,7 +42,7 @@ export const PatternFactsRowSchema = v.object({
    */
   initial: v.nullable(v.pipe(v.string(), v.maxLength(1))),
   /**
-   * varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units.
+   * varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units.
    * May be null: XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null (xml-value).
    * Why: haruspex explain loom.pattern_facts noted_by
    */

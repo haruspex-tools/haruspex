@@ -69,7 +69,7 @@
       "type": "object",
       "properties": {
         "label": {
-          "description": "SQL type varchar(10). varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 code points. May be null: json-null-or-absent (procedures/label_crate.sql:6:29). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.label_crate label",
+          "description": "SQL type varchar(10). varchar(10) counts bytes and its collation isn't known, so the length is at most 10 code points. May be null: json-null-or-absent (procedures/label_crate.sql:6:29). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.label_crate label",
           "type": [
             "string",
             "null"

@@ -18,12 +18,12 @@ export const KitBadgesBadgeSchema = z.object({
 export type KitBadgesBadge = z.infer<typeof KitBadgesBadgeSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape596336 = z.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8. */
+const shapef987dd = z.object({
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8. */
   sku: z.string().max(8),
 })
 
-export const KitBadgesTallyItemSchema = shape596336
+export const KitBadgesTallyItemSchema = shapef987dd
 export type KitBadgesTallyItem = z.infer<typeof KitBadgesTallyItemSchema>
 
 export const KitBadgesTiersSchema = z.object({
@@ -42,7 +42,7 @@ export const KitBadgesLatestSchema = z.object({
 })
 export type KitBadgesLatest = z.infer<typeof KitBadgesLatestSchema>
 
-export const KitBadgesLatest2Schema = shape596336
+export const KitBadgesLatest2Schema = shapef987dd
 export type KitBadgesLatest2 = z.infer<typeof KitBadgesLatest2Schema>
 
 export const KitBadgesShareSchema = z.object({

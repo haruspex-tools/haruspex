@@ -41,12 +41,12 @@
           "contentEncoding": "base64"
         },
         "checksum_hex": {
-          "description": "SQL type varchar(66). varchar(66) counts bytes and its collation isn't declared, so the length is at most 66 code points. Its type is varchar(66), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type. Why: haruspex explain gallery.image_facts checksum_hex",
+          "description": "SQL type varchar(66). varchar(66) counts bytes and its collation isn't known, so the length is at most 66 code points. Its type is varchar(66), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type. Why: haruspex explain gallery.image_facts checksum_hex",
           "type": "string",
           "maxLength": 66
         },
         "version_hex": {
-          "description": "SQL type varchar(18). varchar(18) counts bytes and its collation isn't declared, so the length is at most 18 code points. Its type is varchar(18), where gallery.product_image.row_version is timestamp: what it is computed with makes it another type. Why: haruspex explain gallery.image_facts version_hex",
+          "description": "SQL type varchar(18). varchar(18) counts bytes and its collation isn't known, so the length is at most 18 code points. Its type is varchar(18), where gallery.product_image.row_version is timestamp: what it is computed with makes it another type. Why: haruspex explain gallery.image_facts version_hex",
           "type": "string",
           "maxLength": 18
         },
@@ -94,7 +94,7 @@
           "contentEncoding": "base64"
         },
         "as_text": {
-          "description": "SQL type varchar(33). varchar(33) counts bytes and its collation isn't declared, so the length is at most 33 code points. Its type is varchar(33), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type. Why: haruspex explain gallery.image_facts as_text",
+          "description": "SQL type varchar(33). varchar(33) counts bytes and its collation isn't known, so the length is at most 33 code points. Its type is varchar(33), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type. Why: haruspex explain gallery.image_facts as_text",
           "type": "string",
           "maxLength": 33
         },
@@ -106,7 +106,7 @@
           "contentEncoding": "base64"
         },
         "checksum_left": {
-          "description": "SQL type varchar(16). varchar(16) counts bytes and its collation isn't declared, so the length is at most 16 code points. Its type is varchar(16), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type. Why: haruspex explain gallery.image_facts checksum_left",
+          "description": "SQL type varchar(16). varchar(16) counts bytes and its collation isn't known, so the length is at most 16 code points. Its type is varchar(16), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type. Why: haruspex explain gallery.image_facts checksum_left",
           "type": "string",
           "maxLength": 16
         },

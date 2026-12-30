@@ -49,7 +49,7 @@
           "maximum": 2147483647
         },
         "login": {
-          "description": "SQL type varchar(30). varchar(30) counts bytes and its collation isn't declared, so the length is at most 30 code points.",
+          "description": "SQL type varchar(30). varchar(30) counts bytes and its collation isn't known, so the length is at most 30 code points.",
           "type": "string",
           "maxLength": 30
         }
@@ -78,7 +78,7 @@
           "maximum": 2147483647
         },
         "login": {
-          "description": "SQL type varchar(30). varchar(30) counts bytes and its collation isn't declared, so the length is at most 30 code points.",
+          "description": "SQL type varchar(30). varchar(30) counts bytes and its collation isn't known, so the length is at most 30 code points.",
           "type": "string",
           "maxLength": 30
         }

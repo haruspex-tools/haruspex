@@ -172,7 +172,7 @@
       "type": "object",
       "properties": {
         "code": {
-          "description": "SQL type varchar(3). varchar(3) counts bytes and its collation isn't declared, so the length is at most 3 code points. May be null: json-null-or-absent (procedures/mark_crate.sql:8:9). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.mark_crate '#1.code'",
+          "description": "SQL type varchar(3). varchar(3) counts bytes and its collation isn't known, so the length is at most 3 code points. May be null: json-null-or-absent (procedures/mark_crate.sql:8:9). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.mark_crate '#1.code'",
           "type": [
             "string",
             "null"
@@ -188,7 +188,7 @@
           "maxLength": 3
         },
         "sealed": {
-          "description": "SQL type varchar(3). varchar(3) counts bytes and its collation isn't declared, so the length is at most 3 code points. May be null: json-null-or-absent (procedures/mark_crate.sql:10:9). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.mark_crate '#1.sealed'",
+          "description": "SQL type varchar(3). varchar(3) counts bytes and its collation isn't known, so the length is at most 3 code points. May be null: json-null-or-absent (procedures/mark_crate.sql:10:9). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.mark_crate '#1.sealed'",
           "type": [
             "string",
             "null"
@@ -196,7 +196,7 @@
           "maxLength": 3
         },
         "owner": {
-          "description": "SQL type varchar(3). varchar(3) counts bytes and its collation isn't declared, so the length is at most 3 code points. May be null: json-null-or-absent (procedures/mark_crate.sql:11:9). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.mark_crate '#1.owner'",
+          "description": "SQL type varchar(3). varchar(3) counts bytes and its collation isn't known, so the length is at most 3 code points. May be null: json-null-or-absent (procedures/mark_crate.sql:11:9). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain crate.mark_crate '#1.owner'",
           "type": [
             "string",
             "null"

@@ -57,7 +57,7 @@
           "maximum": 255
         },
         "channel": {
-          "description": "SQL type varchar(7). varchar(7) counts bytes and its collation isn't declared, so the length is at most 7 code points.",
+          "description": "SQL type varchar(7). varchar(7) counts bytes and its collation isn't known, so the length is at most 7 code points.",
           "type": "string",
           "maxLength": 7
         }
@@ -95,7 +95,7 @@
           "maximum": 255
         },
         "channel": {
-          "description": "SQL type varchar(7). varchar(7) counts bytes and its collation isn't declared, so the length is at most 7 code points.",
+          "description": "SQL type varchar(7). varchar(7) counts bytes and its collation isn't known, so the length is at most 7 code points.",
           "type": "string",
           "maxLength": 7
         }

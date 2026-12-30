@@ -54,7 +54,9 @@ own check differs from Zod's, the module writes another, each observed in `Valib
   ([decision 0210](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0210-json-a-function-writes-is-checked-for-the-json-type-s-limits.md)).
 - **A tuple** is `v.strictTuple`, since `v.tuple` drops an item past its own.
 - **A string's length** is counted as the IR states it: `v.length` and `v.maxLength` count UTF-16 code units, `v.bytes` and
-  `v.maxBytes` bytes of UTF-8, and a length in code points is a check of its own.
+  `v.maxBytes` bytes of UTF-8, and a length in code points is a check of its own. For a result the Zod module's check counts code
+  points, so the two differ on a few strings, none of which the server returns: one of 60 code units in 30 characters fails an `nvarchar(40)` here and passes there
+  ([decision 0197](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0197-a-valibot-module-beside-the-zod-one.md)).
 - **An object and a record** refuse an array, which Valibot's own may take: through `noArray`, where no required key refuses one already, and
   `plainRecord`, two helpers the module defines
   ([decision 0215](../../docs/decisions/0215-a-valibot-object-refuses-an-array.md)).

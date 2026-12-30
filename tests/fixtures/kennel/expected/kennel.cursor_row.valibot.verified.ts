@@ -7,7 +7,7 @@
 import * as v from 'valibot'
 
 export const CursorRowRowSchema = v.object({
-  /** varchar(15) counts bytes and its collation isn't declared, so the length is at most 15 UTF-16 code units. */
+  /** varchar(15) counts bytes and its collation isn't known, so the length is at most 15 UTF-16 code units. */
   chip: v.nullable(v.pipe(v.string(), v.maxLength(15))),
   /**
    * May be null: it is a variable that may not have been given a value that is never null (variable).

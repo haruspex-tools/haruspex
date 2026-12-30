@@ -16,14 +16,14 @@ export const CustomerSummaryRowSchema = v.object({
    */
   next_band: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
   /**
-   * varchar(5) counts bytes and its collation isn't declared, so the length is at most 5 UTF-16 code units.
+   * varchar(5) counts bytes and its collation isn't known, so the length is at most 5 UTF-16 code units.
    * Its type is varchar(5), where tailor.customer.size_code is char(3): what it is computed with makes it another type.
    * Why: haruspex explain tailor.customer_summary size_label
    */
   size_label: v.pipe(v.string(), v.maxLength(5)),
-  /** char(3) counts bytes and its collation isn't declared, so the length is at most 3 UTF-16 code units. */
+  /** char(3) counts bytes and its collation isn't known, so the length is at most 3 UTF-16 code units. */
   size_cast: v.pipe(v.string(), v.maxLength(3)),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units. */
   phone_or_none: v.pipe(v.string(), v.maxLength(20)),
   /**
    * Its type is int, where tailor.customer.email is varchar(60): what it is computed with makes it another type.
@@ -32,7 +32,7 @@ export const CustomerSummaryRowSchema = v.object({
   email_length: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   kind: v.picklist(["retail", "trade"]),
   /**
-   * varchar(3) counts bytes and its collation isn't declared, so the length is at most 3 UTF-16 code units.
+   * varchar(3) counts bytes and its collation isn't known, so the length is at most 3 UTF-16 code units.
    * Its type is varchar(3), where tailor.customer.size_code is char(3): what it is computed with makes it another type.
    * Why: haruspex explain tailor.customer_summary size_or_m10
    */
@@ -45,7 +45,7 @@ export const CustomerSummaryRowSchema = v.object({
    */
   with_birthday: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
   /**
-   * char(3) counts bytes and its collation isn't declared, so the length is at most 3 UTF-16 code units.
+   * char(3) counts bytes and its collation isn't known, so the length is at most 3 UTF-16 code units.
    * Its type is char(3), where tailor.customer.customer_id is int: what it is computed with makes it another type.
    * May be null: it is a function's result, typed from its declared return type, which may be null (function-result).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.

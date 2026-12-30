@@ -16,7 +16,7 @@ export type ListNestedWithNullsWhen = v.InferOutput<typeof ListNestedWithNullsWh
 
 export const ListNestedWithNullsMetaSchema = v.object({
   label: v.pipe(v.string(), v.maxLength(40)),
-  /** char(5) counts bytes and its collation isn't declared, so the length is at most 5 UTF-16 code units. */
+  /** char(5) counts bytes and its collation isn't known, so the length is at most 5 UTF-16 code units. */
   code: v.nullable(v.pipe(v.string(), v.maxLength(5))),
 })
 export type ListNestedWithNullsMeta = v.InferOutput<typeof ListNestedWithNullsMetaSchema>

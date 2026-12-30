@@ -10,12 +10,12 @@ import { z } from 'zod'
 
 export const StatusTotalsRowSchema = z.object({
   /**
-   * varchar(3) counts bytes and its collation isn't declared, so the length is at most 3.
+   * varchar(3) counts bytes and its collation isn't known, so the length is at most 3.
    * Its type is varchar(3), where desk.job.status is char(1): what it is computed with makes it another type.
    * Why: haruspex explain desk.status_totals status
    */
   status: z.string().max(3),
-  /** varchar(3) counts bytes and its collation isn't declared, so the length is at most 3. */
+  /** varchar(3) counts bytes and its collation isn't known, so the length is at most 3. */
   filter: z.string().max(3),
   line_rows: z.string().regex(/^(0|-?[1-9]\d{0,18})$/).refine((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, { error: "Outside the range of bigint" }),
   /**

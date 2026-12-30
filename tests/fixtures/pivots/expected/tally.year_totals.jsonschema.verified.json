@@ -67,7 +67,7 @@
       "type": "object",
       "properties": {
         "region": {
-          "description": "SQL type varchar(10). varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 code points. May be null: nullable-column (tally.sale.region).",
+          "description": "SQL type varchar(10). varchar(10) counts bytes and its collation isn't known, so the length is at most 10 code points. May be null: nullable-column (tally.sale.region).",
           "type": [
             "string",
             "null"

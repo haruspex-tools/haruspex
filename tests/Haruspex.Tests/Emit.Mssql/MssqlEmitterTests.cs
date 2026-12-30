@@ -415,7 +415,7 @@ public partial class MssqlEmitterTests
         var ts = Emitted(Procedure("P", [], Rows) with { ReturnsCode = true }, Procedure("Q", []) with { ReturnsCode = true });
 
         Assert.Contains("export async function p(db: Queryable): Promise<{ result: types.P; returnValue: number }> {\n", ts, StringComparison.Ordinal);
-        Assert.Contains("  return { result, returnValue: response.returnValue }\n", ts, StringComparison.Ordinal);
+        Assert.Contains("  return { result, returnValue: response.returnValue as number }\n", ts, StringComparison.Ordinal);
         Assert.Contains("export async function q(db: Queryable): Promise<{ returnValue: number }> {\n", ts, StringComparison.Ordinal);
     }
 

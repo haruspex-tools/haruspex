@@ -26,7 +26,7 @@ export const TabLinesListResult1RowSchema = v.object({
   title: v.pipe(v.string(), v.maxLength(30)),
   /** The driver may round decimal(19,2) past its bounds in a row, so they are not checked. */
   amount: v.pipe(v.number(), v.finite(), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01")),
-  /** char(4) pads to 4 bytes and its collation isn't declared, so the length is 2 to 4 UTF-16 code units. */
+  /** char(4) pads to 4 bytes and its collation isn't known, so the length is 2 to 4 UTF-16 code units. */
   code: v.nullable(v.pipe(v.string(), v.minLength(2), v.maxLength(4))),
 })
 export type TabLinesListResult1Row = v.InferOutput<typeof TabLinesListResult1RowSchema>

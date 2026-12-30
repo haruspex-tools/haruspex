@@ -41,7 +41,7 @@ export const OrderCardRowSchema = z.object({
   channels: z.array(z.enum(["retail", "trade"])).max(2).optional(),
   /**
    * One of "retail", "trade", "both", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10.
    */
   parts: z.tuple([OrderCardPartsSchema, z.tuple([z.int32(), z.string().max(10).nullable()])]),
 })

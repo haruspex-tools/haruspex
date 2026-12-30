@@ -10,7 +10,7 @@ export const OpenContactsRowSchema = v.object({
   purchase_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   placed_on: v.date(),
   display_name: v.pipe(v.string(), v.maxLength(50)),
-  /** varchar(100) counts bytes and its collation isn't declared, so the length is at most 100 UTF-16 code units. */
+  /** varchar(100) counts bytes and its collation isn't known, so the length is at most 100 UTF-16 code units. */
   email: v.nullable(v.pipe(v.string(), v.maxLength(100))),
 })
 export type OpenContactsRow = v.InferOutput<typeof OpenContactsRowSchema>

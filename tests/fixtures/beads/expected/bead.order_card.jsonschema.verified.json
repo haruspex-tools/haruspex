@@ -121,7 +121,7 @@
                   "maximum": 2147483647
                 },
                 {
-                  "description": "SQL type varchar(10). Facts: values from the check bead.ck_order_channel. One of \"retail\", \"trade\", \"both\", as the database compares strings. varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 code points. May be null: nullable-column (bead.order.channel).",
+                  "description": "SQL type varchar(10). Facts: values from the check bead.ck_order_channel. One of \"retail\", \"trade\", \"both\", as the database compares strings. varchar(10) counts bytes and its collation isn't known, so the length is at most 10 code points. May be null: nullable-column (bead.order.channel).",
                   "type": [
                     "string",
                     "null"

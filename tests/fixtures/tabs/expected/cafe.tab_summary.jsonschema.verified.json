@@ -31,7 +31,7 @@
           "maxLength": 40
         },
         "phone": {
-          "description": "SQL type varchar(15). varchar(15) counts bytes and its collation isn't declared, so the length is at most 15 code points.",
+          "description": "SQL type varchar(15). varchar(15) counts bytes and its collation isn't known, so the length is at most 15 code points.",
           "type": "string",
           "maxLength": 15
         },
@@ -72,12 +72,12 @@
           "maximum": 999999999999999999.99
         },
         "opened_on": {
-          "description": "SQL type varchar(10). varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 code points. Its type is varchar(10), where cafe.tab.opened_at is datetime2(0): what it is computed with makes it another type. Why: haruspex explain cafe.tab_summary opened_on",
+          "description": "SQL type varchar(10). varchar(10) counts bytes and its collation isn't known, so the length is at most 10 code points. Its type is varchar(10), where cafe.tab.opened_at is datetime2(0): what it is computed with makes it another type. Why: haruspex explain cafe.tab_summary opened_on",
           "type": "string",
           "maxLength": 10
         },
         "closed_text": {
-          "description": "SQL type varchar(19). varchar(19) counts bytes and its collation isn't declared, so the length is at most 19 code points. May be null: nullable-column (cafe.tab.closed_at). Its type is varchar(19), where cafe.tab.closed_at is datetime2(0): what it is computed with makes it another type. Why: haruspex explain cafe.tab_summary closed_text",
+          "description": "SQL type varchar(19). varchar(19) counts bytes and its collation isn't known, so the length is at most 19 code points. May be null: nullable-column (cafe.tab.closed_at). Its type is varchar(19), where cafe.tab.closed_at is datetime2(0): what it is computed with makes it another type. Why: haruspex explain cafe.tab_summary closed_text",
           "type": [
             "string",
             "null"

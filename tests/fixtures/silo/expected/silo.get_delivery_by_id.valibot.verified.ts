@@ -7,7 +7,7 @@
 import * as v from 'valibot'
 
 export const GetDeliveryByIdRowSchema = v.object({
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units. */
   ticket: v.pipe(v.string(), v.maxLength(20)),
   tonnes: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**

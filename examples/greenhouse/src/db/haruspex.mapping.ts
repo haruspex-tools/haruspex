@@ -11,11 +11,11 @@ type Decision = 'used' | `ignored: ${string}`
 
 /**
  * The variants of V whose keys a mapper accounts for: its objects, inside any lists and as a record's values, except a Date
- * and a binary value's Buffer (a Uint8Array), which are values.
+ * and a binary value's Buffer (a Uint8Array), which are values, and a branded string, which is a string.
  */
 type Objects<V> = V extends readonly (infer Item)[]
   ? Objects<Item>
-  : V extends Date | Uint8Array
+  : V extends string | number | bigint | boolean | Date | Uint8Array
     ? never
     : V extends object
       ? string extends keyof V
@@ -63,23 +63,21 @@ type AccountOf<O, A> = { [K in KeysOf<O>]: DecisionFor<ValueAt<O, K>, K extends 
   [K in Exclude<keyof A, KeysOf<O>>]: 'not a key of the row'
 }
 
-/** V without the keys A ignores, at every depth, so that the row it describes is still one. */
-type Narrowed<V, A> = V extends (infer Item)[]
-  ? Narrowed<Item, A>[]
-  : V extends readonly (infer Item)[]
-    ? readonly Narrowed<Item, A>[]
-    : V extends Date | Uint8Array
-      ? V
-      : V extends object
-        ? string extends keyof V
-          ? { [K in keyof V]: Narrowed<V[K], A> }
-          : {
-              [K in keyof V as K extends keyof A ? (A[K] extends `ignored: ${string}` ? never : K) : K]: Narrowed<
-                V[K],
-                K extends keyof A ? A[K] : never
-              >
-            }
-        : V
+/** V without the keys A ignores, at every depth, so that the row it describes is still one. A tuple keeps each item's place. */
+type Narrowed<V, A> = V extends readonly unknown[]
+  ? { [I in keyof V]: Narrowed<V[I], A> }
+  : V extends string | number | bigint | boolean | Date | Uint8Array
+    ? V
+    : V extends object
+      ? string extends keyof V
+        ? { [K in keyof V]: Narrowed<V[K], A> }
+        : {
+            [K in keyof V as K extends keyof A ? (A[K] extends `ignored: ${string}` ? never : K) : K]: Narrowed<
+              V[K],
+              K extends keyof A ? A[K] : never
+            >
+          }
+      : V
 
 /**
  * T as a mapper that has accounted for every key of it takes it, Account saying what it does with each:

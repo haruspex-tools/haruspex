@@ -54,7 +54,7 @@ export const OrderCardRowSchema = v.object({
   channels: v.optional(v.pipe(v.array(v.picklist(["retail", "trade"])), v.maxLength(2))),
   /**
    * One of "retail", "trade", "both", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units.
    */
   parts: v.strictTuple([OrderCardPartsSchema, v.strictTuple([v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)), v.nullable(v.pipe(v.string(), v.maxLength(10)))])]),
 })

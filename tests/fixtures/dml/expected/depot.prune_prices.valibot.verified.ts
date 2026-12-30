@@ -15,7 +15,7 @@ export const PrunePricesRowSchema = v.object({
    */
   listed_part: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
   /**
-   * varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units.
+   * varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units.
    * May be null: a MERGE's OUTPUT has no value for it for some of its actions (missing-for-action).
    * Why: haruspex explain depot.prune_prices code
    */

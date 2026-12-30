@@ -9,7 +9,7 @@
 import { z } from 'zod'
 
 export const SalesByYearResult1RowSchema = z.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   region: z.string().max(10).nullable(),
   /**
    * The driver may round decimal(38,2) past its bounds in a row, so they are not checked.
@@ -31,7 +31,7 @@ export const SalesByYearResult1RowSchema = z.object({
 export type SalesByYearResult1Row = z.infer<typeof SalesByYearResult1RowSchema>
 
 export const SalesByYearResult2RowSchema = z.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   region: z.string().max(10).nullable(),
   /**
    * May be null: COUNT is an int, which past 2,147,483,647 rows the engine or the caller's session may make null (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (count-overflow).
@@ -49,7 +49,7 @@ export const SalesByYearResult2RowSchema = z.object({
 export type SalesByYearResult2Row = z.infer<typeof SalesByYearResult2RowSchema>
 
 export const SalesByYearResult3RowSchema = z.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   region: z.string().max(10).nullable(),
   /**
    * Its type is bigint, where tally.sale.units is int: what it is computed with makes it another type.

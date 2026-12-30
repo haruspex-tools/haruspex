@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 export const CustomerActivityResult1RowSchema = z.object({
   customer_id: z.int32(),
-  /** varchar(100) counts bytes and its collation isn't declared, so the length is at most 100. */
+  /** varchar(100) counts bytes and its collation isn't known, so the length is at most 100. */
   contact: z.string().max(100).nullable(),
   purchases: z.string().regex(/^(0|-?[1-9]\d{0,18})$/).refine((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, { error: "Outside the range of bigint" }),
   /**

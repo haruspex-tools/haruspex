@@ -63,7 +63,7 @@ export const JobBoardRowSchema = v.object({
    */
   service: v.nullable(v.picklist(["priority", "standard"])),
   /**
-   * varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units.
+   * varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units.
    * May be null: NULLIF is null when its two arguments are equal (null-when-equal).
    * Why: haruspex explain desk.job_board phone
    */

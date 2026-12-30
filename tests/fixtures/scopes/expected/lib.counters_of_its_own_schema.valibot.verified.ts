@@ -8,10 +8,10 @@ import * as v from 'valibot'
 
 export const CountersOfItsOwnSchemaRowSchema = v.object({
   counter_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units. */
   label: v.pipe(v.string(), v.maxLength(20)),
   /**
-   * varchar(6) counts bytes and its collation isn't declared, so the length is at most 6 UTF-16 code units.
+   * varchar(6) counts bytes and its collation isn't known, so the length is at most 6 UTF-16 code units.
    * Its type is varchar(6), where lib.lending_counter.label is varchar(20): what it is computed with makes it another type.
    * May be null: it is a function's result, typed from its declared return type, which may be null (function-result).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.

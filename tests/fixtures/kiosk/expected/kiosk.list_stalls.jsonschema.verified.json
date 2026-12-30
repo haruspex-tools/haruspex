@@ -21,12 +21,12 @@
           "maximum": 2147483647
         },
         "region": {
-          "description": "SQL type varchar(40). varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 code points.",
+          "description": "SQL type varchar(40). varchar(40) counts bytes and its collation isn't known, so the length is at most 40 code points.",
           "type": "string",
           "maxLength": 40
         },
         "kind": {
-          "description": "SQL type varchar(10). Facts: values from the check kiosk.ck_stall_kind. One of \"food\", \"craft\", as the database compares strings. varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 code points.",
+          "description": "SQL type varchar(10). Facts: values from the check kiosk.ck_stall_kind. One of \"food\", \"craft\", as the database compares strings. varchar(10) counts bytes and its collation isn't known, so the length is at most 10 code points.",
           "type": "string",
           "maxLength": 10
         },

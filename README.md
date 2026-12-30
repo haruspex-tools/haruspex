@@ -58,7 +58,7 @@ Queries the application keeps in its own `.sql` files get the same: a function e
 types inferred from how the query uses them ([an example](#a-query-file-over-the-same-tables)).
 
 The functions belong on the server, since they take the connection and its credentials; the schemas and types, in their own
-file, may go to the browser. [The database module](docs/database-module.md) has the detail: dates, return shapes and
+file, may go to the browser, unless a procedure of theirs has a [binary value](docs/database-module.md#two-files). [The database module](docs/database-module.md) has the detail: dates, return shapes and
 `serverOnly` for Next.js.
 
 The generated types are the database's, not the application's: [the application's own types](docs/layers.md) shows the thin
@@ -405,7 +405,7 @@ each is for.
 - **Several modules:** a module per schema ([`split`](docs/configuration.md#splitting-the-output-into-modules-split)), or per plugin ([`check --all`](src/Haruspex.Cli/README.md)).
 - **Why a type is what it is:** a field's derivation from the committed IR ([`explain`](docs/command-line.md#explain)).
 - **Tools and CI:** the report as JSON, SARIF or GitHub annotations ([the formats](docs/command-line.md#formats)).
-- **Valibot:** the same checks as Valibot schemas, which the functions take as they take Zod's ([the Valibot emitter](src/Haruspex.Emit.Valibot/README.md)).
+- **Valibot:** the same claims as Valibot schemas, which the functions take as they take Zod's ([the Valibot emitter](src/Haruspex.Emit.Valibot/README.md)).
 - **Plain types:** the types without a validator, for an application that checks values elsewhere ([plain types](docs/configuration.md#plain-types)).
 - **Other languages:** the same claims as one JSON Schema document ([the JSON Schema emitter](src/Haruspex.Emit.JsonSchema/README.md)).
 - **A backend of your own:** a program that reads the IR and writes whatever code you need ([writing a backend](docs/writing-a-backend.md)).

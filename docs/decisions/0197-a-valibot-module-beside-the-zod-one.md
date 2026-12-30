@@ -34,15 +34,25 @@ decides as Zod's does. It needs Valibot 1.6.0 or a later 1.x, the release every 
 
 A string's length is counted by `v.length` and `v.maxLength` in UTF-16 code units, and by `v.bytes` and `v.maxBytes` in bytes of
 UTF-8, so a length in either, or in bytes of a single-byte collation, is checked as it is; a length in code points is a check of
-its own, `[...value].length`. That is no difference from Zod's verdict: each is the length the IR states.
+its own, `[...value].length`. Each is the length the IR states. For a parameter that is Zod's verdict too, since the Zod module counts the type's own units there. For a result the
+two count different units, since Zod counts code points ([decision 0095](0095-a-length-is-the-server-s-and-a-target-claims-the-fewest-code-points-it-can-hold.md)).
 
 **The parity held.** `ValibotParityTests` runs every GUID, date, time and date-time schema the Valibot module writes, of a result in
 JSON and of a parameter's JSON sent, against Zod's of the same name, on over 100,000 strings: every version and variant nibble of a
 GUID and the forms near one; dates across the leap-year rules and each month's edges; times and date-times with each field's edges,
 fractions of each length and each kind of suffix. No verdict differs. With `v.uuid()` planted in place of the GUID pattern, 874
 differ. `ValibotAcceptanceTests` runs every fixture's real output through the Valibot module, strip and strict, so no pattern
-refuses a value the server returns. The one difference accepted:
+refuses a value the server returns. Two differences are accepted:
 
+- *A result's length.* Zod counts code points. Valibot counts bytes for a UTF-8 `varchar(n)` or `char(n)`, and UTF-16 code units for SQL Server's other strings. So their verdicts differ on some strings,
+  none of which the server returns. Valibot refuses these, and Zod takes them:
+  - one of more than `n` code units in `n` code points or fewer, such as six emoji for a `varchar(8)` or an `nvarchar(8)`
+  - one with fewer code units than the column can hold, though no fewer code points, such as four letters for an `nchar(8)`; a `char(n)` of an unknown collation and a `CHECK` on the least
+    `LEN` have the same difference
+  - one of more bytes than a UTF-8 `varchar(n)` holds, or of any other number than a UTF-8 `char(n)`'s.
+
+  Valibot takes these, and Zod refuses them: one with as many code units as a `char(n)` of a declared collation other than a UTF-8 one can hold, but too few code points, such as two emoji for a
+  `char(4)` under `Latin1_General_CI_AS`, or one emoji under `Japanese_CI_AS`. Neither code page holds an emoji.
 - *A decimal's step.* Zod's `multipleOf` allows a tolerance, and the exact helper doesn't. In a result, the tolerance takes
   `0.1 + 0.2` (0.30000000000000004) as a multiple of 0.01, a double neither the driver nor `JSON.parse` gives for a
   `decimal(9, 2)`: each gives the double nearest the value, which `JSON.stringify` writes as `0.3`. In a parameter there is no
@@ -78,7 +88,7 @@ in the emit check's package and declared as an optional peer in the npm package.
 - *Allowing both modules beside the functions*, importing one. Which one would be a rule the reader has to know; refusing says it.
 
 **Reason.** A project that uses Valibot gets the same checks the Zod module gives, held to the same claims and to Zod's verdicts on
-every form a server writes, without adding Zod.
+every value a server returns, without adding Zod.
 
 **In the code:** `Haruspex.Emit.Valibot` (`ValibotEmitter`, `Lowering/TypeLowering`, `Lowering/Facets`, `Lowering/DateTimes`,
 `Printing/ValibotPrinter`); `TypeScriptPlanner` and `Printing/TypeScriptHelpers` in `Haruspex.Emit.TypeScript`; `Emitter.Valibot`

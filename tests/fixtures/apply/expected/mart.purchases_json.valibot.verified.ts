@@ -12,7 +12,7 @@ import * as v from 'valibot'
 
 export const PurchasesJsonCustomerSchema = v.object({
   name: v.pipe(v.string(), v.maxLength(50)),
-  /** varchar(100) counts bytes and its collation isn't declared, so the length is at most 100 UTF-16 code units. */
+  /** varchar(100) counts bytes and its collation isn't known, so the length is at most 100 UTF-16 code units. */
   email: v.optional(v.pipe(v.string(), v.maxLength(100))),
 })
 export type PurchasesJsonCustomer = v.InferOutput<typeof PurchasesJsonCustomerSchema>
@@ -27,7 +27,7 @@ export const PurchasesJsonRowSchema = v.object({
   id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
    * One of "open", "paid", "sent", as the database compares strings.
-   * varchar(4) counts bytes and its collation isn't declared, so the length is at most 4 UTF-16 code units.
+   * varchar(4) counts bytes and its collation isn't known, so the length is at most 4 UTF-16 code units.
    */
   status: v.pipe(v.string(), v.maxLength(4)),
   customer: PurchasesJsonCustomerSchema,

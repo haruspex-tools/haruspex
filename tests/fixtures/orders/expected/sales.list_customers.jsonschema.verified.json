@@ -34,7 +34,7 @@
           "maxLength": 256
         },
         "region": {
-          "description": "SQL type char(2). char(2) counts bytes and its collation isn't declared, so the length is at most 2 code points. May be null: nullable-column (sales.customer.region_code).",
+          "description": "SQL type char(2). char(2) counts bytes and its collation isn't known, so the length is at most 2 code points. May be null: nullable-column (sales.customer.region_code).",
           "type": [
             "string",
             "null"

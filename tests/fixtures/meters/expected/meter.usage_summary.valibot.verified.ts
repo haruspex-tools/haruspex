@@ -23,7 +23,7 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 export const UsageSummaryRowSchema = v.object({
   meter_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
-   * varchar(44) counts bytes and its collation isn't declared, so the length is at most 44 UTF-16 code units.
+   * varchar(44) counts bytes and its collation isn't known, so the length is at most 44 UTF-16 code units.
    * Its type is varchar(44), where meter.meter.label is varchar(20) and meter.meter.site is varchar(20): what it is computed with makes it another type.
    * Why: haruspex explain meter.usage_summary described
    */

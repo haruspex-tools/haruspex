@@ -12,20 +12,20 @@ export const RegularsResult1RowSchema = v.object({
 export type RegularsResult1Row = v.InferOutput<typeof RegularsResult1RowSchema>
 
 export const RegularsResult2RowSchema = v.object({
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 UTF-16 code units. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80 UTF-16 code units. */
   email: v.nullable(v.pipe(v.string(), v.maxLength(80))),
 })
 export type RegularsResult2Row = v.InferOutput<typeof RegularsResult2RowSchema>
 
 export const RegularsResult3RowSchema = v.object({
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 UTF-16 code units. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80 UTF-16 code units. */
   contact: v.nullable(v.pipe(v.string(), v.maxLength(80))),
 })
 export type RegularsResult3Row = v.InferOutput<typeof RegularsResult3RowSchema>
 
 export const RegularsResult4RowSchema = v.object({
   member_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 UTF-16 code units. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40 UTF-16 code units. */
   name: v.pipe(v.string(), v.maxLength(40)),
 })
 export type RegularsResult4Row = v.InferOutput<typeof RegularsResult4RowSchema>

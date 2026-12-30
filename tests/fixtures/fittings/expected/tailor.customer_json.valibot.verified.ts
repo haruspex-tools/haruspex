@@ -22,7 +22,7 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 export const CustomerJsonRowSchema = v.object({
   customer_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   name: v.pipe(v.string(), v.maxLength(40)),
-  /** char(3) counts bytes and its collation isn't declared, so the length is at most 3 UTF-16 code units. */
+  /** char(3) counts bytes and its collation isn't known, so the length is at most 3 UTF-16 code units. */
   size_code: v.pipe(v.string(), v.maxLength(3)),
   chest_cm: v.pipe(v.number(), v.finite(), v.minValue(-9999.9), v.maxValue(9999.9), v.check((value) => isMultipleOf(value, 1n, -1), "Not a multiple of 0.1")),
   band: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(255)),

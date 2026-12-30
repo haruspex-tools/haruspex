@@ -27,7 +27,7 @@
           "maximum": 2147483647
         },
         "status": {
-          "description": "SQL type varchar(4). Facts: values from the check mart.ck_purchase_status. One of \"open\", \"paid\", \"sent\", as the database compares strings. varchar(4) counts bytes and its collation isn't declared, so the length is at most 4 code points.",
+          "description": "SQL type varchar(4). Facts: values from the check mart.ck_purchase_status. One of \"open\", \"paid\", \"sent\", as the database compares strings. varchar(4) counts bytes and its collation isn't known, so the length is at most 4 code points.",
           "type": "string",
           "maxLength": 4
         }

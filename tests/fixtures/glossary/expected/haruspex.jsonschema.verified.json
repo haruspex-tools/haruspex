@@ -145,7 +145,7 @@
       "type": "object",
       "properties": {
         "ref": {
-          "description": "SQL type char(8). Facts: length from the type lex.label_ref. char(8) pads to 8 bytes and its collation isn't declared, so the length is 2 to 8 code points.",
+          "description": "SQL type char(8). Facts: length from the type lex.label_ref. char(8) pads to 8 bytes and its collation isn't known, so the length is 2 to 8 code points.",
           "type": "string",
           "minLength": 2,
           "maxLength": 8

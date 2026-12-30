@@ -26,13 +26,13 @@ const jsonText = (content: () => v.GenericSchema): v.GenericSchema<string> => {
 }
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape5b1bb7 = v.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 UTF-16 code units. */
+const shape4e7ada = v.object({
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8 UTF-16 code units. */
   sku: v.pipe(v.string(), v.maxLength(8)),
   qty: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(255)),
 })
 
-export const KitSheetsResult1PartSchema = shape5b1bb7
+export const KitSheetsResult1PartSchema = shape4e7ada
 export type KitSheetsResult1Part = v.InferOutput<typeof KitSheetsResult1PartSchema>
 
 export const KitSheetsResult1CardSchema = v.object({
@@ -40,7 +40,7 @@ export const KitSheetsResult1CardSchema = v.object({
 })
 export type KitSheetsResult1Card = v.InferOutput<typeof KitSheetsResult1CardSchema>
 
-export const KitSheetsResult1CopiedItemSchema = shape5b1bb7
+export const KitSheetsResult1CopiedItemSchema = shape4e7ada
 export type KitSheetsResult1CopiedItem = v.InferOutput<typeof KitSheetsResult1CopiedItemSchema>
 
 export const KitSheetsResult1RowSchema = v.object({
@@ -51,7 +51,7 @@ export const KitSheetsResult1RowSchema = v.object({
 })
 export type KitSheetsResult1Row = v.InferOutput<typeof KitSheetsResult1RowSchema>
 
-export const KitSheetsResult2PartsSchema = shape5b1bb7
+export const KitSheetsResult2PartsSchema = shape4e7ada
 export type KitSheetsResult2Parts = v.InferOutput<typeof KitSheetsResult2PartsSchema>
 
 export const KitSheetsResult2RowSchema = v.object({

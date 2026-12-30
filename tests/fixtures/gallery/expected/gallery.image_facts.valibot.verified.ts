@@ -16,13 +16,13 @@ export const ImageFactsRowSchema = v.object({
   from_hex: v.pipe(v.instance(Buffer), v.maxLength(4)),
   from_bare_hex: v.instance(Buffer),
   /**
-   * varchar(66) counts bytes and its collation isn't declared, so the length is at most 66 UTF-16 code units.
+   * varchar(66) counts bytes and its collation isn't known, so the length is at most 66 UTF-16 code units.
    * Its type is varchar(66), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
    * Why: haruspex explain gallery.image_facts checksum_hex
    */
   checksum_hex: v.pipe(v.string(), v.maxLength(66)),
   /**
-   * varchar(18) counts bytes and its collation isn't declared, so the length is at most 18 UTF-16 code units.
+   * varchar(18) counts bytes and its collation isn't known, so the length is at most 18 UTF-16 code units.
    * Its type is varchar(18), where gallery.product_image.row_version is timestamp: what it is computed with makes it another type.
    * Why: haruspex explain gallery.image_facts version_hex
    */
@@ -46,7 +46,7 @@ export const ImageFactsRowSchema = v.object({
   doubled: v.pipe(v.instance(Buffer), v.length(64)),
   joined: v.pipe(v.instance(Buffer), v.maxLength(3)),
   /**
-   * varchar(33) counts bytes and its collation isn't declared, so the length is at most 33 UTF-16 code units.
+   * varchar(33) counts bytes and its collation isn't known, so the length is at most 33 UTF-16 code units.
    * Its type is varchar(33), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
    * Why: haruspex explain gallery.image_facts as_text
    */
@@ -57,7 +57,7 @@ export const ImageFactsRowSchema = v.object({
    */
   checksum_part: v.pipe(v.instance(Buffer), v.maxLength(4)),
   /**
-   * varchar(16) counts bytes and its collation isn't declared, so the length is at most 16 UTF-16 code units.
+   * varchar(16) counts bytes and its collation isn't known, so the length is at most 16 UTF-16 code units.
    * Its type is varchar(16), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
    * Why: haruspex explain gallery.image_facts checksum_left
    */

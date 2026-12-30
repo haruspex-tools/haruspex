@@ -24,8 +24,8 @@ result of the same column are different values in JavaScript, as a date's are.
 
 **Alternatives.**
 - *`z.instanceof(Uint8Array)`*, which a browser has and Node's types needn't be loaded for. It would accept a `Uint8Array` the
-  driver then refuses as a parameter, and the driver never hands one over. A module that holds a binary value in a rowset or a
-  parameter already runs beside the driver, in Node, whose types name `Buffer`. A module of JSON results alone names neither.
+  driver then refuses as a parameter, and the driver never hands one over. So a module that holds a binary value in a rowset or a
+  parameter needs Node's types to compile and a `Buffer` to load, and browser code can't import it as it can any other. The guide says so. A module of JSON results alone names neither.
 - *Decode base64 in the schema* (`z.base64().transform(…)`), so both encodings give a `Buffer`. The schemas check what arrives and
   don't change it, as for dates (decision 0055's reasoning for what is sent applies to what is read too): a team decodes where it
   needs the bytes.

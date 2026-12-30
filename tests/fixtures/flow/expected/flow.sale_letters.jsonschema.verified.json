@@ -17,7 +17,7 @@
       "type": "object",
       "properties": {
         "letters": {
-          "description": "SQL type varchar(12). varchar(12) counts bytes and its collation isn't declared, so the length is at most 12 code points. May be null: unknown (procedures/sale_letters.sql:11:20). May be null: it rests on a value whose type is unknown, so nothing is proved of it (unknown). Why: haruspex explain flow.sale_letters letters",
+          "description": "SQL type varchar(12). varchar(12) counts bytes and its collation isn't known, so the length is at most 12 code points. May be null: unknown (procedures/sale_letters.sql:11:20). May be null: it rests on a value whose type is unknown, so nothing is proved of it (unknown). Why: haruspex explain flow.sale_letters letters",
           "type": [
             "string",
             "null"
@@ -40,18 +40,18 @@
           "maxLength": 200
         },
         "code": {
-          "description": "SQL type char(5). char(5) pads to 5 bytes and its collation isn't declared, so the length is 2 to 5 code points.",
+          "description": "SQL type char(5). char(5) pads to 5 bytes and its collation isn't known, so the length is 2 to 5 code points.",
           "type": "string",
           "minLength": 2,
           "maxLength": 5
         },
         "plain": {
-          "description": "SQL type varchar(10). varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 code points.",
+          "description": "SQL type varchar(10). varchar(10) counts bytes and its collation isn't known, so the length is at most 10 code points.",
           "type": "string",
           "maxLength": 10
         },
         "codes": {
-          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 code points. May be null: null-literal (procedures/sale_letters.sql:15:50). May be null: it is, or may be, the NULL literal (null-literal). Why: haruspex explain flow.sale_letters codes",
+          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't known, so the length is at most 20 code points. May be null: null-literal (procedures/sale_letters.sql:15:50). May be null: it is, or may be, the NULL literal (null-literal). Why: haruspex explain flow.sale_letters codes",
           "type": [
             "string",
             "null"

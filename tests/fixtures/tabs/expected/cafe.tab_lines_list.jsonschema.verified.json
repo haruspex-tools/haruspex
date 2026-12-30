@@ -46,7 +46,7 @@
           "maximum": 99999999999999999.99
         },
         "code": {
-          "description": "SQL type char(4). char(4) pads to 4 bytes and its collation isn't declared, so the length is 1 to 4 code points. May be null: nullable-column (cafe.tab_lines.code).",
+          "description": "SQL type char(4). char(4) pads to 4 bytes and its collation isn't known, so the length is 1 to 4 code points. May be null: nullable-column (cafe.tab_lines.code).",
           "type": [
             "string",
             "null"

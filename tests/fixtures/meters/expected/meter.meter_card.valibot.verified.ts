@@ -34,7 +34,7 @@ export type MeterCardCardDay = v.InferOutput<typeof MeterCardCardDaySchema>
 
 export const MeterCardCardSchema = v.object({
   id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units. */
   label: v.pipe(v.string(), v.maxLength(20)),
   readings: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**

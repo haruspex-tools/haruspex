@@ -56,7 +56,7 @@
           "maximum": 2147483647
         },
         "sku": {
-          "description": "SQL type varchar(8). varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 code points.",
+          "description": "SQL type varchar(8). varchar(8) counts bytes and its collation isn't known, so the length is at most 8 code points.",
           "type": "string",
           "maxLength": 8
         },

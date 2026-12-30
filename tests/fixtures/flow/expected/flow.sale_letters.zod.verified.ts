@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 export const SaleLettersRowSchema = z.object({
   /**
-   * varchar(12) counts bytes and its collation isn't declared, so the length is at most 12.
+   * varchar(12) counts bytes and its collation isn't known, so the length is at most 12.
    * May be null: it rests on a value whose type is unknown, so nothing is proved of it (unknown).
    * Why: haruspex explain flow.sale_letters letters
    */
@@ -19,12 +19,12 @@ export const SaleLettersRowSchema = z.object({
    * Why: haruspex explain flow.sale_letters since
    */
   since: z.string().max(200).nullable(),
-  /** char(5) pads to 5 bytes and its collation isn't declared, so the length is 2 to 5 code points. */
+  /** char(5) pads to 5 bytes and its collation isn't known, so the length is 2 to 5 code points. */
   code: z.string().min(2).max(5),
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   plain: z.string().max(10),
   /**
-   * varchar(20) counts bytes and its collation isn't declared, so the length is at most 20.
+   * varchar(20) counts bytes and its collation isn't known, so the length is at most 20.
    * May be null: it is, or may be, the NULL literal (null-literal).
    * Why: haruspex explain flow.sale_letters codes
    */

@@ -20,11 +20,11 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 }
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape1bf8fd = v.object({
+const shapeba2af5 = v.object({
   sale_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   amount: v.nullable(v.pipe(v.number(), v.finite(), v.minValue(-9999999.99), v.maxValue(9999999.99), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01"))),
   touched: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(255)),
-  /** varchar(7) counts bytes and its collation isn't declared, so the length is at most 7 UTF-16 code units. */
+  /** varchar(7) counts bytes and its collation isn't known, so the length is at most 7 UTF-16 code units. */
   channel: v.pipe(v.string(), v.maxLength(7)),
 })
 
@@ -33,7 +33,7 @@ const shape1bf8fd = v.object({
  * amount: To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
  * amount: Why: haruspex explain flow.sale_adjustments '#1.amount'
  */
-export const SaleAdjustmentsResult1RowSchema = shape1bf8fd
+export const SaleAdjustmentsResult1RowSchema = shapeba2af5
 export type SaleAdjustmentsResult1Row = v.InferOutput<typeof SaleAdjustmentsResult1RowSchema>
 
 /**
@@ -43,7 +43,7 @@ export type SaleAdjustmentsResult1Row = v.InferOutput<typeof SaleAdjustmentsResu
  * amount: To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
  * amount: Why: haruspex explain flow.sale_adjustments '#2.amount'
  */
-export const SaleAdjustmentsResult2RowSchema = shape1bf8fd
+export const SaleAdjustmentsResult2RowSchema = shapeba2af5
 export type SaleAdjustmentsResult2Row = v.InferOutput<typeof SaleAdjustmentsResult2RowSchema>
 
 export const SaleAdjustmentsResult3RowSchema = v.object({

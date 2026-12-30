@@ -11,7 +11,7 @@ import { z } from 'zod'
 export const MemberPrefsResult1RowSchema = z.object({
   member_id: z.int32(),
   /**
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10.
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
    * Why: haruspex explain rink.member_prefs '#1.theme'
    */

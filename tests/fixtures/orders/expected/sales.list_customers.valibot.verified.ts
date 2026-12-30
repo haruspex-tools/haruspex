@@ -10,7 +10,7 @@ export const ListCustomersRowSchema = v.object({
   id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   name: v.pipe(v.string(), v.maxLength(100)),
   email: v.nullable(v.pipe(v.string(), v.maxLength(256))),
-  /** char(2) counts bytes and its collation isn't declared, so the length is at most 2 UTF-16 code units. */
+  /** char(2) counts bytes and its collation isn't known, so the length is at most 2 UTF-16 code units. */
   region: v.nullable(v.pipe(v.string(), v.maxLength(2))),
   createdAt: v.date(),
 })

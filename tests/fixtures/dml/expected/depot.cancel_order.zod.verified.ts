@@ -11,12 +11,12 @@ import { z } from 'zod'
 export const CancelOrderResult1RowSchema = z.object({
   /**
    * One of "open", "picked", "cancelled", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10.
    */
   was: z.string().max(10),
   /**
    * One of "open", "picked", "cancelled", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10.
    */
   now: z.string().max(10),
   note: z.string().max(200).nullable(),

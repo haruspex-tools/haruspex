@@ -32,7 +32,7 @@
           "maxLength": 50
         },
         "email": {
-          "description": "SQL type varchar(100). varchar(100) counts bytes and its collation isn't declared, so the length is at most 100 code points. May be null: nullable-column (mart.customer.email).",
+          "description": "SQL type varchar(100). varchar(100) counts bytes and its collation isn't known, so the length is at most 100 code points. May be null: nullable-column (mart.customer.email).",
           "type": [
             "string",
             "null"

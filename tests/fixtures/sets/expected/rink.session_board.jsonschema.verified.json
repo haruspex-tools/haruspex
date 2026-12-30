@@ -38,7 +38,7 @@
       "type": "object",
       "properties": {
         "name": {
-          "description": "SQL type varchar(40). varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 code points.",
+          "description": "SQL type varchar(40). varchar(40) counts bytes and its collation isn't known, so the length is at most 40 code points.",
           "type": "string",
           "maxLength": 40
         },
@@ -64,7 +64,7 @@
           "maximum": 2147483647
         },
         "kind": {
-          "description": "SQL type varchar(8). Facts: values from the check rink.ck_session_kind. One of \"public\", \"lesson\", \"hockey\", as the database compares strings. varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 code points.",
+          "description": "SQL type varchar(8). Facts: values from the check rink.ck_session_kind. One of \"public\", \"lesson\", \"hockey\", as the database compares strings. varchar(8) counts bytes and its collation isn't known, so the length is at most 8 code points.",
           "type": "string",
           "maxLength": 8
         },
@@ -87,7 +87,7 @@
       "type": "object",
       "properties": {
         "contact": {
-          "description": "SQL type varchar(80). varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 code points. Left out when null: nullable-column (rink.member.email), nullable-column (rink.guest.phone).",
+          "description": "SQL type varchar(80). varchar(80) counts bytes and its collation isn't known, so the length is at most 80 code points. Left out when null: nullable-column (rink.member.email), nullable-column (rink.guest.phone).",
           "type": "string",
           "maxLength": 80
         }

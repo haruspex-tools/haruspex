@@ -26,7 +26,7 @@ const jsonText = (content: () => v.GenericSchema): v.GenericSchema<string> => {
 }
 
 export const ProductRefsResult1RefSchema = v.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   system: v.nullable(v.pipe(v.string(), v.maxLength(10))),
   id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
 })

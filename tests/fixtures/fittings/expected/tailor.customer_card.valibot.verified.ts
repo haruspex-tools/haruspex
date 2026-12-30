@@ -22,12 +22,12 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 export const CustomerCardRowSchema = v.object({
   customer_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   name: v.pipe(v.string(), v.maxLength(40)),
-  /** varchar(60) counts bytes and its collation isn't declared, so the length is at most 60 UTF-16 code units. */
+  /** varchar(60) counts bytes and its collation isn't known, so the length is at most 60 UTF-16 code units. */
   email: v.pipe(v.string(), v.maxLength(60)),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units. */
   phone: v.nullable(v.pipe(v.string(), v.maxLength(20))),
   band: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(255)),
-  /** char(3) counts bytes and its collation isn't declared, so the length is at most 3 UTF-16 code units. */
+  /** char(3) counts bytes and its collation isn't known, so the length is at most 3 UTF-16 code units. */
   size_code: v.pipe(v.string(), v.maxLength(3)),
   chest_cm: v.pipe(v.number(), v.finite(), v.minValue(-9999.9), v.maxValue(9999.9), v.check((value) => isMultipleOf(value, 1n, -1), "Not a multiple of 0.1")),
   born: v.nullable(v.date()),

@@ -136,7 +136,7 @@ internal static partial class Facets
 
     /// <summary>
     /// Why a length isn't exact in code units, when it isn't: one in bytes of a collation whose characters may take more than one
-    /// byte that isn't UTF-8, which Valibot counts, or one whose collation isn't declared. Null for an exact one.
+    /// byte that isn't UTF-8, which Valibot counts, or one whose collation isn't known: none is declared, or the value is computed, and haruspex doesn't follow a computed value's. Null for an exact one.
     /// </summary>
     private static ValibotNote? LengthNote(string sql, IrLength length)
     {
@@ -144,7 +144,7 @@ internal static partial class Facets
         if (length.Unit != IrLengthUnit.Bytes || length.Encoding is IrByteEncoding.SingleByte or IrByteEncoding.Utf8 || (length.IsFixed && length.FewestUtf16Units == length.Value))
             return null;
         var counts = length.IsFixed ? $"{sql} pads to {length.Value} bytes" : $"{sql} counts bytes";
-        var why = length.Encoding == IrByteEncoding.DoubleByte ? "its double-byte collation takes up to two a character" : "its collation isn't declared";
+        var why = length.Encoding == IrByteEncoding.DoubleByte ? "its double-byte collation takes up to two a character" : "its collation isn't known";
         var range = length.IsFixed ? $"{length.FewestUtf16Units} to {Units(length.Value)}" : $"at most {Units(length.Value)}";
         return new ValibotNote($"{counts} and {why}, so the length is {range}.", ValibotCaveat.ByteLengths);
     }

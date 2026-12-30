@@ -14,7 +14,7 @@ export type CteEndsWithItsStatementResult1Row = v.InferOutput<typeof CteEndsWith
 
 export const CteEndsWithItsStatementResult2RowSchema = v.object({
   shelf_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   label: v.pipe(v.string(), v.maxLength(10)),
 })
 export type CteEndsWithItsStatementResult2Row = v.InferOutput<typeof CteEndsWithItsStatementResult2RowSchema>

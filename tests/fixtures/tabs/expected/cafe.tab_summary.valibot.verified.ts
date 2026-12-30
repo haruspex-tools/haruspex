@@ -25,7 +25,7 @@ export const TabSummaryRowSchema = v.object({
   tab_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   name: v.pipe(v.string(), v.maxLength(40)),
   display_name: v.pipe(v.string(), v.maxLength(40)),
-  /** varchar(15) counts bytes and its collation isn't declared, so the length is at most 15 UTF-16 code units. */
+  /** varchar(15) counts bytes and its collation isn't known, so the length is at most 15 UTF-16 code units. */
   phone: v.pipe(v.string(), v.maxLength(15)),
   items: v.pipe(v.string(), v.regex(/^(0|-?[1-9]\d{0,18})$/), v.check((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, "Outside the range of bigint")),
   /**
@@ -57,13 +57,13 @@ export const TabSummaryRowSchema = v.object({
    */
   due: v.nullable(v.pipe(v.number(), v.finite(), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01"))),
   /**
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units.
    * Its type is varchar(10), where cafe.tab.opened_at is datetime2(0): what it is computed with makes it another type.
    * Why: haruspex explain cafe.tab_summary opened_on
    */
   opened_on: v.pipe(v.string(), v.maxLength(10)),
   /**
-   * varchar(19) counts bytes and its collation isn't declared, so the length is at most 19 UTF-16 code units.
+   * varchar(19) counts bytes and its collation isn't known, so the length is at most 19 UTF-16 code units.
    * Its type is varchar(19), where cafe.tab.closed_at is datetime2(0): what it is computed with makes it another type.
    * Why: haruspex explain cafe.tab_summary closed_text
    */

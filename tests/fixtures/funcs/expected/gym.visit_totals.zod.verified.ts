@@ -11,7 +11,7 @@ import { z } from 'zod'
 export const VisitTotalsResult1RowSchema = z.object({
   /**
    * One of "basic", "plus", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10.
    */
   plan_name: z.string().max(10),
   /**
@@ -20,7 +20,7 @@ export const VisitTotalsResult1RowSchema = z.object({
    */
   nicknames: z.string().max(4000).nullable(),
   /**
-   * varchar(8000) counts bytes and its collation isn't declared, so the length is at most 8000.
+   * varchar(8000) counts bytes and its collation isn't known, so the length is at most 8000.
    * Its type is varchar(8000), where gym.member.name is varchar(40): what it is computed with makes it another type.
    * Why: haruspex explain gym.visit_totals '#1.names'
    */
@@ -35,7 +35,7 @@ export type VisitTotalsResult1Row = z.infer<typeof VisitTotalsResult1RowSchema>
 
 export const VisitTotalsResult2RowSchema = z.object({
   /**
-   * varchar(8000) counts bytes and its collation isn't declared, so the length is at most 8000.
+   * varchar(8000) counts bytes and its collation isn't known, so the length is at most 8000.
    * Its type is varchar(8000), where gym.visit.minutes is int: what it is computed with makes it another type.
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
@@ -49,7 +49,7 @@ export const VisitTotalsResult2RowSchema = z.object({
    */
   all_prefs: z.string().nullable(),
   /**
-   * varchar(8000) counts bytes and its collation isn't declared, so the length is at most 8000.
+   * varchar(8000) counts bytes and its collation isn't known, so the length is at most 8000.
    * Its type is varchar(8000), where gym.member.name is varchar(40): what it is computed with makes it another type.
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.

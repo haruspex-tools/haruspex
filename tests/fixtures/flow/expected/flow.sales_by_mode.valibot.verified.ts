@@ -38,7 +38,7 @@ export const SalesByModeResult1Row3Schema = v.object({
   name: v.pipe(v.string(), v.maxLength(30)),
   /**
    * One of "NTH", "STH", "EST", "WST", as the database compares strings.
-   * char(3) pads to 3 bytes and its collation isn't declared, so the length is 1 to 3 UTF-16 code units.
+   * char(3) pads to 3 bytes and its collation isn't known, so the length is 1 to 3 UTF-16 code units.
    */
   code: v.pipe(v.string(), v.minLength(1), v.maxLength(3)),
 })
@@ -47,7 +47,7 @@ export type SalesByModeResult1Row3 = v.InferOutput<typeof SalesByModeResult1Row3
 export const SalesByModeResult2RowSchema = v.object({
   /**
    * One of "NTH", "STH", "EST", "WST", as the database compares strings.
-   * char(3) pads to 3 bytes and its collation isn't declared, so the length is 1 to 3 UTF-16 code units.
+   * char(3) pads to 3 bytes and its collation isn't known, so the length is 1 to 3 UTF-16 code units.
    */
   code: v.pipe(v.string(), v.minLength(1), v.maxLength(3)),
   name: v.pipe(v.string(), v.maxLength(30)),

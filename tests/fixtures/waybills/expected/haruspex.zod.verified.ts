@@ -50,9 +50,11 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
     }
     return undefined
   }
+  // JSON.stringify's own type leaves out the undefined it gives for a value it writes nothing for.
+  const write = (item: unknown): string | undefined => JSON.stringify(item)
   let text: string | undefined
   try {
-    text = JSON.stringify(value)
+    text = write(value)
   } catch (error) {
     // JSON.stringify again, only on failure, to find a bigint's path; a cycle's message names its property.
     const parents = new WeakMap<object, readonly [object, string]>()
@@ -234,8 +236,8 @@ export const DatedSlotSchema = z.array(DatedSlotRowSchema)
 export type DatedSlot = z.infer<typeof DatedSlotSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape44e30c = z.object({
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
+const shape7f196c = z.object({
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20. */
   sku: z.string().max(20).nullable(),
 })
 
@@ -243,7 +245,7 @@ const shape44e30c = z.object({
  * sku: May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
  * sku: Why: haruspex explain ship.dispatch sku
  */
-export const DispatchRowSchema = shape44e30c
+export const DispatchRowSchema = shape7f196c
 export type DispatchRow = z.infer<typeof DispatchRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
@@ -270,12 +272,12 @@ export const DispatchSchema = z.array(DispatchRowSchema)
 export type Dispatch = z.infer<typeof DispatchSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapea2adee = z.object({
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
+const shapecae01f = z.object({
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20. */
   sku: z.string().max(20),
 })
 
-export const EarlyExitRowSchema = shapea2adee
+export const EarlyExitRowSchema = shapecae01f
 export type EarlyExitRow = z.infer<typeof EarlyExitRowSchema>
 
 /**
@@ -368,7 +370,7 @@ export type FirstDepot = z.infer<typeof FirstDepotSchema>
 
 export const ListStopsRowSchema = z.object({
   /**
-   * char(3) pads to 3 bytes and its collation isn't declared, so the length is 1 to 3 code points.
+   * char(3) pads to 3 bytes and its collation isn't known, so the length is 1 to 3 code points.
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.code` may be left out, as the schema doesn't require it.
    * Why: haruspex explain ship.list_stops code
    */
@@ -405,7 +407,7 @@ export type ListStops = z.infer<typeof ListStopsSchema>
  * sku: May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
  * sku: Why: haruspex explain ship.load_lines sku
  */
-export const LoadLinesRowSchema = shape44e30c
+export const LoadLinesRowSchema = shape7f196c
 export type LoadLinesRow = z.infer<typeof LoadLinesRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
@@ -503,8 +505,8 @@ export const MaybeRouteSchema = z.array(MaybeRouteRowSchema).max(1, { error: "Ex
 export type MaybeRoute = z.infer<typeof MaybeRouteSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape85b7e2 = z.object({
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
+const shape75e769 = z.object({
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20. */
   sku: z.string().max(20),
   qty: z.int32().nullable(),
 })
@@ -513,7 +515,7 @@ const shape85b7e2 = z.object({
  * qty: May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.qty` may be left out, as the schema doesn't require it.
  * qty: Why: haruspex explain ship.narrow_lines qty
  */
-export const NarrowLinesRowSchema = shape85b7e2
+export const NarrowLinesRowSchema = shape75e769
 export type NarrowLinesRow = z.infer<typeof NarrowLinesRowSchema>
 
 export const NarrowLinesLinesSchema = z.object({
@@ -537,7 +539,7 @@ export type NarrowLinesParams = z.input<typeof NarrowLinesParamsSchema>
 export const NarrowLinesSchema = z.array(NarrowLinesRowSchema)
 export type NarrowLines = z.infer<typeof NarrowLinesSchema>
 
-export const OpenLinesRowSchema = shapea2adee
+export const OpenLinesRowSchema = shapecae01f
 export type OpenLinesRow = z.infer<typeof OpenLinesRowSchema>
 
 export const OpenLinesLinesSchema = z.looseObject({
@@ -587,7 +589,7 @@ export type PatternedLines = z.infer<typeof PatternedLinesSchema>
  * qty: May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.qty` is not a key the type lists, and the object may hold others of any value.
  * qty: Why: haruspex explain ship.place_lines qty
  */
-export const PlaceLinesRowSchema = shape85b7e2
+export const PlaceLinesRowSchema = shape75e769
 export type PlaceLinesRow = z.infer<typeof PlaceLinesRowSchema>
 
 /**
@@ -777,7 +779,7 @@ export type TagParcelParams = z.input<typeof TagParcelParamsSchema>
 export const TagParcelSchema = z.array(TagParcelRowSchema).length(1, { error: "Expected exactly one row" })
 export type TagParcel = z.infer<typeof TagParcelSchema>
 
-export const TopLineRowSchema = shapea2adee
+export const TopLineRowSchema = shapecae01f
 export type TopLineRow = z.infer<typeof TopLineRowSchema>
 
 /**

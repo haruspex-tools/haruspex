@@ -15,12 +15,12 @@
       "type": "object",
       "properties": {
         "status": {
-          "description": "SQL type varchar(3). varchar(3) counts bytes and its collation isn't declared, so the length is at most 3 code points. Its type is varchar(3), where desk.job.status is char(1): what it is computed with makes it another type. Why: haruspex explain desk.status_totals status",
+          "description": "SQL type varchar(3). varchar(3) counts bytes and its collation isn't known, so the length is at most 3 code points. Its type is varchar(3), where desk.job.status is char(1): what it is computed with makes it another type. Why: haruspex explain desk.status_totals status",
           "type": "string",
           "maxLength": 3
         },
         "filter": {
-          "description": "SQL type varchar(3). varchar(3) counts bytes and its collation isn't declared, so the length is at most 3 code points.",
+          "description": "SQL type varchar(3). varchar(3) counts bytes and its collation isn't known, so the length is at most 3 code points.",
           "type": "string",
           "maxLength": 3
         },

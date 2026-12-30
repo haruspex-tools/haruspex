@@ -88,7 +88,7 @@
           "maxLength": 60
         },
         "isbn": {
-          "description": "SQL type char(13). char(13) counts bytes and its collation isn't declared, so the length is at most 13 code points. Left out when null: nullable-column (pay.book.isbn).",
+          "description": "SQL type char(13). char(13) counts bytes and its collation isn't known, so the length is at most 13 code points. Left out when null: nullable-column (pay.book.isbn).",
           "type": "string",
           "maxLength": 13
         },

@@ -8,7 +8,7 @@ import * as v from 'valibot'
 
 export const CustomerActivityResult1RowSchema = v.object({
   customer_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(100) counts bytes and its collation isn't declared, so the length is at most 100 UTF-16 code units. */
+  /** varchar(100) counts bytes and its collation isn't known, so the length is at most 100 UTF-16 code units. */
   contact: v.nullable(v.pipe(v.string(), v.maxLength(100))),
   purchases: v.pipe(v.string(), v.regex(/^(0|-?[1-9]\d{0,18})$/), v.check((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, "Outside the range of bigint")),
   /**

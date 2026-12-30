@@ -21,7 +21,7 @@
           "maximum": 2147483647
         },
         "described": {
-          "description": "SQL type varchar(44). varchar(44) counts bytes and its collation isn't declared, so the length is at most 44 code points. Its type is varchar(44), where meter.meter.label is varchar(20) and meter.meter.site is varchar(20): what it is computed with makes it another type. Why: haruspex explain meter.usage_summary described",
+          "description": "SQL type varchar(44). varchar(44) counts bytes and its collation isn't known, so the length is at most 44 code points. Its type is varchar(44), where meter.meter.label is varchar(20) and meter.meter.site is varchar(20): what it is computed with makes it another type. Why: haruspex explain meter.usage_summary described",
           "type": "string",
           "maxLength": 44
         },

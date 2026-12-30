@@ -92,8 +92,8 @@ public class ZodFacetsTests
     [InlineData("varchar(5)", 5, false, IrLengthUnit.Bytes, IrByteEncoding.DoubleByte, "z.string().max(5) // varchar(5) counts bytes and its double-byte collation takes up to two a character, so the length is at most 5.")]
     [InlineData("char(5)", 5, true, IrLengthUnit.Bytes, IrByteEncoding.DoubleByte, "z.string().min(3).max(5) // char(5) pads to 5 bytes and its double-byte collation takes up to two a character, so the length is 3 to 5 code points.")]
     // With no collation declared, only what holds in every encoding.
-    [InlineData("varchar(5)", 5, false, IrLengthUnit.Bytes, IrByteEncoding.Unknown, "z.string().max(5) // varchar(5) counts bytes and its collation isn't declared, so the length is at most 5.")]
-    [InlineData("char(5)", 5, true, IrLengthUnit.Bytes, IrByteEncoding.Unknown, "z.string().min(2).max(5) // char(5) pads to 5 bytes and its collation isn't declared, so the length is 2 to 5 code points.")]
+    [InlineData("varchar(5)", 5, false, IrLengthUnit.Bytes, IrByteEncoding.Unknown, "z.string().max(5) // varchar(5) counts bytes and its collation isn't known, so the length is at most 5.")]
+    [InlineData("char(5)", 5, true, IrLengthUnit.Bytes, IrByteEncoding.Unknown, "z.string().min(2).max(5) // char(5) pads to 5 bytes and its collation isn't known, so the length is 2 to 5 code points.")]
     // A length a declaration gives in code points is Zod's own unit.
     [InlineData(null, 5, true, IrLengthUnit.CodePoints, IrByteEncoding.Unknown, "z.string().length(5)")]
     public void A_length_is_exact_only_where_every_character_is_one_code_point_of_what_it_counts(string? sql, int n, bool isFixed, IrLengthUnit unit, IrByteEncoding encoding, string zod)

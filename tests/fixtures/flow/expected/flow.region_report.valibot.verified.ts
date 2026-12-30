@@ -36,7 +36,7 @@ const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readon
 export const RegionReportRegionSchema = noArray(v.object({
   /**
    * One of "NTH", "STH", "EST", "WST", as the database compares strings.
-   * char(3) counts bytes and its collation isn't declared, so the length is at most 3 UTF-16 code units.
+   * char(3) counts bytes and its collation isn't known, so the length is at most 3 UTF-16 code units.
    * May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
@@ -58,7 +58,7 @@ export const RegionReportRowSchema = v.object({
   amount: v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(9999999.99), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01")),
   /**
    * One of "web", "store", "phone", as the database compares strings.
-   * varchar(6) counts bytes and its collation isn't declared, so the length is at most 6 UTF-16 code units.
+   * varchar(6) counts bytes and its collation isn't known, so the length is at most 6 UTF-16 code units.
    */
   channel: v.pipe(v.string(), v.maxLength(6)),
   /**

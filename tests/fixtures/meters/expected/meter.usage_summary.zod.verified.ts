@@ -10,7 +10,7 @@ import { z } from 'zod'
 export const UsageSummaryRowSchema = z.object({
   meter_id: z.int32(),
   /**
-   * varchar(44) counts bytes and its collation isn't declared, so the length is at most 44.
+   * varchar(44) counts bytes and its collation isn't known, so the length is at most 44.
    * Its type is varchar(44), where meter.meter.label is varchar(20) and meter.meter.site is varchar(20): what it is computed with makes it another type.
    * Why: haruspex explain meter.usage_summary described
    */

@@ -11,7 +11,7 @@ import * as v from 'valibot'
 export const MemberPrefsResult1RowSchema = v.object({
   member_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units.
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
    * Why: haruspex explain rink.member_prefs '#1.theme'
    */

@@ -47,7 +47,7 @@ export const TabReceiptItemSchema = v.object({
    */
   line: v.pipe(v.string(), v.maxLength(38)),
   /**
-   * varchar(16) counts bytes and its collation isn't declared, so the length is at most 16 UTF-16 code units.
+   * varchar(16) counts bytes and its collation isn't known, so the length is at most 16 UTF-16 code units.
    * Its type is varchar(16), where cafe.menu_item.short_code is char(4) and cafe.tab_item.tab_item_id is int: what it is computed with makes it another type.
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain cafe.tab_receipt 'items[].ref'

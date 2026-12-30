@@ -9,7 +9,7 @@
 import { z } from 'zod'
 
 export const OverlapsResult1RowSchema = z.object({
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80. */
   email: z.string().max(80).nullable(),
 })
 export type OverlapsResult1Row = z.infer<typeof OverlapsResult1RowSchema>
@@ -17,7 +17,7 @@ export type OverlapsResult1Row = z.infer<typeof OverlapsResult1RowSchema>
 export const OverlapsResult2RowSchema = z.object({
   /**
    * One of "hockey", "lesson", "public", as the database compares strings.
-   * varchar(8) counts bytes and its collation isn't declared, so the length is at most 8.
+   * varchar(8) counts bytes and its collation isn't known, so the length is at most 8.
    */
   kind: z.string().max(8),
 })

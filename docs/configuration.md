@@ -231,7 +231,7 @@ alone:
 
 - `"zod"`, the default: `haruspex.zod.ts`, a TypeScript module of Zod schemas and their types
   ([the Zod emitter](../src/Haruspex.Emit.Zod/README.md)).
-- `"valibot"`: `haruspex.valibot.ts`, the same checks as Valibot schemas and their types, under the same names, for an application
+- `"valibot"`: `haruspex.valibot.ts`, the same claims as Valibot schemas and their types, under the same names, for an application
   that uses Valibot rather than Zod; it needs Valibot 1.6.0 or a later 1.x
   ([the Valibot emitter](../src/Haruspex.Emit.Valibot/README.md),
   [decision 0197](decisions/0197-a-valibot-module-beside-the-zod-one.md), which states where it can't check as Zod does).
@@ -276,7 +276,7 @@ alone:
 ```
 
 **The functions belong on the server.** They take a connection, and a connection holds the database's credentials; and the
-database module is two files so that the schemas and types, which a browser may use, stay apart from the functions, which it
+database module is two files so that the schemas and types, which a browser may use ([binary values apart](database-module.md#two-files)), stay apart from the functions, which it
 must not. In a Next.js application they are for route handlers, server actions and server components. `"serverOnly": true`
 starts `haruspex.mssql.ts` with `import 'server-only'`, so that a build fails where client code imports it (install the
 `server-only` package); it needs `"mssql"` in `emit`, and is off by default, since haruspex assumes no framework. Tests that
@@ -1418,7 +1418,7 @@ export const GetOrderRowSchema = z.object({
   order_id: z.int32(),
   /** One of "open", "closed", "held", as the database compares strings. */
   status: z.string().max(10),
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   channel: z.string().max(10).nullable().optional(),    // only the newer database returns it
 })
 ```

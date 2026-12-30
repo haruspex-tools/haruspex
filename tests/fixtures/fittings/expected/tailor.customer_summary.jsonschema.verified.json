@@ -29,17 +29,17 @@
           "maximum": 2147483647
         },
         "size_label": {
-          "description": "SQL type varchar(5). varchar(5) counts bytes and its collation isn't declared, so the length is at most 5 code points. Its type is varchar(5), where tailor.customer.size_code is char(3): what it is computed with makes it another type. Why: haruspex explain tailor.customer_summary size_label",
+          "description": "SQL type varchar(5). varchar(5) counts bytes and its collation isn't known, so the length is at most 5 code points. Its type is varchar(5), where tailor.customer.size_code is char(3): what it is computed with makes it another type. Why: haruspex explain tailor.customer_summary size_label",
           "type": "string",
           "maxLength": 5
         },
         "size_cast": {
-          "description": "SQL type char(3). char(3) counts bytes and its collation isn't declared, so the length is at most 3 code points.",
+          "description": "SQL type char(3). char(3) counts bytes and its collation isn't known, so the length is at most 3 code points.",
           "type": "string",
           "maxLength": 3
         },
         "phone_or_none": {
-          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 code points.",
+          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't known, so the length is at most 20 code points.",
           "type": "string",
           "maxLength": 20
         },
@@ -57,7 +57,7 @@
           ]
         },
         "size_or_m10": {
-          "description": "SQL type varchar(3). varchar(3) counts bytes and its collation isn't declared, so the length is at most 3 code points. Its type is varchar(3), where tailor.customer.size_code is char(3): what it is computed with makes it another type. Why: haruspex explain tailor.customer_summary size_or_m10",
+          "description": "SQL type varchar(3). varchar(3) counts bytes and its collation isn't known, so the length is at most 3 code points. Its type is varchar(3), where tailor.customer.size_code is char(3): what it is computed with makes it another type. Why: haruspex explain tailor.customer_summary size_or_m10",
           "type": "string",
           "maxLength": 3
         },
@@ -71,7 +71,7 @@
           "maximum": 2147483647
         },
         "size_by_function": {
-          "description": "SQL type char(3). char(3) counts bytes and its collation isn't declared, so the length is at most 3 code points. May be null: function-result (procedures/customer_summary.sql:12:8). Its type is char(3), where tailor.customer.customer_id is int: what it is computed with makes it another type. May be null: it is a function's result, typed from its declared return type, which may be null (function-result). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain tailor.customer_summary size_by_function",
+          "description": "SQL type char(3). char(3) counts bytes and its collation isn't known, so the length is at most 3 code points. May be null: function-result (procedures/customer_summary.sql:12:8). Its type is char(3), where tailor.customer.customer_id is int: what it is computed with makes it another type. May be null: it is a function's result, typed from its declared return type, which may be null (function-result). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain tailor.customer_summary size_by_function",
           "type": [
             "string",
             "null"

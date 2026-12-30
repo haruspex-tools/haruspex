@@ -29,7 +29,7 @@ export const ComponentsNodePartSchema = z.object({
   name: z.string().max(30),
   /**
    * One of "part", "assembly", as the database compares strings.
-   * varchar(8) counts bytes and its collation isn't declared, so the length is at most 8.
+   * varchar(8) counts bytes and its collation isn't known, so the length is at most 8.
    */
   kind: z.string().max(8),
   unitCost: z.number().min(0).max(9999999.99).multipleOf(1e-2).optional(),

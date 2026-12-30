@@ -7,7 +7,7 @@
 import { z } from 'zod'
 
 export const NamedSourcesNestOrderDateNestLinesOfItemSchema = z.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8. */
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8. */
   sku: z.string().max(8),
 })
 export type NamedSourcesNestOrderDateNestLinesOfItem = z.infer<typeof NamedSourcesNestOrderDateNestLinesOfItemSchema>

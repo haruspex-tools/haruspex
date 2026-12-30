@@ -11,7 +11,7 @@ export const GuestTabListRowSchema = v.object({
   opened_at: v.date(),
   closed_at: v.nullable(v.date()),
   /**
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units.
    * Its type is varchar(10), where cafe.tab.closed_at is datetime2(0): what it is computed with makes it another type.
    * Why: haruspex explain cafe.guest_tab_list state
    */

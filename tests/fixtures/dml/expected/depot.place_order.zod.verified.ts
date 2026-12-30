@@ -12,7 +12,7 @@ export const PlaceOrderResult1RowSchema = z.object({
   order_id: z.int32(),
   /**
    * One of "open", "picked", "cancelled", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10.
    */
   status: z.string().max(10),
   note: z.string().max(200).nullable(),

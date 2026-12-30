@@ -23,12 +23,12 @@ const jsonText = (content: () => z.ZodType): z.ZodString => {
 }
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape596336 = z.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8. */
+const shapef987dd = z.object({
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8. */
   sku: z.string().max(8),
 })
 
-export const NestedDocumentsTreeItemLItemSchema = shape596336
+export const NestedDocumentsTreeItemLItemSchema = shapef987dd
 export type NestedDocumentsTreeItemLItem = z.infer<typeof NestedDocumentsTreeItemLItemSchema>
 
 export const NestedDocumentsTreeItemSchema = z.object({
@@ -37,7 +37,7 @@ export const NestedDocumentsTreeItemSchema = z.object({
 })
 export type NestedDocumentsTreeItem = z.infer<typeof NestedDocumentsTreeItemSchema>
 
-export const NestedDocumentsFirstLineTextLItemSchema = shape596336
+export const NestedDocumentsFirstLineTextLItemSchema = shapef987dd
 export type NestedDocumentsFirstLineTextLItem = z.infer<typeof NestedDocumentsFirstLineTextLItemSchema>
 
 export const NestedDocumentsFirstLineTextSchema = z.object({

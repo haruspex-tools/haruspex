@@ -16,7 +16,7 @@
       "type": "object",
       "properties": {
         "code": {
-          "description": "SQL type char(3). char(3) pads to 3 bytes and its collation isn't declared, so the length is 1 to 3 code points.",
+          "description": "SQL type char(3). char(3) pads to 3 bytes and its collation isn't known, so the length is 1 to 3 code points.",
           "type": "string",
           "minLength": 1,
           "maxLength": 3

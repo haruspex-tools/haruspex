@@ -25,7 +25,7 @@ export const LastPurchaseRowSchema = v.object({
   placed_on: v.nullable(v.date()),
   /**
    * One of "open", "paid", "sent", as the database compares strings.
-   * varchar(4) counts bytes and its collation isn't declared, so the length is at most 4 UTF-16 code units.
+   * varchar(4) counts bytes and its collation isn't known, so the length is at most 4 UTF-16 code units.
    * May be null: it comes from an OUTER APPLY whose query may return no row (unmatched-lateral-row).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain mart.last_purchase status

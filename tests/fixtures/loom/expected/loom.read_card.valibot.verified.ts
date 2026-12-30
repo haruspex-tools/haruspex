@@ -49,7 +49,7 @@ export const ReadCardRowSchema = v.object({
    */
   started: v.nullable(v.date()),
   /**
-   * char(3) pads to 3 bytes and its collation isn't declared, so the length is 1 to 3 UTF-16 code units.
+   * char(3) pads to 3 bytes and its collation isn't known, so the length is 1 to 3 UTF-16 code units.
    * May be null: XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null (xml-value).
    * Why: haruspex explain loom.read_card initials
    */
@@ -60,7 +60,7 @@ export const ReadCardRowSchema = v.object({
    */
   detail: v.nullable(v.pipe(v.string(), v.brand("Xml"))),
   /**
-   * varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units.
+   * varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units.
    * May be null: XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null (xml-value).
    * Why: haruspex explain loom.read_card note
    */

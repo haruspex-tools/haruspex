@@ -567,7 +567,7 @@ internal static class MssqlPrinter
         return function.Returned.Select((name, i) => name switch
         {
             "output" => (name, OutputType(function), name),
-            "returnValue" => (name, "number", "returnValue: response.returnValue"),
+            "returnValue" => (name, "number", "returnValue: response.returnValue as number"),
 
             // The sets come first, so a set's place among the fields is its place among the sets. A set's name is never output
             // or returnValue: FunctionPlanner refuses one (MssqlFunction.KeysBesideSets).

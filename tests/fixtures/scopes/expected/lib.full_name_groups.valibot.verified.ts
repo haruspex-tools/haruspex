@@ -15,7 +15,7 @@ export type FullNameGroupsResult1Row = v.InferOutput<typeof FullNameGroupsResult
 export const FullNameGroupsResult2RowSchema = v.object({
   member_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   name: v.pipe(v.string(), v.maxLength(40)),
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 UTF-16 code units. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80 UTF-16 code units. */
   email: v.nullable(v.pipe(v.string(), v.maxLength(80))),
   referred_by: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
   /**

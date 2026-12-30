@@ -11,7 +11,7 @@ import { z } from 'zod'
 export const ListOrdersRowSchema = z.object({
   order_id: z.int32(),
   placed_at: z.date(),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20. */
   status: z.string().max(20),
   /** The driver may round decimal(19,2) past its bounds in a row, so they are not checked. */
   total: z.number().multipleOf(1e-2),

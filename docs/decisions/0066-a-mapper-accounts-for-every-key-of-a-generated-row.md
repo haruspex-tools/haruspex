@@ -24,7 +24,9 @@ by its values: `'used'` when they are values, their own account when they are ob
 account that does too (`interface NodeAccount { …; children: NodeAccount }`), and a union of objects has an entry for every
 key of every variant. A `Date` is a value, not an object with keys, and so is a binary value's `Buffer`, matched as the
 `Uint8Array` it extends (added 23 Nov 2026: decision 0082 made a rowset's binary value a `Buffer` two days after this one, and
-the helper had taken it for an object whose every member needed an account). The file is types only, the same for every module, and needs
+the helper had taken it for an object whose every member needed an account). An XML value, a string with a brand
+([decision 0133](0133-an-xml-value-is-a-kind-of-its-own-a-branded-string.md)), is a value too. A tuple, such as a `JSON_ARRAY` or a row's unnamed columns, stays one: the mapper reads each item by its place, with that
+item's type. An account of a tuple's objects names the keys of all its items together, as a union's does. The file is types only, the same for every module, and needs
 `"zod"` beside it.
 
 **Context.** An application's own types differ from the generated rows by decisions the database can't make: an absent list

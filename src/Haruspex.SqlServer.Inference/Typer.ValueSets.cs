@@ -101,7 +101,7 @@ internal sealed partial class Typer
     /// </summary>
     /// <param name="value">The value.</param>
     /// <param name="to">The expression's type.</param>
-    /// <param name="beside">Whether the expression is a CASE, a COALESCE or an ISNULL of two or more <c>char</c> values (<see cref="HasTwoChars"/>).</param>
+    /// <param name="beside">Whether the expression is a CASE, a COALESCE, an ISNULL, a GREATEST or a LEAST of two or more <c>char</c> values (<see cref="HasTwoChars"/>).</param>
     private static bool PaddingCut(Value value, ScalarType to, bool beside) =>
         TypeOf(value) is { } from
         && (ConversionCuts(from, to) || (IsChar(from) && IsChar(to) && (beside || (from == to && value.Shape is ScalarShape { Type.Facets.Length.IsFixed: false }))));

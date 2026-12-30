@@ -8,7 +8,7 @@ import * as v from 'valibot'
 
 export const SaleLettersRowSchema = v.object({
   /**
-   * varchar(12) counts bytes and its collation isn't declared, so the length is at most 12 UTF-16 code units.
+   * varchar(12) counts bytes and its collation isn't known, so the length is at most 12 UTF-16 code units.
    * May be null: it rests on a value whose type is unknown, so nothing is proved of it (unknown).
    * Why: haruspex explain flow.sale_letters letters
    */
@@ -19,12 +19,12 @@ export const SaleLettersRowSchema = v.object({
    * Why: haruspex explain flow.sale_letters since
    */
   since: v.nullable(v.pipe(v.string(), v.maxLength(200))),
-  /** char(5) pads to 5 bytes and its collation isn't declared, so the length is 2 to 5 UTF-16 code units. */
+  /** char(5) pads to 5 bytes and its collation isn't known, so the length is 2 to 5 UTF-16 code units. */
   code: v.pipe(v.string(), v.minLength(2), v.maxLength(5)),
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   plain: v.pipe(v.string(), v.maxLength(10)),
   /**
-   * varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units.
+   * varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units.
    * May be null: it is, or may be, the NULL literal (null-literal).
    * Why: haruspex explain flow.sale_letters codes
    */

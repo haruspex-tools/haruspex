@@ -8,9 +8,9 @@ import { z } from 'zod'
 
 export const ContactsRowSchema = z.object({
   customer_id: z.int32(),
-  /** varchar(60) counts bytes and its collation isn't declared, so the length is at most 60. */
+  /** varchar(60) counts bytes and its collation isn't known, so the length is at most 60. */
   email: z.string().max(60),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20. */
   phone: z.string().max(20).nullable(),
 })
 export type ContactsRow = z.infer<typeof ContactsRowSchema>

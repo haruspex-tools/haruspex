@@ -54,10 +54,10 @@ export const ListSamplesWithNullsRowSchema = v.object({
   smallDt: v.nullable(v.pipe(v.string(), v.regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z)|(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?)$/), v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00$/))),
   legacyDt: v.nullable(v.pipe(v.string(), v.regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z)|(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?)$/), v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{2}[037])?$/))),
   guid: v.nullable(v.pipe(v.string(), v.regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/))),
-  /** char(5) counts bytes and its collation isn't declared, so the length is at most 5 UTF-16 code units. */
+  /** char(5) counts bytes and its collation isn't known, so the length is at most 5 UTF-16 code units. */
   code: v.nullable(v.pipe(v.string(), v.maxLength(5))),
   ncode: v.nullable(v.pipe(v.string(), v.length(5))),
-  /** varchar(5) counts bytes and its collation isn't declared, so the length is at most 5 UTF-16 code units. */
+  /** varchar(5) counts bytes and its collation isn't known, so the length is at most 5 UTF-16 code units. */
   vcode: v.nullable(v.pipe(v.string(), v.maxLength(5))),
   body: v.nullable(v.string()),
 })

@@ -212,7 +212,7 @@
       "type": "object",
       "properties": {
         "sku": {
-          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 code points. May be null: json-null-or-absent (procedures/load_lines.sql:3:40). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain ship.dispatch sku",
+          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't known, so the length is at most 20 code points. May be null: json-null-or-absent (procedures/load_lines.sql:3:40). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain ship.dispatch sku",
           "type": [
             "string",
             "null"
@@ -264,7 +264,7 @@
       "type": "object",
       "properties": {
         "sku": {
-          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 code points.",
+          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't known, so the length is at most 20 code points.",
           "type": "string",
           "maxLength": 20
         }
@@ -368,7 +368,7 @@
       "type": "object",
       "properties": {
         "code": {
-          "description": "SQL type char(3). char(3) pads to 3 bytes and its collation isn't declared, so the length is 1 to 3 code points. May be null: json-null-or-absent (procedures/list_stops.sql:3:58). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.code` may be left out, as the schema doesn't require it. Why: haruspex explain ship.list_stops code",
+          "description": "SQL type char(3). char(3) pads to 3 bytes and its collation isn't known, so the length is 1 to 3 code points. May be null: json-null-or-absent (procedures/list_stops.sql:3:58). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.code` may be left out, as the schema doesn't require it. Why: haruspex explain ship.list_stops code",
           "type": [
             "string",
             "null"
@@ -490,7 +490,7 @@
       "type": "object",
       "properties": {
         "sku": {
-          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 code points. May be null: json-null-or-absent (procedures/load_lines.sql:3:40). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain ship.load_lines sku",
+          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't known, so the length is at most 20 code points. May be null: json-null-or-absent (procedures/load_lines.sql:3:40). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). Why: haruspex explain ship.load_lines sku",
           "type": [
             "string",
             "null"
@@ -605,7 +605,7 @@
       "type": "object",
       "properties": {
         "sku": {
-          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 code points.",
+          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't known, so the length is at most 20 code points.",
           "type": "string",
           "maxLength": 20
         },
@@ -649,7 +649,7 @@
       "type": "object",
       "properties": {
         "sku": {
-          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 code points.",
+          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't known, so the length is at most 20 code points.",
           "type": "string",
           "maxLength": 20
         }
@@ -717,7 +717,7 @@
       "type": "object",
       "properties": {
         "sku": {
-          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 code points.",
+          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't known, so the length is at most 20 code points.",
           "type": "string",
           "maxLength": 20
         },
@@ -1036,7 +1036,7 @@
       "type": "object",
       "properties": {
         "sku": {
-          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 code points.",
+          "description": "SQL type varchar(20). varchar(20) counts bytes and its collation isn't known, so the length is at most 20 code points.",
           "type": "string",
           "maxLength": 20
         }

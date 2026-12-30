@@ -9,7 +9,7 @@ import { z } from 'zod'
 export const GetSaleAndBinRowSchema = z.object({
   sale_id: z.int32(),
   tonnes: z.int32(),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20. */
   label: z.string().max(20),
 })
 export type GetSaleAndBinRow = z.infer<typeof GetSaleAndBinRowSchema>

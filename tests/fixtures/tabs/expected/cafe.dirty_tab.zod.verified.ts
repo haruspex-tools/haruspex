@@ -7,16 +7,16 @@
 import { z } from 'zod'
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape499360 = z.object({
+const shape58621f = z.object({
   tab_id: z.int32(),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20. */
   note: z.string().max(20).nullable(),
 })
 
-export const DirtyTabResult1RowSchema = shape499360
+export const DirtyTabResult1RowSchema = shape58621f
 export type DirtyTabResult1Row = z.infer<typeof DirtyTabResult1RowSchema>
 
-export const DirtyTabResult2RowSchema = shape499360
+export const DirtyTabResult2RowSchema = shape58621f
 export type DirtyTabResult2Row = z.infer<typeof DirtyTabResult2RowSchema>
 
 /** cafe.dirty_tab: its parameters, checked before anything is sent. */

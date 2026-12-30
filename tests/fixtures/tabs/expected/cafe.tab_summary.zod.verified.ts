@@ -12,7 +12,7 @@ export const TabSummaryRowSchema = z.object({
   tab_id: z.int32(),
   name: z.string().max(40),
   display_name: z.string().max(40),
-  /** varchar(15) counts bytes and its collation isn't declared, so the length is at most 15. */
+  /** varchar(15) counts bytes and its collation isn't known, so the length is at most 15. */
   phone: z.string().max(15),
   items: z.string().regex(/^(0|-?[1-9]\d{0,18})$/).refine((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, { error: "Outside the range of bigint" }),
   /**
@@ -44,13 +44,13 @@ export const TabSummaryRowSchema = z.object({
    */
   due: z.number().multipleOf(1e-2).nullable(),
   /**
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10.
    * Its type is varchar(10), where cafe.tab.opened_at is datetime2(0): what it is computed with makes it another type.
    * Why: haruspex explain cafe.tab_summary opened_on
    */
   opened_on: z.string().max(10),
   /**
-   * varchar(19) counts bytes and its collation isn't declared, so the length is at most 19.
+   * varchar(19) counts bytes and its collation isn't known, so the length is at most 19.
    * Its type is varchar(19), where cafe.tab.closed_at is datetime2(0): what it is computed with makes it another type.
    * Why: haruspex explain cafe.tab_summary closed_text
    */

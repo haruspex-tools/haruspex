@@ -39,12 +39,12 @@
           "maximum": 2147483647
         },
         "code_left": {
-          "description": "SQL type varchar(5). varchar(5) counts bytes and its collation isn't declared, so the length is at most 5 code points. Its type is varchar(5), where gym.member.code is char(5): what it is computed with makes it another type. Why: haruspex explain gym.member_names '#1.code_left'",
+          "description": "SQL type varchar(5). varchar(5) counts bytes and its collation isn't known, so the length is at most 5 code points. Its type is varchar(5), where gym.member.code is char(5): what it is computed with makes it another type. Why: haruspex explain gym.member_names '#1.code_left'",
           "type": "string",
           "maxLength": 5
         },
         "code_trimmed": {
-          "description": "SQL type varchar(5). varchar(5) counts bytes and its collation isn't declared, so the length is at most 5 code points. Its type is varchar(5), where gym.member.code is char(5): what it is computed with makes it another type. Why: haruspex explain gym.member_names '#1.code_trimmed'",
+          "description": "SQL type varchar(5). varchar(5) counts bytes and its collation isn't known, so the length is at most 5 code points. Its type is varchar(5), where gym.member.code is char(5): what it is computed with makes it another type. Why: haruspex explain gym.member_names '#1.code_trimmed'",
           "type": "string",
           "maxLength": 5
         },
@@ -57,12 +57,12 @@
           "maxLength": 20
         },
         "name_unx": {
-          "description": "SQL type varchar(40). varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 code points.",
+          "description": "SQL type varchar(40). varchar(40) counts bytes and its collation isn't known, so the length is at most 40 code points.",
           "type": "string",
           "maxLength": 40
         },
         "code_upper": {
-          "description": "SQL type varchar(40). varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 code points. Its type is varchar(40), where gym.member.code is char(5): what it is computed with makes it another type. Why: haruspex explain gym.member_names '#1.code_upper'",
+          "description": "SQL type varchar(40). varchar(40) counts bytes and its collation isn't known, so the length is at most 40 code points. Its type is varchar(40), where gym.member.code is char(5): what it is computed with makes it another type. Why: haruspex explain gym.member_names '#1.code_upper'",
           "type": "string",
           "maxLength": 40
         },
@@ -75,12 +75,12 @@
           "maxLength": 20
         },
         "plan_lower": {
-          "description": "SQL type varchar(80). varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 code points. Its type is varchar(80), where gym.member.plan_name is varchar(10): what it is computed with makes it another type. Why: haruspex explain gym.member_names '#1.plan_lower'",
+          "description": "SQL type varchar(80). varchar(80) counts bytes and its collation isn't known, so the length is at most 80 code points. Its type is varchar(80), where gym.member.plan_name is varchar(10): what it is computed with makes it another type. Why: haruspex explain gym.member_names '#1.plan_lower'",
           "type": "string",
           "maxLength": 80
         },
         "name_start": {
-          "description": "SQL type varchar(24). varchar(24) counts bytes and its collation isn't declared, so the length is at most 24 code points. Its type is varchar(24), where gym.member.name is varchar(40): what it is computed with makes it another type. Why: haruspex explain gym.member_names '#1.name_start'",
+          "description": "SQL type varchar(24). varchar(24) counts bytes and its collation isn't known, so the length is at most 24 code points. Its type is varchar(24), where gym.member.name is varchar(40): what it is computed with makes it another type. Why: haruspex explain gym.member_names '#1.name_start'",
           "type": "string",
           "maxLength": 24
         },
@@ -93,7 +93,7 @@
           "maxLength": 8
         },
         "name_rest": {
-          "description": "SQL type varchar(40). varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 code points.",
+          "description": "SQL type varchar(40). varchar(40) counts bytes and its collation isn't known, so the length is at most 40 code points.",
           "type": "string",
           "maxLength": 40
         },
@@ -135,7 +135,7 @@
           "maximum": 2147483647
         },
         "name_doubled": {
-          "description": "SQL type varchar(8000). varchar(8000) counts bytes and its collation isn't declared, so the length is at most 8000 code points. Its type is varchar(8000), where gym.member.name is varchar(40): what it is computed with makes it another type. Why: haruspex explain gym.member_names '#1.name_doubled'",
+          "description": "SQL type varchar(8000). varchar(8000) counts bytes and its collation isn't known, so the length is at most 8000 code points. Its type is varchar(8000), where gym.member.name is varchar(40): what it is computed with makes it another type. Why: haruspex explain gym.member_names '#1.name_doubled'",
           "type": "string",
           "maxLength": 8000
         },
@@ -209,7 +209,7 @@
           "maximum": 2147483647
         },
         "shout": {
-          "description": "SQL type varchar(320). varchar(320) counts bytes and its collation isn't declared, so the length is at most 320 code points. Its type is varchar(320), where gym.member.name is varchar(40): what it is computed with makes it another type. Why: haruspex explain gym.member_names '#2.shout'",
+          "description": "SQL type varchar(320). varchar(320) counts bytes and its collation isn't known, so the length is at most 320 code points. Its type is varchar(320), where gym.member.name is varchar(40): what it is computed with makes it another type. Why: haruspex explain gym.member_names '#2.shout'",
           "type": "string",
           "maxLength": 320
         },

@@ -53,10 +53,10 @@ export const SampleRowsRowSchema = v.object({
   smallDt: v.nullable(v.date()),
   legacyDt: v.nullable(v.date()),
   guid: v.nullable(v.pipe(v.string(), v.regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/))),
-  /** char(5) counts bytes and its collation isn't declared, so the length is at most 5 UTF-16 code units. */
+  /** char(5) counts bytes and its collation isn't known, so the length is at most 5 UTF-16 code units. */
   code: v.nullable(v.pipe(v.string(), v.maxLength(5))),
   ncode: v.nullable(v.pipe(v.string(), v.length(5))),
-  /** varchar(5) counts bytes and its collation isn't declared, so the length is at most 5 UTF-16 code units. */
+  /** varchar(5) counts bytes and its collation isn't known, so the length is at most 5 UTF-16 code units. */
   vcode: v.nullable(v.pipe(v.string(), v.maxLength(5))),
   body: v.nullable(v.string()),
 })

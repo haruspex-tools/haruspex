@@ -14,7 +14,7 @@ export type CountsResult1Row = v.InferOutput<typeof CountsResult1RowSchema>
 
 export const CountsResult2RowSchema = v.object({
   person_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 UTF-16 code units. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80 UTF-16 code units. */
   contact: v.pipe(v.string(), v.maxLength(80)),
 })
 export type CountsResult2Row = v.InferOutput<typeof CountsResult2RowSchema>

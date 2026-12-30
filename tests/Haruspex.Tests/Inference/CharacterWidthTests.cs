@@ -1,3 +1,5 @@
+using Haruspex.Emit.JsonSchema;
+using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Semantics;
 
@@ -321,5 +323,24 @@ public class CharacterWidthTests
         var outcome = project.Infer(project.Procedures);
 
         Assert.Equal(warns ? ["HAR2104"] : [], outcome.Diagnostics.Select(d => d.Code.ToString()).Distinct());
+    }
+
+    /// <summary>
+    /// A computed value's collation isn't followed, so its length in bytes says that the collation isn't known, never that none is declared: the
+    /// column's is.
+    /// </summary>
+    [Fact]
+    public void A_computed_value_of_a_declared_collation_says_its_collation_isn_t_known()
+    {
+        var doc = InferProcedure.InferUnder(
+            SingleByte,
+            "dbo.p",
+            ("t.sql", "CREATE TABLE dbo.t (c varchar(10) COLLATE Latin1_General_CI_AS NOT NULL);"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT UPPER(t.c) AS v FROM dbo.t AS t FOR JSON PATH;"));
+
+        Assert.Contains("its collation isn't known", ZodEmitter.Emit(doc).Expected(), StringComparison.Ordinal);
+        Assert.Contains("its collation isn't known", JsonSchemaEmitter.Emit(doc).Expected(), StringComparison.Ordinal);
+        Assert.DoesNotContain("isn't declared", ZodEmitter.Emit(doc).Expected(), StringComparison.Ordinal);
+        Assert.DoesNotContain("isn't declared", JsonSchemaEmitter.Emit(doc).Expected(), StringComparison.Ordinal);
     }
 }

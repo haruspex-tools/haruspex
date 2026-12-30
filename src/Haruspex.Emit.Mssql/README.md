@@ -11,7 +11,7 @@ const order = await getOrder(pool, { order_id: 42 })
 ```
 
 The functions are a file of their own (`haruspex.mssql.ts`), which imports the schemas and types from the schema module beside
-it (`haruspex.zod.ts`): so an application's browser code can import the types and schemas, and the functions stay on the
+it (`haruspex.zod.ts`): so an application's browser code can import the types and schemas (but for a module that names Node's `Buffer`, for a binary value), and the functions stay on the
 server, where the connection and its credentials are. `MssqlOptions.ServerOnly` adds `import 'server-only'`, which makes a Next.js build
 fail where browser code imports the functions.
 

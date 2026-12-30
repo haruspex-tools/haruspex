@@ -11,7 +11,7 @@
 import { z } from 'zod'
 
 export const SessionBoardResult1PeopleItemSchema = z.object({
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40. */
   name: z.string().max(40),
   skates: z.int().min(0).max(255).optional(),
 })
@@ -21,7 +21,7 @@ export const SessionBoardResult1RowSchema = z.object({
   id: z.int32(),
   /**
    * One of "public", "lesson", "hockey", as the database compares strings.
-   * varchar(8) counts bytes and its collation isn't declared, so the length is at most 8.
+   * varchar(8) counts bytes and its collation isn't known, so the length is at most 8.
    */
   kind: z.string().max(8),
   /**
@@ -35,7 +35,7 @@ export const SessionBoardResult1RowSchema = z.object({
 export type SessionBoardResult1Row = z.infer<typeof SessionBoardResult1RowSchema>
 
 export const SessionBoardResult2ReachSchema = z.object({
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80. */
   contact: z.string().max(80).optional(),
 })
 export type SessionBoardResult2Reach = z.infer<typeof SessionBoardResult2ReachSchema>

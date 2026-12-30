@@ -22,7 +22,7 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 }
 
 export const SaleMeasuresResult1RowSchema = v.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   region: v.nullable(v.pipe(v.string(), v.maxLength(10))),
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
@@ -36,7 +36,7 @@ export const SaleMeasuresResult1RowSchema = v.object({
 export type SaleMeasuresResult1Row = v.InferOutput<typeof SaleMeasuresResult1RowSchema>
 
 export const SaleMeasuresResult2RowSchema = v.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   region: v.nullable(v.pipe(v.string(), v.maxLength(10))),
   /**
    * The driver may round decimal(38,6) past its bounds in a row, so they are not checked.
@@ -52,7 +52,7 @@ export const SaleMeasuresResult2RowSchema = v.object({
 export type SaleMeasuresResult2Row = v.InferOutput<typeof SaleMeasuresResult2RowSchema>
 
 export const SaleMeasuresResult3RowSchema = v.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   region: v.nullable(v.pipe(v.string(), v.maxLength(10))),
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
@@ -64,7 +64,7 @@ export const SaleMeasuresResult3RowSchema = v.object({
 export type SaleMeasuresResult3Row = v.InferOutput<typeof SaleMeasuresResult3RowSchema>
 
 export const SaleMeasuresResult4RowSchema = v.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   region: v.nullable(v.pipe(v.string(), v.maxLength(10))),
   /**
    * The driver may round money past its bounds in a row, so they are not checked.
@@ -77,7 +77,7 @@ export const SaleMeasuresResult4RowSchema = v.object({
 export type SaleMeasuresResult4Row = v.InferOutput<typeof SaleMeasuresResult4RowSchema>
 
 export const SaleMeasuresResult5RowSchema = v.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   region: v.nullable(v.pipe(v.string(), v.maxLength(10))),
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
@@ -92,7 +92,7 @@ export const SaleMeasuresResult5RowSchema = v.object({
 export type SaleMeasuresResult5Row = v.InferOutput<typeof SaleMeasuresResult5RowSchema>
 
 export const SaleMeasuresResult6RowSchema = v.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   region: v.nullable(v.pipe(v.string(), v.maxLength(10))),
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
