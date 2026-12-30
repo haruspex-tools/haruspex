@@ -1210,7 +1210,7 @@ With a document whose `GET /plans/{id}` answers `200` with a `Plan` and `default
   dialect of it. Every `$ref` is followed, to another file or a URL too, which is
   fetched. What can't be rewritten exactly makes the operation's response unknown, saying why: an `allOf` that isn't of
   objects, a recursive schema, a `$id` inside the document, a `jsonSchemaDialect` or a `$schema` that names any
-  other dialect, a reference to `http` from a document that isn't on this machine, one to
+  other dialect (`unlisted` may be in [an older draft](#the-json-schemas-a-declaration-reads)), a reference to `http` from a document that isn't on this machine, one to
   a share or a device (`\\server\share\…`), or
   a keyword neither JSON Schema nor OpenAPI has, which may allow values the type would refuse (`nullable` in 3.1 is one). An assertion that only refuses values, such as `minimum` or `pattern`, isn't checked, and is warned
   of once (HAR3151): the type is wider than the document's, never narrower.
@@ -1228,7 +1228,7 @@ With a document whose `GET /plans/{id}` answers `200` with a `Plan` and `default
 Declared results, declared columns, parameters, functions, endpoints and services read a JSON Schema, and translate it into haruspex's own types.
 
 **The draft is the one `$schema` names**: 4, 6, 7, 2019-09 or 2020-12, or OpenAPI 3.1's own dialect. Without `$schema`, a schema is read as 2020-12. A keyword the draft doesn't have isn't checked, and is warned of (HAR3151), as `const`
-in draft 4 is. Any other dialect isn't read, and a declaration that reaches one isn't used, with a warning ([HAR3153](diagnostics/HAR3153.md)): a column's JSON or an endpoint's response is unknown, and a parameter, a CLR function
+in draft 4 is. Any other dialect isn't read, and a declaration that reaches one isn't used, with a warning ([HAR3153](diagnostics/HAR3153.md)): a column's JSON or an endpoint's response is unknown, as is a service's where its `unlisted` reaches one, and a parameter, a CLR function
 or a procedure's results are as if not declared ([decision 0289](decisions/0289-a-schema-is-read-by-the-draft-it-names.md)).
 
 The subset read:

@@ -129,6 +129,83 @@ public class OpenApiServiceTests
         Assert.Contains("schemas/gateway.json", declared.Record.Files.Keys);
     }
 
+    private const string Draft4 = "http://json-schema.org/draft-04/schema#";
+    private const string Draft7 = "http://json-schema.org/draft-07/schema#";
+    private const string Draft201909 = "https://json-schema.org/draft/2019-09/schema";
+    private const string Draft202012 = "https://json-schema.org/draft/2020-12/schema";
+
+    /// <summary>The operation whose unlisted statuses the schema file <paramref name="schema"/> declares.</summary>
+    private static EndpointDeclaration Unlisted(string schema, params (string Name, string Text)[] files)
+    {
+        using var dir = new TempDirectory();
+        dir.File("schemas/gateway.json", schema);
+        foreach (var (name, text) in files)
+            dir.File($"schemas/{name}", text);
+        return Operation(dir, Billing.Replace("\"default\"", "\"404\"", StringComparison.Ordinal), ", \"unlisted\": \"schemas/gateway.json\"");
+    }
+
+    /// <summary>The field of the object only the unlisted statuses give, named <c>code</c>.</summary>
+    private static IrField Code(EndpointDeclaration declared) => declared.Types.Values.SelectMany(t => t.Fields).Single(f => f.Name == "code");
+
+    [Theory]
+    [InlineData(Draft4, IrPresence.Optional)]
+    [InlineData(Draft7, IrPresence.Optional)]
+    [InlineData(Draft201909, IrPresence.Always)]
+    [InlineData(Draft202012, IrPresence.Always)]
+    public void What_stands_beside_a_reference_in_unlisted_applies_from_2019_09_on(string draft, IrPresence presence)
+    {
+        var declared = Unlisted($$"""
+            { "$schema": "{{draft}}", "$ref": "#/definitions/error", "required": ["code"],
+              "definitions": { "error": { "type": "object", "properties": { "code": { "type": "string" } } } } }
+            """);
+
+        Assert.Null(declared.Unknown);
+        Assert.Equal(presence, Code(declared).Presence);
+    }
+
+    [Theory]
+    [InlineData(Draft4)]
+    [InlineData(Draft7)]
+    [InlineData(Draft202012)]
+    public void Write_only_beside_a_reference_in_unlisted_counts_in_every_draft(string draft)
+    {
+        var declared = Unlisted($$"""
+            { "$schema": "{{draft}}", "type": "object", "required": ["code"], "properties": { "code": { "$ref": "#/definitions/text", "writeOnly": true } },
+              "definitions": { "text": { "type": "string" } } }
+            """);
+
+        Assert.Equal(IrPresence.Optional, Code(declared).Presence);
+    }
+
+    [Theory]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "type": "object", "properties": { "code": { "const": "x" } } }""", "\"const\" at schemas/gateway.json#/properties/code is no keyword of draft 4")]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "type": "object", "properties": { "code": true } }""", "schemas/gateway.json#/properties/code is true, which draft 4 has")]
+    [InlineData("""{ "$schema": "https://vocabulary.example/error", "type": "object" }""", "names https://vocabulary.example/error, a dialect")]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-03/schema#", "type": "object" }""", "names http://json-schema.org/draft-03/schema#, a dialect")]
+    [InlineData("""{ "type": "object", "properties": { "code": { "$schema": 7, "type": "string" } } }""", "\"$schema\" at schemas/gateway.json#/properties/code names 7, a dialect")]
+    [InlineData("""{ "$ref": "error.json" }""", "\"const\" at schemas/error.json#/properties/code is no keyword of draft 4")]
+    [InlineData("""{ "$ref": "error.json#/properties/plain%20code" }""", "\"const\" at schemas/error.json#/properties/plain code is no keyword of draft 4")]
+    public void Unlisted_in_a_draft_that_does_not_have_its_keyword_or_in_a_dialect_not_read_is_unknown(string schema, string why)
+    {
+        var declared = Unlisted(schema, ("error.json", $$"""{ "$schema": "{{Draft4}}", "type": "object", "properties": { "code": { "const": "x" }, "plain code": { "const": "y" } } }"""));
+
+        Assert.Contains(why, declared.Unknown, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-06/schema#", "type": "object", "properties": { "code": { "const": "x" } } }""")]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "type": "object", "properties": { "code": { "$schema": "http://json-schema.org/draft-07/schema#", "const": "x" } } }""")]
+    [InlineData("""{ "type": "object", "properties": { "$schema": { "type": "string" }, "x": { "const": "x" }, "code": { "$ref": "#/properties/x" } } }""")]
+    [InlineData("""{ "$defs": { "unused": { "$schema": "https://vocabulary.example/error" } }, "type": "object", "properties": { "code": { "const": "x" } } }""")]
+    [InlineData("""{ "$ref": "error.json" }""")]
+    public void Unlisted_is_read_by_the_nearest_schema_that_names_a_draft(string schema)
+    {
+        var declared = Unlisted(schema, ("error.json", """{ "type": "object", "properties": { "code": { "const": "x" } } }"""));
+
+        Assert.Null(declared.Unknown);
+        Assert.NotNull(Assert.IsType<IrScalar>(Code(declared).Type).Facets?.Values);
+    }
+
     [Theory]
     [InlineData("204")]
     [InlineData("205")]

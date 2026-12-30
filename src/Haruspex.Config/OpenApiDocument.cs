@@ -13,7 +13,7 @@ internal sealed record OpenApiDocument(string Key, JsonValue Root, bool Is30)
     /// <summary>Why its schemas can't be read; null when they can. An OpenAPI 3.1 document names its dialect in <c>jsonSchemaDialect</c>, a schema file in <c>$schema</c>.</summary>
     public string? DialectProblem { get; init; }
 
-    /// <summary>Whether it is the schema file the config file names, or one that file refers to, whose <c>$schema</c> isn't read.</summary>
+    /// <summary>Whether it is the schema file the config file names, or one that file refers to, whose schemas are read by the draft each names (<see cref="SchemaDialects"/>).</summary>
     public bool IsSchemaFile { get; init; }
 
     /// <summary>Why a schema whose dialect <paramref name="keyword"/> names, at <paramref name="place"/>, can't be read; null when it can, or no dialect is named.</summary>

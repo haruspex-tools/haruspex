@@ -11,6 +11,7 @@ read. A schema that names no draft is read as 2020-12. A declaration that reache
 |---|---|---|
 | draft 4, `"const": "x"` | `"x"` only | it has no `const`: any value |
 | draft 4, `"items": false` | an empty array | `false` is no schema there |
+| draft 7 or older, in a service's `unlisted`: `required` beside a `$ref` | a key that is always there | what stands beside a `$ref` is ignored |
 | a dialect of someone's own | as 2020-12 | not known |
 
 **What each draft lacks**, of what haruspex reads:
@@ -36,10 +37,17 @@ is asked by the same draft, and isn't known where such a keyword speaks. Draft 4
 
 | Declared | Result |
 |---|---|
-| a column, an endpoint's response | its JSON is unknown, with the file and the dialect in the reason |
+| a column, an endpoint's response, `unlisted` | its JSON is unknown, with the file and the dialect in the reason |
 | a parameter, a CLR function, a procedure's results | as if not declared |
 
 The IR doesn't record such a declaration, since no claim rests on it. A dialect in a definition no reference leads to changes nothing.
+
+**A service's `unlisted`** ([decision 0156](0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md)) is read by the same drafts:
+
+- Up to draft 7, what stands beside a `$ref` is ignored, but for `writeOnly`, which counts in every draft. It only lets a key be left out, so counting it is never wrong. Any other declaration ignores what is beside a `$ref` in
+  every draft, with a warning (HAR3152), which is wider.
+- `const` in draft 4, `true` or `false` as a schema in draft 4, and a dialect not read each make the response unknown, with the reason. A keyword that is never checked there, such as `if`, stays a warning.
+- A schema file an OpenAPI 3.1 document refers to is still unknown unless it is 2020-12 or OpenAPI 3.1's own dialect.
 
 **`format`** is read in every draft, though `date` and `time` came in draft 7 and `uuid` in 2019-09. In every draft a validator may leave a format unchecked, and haruspex takes one as the author's word on the value.
 
@@ -50,4 +58,4 @@ The IR doesn't record such a declaration, since no claim rests on it. A dialect 
 - *Type a column in such a dialect as any JSON.* It would be true, but it reads as what the declaration says.
 - *Read a file without `$schema` as unknown.* Nothing in it says it is another draft, and the documentation has always said 2020-12.
 
-**In the code:** `SchemaDialects` in Config, which `DeclaredSchema` and `DeclaredSchemaCheck` ask.
+**In the code:** `SchemaDialects` in Config, which `DeclaredSchema`, `DeclaredSchemaCheck` and `OpenApiSchemas` ask.

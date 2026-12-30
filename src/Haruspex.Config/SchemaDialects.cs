@@ -120,6 +120,25 @@ internal static class SchemaDialects
         return (draft, unread);
     }
 
+    /// <summary>The draft the schema <paramref name="pointer"/> names is read by, its own <c>$schema</c> included; or the <c>$schema</c> haruspex doesn't read.</summary>
+    /// <param name="root">The document's root.</param>
+    /// <param name="pointer">A JSON Pointer that names a schema there, percent-decoded.</param>
+    public static (SchemaDraft Draft, Unread? Unread) At(JsonValue root, string pointer)
+    {
+        var value = root;
+        foreach (var raw in pointer.Length == 0 ? [] : pointer[1..].Split('/'))
+        {
+            if (JsonPointer.Step(value, raw) is not var (next, _))
+                return Around(root, pointer);
+            value = next;
+        }
+
+        var around = Around(root, pointer);
+        if (value is not JsonObjectValue schema || schema.Members.LastOrDefault(m => m.Name == "$schema") is not { } keyword)
+            return around;
+        return OfUri(keyword.Value) is { } own ? (own, null) : (around.Draft, new Unread(keyword, pointer));
+    }
+
     /// <summary>What <paramref name="next"/> is, the value of <paramref name="token"/> in <paramref name="value"/>.</summary>
     private static Held Inside(Held held, JsonValue value, string token, JsonValue next) => held switch
     {

@@ -199,6 +199,7 @@ examples of what 0.1.0 does, not all of it:
 - **A JSON Schema you declare is read by the draft its `$schema` names** ([decision 0289](decisions/0289-a-schema-is-read-by-the-draft-it-names.md)). Before, every file was read as 2020-12.
   - **In draft 4**, `const`, a number as `exclusiveMinimum` or `exclusiveMaximum`, and `true` or `false` as a schema are no longer checked, with a warning (HAR3151), since that draft doesn't have them. If the file is
     really written in a later draft, name that one.
+  - **In a service's `unlisted`**, in draft 7 or older, what stands beside a `$ref` no longer counts, so a key it lists as `required` may be left out. `const`, or `true` or `false` as a schema, in draft 4 makes the response unknown.
   - **In a dialect haruspex doesn't read**, such as draft 3 or one of your own, the declaration isn't used ([HAR3153](diagnostics/HAR3153.md)). Name the draft the file is written in, or remove `$schema` if that is 2020-12.
 - **A numbered procedure** is read as its number 1 alone, and each other number (`get_order;2`) gives a warning ([HAR1025](diagnostics/HAR1025.md),
   [decision 0213](decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md)).
