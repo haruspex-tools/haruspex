@@ -12,6 +12,10 @@ the write named the table itself. Through a view the module was typed, though th
 that is wrong in the `SET`, wherever the clause stands, so the message names it first, on a table too. It finds it even where it reads nothing else of the `SET`, as in one that writes columns of two tables. What the variable
 holds after such a write that is taken stays unknown.
 
+**A `MERGE`'s `INSERT` that names a column twice** (264) is refused for the names alone, whatever the column is: an expression's, or one behind a `DISTINCT`, a `GROUP BY` or a `UNION ALL` (observed:
+`A_merge_s_insert_that_names_a_column_twice_is_refused_by_the_names_alone`). It is said where each name is surely one of the source's, and there are as many values as names. What refuses a CTE itself comes first. Nothing is said of
+a recursive CTE, which can't be written (4417), or where an identity column is listed, which a table variable refuses first (1077).
+
 **A compound assignment.** The server gives the error it gives on the table (observed: `RefusedColumnOperatorObservationTests`, with columns of nine types, five operators and eight values, through eleven sources and on the table, at
 100, 160 and 170). Each clause of a `SET` is looked at by itself, since a `MERGE` that writes columns of two tables is refused for the operator all the same. What an `UPDATE` sets is still read only where the server reads it.
 

@@ -344,8 +344,8 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
 
         string[] unwritable = ["dbo.once", "dbo.united"];
 
-        // Through these the server creates every write but a MERGE's INSERT that names a column twice, which haruspex doesn't look for.
-        statements.AddRange(unwritable.SelectMany(s => Writes("", s)).Where(w => !w.Contains("INSERT (v, v)", StringComparison.Ordinal)));
+        // Through these the server creates every write but a MERGE's INSERT that names a column twice.
+        statements.AddRange(unwritable.SelectMany(s => Writes("", s)));
         statements.AddRange(
         [
             "UPDATE x SET v = 1, v2 = 2 FROM dbo.two AS x JOIN dbo.k2 AS b ON b.id = x.id", "UPDATE x SET v = 1, v2 = 2 FROM dbo.on_update AS x", "UPDATE x SET x.v = 1, x.v2 = 2 FROM dbo.two AS x", "UPDATE q SET v = 1, v2 = 2 FROM (SELECT v, v AS v2 FROM dbo.k) AS q",
@@ -385,6 +385,42 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
             $"UPDATE {t} SET v = 1, {again} = 1, w = {Date}", $"UPDATE {t} SET v = 1, {again} = 1 OUTPUT inserted.id + {Date} AS z", $"UPDATE {t} SET v = 1, {again} = (SELECT 1 / {Date})", $"MERGE {t} {Missing} (v, c, {again}) VALUES (1, 1, 1);", $"MERGE {t} {Missing} (rv, v, {again}) VALUES (1, 1, 1);",
             $"MERGE {t} {Missing} (v, {again}, w) VALUES (1, 1, {Date});", $"MERGE {t} {Missing} (v, {again}) VALUES (1, 1) OUTPUT inserted.id + {Date} AS z;", $"MERGE {t} {Matching} v = 1, {again} = 1, w = {Date};", $"MERGE {t} {Matching} v = {Date}, {again} = 1;",
         ];
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_merge_s_insert_that_names_a_column_twice_is_refused_by_the_names_alone(int level)
+    {
+        string[] queries =
+        [
+            "SELECT DISTINCT id, v, w FROM dbo.k", "SELECT id, v + 0 AS v, w FROM dbo.k", "SELECT MAX(id) AS id, v, w FROM dbo.k GROUP BY v, w", "SELECT 1 AS id, 1 AS v, 1 AS w", "SELECT * FROM (VALUES (1, 1, 1)) AS x (id, v, w)",
+            "SELECT i.* FROM (SELECT DISTINCT id, v, w FROM dbo.k) AS i", "SELECT k.id, k.v, k2.z AS w FROM dbo.k AS k JOIN dbo.k2 AS k2 ON k2.id = k.id", "SELECT id, v, w FROM dbo.k UNION ALL SELECT id, z, z FROM dbo.k2",
+            "SELECT id, v COLLATE Latin1_General_BIN2 AS v, w FROM dbo.words",
+        ];
+
+        // Refused for itself: two columns of one name (8156), one without a name (8155), a clash inside it (206) and a column that isn't there (207). What else names a column that isn't there is left out.
+        string[] beside =
+        [
+            "SELECT id, v, w, w FROM dbo.k", "SELECT id, v, w, 1 FROM dbo.k", $"SELECT id, v, 1 + {Date} AS w FROM dbo.k", "SELECT id, v, nope AS w FROM dbo.k",
+        ];
+        (string Listed, string Given)[] lists = [("v, v", "1, 1"), ("v, w", "1, 1"), ("v, V", "1, 1"), ("id, [v], v", "1, 1, 1"), ("v, v", "1"), ("v, v", "1, 1, 1"), ("v, v, nope", "1, 1, 1"), ("v, v", $"1, {Date}"), ("v, v", $"1, 1 + {Date}")];
+        string[] sources = ["dbo.once", "dbo.united", "dbo.joined"];
+        const string Rows = Renamed + "\nGO\nCREATE TABLE dbo.words (id int NOT NULL, v varchar(9) NULL, w int NULL);";
+        await RefusedModules.Compared(
+            server,
+            Rows,
+            [
+                .. queries.Concat(beside).SelectMany(q => lists.Where(l => !beside.Contains(q) || !l.Listed.Contains("nope", StringComparison.Ordinal)).Select(l => $"WITH q AS ({q}) MERGE q {Missing} ({l.Listed}) VALUES ({l.Given});")),
+                .. sources.SelectMany(s => lists.Select(l => $"MERGE {s} {Missing} ({l.Listed}) VALUES ({l.Given});")),
+                $"WITH q AS (SELECT id, v, w FROM dbo.k UNION ALL SELECT q.id, q.v, q.w + 1 FROM q WHERE q.w < 3) MERGE q {Missing} (v, v) VALUES (1, 1);",
+                $"MERGE dbo.once {Missing} (v, v) DEFAULT VALUES;", $"MERGE dbo.once {Matching} v = {Date} WHEN NOT MATCHED THEN INSERT (v, v) VALUES (1, 1);",
+                "DECLARE @t TABLE (id int IDENTITY, v int); WITH q AS (SELECT id, v + 0 AS v FROM @t) MERGE q AS t USING (SELECT 1 AS k) AS s ON t.id = s.k WHEN NOT MATCHED THEN INSERT (v, v, id) VALUES (1, 1, 1);",
+            ],
+            level,
+            least: 10,
+            [.. BesideATwice, "4417"]);
     }
 
     /// <summary>

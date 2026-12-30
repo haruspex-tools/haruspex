@@ -219,6 +219,42 @@ public partial class RefusedObjectTests
     public void A_variable_beside_a_column_through_another_source_refuses_nothing_where_the_server_takes_it_or_it_is_not_known(string update) =>
         Assert.Empty(Refusals(InKind("procedure", "", $"DECLARE @i int, @v bigint; {update}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome));
 
+    [Theory]
+    [InlineData("MERGE dbo.kd AS w USING dbo.o AS s ON s.id = 1 WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", true)]
+    [InlineData("MERGE dbo.kv AS w USING dbo.o AS s ON s.id = 1 WHEN NOT MATCHED THEN INSERT (half, half) VALUES (1, 2);", true)]
+    [InlineData("WITH q AS (SELECT 1 AS id, 2 AS a) MERGE q USING dbo.o AS s ON s.id = q.id WHEN NOT MATCHED THEN INSERT (a, [a]) VALUES (1, 2);", true)]
+    // A write of something else, a wrong number of values and a name that isn't there.
+    [InlineData("INSERT dbo.kd (a, a) VALUES (1, 2)", false)]
+    [InlineData("MERGE dbo.kd AS w USING dbo.o AS s ON s.id = 1 WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1);", false)]
+    [InlineData("MERGE dbo.kd AS w USING dbo.o AS s ON s.id = 1 WHEN NOT MATCHED THEN INSERT (a, a, nope) VALUES (1, 2, 3);", false)]
+    // An identity column, which a table variable refuses first (1077), and a recursion, which can't be written (4417).
+    [InlineData("DECLARE @t TABLE (id int IDENTITY, v int); WITH q AS (SELECT id, v + 0 AS v FROM @t) MERGE q USING dbo.o AS s ON s.id = q.id WHEN NOT MATCHED THEN INSERT (v, v, id) VALUES (1, 1, 1);", false)]
+    [InlineData("WITH q AS (SELECT a FROM dbo.k UNION ALL SELECT q.a FROM q WHERE q.a < 3) MERGE q USING dbo.o AS s ON s.id = q.a WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", false)]
+    // Its table may not be there, so that the server creates the module.
+    [InlineData("CREATE TABLE #t (a int); WITH q AS (SELECT DISTINCT a FROM #t) MERGE q USING dbo.o AS s ON s.id = q.a WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", false)]
+    [InlineData("WITH q AS (SELECT DISTINCT n.a FROM dbo.nowhere AS n) MERGE q USING dbo.o AS s ON s.id = q.a WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", false)]
+    [InlineData("WITH q AS (SELECT DISTINCT n.a FROM other.dbo.k AS n) MERGE q USING dbo.o AS s ON s.id = q.a WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", false)]
+    [InlineData("WITH q AS (SELECT DISTINCT a FROM dbo.ks) MERGE q USING dbo.o AS s ON s.id = q.a WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", false)]
+    public void A_merge_s_insert_that_names_one_column_twice_refuses_the_module_whatever_the_column_is(string body, bool refused)
+    {
+        var refusals = Refusals(InKind("procedure", "", $"{body} SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome);
+
+        if (refused)
+            Assert.Contains("the MERGE's INSERT names the column", Assert.Single(refusals).Message, StringComparison.Ordinal);
+        else
+            Assert.Empty(refusals);
+    }
+
+    [Theory]
+    [InlineData(100, false)]
+    [InlineData(170, true)]
+    public void A_merge_over_a_function_the_level_lacks_is_not_said_to_be_refused(int level, bool refused)
+    {
+        const string Body = "WITH q AS (SELECT DISTINCT value FROM STRING_SPLIT('a', ',')) MERGE q USING dbo.o AS s ON s.id = 1 WHEN NOT MATCHED THEN INSERT (value, value) VALUES (1, 2);";
+
+        Assert.Equal(refused ? 1 : 0, Refusals(InKind("procedure", "", Body, "Latin1_General_100_CI_AS", level, Written).Outcome).Count);
+    }
+
     /// <summary>What refuses a derived table, a <c>VALUES</c> list or a document wherever the server reads it, and the error.</summary>
     public static TheoryData<string, int> Faults { get; } = new()
     {

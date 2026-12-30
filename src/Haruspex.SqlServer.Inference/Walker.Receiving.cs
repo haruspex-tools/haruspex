@@ -558,9 +558,16 @@ internal sealed partial class Walker
             var bound = Bound(with);
             var into = binder.WrittenTable(target, null, bound);
             if (into is null && blocking != Blocking.Output)
-                return Through(Storing.Of(target, null, columns, bound, binder), what, columns, source, blocking);
+                return Storing.Of(target, null, columns, bound, binder) is { } stored ? Through(stored, what, columns, source, blocking) : ByName();
             return into is not null && (source is null || Counts(source, columns.Count, blocking)) && NamedTwice(columns, Comparing(target, null, with)) is (_, var second, NameMatch.Same)
                 && Writable(into, columns, columns.IndexOf(second), blocking) ? (Named(what, second), End(second)) : null;
+
+            // A MERGE's INSERT is refused for a name written twice whatever its columns are, an expression's or behind a DISTINCT, once each name is known to be one.
+            (ModuleRefusal Why, int End)? ByName() =>
+                blocking == Blocking.Merge && source is not null && Counts(source, columns.Count, blocking) && Storing.HasNames(target, columns, bound, binder)
+                && NamedTwice(columns, Comparing(target, null, with)) is (_, var again, NameMatch.Same)
+                    ? (Named(what, again), End(again))
+                    : null;
         }
 
         // As above, of the columns a write stores its values in through a view, an inline function, a CTE or a synonym. A MERGE's by two names is found later (MergedTwice).

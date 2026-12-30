@@ -305,8 +305,9 @@ is (264; observed: `A_column_stored_twice_through_another_source_is_refused_unle
 - it is found where a name written twice is, but in a `MERGE`: there it comes after every value is bound, and a value of the wrong type for the column may be found before it or after. No rule was found for
   which, so the warning says that there may be another error first (observed: `Another_error_may_come_before_a_merge_s_two_names_of_one_column`).
 
-It is said only where every column stored is a plain column of one table. Through a `DISTINCT` or a `GROUP BY` the server creates the module, but for a `MERGE` whose `INSERT` names a column twice. Through a
-`UNION ALL` it may refuse any write that names one twice (264). That `MERGE` and those writes are typed. So is
+It is said only where every column stored is a plain column of one table. Through a `DISTINCT` or a `GROUP BY` the server creates the module, but for a `MERGE` whose `INSERT` names a column twice, which is warned of
+([decision 0292](0292-a-write-through-another-source-is-refused-as-one-of-its-table.md)). Through a
+`UNION ALL` it may refuse any other write that names one twice (264), and those are typed. So is
 an `INSERT` through a view from a query with a star, an `UPDATE` that changes one of the two with `.WRITE`, and what is refused for something else: too few or too many values (109, 110, 213), a column that is computed (271) or isn't there
 (207), two tables (4405) and a trigger for one action of a `MERGE` and not another (5316).
 
