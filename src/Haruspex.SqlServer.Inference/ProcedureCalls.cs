@@ -41,8 +41,11 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="declarations">The results declared for procedures whose results can't be inferred.</param>
 internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<ObjectName, DeclaredResults> declarations)
 {
-    /// <summary>What a recursive procedure's walk assumes: the result sets its calls of itself return (none: they never return), and the tables it starts from.</summary>
-    private sealed record Assumption(ResultTrack? Results, CallContext Context);
+    /// <summary>
+    /// What a recursive procedure's walk assumes: the result sets its calls of itself return (none: they never return), those they may have sent when an
+    /// error ends them, and the tables it starts from.
+    /// </summary>
+    private sealed record Assumption(ResultTrack? Results, ResultTrack Sent, CallContext Context);
 
     private sealed class Frame(ObjectName name, CallContext context)
     {
@@ -69,8 +72,9 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
     /// <summary>The procedures being walked, the outermost first: a callee's callers, which may create the temporary tables it reads.</summary>
     public IReadOnlyList<ObjectName> Walking => [.. stack.Select(f => f.Name)];
 
-    /// <summary>The result sets assumed of each recursive procedure being solved; absent while it is assumed never to return.</summary>
-    private readonly Dictionary<ObjectName, ResultTrack> assumed = [];
+    /// <summary>What is assumed of each recursive procedure being solved.</summary>
+    private readonly Dictionary<ObjectName, Assumption> assumed = [];
+
     /// <summary>
     /// Each walk that depends on nothing but its procedure and context (<see cref="Frame.Dependent"/>): a walk of the same
     /// procedure from an equal context, its temporary tables compared by value, is the same walk.
@@ -179,6 +183,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         {
             Temps = joined,
             ReadUncommitted = frame.Context.ReadUncommitted || context.ReadUncommitted,
+            Escapes = frame.Context.Escapes || context.Escapes,
             Unchecked = frame.Context.Unchecked.Concat(context.Unchecked.Where(u => !frame.Context.Unchecked.ContainsKey(u.Key))).ToEquatableMap(u => u.Key, u => u.Value),
             Arguments = frame.Context.Arguments.Where(a => context.Arguments.TryGetValue(a.Key, out var other) && other == a.Value).ToEquatableMap(a => a.Key, a => a.Value),
         };
@@ -233,13 +238,10 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
             // Never null: as read, since FixedPoint.Iterate takes at least one pass, and each sets it first.
             Walked walked = null!;
             var iteration = FixedPoint.Iterate(
-                new Assumption(null, context),
+                new Assumption(null, ResultTrack.None, context),
                 assumption =>
                 {
-                    if (assumption.Results is null)
-                        assumed.Remove(procedure.Name);
-                    else
-                        assumed[procedure.Name] = assumption.Results;
+                    assumed[procedure.Name] = assumption;
                     frame.Context = assumption.Context;
                     frame.Recursive = false;
                     frame.Widened = false;
@@ -250,7 +252,9 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
                     // A call of itself was met: settled when it returned what the call was assumed to, from tables that cover
                     // the call's. When a call widened the tables, what was assumed was read from narrower ones, so the next
                     // walk assumes nothing again, from the wider ones.
-                    return Pass<Assumption>.To(new Assumption(frame.Widened ? null : walked.End?.Results, frame.Context));
+                    return Pass<Assumption>.To(frame.Widened
+                        ? new Assumption(null, ResultTrack.None, frame.Context)
+                        : new Assumption(walked.End?.Results, walked.Escapes.Aggregate(ResultTrack.None, (sent, e) => sent.Join(e.Results)), frame.Context));
                 });
 
             if (walked.Blocker is not null || iteration.End == IterationEnd.Unsettled)
@@ -299,7 +303,8 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
 
     /// <summary>
     /// A recursive call: the result sets assumed of the callee (none at first, so the path through the call ends), and every
-    /// temporary table that it, or a procedure or trigger it can reach, may change made unknown.
+    /// temporary table that it, or a procedure or trigger it can reach, may change made unknown. An error leaves after any number of
+    /// the sets it returns or sends on a path that an error ends (observed: What_a_recursive_call_sent_before_an_error_it_catches_has_arrived).
     /// </summary>
     private Walked Assumed(Procedure callee, CallContext context, SourceLocation at)
     {
@@ -315,8 +320,10 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         }
 
         var state = FlowState.Start([]).WithTemps(temps);
-        var track = assumed.GetValueOrDefault(callee.Name);
-        IReadOnlyList<FlowState> escapes = context.Escapes ? [state.WithResults((track ?? ResultTrack.None).Prefixes())] : [];
+        // Never null: a call is recursive only while the callee is being solved, and each walk of it sets what is assumed first.
+        var assumption = assumed[callee.Name];
+        var track = assumption.Results;
+        IReadOnlyList<FlowState> escapes = context.Escapes ? [state.WithResults((track ?? ResultTrack.None).Join(assumption.Sent).Prefixes())] : [];
         return new Walked(track is null ? null : state.WithResults(track), [.. escapes], null, []);
     }
 

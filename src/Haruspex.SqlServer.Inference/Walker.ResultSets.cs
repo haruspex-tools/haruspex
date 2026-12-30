@@ -42,7 +42,8 @@ internal sealed partial class Walker
     /// or the declaration's, leaves after any number of the declared sets, so each path the callee leaves or returns from
     /// reaches a CATCH that way.
     /// </summary>
-    private Called CallDeclared(Walked walked, ResultTrack declared, FlowState state, ImmutableHashSet<LocalName> own, bool inserting, bool needEscapes, string call, string callee, SourceLocation at)
+    /// <param name="undone">Whether the call is an <c>INSERT … EXEC</c>'s own, whose rows an error takes with it.</param>
+    private Called CallDeclared(Walked walked, ResultTrack declared, FlowState state, ImmutableHashSet<LocalName> own, bool undone, bool needEscapes, string call, string callee, SourceLocation at)
     {
         var end = walked.End;
 
@@ -55,7 +56,7 @@ internal sealed partial class Walker
             Escaped([.. walked.Escapes.Concat(end is null ? [] : [end]).Select(e =>
             {
                 var back = Returned(state, e, own, at);
-                return inserting ? back : back.WithResults(sent);
+                return undone ? back : back.WithResults(sent);
             })]);
         }
 

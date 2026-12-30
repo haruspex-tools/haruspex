@@ -318,6 +318,10 @@ examples of what 0.1.0 does, not all of it:
     `@x = t.b` matches a NULL `@x`. What they test is now nullable, a computed column's `CASE` in a table created so included. So is a column tested against
     a subquery's column that is never null, `t.a IN (SELECT k.id …)`, and a variable compared with one, `@x = t.id`, though no NULL can match there. For the claim, add `AND t.a IS NOT NULL`, or create the module with the setting on, which changes the rows it returns
     ([decision 0277](decisions/0277-ansi-nulls-off-is-read-by-each-form-s-own-rule.md)).
+  - **A column of a table that `INSERT … EXEC` fills** also takes the rows that a procedure sent before it failed, where the procedure that called it caught the error. Those rows stay in the
+    table, and haruspex left them out: a column was typed never null, one of a few known values or JSON by the rows of the `CATCH` alone.
+  - **A procedure that calls itself in a `TRY`** may return the result sets that the inner call sent before it failed. Those that it sends only before an error were left out. Where it may send
+    more at each depth, its results are now unknown ([`unresolved-recursion`](reasons/unresolved-recursion.md)): declare them with `haruspex.results`.
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and

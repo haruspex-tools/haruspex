@@ -158,6 +158,6 @@ public class DeclaredNotNullTests
     {
         var run = InferProcedure.Inferred("inv.p", [.. Schema, ("q.sql", "CREATE PROCEDURE inv.q AS SELECT g.v FROM inv.gone AS g;"), ("p.sql", $"CREATE PROCEDURE inv.p AS EXEC inv.q WITH RESULT SETS ({Text});")]);
 
-        Assert.All(run.Diagnostics.Where(d => d.Code.ToString() == "HAR2104"), d => Assert.Contains("reaches the caller", d.Message, StringComparison.Ordinal));
+        Assert.Contains("reaches the caller", Assert.Single(run.Diagnostics, d => d.Code.ToString() == "HAR2104").Message, StringComparison.Ordinal);
     }
 }
