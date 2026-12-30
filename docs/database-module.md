@@ -311,7 +311,9 @@ const card = await getLoanCard(pool, { loanId: 7 })
 
 The declaration is the type, because SQL Server holds the call to it: it converts each value to the declared column, and fails
 the call when the procedure returns another number of result sets or a set of another number of columns. A NULL in a column
-declared `not null` fails it too, with [a few exceptions](#a-column-declared-not-null). A call of dynamic SQL
+declared `not null` fails it too, with [a few exceptions](#a-column-declared-not-null). A `TRY` in the procedure may take
+such an error, and then the call goes on without the set, so haruspex says of a set that may not fit, and of every set
+of dynamic SQL, that it [may be missing](reasons/not-run.md). A call of dynamic SQL
 (`exec sp_executesql @sql, … with result sets (…)`) is typed the same way, in a query file or a procedure, with nothing
 declared in the config file. Write `not null` where a column is never null: a column declared without it may be null, since
 then it depends on the caller's session.

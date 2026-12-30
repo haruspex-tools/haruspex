@@ -202,6 +202,11 @@ examples of what 0.1.0 does, not all of it:
   is refused, and nothing is written. Every call that left it out was refused before. Rename the parameter ([HAR5010](diagnostics/HAR5010.md)).
 - **`INSERT … EXEC` of a procedure that runs dynamic SQL under `WITH RESULT SETS`** is no longer warned of as failing every call ([HAR2105](diagnostics/HAR2105.md)), nor typed as if nothing after it
   ran. SQL Server ran it and stored the rows ([decision 0270](decisions/0270-a-callee-not-all-read-can-only-send-more-sets.md)).
+- **A result set that a call declares over dynamic SQL may be missing.** `EXEC … WITH RESULT SETS` over dynamic SQL, or over a procedure haruspex can't read, was said to return every declared set. A `TRY` in there may
+  take the error SQL Server raises of a set that doesn't match, so each may now be missing (`mayBeMissing`), and a function gives an empty array for it. Where several are declared, any may be the first to arrive, so the first one's type is the
+  union of them all. The same goes for a procedure haruspex reads, where a set
+  sent inside a `TRY` doesn't match its declaration. The way out for what haruspex can't read is to leave out `WITH RESULT SETS` and declare the results in the config file ([`results`](configuration.md#declared-results-results)): the called
+  procedure's or, for a direct `EXEC (N'…')` or `sp_executesql`, those of the procedure that runs it. Declaring them and keeping the clause isn't enough ([decision 0276](decisions/0276-a-try-may-take-a-declaration-s-error.md)).
 - **Two warnings no longer come from a loop or a recursion that isn't read to its end yet:** that a JSON path never finds a value ([HAR2102](diagnostics/HAR2102.md)), where a later pass finds one, and that every
   call fails ([HAR2105](diagnostics/HAR2105.md)), where a procedure that calls itself does send the declared sets. Neither is given any more, even where it is true, of
   what is inside a loop that returns a result set or runs dynamic SQL, inside a procedure whose recursion never settles, or in a

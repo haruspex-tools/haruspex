@@ -41,7 +41,14 @@
             }
           },
           "mayBeAbsent": false,
-          "mayBeMissing": false,
+          "mayBeMissing": true,
+          "missingBecause": [
+            {
+              "rule": "not-run",
+              "at": "procedures/search_declared.sql:7:1",
+              "detail": "what EXEC sp_executesql @sql, N'…', @p = @product sends isn't known, and SQL Server refuses a result set that doesn't match its declaration, an error a TRY there may take"
+            }
+          ],
           "cardinality": "many"
         }
       ]

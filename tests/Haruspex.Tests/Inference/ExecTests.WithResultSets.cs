@@ -160,11 +160,13 @@ public partial class ExecTests
     public void The_declaration_types_a_call_whose_callee_is_not_known(string call)
     {
         // Observed: With_result_sets_types_dynamic_sql_as_it_types_a_procedure. The server converts each value to the declared type
-        // whatever the text runs, so the call is typed by it. It doesn't always check a NOT NULL (DeclaredNotNullTests).
+        // whatever the text runs, so the call is typed by it. It doesn't always check a NOT NULL (DeclaredNotNullTests), and a TRY in the
+        // text may take the error of a set that doesn't match (ExecTests.RefusedSets.cs).
         var doc = Infer(("p", $"CREATE PROCEDURE dbo.p AS {call} WITH RESULT SETS ((id int NOT NULL, name nvarchar(50) NULL));"));
 
         var result = Assert.Single(Results(doc));
-        Assert.False(result.MayBeAbsentOrMissing);
+        Assert.True(result.MayBeMissing);
+        Assert.False(result.MayBeAbsent);
         Assert.Equal(["id", "name"], Names(doc, result.Type));
         var id = Field(doc, "id");
         Assert.Equal([IrNullRule.ComputedAgain], id.NullableBecause.Select(r => r.Rule));
@@ -210,9 +212,10 @@ public partial class ExecTests
     }
 
     [Theory]
-    [InlineData("dbo.q2")]
-    [InlineData("dbo.nowhere")]
-    public void An_error_after_the_first_of_two_declared_sets_reaches_catch_with_that_set_sent(string callee)
+    [InlineData("dbo.q2", new[] { "a", "c" })]
+    // The first set of a procedure that isn't read may be refused, and then the second arrives first.
+    [InlineData("dbo.nowhere", new[] { "a", "b", "c" })]
+    public void An_error_after_the_first_of_two_declared_sets_reaches_catch_with_that_set_sent(string callee, string[] first)
     {
         // Observed: An_error_with_result_sets_raises_is_caught_by_the_callers_catch_after_the_sets_already_sent (11536 after one
         // set). So CATCH's set may arrive first, second or third.
@@ -223,7 +226,7 @@ public partial class ExecTests
         var results = Results(doc);
         Assert.Equal(3, results.Count);
         string[] Variants(IrResult result) => result.Type is IrUnion union ? [.. union.Variants.SelectMany(v => Names(doc, v)).Order(StringComparer.Ordinal)] : Names(doc, result.Type);
-        Assert.Equal(["a", "c"], Variants(results[0]));
+        Assert.Equal(first, Variants(results[0]));
         Assert.Equal(["b", "c"], Variants(results[1]));
         Assert.Equal(["c"], Variants(results[2]));
     }

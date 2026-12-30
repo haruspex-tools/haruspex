@@ -1028,15 +1028,18 @@ walks the callee and solves recursion. Every engine rule here is observed and ke
 ### Result sets a call declares
 
 `EXEC … WITH RESULT SETS` declares the result sets a call returns, and the server holds the call to it: a call that succeeds
-returned exactly the sets declared, each column of the type declared. So the declaration types the call, whatever it runs,
+returned exactly the sets declared, each column of the type declared, unless a `TRY` in the callee took the error of one ("A refused set", below). So the declaration types the call, whatever it runs,
 and the declared sets replace the callee's (`Walker.ResultSets.cs`, the columns typed in `Typer.ResultSets.cs`). Every rule
 is observed in `tests/Haruspex.DifferentialTests/ExecObservationTests.ResultSets.cs`:
 
 - **The number of sets is exact.** One set more than declared fails the call as the callee sends it (11535), one fewer once
   the callee ends (11536), whatever path the callee took, an early `RETURN` included
   (`With_result_sets_fixes_how_many_result_sets_arrive_and_any_other_number_fails_the_call`). So every declared set is
-  present, though a callee's own set may not run. `NONE` is a count of 0: on a path where the callee sends a set the call
+  present, though a callee's own set may not run, unless it was refused (the next rule). `NONE` is a count of 0: on a path where the callee sends a set the call
   fails, and on the others nothing arrives.
+- **A refused set** doesn't arrive, and the call goes on where a `TRY` round the statement that sent it takes the error. It keeps its place among the declared ones
+  ([decision 0276](../../docs/decisions/0276-a-try-may-take-a-declaration-s-error.md)). A set sent inside such a `TRY` is marked (`Produced.ErrorMayBeTaken`), and `Walker.Held` leaves the declared one
+  maybe missing unless the marked one surely fits; `ResultTrack.Received` gives what a client gets. Over a callee that isn't read, every declared set may be missing.
 - **So is each set's width**, and a type the callee's value doesn't convert to without a `CAST` fails it too, both before any row (11537,
   11538: `A_set_of_another_width_or_of_a_type_with_no_conversion_fails_the_call_even_with_no_rows`, and every pair of types in
   `ResultSetGridTests`).
@@ -1072,7 +1075,7 @@ is observed in `tests/Haruspex.DifferentialTests/ExecObservationTests.ResultSets
   column's nullability is the server's, so those sets are unknown (`unsupported-query`), and so is a name without its
   schema. `AS FOR XML` is one `ntext` column named as `FOR XML` output is, whose rows the mssql driver joins, so it is unknown
   too. An unknown set leaves the others typed: the count is still exact.
-- **Dynamic SQL is typed by it**, as any callee is: `sp_executesql` and `EXEC` of a string take the clause and convert alike
+- **Dynamic SQL is typed by it**, as any callee is, though each set may be missing: `sp_executesql` and `EXEC` of a string take the clause and convert alike
   (`With_result_sets_types_dynamic_sql_as_it_types_a_procedure`). So is a procedure the project doesn't have, or one whose
   results can't be known, but none of its columns is then never null. What such a call does to the caller's temporary tables is still not known, so they are forgotten,
   as without the clause. A declaration of the callee's results in the config file gives way to the call's own, which the

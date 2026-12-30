@@ -369,6 +369,10 @@ Why a set of counts, rather than something simpler:
   a rowset and JSON meet at one position, or a loop returns results so that their number isn't known, the results are
   unknown (`varying-results`), with the reason.
 
+One case separates a position from what a client receives. SQL Server may refuse a set that a `WITH RESULT SETS` doesn't allow, and the callee's `CATCH` may take the error. The set doesn't arrive, but the
+declaration has counted it. So the track keeps its position, marked as refused, and `ResultTrack.Received` works out at the end what arrives where
+([decision 0276](../decisions/0276-a-try-may-take-a-declaration-s-error.md)).
+
 When an error cuts a call short, a client has received some prefix of the result sets: `ResultTrack.Prefixes` gives every
 such prefix, which is what a `CATCH` block starts from.
 

@@ -23,6 +23,6 @@ export const SearchDeclaredParamsSchema = z.strictObject({
 })
 export type SearchDeclaredParams = z.infer<typeof SearchDeclaredParamsSchema>
 
-/** calls.search_declared: returns rows. */
+/** calls.search_declared: returns rows, [] when SQL Server refuses a declared result set. */
 export const SearchDeclaredSchema = z.array(SearchDeclaredRowSchema)
 export type SearchDeclared = z.infer<typeof SearchDeclaredSchema>

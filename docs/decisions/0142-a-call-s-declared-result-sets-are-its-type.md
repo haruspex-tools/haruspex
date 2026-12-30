@@ -4,7 +4,8 @@
 
 **Decision.** `EXEC … WITH RESULT SETS` types the call by its declaration, whatever the call runs: a procedure of the project,
 one haruspex can't read, a system procedure or dynamic SQL. The server holds the call to it, so a call that succeeds returned
-exactly the declared sets, each present, each column of its declared type, and never null only where `NOT NULL` is written, and not everywhere it is
+exactly the declared sets, each present unless a `TRY` in the callee may take the error of one that doesn't fit
+([decision 0276](0276-a-try-may-take-a-declaration-s-error.md), which corrects this record), each column of its declared type, and never null only where `NOT NULL` is written, and not everywhere it is
 ([decision 0268](0268-a-declared-not-null-holds-only-where-the-server-checks-it.md), which corrects this record). Each
 column claims its type's facets, as a value converted to it does, and nothing of the callee's value. A column declared without
 `NULL` or `NOT NULL` is nullable, since it follows the caller's `ANSI_NULL_DFLT`, and so is one of an alias type declared

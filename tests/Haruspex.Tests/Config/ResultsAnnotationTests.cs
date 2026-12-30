@@ -460,6 +460,88 @@ public class ResultsAnnotationTests
     }
 
     [Theory]
+    [InlineData("results of the callee", "dir.renamed", true)]
+    [InlineData("results of the callee", "dir.plain", false)]
+    [InlineData("results of the caller", "dir.direct", false)]
+    public void A_set_of_a_call_that_is_not_read_is_sure_to_arrive_only_where_the_call_declares_none(string declared, string procedure, bool missing)
+    {
+        // A json, an xml or a sql_variant column may be declared a string, and a sql_variant any scalar; the server refuses each for a varchar, and a TRY may
+        // take that error. So a declaration never makes a set held to WITH RESULT SETS certain. Without the clause nothing is refused.
+        var config = declared == "results of the callee" ? "dir.apply_changes" : procedure;
+        var run = Run(procedure, "", $$"""  "procedures": { "{{config}}": { {{ChangesInConfig}} } } """, files: ("db/calls.sql", """
+            CREATE PROCEDURE dir.renamed AS EXEC dir.apply_changes N'x' WITH RESULT SETS ((id int NOT NULL, done varchar(10) NOT NULL, failure nvarchar(100) NULL));
+            GO
+            CREATE PROCEDURE dir.plain AS EXEC dir.apply_changes N'x';
+            GO
+            CREATE PROCEDURE dir.direct AS EXEC (N'SELECT 1 AS member_id, ''add'' AS action, NULL AS error');
+            """));
+
+        Assert.DoesNotContain(run.Diagnostics, d => d.IsError);
+        Assert.Equal(missing, Assert.Single(Object(run.Expected(), procedure).Results ?? []).MayBeMissing);
+    }
+
+    [Theory]
+    [InlineData("""
+        BEGIN TRY EXEC (N'SELECT 1 AS a, 2 AS b') WITH RESULT SETS ((x int NULL)); END TRY BEGIN CATCH PRINT 'x'; END CATCH;
+        BEGIN TRY SELECT 1 AS a FOR JSON PATH; END TRY BEGIN CATCH PRINT 'x'; END CATCH;
+        """)]
+    [InlineData("""
+        EXEC (N'BEGIN TRY EXEC (N''SELECT 1 AS a, 2 AS b'') WITH RESULT SETS ((x int NULL)); END TRY BEGIN CATCH PRINT 1; END CATCH;
+        BEGIN TRY SELECT 1 AS a FOR JSON PATH; END TRY BEGIN CATCH PRINT 1; END CATCH;');
+        """)]
+    public void Declared_results_do_not_say_how_many_places_were_used(string body)
+    {
+        // Observed: Declared_results_say_what_arrives_and_not_the_places_used_before_it. The set refused in the callee used the one place, so both calls succeed with no set.
+        const string document = """ { "procedures": { "dir.inner_sets": { "results": { "json": { "type": "array", "items": { "type": "object", "properties": { "a": { "type": "integer" } }, "required": ["a"] } } }, "why": "x" } } } """;
+        var files = ("db/places.sql", $"""
+            CREATE PROCEDURE dir.inner_sets AS
+            {body}
+            GO
+            CREATE PROCEDURE dir.middle AS EXEC dir.inner_sets WITH RESULT SETS ((j nvarchar(max) NULL));
+            GO
+            CREATE PROCEDURE dir.outer_sets AS EXEC dir.middle WITH RESULT SETS ((j nvarchar(max) NULL), (k nvarchar(max) NULL));
+            """);
+
+        foreach (var procedure in new[] { "dir.middle", "dir.outer_sets" })
+        {
+            var run = Run(procedure, "", document.Trim()[1..^1], files: files);
+
+            Assert.DoesNotContain(run.Diagnostics, d => d.IsError || d.Code.ToString() == "HAR2105");
+            Assert.All(Object(run.Expected(), procedure).Results ?? [], r => Assert.True(r.MayBeMissing));
+        }
+    }
+
+    [Theory]
+    [InlineData("null", "string", true)]
+    [InlineData("string", "null", true)]
+    [InlineData("string", "string", false)]
+    public void A_place_used_in_the_callee_moves_a_set_that_may_hold_a_null_into_the_next_one(string first, string second, bool nullable)
+    {
+        // The callee's first set may arrive in the second place, where a set refused in the callee used the first (observed: A_place_used_in_the_callee_puts_a_null_into_the_next_one_declared_not_null).
+        var run = Run("dir.renamed", "", $$"""
+            "procedures": { "dir.apply_changes": { "why": "x", "results": [
+              { "rowset": { "type": "object", "properties": { "v": { "type": ["string", "{{first}}"] } } } },
+              { "rowset": { "type": "object", "properties": { "v": { "type": ["string", "{{second}}"] } } } } ] } }
+            """.Replace("[\"string\", \"string\"]", "\"string\"", StringComparison.Ordinal), files: ("db/renamed.sql", """
+            CREATE PROCEDURE dir.renamed AS EXEC dir.apply_changes N'x' WITH RESULT SETS ((v varchar(10) NULL), (w varchar(10) NOT NULL));
+            """));
+
+        // The second set may arrive first too, so its column is listed in both places.
+        Assert.Equal([nullable], run.Expected().Types.Values.SelectMany(t => t.Fields).Where(f => f.Name == "w").Select(f => f.Nullable).Distinct());
+    }
+
+    [Fact]
+    public void Declaring_the_caller_s_results_does_not_make_a_set_held_to_a_declaration_certain()
+    {
+        var run = Run("dir.renamed", "", $$"""  "procedures": { "dir.renamed": { {{ChangesInConfig}} } } """, files: ("db/renamed.sql", """
+            CREATE PROCEDURE dir.renamed AS
+            EXEC (N'SELECT 1, ''add'', NULL') WITH RESULT SETS ((member_id int NOT NULL, action varchar(10) NOT NULL, error nvarchar(100) NULL));
+            """));
+
+        Assert.Equal("HAR4201", Assert.Single(run.Diagnostics, d => d.IsError).Code.ToString());
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void A_declaration_of_never_null_stands_under_insert_exec_where_the_procedure_runs_dynamic_sql(bool annotated)

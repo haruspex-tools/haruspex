@@ -135,7 +135,7 @@ internal sealed partial class Walker
             appended++;
             var result = new ResultShape(IrEncoding.Rowset, Rowset(row), [], rows) { Unnamed = UnnamedWarning(row) };
             WarnUnnamed(result);
-            after = after.WithResults(after.Results.Append(result, at));
+            after = after.WithResults(after.Results.Append(result, at, taken));
         }
 
         if (spec.OutputIntoClause is { } into)

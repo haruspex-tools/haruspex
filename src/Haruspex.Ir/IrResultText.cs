@@ -18,12 +18,15 @@ public static class IrResultText
     {
         ArgumentNullException.ThrowIfNull(result);
         var noRows = result.AbsentBecause.Any(r => r.Rule == IrNullRule.NoRows);
-        var notRun = result.MissingBecause.Any(r => r.Rule == IrNullRule.NotRun);
+        // A not-run reason with a detail is of a declared set that SQL Server may refuse, not of a statement in a branch.
+        var notRun = result.MissingBecause.Any(r => r is { Rule: IrNullRule.NotRun, Detail: null });
+        var refused = result.MissingBecause.Any(r => r is { Rule: IrNullRule.NotRun, Detail: not null });
         var notInBoth = result.MissingBecause.Any(r => r.Rule == IrNullRule.NotInBoth);
         string[] whens =
         [
             .. noRows ? ["no rows match"] : Array.Empty<string>(),
             .. notRun ? ["it does not run"] : Array.Empty<string>(),
+            .. refused ? ["SQL Server refuses a declared result set"] : Array.Empty<string>(),
             .. notInBoth ? ["called against the database without it"] : Array.Empty<string>(),
         ];
         var when = whens.Length == 0 ? null : "when " + string.Join(" or ", whens);

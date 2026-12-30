@@ -23,7 +23,7 @@ constructs this front end gives each reason for:
 | `parameter` | a function's or procedure's parameter, which a caller may pass as NULL, until a guard proves it ("Guards") |
 | `null-input` | a call of a function declared `WITH RETURNS NULL ON NULL INPUT` with an argument that may be null |
 | `no-rows` | a top-level `FOR JSON` result over no rows, which returns no row at all |
-| `not-run` | a result inside a branch, or after a `RETURN` that may be taken |
+| `not-run` | a result inside a branch, or after a `RETURN` that may be taken; a result set a call declares that the server may refuse |
 | `variable` | a variable until a value never null is assigned on every path, or a guard proves it ("Guards") |
 | `count-overflow` | `COUNT` (an `int`) under a caller's `ANSI_WARNINGS` and `ARITHABORT` off; never when either is declared on |
 | `arithmetic-overflow` | arithmetic, `SUM`, `AVG`, `PRODUCT`, numeric functions and conversions that can overflow or divide by zero, under the same session options |

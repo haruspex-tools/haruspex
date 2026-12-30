@@ -27,5 +27,5 @@ export interface SearchDeclaredParams {
   product: string | null
 }
 
-/** calls.search_declared: returns rows. */
+/** calls.search_declared: returns rows, [] when SQL Server refuses a declared result set. */
 export type SearchDeclared = SearchDeclaredRow[]

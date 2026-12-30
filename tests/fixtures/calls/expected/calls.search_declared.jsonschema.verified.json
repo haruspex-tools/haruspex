@@ -4,7 +4,7 @@
   "$defs": {
     "SearchDeclared": {
       "title": "calls.search_declared",
-      "description": "Returns rows.",
+      "description": "Returns rows, [] when SQL Server refuses a declared result set.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/SearchDeclaredRow"

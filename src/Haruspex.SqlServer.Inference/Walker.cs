@@ -146,6 +146,9 @@ internal sealed partial class Walker
     /// <summary>For each TRY being walked, innermost on top, every state an error inside it can reach its CATCH with.</summary>
     private readonly Stack<List<FlowState>> catchEntries = new();
 
+    /// <summary>Whether a <c>TRY</c> round the statement being walked may take an error it raises and go on (<see cref="RaisesAgain"/>).</summary>
+    private bool taken;
+
     /// <summary>The states at each RETURN: paths that end the procedure, successfully, before its last statement.</summary>
     private readonly List<FlowState> returns = [];
 
@@ -690,6 +693,8 @@ internal sealed partial class Walker
         var at = At(attempt);
         var entries = new List<FlowState>();
         catchEntries.Push(entries);
+        var outer = taken;
+        taken |= !RaisesAgain(attempt.CatchStatements);
         Outcome tried;
         try
         {
@@ -700,10 +705,62 @@ internal sealed partial class Walker
         finally
         {
             catchEntries.Pop();
+            taken = outer;
         }
 
         var caught = FlowState.Join(entries, at) is { } entry ? Walk(attempt.CatchStatements.Statements, entry.Uncounted().Caught()) : Outcome.Ends;
         return Join(tried, caught, at);
+    }
+
+    /// <summary>
+    /// Whether every path through a <c>CATCH</c> surely raises an error again, so that its <c>TRY</c> takes none: it ends in <c>THROW</c>, or in <c>RAISERROR</c> of a
+    /// severity from 11 to 19 with nothing after it but a <c>RETURN</c>. It is read from the text, before the <c>TRY</c> is walked, so any doubt says no: a jump or a
+    /// <c>RETURN</c> on the way, or an <c>IF</c> with an arm that raises none.
+    /// </summary>
+    private static bool RaisesAgain(StatementList statements)
+    {
+        for (var i = 0; i < statements.Statements.Count; i++)
+        {
+            var last = i == statements.Statements.Count - 1 || statements.Statements[i + 1] is ReturnStatement;
+            switch (statements.Statements[i])
+            {
+                case ThrowStatement:
+                case RaiseErrorStatement { SecondParameter: IntegerLiteral severity } when last && int.TryParse(severity.Value, out var level) && level is >= 11 and <= 19:
+                case BeginEndBlockStatement block when last && RaisesAgain(block.StatementList):
+                case IfStatement { ElseStatement: { } otherwise } branch when last && RaisesAgain(Alone(branch.ThenStatement)) && RaisesAgain(Alone(otherwise)):
+                    return true;
+            }
+
+            var jumps = new JumpFinder();
+            statements.Statements[i].Accept(jumps);
+            if (jumps.Found)
+                return false;
+        }
+
+        return false;
+
+        static StatementList Alone(TSqlStatement statement)
+        {
+            var list = new StatementList();
+            list.Statements.Add(statement);
+            return list;
+        }
+    }
+
+    /// <summary>Finds whether a statement may end the run of the ones after it, or be jumped to.</summary>
+    private sealed class JumpFinder : TSqlFragmentVisitor
+    {
+        public bool Found { get; private set; }
+
+        public override void Visit(ReturnStatement node) => Found = true;
+
+        public override void Visit(GoToStatement node) => Found = true;
+
+        public override void Visit(LabelStatement node) => Found = true;
+
+        public override void Visit(BreakStatement node) => Found = true;
+
+        public override void Visit(ContinueStatement node) => Found = true;
     }
 
     /// <summary>
@@ -824,7 +881,7 @@ internal sealed partial class Walker
             summaries.Warn(repeated);
         appended++;
         WarnUnnamed(result);
-        return state.WithResults(state.Results.Append(result, At(select)));
+        return state.WithResults(state.Results.Append(result, At(select), taken));
     }
 
     /// <summary>
@@ -892,12 +949,13 @@ internal sealed partial class Walker
     /// </summary>
     public static (List<ResultShape>? Results, UnknownShape? Varying) Results(ResultTrack track)
     {
-        var count = track.Counts.Max;
-        var always = track.Counts.Min;
+        // A set refused by the declaration of a call further in doesn't arrive, so a client's positions aren't the track's (ResultTrack.Received).
+        var (positions, always) = track.Received();
+        var refused = track.Positions.SelectMany(p => p).Select(p => p.RefusedBecause).Aggregate(NullReasons.None, NullReasons.Join);
         var results = new List<ResultShape>();
-        for (var i = 0; i < count; i++)
+        for (var i = 0; i < positions.Count; i++)
         {
-            var produced = track.Positions[i];
+            var produced = positions[i];
             if (produced.Select(p => p.Result.Encoding).Distinct().Count() > 1)
                 return (null, new UnknownShape(IrUnknownReason.VaryingResults, $"Result set {i + 1} is a rowset on some paths and JSON on others.", produced[0].At));
 
@@ -918,6 +976,8 @@ internal sealed partial class Walker
             var absent = produced.Select(p => p.Result.AbsentBecause).Aggregate(NullReasons.None, NullReasons.Join);
             var missing = produced.Select(p => p.Result.MissingBecause).Aggregate(NullReasons.None, NullReasons.Join);
             if (i >= always)
+                missing = NullReasons.Join(missing, refused);
+            if (i >= track.Counts.Min)
                 missing = produced.Aggregate(missing, (all, p) => NullReasons.Join(all, [new IrNullReason(IrNullRule.NotRun, p.At.ToString())]));
             // The fewest rows any statement here proves at most: a statement that may return many makes the position many.
             var cardinality = produced.Select(p => p.Result.Cardinality).Aggregate(Cardinalities.Join);

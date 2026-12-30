@@ -23,6 +23,6 @@ export const SearchDeclaredParamsSchema = v.strictObject({
 })
 export type SearchDeclaredParams = v.InferOutput<typeof SearchDeclaredParamsSchema>
 
-/** calls.search_declared: returns rows. */
+/** calls.search_declared: returns rows, [] when SQL Server refuses a declared result set. */
 export const SearchDeclaredSchema = v.array(SearchDeclaredRowSchema)
 export type SearchDeclared = v.InferOutput<typeof SearchDeclaredSchema>

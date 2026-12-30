@@ -80,7 +80,7 @@ internal sealed partial class Walker
             return called.RefusedInserting == InsertingRefusals.None ? Outcome.Ends : Refused(called.RefusedInserting);
         if (called.Received.Positions.Count > 0)
             appended++;
-        return Continue(Assigned(execute.ExecuteSpecification, after.WithResults(after.Results.Then(called.Received)), called));
+        return Continue(Assigned(execute.ExecuteSpecification, after.WithResults(Sent(after, called.Received)), called));
     }
 
     /// <summary>
@@ -261,7 +261,7 @@ internal sealed partial class Walker
                 declared = DeclaredUnread(declared, Stated(name, at), Text(execute), at);
                 var forgotten = Forgotten(state, new UnknownShape(why.Reason, $"the call declares its result sets, but what it does to temporary tables is not known: {why.Detail}", why.At), at);
                 if (needEscapes)
-                    Escaped([forgotten.WithResults(undone ? state.Results : state.Results.Then(declared.Prefixes()))]);
+                    Escaped([forgotten.WithResults(undone ? state.Results : Sent(state, declared.Prefixes()))]);
                 return new Called(forgotten, declared, null);
             }
 
@@ -271,7 +271,7 @@ internal sealed partial class Walker
                 var forgotten = Forgotten(state, new UnknownShape(why.Reason, $"{procedure}'s results are declared, but what it does to temporary tables is not known: {why.Detail}", why.At), at);
                 var received = Declared(results, procedure, at);
                 if (needEscapes)
-                    Escaped([forgotten.WithResults(undone ? state.Results : state.Results.Then(received.Prefixes()))]);
+                    Escaped([forgotten.WithResults(undone ? state.Results : Sent(state, received.Prefixes()))]);
                 return new Called(forgotten, received, null);
             }
 
@@ -282,13 +282,13 @@ internal sealed partial class Walker
         declaredUsed = Walked.Union(declaredUsed, walked.Declared);
         var own = target is ProcedureCall call ? Created(call.Procedure) : [];
         if (declared is not null)
-            return CallDeclared(walked, declared, walked.Unread is null ? null : Stated(name, at), state, own, undone, needEscapes, Text(execute), name?.ToString() ?? Text(execute), at);
+            return CallDeclared(walked, declared, IsPartlyRead(walked), IsPartlyRead(walked) ? Stated(name, at) : null, state, own, undone, needEscapes, Text(execute), name?.ToString() ?? Text(execute), at);
         if (needEscapes)
         {
             Escaped([.. walked.Escapes.Select(e =>
             {
                 var back = Returned(state, e, own, at);
-                return undone ? back : back.WithResults(state.Results.Then(e.Results));
+                return undone ? back : back.WithResults(Sent(state, e.Results));
             })]);
         }
         if (walked.End is not { } end)
@@ -370,6 +370,9 @@ internal sealed partial class Walker
         var unchanged = state.WithResults(ResultTrack.None);
         return new Walked(unchanged, needEscapes ? [unchanged] : [], null, []);
     }
+
+    /// <summary>The caller's results with those of a call after them, sent inside every <c>TRY</c> round the call.</summary>
+    private ResultTrack Sent(FlowState caller, ResultTrack callee) => caller.Results.Then(taken ? callee.Taken() : callee);
 
     /// <summary>States an error inside a call may leave it from: they reach this procedure's CATCH, or leave it too.</summary>
     private void Escaped(IReadOnlyList<FlowState> states)

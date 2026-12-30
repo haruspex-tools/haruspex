@@ -2,6 +2,7 @@
 // what each key means.
 {
   "casesNotReached": {
+    "calls.search_declared results[0]: absent": "It runs dynamic SQL, which isn't read, and a TRY in such SQL could take the error of a set that doesn't match the call's declaration, so the set may be missing (decision 0276). The text it runs has no TRY.",
     "calls.search_declared results[0][].batchId: null": "It runs dynamic SQL, which isn't read, and SQL Server doesn't always check a NOT NULL that a call declares, so it may be null (decision 0268). The text it runs reads a column that is never null.",
     "calls.search_declared results[0][].product: null": "It runs dynamic SQL, which isn't read, and SQL Server doesn't always check a NOT NULL that a call declares, so it may be null (decision 0268). The text it runs reads a column that is never null."
   },
