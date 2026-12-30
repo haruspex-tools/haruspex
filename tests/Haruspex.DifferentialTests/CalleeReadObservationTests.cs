@@ -136,7 +136,9 @@ public class CalleeReadObservationTests(SqlServerFixture server)
 
     /// <summary>A callee of <c>json</c> keeps the first of two keys, as a read of text does, and fails on none.</summary>
     [Fact]
-    public async Task A_json_callee_takes_a_duplicate_key_as_a_read_of_text_does() =>
+    public async Task A_json_callee_takes_a_duplicate_key_as_a_read_of_text_does()
+    {
+        await server.NeedsAsync(ServerFeature.JsonType);
         Assert.Equal("sku: a", (await ObservedCall.Run(
             server,
             [
@@ -144,6 +146,7 @@ public class CalleeReadObservationTests(SqlServerFixture server)
                 Caller("EXEC dbo.obs_json @lines = @order;"),
             ],
             "EXEC dbo.obs_caller @order = N'{\"sku\":\"a\",\"sku\":\"b\"}', @f = 0;")).ToString());
+    }
 
     /// <summary>A procedure that passes its parameter to itself reads it at each depth, and fails at the first.</summary>
     [Fact]

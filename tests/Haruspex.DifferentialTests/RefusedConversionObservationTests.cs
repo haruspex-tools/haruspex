@@ -198,6 +198,7 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
     [InlineData("SELECT ISNULL({0}, {1}) AS z FROM dbo.v")]
     public async Task A_vector_beside_a_string_becomes_the_string_and_beside_json_json_but_isnull_keeps_the_first(string form)
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         ArgumentNullException.ThrowIfNull(form);
         var isNull = form.Contains("ISNULL", StringComparison.Ordinal);
 

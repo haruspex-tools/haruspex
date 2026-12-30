@@ -186,13 +186,18 @@ public class JsonConstructorObservationTests(SqlServerFixture server)
         Assert.Equal("""{"v":"{\"a\":1}"}""", await One("DECLARE @s nvarchar(max) = json_object('a': 1); SELECT json_object('v': @s);"));
 
     [Fact]
-    public async Task A_json_typed_value_nests_as_json_and_its_cast_to_text_does_not() =>
+    public async Task A_json_typed_value_nests_as_json_and_its_cast_to_text_does_not()
+    {
+        await server.NeedsAsync(ServerFeature.JsonType);
         Assert.Equal(
             """{"j":{"x":[1,2]},"s":"{\"x\":[1,2]}"}""",
             await One("""DECLARE @j json = '{"x":[1,2]}'; SELECT json_object('j': @j, 's': CAST(@j AS nvarchar(max)));"""));
+    }
 
     [Fact]
-    public async Task A_json_typed_column_nests_as_json_in_for_json() =>
+    public async Task A_json_typed_column_nests_as_json_in_for_json()
+    {
+        await server.NeedsAsync(ServerFeature.JsonType);
         Assert.Equal(
             """[{"j":{"x":[1,2]}},{}]""",
             await One("""
@@ -200,6 +205,7 @@ public class JsonConstructorObservationTests(SqlServerFixture server)
                 INSERT INTO #j VALUES (1, '{"x":[1,2]}'), (2, NULL);
                 SELECT j.j FROM #j AS j ORDER BY j.n FOR JSON PATH;
                 """));
+    }
 
     [Fact]
     public async Task A_constructor_in_for_json_path_nests_as_json_also_under_a_dotted_alias() =>

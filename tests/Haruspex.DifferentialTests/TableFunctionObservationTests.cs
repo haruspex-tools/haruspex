@@ -82,6 +82,7 @@ public class TableFunctionObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_json_parameter_holds_json_whatever_the_argument_s_type()
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         // It nests as the JSON it holds, not as a string of it, whether the call passes json, text or its default.
         const string Nested = """
             CREATE FUNCTION dbo.obs_nested (@p json = '{"d":3}') RETURNS TABLE AS

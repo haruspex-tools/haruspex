@@ -302,6 +302,7 @@ public partial class ParameterReadObservationTests(SqlServerFixture server)
     [InlineData("int", "0.5", " ! 245", " ! 245")]
     public async Task A_json_parameter_writes_its_numbers_out_so_an_exponent_fails_only_at_bit(string type, string value, string on, string off)
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         string[] procedures =
         [
             $"CREATE PROCEDURE dbo.hx_json @p json AS SELECT a FROM OPENJSON(@p) WITH (a {type} '$.a');",
@@ -533,8 +534,14 @@ public partial class ParameterReadObservationTests(SqlServerFixture server)
     [InlineData("json", "true", "null | null")]
     [InlineData("json", "\"abc\"", " ! 13609")]
     [InlineData("json", "\"[1]\"", "[1] | null")]
-    public async Task A_json_column_at_the_element_itself_keeps_no_plain_value_but_text_that_is_json(string type, string element, string outcome) =>
+    public async Task A_json_column_at_the_element_itself_keeps_no_plain_value_but_text_that_is_json(string type, string element, string outcome)
+    {
+        await server.NeedsAsync(ServerFeature.JsonType);
         Assert.Equal(Beside(outcome), await ReadBeside(type, $"[{element}]", "json '$'", "'$.n'"));
+    }
+
+    /// <summary>What a read of a <c>json</c> variable gives: <paramref name="outcome"/>, or the error of the type where the server has none.</summary>
+    private string OfJson(string outcome) => server.Has(ServerFeature.JsonType) ? outcome : $" ! {ServerFeature.JsonType.Error}";
 
     /// <summary>
     /// What a column at <c>'$'</c> makes of an element that is a boolean, a number or a string, from either type of parameter: what a column of its
@@ -555,7 +562,7 @@ public partial class ParameterReadObservationTests(SqlServerFixture server)
     {
         var fromString = await Run($"DECLARE @p nvarchar(max) = N'[{element}]'; SELECT a FROM OPENJSON(@p) WITH (a {column} '$');");
         var fromJson = await Run($"DECLARE @p json = N'[{element}]'; SELECT a FROM OPENJSON(@p) WITH (a {column} '$');");
-        Assert.Equal((outcome, outcome), (fromString, fromJson));
+        Assert.Equal((outcome, OfJson(outcome)), (fromString, fromJson));
     }
 
     /// <summary>
@@ -586,9 +593,9 @@ public partial class ParameterReadObservationTests(SqlServerFixture server)
 
             if (mode == "lax" || element is not ("{}" or "[]"))
                 Assert.Equal(fromString, await Read("nvarchar(max)", $"[{element}]", "$"));
-            Assert.Equal(fromJson == "bytes" ? "a: bytes" : fromJson, await Read("json", $"[{element}]", "$"));
+            Assert.Equal(OfJson(fromJson == "bytes" ? "a: bytes" : fromJson), await Read("json", $"[{element}]", "$"));
             if (keyFails)
-                Assert.Equal(fromString, await Read("json", $"[{{\"k\":{element}}}]", "$.k"));
+                Assert.Equal(OfJson(fromString), await Read("json", $"[{{\"k\":{element}}}]", "$.k"));
         }
     }
 

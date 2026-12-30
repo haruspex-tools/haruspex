@@ -1,3 +1,5 @@
+using Haruspex.DifferentialTests.Server;
+
 namespace Haruspex.DifferentialTests;
 
 /// <summary>
@@ -44,6 +46,7 @@ public partial class ParameterReadObservationTests
     [InlineData("\"\"", "13609")]
     public async Task A_vector_column_takes_an_array_of_its_dimensions_or_a_string_that_holds_one(string value, string outcome)
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         string Read(string mode, string set = "") =>
             $"{set}DECLARE @p nvarchar(max) = N'{{\"x\":{value}}}'; SELECT CAST(x AS nvarchar(200)) AS a FROM OPENJSON(@p) WITH (x vector(2) '{mode} $.x');";
 
@@ -58,6 +61,7 @@ public partial class ParameterReadObservationTests
     [Fact]
     public async Task A_vector_column_fails_unread_and_is_refused_as_json()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         static string Count(string json, string column) => $"DECLARE @p nvarchar(max) = N'{json}'; SELECT COUNT(*) AS a FROM OPENJSON(@p) WITH (x {column});";
 
         await AtEachLevel(
@@ -73,6 +77,7 @@ public partial class ParameterReadObservationTests
     [Fact]
     public async Task A_vector_column_at_the_element_itself_fails_on_an_object_in_the_array_and_not_in_its_place()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         static string Read(string json, string mode) => $"DECLARE @p nvarchar(max) = N'{json}'; SELECT CONCAT(CAST(x AS nvarchar(200)), n) AS a FROM OPENJSON(@p) WITH (x vector(2) '{mode} $', n int '$.n');";
 
         await AtEachLevel(
@@ -88,6 +93,7 @@ public partial class ParameterReadObservationTests
     [Fact]
     public async Task A_vector_column_of_a_json_parameter_fails_on_the_array_it_should_take()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         static string Read(string json, string path, string source = "@p") =>
             $"DECLARE @p json = N'{json}'; SELECT CAST(x AS nvarchar(200)) AS a FROM OPENJSON({source}) WITH (x vector(2) '{path}');";
         const string Kept = "[1.0000000e+000,2.0000000e+000]";
@@ -102,6 +108,7 @@ public partial class ParameterReadObservationTests
     [Fact]
     public async Task A_vector_column_of_float16_takes_an_array_too()
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync("ALTER DATABASE SCOPED CONFIGURATION SET PREVIEW_FEATURES = ON;", token);
@@ -112,7 +119,7 @@ public partial class ParameterReadObservationTests
 #pragma warning disable CA2100 // The test's own SQL.
             await using var command = session.Command($"DECLARE @p nvarchar(max) = N'{{\"x\":{value}}}'; SELECT CAST(x AS nvarchar(200)) AS a FROM OPENJSON(@p) WITH (x vector(2, float16) '$.x');");
 #pragma warning restore CA2100
-            found.Add((await Server.ObservedCall.Read(command, errorsAsMessages: false, token)).ToString().Trim());
+            found.Add((await ObservedCall.Read(command, errorsAsMessages: false, token)).ToString().Trim());
         }
 
         Assert.Equal(
