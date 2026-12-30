@@ -1,3 +1,5 @@
+using Haruspex.DifferentialTests.Server;
+
 namespace Haruspex.DifferentialTests;
 
 // JSON_PATH_EXISTS, JSON_MODIFY and UNISTR: their types, when each is NULL, the values each gives, the arguments each refuses
@@ -44,6 +46,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Json_contains_is_0_or_1_null_where_its_path_finds_nothing_and_0_for_a_null_search_value()
     {
+        await server.NeedsAsync(ServerFeature.JsonContains);
         string[] setup = ["CREATE TABLE dbo.obs_contains (id int NOT NULL PRIMARY KEY, j json NOT NULL, s varchar(10) NOT NULL, d decimal(9,2) NOT NULL, bt bit NOT NULL);"];
         Assert.Equal(
             "a int, b int, c int, d int, e int",
@@ -77,6 +80,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Json_contains_refuses_what_it_cannot_read_and_is_there_at_every_compatibility_level()
     {
+        await server.NeedsAsync(ServerFeature.JsonContains);
         // 8116: a document that isn't json, text holding JSON included; a value of another type; a path that isn't a string; a mode
         // that isn't an int.
         foreach (var refused in new[]
@@ -169,6 +173,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Unistr_keeps_its_strings_type_and_length_varying_and_is_null_only_for_a_null_argument()
     {
+        await server.NeedsAsync(ServerFeature.Unistr);
         // Its string's type made varying, of its length, max staying max, whatever the escape character; a varchar needs a UTF-8
         // collation.
         Assert.Equal(

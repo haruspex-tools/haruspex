@@ -1,3 +1,5 @@
+using Haruspex.DifferentialTests.Server;
+
 namespace Haruspex.DifferentialTests;
 
 // PRODUCT, APPROX_PERCENTILE_CONT and APPROX_PERCENTILE_DISC: their types, when each is NULL, what each refuses, and whether two
@@ -14,6 +16,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Product_is_typed_by_its_argument_and_a_decimal_with_places_has_6()
     {
+        await server.NeedsAsync(ServerFeature.Product);
         const string Types = "a int, b int, c int, d bigint, e decimal(38,0), f decimal(38,6), g decimal(38,6), h numeric(38,6), i money, j money, k float, l float";
         foreach (var over in new[] { "", " OVER ()" })
         {
@@ -42,6 +45,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Product_past_its_type_is_null_or_a_wrong_value_by_the_order_of_its_rows()
     {
+        await server.NeedsAsync(ServerFeature.Product);
         // Past its type's range it is an error (8115) for every type, and under the caller's options the product starts again at
         // the next value: NULL when the last one read overflows it, and otherwise the product of those after, so the same
         // rows give 5 in one order and 2,000,000,000 in the other.
@@ -72,6 +76,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Product_over_a_window_is_null_over_an_empty_frame_and_refuses_distinct()
     {
+        await server.NeedsAsync(ServerFeature.Product);
         Assert.Equal(
             "id,r,e,p: 1,2,null,6;2,6,2,6;3,null,6,null",
             (await Run([], """

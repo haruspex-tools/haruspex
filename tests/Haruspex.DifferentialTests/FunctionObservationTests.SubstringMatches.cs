@@ -1,4 +1,5 @@
 using System.Globalization;
+using Haruspex.DifferentialTests.Server;
 using Haruspex.SqlServer.Inference;
 
 namespace Haruspex.DifferentialTests;
@@ -10,6 +11,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Substring_matches_is_an_array_of_value_start_and_length_for_each_group_or_for_the_match_without_one()
     {
+        await server.NeedsAsync(ServerFeature.RegexpRows);
         // No group: one item, the match itself. A group each otherwise, named or not, nested ones in the order they open, and a
         // non-capturing one none. A group that takes no part gives null in all three keys; one that matches nothing gives "" and 0.
         // start and length count characters, a pair of surrogates as one; the value is escaped as JSON escapes it.
@@ -66,6 +68,7 @@ public partial class FunctionObservationTests
     [MemberData(nameof(Patterns))]
     public async Task Substring_matches_has_an_item_for_each_group_of_a_literal_pattern_counted_as_the_server_counts_them(string text, string pattern)
     {
+        await server.NeedsAsync(ServerFeature.RegexpRows);
         // RegexpGroups counts a literal pattern's groups; the server's count is the number of items, or one for a pattern with none.
         var outcome = (await Run([], $"SELECT (SELECT COUNT(*) FROM OPENJSON(m.substring_matches)) AS items FROM REGEXP_MATCHES(N'{text}', N'{pattern}') AS m;")).ToString();
         var groups = RegexpGroups.Count(pattern);
@@ -78,6 +81,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Substring_matches_nests_as_json_in_for_json_and_through_a_json_variable_but_not_through_a_string()
     {
+        await server.NeedsAsync(ServerFeature.RegexpRows);
         // It is json: alone, under JSON_QUERY, through a subquery, a derived table, a constructor and a json variable it nests; through
         // an nvarchar(max) variable, which needs CONVERT (257 otherwise), it is text, escaped as a string.
         string[] expected =
@@ -121,6 +125,7 @@ public partial class FunctionObservationTests
     [MemberData(nameof(Participation))]
     public async Task Substring_matches_gives_null_only_for_a_group_that_may_take_no_part(string text, string pattern, string expected)
     {
+        await server.NeedsAsync(ServerFeature.RegexpRows);
         // Each row's items, v for a value and n for null. A group RegexpGroups reads as always taking part is never null; one beside
         // an alternative, or optional by its quantifier or a group around it, may be, as these show.
         var outcome = (await Run([], $$"""

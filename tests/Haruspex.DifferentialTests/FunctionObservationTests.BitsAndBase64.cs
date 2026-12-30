@@ -1,3 +1,4 @@
+using Haruspex.DifferentialTests.Server;
 using Haruspex.Ir;
 
 namespace Haruspex.DifferentialTests;
@@ -152,6 +153,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Base64_encode_is_varchar_8000_or_max_past_6000_bytes_and_reads_a_null_flag_as_0()
     {
+        await server.NeedsAsync(ServerFeature.Base64);
         // varbinary(6000) makes 8,000 characters; a longer type, max. Whatever the flag, an int or a bit.
         Assert.Equal(
             "a varchar(8000), b varchar(8000), c varchar(8000), d varchar(max), e varchar(max), f varchar(8000), g varchar(8000)",
@@ -173,6 +175,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Base64_decode_is_varbinary_8000_or_max_and_text_that_is_not_base64_is_an_error()
     {
+        await server.NeedsAsync(ServerFeature.Base64);
         Assert.Equal(
             "a varbinary(8000), b varbinary(8000), c varbinary(max)",
             await Describe($"SELECT BASE64_DECODE(c) AS a, BASE64_DECODE(s) AS b, BASE64_DECODE(vm) AS c FROM {BytesRow}"));

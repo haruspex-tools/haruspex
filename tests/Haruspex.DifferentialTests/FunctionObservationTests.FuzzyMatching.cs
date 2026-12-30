@@ -1,3 +1,5 @@
+using Haruspex.DifferentialTests.Server;
+
 namespace Haruspex.DifferentialTests;
 
 // The fuzzy-matching functions of SQL Server 2025: EDIT_DISTANCE, EDIT_DISTANCE_SIMILARITY, JARO_WINKLER_DISTANCE and
@@ -11,6 +13,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task The_fuzzy_matching_functions_are_int_but_jaro_winkler_distance_a_float_and_null_only_for_a_null_argument()
     {
+        await server.NeedsAsync(ServerFeature.FuzzyMatching);
         // int, and float for JARO_WINKLER_DISTANCE, of two strings of one kind, fixed or varying, not max, or the NULL literal.
         Assert.Equal(
             "a int, b int, c float, d int, e int, f int, g int, h float",
@@ -38,6 +41,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task The_fuzzy_matching_functions_stay_within_their_ranges_over_strings_at_their_edges()
     {
+        await server.NeedsAsync(ServerFeature.FuzzyMatching);
         // EDIT_DISTANCE from 0, the similarities from 0 to 100 and JARO_WINKLER_DISTANCE from 0 to 1, over pairs of strings from
         // the same and the opposite, empty and as long as a string may be, surrogate pairs among them. What a maximum distance
         // bounds is in Edit_distance_past_a_maximum_from_0_is_one_more_than_it_and_a_negative_one_is_ignored.
@@ -64,6 +68,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Edit_distance_past_a_maximum_from_0_is_one_more_than_it_and_a_negative_one_is_ignored()
     {
+        await server.NeedsAsync(ServerFeature.FuzzyMatching);
         // Over pairs 0, 1, 2, 3, 6 and 8000 apart: with a maximum m from 0, the distance where it is at most m and m + 1 past
         // it, so never more than m + 1. A literal is read through parentheses and one sign, and -0 is 0. A negative maximum is
         // ignored and a NULL one makes the result NULL. A variable behaves as its value does, which inference doesn't claim:
@@ -102,6 +107,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Edit_distance_is_never_more_than_the_longer_declared_length_of_its_strings()
     {
+        await server.NeedsAsync(ServerFeature.FuzzyMatching);
         // Strings filled to their declared lengths with characters of every width: UTF-8 of 1 to 4 bytes, double-byte, and
         // nvarchar of surrogate pairs, beside shorter declared lengths and the empty string. Over every pair, the distance
         // reaches the longer declared length and never passes it; n bytes or n UTF-16 code units hold at most n characters.
@@ -143,6 +149,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation()
     {
+        await server.NeedsAsync(ServerFeature.FuzzyMatching);
         // When the procedure is created (8116): a max string, a varchar beside an nvarchar, a value that isn't a string, and a
         // maximum distance that isn't an integer; two arguments where only EDIT_DISTANCE takes three (174).
         string[] setup = ["CREATE TABLE dbo.obs_fuzzy (id int NOT NULL PRIMARY KEY, s varchar(10) COLLATE Latin1_General_100_CI_AS NOT NULL, ns nvarchar(10) COLLATE Latin1_General_100_CI_AS NOT NULL, vm varchar(max) COLLATE Latin1_General_100_CI_AS NOT NULL, x xml NULL);"];
@@ -167,6 +174,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task The_fuzzy_matching_functions_need_no_preview_features_and_are_there_at_every_compatibility_level()
     {
+        await server.NeedsAsync(ServerFeature.FuzzyMatching);
         // In a database of a Windows collation, with PREVIEW_FEATURES off, which the server's default is, from 100 to 170: in a
         // query and in a procedure that runs one.
         var token = TestContext.Current.CancellationToken;
