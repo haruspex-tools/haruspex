@@ -527,6 +527,49 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         }
     }
 
+    /// <summary>
+    /// A SET may store a value in no column of its own, through a source that gives one column two names: it sets a variable, or changes a column with <c>.WRITE</c>.
+    /// </summary>
+    [Fact]
+    public async Task An_update_that_stores_no_plain_value_runs_through_a_source_with_two_names_for_a_column()
+    {
+        const string Noted = """
+            CREATE TABLE dbo.k (id int NOT NULL PRIMARY KEY, v int NULL, m varchar(max) NULL);
+            GO
+            CREATE VIEW dbo.two AS SELECT id, v, v AS v2, m FROM dbo.k;
+            GO
+            CREATE FUNCTION dbo.two_f() RETURNS TABLE AS RETURN SELECT id, v, v AS v2, m FROM dbo.k;
+            """;
+        const string Query = "SELECT id, v, v AS v2, m FROM dbo.k";
+        string[] sets = ["m.WRITE('a', 0, 1)", "@i = 1", "@i = v2", "m.WRITE('a', 0, 1), @i = 1", "m.WRITE('a', 0, 1), v = 1", "@i = 1, v2 = 1", "m.WRITE('a', 0, 1), @i = 1, v = 1"];
+        string[] writes =
+        [
+            .. sets.SelectMany(s => new[]
+            {
+                $"UPDATE dbo.two SET {s}", $"UPDATE dbo.two_f() SET {s}", $"WITH q AS ({Query}) UPDATE q SET {s}", $"UPDATE q SET {s} FROM ({Query}) AS q",
+                $"MERGE dbo.two AS q USING (SELECT 1 AS id) AS s ON s.id = q.id WHEN MATCHED THEN UPDATE SET {s};",
+            }),
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        foreach (var batch in Noted.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await scratch.ExecuteAsync("INSERT dbo.k VALUES (1, 1, 'abc')", token);
+        await using var session = await scratch.SessionAsync(token);
+        string[] definitions = [.. writes.Select((w, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS DECLARE @i int; {w}; SELECT 5 AS z"))];
+        foreach (var level in new[] { 100, 160, 170 })
+        {
+            await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+            foreach (var (definition, i) in definitions.Select((d, i) => (d, i)))
+            {
+                await scratch.ExecuteAsync(definition.Replace("CREATE PROCEDURE", "CREATE OR ALTER PROCEDURE", StringComparison.Ordinal), token);
+                Assert.Equal((level, definition, "5"), (level, definition, await Sent(session, string.Create(CultureInfo.InvariantCulture, $"EXEC dbo.p{i}"), token)));
+            }
+
+            Assert.Empty(RefusedModules.Warned(Noted, definitions, level));
+        }
+    }
+
     /// <summary>The value of each row a batch sends, and the number of the error that ends it, in the order they come.</summary>
     private static async Task<string> Sent(DatabaseSession session, string batch, CancellationToken token)
     {
