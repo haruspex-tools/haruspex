@@ -35,7 +35,7 @@ internal static class ModuleRefusals
         var binder = summaries.Bindings.For(module.Span, SchemaSearch.Within(module));
         var (writes, parsed) = Writes(summaries, module);
         var (expressions, pass) = Expressions(summaries, module, binder);
-        IReadOnlyList<PlacedRefusal> placed = [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(model, Definition(module), module.Span)];
+        IReadOnlyList<PlacedRefusal> placed = [.. writes.Where(w => w.OfAnUnreadClause || !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(model, Definition(module), module.Span)];
         bool Created(SchemaObject named) => summaries.Created.Before(named, module);
         var text = Definition(module);
         var found = Parsed(model, text, parsed, module is TableFunction { Returns: var returns } ? returns : module as ITable)
@@ -87,7 +87,7 @@ internal static class ModuleRefusals
         var expressions = pass.Of(file.Statements, NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters, file.Statements)), own);
         return Parsed(summaries.Model, file.Statements, parsed, table: null)
             ?? binder.RefusedForADeclaredType(null, file.Statements, type => IsRefused(summaries, type))
-            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span, own)], pass.Skipped, own)
+            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => w.OfAnUnreadClause || !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span, own)], pass.Skipped, own)
             ?? binder.RefusedForACastsType(null, file.Statements, summaries.Created.ForAFile, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs], expressions);
     }
 

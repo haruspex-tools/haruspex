@@ -512,18 +512,22 @@ internal sealed partial class Walker
                     if (SetAs(update) is var (setting, repeated))
                         placed.Add(new PlacedRefusal(repeated, repeated.StartOffset + repeated.FragmentLength, setting) { StoredBy = spec });
                     var target = DmlTarget.Of(spec.Target, spec.FromClause, update.WithCtesAndXmlNamespaces, collation);
-                    if (target.Unmodelled is not null || target.Direct is { IsTemporary: true } || spec.SetClauses.Count == 0)
+                    if (target.Direct is { IsTemporary: true } || spec.SetClauses.Count == 0)
+                        continue;
+                    foreach (var clause in spec.SetClauses.OfType<AssignmentSetClause>().Where(s => s is { Variable: not null, Column: not null }))
+                    {
+                        if (Receiving(clause, target, null, StoredBy(spec, clause.Column, update.WithCtesAndXmlNamespaces)).Held is Refused refused)
+                        {
+                            // The server finds it before anything else of the SET, wherever the clause is, and through a view that can't take the rest of the SET too.
+                            var remedy = refused.Error == 549 ? "set the variable in a statement of its own" : "declare the variable with the column's type";
+                            placed.Add(new PlacedRefusal(clause, spec.SetClauses[0].StartOffset, new ModuleRefusal($"{Text(clause)} sets {refused.Why}, which SQL Server refuses (error {refused.Error})", remedy) { OverMissingFunctions = true }) { OfAnUnreadClause = true });
+                        }
+                    }
+
+                    if (target.Unmodelled is not null)
                         continue;
                     if (SetTwice(spec.SetClauses, Setting(update), Comparing(target)) is { Match: NameMatch.Same } doubled)
                         placed.Add(new PlacedRefusal(doubled.Second, doubled.Second.StartOffset + doubled.Second.FragmentLength, Twice(doubled)) { StoredBy = spec });
-                    foreach (var clause in spec.SetClauses.OfType<AssignmentSetClause>().Where(s => s is { Variable: not null, Column: not null }))
-                    {
-                        if (Receiving(clause, target, null).Held is Refused refused)
-                        {
-                            var remedy = refused.Error == 549 ? "set the variable in a statement of its own" : "declare the variable with the column's type";
-                            placed.Add(new PlacedRefusal(clause, clause.StartOffset + clause.FragmentLength, new ModuleRefusal($"{Text(clause)} sets {refused.Why}, which SQL Server refuses (error {refused.Error})", remedy) { OverMissingFunctions = true }));
-                        }
-                    }
 
                     break;
                 case InsertStatement { InsertSpecification: var insert } statement
@@ -538,6 +542,13 @@ internal sealed partial class Walker
         }
 
         return (placed, parsed);
+
+        // The table's column a SET stores a value in through a view or the like, by itself, whatever else the SET stores.
+        Column? StoredBy(UpdateSpecification spec, ColumnReferenceExpression column, WithCtesAndXmlNamespaces? with) =>
+            Bound(with) is var bound && binder.WrittenTable(spec.Target, spec.FromClause, bound) is null
+            && Storing.Of(spec.Target, spec.FromClause, [column], bound, binder, DmlTarget.KnownAs(spec, model.Names)) is [var into]
+                ? into.Column
+                : null;
 
         // The columns a list surely names twice, and where it names the second; null where the server may give another error first.
         (ModuleRefusal Why, int End)? Repeated(string what, IList<ColumnReferenceExpression> columns, TableReference target, WithCtesAndXmlNamespaces? with, InsertSource? source, Blocking blocking)
@@ -630,12 +641,16 @@ internal sealed partial class Walker
     /// The column's type, and whether the server accepts the variable beside it; with no type where the column's isn't known here
     /// (a temporary table when <paramref name="state"/> is null, a view, a table not of the project), and why.
     /// </summary>
-    private (ScalarType? Column, Held? Held, UnknownShape? Why) Receiving(AssignmentSetClause set, DmlTarget written, FlowState? state)
+    /// <param name="set">The clause that sets the variable beside the column.</param>
+    /// <param name="written">What is written.</param>
+    /// <param name="state">The state the write runs in, or null for the module as it is created.</param>
+    /// <param name="through">The table's column that is written through a view or the like, where that is known.</param>
+    private (ScalarType? Column, Held? Held, UnknownShape? Why) Receiving(AssignmentSetClause set, DmlTarget written, FlowState? state, Column? through = null)
     {
         var at = At(set);
         var variable = Resolved(set.Variable).Name;
         var name = Binder.WrittenColumn(set.Column);
-        var (column, collation) = ColumnReceiving(set.Column, name, written, state);
+        var (column, collation) = through is null ? ColumnReceiving(set.Column, name, written, state) : (TypeOf(through), Collated.Declared(through.Collation, Collated.Database));
         if (variableShapes.GetValueOrDefault(variable) is not ScalarShape { BuiltIn: { } type })
         {
             // A json, a vector or another whose shape is not a scalar's is refused as any is, but what it holds where the server accepts it is not followed here.

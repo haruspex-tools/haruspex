@@ -20,6 +20,12 @@ public sealed record PlacedRefusal(TSqlFragment At, int Offset, ModuleRefusal Wh
     public DataModificationSpecification? StoredBy { get; init; }
 
     /// <summary>
+    /// Whether the server gives it though it reads nothing else of the clause it is in, as an <c>UPDATE</c>'s <c>SET</c> of columns of two tables (observed:
+    /// <c>RefusedVariableBesideColumnObservationTests</c>).
+    /// </summary>
+    public bool OfAnUnreadClause { get; init; }
+
+    /// <summary>
     /// Whether it is no refusal, but a place where the server may refuse the module for what haruspex doesn't work out. One found after it isn't surely the error the server gives, and is said
     /// so (<see cref="ModuleRefusal.AfterAnother"/>).
     /// </summary>
