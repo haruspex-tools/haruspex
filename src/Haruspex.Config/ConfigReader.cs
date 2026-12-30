@@ -965,9 +965,14 @@ public static class ConfigReader
                 return null;
             if (settings.Results is null)
                 return new InferredResultsOverride(named, member.Name, settings.Name, settings.Paths, at, settings.NameAt) { Sets = settings.Sets, SetsAt = settings.SetsAt };
-            return Declared(settings.Results, Child(path, "results"), named.ToString(), settings.Why ?? "") is { } declared
-                ? new DeclaredResultsOverride(named, member.Name, settings.Name, declared, at, settings.NameAt) { Sets = settings.Sets, SetsAt = settings.SetsAt }
-                : null;
+            return Declared(settings.Results, Child(path, "results"), named.ToString(), settings.Why ?? "") switch
+            {
+                null => null,
+
+                // As if not declared: the entry's name and sets still stand.
+                { Unread: true } => new InferredResultsOverride(named, member.Name, settings.Name, settings.Paths, at, settings.NameAt) { Sets = settings.Sets, SetsAt = settings.SetsAt },
+                var declared => new DeclaredResultsOverride(named, member.Name, settings.Name, declared, at, settings.NameAt) { Sets = settings.Sets, SetsAt = settings.SetsAt },
+            };
         }
 
         /// <summary>The procedure a key of <c>procedures</c> names: one procedure, so a pattern without wildcards.</summary>
@@ -1135,12 +1140,13 @@ public static class ConfigReader
             var errors = Problems.Count(p => p.IsError);
             var types = new Dictionary<string, DeclaredType>(StringComparer.Ordinal);
             var results = new List<IrResult>();
+            var unread = false;
             switch (member.Value)
             {
                 case JsonStringValue { Value: "none" }:
                     break;
                 case JsonObjectValue one:
-                    if (Result(one, path, 0, procedure, types) is { } single)
+                    if (Result(one, path, 0, procedure, types, ref unread) is { } single)
                         results.Add(single);
                     break;
                 case JsonArrayValue { Items.Count: 0 } empty:
@@ -1149,7 +1155,7 @@ public static class ConfigReader
                 case JsonArrayValue many:
                     for (var i = 0; i < many.Items.Count; i++)
                     {
-                        if (Object(many.Items[i], Index(path, i)) is { } item && Result(item, Index(path, i), i, procedure, types) is { } result)
+                        if (Object(many.Items[i], Index(path, i)) is { } item && Result(item, Index(path, i), i, procedure, types, ref unread) is { } result)
                             results.Add(result);
                     }
 
@@ -1159,10 +1165,10 @@ public static class ConfigReader
                     break;
             }
 
-            return Problems.Count(p => p.IsError) == errors ? new ResultsDeclaration([.. results], [.. types], why, at) : null;
+            return Problems.Count(p => p.IsError) == errors ? new ResultsDeclaration([.. results], [.. types], why, at) { Unread = unread } : null;
         }
 
-        private IrResult? Result(JsonObjectValue result, string path, int index, string procedure, Dictionary<string, DeclaredType> types)
+        private IrResult? Result(JsonObjectValue result, string path, int index, string procedure, Dictionary<string, DeclaredType> types, ref bool unread)
         {
             JsonMember? schema = null;
             var json = false;
@@ -1210,7 +1216,9 @@ public static class ConfigReader
                 return null;
 
             var translator = DeclaredSchema.ForResults(document, Problems, SchemaFiles, procedure, types);
-            return json ? translator.Json(index, mayBeAbsent) : translator.Rowset(index);
+            var read = json ? translator.Json(index, mayBeAbsent) : translator.Rowset(index);
+            unread |= translator.Unread is not null;
+            return read;
         }
 
         /// <summary>
@@ -1446,8 +1454,8 @@ public static class ConfigReader
                 }
 
                 var key = $"{method} {url}";
-                if (ColumnSchema.Read(SchemaFiles, directory, key, response.Value, At(response, Child(itemPath, "response")), Problems, DeclaredJson.Response) is var (content, types, schema, pointer, files))
-                    endpoints.Add(new EndpointDeclaration(content, types, new IrEndpointDeclaration(method, url, schema, pointer, files), at, urlAt));
+                if (ColumnSchema.Read(SchemaFiles, directory, key, response.Value, At(response, Child(itemPath, "response")), Problems, DeclaredJson.Response) is var (content, types, schema, pointer, files, unread))
+                    endpoints.Add(new EndpointDeclaration(content, types, new IrEndpointDeclaration(method, url, schema, pointer, files), at, urlAt) { Unknown = unread });
             }
 
             return endpoints;

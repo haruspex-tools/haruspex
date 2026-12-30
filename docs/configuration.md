@@ -1225,8 +1225,13 @@ With a document whose `GET /plans/{id}` answers `200` with a `Plan` and `default
 
 **For whoever writes the JSON Schema** of declared results, of a column's JSON or of an endpoint's response.
 
-Declared results, declared columns, parameters, functions, endpoints and services read a JSON Schema (draft 2020-12), and translate it into haruspex's own types. The subset
-read:
+Declared results, declared columns, parameters, functions, endpoints and services read a JSON Schema, and translate it into haruspex's own types.
+
+**The draft is the one `$schema` names**: 4, 6, 7, 2019-09 or 2020-12, or OpenAPI 3.1's own dialect. Without `$schema`, a schema is read as 2020-12. A keyword the draft doesn't have isn't checked, and is warned of (HAR3151), as `const`
+in draft 4 is. Any other dialect isn't read, and a declaration that reaches one isn't used, with a warning ([HAR3153](diagnostics/HAR3153.md)): a column's JSON or an endpoint's response is unknown, and a parameter, a CLR function
+or a procedure's results are as if not declared ([decision 0289](decisions/0289-a-schema-is-read-by-the-draft-it-names.md)).
+
+The subset read:
 
 | Keyword | How it is read |
 |---|---|
@@ -1243,7 +1248,7 @@ read:
 | `$ref` | A JSON Pointer in the same document (`#/$defs/person`), or another local file, relative to the file that refers to it, with a pointer after `#` or without one for the whole file. A reference to a schema on the network is an error: haruspex never fetches one, except from a [service's OpenAPI document](#calls-to-rest-services-services). So is one to a share or a device (`\\server\share\…`), which is read only where this file gives it as a path of its own, not in a `$ref`. A schema that refers to itself is an error, since a recursive one isn't supported yet. |
 | `{}`, `true` | Any JSON value: an object, an array, a string, a number, a boolean or `null`, of any content. It is a type of its own, not an unknown ([decision 0094](decisions/0094-any-json-is-a-type-of-its-own.md)). |
 
-Annotations (`title`, `description`, `$schema`, `$comment`, `examples`, …) are ignored. **Any other keyword is a warning**,
+Annotations (`title`, `description`, `$comment`, `examples`, …) are ignored. **Any other keyword is a warning**,
 HAR3151, and is not checked, so the generated type is wider than the schema, never narrower. `pattern` is among them: the
 generated checks can't give its exact verdict (see [JSON a parameter takes](#json-a-parameter-takes-parameters)).
 

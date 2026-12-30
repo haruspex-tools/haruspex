@@ -20,6 +20,12 @@ namespace Haruspex.Config;
 public sealed record ColumnDeclaration(ObjectName Table, string Column, IrType Content, EquatableMap<string, IrObjectType> Types, IrColumnDeclaration Record, DiagnosticLocation At)
 {
     /// <summary>
+    /// Why the JSON is unknown, where the schema is in a dialect haruspex doesn't read; null when <see cref="Content"/> is its type. Its
+    /// <see cref="Content"/> is then any JSON, and never read.
+    /// </summary>
+    public string? Unknown { get; init; }
+
+    /// <summary>
     /// The column a key of <c>columns</c> names, as <c>schema.table.column</c>: three parts, each in brackets when it holds a dot or
     /// a bracket, as T-SQL quotes a name (<c>[sales.eu].orders.settings</c>, <c>]]</c> for a bracket inside one); or why the key
     /// is not one.

@@ -45,6 +45,8 @@ internal sealed class DeclaredColumns
         if (!byColumn.TryGetValue(column, out var found))
             return null;
         var name = found.Declared.Record.Column;
+        if (found.Declared.Unknown is { } why)
+            return Typer.Unsupported(IrUnknownReason.JsonShapeUnknown, $"The JSON {name} is declared to hold is not known: {why}.", column.At);
         reads.Read(reader, IrOverrideSetting.ColumnJson, name);
         if (found.Content is null)
         {

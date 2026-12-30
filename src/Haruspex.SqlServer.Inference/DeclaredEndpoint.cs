@@ -15,7 +15,7 @@ public sealed record DeclaredEndpoint(IrType Content, EquatableMap<string, IrObj
 {
     /// <summary>
     /// Why a call of it reads an unknown body, for an operation of a service's OpenAPI document whose responses can't be read
-    /// exactly; null when <see cref="Content"/> is its type
+    /// exactly, or an endpoint whose schema can't be; null when <see cref="Content"/> is its type
     /// (docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md).
     /// </summary>
     public string? Unknown { get; init; }

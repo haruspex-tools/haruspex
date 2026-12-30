@@ -19,7 +19,7 @@ public sealed record EndpointDeclaration(IrType Content, EquatableMap<string, Ir
 {
     /// <summary>
     /// Why the response is unknown, for an operation of a service's OpenAPI document whose responses can't be read exactly
-    /// (<c>services</c>); null when <see cref="Content"/> is its type. Its <see cref="Content"/> is then any JSON, and never read.
+    /// (<c>services</c>), or an endpoint whose schema is in a dialect haruspex doesn't read; null when <see cref="Content"/> is its type. Its <see cref="Content"/> is then any JSON, and never read.
     /// </summary>
     public string? Unknown { get; init; }
 

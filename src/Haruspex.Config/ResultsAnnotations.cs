@@ -61,7 +61,7 @@ public static class ResultsAnnotations
             var index = procedures.FindIndex(p => ReferenceEquals(model.FindProcedure(p.Procedure), procedure));
             var configured = index < 0 ? null : procedures[index];
             var key = configured?.Procedure.ToString() ?? procedure.Name.ToString();
-            if (Read(files, config.Directory, key, reference, property.At, problems) is not { } declared)
+            if (Read(files, config.Directory, key, reference, property.At, problems) is not { Unread: false } declared)
                 continue;
 
             var by = $"{procedure.Name}'s {PropertyName}, in {files.Relative(declared.At.File)}";

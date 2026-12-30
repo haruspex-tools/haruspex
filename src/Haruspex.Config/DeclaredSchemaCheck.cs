@@ -15,7 +15,7 @@ namespace Haruspex.Config;
 /// </summary>
 /// <remarks>
 /// <para>
-/// It answers yes only where every keyword met on the way is one it checks exactly as draft 2020-12 does: <c>type</c>,
+/// It answers yes only where every keyword met on the way is one it checks exactly as the schema's draft does (<see cref="SchemaDialects"/>): <c>type</c>,
 /// <c>enum</c>, <c>const</c>, <c>properties</c>, <c>required</c>, <c>additionalProperties</c>, <c>minProperties</c>,
 /// <c>maxProperties</c>, <c>dependentRequired</c>, <c>items</c> (a schema), <c>prefixItems</c>, <c>minItems</c>, <c>maxItems</c>,
 /// <c>uniqueItems</c>, <c>minLength</c>, <c>maxLength</c> (in code points), <c>minimum</c>, <c>maximum</c>,
@@ -25,7 +25,7 @@ namespace Haruspex.Config;
 /// local file or pointer, as <see cref="DeclaredSchema"/> follows it. Annotations are ignored. Any other keyword where it
 /// applies, a <c>$ref</c> with keywords beside it (which older drafts ignore), a keyword written as an older draft writes it
 /// (<c>items</c> as an array, a boolean <c>exclusiveMinimum</c>), or a <c>$id</c> or <c>$anchor</c> below a document's root,
-/// is can't say. A no from one keyword is a no whatever the others say, since a schema's keywords all must hold.
+/// is can't say. So is a keyword the draft doesn't have, and any schema in a dialect haruspex doesn't read. A no from one keyword is a no whatever the others say, since a schema's keywords all must hold.
 /// </para>
 /// <para>
 /// A keyword constrains only values of the type it is written for (<c>minLength</c> a string, <c>properties</c> an object), as
@@ -38,6 +38,9 @@ namespace Haruspex.Config;
 /// <param name="Documents">Every document the translation read, by full path, which a <c>$ref</c> to another file reads.</param>
 internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonValue Root, string RootPath, EquatableMap<string, SchemaDocument> Documents)
 {
+    /// <summary>The pointer that names <see cref="Root"/> in its document, percent-decoded, whose draft depends on what it passes; empty for the root.</summary>
+    public string Pointer { get; init; } = "";
+
     private static readonly HashSet<string> Annotations = new(StringComparer.Ordinal)
     {
         "$schema", "$comment", "$defs", "definitions", "title", "description", "examples", "default", "deprecated", "readOnly", "writeOnly",
@@ -88,31 +91,40 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
     {
         ArgumentNullException.ThrowIfNull(json);
         return ConfigJson.Parse(Encoding.UTF8.GetBytes(json), "<value>") is Succeeded<JsonValue> { Value: var value }
-            ? new Walk(this).Check(Root, Start, value)
+            ? new Walk(this).At(Root, Start, Pointer, value)
             : null;
     }
 
     /// <summary>One question asked: the references followed, with the value each was followed for, so a cycle is seen.</summary>
     private sealed class Walk(DeclaredSchemaCheck check)
     {
+        /// <summary>The document a schema is in, and the draft it is read by.</summary>
+        private readonly record struct Scope(SchemaDocument Document, SchemaDraft Draft);
+
         private readonly List<(string Target, JsonValue Value)> following = [];
 
-        public bool? Check(JsonValue schema, SchemaDocument document, JsonValue value) => schema switch
+        /// <summary>The verdict of the schema <paramref name="pointer"/> names in <paramref name="document"/>.</summary>
+        public bool? At(JsonValue schema, SchemaDocument document, string pointer, JsonValue value) =>
+            SchemaDialects.Around(document.Root, pointer) is (var draft, null) ? Check(schema, new Scope(document, draft), value) : null;
+
+        private bool? Check(JsonValue schema, Scope scope, JsonValue value) => schema switch
         {
+            // Draft 4 has neither as a schema, but for additionalProperties (Additional).
+            JsonOtherValue { Kind: JsonTokenType.True or JsonTokenType.False } when !SchemaDialects.HasBooleans(scope.Draft) => null,
             JsonOtherValue { Kind: JsonTokenType.True } => true,
             JsonOtherValue { Kind: JsonTokenType.False } => false,
-            JsonObjectValue keywords => Keywords(keywords, document, value),
+            JsonObjectValue keywords => SchemaDialects.Of(keywords, scope.Draft) is { } own ? Keywords(keywords, scope with { Draft = own }, value) : null,
             _ => null,
         };
 
-        private bool? Keywords(JsonObjectValue schema, SchemaDocument document, JsonValue value)
+        private bool? Keywords(JsonObjectValue schema, Scope scope, JsonValue value)
         {
             var members = Members(schema);
             if (members.TryGetValue("$ref", out var reference))
             {
                 // Draft 2020-12 applies a reference's siblings too; older drafts ignore them. Which one the author meant is not
                 // known, so a reference with siblings is can't say.
-                return members.Keys.Any(k => k != "$ref" && !Annotations.Contains(k)) ? null : Reference(reference, document, value);
+                return members.Keys.Any(k => k != "$ref" && !Annotations.Contains(k)) ? null : Reference(reference, scope, value);
             }
 
             var kind = Kind(value);
@@ -123,33 +135,35 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
                     continue;
 
                 // A document's own $id names it; below its root, a $id or $anchor changes what a reference resolves to.
-                if (name == "$id" && ReferenceEquals(schema, document.Root))
+                if (name == "$id" && ReferenceEquals(schema, scope.Document.Root))
                     continue;
-                results.Add(Keyword(name, member.Value, members, document, value));
+                results.Add(Keyword(name, member.Value, members, scope, value));
             }
 
             return All(results);
         }
 
         /// <summary>One keyword's verdict on a value of the type it applies to.</summary>
-        private bool? Keyword(string name, JsonValue argument, Dictionary<string, JsonMember> members, SchemaDocument document, JsonValue value) => name switch
+        private bool? Keyword(string name, JsonValue argument, Dictionary<string, JsonMember> members, Scope scope, JsonValue value) => name switch
         {
-            "type" => Type(argument, value),
+            _ when !SchemaDialects.Has(scope.Draft, name) => null,
+            "exclusiveMinimum" or "exclusiveMaximum" when !SchemaDialects.HasExclusiveBounds(scope.Draft) => null,
+            "type" => Type(argument, scope, value),
             "enum" => argument is JsonArrayValue list ? Any([.. list.Items.Select(i => Same(i, value))]) : null,
             "const" => Same(argument, value),
-            "properties" => Properties(argument, document, (JsonObjectValue)value),
+            "properties" => Properties(argument, scope, (JsonObjectValue)value),
             "required" => argument is JsonArrayValue list && list.Items.All(i => i is JsonStringValue)
                 ? list.Items.Cast<JsonStringValue>().All(k => Has((JsonObjectValue)value, k.Value))
                 : null,
-            "additionalProperties" => Additional(argument, members, document, (JsonObjectValue)value),
+            "additionalProperties" => Additional(argument, members, scope, (JsonObjectValue)value),
             "minProperties" => Count(argument) is { } least ? Keys((JsonObjectValue)value).Count >= least : null,
             "maxProperties" => Count(argument) is { } most ? Keys((JsonObjectValue)value).Count <= most : null,
             "dependentRequired" => DependentRequired(argument, (JsonObjectValue)value),
 
             // Which keys a pattern matches isn't decided here (ECMA 262's regular expressions aren't .NET's); with no key, nothing is asked.
             "patternProperties" or "propertyNames" => Keys((JsonObjectValue)value).Count == 0 ? true : null,
-            "items" => Items(argument, members, document, (JsonArrayValue)value),
-            "prefixItems" => Prefix(argument, document, (JsonArrayValue)value),
+            "items" => Items(argument, members, scope, (JsonArrayValue)value),
+            "prefixItems" => Prefix(argument, scope, (JsonArrayValue)value),
             "minItems" => Count(argument) is { } least ? ((JsonArrayValue)value).Items.Count >= least : null,
             "maxItems" => Count(argument) is { } most ? ((JsonArrayValue)value).Items.Count <= most : null,
             "uniqueItems" => Unique(argument, (JsonArrayValue)value),
@@ -161,19 +175,20 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             "exclusiveMinimum" => Compare(argument, value, c => c > 0),
             "exclusiveMaximum" => Compare(argument, value, c => c < 0),
             "multipleOf" => Number(argument) is { } step && Number(value) is { } n ? n.IsMultipleOf(step) : null,
-            "allOf" => argument is JsonArrayValue { Items.Count: > 0 } all ? All([.. all.Items.Select(s => Check(s, document, value))]) : null,
-            "anyOf" => argument is JsonArrayValue { Items.Count: > 0 } any ? Any([.. any.Items.Select(s => Check(s, document, value))]) : null,
-            "oneOf" => argument is JsonArrayValue { Items.Count: > 0 } one ? One([.. one.Items.Select(s => Check(s, document, value))]) : null,
-            "not" => Check(argument, document, value) is { } inner ? !inner : null,
-            "if" => Conditional(argument, members, document, value),
+            "allOf" => argument is JsonArrayValue { Items.Count: > 0 } all ? All([.. all.Items.Select(s => Check(s, scope, value))]) : null,
+            "anyOf" => argument is JsonArrayValue { Items.Count: > 0 } any ? Any([.. any.Items.Select(s => Check(s, scope, value))]) : null,
+            "oneOf" => argument is JsonArrayValue { Items.Count: > 0 } one ? One([.. one.Items.Select(s => Check(s, scope, value))]) : null,
+            "not" => Check(argument, scope, value) is { } inner ? !inner : null,
+            "if" => Conditional(argument, members, scope, value),
             "then" or "else" => true, // read with "if": alone, each is ignored
             _ => null,
         };
 
-        private bool? Reference(JsonMember reference, SchemaDocument document, JsonValue value)
+        private bool? Reference(JsonMember reference, Scope scope, JsonValue value)
         {
             if (reference.Value is not JsonStringValue { Value: var target })
                 return null;
+            var document = scope.Document;
             var hash = target.IndexOf('#', StringComparison.Ordinal);
             var location = hash < 0 ? target : target[..hash];
             var fragment = hash < 0 ? "" : target[(hash + 1)..];
@@ -200,7 +215,7 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             following.Add((key, value));
             try
             {
-                return Check(schema, into, value);
+                return At(schema, into, Uri.UnescapeDataString(fragment), value);
             }
             finally
             {
@@ -208,7 +223,7 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             }
         }
 
-        private static bool? Type(JsonValue argument, JsonValue value)
+        private static bool? Type(JsonValue argument, Scope scope, JsonValue value)
         {
             var names = argument switch
             {
@@ -220,6 +235,10 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
                 return null;
             var kind = Kind(value);
             var integer = kind == "number" && Number(value) is { } n ? n.IsInteger : (bool?)null;
+
+            // Draft 4's integer has no fraction and no exponent, so 1.0 and 1e2 are none there, though not every validator says so.
+            if (integer == true && scope.Draft == SchemaDraft.Draft4 && value is JsonOtherValue { Text: var text } && text.AsSpan().IndexOfAny('.', 'e', 'E') >= 0)
+                integer = null;
             bool? result = false;
             foreach (var name in names)
             {
@@ -245,15 +264,15 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             return result;
         }
 
-        private bool? Properties(JsonValue argument, SchemaDocument document, JsonObjectValue value)
+        private bool? Properties(JsonValue argument, Scope scope, JsonObjectValue value)
         {
             if (argument is not JsonObjectValue properties)
                 return null;
             var named = Members(properties);
-            return All([.. Keys(value).Where(named.ContainsKey).Select(k => Check(named[k].Value, document, Member(value, k)))]);
+            return All([.. Keys(value).Where(named.ContainsKey).Select(k => Check(named[k].Value, scope, Member(value, k)))]);
         }
 
-        private bool? Additional(JsonValue argument, Dictionary<string, JsonMember> members, SchemaDocument document, JsonObjectValue value)
+        private bool? Additional(JsonValue argument, Dictionary<string, JsonMember> members, Scope scope, JsonObjectValue value)
         {
             // Which keys a pattern of patternProperties matches isn't decided here (ECMA 262's regular expressions are not .NET's).
             var extra = Keys(value).Where(k => !(members.TryGetValue("properties", out var p) && p.Value is JsonObjectValue o && Members(o).ContainsKey(k))).ToList();
@@ -261,7 +280,9 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
                 return true;
             if (members.ContainsKey("patternProperties"))
                 return null;
-            return All([.. extra.Select(k => Check(argument, document, Member(value, k)))]);
+            return argument is JsonOtherValue { Kind: JsonTokenType.True or JsonTokenType.False } any
+                ? any.Kind == JsonTokenType.True
+                : All([.. extra.Select(k => Check(argument, scope, Member(value, k)))]);
         }
 
         private static bool? DependentRequired(JsonValue argument, JsonObjectValue value)
@@ -279,18 +300,18 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             return All(results);
         }
 
-        private bool? Items(JsonValue argument, Dictionary<string, JsonMember> members, SchemaDocument document, JsonArrayValue value)
+        private bool? Items(JsonValue argument, Dictionary<string, JsonMember> members, Scope scope, JsonArrayValue value)
         {
             // An array of schemas is a tuple in drafts before 2020-12, and not a schema in 2020-12.
             if (argument is JsonArrayValue)
                 return null;
             var skip = members.TryGetValue("prefixItems", out var prefix) && prefix.Value is JsonArrayValue p ? p.Items.Count : 0;
-            return All([.. value.Items.Skip(skip).Select(i => Check(argument, document, i))]);
+            return All([.. value.Items.Skip(skip).Select(i => Check(argument, scope, i))]);
         }
 
-        private bool? Prefix(JsonValue argument, SchemaDocument document, JsonArrayValue value) =>
+        private bool? Prefix(JsonValue argument, Scope scope, JsonArrayValue value) =>
             argument is JsonArrayValue schemas
-                ? All([.. value.Items.Take(schemas.Items.Count).Select((item, i) => Check(schemas.Items[i], document, item))])
+                ? All([.. value.Items.Take(schemas.Items.Count).Select((item, i) => Check(schemas.Items[i], scope, item))])
                 : null;
 
         private static bool? Unique(JsonValue argument, JsonArrayValue value) => argument switch
@@ -300,9 +321,9 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             _ => null,
         };
 
-        private bool? Conditional(JsonValue condition, Dictionary<string, JsonMember> members, SchemaDocument document, JsonValue value)
+        private bool? Conditional(JsonValue condition, Dictionary<string, JsonMember> members, Scope scope, JsonValue value)
         {
-            var branch = Check(condition, document, value) switch
+            var branch = Check(condition, scope, value) switch
             {
                 true => "then",
                 false => "else",
@@ -310,7 +331,7 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             };
             if (branch is null)
                 return null;
-            return members.TryGetValue(branch, out var schema) ? Check(schema.Value, document, value) : true;
+            return members.TryGetValue(branch, out var schema) ? Check(schema.Value, scope, value) : true;
         }
 
         /// <summary>

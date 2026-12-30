@@ -21,7 +21,7 @@ The first digit is the step, and the hundreds group a step's codes by what they 
 | HAR20xx | an unknown in the output, a note for each of its reasons | `InferenceCodes` |
 | HAR21xx | what inference couldn't check, as warnings | `InferenceCodes` |
 | HAR30xx | reading the config file | `ConfigCodes` |
-| HAR31xx | the JSON Schemas and OpenAPI documents it names; from HAR3150, warnings about a keyword or format in one that isn't checked | `ConfigCodes` |
+| HAR31xx | the JSON Schemas and OpenAPI documents it names; from HAR3150, warnings about a keyword, format or dialect in one that isn't read | `ConfigCodes` |
 | HAR40xx, HAR41xx, HAR42xx, HAR43xx | applying the config file: selection, overrides and declarations, declared results, naming | `ConfigCodes` |
 | HAR50xx, HAR51xx, HAR52xx | emitting: Zod, JSON Schema, the `mssql` module | `TypeScriptCodes`, `JsonSchemaCodes`, `MssqlCodes` |
 | HAR60xx | the command line and files | `CliCodes` |
@@ -158,6 +158,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR3150](HAR3150.md) | warning | A format haruspex doesn't check |
 | [HAR3151](HAR3151.md) | warning | A keyword haruspex doesn't check |
 | [HAR3152](HAR3152.md) | warning | A keyword ignored beside a reference |
+| [HAR3153](HAR3153.md) | warning | A dialect of JSON Schema haruspex doesn't read |
 
 ## Applying the config file
 

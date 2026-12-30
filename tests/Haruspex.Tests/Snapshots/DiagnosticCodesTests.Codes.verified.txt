@@ -111,6 +111,7 @@ HAR3117 E An OpenAPI document in YAML that can't be read [Haruspex.Config.Config
 HAR3150 W A format haruspex doesn't check [Haruspex.Config.ConfigCodes.UncheckedFormat]
 HAR3151 W A keyword haruspex doesn't check [Haruspex.Config.ConfigCodes.UncheckedKeyword]
 HAR3152 W A keyword ignored beside a reference [Haruspex.Config.ConfigCodes.IgnoredBesideReference]
+HAR3153 W A dialect of JSON Schema haruspex doesn't read [Haruspex.Config.ConfigCodes.UnreadDialect]
 HAR4001 E A schema the project doesn't have [Haruspex.Config.ConfigCodes.NoSuchSchema]
 HAR4002 E An include matches nothing [Haruspex.Config.ConfigCodes.IncludeMatchesNothing]
 HAR4003 E An exclude matches nothing [Haruspex.Config.ConfigCodes.ExcludeMatchesNothing]

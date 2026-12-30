@@ -79,7 +79,11 @@ internal sealed class DeclaredEndpoints
         if (found is null)
             return Unknown("it sends nothing that can be read");
         if (found.Unknown is { } why)
-            return Unknown($"it sends to {found.Record.Endpoint}, an operation of {found.Record.Schema} whose response is not known: {why}");
+        {
+            return Unknown(found.Operation
+                ? $"it sends to {found.Record.Endpoint}, an operation of {found.Record.Schema} whose response is not known: {why}"
+                : $"it sends to {found.Record.Endpoint}, whose declared response is not known: {why}");
+        }
         reads.Read(reader, IrOverrideSetting.EndpointJson, found.Record.Endpoint);
         if (!contents.TryGetValue(found, out var content))
         {
