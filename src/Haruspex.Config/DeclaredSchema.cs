@@ -80,6 +80,16 @@ internal sealed class DeclaredSchema
     /// <summary>The schema a pointer written there starts at.</summary>
     private SchemaHome home;
 
+    /// <summary>
+    /// The other schemas that apply to the value being read, any of which may say a key of it is only read or only written
+    /// (<see cref="AppliedSchemas{TPlace}"/>). Worked out only where that counts (<see cref="Marks"/>), so that no file is read only to ask where it
+    /// doesn't; but each is noted from the start, since a file of schemas, where it doesn't, may hold two references into an OpenAPI document, where it does.
+    /// </summary>
+    private Lazy<List<Applied<SchemaPlace>>> beside = new([]);
+
+    /// <summary>Whether what is declared is a reply: an endpoint's response.</summary>
+    private bool reply;
+
     /// <summary>The files read for this declaration, by full path: the one it starts in, and each a reference reached.</summary>
     private readonly SortedSet<string> read = new(StringComparer.Ordinal);
 
@@ -151,6 +161,24 @@ internal sealed class DeclaredSchema
 
     /// <summary>The document being read: the one a reference being followed is in, or the one the declaration starts in.</summary>
     private SchemaDocument Current => refs.Count > 0 ? refs.Peek().Document : start;
+
+    /// <summary>
+    /// What may leave out a key <c>required</c> lists where the schema being read is: in an OpenAPI document, or a file one refers to.
+    /// </summary>
+    private KeyMarks Marks => refs.Aggregate(SchemaPlace.MayLeaveOut(start.Root, reply), (marks, r) => marks | SchemaPlace.MayLeaveOut(r.Document.Root, reply));
+
+    /// <summary>Which schemas apply to a value. A file read only to ask is one the declaration read.</summary>
+    private AppliedSchemas<SchemaPlace> Applied => field ??= SchemaPlace.Applied(
+        (_, file) =>
+        {
+            if (files.Peek(file) is { } document)
+                read.Add(document.File);
+            return files.Loaded(file);
+        },
+        Addresses);
+
+    /// <summary>The place of the schema being read.</summary>
+    private SchemaPlace Here => new(Current, draft, home);
 
     /// <summary>A rowset: the schema of one row, an object whose properties are its columns, each always there.</summary>
     public IrResult? Rowset(int index)
@@ -296,13 +324,32 @@ internal sealed class DeclaredSchema
     /// The type of the body of an external REST endpoint's response, read as a column's JSON is (<see cref="Column"/>) but for its
     /// top: a body that is JSON <c>null</c> fails the call (11558), so <c>null</c> allowed there never arrives, and is left out.
     /// </summary>
-    public IrType? Response() => Top() is var (type, _) ? type : null;
+    public IrType? Response()
+    {
+        reply = true;
+        return Top() is var (type, _) ? type : null;
+    }
 
     /// <summary>
     /// <see cref="Node"/> of the schema the declaration names; null, with nothing in it read, where what is around it is already in a
     /// dialect haruspex doesn't read, since a problem found there would judge it by another draft.
     /// </summary>
     private (IrType Type, bool Nullable)? Top() => Unread is null ? Node(top.Value, top.Path, "<json>") : null;
+
+    /// <summary><see cref="Node"/> of a schema that applies to a value <paramref name="others"/> apply to too.</summary>
+    private (IrType Type, bool Nullable)? Beside(Lazy<List<Applied<SchemaPlace>>> others, JsonValue value, string at, string irPath)
+    {
+        var outer = beside;
+        beside = new(() => AppliedSchemas<SchemaPlace>.Others(others.Value, value));
+        try
+        {
+            return Node(value, at, irPath);
+        }
+        finally
+        {
+            beside = outer;
+        }
+    }
 
     /// <summary>A schema's type, and whether it may be null; null when it cannot be translated (the problem is reported).</summary>
     private (IrType Type, bool Nullable)? Node(JsonValue value, string at, string irPath)
@@ -480,7 +527,8 @@ internal sealed class DeclaredSchema
             case JsonObjectValue withRef when Members(withRef).ContainsKey("$ref"):
                 // The keywords beside a reference apply from 2019-09 on. Asked first, since following it reads on by the target's draft.
                 var refused = draft >= SchemaDraft.Draft201909 && MayRefuseNull(withRef, "$ref");
-                if (Follow(withRef, at) is not var (definition, definitionPath) || Node(definition, definitionPath, irPath) is not { } followed)
+                var withReference = With(AppliedSchemas<SchemaPlace>.Without(withRef, "$ref", Here));
+                if (Follow(withRef, at) is not var (definition, definitionPath) || Beside(withReference, definition, definitionPath, irPath) is not { } followed)
                     return null;
                 Nulls(withRef, followed.Nullable, [definition], refused);
                 return followed;
@@ -654,6 +702,7 @@ internal sealed class DeclaredSchema
         var variants = new List<IrType>();
         var sources = new List<JsonValue>();
         var nullable = false;
+        var withBranch = With(AppliedSchemas<SchemaPlace>.Without(schema, keyword, Here));
         for (var i = 0; i < list.Items.Count; i++)
         {
             var branch = list.Items[i];
@@ -667,7 +716,7 @@ internal sealed class DeclaredSchema
                 continue;
             }
 
-            if (Node(branch, branchPath, irPath) is not var (type, branchNullable))
+            if (Beside(withBranch, branch, branchPath, irPath) is not var (type, branchNullable))
                 return null;
             variants.Add(type);
             nullable |= branchNullable;
@@ -778,7 +827,8 @@ internal sealed class DeclaredSchema
             // schema says nothing of them, which is what an object of any keys holds.
             if (members.TryGetValue("additionalProperties", out var values) && values.Value is JsonObjectValue)
             {
-                return Node(values.Value, Child(at, "additionalProperties"), irPath + "{}") is var (type, nullable)
+                var toAnyKey = Applying(schema);
+                return Beside(new(() => Applied.OfAnyKey(toAnyKey.Value, schema)), values.Value, Child(at, "additionalProperties"), irPath + "{}") is var (type, nullable)
                     ? new IrRecord(type, nullable ? [Declared] : [])
                     : null;
             }
@@ -816,12 +866,14 @@ internal sealed class DeclaredSchema
             Report(ConfigCodes.UncheckedKeyword, extra.Value, Child(at, "additionalProperties"), "is not supported beside \"properties\" yet, so the generated schema does not check it; the \"objects\" setting decides what happens to keys it does not list.");
 
         var fields = new List<IrField>();
+        var applying = Applying(schema);
         foreach (var key in keys.Members)
         {
             var keyPath = Child(Child(at, "properties"), key.Name);
-            if (Node(key.Value, keyPath, irPath + IrPath.Key(key.Name)) is not var (type, nullable))
+            Lazy<List<Applied<SchemaPlace>>> ofKey = new(() => Applied.OfKey(applying.Value, key.Name));
+            if (Beside(ofKey, key.Value, keyPath, irPath + IrPath.Key(key.Name)) is not var (type, nullable))
                 continue;
-            if (Field(key, keyPath, type, nullable, required.Contains(key.Name)) is { } field)
+            if (Field(key, keyPath, type, nullable, required.Contains(key.Name), leftOut: Marks is not KeyMarks.None and var marks && Applied.Marked(ofKey.Value, marks)) is { } field)
                 fields.Add(field);
         }
 
@@ -831,22 +883,38 @@ internal sealed class DeclaredSchema
         return new IrRef(define(irPath, [.. fields], column && !closed));
     }
 
+    /// <summary>The schemas that apply to the value <paramref name="schema"/>, the one being read, does.</summary>
+    private Lazy<List<Applied<SchemaPlace>>> Applying(JsonObjectValue schema)
+    {
+        var with = With(new Applied<SchemaPlace>(schema, Here));
+        return new(() => Applied.Applying(with.Value));
+    }
+
+    /// <summary>The schemas beside the one being read, and <paramref name="another"/>.</summary>
+    private Lazy<List<Applied<SchemaPlace>>> With(Applied<SchemaPlace> another)
+    {
+        var others = beside;
+        return new(() => [.. others.Value, another]);
+    }
+
     /// <summary>
-    /// A key of an object: present always when required, and null when its type allows null. Where else a key may be left out
+    /// A key of an object: present always when required, but where OpenAPI lets one only read or only written be left out (<paramref name="leftOut"/>), and null when its type allows null. Where else a key may be left out
     /// depends on who wrote the JSON. FOR JSON leaves a key out exactly when it is null, so in a declared result a key not
     /// required is never null, and one that may be both is an error. An application writing a column's JSON may leave a key out or
     /// write it null as it likes, so in a column's JSON a key not required may be left out whatever its value (0.28).
     /// </summary>
-    private IrField? Field(JsonMember key, string keyPath, IrType type, bool nullable, bool required)
+    private IrField? Field(JsonMember key, string keyPath, IrType type, bool nullable, bool required, bool leftOut)
     {
         EquatableArray<IrNullReason> because = nullable ? [Declared] : [];
-        if (required)
+        if (required && !leftOut)
             return new IrField(key.Name, type, IrPresence.Always, because);
         if (column)
             return new IrField(key.Name, type, IrPresence.Optional, because);
         if (!IsNull(key.Value, nullable))
             return new IrField(key.Name, type, IrPresence.OmittedWhenNull, [Declared]);
-        Report(ConfigCodes.OptionalAndNullable, key.Value, keyPath, "may be both left out and null, which haruspex can't express yet: FOR JSON leaves a null out, so make the key required, or not nullable.");
+        Report(ConfigCodes.OptionalAndNullable, key.Value, keyPath, required
+            ? "may be both left out, since the document says it is only read or only written, and null, which haruspex can't express yet: FOR JSON leaves a null out, so make it not nullable, or take \"readOnly\" and \"writeOnly\" away."
+            : "may be both left out and null, which haruspex can't express yet: FOR JSON leaves a null out, so make the key required, or not nullable.");
         return null;
     }
 
@@ -861,8 +929,9 @@ internal sealed class DeclaredSchema
             return Bounded(new IrArray(new IrAnyJson()));
         if (SchemaDialects.HasBooleans(draft) && members.TryGetValue("items", out var none) && none.Value is JsonOtherValue { Kind: System.Text.Json.JsonTokenType.False })
             return new IrArray(new IrAnyJson()) { MaxItems = 0 };
+        var applying = Applying(schema);
         var (type, nullable) = members.TryGetValue("items", out var items)
-            ? Node(items.Value, Child(at, "items"), irPath + "[]") is var (itemType, itemNullable) ? (itemType, itemNullable) : (null, false)
+            ? Beside(new(() => Applied.OfItems(applying.Value)), items.Value, Child(at, "items"), irPath + "[]") is var (itemType, itemNullable) ? (itemType, itemNullable) : (null, false)
             : (new IrAnyJson(), false);
         if (type is null)
             return null;

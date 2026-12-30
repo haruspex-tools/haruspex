@@ -249,14 +249,153 @@ public class DeclaredOpenApiTests
     public void They_are_keywords_not_checked_in_a_plain_schema() =>
         Assert.Contains("HAR3151", Assert.Single(Infer(Column, ("plan.json", """{ "type": "object", "example": {}, "properties": {} }""")).Problems), StringComparison.Ordinal);
 
+    // ---- a required key that may be left out ----------------------------------------------------------------------
+
+    private const string Endpoint = """ "endpoints": [{ "url": "https://billing.example/plans", "method": "GET", "response": "api.json#/components/schemas/B" }] """;
+    private const string Parameter = """ "parameters": { "shop.p.@plan": { "jsonSchema": "api.json#/components/schemas/B" } } """;
+
+    /// <summary>Whether the key <c>a</c> is always there in what <paramref name="config"/> declares, as the config file is read.</summary>
+    private static bool Always(string config, params (string Name, string Text)[] files)
+    {
+        using var dir = new TempDirectory();
+        foreach (var (name, text) in files)
+            dir.File(name, text);
+        var read = ConfigReader.Read(Encoding.UTF8.GetBytes($"{{ {config} }}"), Path.Combine(dir.Path, "haruspex.json"), dir.Path).Expected();
+        var fields = read.Columns.SelectMany(c => c.Types.Values).Concat(read.Parameters.SelectMany(p => p.Types.Values)).Concat(read.Endpoints.SelectMany(e => e.Types.Values))
+            .SelectMany(t => t.Fields).Concat(read.Procedures.OfType<DeclaredResultsOverride>().SelectMany(p => p.Results.Types.Values).SelectMany(t => t.Fields));
+        return Assert.Single(fields, f => f.Name == "a").Presence == IrPresence.Always;
+    }
+
+    private static string Marked(string mark) => $$"""{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string", "{{mark}}": true } } }""";
+
+    [Theory]
+    [InlineData(OpenApi30, Endpoint, "writeOnly", false)]
+    [InlineData(OpenApi30, Endpoint, "readOnly", true)]
+    [InlineData(OpenApi30, Results, "writeOnly", false)]
+    [InlineData(OpenApi30, Results, "readOnly", false)]
+    [InlineData(OpenApi30, Parameter, "writeOnly", false)]
+    [InlineData(OpenApi30, Parameter, "readOnly", false)]
+    [InlineData(OpenApi30, Body, "writeOnly", false)]
+    [InlineData(OpenApi30, Body, "readOnly", false)]
+    [InlineData(OpenApi30, Body, "deprecated", true)]
+    [InlineData(OpenApi31, Endpoint, "writeOnly", false)]
+    [InlineData(OpenApi31, Endpoint, "readOnly", true)]
+    [InlineData(OpenApi31, Body, "writeOnly", true)]
+    [InlineData(OpenApi31, Body, "readOnly", true)]
+    [InlineData(Swagger, Endpoint, "readOnly", true)]
+    [InlineData(Swagger, Body, "readOnly", false)]
+    [InlineData(Swagger, Body, "writeOnly", true)]
+    public void A_required_key_only_read_or_only_written_may_be_left_out_where_the_document_says_so(string version, string config, string mark, bool always) =>
+        Assert.Equal(always, Always(config, ("api.json", Api(version, Marked(mark)))));
+
+    [Theory]
+    [InlineData("""{ "type": "object", "required": ["a"], "properties": { "a": { "$ref": "#/components/schemas/W" } } }""", false)]
+    [InlineData("""{ "type": "object", "required": ["a"], "properties": { "a": { "$ref": "#/components/schemas/S", "writeOnly": true } } }""", false)]
+    [InlineData("""{ "type": "object", "required": ["a"], "properties": { "a": { "$ref": "part.json" } } }""", false)]
+    [InlineData("""{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string", "allOf": [{ "$ref": "part.json" }] } } }""", false)]
+    [InlineData("""{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string", "allOf": [{ "$ref": "missing.json" }] } } }""", false)]
+    [InlineData("""{ "type": "object", "required": ["a"], "properties": { "a": { "anyOf": [{ "type": "string" }, { "type": "number", "writeOnly": true }] } } }""", false)]
+    [InlineData("""{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string" } }, "allOf": [{ "properties": { "a": { "writeOnly": true } } }] }""", false)]
+    [InlineData("""{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string" } }, "allOf": [{ "additionalProperties": { "writeOnly": true } }] }""", false)]
+    [InlineData("""{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string" } }, "patternProperties": { "^b": { "writeOnly": true } } }""", false)]
+    [InlineData("""{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string" }, "b": { "type": "string", "writeOnly": true } } }""", true)]
+    [InlineData("""{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string" } }, "additionalProperties": { "writeOnly": true } }""", true)]
+    [InlineData("""{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string", "writeOnly": false } } }""", true)]
+    [InlineData("""{ "type": "object", "required": ["a"], "properties": { "a": { "type": "object", "properties": { "b": { "type": "string", "writeOnly": true } } } } }""", true)]
+    [InlineData("""{ "properties": { "a": { "writeOnly": true } }, "anyOf": [{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string" } } }] }""", false)]
+    [InlineData("""{ "type": "object", "properties": { "o": { "type": "object", "required": ["a"], "properties": { "a": { "type": "string" } } } }, "allOf": [{ "properties": { "o": { "properties": { "a": { "writeOnly": true } } } } }] }""", false)]
+    [InlineData("""{ "type": "array", "items": { "type": "object", "required": ["a"], "properties": { "a": { "type": "string" } } }, "allOf": [{ "items": { "properties": { "a": { "writeOnly": true } } } }] }""", false)]
+    [InlineData("""{ "type": "object", "additionalProperties": { "type": "object", "required": ["a"], "properties": { "a": { "type": "string" } } }, "allOf": [{ "additionalProperties": { "properties": { "a": { "writeOnly": true } } } }] }""", false)]
+    [InlineData("""{ "$ref": "#/components/schemas/B2" }""", false)]
+    public void Any_schema_that_may_apply_to_the_key_may_say_so(string b, bool always)
+    {
+        var api = Api(OpenApi30, b).Replace("\"S\":", "\"W\": { \"type\": \"string\", \"writeOnly\": true }, \"B2\": { \"type\": \"object\", \"required\": [\"a\"], \"properties\": { \"a\": { \"$ref\": \"#/components/schemas/W\" } } }, \"S\":", StringComparison.Ordinal);
+
+        Assert.Equal(always, Always(Endpoint, ("api.json", api), ("part.json", """{ "type": "string", "writeOnly": true }""")));
+    }
+
+    /// <summary>The keywords older drafts give a schema for some items or beside a key, read in a file that names the draft and in the document itself.</summary>
+    [Theory]
+    [InlineData("\"dependencies\": { \"a\": { \"properties\": { \"a\": { \"writeOnly\": true } } } }", false)]
+    [InlineData("\"dependencies\": { \"a\": [\"b\"] }", true)]
+    [InlineData("\"dependentSchemas\": { \"a\": { \"properties\": { \"a\": { \"writeOnly\": true } } } }", false)]
+    public void A_schema_an_older_draft_s_keyword_applies_may_say_so(string beside, bool always)
+    {
+        const string Object = "\"type\": \"object\", \"required\": [\"a\"], \"properties\": { \"a\": { \"type\": \"string\" } }";
+        Assert.Equal(always, Always(Endpoint, ("api.json", Api(OpenApi30, $$"""{ {{Object}}, "allOf": [{ "$ref": "part.json" }] }""")), ("part.json", $$"""{ "$schema": "{{Draft7}}", {{beside}} }""")));
+        Assert.Equal(always, Always(Endpoint, ("api.json", Api(OpenApi31, $$"""{ {{Object}}, {{beside}} }""", $"\"jsonSchemaDialect\": \"{Draft7}\","))));
+    }
+
+    [Theory]
+    [InlineData("\"items\": [{ \"properties\": { \"a\": { \"writeOnly\": true } } }]", false)]
+    [InlineData("\"items\": [{}], \"additionalItems\": { \"properties\": { \"a\": { \"writeOnly\": true } } }", false)]
+    [InlineData("\"items\": [{ \"properties\": { \"b\": { \"writeOnly\": true } } }], \"additionalItems\": false", true)]
+    public void A_schema_an_older_draft_gives_some_items_may_say_so(string beside, bool always)
+    {
+        const string Array = "\"type\": \"array\", \"items\": { \"type\": \"object\", \"required\": [\"a\"], \"properties\": { \"a\": { \"type\": \"string\" } } }";
+        Assert.Equal(always, Always(Endpoint, ("api.json", Api(OpenApi30, $$"""{ {{Array}}, "allOf": [{ "$ref": "part.json" }] }""")), ("part.json", $$"""{ "$schema": "{{Draft7}}", {{beside}} }""")));
+        Assert.Equal(always, Always(Endpoint, ("api.json", Api(OpenApi31, $$"""{ {{Array}}, "allOf": [{ {{beside}} }] }""", $"\"jsonSchemaDialect\": \"{Draft7}\","))));
+    }
+
+    /// <summary>A file of schemas, whose own <c>required</c> stands, may hold two references into an OpenAPI document, where one's mark counts for the other's.</summary>
+    [Theory]
+    [InlineData("""{ "type": "object", "properties": { "o": { "$ref": "api.json#/components/schemas/B" } }, "allOf": [{ "properties": { "o": { "$ref": "api.json#/components/schemas/V" } } }] }""", false)]
+    [InlineData("""{ "type": "object", "properties": { "o": { "$ref": "api.json#/components/schemas/B" } }, "allOf": [{ "properties": { "o": { "properties": { "a": { "writeOnly": true } } } } }] }""", false)]
+    [InlineData("""{ "properties": { "a": { "writeOnly": true } }, "anyOf": [{ "$ref": "api.json#/components/schemas/B" }] }""", false)]
+    [InlineData("""{ "type": "array", "items": { "$ref": "api.json#/components/schemas/B" }, "allOf": [{ "items": { "$ref": "api.json#/components/schemas/V" } }] }""", false)]
+    [InlineData("""{ "type": "object", "additionalProperties": { "$ref": "api.json#/components/schemas/B" }, "allOf": [{ "additionalProperties": { "$ref": "api.json#/components/schemas/V" } }] }""", false)]
+    [InlineData("""{ "type": "object", "properties": { "o": { "$ref": "api.json#/components/schemas/B" } }, "allOf": [{ "properties": { "p": { "$ref": "api.json#/components/schemas/V" } } }] }""", true)]
+    [InlineData("""{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string" } }, "allOf": [{ "$ref": "api.json#/components/schemas/V" }] }""", true)]
+    public void A_mark_reaches_a_schema_through_a_file_of_schemas(string plan, bool always)
+    {
+        var api = Api(OpenApi30, """{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string" } } }""").Replace("\"S\":", "\"V\": { \"type\": \"object\", \"properties\": { \"a\": { \"writeOnly\": true } } }, \"S\":", StringComparison.Ordinal);
+
+        Assert.Equal(always, Always(Column, ("plan.json", plan), ("api.json", api)));
+    }
+
+    [Fact]
+    public void A_file_of_schemas_reads_no_file_only_to_ask()
+    {
+        using var dir = new TempDirectory();
+        dir.File("plan.json", """{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string" } }, "allOf": [{ "$ref": "part.json" }] }""");
+        dir.File("part.json", """{ "properties": { "a": { "writeOnly": true } } }""");
+
+        var read = ConfigReader.Read(Encoding.UTF8.GetBytes($"{{ {Column} }}"), Path.Combine(dir.Path, "haruspex.json"), dir.Path).Expected();
+
+        Assert.Equal(["plan.json"], Assert.Single(read.Columns).Record.Files.Keys);
+    }
+
+    [Fact]
+    public void A_file_asked_only_whether_a_key_is_written_is_recorded_as_read()
+    {
+        using var dir = new TempDirectory();
+        dir.File("api.json", Api(OpenApi30, """{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string", "allOf": [{ "$ref": "part.json" }] } } }"""));
+        dir.File("part.json", """{ "description": "a part" }""");
+
+        var read = ConfigReader.Read(Encoding.UTF8.GetBytes($"{{ {Body} }}"), Path.Combine(dir.Path, "haruspex.json"), dir.Path).Expected();
+
+        Assert.Equal(["api.json", "part.json"], Assert.Single(read.Columns).Record.Files.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void A_rowset_s_column_only_read_is_always_there()
+    {
+        var (document, problems) = Infer(
+            """ "procedures": { "shop.apply_plan": { "results": { "rowset": { "$ref": "api.json#/components/schemas/B" } }, "why": "a CLR procedure" } } """,
+            ("api.json", Api(OpenApi30, Marked("readOnly"))));
+
+        Assert.Empty(problems);
+        Assert.Equal(IrPresence.Always, document!.Types.Values.SelectMany(t => t.Fields).Single(f => f.Name == "a").Presence);
+    }
+
     // ---- whether a schema allows a value -------------------------------------------------------------------------
 
     private static readonly string[] Names = ["plan.json", "api.json", "part.json"];
 
-    private static bool? Allows(string schema, string value)
+    private static bool? Allows(string schema, string value, string plan = """{ "$ref": "api.json#/components/schemas/B" }""")
     {
         using var dir = new TempDirectory();
-        dir.File("plan.json", """{ "$ref": "api.json#/components/schemas/B" }""");
+        dir.File("plan.json", plan);
         dir.File("api.json", schema);
         dir.File("part.json", """{ "type": "string", "nullable": true }""");
         var files = new SchemaFiles(dir.Path, []);
@@ -281,6 +420,19 @@ public class DeclaredOpenApiTests
     [InlineData(OpenApi31, """{ "type": "string", "nullable": true }""", "null", false)]
     [InlineData(OpenApi31, """{ "not": { "const": 1 } }""", "2", true)]
     [InlineData("\"openapi\": \"3.2.0\"", """{ "type": "string" }""", "\"x\"", null)]
+    [InlineData(OpenApi30, """{ "type": "object", "required": ["a"], "properties": { "a": { "readOnly": true } } }""", "{}", null)]
+    [InlineData(OpenApi30, """{ "type": "object", "required": ["a"], "properties": { "a": { "readOnly": true } } }""", """{ "a": 1 }""", true)]
+    [InlineData(OpenApi30, """{ "not": { "type": "object", "required": ["a"], "properties": { "a": { "writeOnly": true } } } }""", "{}", null)]
+    [InlineData(OpenApi30, """{ "type": "object", "required": ["a"], "properties": { "a": { "$ref": "#/components/schemas/S" } } }""", "{}", false)]
+    [InlineData(OpenApi31, """{ "type": "object", "required": ["a"], "properties": { "a": { "readOnly": true } } }""", "{}", false)]
     public void Whether_a_schema_allows_a_value_is_answered_by_the_document_s_rules(string version, string b, string value, bool? expected) =>
         Assert.Equal(expected, Allows(Api(version, b), value));
+
+    [Theory]
+    [InlineData("""{ "properties": { "o": { "$ref": "api.json#/components/schemas/B" } }, "allOf": [{ "properties": { "o": { "properties": { "a": { "writeOnly": true } } } } }] }""", """{ "o": {} }""", null)]
+    [InlineData("""{ "properties": { "a": { "writeOnly": true } }, "allOf": [{ "$ref": "api.json#/components/schemas/B" }] }""", "{}", null)]
+    [InlineData("""{ "properties": { "b": { "writeOnly": true } }, "allOf": [{ "$ref": "api.json#/components/schemas/B" }] }""", "{}", false)]
+    [InlineData("""{ "required": ["a"], "properties": { "a": { "writeOnly": true } }, "anyOf": [{ "$ref": "api.json#/components/schemas/S" }, {}] }""", "{}", false)]
+    public void A_mark_in_a_file_of_schemas_counts_for_a_schema_it_refers_to(string plan, string value, bool? expected) =>
+        Assert.Equal(expected, Allows(Api(OpenApi30, """{ "type": "object", "required": ["a"], "properties": { "a": { "type": "string" } } }"""), value, plan));
 }

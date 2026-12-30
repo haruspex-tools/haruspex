@@ -146,7 +146,7 @@ internal static class SchemaDialects
     /// </summary>
     public static bool IsJsonSchema(JsonValue root) => !IsOpenApi(AtRoot(root, SchemaDraft.Draft202012).Draft);
 
-    private static bool IsOpenApi(JsonValue root) =>
+    public static bool IsOpenApi(JsonValue root) =>
         root is JsonObjectValue document && document.Members.Any(m => m.Name is "openapi" or "swagger" && m.Value is JsonStringValue or JsonOtherValue { Kind: System.Text.Json.JsonTokenType.Number });
 
     /// <summary>

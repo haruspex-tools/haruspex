@@ -57,7 +57,16 @@ where its own file holds a schema with that address. A draft 4 file's own `id`, 
 - **Null is an error in three places** in any declared schema: at the top of a procedure's JSON (HAR3104), in a key of it that may be left out (HAR3110), and at the top of a column's, a parameter's or a function's JSON
   (HAR3115). `nullable` is an error there only where the text itself surely allows null. Where only the wider reading does, or a keyword beside it or around it may refuse null, it is ignored, with a warning. On a rowset's row it is ignored, since a row is never null.
 - **`example`, `externalDocs`, `xml`, `discriminator` and `x-` keys** are annotations there, and give no warning.
-- **Whether the declaration allows a value** isn't said of a null where `nullable` is written, nor of anything that rests on a keyword the version lacks.
+- **A key `required` lists may still be left out**, where OpenAPI says it is only read (`readOnly`) or only written (`writeOnly`). OpenAPI 3.0 applies `required` to such a key in one direction alone, and Swagger 2.0 never sends a
+  `readOnly` one in a request. In 3.1 both are annotations. So the key is optional:
+
+  | What is declared | OpenAPI 3.0 | OpenAPI 3.1 | Swagger 2.0 |
+  |---|---|---|---|
+  | an endpoint's `response`, which is a reply | `writeOnly` | `writeOnly`, as for a service | neither |
+  | the JSON of a column, a parameter, a function or a procedure, which may be a request or a reply | either | neither | `readOnly` |
+
+  Any schema that may apply to the key may say so, by a `$ref`, a branch or a pattern, and one that can't be read is taken to. The document that counts is the one `required` is in, or that led to it. The mark may be in any file. A rowset's columns are always there, since the server sends each one.
+- **Whether the declaration allows a value** isn't said of an object without such a key, of a null where `nullable` is written, nor of anything that rests on a keyword the version lacks.
 
 **Alternatives.**
 
@@ -66,4 +75,4 @@ where its own file holds a schema with that address. A draft 4 file's own `id`, 
 - *An error in place of the warning*, as for a `$ref` to the network. A project that runs today would stop, for a schema that may be right in every other part.
 - *A code of its own.* What the user sees and does is the same as for a dialect not read: the declaration isn't used, and the schema is what to change.
 
-**In the code:** `SchemaHome` and `SchemaAddresses` in Config, and `SchemaDialects.AtRoot` for an OpenAPI document, which `DeclaredSchema`, `DeclaredSchemaCheck` and `OpenApiSchemas` ask.
+**In the code:** `SchemaHome` and `SchemaAddresses` in Config, `SchemaDialects.AtRoot` for an OpenAPI document, and `AppliedSchemas` for the keys that may be left out, which `DeclaredSchema`, `DeclaredSchemaCheck` and `OpenApiSchemas` ask.

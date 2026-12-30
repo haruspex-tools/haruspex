@@ -98,16 +98,42 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
     /// <summary>One question asked: the references followed, with the value each was followed for, so a cycle is seen.</summary>
     private sealed class Walk(DeclaredSchemaCheck check)
     {
-        /// <summary>The document a schema is in, the draft it is read by, and the schema a pointer in it starts at.</summary>
-        private readonly record struct Scope(SchemaDocument Document, SchemaDraft Draft, SchemaHome Home);
+        /// <summary>
+        /// The document a schema is in, the draft it is read by, and the schema a pointer in it starts at; what may leave out a key <c>required</c> lists
+        /// there, and the other schemas that apply to the same value, any of which may say so of a key.
+        /// </summary>
+        private readonly record struct Scope(SchemaDocument Document, SchemaDraft Draft, SchemaHome Home, KeyMarks Marks, EquatableArray<Applied<SchemaPlace>> Beside)
+        {
+            public SchemaPlace Place => new(Document, Draft, Home);
+        }
+
+        /// <summary>Which schemas apply to a value, read from the documents the translation read.</summary>
+        private AppliedSchemas<SchemaPlace> Applied => field ??= SchemaPlace.Applied((_, file) => check.Documents.GetValueOrDefault(file), Addresses);
 
         private readonly List<(JsonValue Target, JsonValue Value)> following = [];
 
         private readonly Dictionary<JsonValue, SchemaAddresses> addresses = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>The verdict of the schema <paramref name="pointer"/> names from <paramref name="from"/> in <paramref name="document"/>.</summary>
-        public bool? At(JsonValue schema, SchemaDocument document, SchemaHome from, string pointer, JsonValue value) =>
-            SchemaDialects.Around(document, from, pointer) is (var draft, null, var home) ? Check(schema, new Scope(document, draft, home), value) : null;
+        public bool? At(JsonValue schema, SchemaDocument document, SchemaHome from, string pointer, JsonValue value) => At(schema, document, from, pointer, value, KeyMarks.None, []);
+
+        /// <summary>As <see cref="At(JsonValue, SchemaDocument, SchemaHome, string, JsonValue)"/>, reached from a document with <paramref name="marks"/>, beside other schemas.</summary>
+        private bool? At(JsonValue schema, SchemaDocument document, SchemaHome from, string pointer, JsonValue value, KeyMarks marks, EquatableArray<Applied<SchemaPlace>> beside) =>
+            SchemaDialects.Around(document, from, pointer) is (var draft, null, var home)
+                ? Check(schema, new Scope(document, draft, home, marks | SchemaPlace.MayLeaveOut(document.Root, reply: false), beside), value)
+                : null;
+
+        /// <summary>The scope of a schema that <paramref name="found"/>, among which it is, give a key or an item of the value.</summary>
+        private static Scope Of(Scope scope, List<Applied<SchemaPlace>> found) => scope with { Beside = [.. found] };
+
+        /// <summary>
+        /// Whether a mark on a key counts in any document read. Then every schema is noted, one in a file where none does too, since it may hold two
+        /// references into a document where one does.
+        /// </summary>
+        private readonly bool marked = check.Documents.Values.Append(check.Start).Any(d => SchemaPlace.MayLeaveOut(d.Root, reply: false) != KeyMarks.None);
+
+        /// <summary>The schemas that apply to the value <paramref name="scope"/> is of; none where no mark on a key counts anywhere.</summary>
+        private List<Applied<SchemaPlace>> Applying(Scope scope) => marked ? Applied.Applying(scope.Beside) : [];
 
         /// <summary>The scope of what is in <paramref name="schema"/>, itself included, once its own draft is <paramref name="draft"/>.</summary>
         private static Scope In(JsonObjectValue schema, Scope scope, SchemaDraft draft) =>
@@ -144,6 +170,8 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
                 return null;
             foreach (var name in members.Keys.Where(k => (nullable is not null && k == "nullable") || SchemaDialects.IsOpenApiAnnotation(k, scope.Draft, scope.Document.Root)).ToList())
                 members.Remove(name);
+            if (marked)
+                scope = scope with { Beside = [.. scope.Beside, new Applied<SchemaPlace>(schema, scope.Place)] };
             if (members.TryGetValue("$ref", out var reference))
             {
                 // Draft 2020-12 applies a reference's siblings too; older drafts ignore them. Which one the author meant is not
@@ -175,7 +203,7 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             "const" => Same(argument, value),
             "properties" => Properties(argument, scope, (JsonObjectValue)value),
             "required" => argument is JsonArrayValue list && list.Items.All(i => i is JsonStringValue)
-                ? list.Items.Cast<JsonStringValue>().All(k => Has((JsonObjectValue)value, k.Value))
+                ? All([.. list.Items.Cast<JsonStringValue>().Select(k => Has((JsonObjectValue)value, k.Value) ? true : MayBeLeftOut(k.Value, scope) ? null : (bool?)false)])
                 : null,
             "additionalProperties" => Additional(argument, members, scope, (JsonObjectValue)value),
             "minProperties" => Count(argument) is { } least ? Keys((JsonObjectValue)value).Count >= least : null,
@@ -233,7 +261,7 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             following.Add((schema, value));
             try
             {
-                return At(schema, into, from, Uri.UnescapeDataString(fragment), value);
+                return At(schema, into, from, Uri.UnescapeDataString(fragment), value, scope.Marks, scope.Beside);
             }
             finally
             {
@@ -287,8 +315,12 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             if (argument is not JsonObjectValue properties)
                 return null;
             var named = Members(properties);
-            return All([.. Keys(value).Where(named.ContainsKey).Select(k => Check(named[k].Value, scope, Member(value, k)))]);
+            var applying = Applying(scope);
+            return All([.. Keys(value).Where(named.ContainsKey).Select(k => Check(named[k].Value, Of(scope, Applied.OfKey(applying, k)), Member(value, k)))]);
         }
+
+        /// <summary>Whether OpenAPI lets the key be left out though <c>required</c> lists it: a schema that may apply to it says it is only read or only written.</summary>
+        private bool MayBeLeftOut(string key, Scope scope) => scope.Marks != KeyMarks.None && Applied.Marked(Applied.OfKey(Applying(scope), key), scope.Marks);
 
         private bool? Additional(JsonValue argument, Dictionary<string, JsonMember> members, Scope scope, JsonObjectValue value)
         {
@@ -300,7 +332,7 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
                 return null;
             return argument is JsonOtherValue { Kind: JsonTokenType.True or JsonTokenType.False } any
                 ? any.Kind == JsonTokenType.True
-                : All([.. extra.Select(k => Check(argument, scope, Member(value, k)))]);
+                : All([.. extra.Select(k => Check(argument, Of(scope, Applied.OfKey(Applying(scope), k)), Member(value, k)))]);
         }
 
         private static bool? DependentRequired(JsonValue argument, JsonObjectValue value)
@@ -324,12 +356,12 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             if (argument is JsonArrayValue)
                 return null;
             var skip = members.TryGetValue("prefixItems", out var prefix) && prefix.Value is JsonArrayValue p ? p.Items.Count : 0;
-            return All([.. value.Items.Skip(skip).Select(i => Check(argument, scope, i))]);
+            return All([.. value.Items.Skip(skip).Select(i => Check(argument, Of(scope, Applied.OfItems(Applying(scope))), i))]);
         }
 
         private bool? Prefix(JsonValue argument, Scope scope, JsonArrayValue value) =>
             argument is JsonArrayValue schemas
-                ? All([.. value.Items.Take(schemas.Items.Count).Select((item, i) => Check(schemas.Items[i], scope, item))])
+                ? All([.. value.Items.Take(schemas.Items.Count).Select((item, i) => Check(schemas.Items[i], Of(scope, Applied.OfItems(Applying(scope))), item))])
                 : null;
 
         private static bool? Unique(JsonValue argument, JsonArrayValue value) => argument switch

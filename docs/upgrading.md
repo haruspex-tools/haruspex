@@ -212,13 +212,16 @@ examples of what 0.1.0 does, not all of it:
 
     | Error | Where the null is | What to do |
     |---|---|---|
-    | [HAR3110](diagnostics/HAR3110.md) | a key of a procedure's declared JSON that isn't `required` | Make the key `required`, or remove `nullable`. |
+    | [HAR3110](diagnostics/HAR3110.md) | a key of a procedure's declared JSON that isn't `required`, or that is `readOnly` or `writeOnly` | Remove `nullable`. Or make the key `required`, and remove `readOnly` and `writeOnly`. |
     | [HAR3104](diagnostics/HAR3104.md) | the whole of a procedure's declared JSON | Remove `nullable`. If the query may match no rows, use `"mayBeAbsent": true`. |
     | [HAR3115](diagnostics/HAR3115.md) | the whole of a column's, a parameter's or a function's JSON | Remove `nullable`. A column with no value is NULL in SQL, which haruspex reads from the column. |
 
     Where another keyword beside `nullable`, such as `enum` or `allOf`, may refuse null, haruspex ignores `nullable` there, with a warning (HAR3151), and the run goes on.
 
     If you can't change the document, copy the schema into a file of its own, and declare that.
+  - **A `required` key that is `readOnly` or `writeOnly` is now optional** in the type, such as a `readOnly` `id`. In OpenAPI 3.0 a request leaves out a `readOnly` key and a reply a `writeOnly` one, whatever `required` says, and haruspex
+    doesn't know which of the two a column, a parameter, a function or a procedure's JSON holds. In Swagger 2.0 this is so of `readOnly` alone, and in OpenAPI 3.1 of neither. An endpoint's `response` is a reply, so there only `writeOnly`
+    counts, in 3.0 and 3.1. If the key is always there, declare a copy of the schema without the mark.
   - **`const` in OpenAPI 3.0 or Swagger 2.0**, and `anyOf` and `oneOf` in Swagger 2.0, are no longer checked, with a warning (HAR3151), since that version doesn't have them.
   - **In OpenAPI 3.1**, `jsonSchemaDialect` names the draft the schemas are read by. One haruspex doesn't read leaves the declaration unused ([HAR3153](diagnostics/HAR3153.md)). So does any other version of OpenAPI, 3.2 included.
 - **A numbered procedure** is read as its number 1 alone, and each other number (`get_order;2`) gives a warning ([HAR1025](diagnostics/HAR1025.md),
