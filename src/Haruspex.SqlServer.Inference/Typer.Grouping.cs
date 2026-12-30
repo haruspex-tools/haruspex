@@ -5,11 +5,12 @@ namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
 /// What a condition proves of the items of a query with subtotal rows (docs/decisions/0283-grouping-proves-that-a-row-does-not-total-over-an-item.md). <c>GROUPING(x)</c> is 1 in a row that totals over
-/// x, so where a condition can't be passed with 1 there the row doesn't, and x is the group's own value. That may be null for its own reasons.
+/// x, so where a condition can't be passed with 1 there the row doesn't, and x is the group's own value. That may be null for its own reasons. A condition that can't be passed where x is null proves that
+/// it isn't, for any reason.
 /// </summary>
 internal sealed partial class Typer
 {
-    /// <summary>Records the items that no row for which <paramref name="condition"/> is one of <paramref name="took"/> totals over.</summary>
+    /// <summary>Records the items that no row for which <paramref name="condition"/> is one of <paramref name="took"/> totals over, and those that are null in none.</summary>
     private void ProveItems(BooleanExpression condition, Truth took, ReadScope scope, GroupedExpressions grouped, Facts.Found found)
     {
         // The calls of the same items once, however often the condition names them: the answer is the same, and each asks for the whole condition.
@@ -26,6 +27,18 @@ internal sealed partial class Typer
                 var totalled = new Assumption(e => e is FunctionCall other && IsGrouping(other) && Named(other).SequenceEqual(items), other => GroupingIs(items, item, other));
                 if (items.All(i => i is not null) && (Possible(condition, totalled) & took) == Truth.None)
                     found.Kept(grouped, item);
+            }
+        }
+
+        // One the server may work out again after the test, or that may give another value then, proves nothing (observed:
+        // GroupingProofObservationTests.An_item_the_server_may_compute_again_is_null_after_a_test_that_it_is_not; decision 0150).
+        var tested = new HashSet<GroupedExpressions.Item>();
+        foreach (var operand in Operands(condition))
+        {
+            if (grouped.ItemOf(operand, scope.Bound) is { } item && tested.Add(item) && (Possible(condition, e => ReferenceEquals(grouped.ItemOf(e, scope.Bound), item)) & took) == Truth.None
+                && EvaluationsOf(operand, scope) is { MayDiffer: false, Again: null })
+            {
+                found.NotNull(grouped, item);
             }
         }
 

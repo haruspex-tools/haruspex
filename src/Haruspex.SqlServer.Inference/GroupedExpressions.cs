@@ -118,13 +118,20 @@ internal sealed class GroupedExpressions
         Typer.Strip(expression) is not Literal and var bare && KeyOf(bare, scope) is { } key ? listed.GetValueOrDefault(key) : null;
 
     /// <summary>
-    /// Those of <paramref name="kept"/>, items that a row isn't grouped without, that are the group's own value in it. A column alone is. An expression is worked out from another item that reads a
-    /// column of its own, and is null where the row totals over that, so each such item must be kept too (observed:
-    /// <c>GroupingProofObservationTests.An_expression_that_shares_a_column_with_an_item_that_is_totalled_over_is_null_with_grouping_0</c>).
+    /// Those of the items proved that are the group's own value in the row. A column alone is. An expression is worked out from another item that reads a column of its own, with NULL for it where the row
+    /// totals over that, so the row must be proved not to total over any such item (observed:
+    /// <c>GroupingProofObservationTests.An_expression_that_shares_a_column_with_an_item_that_is_totalled_over_is_null_with_grouping_0</c>). One worked out so may be a value too, which the group's
+    /// own isn't, so an expression that isn't null shows nothing of another (observed: <c>GroupingProofObservationTests.One_worked_out_from_an_item_that_is_totalled_over_may_be_a_value_the_group_lacks</c>).
     /// </summary>
-    /// <param name="kept">The items.</param>
-    public IEnumerable<Item> OwnValues(IReadOnlySet<Item> kept) => kept.Where(item => item.Column is not null || !reads.Any(other => other.Key != item.Key
-        && !(other.Key is { } key && kept.Contains(listed[key])) && other.Reads.Any(o => reads.First(r => r.Key == item.Key).Reads.Any(r => MayShare(r, o)))));
+    /// <param name="kept">The items that the row doesn't total over.</param>
+    /// <param name="notNull">The items that aren't null in it.</param>
+    public IEnumerable<Item> OwnValues(IReadOnlySet<Item> kept, IReadOnlySet<Item> notNull)
+    {
+        return kept.Union(notNull).Where(item => item.Column is not null || !reads.Any(other => other.Key != item.Key
+            && !IsThere(other.Key) && other.Reads.Any(o => reads.First(r => r.Key == item.Key).Reads.Any(r => MayShare(r, o)))));
+
+        bool IsThere(string? key) => key is not null && listed[key] is var item && (kept.Contains(item) || (item.Column is not null && notNull.Contains(item)));
+    }
 
     private bool Read(ScalarExpression expression, QueryScope scope)
     {

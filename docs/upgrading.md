@@ -212,7 +212,7 @@ examples of what 0.1.0 does, not all of it:
   - **An expression grouped under `ROLLUP`, `CUBE` or `GROUPING SETS`** was never null where nothing in it could be, as with
     `SELECT ISNULL(label, 'none') … GROUP BY ROLLUP (ISNULL(label, 'none'))`. It is null in the subtotal rows. So it may be null now, and so may what is built over it
     ([decision 0269](decisions/0269-a-grouped-expression-is-null-in-a-subtotal-row.md)). Where `GROUPING(x)` or `GROUPING_ID` says that the row isn't a subtotal over `x`, as in
-    `CASE WHEN GROUPING(x) = 1 THEN 'all' ELSE x END`, it isn't null for that reason, and nor is a grouped column, which was nullable there before
+    `CASE WHEN GROUPING(x) = 1 THEN 'all' ELSE x END`, or `x IS NOT NULL` does, it isn't null for that reason, and nor is a grouped column, which was nullable there before
     ([decision 0283](decisions/0283-grouping-proves-that-a-row-does-not-total-over-an-item.md)).
     A computed column, or a column of an `APPLY`, that is the grouped expression under another name is no longer said to be refused.
   - **A query file's parameter compared with two long strings** of different types, whose first 77 characters were the same, took the type of the first. Now it is unknown, and

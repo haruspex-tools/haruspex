@@ -2476,7 +2476,7 @@ compared by reference, since one table read twice is two sources.
   expression gets it too (`GroupedExpressions`, [decision 0269](../../docs/decisions/0269-a-grouped-expression-is-null-in-a-subtotal-row.md)).
   This also corrects a claim older than refinement: a `NOT NULL` grouped column was non-null there.
 - A condition that can't be passed where `GROUPING(x)`, or x's bit of `GROUPING_ID`, is 1 proves that the row doesn't total over x, so x loses `subtotal-row` and keeps its other reasons (`Typer.ProveItems`). An expression that
-  shares a column with another item is worked out from that, so both must be proved (`GroupedExpressions.OwnValues`; observed: `GroupingProofObservationTests`;
+  shares a column with another item is worked out from that, so both must be proved (`GroupedExpressions.OwnValues`). One that can't be passed where x is null proves the x read not null, unless the server may work it out again; an aggregate of x takes that only under the same rule (observed: `GroupingProofObservationTests`;
   [decision 0283](../../docs/decisions/0283-grouping-proves-that-a-row-does-not-total-over-an-item.md)).
 
 `HAVING` also proves aggregates non-null: one compared there (`MAX(c) > 0`) is non-null in every group kept, matched in the

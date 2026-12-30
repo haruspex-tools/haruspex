@@ -138,4 +138,134 @@ public class GroupingProofObservationTests(SqlServerFixture server)
         foreach (var item in new[] { "j.kind", Label })
             await All("never", [($"CASE WHEN GROUPING({item}) = 0 THEN (SELECT {item}) ELSE 'q' END", $"ROLLUP ({item})", ""), ($"(SELECT {item})", $"ROLLUP ({item})", $"HAVING GROUPING({item}) = 0")]);
     }
+
+    [Fact]
+    public async Task An_item_that_a_test_says_is_not_null_is_not_whatever_it_shares()
+    {
+        await All("never", Items.SelectMany(i => Groupings.Select(g => (i, g.Replace("{0}", i, StringComparison.Ordinal), $"HAVING {i} IS NOT NULL"))));
+        await All("never", Items.SelectMany(i => Groupings.Select(g => ($"IIF({i} IS NULL, 'all', CAST({i} AS varchar(20)))", g.Replace("{0}", i, StringComparison.Ordinal), ""))));
+        await All("never",
+        [
+            ("UPPER(j.kind)", "UPPER(j.kind), ROLLUP (j.kind)", "HAVING UPPER(j.kind) IS NOT NULL"), ("j.shelf + 0", "ROLLUP ((j.shelf + 0, j.id), j.shelf)", "HAVING j.shelf + 0 IS NOT NULL"),
+            ("CASE WHEN UPPER(j.kind) IS NOT NULL THEN UPPER(j.kind) ELSE 'all' END", "CUBE (UPPER(j.kind), j.kind)", ""), ("j.label", "ROLLUP (j.label)", "HAVING j.label IS NOT NULL"),
+            ("UPPER(j.label)", "ROLLUP (UPPER(j.label))", "HAVING UPPER(j.label) > ''"), ($"FIRST_VALUE({Label}) OVER (ORDER BY {Label})", $"ROLLUP ({Label})", $"HAVING {Label} IS NOT NULL"),
+        ]);
+        await All("null", [($"CASE WHEN {Label} IS NOT NULL THEN FIRST_VALUE({Label}) OVER (ORDER BY {Label}) ELSE 'q' END", $"ROLLUP ({Label})", "")]);
+    }
+
+    [Fact]
+    public async Task One_worked_out_from_an_item_that_is_totalled_over_may_be_a_value_the_group_lacks()
+    {
+        const string Few = "CASE WHEN j.kind <> 'w' THEN NULL ELSE 'k' END";
+        const string Known = "ISNULL(j.kind, 'z')";
+        string[] beside = ["ROLLUP ({0}, j.kind)", "ROLLUP (j.kind, {0})", "{0}, ROLLUP (j.kind)", "GROUPING SETS (({0}), (j.kind), ())"];
+        string[] tested = [$"HAVING {Few} IS NOT NULL", $"HAVING {Few} <> 'q'"];
+
+        await All("never", beside.SelectMany(g => tested.Select(t => (Few, g.Replace("{0}", Few, StringComparison.Ordinal), t))));
+        await All("null", beside.SelectMany(g => tested.SelectMany(t => new[] { $"MAX({Few})", $"MAX(MAX({Few})) OVER ()" }.Select(v => (v, g.Replace("{0}", Few, StringComparison.Ordinal), t)))));
+        await All("null", beside.Select(g => ($"CASE WHEN {Few} IS NOT NULL THEN MAX({Few}) ELSE 'q' END", g.Replace("{0}", Few, StringComparison.Ordinal), "")));
+
+        // Only 'z' is kept, so a row is there only where the server gives it, though no kind is null.
+        await All("never", beside.Select(g => (Known, g.Replace("{0}", Known, StringComparison.Ordinal), $"HAVING {Known} = 'z'")));
+        await All("no row", [(Known, $"ROLLUP ({Known}, j.id)", $"HAVING {Known} = 'z'")]);
+    }
+
+    [Fact]
+    public async Task What_matches_null_in_a_subtotal_row_under_ansi_nulls_off()
+    {
+        async Task<string> Off(string query)
+        {
+            string[] setup = [Jars, "SET ANSI_NULLS OFF;", $"CREATE PROCEDURE dbo.obs_off AS DECLARE @u varchar(5) = NULL; {query};", "SET ANSI_NULLS ON;"];
+            var outcome = await ObservedCall.Run(server, setup, """
+                DECLARE @seen TABLE (v nvarchar(max) NULL);
+                INSERT @seen EXEC dbo.obs_off;
+                SELECT CASE WHEN COUNT(*) > COUNT(x.v) THEN 'null' WHEN COUNT(*) > 0 THEN 'never' ELSE 'no row' END AS seen FROM @seen AS x;
+                """);
+            return outcome.ToString().Replace("seen: ", "", StringComparison.Ordinal);
+        }
+
+        (string Test, string Having)[] tests =
+        [
+            ("{0} IS NOT NULL", "never"), ("{0} > 'a'", "never"), ("GROUPING({0}) = 0", "never"), ("GROUPING({0}) IN (0)", "never"),
+            ("{0} = j.label", "no row"), ("j.label = {0}", "no row"), ("{0} = @u", "null"), ("{0} IN (j.label)", "null"),
+        ];
+        var wrong = new List<string>();
+        foreach (var item in new[] { "UPPER(j.kind)", "ISNULL(j.kind, 'z')", "j.kind" })
+        {
+            foreach (var grouping in new[] { $"CUBE ({item}, j.label)", $"ROLLUP ({item}, j.label)", $"GROUPING SETS (({item}), (j.label), ())" })
+            {
+                foreach (var (test, having) in tests)
+                {
+                    var proved = test.Replace("{0}", item, StringComparison.Ordinal);
+                    var seen = await Off($"SELECT {item} AS v FROM dbo.jar AS j GROUP BY {grouping} HAVING {proved}");
+                    if (seen != having)
+                        wrong.Add($"{seen}: HAVING {proved} over {grouping}");
+                    var branch = await Off($"SELECT CASE WHEN {proved} THEN {item} ELSE 'q' END AS v FROM dbo.jar AS j GROUP BY {grouping}");
+                    if (branch != (having == "null" ? "null" : "never"))
+                        wrong.Add($"{branch}: CASE WHEN {proved} over {grouping}");
+                }
+            }
+        }
+
+        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+    }
+
+    /// <summary>The database with 2,000 rows, a marked CLR function and an unmarked one, each of which gives NULL or 1 at random.</summary>
+    private static readonly string[] Shelf =
+    [
+        "CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY); INSERT dbo.item SELECT value FROM GENERATE_SERIES(1, 2000);",
+        "CREATE FUNCTION dbo.marked(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;",
+        "CREATE FUNCTION dbo.unmarked(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Unmarked;",
+    ];
+
+    /// <summary>Whether <paramref name="item"/> is NULL where a test in <c>HAVING</c>, a <c>CASE</c> or an <c>IIF</c> says that it isn't, one answer each. Each group is one row but for the subtotals.</summary>
+    private static async Task<string> AfterItsTest(ClrDatabase clr, string item, string from, string rollup = "ROLLUP (i.id, {0})", string cube = "CUBE (i.id, {0})")
+    {
+        var (rolled, cubed) = (rollup.Replace("{0}", item, StringComparison.Ordinal), cube.Replace("{0}", item, StringComparison.Ordinal));
+        var seen = new List<string>();
+        foreach (var query in new[]
+        {
+            $"SELECT {item} AS v FROM {from} GROUP BY {rolled} HAVING {item} IS NOT NULL", $"SELECT CASE WHEN {item} IS NOT NULL THEN {item} ELSE 9 END AS v FROM {from} GROUP BY {rolled}",
+            $"SELECT IIF({item} IS NULL, 9, {item}) AS v FROM {from} GROUP BY {cubed}",
+        })
+        {
+            seen.Add((await clr.CallAsync($"""
+                CREATE TABLE #seen (v int NULL);
+                INSERT #seen EXEC (N'{query.Replace("'", "''", StringComparison.Ordinal)}');
+                SELECT IIF(COUNT(*) > COUNT(v), 1, 0) AS nulls FROM #seen;
+                DROP TABLE #seen;
+                """)).ToString());
+        }
+
+        return string.Join(", ", seen).Replace("nulls: ", "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_item_the_server_may_compute_again_is_null_after_a_test_that_it_is_not()
+    {
+        const string Coin = "NULLIF(ABS(CHECKSUM(NEWID(), i.id)) % 2, 0)";
+        static string Applied(string value) => $"dbo.item AS i CROSS APPLY (SELECT {value} AS v FROM dbo.item AS o WHERE o.id = i.id) AS d";
+        await using var clr = await server.ClrAsync();
+        foreach (var batch in Shelf)
+            await clr.ExecuteAsync(batch);
+
+        Assert.Equal("1, 1, 1", await AfterItsTest(clr, Coin, "dbo.item AS i"));
+        Assert.Equal("1, 1, 1", await AfterItsTest(clr, "dbo.marked(i.id) + 0", "dbo.item AS i"));
+
+        // Carried by a column, the CLR function's value is computed again under GROUP BY alone.
+        Assert.Equal("1, 1, 1", await AfterItsTest(clr, "d.v + 0", Applied("dbo.marked(o.id)"), "i.id, {0}", "i.id, {0}"));
+        Assert.Equal("0, 0, 0", await AfterItsTest(clr, "d.v + 0", Applied("dbo.unmarked(o.id)"), "i.id, {0}", "i.id, {0}"));
+
+        // Carried by a column, NEWID() is computed once.
+        Assert.Equal("0, 0, 0", await AfterItsTest(clr, "d.v + 0", Applied("NULLIF(ABS(CHECKSUM(NEWID(), o.id)) % 2, 0)")));
+        foreach (var of in new[] { "(SELECT {0} AS v) AS d", "(VALUES ({0})) AS d (v)" })
+        {
+            var from = $"dbo.item AS i CROSS APPLY {of.Replace("{0}", Coin, StringComparison.Ordinal)}";
+            Assert.Equal("0, 0, 0", await AfterItsTest(clr, "d.v", from));
+            Assert.Equal("0, 0, 0", await AfterItsTest(clr, "d.v", from, "i.id, {0}", "i.id, {0}"));
+        }
+
+        // In a list of several rows that reads no table, it is computed again under GROUP BY alone.
+        Assert.StartsWith("1, ", await AfterItsTest(clr, "d.v", $"dbo.item AS i CROSS APPLY (VALUES ({Coin}), (1)) AS d (v)", "i.id, {0}", "i.id, {0}"), StringComparison.Ordinal);
+    }
 }

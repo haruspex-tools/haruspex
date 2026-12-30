@@ -608,7 +608,8 @@ internal sealed partial class Typer(
 
         // Asked before what is inside it is read, since a grouped expression that no row totals over answers for that too.
         // One the row is proved not to total over is read as from the rows of its group (Typer.Grouping.cs).
-        if (scope.Facts.OfItsGroup(expression, scope.Bound) is { } groups)
+        var ofItsGroup = scope.Facts.OfItsGroup(expression, scope.Bound, scope.Aggregating);
+        if (ofItsGroup is { Query: { } groups })
             scope = scope.OfTheGroup(groups);
         var rolled = scope.Facts.Rolled(expression, scope.Bound, scope.Aggregating).ToArray();
         var before = masked.Count;
@@ -637,6 +638,8 @@ internal sealed partial class Typer(
         if (value.MaskedBy is null && masked.Count == before && UnreadMask(expression, read, scope) is { } by)
             masked.Add(by);
         value = TotalledOver(MarkedByForm(MaskedIfFrom(GraphGuarded(value, ids, expression), before, expression), expression, scope), rolled);
+        if (ofItsGroup is { IsNotNull: true } && value.Shape is not UnknownShape)
+            value = value.WithNullableBecause([]);
         if (value.IsGraphId)
             graphIds.Add();
         return value;
