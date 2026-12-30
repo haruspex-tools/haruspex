@@ -59,6 +59,9 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
     /// <summary>The references being followed, innermost on top: a reference to one of them is a recursive schema.</summary>
     private readonly Stack<string> refs = new();
 
+    /// <summary>The addresses of each document's schemas, by the document's root.</summary>
+    private readonly Dictionary<JsonValue, SchemaAddresses> addresses = new(ReferenceEqualityComparer.Instance);
+
     private int written;
 
     /// <summary>A schema that applies to a value, and where it is.</summary>
@@ -114,13 +117,16 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
         JsonValue rewritten;
         if (members.TryGetValue("$ref", out var reference))
         {
-            var target = Follow(reference, document, pointer, [.. beside, Without(schema, "$ref", document, pointer)]);
+            // An address the draft ignores beside a reference would count without it, so it goes too.
+            var draft = document.Is30 ? SchemaDraft.Draft4 : Draft(document, pointer);
+            var alone = draft <= SchemaDraft.Draft7 ? schema with { Members = [.. schema.Members.Where(m => m.Name != SchemaAddresses.Name(draft))] } : schema;
+            var target = Follow(reference, document, pointer, [.. beside, Without(alone, "$ref", document, pointer)]);
             var others = schema.Members.Where(m => m.Name is not ("$ref" or "nullable") && !Annotations.Contains(m.Name) && !m.Name.StartsWith("x-", StringComparison.Ordinal)).ToList();
 
             // In 3.0, and up to draft 7, a reference's siblings don't apply; in 3.1 and from 2019-09 they do, as allOf does with the target.
             // nullable beside one in 3.0, read as it was surely meant, allows null, which is wider than the document says and never narrower. So is
             // writeOnly beside one, which counts in every draft: it only lets a key be left out.
-            rewritten = document.Is30 || Draft(document, pointer) <= SchemaDraft.Draft7 || others.Count == 0
+            rewritten = draft <= SchemaDraft.Draft7 || others.Count == 0
                 ? target
                 : AllOf([target, Object(schema with { Members = [.. others] }, document, pointer, [.. beside, new Applied(schema with { Members = [reference] }, document, pointer)])], document, pointer, schema);
         }
@@ -147,14 +153,9 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             if (member.Name == "nullable" && document.Is30)
                 continue;
 
-            // A document's own $id is its address, which every reference in it is resolved against, as haruspex resolves them. One
-            // inside it would change how the references beneath it resolve, which haruspex doesn't follow.
-            if (member.Name == "$id")
-            {
-                if (pointer.Length > 0)
-                    throw OwnAddress(document, pointer);
+            // A document's own address is where it is, as haruspex finds the files its references name. One inside it is refused (Own).
+            if (member.Name == "$id" || (member.Name == "id" && !document.Is30 && Draft(document, pointer) == SchemaDraft.Draft4))
                 continue;
-            }
 
             if (Annotations.Contains(member.Name) || member.Name.StartsWith("x-", StringComparison.Ordinal))
                 continue;
@@ -489,6 +490,8 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             if (!OpenApiDocuments.IsUrl(document.Key) && SharePath.Is(Uri.UnescapeDataString(location)))
                 throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} names a share or a device, where haruspex looks only for what the config file or the command line names");
             var key = Locate(location, document);
+            if (!document.Is30 && Addresses(document).Holds(SchemaAddresses.Split(reference.Value).Location, key == document.Key))
+                throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} is the address of a schema in the same file too, and haruspex doesn't choose");
             var at = new JsonLocation(document.Key, pointer, reference.Line, reference.Column);
 
             // http is fetched only from this machine, and only where the config file names it or a document already on this machine
@@ -507,7 +510,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
     }
 
     /// <summary>
-    /// Refuses a schema whose own words say it can't be read as the document's others are: an <c>$id</c>, or a <c>$schema</c> of a dialect
+    /// Refuses a schema whose own words say it can't be read as the document's others are: an address of its own, or a <c>$schema</c> of a dialect
     /// haruspex doesn't read. The document's own are its address and its dialect (<see cref="OpenApiDocument.DialectProblem"/>). 3.0 has neither keyword.
     /// </summary>
     private void Check(JsonObjectValue schema, OpenApiDocument document, string pointer)
@@ -541,8 +544,8 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
     {
         if (pointer.Length == 0)
             return;
-        if (schema.Members.Any(m => m.Name == "$id"))
-            throw OwnAddress(document, pointer);
+        if (Address(schema, document, pointer) is { } address)
+            throw new UntranslatableSchemaException($"\"{address.Name}\" at {Place(document, pointer)} gives the schema an address of its own, which changes how a reference inside it resolves, and haruspex doesn't follow that");
         if (!document.IsSchemaFile && OpenApiDocument.Problem(schema.Members.LastOrDefault(m => m.Name == "$schema"), Place(document, pointer)) is { } dialect)
             throw new UntranslatableSchemaException(dialect);
     }
@@ -561,12 +564,20 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
         foreach (var (value, pointer) in passed)
         {
             if (value is JsonObjectValue schema)
-                Own(schema with { Members = [.. schema.Members.Where(m => m.Name is "$id" or "$schema" && m.Value is JsonStringValue)] }, document, pointer);
+                Own(schema with { Members = [.. schema.Members.Where(m => m.Name is "$id" or "id" or "$schema" && m.Value is JsonStringValue)] }, document, pointer);
         }
     }
 
-    private UntranslatableSchemaException OwnAddress(OpenApiDocument document, string pointer) =>
-        new($"\"$id\" at {Place(document, pointer)} gives the schema an address of its own, which changes how a reference inside it resolves, and haruspex doesn't follow that");
+    /// <summary>The keyword that gives a schema an address of its own: <c>$id</c>, or in a schema file the one its draft has.</summary>
+    private static JsonMember? Address(JsonObjectValue schema, OpenApiDocument document, string pointer) =>
+        document.IsSchemaFile ? SchemaAddresses.Keyword(schema, SchemaDialects.At(document.Root, pointer).Draft) : schema.Members.LastOrDefault(m => m.Name == "$id");
+
+    private SchemaAddresses Addresses(OpenApiDocument document)
+    {
+        if (!addresses.TryGetValue(document.Root, out var known))
+            addresses[document.Root] = known = new SchemaAddresses(document.Root, document.Key);
+        return known;
+    }
 
     /// <summary>A location a reference writes, as a key: a URL resolved against a document fetched, or a full path against a file's folder.</summary>
     public static string Locate(string location, OpenApiDocument document)

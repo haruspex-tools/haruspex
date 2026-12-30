@@ -246,6 +246,7 @@ no record was deleted to make them.
 | [0284](0284-a-parameter-holds-its-argument-until-the-body-assigns-it.md) | 30 Dec 2026 | A parameter holds its argument until the body assigns it |
 | [0286](0286-a-number-in-a-url-may-be-a-fixed-path-s-digits.md) | 30 Dec 2026 | A number in a URL may be a fixed path's digits |
 | [0289](0289-a-schema-is-read-by-the-draft-it-names.md) | 30 Dec 2026 | A schema is read by the draft it names |
+| [0291](0291-a-pointer-starts-at-the-nearest-schema-with-an-address.md) | 30 Dec 2026 | A pointer starts at the nearest schema with an address |
 
 ## Writing a record
 
