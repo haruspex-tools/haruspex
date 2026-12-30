@@ -2963,7 +2963,9 @@ bound like a derived table: its arguments read the enclosing queries' columns, a
   `TOP (1)` is at most one.
 - **A multi-statement function** is its declared return table (`Walker.ReadReturnTable`), and its `nvarchar(max)` columns hold the JSON
   its body writes to them: the body is walked as a procedure's is, the return table a table variable ("JSON built
-  here, traced"); a body the walk cannot follow leaves them as declared. A body that calls a procedure is one: SQL Server
+  here, traced"), and each parameter holding the call's argument until the body assigns it
+  (`A_parameter_holds_what_the_body_last_gave_it_however_it_was_assigned`;
+  [decision 0284](../../docs/decisions/0284-a-parameter-holds-its-argument-until-the-body-assigns-it.md)); a body the walk cannot follow leaves them as declared. A body that calls a procedure is one: SQL Server
   creates the function and refuses the call when it runs (557, `A_function_that_calls_a_procedure_is_created_and_every_call_of_it_fails`),
   so the call is not followed, nor is one of an extended stored procedure, which a function may make. The table enforces
   its declaration, so a NULL into a `NOT NULL` column, a repeated `PRIMARY KEY` or `UNIQUE` value (one NULL at most) and a value

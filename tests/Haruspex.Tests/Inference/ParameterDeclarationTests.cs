@@ -305,6 +305,28 @@ public class ParameterDeclarationTests
         Assert.Equal(("shop.p", "shop.line_docs.@doc"), (claim.Object, claim.Via));
     }
 
+    /// <summary>The declaration is of what the caller sends, so it ends where the body gives the parameter other JSON, and so does the warning for a key it hasn't.</summary>
+    [Fact]
+    public void A_multi_statement_function_s_declared_parameter_is_read_as_declared_only_until_the_body_changes_it()
+    {
+        Assert.Equal((true, false), Read(""));
+        Assert.Equal((false, true), Read("SET @doc = (SELECT 'x' AS other FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);"));
+
+        static (bool Warned, bool Unknown) Read(string change)
+        {
+            var run = Run(
+                $"""
+                CREATE FUNCTION shop.changed(@doc nvarchar(max)) RETURNS @t TABLE (whole nvarchar(max) NULL, other nvarchar(50) NULL) AS
+                BEGIN {change} INSERT @t VALUES (@doc, json_value(@doc, '$.lines.other')); RETURN; END;
+                GO
+                CREATE PROCEDURE shop.p @order nvarchar(max) AS SELECT json_query(d.whole) AS whole, d.other FROM shop.changed(@order) AS d FOR JSON PATH;
+                """,
+                parameters: """ "shop.changed.@doc": { "jsonSchema": "schemas/order.schema.json" } """,
+                selected: "shop.p");
+            return (run.Diagnostics.Any(d => d.Code.ToString() == "HAR2102"), FieldOf(run.Expected(), "shop.p", "whole").Type is IrUnknownType);
+        }
+    }
+
     // ---- a parameter of the type json -----------------------------------------------------------------------------
 
     [Fact]

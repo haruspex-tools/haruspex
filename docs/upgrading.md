@@ -313,6 +313,9 @@ examples of what 0.1.0 does, not all of it:
     `@x = t.b` matches a NULL `@x`. What they test is now nullable, a computed column's `CASE` in a table created so included. So is a column tested against
     a subquery's column that is never null, `t.a IN (SELECT k.id …)`, and a variable compared with one, `@x = t.id`, though no NULL can match there. For the claim, add `AND t.a IS NOT NULL`, or create the module with the setting on, which changes the rows it returns
     ([decision 0277](decisions/0277-ansi-nulls-off-is-read-by-each-form-s-own-rule.md)).
+  - **A multi-statement function's parameter that its body changes** is read as what the body gave it. It was read as the call's argument throughout, so JSON the function wrote from it could be claimed to
+    hold a key that isn't there, or one never null that is. Such a key may now be omitted, and JSON put in the parameter has no known shape. A cursor's query that reads a parameter now claims any value of its type, or null,
+    even where the body never changes it. For the claim, select the parameter's value outside the cursor ([decision 0284](decisions/0284-a-parameter-holds-its-argument-until-the-body-assigns-it.md)).
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and

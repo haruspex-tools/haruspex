@@ -86,10 +86,10 @@ internal sealed partial class Typer
 
     private Value Variable(VariableReference variable, ReadScope scope)
     {
-        // A function's parameter holds its argument for this call; a procedure's, and a variable, what the walk says, which it
-        // keeps under the declared name (the state is joined, and passed to a callee, by name).
+        // What the walk says a variable or a parameter holds, which it keeps under the declared name (the state is joined, and passed to a callee, by
+        // name). An inline function's body, and a scalar function's, isn't walked, and nothing there assigns a parameter: it holds its argument.
         var resolved = Binder.Resolve(variable, scope.Names);
-        if (resolved is ParameterVariable && parameters.TryGetValue(resolved.Name, out var argument))
+        if (resolved is ParameterVariable && !scope.State.Variables.ContainsKey(resolved.Name) && parameters.TryGetValue(resolved.Name, out var argument))
             return argument;
         var name = resolved.Name;
         if (resolved is CaseVariantVariable variants)
