@@ -301,6 +301,17 @@ public class ExplainTests
         Assert.Contains("; the file has 11 objects. Name a procedure", Run(folder, "explain", "shop.nothing").Error, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("db")]
+    [InlineData("-")]
+    [InlineData(".")]
+    public void A_name_too_short_to_be_near_another_is_not_called_the_nearest(string target)
+    {
+        using var folder = Generated("CREATE PROCEDURE shop.p AS SELECT 1 AS one;");
+
+        Assert.Contains("; the file's object is shop.p. Name a procedure", Run(folder, "explain", target).Error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void With_no_ir_written_yet_it_says_to_generate_first()
     {

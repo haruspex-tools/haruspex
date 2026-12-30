@@ -169,8 +169,9 @@ internal static class Explain
         {
             var near = document.Objects.Select(o => (Shown: o.Id, Name: WithoutBrackets(o.Id))).Concat(document.Objects.Select(o => (Shown: o.Id, o.Name))).Concat(document.Types.Keys.Select(t => (Shown: t, Name: t)))
                 .Where(n => Math.Abs(n.Name.Length - wanted.Length) <= EditDistance.Near)
-                .Select(n => (n.Shown, Distance: EditDistance.Between(wanted.ToUpperInvariant(), n.Name.ToUpperInvariant())))
-                .Where(n => n.Distance <= EditDistance.Near).ToList();
+                .Select(n => (n.Shown, Shorter: Math.Min(n.Name.Length, wanted.Length), Distance: EditDistance.Between(wanted.ToUpperInvariant(), n.Name.ToUpperInvariant())))
+                // A name of one or two letters is that near to every other as short, with no letter in common.
+                .Where(n => n.Distance <= EditDistance.Near && n.Distance < n.Shorter).ToList();
             alike = [.. near.Where(n => n.Distance == near.Min(m => m.Distance)).Select(n => n.Shown).Distinct()];
         }
 
