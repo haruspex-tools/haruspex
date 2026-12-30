@@ -96,6 +96,37 @@
   ],
   "edges": [
     {
+      "from": "object:desk.customer",
+      "kind": "reads",
+      "to": "object:desk.job",
+      "sites": [
+        {
+          "at": "tables/job.sql:3:68",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/job.sql:3:68",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/job.sql:3:68",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:desk.customer_jobs",
       "kind": "reads",
       "to": "object:desk.customer",
@@ -113,6 +144,79 @@
       "sites": [
         {
           "at": "procedures/customer_jobs.sql:7:53",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:desk.job",
+      "kind": "reads",
+      "to": "object:desk.job_note",
+      "sites": [
+        {
+          "at": "tables/job_note.sql:2:98",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/job_note.sql:2:98",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/job_note.sql:2:98",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:desk.job",
+      "kind": "reads",
+      "to": "object:desk.part_line",
+      "sites": [
+        {
+          "at": "tables/part_line.sql:3:64",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/part_line.sql:3:64",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/part_line.sql:3:64",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:desk.job",
+      "kind": "references",
+      "to": "object:desk.customer",
+      "sites": [
+        {
+          "at": "tables/job.sql:3:68",
           "certainty": "sure"
         }
       ]
@@ -168,6 +272,28 @@
       "sites": [
         {
           "at": "procedures/job_card.sql:11:46",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:desk.job_note",
+      "kind": "references",
+      "to": "object:desk.job",
+      "sites": [
+        {
+          "at": "tables/job_note.sql:2:98",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:desk.part_line",
+      "kind": "references",
+      "to": "object:desk.job",
+      "sites": [
+        {
+          "at": "tables/part_line.sql:3:64",
           "certainty": "sure"
         }
       ]

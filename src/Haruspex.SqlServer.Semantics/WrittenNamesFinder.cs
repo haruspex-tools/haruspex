@@ -226,6 +226,8 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
 
         var before = names.Count;
         Object(name, NameUse.Reads, isSure: isSure);
+        if (source.TemporalClause is not null && names.Count > before)
+            names[^1] = names[^1] with { IsOverTime = true };
         if (names.Count > before)
             ofSources.Add((before, source));
     }
@@ -964,32 +966,27 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
 
     private SourceLocation At(TSqlStatement? statement, TSqlFragment node) => place.Source.At(statement ?? node);
 
-    private bool IsSystemType(NameParts parts) =>
-        (parts.Schema is { } schema && SystemViews.IsSystemSchema(schema, Model.Names))
+    private bool IsSystemType(NameParts parts) => IsSystemType(parts, Model.Names);
+
+    /// <summary>Whether a type's name is that of one the server has.</summary>
+    /// <param name="parts">The name.</param>
+    /// <param name="names">How the database compares names.</param>
+    internal static bool IsSystemType(NameParts parts, NameComparison names) =>
+        (parts.Schema is { } schema && SystemViews.IsSystemSchema(schema, names))
         || BuiltInType.SystemAlias(new SqlType(SqlTypeKind.Named, parts.Name, [], parts.Schema)) is not null
         || (parts.Schema is null && (NameComparison.Folds(parts.Name, "geography") || NameComparison.Folds(parts.Name, "geometry") || NameComparison.Folds(parts.Name, "hierarchyid")));
 
     private NameParts? Parts(SchemaObjectName name) =>
         name.BaseIdentifier is { Value: { Length: > 0 } one }
-            ? Here(new NameParts(Blank(name.ServerIdentifier), Blank(name.DatabaseIdentifier), Blank(name.SchemaIdentifier), one))
+            ? resolver.Here(new NameParts(Blank(name.ServerIdentifier), Blank(name.DatabaseIdentifier), Blank(name.SchemaIdentifier), one))
             : null;
-
-    /// <summary>
-    /// A name without its database, where that is the variable a deployment gives this database's own name in. One with no schema keeps it: <c>$(DatabaseName)..hive</c> is
-    /// looked for in the caller's schema and not the module's.
-    /// </summary>
-    private NameParts Here(NameParts parts) =>
-        parts is { Server: null, Database: { } database, Schema: not null } && Model.Kept is { NamesItsDatabase: true } && !Model.Databases.ContainsKey(database)
-            && database.Equals("$(DatabaseName)", StringComparison.OrdinalIgnoreCase)
-            ? parts with { Database = null }
-            : parts;
 
     private NameParts? Parts(IReadOnlyList<string> parts) => parts switch
     {
         [.., ""] or [] => null,
         [var one] => new NameParts(null, null, null, one),
         [var schema, var one] => new NameParts(null, null, Blank(schema), one),
-        [var database, var schema, var one] => Here(new NameParts(null, Blank(database), Blank(schema), one)),
+        [var database, var schema, var one] => resolver.Here(new NameParts(null, Blank(database), Blank(schema), one)),
         [var server, var database, var schema, var one] => new NameParts(Blank(server), Blank(database), Blank(schema), one),
         _ => null,
     };

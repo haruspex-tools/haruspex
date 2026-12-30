@@ -162,12 +162,118 @@
       ]
     },
     {
+      "from": "object:chk.owner",
+      "kind": "reads",
+      "to": "object:chk.ticket",
+      "sites": [
+        {
+          "at": "tables/ticket.sql:10:75",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/ticket.sql:10:75",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/ticket.sql:10:75",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:chk.owner_by_name",
       "kind": "reads",
       "to": "object:chk.owner",
       "sites": [
         {
           "at": "procedures/owner_by_name.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:chk.ticket",
+      "kind": "reads",
+      "to": "object:chk.ticket_event",
+      "sites": [
+        {
+          "at": "tables/ticket_event.sql:4:80",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/ticket_event.sql:4:80",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/ticket_event.sql:4:80",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:chk.ticket",
+      "kind": "references",
+      "to": "object:chk.owner",
+      "sites": [
+        {
+          "at": "tables/ticket.sql:10:75",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:chk.ticket",
+      "kind": "references",
+      "to": "type:chk.pct",
+      "sites": [
+        {
+          "at": "tables/ticket.sql:17:17",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:chk.ticket",
+      "kind": "references",
+      "to": "type:chk.short_code",
+      "sites": [
+        {
+          "at": "tables/ticket.sql:11:17",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:chk.ticket_event",
+      "kind": "references",
+      "to": "object:chk.ticket",
+      "sites": [
+        {
+          "at": "tables/ticket_event.sql:4:80",
           "certainty": "sure"
         }
       ]

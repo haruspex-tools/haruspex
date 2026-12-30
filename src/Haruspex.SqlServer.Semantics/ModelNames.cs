@@ -1,3 +1,4 @@
+using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -22,6 +23,58 @@ public sealed class ModelNames(DatabaseModel model)
         return WrittenNames.In(fragment, resolver, model, place, StatementAccess.All);
     }
 
+    /// <summary>What an object's name means, as a script writes it.</summary>
+    /// <param name="parts">The name; without a schema, it is looked for in each.</param>
+    public NameMeaning ObjectNamed(NameParts parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        return resolver.Object(parts, SchemaSearch.Caller);
+    }
+
+    /// <summary>What a type's name means, as a script writes it.</summary>
+    /// <param name="parts">The name; without a schema, it is looked for in each.</param>
+    public NameMeaning TypeNamed(NameParts parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        return resolver.Type(parts, SchemaSearch.Caller);
+    }
+
+    /// <summary>A name without its database, where that is the variable a deployment gives this database's own name in.</summary>
+    /// <param name="parts">The name as written.</param>
+    public NameParts Here(NameParts parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        return resolver.Here(parts);
+    }
+
+    /// <summary>What a synonym stands for, and the name it writes: without a schema, it is looked for in the synonym's and then in <c>dbo</c>.</summary>
+    /// <param name="synonym">The synonym.</param>
+    public WrittenName Target(Synonym synonym)
+    {
+        ArgumentNullException.ThrowIfNull(synonym);
+        var parts = resolver.Here(new NameParts(Blank(synonym.For.Server), Blank(synonym.For.Database), Blank(synonym.For.Schema), synonym.For.Name));
+        return new WrittenName(parts, NameUse.References, WriteOperations.None, resolver.Object(parts, SchemaSearch.Within(synonym)), synonym.Span.Start, synonym.Span.Start);
+    }
+
+    /// <summary>The type and the XML schema collection that a declared type names; none for one of the server's own.</summary>
+    /// <param name="type">The type, of a column, a parameter or a returned value.</param>
+    /// <param name="at">Where it is declared.</param>
+    public IEnumerable<WrittenName> Of(SqlType type, SourceLocation at)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(at);
+        var search = SchemaSearch.Of(type);
+        if (type.Collection is { } collection && !(collection.Schema is { } schema && SystemViews.IsSystemSchema(schema, model.Names)))
+        {
+            var named = new NameParts(null, null, collection.Schema, collection.Name);
+            yield return new WrittenName(named, NameUse.References, WriteOperations.None, resolver.XmlSchemaCollection(named, search), at, at);
+        }
+
+        var parts = new NameParts(null, null, type.Schema, type.Name);
+        if (type.Kind == SqlTypeKind.Named && !WrittenNamesFinder.IsSystemType(parts, model.Names))
+            yield return new WrittenName(parts, NameUse.References, WriteOperations.None, resolver.Type(parts, search), at, at) { MayRun = true };
+    }
+
     /// <summary>What an object's full name means.</summary>
     /// <param name="name">The name, of this database.</param>
     public NameMeaning Named(ObjectName name) => resolver.Object(new NameParts(null, null, name.Schema, name.Name), SchemaSearch.Caller);
@@ -29,4 +82,6 @@ public sealed class ModelNames(DatabaseModel model)
     /// <summary>What an assembly's name means.</summary>
     /// <param name="name">The name.</param>
     public NameMeaning Assembly(string name) => resolver.Assembly(name);
+
+    private static string? Blank(string? part) => string.IsNullOrEmpty(part) ? null : part;
 }

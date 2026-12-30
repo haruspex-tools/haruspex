@@ -41,6 +41,7 @@ flowchart LR
   name, by where it is written (`SchemaSearch`): in a module's definition, its own schema and then `dbo`; elsewhere, and in an
   `EXEC`, the caller's default schema and then `dbo`. A window an `OVER` clause names is resolved through its query's `WINDOW` clause, and through the windows each is
   defined on, by `NamedWindows`, into the partition, order and frame it is computed over (`ResolvedWindow`).
+- **Which DDL event a statement raises.** `DdlStatements` is the one list, for a body's results and for the graph.
 - **What a piece of SQL touches.** `WrittenNames` gives every name in it: what is done to it (read, written, run or only named), each object it may mean, and whether that
   is sure. `Binder` stops at what it can't model, and this doesn't: what can't be followed, such as SQL built at run time, is given with its reason. A closed list says what each
   kind of statement does to what it names (`StatementAccess`,

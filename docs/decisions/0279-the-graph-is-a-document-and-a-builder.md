@@ -25,9 +25,13 @@ model read without them is refused, since its graph would look whole. Generation
 **Where a node comes from.** `origin` tells the project's own objects (`source`) from those of another project or package of the same database (`reference`), the server's (`system`) and one that
 only a statement in a body makes (`statement`). The kind of an object is left out where the source doesn't say it, as of one in another database.
 
+**What sets off what.** A `DELETE` may change a table it doesn't name, by a trigger, a cascade or a history table. The table has that edge, and not each statement that writes the table, so
+a reader goes from writer to table to trigger and finds nested triggers the same way. An edge from each writer to each trigger would repeat that path everywhere. Such an edge says which operations
+set it off, and a write that is known to fire no trigger says so, or a reader would follow a `TRUNCATE` too far.
+
 **How it is held to be right.** `GraphAgreementTests` compares it with three older readers of names. `PackageDependencyTests` compares it with the dependencies that a DACPAC's build recorded for
-each body: each is an edge, and each edge that the package doesn't record has a reason from a closed list. That comparison leaves out what the graph doesn't have yet: computed columns, checks,
-defaults, foreign keys, security policies' predicates, what a synonym stands for and the types of columns and of a module's header. A string that is an object's name isn't followed either.
+each body: each is an edge, and each edge that the package doesn't record has a reason from a closed list. That comparison is of bodies alone: what the definition of a table, a synonym or a policy names
+is held by `UnwrittenEdgeTests`. A string that is an object's name isn't followed either.
 
 **In the code:** `DependencyGraph`, `GraphJsonWriter`, `ObjectGraph` and `GraphBuilder`; the fields are in
 [the document's README](../../src/Haruspex.GraphDocument/README.md).

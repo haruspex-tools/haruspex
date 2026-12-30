@@ -53,7 +53,11 @@ Console.WriteLine(GraphJsonWriter.Write(graph));
 | `to` | an edge | The id of the object it is done to |
 | `sites` | an edge | Each statement that does it, at the first place that names the object. A statement that surely does one thing and may do more has two |
 | `certainty` | a site | `sure`, or `possible` where it may be another object |
-| `in` | a site, an entry | In a site, what the two share where it isn't the object's name: `temporary-table`, `temporary-procedure` or `cursor`. In an entry, the id of the object that has the doubt |
+| `in` | a site, an entry | In a site, what the two share where it isn't the object's name (`temporary-table`, `temporary-procedure` or `cursor`), or what sets it off where no statement does it: `trigger`, `ddl-trigger`, `foreign-key`, `edge-constraint`, `history`, `indexed-view` or `security-policy`. In an entry, the id of the object that has the doubt |
+| `on` | a site | The operations on the object it is `from` that set it off, of those `operations` has |
+| `through` | a site | The id of the synonym, view, function or table that the statement names, where it reaches this object through that |
+| `insteadOf` | a site of `fires` | For a table's or a view's trigger, whether it runs in place of the write |
+| `fires` | a site of `writes` | `false` where the write is known to set off none of the object's triggers; left out otherwise |
 | `operations` | a site of `writes` | Any of `create`, `define`, `delete`, `insert`, `truncate` and `update` |
 | `searched` | a site | The schemas looked in for a name written without one, null for any: an object added to one of them may be found instead |
 | `allColumns` | a site | True where it depends on the object's whole list of columns, as `SELECT *` does |

@@ -30,6 +30,15 @@ public static class UnresolvedReasons
     /// <summary>A cursor that the body doesn't surely declare itself, so that it may be its caller's.</summary>
     public const string CallerCursor = "caller-cursor";
 
+    /// <summary>A temporal table whose history table the source doesn't name, so that the server names it.</summary>
+    public const string HistoryNotNamed = "history-not-named";
+
+    /// <summary>A statement whose event isn't known, so that it may fire any trigger on the database or the server.</summary>
+    public const string DdlEvent = "ddl-event";
+
+    /// <summary>A synonym for another synonym, which the server refuses to follow.</summary>
+    public const string SynonymOfSynonym = "synonym-of-synonym";
+
     /// <summary>A module whose text the source doesn't hold, since it is encrypted.</summary>
     public const string Encrypted = "encrypted";
 

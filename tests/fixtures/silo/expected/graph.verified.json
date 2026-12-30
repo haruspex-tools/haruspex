@@ -262,6 +262,30 @@
       ]
     },
     {
+      "from": "object:silo.sale",
+      "kind": "writes",
+      "to": "object:silo.sale_by_weight",
+      "sites": [
+        {
+          "at": "views/sale_by_weight.sql:7:1",
+          "certainty": "sure",
+          "in": "indexed-view",
+          "on": [
+            "delete",
+            "insert",
+            "truncate",
+            "update"
+          ],
+          "operations": [
+            "delete",
+            "insert",
+            "update"
+          ],
+          "fires": false
+        }
+      ]
+    },
+    {
       "from": "object:silo.sale_by_weight",
       "kind": "reads",
       "to": "object:silo.sale",

@@ -29,6 +29,9 @@ public sealed record WrittenName(NameParts Parts, NameUse Use, WriteOperations O
     /// <summary>For a type's name, whether the statement makes or reads a value of it, which runs an assembly's code where it is a CLR type.</summary>
     public bool MayRun { get; init; }
 
+    /// <summary>Whether the query reads the rows of an earlier time (<c>FOR SYSTEM_TIME</c>), which a temporal table keeps in its history table.</summary>
+    public bool IsOverTime { get; init; }
+
     /// <summary>
     /// Whether it may be the name of a part of an object, such as a constraint, instead of an object's: the statement then acts on an object whose name it doesn't write.
     /// </summary>

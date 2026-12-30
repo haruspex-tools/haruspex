@@ -11,7 +11,7 @@ namespace Haruspex.SqlServer.Graph;
 /// </summary>
 internal sealed class EdgeList
 {
-    private readonly Dictionary<(string From, GraphEdgeKind Kind, string To), Dictionary<(SourceLocation Statement, string? In, bool IsSure), GraphSite>> edges = [];
+    private readonly Dictionary<(string From, GraphEdgeKind Kind, string To), Dictionary<SiteKey, GraphSite>> edges = [];
     private readonly Dictionary<(string In, SourceLocation Statement, string Reason, GraphScope Scope), GraphUnresolved> entries = [];
 
     /// <summary>The entries.</summary>
@@ -31,21 +31,36 @@ internal sealed class EdgeList
     /// <param name="to">The node's id.</param>
     /// <param name="isSure">Whether the name surely means it.</param>
     /// <param name="kind">What is done, where it isn't the name's own use.</param>
-    /// <param name="through">What the two share, where the name isn't the node's.</param>
-    public void Add(ReadBody body, WrittenName name, string to, bool isSure, GraphEdgeKind? kind = null, string? through = null)
-    {
-        var site = new GraphSite(NodeList.Place(name.At), isSure && body.Stands)
+    /// <param name="shared">What the two share, where the name isn't the node's.</param>
+    /// <param name="through">The id of what the name means, where the node is only reached through that.</param>
+    public void Add(ReadBody body, WrittenName name, string to, bool isSure, GraphEdgeKind? kind = null, string? shared = null, string? through = null) =>
+        Add(body.Id, kind ?? Kind(name.Use), to, name.Statement, new GraphSite(NodeList.Place(name.At), isSure && body.Stands)
         {
-            In = through,
-            Operations = through is null ? Operations(name.Operations) : [],
-            Searched = name.Meaning.Searched,
-            AllColumns = name.AllColumns,
+            In = shared,
+            Through = through,
+            Operations = shared is null && (kind ?? GraphEdgeKind.Writes) == GraphEdgeKind.Writes ? Operations(name.Operations) : [],
+            Searched = through is null ? name.Meaning.Searched : null,
+            AllColumns = through is null && name.AllColumns,
             How = name.How,
-        };
-        var key = (body.Id, kind ?? Kind(name.Use), to);
+
+            // Observed: a truncate runs no trigger.
+            Fires = (kind ?? Kind(name.Use)) != GraphEdgeKind.Writes || name.Operations != WriteOperations.Truncate,
+        });
+
+    /// <summary>Adds an edge that no statement's name gives.</summary>
+    /// <param name="from">The id of the object it is from.</param>
+    /// <param name="kind">What is done.</param>
+    /// <param name="to">The node's id.</param>
+    /// <param name="statement">Where the statement is that makes it so.</param>
+    /// <param name="site">The site.</param>
+    public void Add(string from, GraphEdgeKind kind, string to, SourceLocation statement, GraphSite site)
+    {
+        var key = (from, kind, to);
         if (!edges.TryGetValue(key, out var sites))
             edges[key] = sites = [];
-        var use = (name.Statement, through, site.IsSure);
+
+        // What each operation sets off is a site of its own, since a reader follows one by its operations.
+        var use = new SiteKey(statement, site.In, site.Through, string.Join(' ', site.On.Concat(site.In is null ? [] : site.Operations).Select(o => (int)o)), site.InsteadOf, site.IsSure);
         sites[use] = sites.TryGetValue(use, out var held) ? Joined(held, site) : site;
     }
 
@@ -66,14 +81,14 @@ internal sealed class EdgeList
     }
 
     /// <summary>The sites of an edge, without each possible one that says no more than the sure one of its statement.</summary>
-    private static EquatableArray<GraphSite> Sites(IEnumerable<KeyValuePair<(SourceLocation Statement, string? In, bool IsSure), GraphSite>> uses)
+    private static EquatableArray<GraphSite> Sites(IEnumerable<KeyValuePair<SiteKey, GraphSite>> uses)
     {
         var joined = uses.GroupBy(u => u.Key, u => u.Value).ToDictionary(u => u.Key, u => u.Aggregate(Joined));
         return [.. joined.Where(u => u.Key.IsSure || !joined.TryGetValue(u.Key with { IsSure = true }, out var sure) || SaysMore(u.Value, sure)).Select(u => u.Value)];
     }
 
     private static bool SaysMore(GraphSite possible, GraphSite sure) =>
-        possible.Operations.Except(sure.Operations).Any() || (possible.AllColumns && !sure.AllColumns) || (possible.Searched ?? []).Except(sure.Searched ?? []).Any();
+        possible.Operations.Except(sure.Operations).Any() || (possible.Fires && !sure.Fires) || (possible.AllColumns && !sure.AllColumns) || (possible.Searched ?? []).Except(sure.Searched ?? []).Any();
 
     private static GraphSite Joined(GraphSite a, GraphSite b) => a with
     {
@@ -81,6 +96,7 @@ internal sealed class EdgeList
         Operations = [.. a.Operations.Union(b.Operations)],
         Searched = a.Searched is null ? b.Searched : b.Searched is null ? a.Searched : [.. a.Searched.Union(b.Searched)],
         AllColumns = a.AllColumns || b.AllColumns,
+        Fires = a.Fires || b.Fires,
         How = a.How ?? b.How,
     };
 
@@ -102,4 +118,7 @@ internal sealed class EdgeList
             (WriteOperations.Truncate, GraphOperation.Truncate), (WriteOperations.Create, GraphOperation.Create), (WriteOperations.Define, GraphOperation.Define),
         }.Where(o => operations.HasFlag(o.Item1)).Select(o => o.Item2),
     ];
+
+    /// <summary>What sets one site of an edge apart from another.</summary>
+    private readonly record struct SiteKey(SourceLocation Statement, string? In, string? Through, string Operations, bool? InsteadOf, bool IsSure);
 }

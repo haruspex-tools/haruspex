@@ -295,6 +295,48 @@
       ]
     },
     {
+      "from": "object:calls.batch",
+      "kind": "reads",
+      "to": "object:calls.delivery",
+      "sites": [
+        {
+          "at": "tables/delivery.sql:4:38",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/delivery.sql:4:38",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/delivery.sql:4:38",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:calls.batch",
+      "kind": "references",
+      "to": "object:calls.oven",
+      "sites": [
+        {
+          "at": "tables/batch.sql:4:37",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:calls.batch_feed",
       "kind": "executes",
       "to": "object:calls.batch_rows",
@@ -412,6 +454,17 @@
       ]
     },
     {
+      "from": "object:calls.delivery",
+      "kind": "references",
+      "to": "object:calls.batch",
+      "sites": [
+        {
+          "at": "tables/delivery.sql:4:38",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:calls.delivery_stage",
       "kind": "executes",
       "to": "object:calls.rack_counts",
@@ -487,6 +540,37 @@
         {
           "at": "procedures/maybe_then_batches.sql:5:35",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.oven",
+      "kind": "reads",
+      "to": "object:calls.batch",
+      "sites": [
+        {
+          "at": "tables/batch.sql:4:37",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/batch.sql:4:37",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/batch.sql:4:37",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
         }
       ]
     },

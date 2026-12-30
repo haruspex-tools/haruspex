@@ -85,6 +85,37 @@
   ],
   "edges": [
     {
+      "from": "object:ledger.account",
+      "kind": "reads",
+      "to": "object:ledger.line",
+      "sites": [
+        {
+          "at": "tables/line.sql:5:67",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/line.sql:5:67",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/line.sql:5:67",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:ledger.account_stats",
       "kind": "reads",
       "to": "object:ledger.line",
@@ -110,6 +141,17 @@
         },
         {
           "at": "procedures/lenient.sql:37:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:ledger.line",
+      "kind": "references",
+      "to": "object:ledger.account",
+      "sites": [
+        {
+          "at": "tables/line.sql:5:67",
           "certainty": "sure"
         }
       ]

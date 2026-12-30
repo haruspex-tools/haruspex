@@ -129,6 +129,37 @@
   ],
   "edges": [
     {
+      "from": "object:hr.salesperson",
+      "kind": "reads",
+      "to": "object:sales.order",
+      "sites": [
+        {
+          "at": "tables/order.sql:5:87",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/order.sql:5:87",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/order.sql:5:87",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:sales.archive_orders",
       "kind": "reads",
       "to": "object:sales.order",
@@ -136,6 +167,37 @@
         {
           "at": "procedures/archive_orders.sql:10:6",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.customer",
+      "kind": "reads",
+      "to": "object:sales.order",
+      "sites": [
+        {
+          "at": "tables/order.sql:4:88",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/order.sql:4:88",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/order.sql:4:88",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
         }
       ]
     },
@@ -283,6 +345,81 @@
       ]
     },
     {
+      "from": "object:sales.order",
+      "kind": "reads",
+      "to": "object:sales.order_line",
+      "sites": [
+        {
+          "at": "tables/order_line.sql:5:86",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/order_line.sql:5:86",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/order_line.sql:5:86",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:sales.order",
+      "kind": "references",
+      "to": "object:hr.salesperson",
+      "sites": [
+        {
+          "at": "tables/order.sql:5:87",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.order",
+      "kind": "references",
+      "to": "object:sales.customer",
+      "sites": [
+        {
+          "at": "tables/order.sql:4:88",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.order_line",
+      "kind": "references",
+      "to": "object:sales.order",
+      "sites": [
+        {
+          "at": "tables/order_line.sql:5:86",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.order_line",
+      "kind": "references",
+      "to": "object:sales.product",
+      "sites": [
+        {
+          "at": "tables/order_line.sql:6:88",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:sales.order_report",
       "kind": "reads",
       "to": "object:sales.customer",
@@ -323,6 +460,37 @@
         {
           "at": "procedures/order_report.sql:15:6",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.product",
+      "kind": "reads",
+      "to": "object:sales.order_line",
+      "sites": [
+        {
+          "at": "tables/order_line.sql:6:88",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/order_line.sql:6:88",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/order_line.sql:6:88",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
         }
       ]
     }

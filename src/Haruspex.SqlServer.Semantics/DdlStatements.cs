@@ -1,9 +1,8 @@
 using Haruspex.SqlServer.Model;
-using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
-namespace Haruspex.SqlServer.Inference;
+namespace Haruspex.SqlServer.Semantics;
 
 /// <summary>
 /// Which DDL event a statement raises, and so which DDL triggers it may fire: the one answer for a body that is walked, for a
@@ -20,12 +19,13 @@ namespace Haruspex.SqlServer.Inference;
 /// Only a name that starts with <c>#</c> is a temporary table's, so a table that may be either counts as permanent.
 /// </para>
 /// </remarks>
-internal static class DdlStatements
+public static class DdlStatements
 {
     /// <summary>
     /// The events a statement raises itself, apart from those of the statements in it, with the permanent objects it names; no
     /// event for one known to raise none, and null for one that isn't known.
     /// </summary>
+    /// <param name="statement">The statement.</param>
     public static (DdlEvents Events, IReadOnlyList<SchemaObjectName> Objects)? Raised(TSqlStatement statement) => statement switch
     {
         SelectStatement { Into: null } => None,

@@ -37,6 +37,24 @@ The builder needs the statements that the model doesn't hold (`DatabaseModel.Kep
 | a temporary table, temporary procedure or cursor that the body doesn't surely make | a `possible` edge to each body that makes one of the name, and an entry, since an application may make it too |
 | `inserted` or `deleted` in a trigger | nothing more: they are rows of the table the trigger is on, which it `references` |
 
+## What nobody writes
+
+A write or a statement may set off more than it names. Each such edge says what sets it off (`in`) and which operations do (`on`), so a reader that follows a `delete` of a table goes from it by the edges
+whose `on` has `delete`.
+
+| In the source | What the graph has |
+|---|---|
+| a trigger on a table or a view | the table `fires` it, a disabled one too, since any statement may enable it |
+| a trigger on the database or the server | each module with a statement of its event `fires` it. A statement whose event isn't known may fire any of them |
+| a foreign key or an edge constraint | the child `references` the parent. The parent `writes` the child on an event with an action, and `reads` it on any other, since a row there refuses the change |
+| a temporal table | it `writes` its history. A query `FOR SYSTEM_TIME` reads the history too |
+| an indexed view | each table under it `writes` the view on every operation, since the view's unique index may refuse the row |
+| a security policy | the policy `references` its table, and both execute its function |
+| a check, a default, a computed column, a filtered index | the table does what the expression does |
+| the type of a column, a parameter or a returned value | what declares it `references` the type |
+| a synonym | whoever uses it has an edge to it and one to its target, `through` the synonym |
+| a write to a view or an inline function | an edge to it and one to each table under it, `possible` where there are several or an `INSTEAD OF` trigger covers the event |
+
 ## What can't be told
 
 | Reason | Scope | When |
@@ -51,6 +69,9 @@ The builder needs the statements that the model doesn't hold (`DatabaseModel.Kep
 | `caller-procedure` | `any` | A temporary procedure, which the caller makes |
 | `caller-cursor` | `any` | A cursor that may be the caller's |
 | `encrypted` | `any` | The source doesn't hold the module's text |
+| `history-not-named` | `names` | A temporal table whose history table the source doesn't name, so the server names it |
+| `ddl-event` | `names` | A statement whose event isn't known, which may fire any trigger on the database or the server |
+| `synonym-of-synonym` | `names` | A synonym for another synonym, which SQL Server refuses to follow (470) |
 | `clr-body` | `any` | The code of the module or the type is in an assembly |
 | `type-method` | `any` | A method or a property of a value, whose type may be a CLR one |
 | `no-body` | `any` | The source lists the module without its text |

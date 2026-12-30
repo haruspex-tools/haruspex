@@ -228,6 +228,17 @@
       ]
     },
     {
+      "from": "object:till.add_lines",
+      "kind": "references",
+      "to": "type:till.line_list",
+      "sites": [
+        {
+          "at": "procedures/add_lines.sql:3:5",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:till.basket_total",
       "kind": "reads",
       "to": "object:till.product",
@@ -250,12 +261,67 @@
       ]
     },
     {
+      "from": "object:till.count_serials",
+      "kind": "references",
+      "to": "type:till.serial_list",
+      "sites": [
+        {
+          "at": "procedures/count_serials.sql:3:5",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:till.echo_echoes",
+      "kind": "references",
+      "to": "type:till.echo_list",
+      "sites": [
+        {
+          "at": "procedures/echo_echoes.sql:3:5",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:till.echo_echoes",
+      "kind": "references",
+      "to": "type:till.odd list",
+      "sites": [
+        {
+          "at": "procedures/echo_echoes.sql:4:5",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:till.echo_readings",
+      "kind": "references",
+      "to": "type:till.reading_list",
+      "sites": [
+        {
+          "at": "procedures/echo_readings.sql:3:5",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:till.find_products",
       "kind": "reads",
       "to": "object:till.product",
       "sites": [
         {
           "at": "procedures/find_products.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:till.grade_of",
+      "kind": "references",
+      "to": "type:till.tag_list",
+      "sites": [
+        {
+          "at": "procedures/grade_of.sql:3:5",
           "certainty": "sure"
         }
       ]

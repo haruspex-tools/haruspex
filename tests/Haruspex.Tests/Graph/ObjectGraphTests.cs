@@ -440,7 +440,7 @@ public class ObjectGraphTests
             CREATE TRIGGER Guard ON DATABASE FOR DROP_VIEW AS RETURN;
             GO
             CREATE PROCEDURE apiary.[open] AS DISABLE TRIGGER GUARD ON DATABASE;
-            """), "apiary.open"));
+            """), "apiary.open").Where(l => l.Contains(" writes ", StringComparison.Ordinal)));
 
     // A folder doesn't say which of the two scripts runs last. Two that both create it are refused when they are read, so no graph is made of them.
     // Every definition is read, but SQL that is run from a string may hold one more, whatever the string says of the name.

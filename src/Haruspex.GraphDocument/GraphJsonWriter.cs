@@ -82,7 +82,8 @@ public static class GraphJsonWriter
         json.WriteString("from", edge.From);
         json.WriteString("kind", Text(edge.Kind));
         json.WriteString("to", edge.To);
-        Array(json, "sites", edge.Sites.OrderBy(s => s.At, GraphPlace.InSourceOrder).ThenBy(s => s.In, StringComparer.Ordinal).ThenBy(s => s.IsSure), Site);
+        Array(json, "sites", edge.Sites.OrderBy(s => s.At, GraphPlace.InSourceOrder).ThenBy(s => s.In, StringComparer.Ordinal).ThenBy(s => s.Through, StringComparer.Ordinal)
+            .ThenBy(s => s.IsSure).ThenBy(s => Key(s.On), StringComparer.Ordinal), Site);
     }
 
     private static void Site(Utf8JsonWriter json, GraphSite site)
@@ -90,8 +91,15 @@ public static class GraphJsonWriter
         json.WriteString("at", site.At.ToString());
         json.WriteString("certainty", site.IsSure ? "sure" : "possible");
         Optional(json, "in", site.In);
+        Optional(json, "through", site.Through);
+        if (site.On.Count > 0)
+            Strings(json, "on", site.On.Select(Text).Distinct().Order(StringComparer.Ordinal));
+        if (site.InsteadOf is { } insteadOf)
+            json.WriteBoolean("insteadOf", insteadOf);
         if (site.Operations.Count > 0)
             Strings(json, "operations", site.Operations.Select(Text).Distinct().Order(StringComparer.Ordinal));
+        if (!site.Fires)
+            json.WriteBoolean("fires", false);
         if (site.Searched is { } searched)
             Strings(json, "searched", searched);
         if (site.AllColumns)
@@ -130,6 +138,8 @@ public static class GraphJsonWriter
             });
         }
     }
+
+    private static string Key(EquatableArray<GraphOperation> operations) => string.Join(" ", operations.Select(Text).Order(StringComparer.Ordinal));
 
     // A null part, which is any, comes before every other.
     private static string Key(GraphName name) => $"{name.Set} {(name.Schema is null ? "0" : "1" + name.Schema)}\0{(name.Name is null ? "0" : "1" + name.Name)}";

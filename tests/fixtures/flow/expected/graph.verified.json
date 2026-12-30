@@ -364,6 +364,59 @@
       ]
     },
     {
+      "from": "object:flow.component",
+      "kind": "references",
+      "to": "object:flow.part",
+      "sites": [
+        {
+          "at": "tables/part.sql:9:41",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.employee",
+      "kind": "reads",
+      "to": "object:flow.employee",
+      "sites": [
+        {
+          "at": "tables/employee.sql:3:36",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/employee.sql:3:36",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/employee.sql:3:36",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:flow.employee",
+      "kind": "references",
+      "to": "object:flow.employee",
+      "sites": [
+        {
+          "at": "tables/employee.sql:3:36",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:flow.notes_or_names",
       "kind": "reads",
       "to": "object:flow.region",
@@ -393,6 +446,61 @@
         {
           "at": "procedures/org_chart.sql:9:10",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.part",
+      "kind": "reads",
+      "to": "object:flow.component",
+      "sites": [
+        {
+          "at": "tables/part.sql:9:41",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/part.sql:9:41",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/part.sql:9:41",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        },
+        {
+          "at": "tables/part.sql:10:37",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/part.sql:10:37",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/part.sql:10:37",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
         }
       ]
     },

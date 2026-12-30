@@ -175,6 +175,21 @@
     {
       "from": "object:loom.check_drafts",
       "kind": "references",
+      "to": "xml:dbo.card_schema",
+      "sites": [
+        {
+          "at": "procedures/check_drafts.sql:1:36",
+          "certainty": "sure",
+          "searched": [
+            "loom",
+            "dbo"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:loom.check_drafts",
+      "kind": "references",
       "to": "xml:loom.draft_schema",
       "sites": [
         {
@@ -237,6 +252,31 @@
       "sites": [
         {
           "at": "procedures/list_threading.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:loom.pattern",
+      "kind": "references",
+      "to": "xml:dbo.card_schema",
+      "sites": [
+        {
+          "at": "tables/pattern.sql:9:23",
+          "certainty": "sure",
+          "searched": [
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:loom.pattern",
+      "kind": "references",
+      "to": "xml:loom.draft_schema",
+      "sites": [
+        {
+          "at": "tables/pattern.sql:8:23",
           "certainty": "sure"
         }
       ]

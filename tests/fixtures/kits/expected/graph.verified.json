@@ -140,6 +140,37 @@
       ]
     },
     {
+      "from": "object:kit.kit",
+      "kind": "reads",
+      "to": "object:kit.kit_part",
+      "sites": [
+        {
+          "at": "tables/kit_part.sql:4:48",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/kit_part.sql:4:48",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/kit_part.sql:4:48",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:kit.kit_badges",
       "kind": "reads",
       "to": "object:kit.kit",
@@ -195,6 +226,17 @@
       "sites": [
         {
           "at": "views/kit_card.sql:5:34",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.kit_part",
+      "kind": "references",
+      "to": "object:kit.kit",
+      "sites": [
+        {
+          "at": "tables/kit_part.sql:4:48",
           "certainty": "sure"
         }
       ]

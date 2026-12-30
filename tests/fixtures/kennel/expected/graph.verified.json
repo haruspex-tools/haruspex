@@ -151,6 +151,17 @@
   ],
   "edges": [
     {
+      "from": "object:kennel.booking",
+      "kind": "references",
+      "to": "object:kennel.dog",
+      "sites": [
+        {
+          "at": "tables/booking.sql:3:48",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:kennel.coalesce_into_variable",
       "kind": "reads",
       "to": "object:kennel.dog",
@@ -198,6 +209,79 @@
           "operations": [
             "update"
           ]
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.dog",
+      "kind": "reads",
+      "to": "object:kennel.booking",
+      "sites": [
+        {
+          "at": "tables/booking.sql:3:48",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/booking.sql:3:48",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/booking.sql:3:48",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.dog",
+      "kind": "reads",
+      "to": "object:kennel.stay",
+      "sites": [
+        {
+          "at": "tables/stay.sql:4:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/stay.sql:4:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/stay.sql:4:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.dog",
+      "kind": "references",
+      "to": "object:kennel.owner",
+      "sites": [
+        {
+          "at": "tables/dog.sql:6:43",
+          "certainty": "sure"
         }
       ]
     },
@@ -314,6 +398,37 @@
       ]
     },
     {
+      "from": "object:kennel.owner",
+      "kind": "reads",
+      "to": "object:kennel.dog",
+      "sites": [
+        {
+          "at": "tables/dog.sql:6:43",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/dog.sql:6:43",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/dog.sql:6:43",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:kennel.rollup_and_having",
       "kind": "reads",
       "to": "object:kennel.dog",
@@ -331,6 +446,17 @@
       "sites": [
         {
           "at": "procedures/rollup_and_having.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.stay",
+      "kind": "references",
+      "to": "object:kennel.dog",
+      "sites": [
+        {
+          "at": "tables/stay.sql:4:46",
           "certainty": "sure"
         }
       ]

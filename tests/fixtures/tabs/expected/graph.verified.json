@@ -272,6 +272,37 @@
       ]
     },
     {
+      "from": "object:cafe.guest",
+      "kind": "reads",
+      "to": "object:cafe.tab",
+      "sites": [
+        {
+          "at": "tables/tab.sql:3:62",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/tab.sql:3:62",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/tab.sql:3:62",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:cafe.guest_labels",
       "kind": "executes",
       "to": "object:cafe.guest_label",
@@ -382,6 +413,37 @@
       ]
     },
     {
+      "from": "object:cafe.menu_item",
+      "kind": "reads",
+      "to": "object:cafe.tab_item",
+      "sites": [
+        {
+          "at": "tables/tab_item.sql:4:65",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/tab_item.sql:4:65",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/tab_item.sql:4:65",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:cafe.menu_prices",
       "kind": "reads",
       "to": "object:cafe.menu_item",
@@ -426,12 +488,76 @@
       ]
     },
     {
+      "from": "object:cafe.tab",
+      "kind": "reads",
+      "to": "object:cafe.tab_item",
+      "sites": [
+        {
+          "at": "tables/tab_item.sql:3:63",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/tab_item.sql:3:63",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/tab_item.sql:3:63",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:cafe.tab",
+      "kind": "references",
+      "to": "object:cafe.guest",
+      "sites": [
+        {
+          "at": "tables/tab.sql:3:62",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:cafe.tab_by_id",
       "kind": "reads",
       "to": "object:cafe.tab",
       "sites": [
         {
           "at": "functions/tab_by_id.sql:6:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cafe.tab_item",
+      "kind": "references",
+      "to": "object:cafe.menu_item",
+      "sites": [
+        {
+          "at": "tables/tab_item.sql:4:65",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cafe.tab_item",
+      "kind": "references",
+      "to": "object:cafe.tab",
+      "sites": [
+        {
+          "at": "tables/tab_item.sql:3:63",
           "certainty": "sure"
         }
       ]

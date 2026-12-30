@@ -151,6 +151,37 @@
       ]
     },
     {
+      "from": "object:gym.member",
+      "kind": "reads",
+      "to": "object:gym.visit",
+      "sites": [
+        {
+          "at": "tables/visit.sql:3:66",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/visit.sql:3:66",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/visit.sql:3:66",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:gym.member_dates",
       "kind": "reads",
       "to": "object:gym.member",
@@ -202,6 +233,17 @@
       "sites": [
         {
           "at": "procedures/series.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gym.visit",
+      "kind": "references",
+      "to": "object:gym.member",
+      "sites": [
+        {
+          "at": "tables/visit.sql:3:66",
           "certainty": "sure"
         }
       ]

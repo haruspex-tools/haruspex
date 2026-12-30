@@ -140,6 +140,37 @@
   ],
   "edges": [
     {
+      "from": "object:pay.author",
+      "kind": "reads",
+      "to": "object:pay.book",
+      "sites": [
+        {
+          "at": "tables/book.sql:4:49",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/book.sql:4:49",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/book.sql:4:49",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:pay.author_card_rows",
       "kind": "reads",
       "to": "object:pay.author",
@@ -190,6 +221,90 @@
       "sites": [
         {
           "at": "procedures/author_stats.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.book",
+      "kind": "reads",
+      "to": "object:pay.book_tag",
+      "sites": [
+        {
+          "at": "tables/book_tag.sql:3:45",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/book_tag.sql:3:45",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/book_tag.sql:3:45",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:pay.book",
+      "kind": "reads",
+      "to": "object:pay.review",
+      "sites": [
+        {
+          "at": "tables/review.sql:4:53",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/review.sql:4:53",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/review.sql:4:53",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:pay.book",
+      "kind": "references",
+      "to": "object:pay.author",
+      "sites": [
+        {
+          "at": "tables/book.sql:4:49",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.book_tag",
+      "kind": "references",
+      "to": "object:pay.book",
+      "sites": [
+        {
+          "at": "tables/book_tag.sql:3:45",
           "certainty": "sure"
         }
       ]
@@ -267,6 +382,17 @@
       "sites": [
         {
           "at": "procedures/list_books.sql:12:78",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.review",
+      "kind": "references",
+      "to": "object:pay.book",
+      "sites": [
+        {
+          "at": "tables/review.sql:4:53",
           "certainty": "sure"
         }
       ]

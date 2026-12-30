@@ -19,7 +19,8 @@ public class GraphJsonWriterTests
             new GraphEdge("object:apiary.move", GraphEdgeKind.Writes, "object:far.ledger.dbo.entry",
             [
                 new GraphSite(Late, IsSure: false) { Operations = [GraphOperation.Update, GraphOperation.Insert], AllColumns = true, How = "MERGE", Searched = [null, "dbo"] },
-                new GraphSite(Early, IsSure: true) { In = "cursor" },
+                new GraphSite(Early, IsSure: true) { In = "cursor", Through = "object:apiary.home" },
+                new GraphSite(Early, IsSure: true) { In = "trigger", On = [GraphOperation.Update, GraphOperation.Delete], InsteadOf = false, Fires = false },
             ]),
             new GraphEdge("object:apiary.move", GraphEdgeKind.Fires, "object:apiary.move", []),
         ],

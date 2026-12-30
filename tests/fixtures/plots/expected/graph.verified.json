@@ -129,6 +129,47 @@
   ],
   "edges": [
     {
+      "from": "object:plot.bed",
+      "kind": "reads",
+      "to": "object:plot.sowing",
+      "sites": [
+        {
+          "at": "plots.sql:18:75",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "plots.sql:18:75",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:plot.bed",
+      "kind": "writes",
+      "to": "object:plot.sowing",
+      "sites": [
+        {
+          "at": "plots.sql:18:75",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ],
+          "operations": [
+            "delete"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:plot.bed_crop",
       "kind": "reads",
       "to": "object:plot.bed",
@@ -267,6 +308,17 @@
       "sites": [
         {
           "at": "plots.sql:45:30",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:plot.sowing",
+      "kind": "references",
+      "to": "object:plot.bed",
+      "sites": [
+        {
+          "at": "plots.sql:18:75",
           "certainty": "sure"
         }
       ]

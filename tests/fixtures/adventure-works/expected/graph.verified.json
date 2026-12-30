@@ -74,6 +74,17 @@
   ],
   "edges": [
     {
+      "from": "object:Production.BillOfMaterials",
+      "kind": "references",
+      "to": "object:Production.Product",
+      "sites": [
+        {
+          "at": "tables/BillOfMaterials.sql:35:18",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:Production.GetComponents",
       "kind": "executes",
       "to": "object:Production.GetComponents",
@@ -125,6 +136,89 @@
         {
           "at": "procedures/GetProductTree.sql:10:6",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:Production.Product",
+      "kind": "reads",
+      "to": "object:Production.BillOfMaterials",
+      "sites": [
+        {
+          "at": "tables/BillOfMaterials.sql:35:18",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:35:18",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:35:18",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:41:18",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:41:18",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:41:18",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:Production.Product",
+      "kind": "references",
+      "to": "type:dbo.Flag",
+      "sites": [
+        {
+          "at": "tables/Product.sql:8:16",
+          "certainty": "sure",
+          "searched": [
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:Production.Product",
+      "kind": "references",
+      "to": "type:dbo.Name",
+      "sites": [
+        {
+          "at": "tables/Product.sql:6:12",
+          "certainty": "sure",
+          "searched": [
+            null
+          ]
         }
       ]
     }

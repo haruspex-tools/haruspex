@@ -547,6 +547,48 @@
       ]
     },
     {
+      "from": "object:lib.book",
+      "kind": "reads",
+      "to": "object:lib.loan",
+      "sites": [
+        {
+          "at": "tables/loan.sql:5:42",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/loan.sql:5:42",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/loan.sql:5:42",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:lib.book",
+      "kind": "references",
+      "to": "object:lib.member",
+      "sites": [
+        {
+          "at": "tables/book.sql:6:43",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:lib.correlated_two_levels",
       "kind": "reads",
       "to": "object:lib.book",
@@ -576,6 +618,20 @@
         {
           "at": "procedures/correlated_two_levels.sql:14:6",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lib.counter_code_of",
+      "kind": "references",
+      "to": "type:lib.counter_code",
+      "sites": [
+        {
+          "at": "functions/counter_code_of.sql:2:1",
+          "certainty": "sure",
+          "searched": [
+            "lib"
+          ]
         }
       ]
     },
@@ -852,6 +908,28 @@
       ]
     },
     {
+      "from": "object:lib.loan",
+      "kind": "references",
+      "to": "object:lib.book",
+      "sites": [
+        {
+          "at": "tables/loan.sql:5:42",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lib.loan",
+      "kind": "references",
+      "to": "object:lib.member",
+      "sites": [
+        {
+          "at": "tables/loan.sql:4:42",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:lib.loans_through_a_view",
       "kind": "reads",
       "to": "object:lib.member",
@@ -880,6 +958,110 @@
       "sites": [
         {
           "at": "procedures/make_picks.sql:8:32",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lib.member",
+      "kind": "reads",
+      "to": "object:lib.book",
+      "sites": [
+        {
+          "at": "tables/book.sql:6:43",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/book.sql:6:43",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/book.sql:6:43",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:lib.member",
+      "kind": "reads",
+      "to": "object:lib.loan",
+      "sites": [
+        {
+          "at": "tables/loan.sql:4:42",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/loan.sql:4:42",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/loan.sql:4:42",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:lib.member",
+      "kind": "reads",
+      "to": "object:lib.member",
+      "sites": [
+        {
+          "at": "tables/member.sql:7:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/member.sql:7:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/member.sql:7:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:lib.member",
+      "kind": "references",
+      "to": "object:lib.member",
+      "sites": [
+        {
+          "at": "tables/member.sql:7:46",
           "certainty": "sure"
         }
       ]

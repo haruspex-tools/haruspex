@@ -239,6 +239,17 @@
   ],
   "edges": [
     {
+      "from": "object:bom.component",
+      "kind": "references",
+      "to": "object:bom.part",
+      "sites": [
+        {
+          "at": "tables/component.sql:4:46",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:bom.components",
       "kind": "executes",
       "to": "object:bom.components",
@@ -312,6 +323,61 @@
         {
           "at": "procedures/list_parts.sql:10:6",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.part",
+      "kind": "reads",
+      "to": "object:bom.component",
+      "sites": [
+        {
+          "at": "tables/component.sql:4:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/component.sql:4:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/component.sql:4:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        },
+        {
+          "at": "tables/component.sql:5:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/component.sql:5:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/component.sql:5:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
         }
       ]
     },
@@ -503,6 +569,79 @@
       ]
     },
     {
+      "from": "object:cat.category",
+      "kind": "reads",
+      "to": "object:cat.category",
+      "sites": [
+        {
+          "at": "tables/category.sql:4:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/category.sql:4:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/category.sql:4:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:cat.category",
+      "kind": "reads",
+      "to": "object:cat.item",
+      "sites": [
+        {
+          "at": "tables/item.sql:4:54",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/item.sql:4:54",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/item.sql:4:54",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:cat.category",
+      "kind": "references",
+      "to": "object:cat.category",
+      "sites": [
+        {
+          "at": "tables/category.sql:4:46",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:cat.category_contents",
       "kind": "executes",
       "to": "object:cat.category_tree",
@@ -597,6 +736,59 @@
       "sites": [
         {
           "at": "procedures/get_category.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.item",
+      "kind": "reads",
+      "to": "object:cat.item",
+      "sites": [
+        {
+          "at": "tables/item.sql:7:50",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/item.sql:7:50",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/item.sql:7:50",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:cat.item",
+      "kind": "references",
+      "to": "object:cat.category",
+      "sites": [
+        {
+          "at": "tables/item.sql:4:54",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.item",
+      "kind": "references",
+      "to": "object:cat.item",
+      "sites": [
+        {
+          "at": "tables/item.sql:7:50",
           "certainty": "sure"
         }
       ]

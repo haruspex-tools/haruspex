@@ -140,6 +140,17 @@
       ]
     },
     {
+      "from": "object:lex.label",
+      "kind": "references",
+      "to": "type:lex.label_ref",
+      "sites": [
+        {
+          "at": "tables/label.sql:4:9",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:lex.search_archive",
       "kind": "reads",
       "to": "object:archive.entry",

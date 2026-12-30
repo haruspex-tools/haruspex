@@ -184,6 +184,39 @@
   ],
   "edges": [
     {
+      "from": "object:rink.booking",
+      "kind": "references",
+      "to": "object:rink.guest",
+      "sites": [
+        {
+          "at": "tables/booking.sql:5:62",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.booking",
+      "kind": "references",
+      "to": "object:rink.member",
+      "sites": [
+        {
+          "at": "tables/booking.sql:4:64",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.booking",
+      "kind": "references",
+      "to": "object:rink.session",
+      "sites": [
+        {
+          "at": "tables/booking.sql:3:70",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:rink.busy_people",
       "kind": "reads",
       "to": "object:rink.booking",
@@ -313,6 +346,37 @@
       ]
     },
     {
+      "from": "object:rink.guest",
+      "kind": "reads",
+      "to": "object:rink.booking",
+      "sites": [
+        {
+          "at": "tables/booking.sql:5:62",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/booking.sql:5:62",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/booking.sql:5:62",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:rink.lockers",
       "kind": "reads",
       "to": "object:rink.locker",
@@ -347,6 +411,37 @@
         {
           "at": "procedures/lockers.sql:20:31",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.member",
+      "kind": "reads",
+      "to": "object:rink.booking",
+      "sites": [
+        {
+          "at": "tables/booking.sql:4:64",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/booking.sql:4:64",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/booking.sql:4:64",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
         }
       ]
     },
@@ -500,6 +595,37 @@
         {
           "at": "procedures/regulars.sql:11:6",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.session",
+      "kind": "reads",
+      "to": "object:rink.booking",
+      "sites": [
+        {
+          "at": "tables/booking.sql:3:70",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/booking.sql:3:70",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/booking.sql:3:70",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
         }
       ]
     },

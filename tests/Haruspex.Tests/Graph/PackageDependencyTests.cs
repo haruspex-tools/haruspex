@@ -69,6 +69,8 @@ public class PackageDependencyTests
             : to.Definitions.Count > 0 && to.Definitions.All(d => d.File.EndsWith("/postdeploy.sql", StringComparison.Ordinal)) ? "made by the deployment script alone, which the package's model leaves out"
             : to.Database is not null ? "in another database, which it records by the package's name"
             : edge.Sites.All(s => s.In is not null) ? "shared by a temporary object or a cursor"
+            : edge.Sites.All(s => s.Through is not null) ? "reached through what the body names, which it records alone"
+            : edge.Kind == GraphEdgeKind.References && to.Kind is "type" or "xml-schema-collection" ? "a type of the module's header, which it records apart from the body"
             : to.Kind == "assembly" ? "the assembly a module's code is in, which it records apart from the body"
             : nodes[edge.From].Kind == "trigger" && edge.Kind == GraphEdgeKind.References ? "the table a trigger is on, which it records apart from the body"
             : Unrecorded.GetValueOrDefault((edge.From, edge.Kind));

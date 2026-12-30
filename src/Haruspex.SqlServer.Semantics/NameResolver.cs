@@ -33,6 +33,17 @@ internal sealed class NameResolver(DatabaseModel model)
         return mayBeOfAnotherKind && meaning.Kind == MeaningKind.Missing ? meaning with { Kind = MeaningKind.KindNotHeld } : meaning;
     }
 
+    /// <summary>
+    /// A name without its database, where that is the variable a deployment gives this database's own name in. One with no schema keeps it: <c>$(DatabaseName)..hive</c> is
+    /// looked for in the caller's schema and not the module's.
+    /// </summary>
+    /// <param name="parts">The name as written.</param>
+    public NameParts Here(NameParts parts) =>
+        parts is { Server: null, Database: { } database, Schema: not null } && model.Kept is { NamesItsDatabase: true } && !model.Databases.ContainsKey(database)
+            && database.Equals("$(DatabaseName)", StringComparison.OrdinalIgnoreCase)
+            ? parts with { Database = null }
+            : parts;
+
     /// <summary>What a type's name means.</summary>
     /// <param name="parts">The name.</param>
     /// <param name="search">Where it is looked for without a schema.</param>

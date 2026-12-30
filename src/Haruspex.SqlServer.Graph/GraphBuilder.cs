@@ -19,6 +19,8 @@ internal sealed class GraphBuilder(DatabaseModel model)
     private readonly NodeList nodes = new();
     private readonly EdgeList edges = new();
     private readonly List<ReadBody> bodies = [];
+    private readonly List<(ReadBody Body, StatementList Statements, SourceSpan Span)> texts = [];
+    private UnwrittenEdges? unwritten;
 
     // What bodies make and share by name, and which bodies do.
     private readonly List<(MeaningKind Kind, string Name, string By)> shared = [];
@@ -30,6 +32,7 @@ internal sealed class GraphBuilder(DatabaseModel model)
     public DependencyGraph Build()
     {
         Objects();
+        List<ReadDeclaration> declared = [.. Declared()];
         foreach (var trigger in model.Triggers.Concat(model.TriggersThroughVariable))
             Parent(trigger);
         foreach (var body in bodies)
@@ -37,6 +40,13 @@ internal sealed class GraphBuilder(DatabaseModel model)
             foreach (var name in body.Names.Names)
                 Named(body, name);
         }
+
+        unwritten = new UnwrittenEdges(model, names, edges, bodies.ToLookup(b => b.Id, StringComparer.Ordinal));
+        unwritten.Declared(declared);
+        foreach (var trigger in model.Triggers.Concat(model.TriggersThroughVariable))
+            unwritten.Trigger(trigger, !model.TriggersThroughVariable.Contains(trigger));
+        foreach (var (body, statements, span) in texts)
+            unwritten.DdlTriggers(body, statements, span);
 
         foreach (var body in bodies)
         {
@@ -59,8 +69,8 @@ internal sealed class GraphBuilder(DatabaseModel model)
         foreach (var table in model.Tables)
         {
             Define(table, "table");
-            if (model.FindTableRedefinition(table.Name) is not null)
-                Entry(NodeIds.Of(table), table.Span, UnresolvedReasons.DefinedTwice);
+            if (table.IsPackaged)
+                Columns(NodeIds.Of(table), table, stands: true);
         }
 
         foreach (var view in model.Views)
@@ -100,14 +110,30 @@ internal sealed class GraphBuilder(DatabaseModel model)
         }
 
         foreach (var synonym in model.Synonyms)
+        {
             Define(synonym, "synonym");
+            var target = names.Target(synonym);
+            bodies.Add(new ReadBody(NodeIds.Of(synonym), true, new WrittenNames([target], [])));
+
+            // Every use of it fails (470).
+            if (target.Meaning.Objects.Any(o => o is Synonym))
+                edges.Unresolved(NodeIds.Of(synonym), synonym.Span.Start, synonym.Span.Start, UnresolvedReasons.SynonymOfSynonym, GraphScope.Names, []);
+        }
+
         foreach (var sequence in model.Sequences)
+        {
             Define(sequence, "sequence");
+            if (sequence.Type is { } type)
+                Types(NodeIds.Of(sequence), true, [(type, sequence.Span.Start)]);
+        }
+
         foreach (var type in model.UserTypes)
         {
             Define(type, "type");
             if (type is ClrType clr)
                 Clr(NodeIds.Of(type), type.Span, clr.Assembly, stands: true);
+            if (type is TableType { IsPackaged: true } table)
+                Rows(NodeIds.Of(type), table, table.Defaults.Select(d => d.Expression), stands: true);
         }
 
         foreach (var collection in model.XmlSchemaCollections)
@@ -157,6 +183,7 @@ internal sealed class GraphBuilder(DatabaseModel model)
     /// <summary>One definition of a view, a function or a procedure.</summary>
     private void ReadOne(Module module, string id, bool stands)
     {
+        Header(module, id, stands);
         switch (module)
         {
             case View { Query: { } query }:
@@ -190,7 +217,9 @@ internal sealed class GraphBuilder(DatabaseModel model)
         switch (body)
         {
             case SqlBody { Statements: var statements }:
-                bodies.Add(new ReadBody(id, stands, names.In(statements, new NamePlace(span, search, inDmlTrigger))));
+                var read = new ReadBody(id, stands, names.In(statements, new NamePlace(span, search, inDmlTrigger)));
+                bodies.Add(read);
+                texts.Add((read, statements, span));
                 break;
             case EncryptedBody:
                 Entry(id, span, UnresolvedReasons.Encrypted);
@@ -213,6 +242,87 @@ internal sealed class GraphBuilder(DatabaseModel model)
         var written = new NameParts(null, null, null, assembly);
         bodies.Add(new ReadBody(id, stands, new WrittenNames([new WrittenName(written, NameUse.References, WriteOperations.None, names.Assembly(assembly), span.Start, span.Start)], [])));
     }
+
+    /// <summary>The types of a module's parameters and of what it returns.</summary>
+    private void Header(Module module, string id, bool stands)
+    {
+        IEnumerable<Parameter> parameters = module switch { Procedure procedure => procedure.Parameters, Function function => function.Parameters, _ => [] };
+        Types(id, stands, parameters.Select(p => (p.Type, p.At)));
+        if (module is ScalarFunction { Returns: { } returned })
+            Types(id, stands, [(returned, module.Span.Start)]);
+        else if (module is TableFunction { Returns: var table })
+            Rows(id, table, table.Columns.Select(c => c.Default).OfType<ScalarExpression>(), stands);
+    }
+
+    private void Types(string id, bool stands, IEnumerable<(SqlType? Type, SourceLocation At)> types)
+    {
+        List<WrittenName> found = [.. types.SelectMany(t => t.Type is { } type ? names.Of(type, t.At) : [])];
+        if (found.Count > 0)
+            bodies.Add(new ReadBody(id, stands, new WrittenNames([.. found], [])));
+    }
+
+    private void Columns(string id, ITable table, bool stands) => Types(id, stands, table.Columns.Select(c => (c.Type, c.At)));
+
+    /// <summary>What the definition of a table that isn't an object names: its columns' types, and what its checks, defaults and computed columns call.</summary>
+    private void Rows(string id, ITable table, IEnumerable<ScalarExpression> defaults, bool stands)
+    {
+        Columns(id, table, stands);
+        var place = new NamePlace(table.Span, SchemaSearch.Caller);
+        foreach (var expression in table.Checks.Select(c => (TSqlFragment)c.Expression).Concat(defaults).Concat(table.Columns.Select(c => c.ComputedExpression).OfType<ScalarExpression>()))
+            bodies.Add(new ReadBody(id, stands, names.In(expression, place)));
+    }
+
+    /// <summary>
+    /// What each statement that isn't a module's says of an object. One that nothing else defines is made by a statement that may not run, and is there as what a body makes is.
+    /// </summary>
+    private IEnumerable<ReadDeclaration> Declared()
+    {
+        var (found, reduced) = Declarations.In(kept, names);
+        foreach (var table in model.Tables)
+        {
+            if (model.FindTableRedefinition(table.Name) is { } why && !(IsOfTable(why) && found.Any(d => d.Name.Equals(table.Name) && d.From.Span.At(d.Statement.StartLine, d.Statement.StartColumn) == why.At)))
+                Entry(NodeIds.Of(table), table.Span, UnresolvedReasons.DefinedTwice);
+        }
+
+        // One object that nothing defines may be spelt in several ways, and its id is the first of them in ordinal order.
+        var spelt = found.GroupBy(d => (d.IsType, d.Name)).ToDictionary(g => g.Key, g => g.Select(d => d.Name.ToString()).Order(StringComparer.Ordinal).First());
+        foreach (var what in found)
+        {
+            var meaning = what.IsType ? names.TypeNamed(what.Owner) : names.ObjectNamed(what.Owner);
+
+            // An object of a database that the project has beside its own.
+            if (meaning is { Kind: MeaningKind.Elsewhere, IsSure: true })
+                continue;
+            var written = names.In(what.Statement, new NamePlace(what.From.Span, SchemaSearch.Caller));
+            List<(string Id, ObjectName Name)> about = [.. meaning.Objects.Select(o => (NodeIds.Of(o), o.Name))];
+            if (about.Count == 0)
+                about.Add((Made(what, spelt[(what.IsType, what.Name)]), what.Name));
+            foreach (var (id, name) in about)
+            {
+                var stands = what.Runs && (meaning.IsSure || meaning.Objects.Count == 0) && what.Owner.Database is null
+                    && (what.IsType || (!reduced.Contains(name) && model.FindTableRedefinition(name) is null));
+
+                // The object it makes or changes is its own, and a queue's procedure is run by the queue.
+                bodies.Add(new ReadBody(id, stands, new WrittenNames([.. written.Names.Where(n => n.Use != NameUse.Writes)], [.. written.Unfollowed.Where(u => u.Reason != UnfollowedReason.ServiceBroker)])));
+                yield return new ReadDeclaration(what, id, name, stands);
+            }
+        }
+    }
+
+    /// <summary>The id of an object that no definition of the model's gives: one that a statement makes where it may not run, or only changes.</summary>
+    private string Made(Declaration what, string name)
+    {
+        var set = what.IsType ? WantedSet.Types : WantedSet.Objects;
+        var id = NodeIds.Of(set, name);
+        if (what.Kind is { } kind)
+            nodes.Define(id, name, kind, what.From.Span, kept.IsReferred(what.From.Span));
+        else
+            nodes.Name(new GraphNode(id, name) { Origin = "statement" });
+        made.Add((set, what.Name.Schema, what.Name.Name, id));
+        return id;
+    }
+
+    private static bool IsOfTable(Redefinition why) => why.Statement is RedefiningStatement.AlterTable or RedefiningStatement.CreateTable;
 
     /// <summary>
     /// That another definition or a change of a module may stand. It may do anything, unless what is recorded is a definition or a drop that a script's own statement makes: every
@@ -326,7 +436,13 @@ internal sealed class GraphBuilder(DatabaseModel model)
         }
 
         foreach (var one in meaning.Objects)
+        {
             edges.Add(body, name, NodeIds.Of(one), meaning.IsSure);
+            if (name.IsOverTime)
+                unwritten?.OverTime(body, name, one, meaning.IsSure);
+            Reached(body, name, one, meaning.IsSure, [NodeIds.Of(one)]);
+        }
+
         foreach (var one in meaning.OneParts)
             edges.Add(body, name, NodeIds.Of(one.Set, one.Name ?? ""), meaning.IsSure);
 
@@ -342,6 +458,77 @@ internal sealed class GraphBuilder(DatabaseModel model)
             edges.Add(body, name, one, isSure: false);
         if (meaning.Wanted.Count > 0 || meaning.MayBeAny)
             edges.Unresolved(body.Id, name.At, name.Statement, Reason(meaning.Kind), Scope(name), meaning.Wanted.Select(w => new GraphName(NodeIds.Prefix(w.Set), w.Schema, w.Name)));
+    }
+
+    /// <summary>
+    /// What a statement does to more than the object it names: what a synonym stands for, and the tables that a write to a view or an inline function changes. An <c>INSTEAD OF</c> trigger
+    /// runs in place of such a write.
+    /// </summary>
+    private void Reached(ReadBody body, WrittenName name, SchemaObject one, bool isSure, HashSet<string> followed)
+    {
+        // Dropping a synonym or a view, or a permission on it, does nothing to what is under it.
+        if (unwritten is null || IsStatic(name))
+            return;
+        var through = NodeIds.Of(one);
+        if (one is Synonym synonym)
+        {
+            var target = names.Target(synonym);
+            foreach (var under in target.Meaning.Objects.Where(o => o is not Synonym))
+                Follow(under, isSure && target.Meaning.IsSure);
+            Outside(body, name, target, through, isSure);
+            return;
+        }
+
+        const WriteOperations Rows = WriteOperations.Insert | WriteOperations.Update | WriteOperations.Delete;
+        if (name.Use != NameUse.Writes || (name.Operations & Rows) == 0 || one is not (View or InlineFunction))
+            return;
+        var sources = unwritten.Sources(one);
+        var isReplaced = model.TriggersOn(one.Name).Concat(model.TriggersThroughVariable.Where(t => t.Parent.Equals(one.Name)))
+            .Any(t => t.InsteadOf && (t.Events & Events(name.Operations)) != 0);
+        var isOnly = isSure && sources.Count == 1 && !isReplaced;
+        foreach (var (under, isMade) in unwritten.Directly(one))
+            Follow(under, isOnly && isMade);
+
+        // What it is made of that the project doesn't define: another database's table, or one that only a statement makes.
+        foreach (var source in sources.Where(s => s.Meaning.Kind != MeaningKind.System))
+            Outside(body, name, source, through, isSure: false);
+
+        void Follow(SchemaObject under, bool isUnder)
+        {
+            var id = NodeIds.Of(under);
+            edges.Add(body, name, id, isUnder, through: through);
+            if (name.IsOverTime)
+                unwritten.OverTime(body, name, under, isUnder);
+            if (!followed.Contains(id))
+                Reached(body, name, under, isUnder, [.. followed, id]);
+        }
+    }
+
+    private static DmlEvents Events(WriteOperations operations) =>
+        (operations.HasFlag(WriteOperations.Insert) ? DmlEvents.Insert : DmlEvents.None)
+        | (operations.HasFlag(WriteOperations.Update) ? DmlEvents.Update : DmlEvents.None)
+        | (operations.HasFlag(WriteOperations.Delete) ? DmlEvents.Delete : DmlEvents.None);
+
+    private static bool IsStatic(WrittenName name) =>
+        name.Use == NameUse.Writes ? (name.Operations & ~WriteOperations.Define) == 0 : name.Use == NameUse.References;
+
+    /// <summary>What a use of a synonym or a view does where what it stands for, or is made of, isn't an object of the project.</summary>
+    private void Outside(ReadBody body, WrittenName name, WrittenName target, string through, bool isSure)
+    {
+        var meaning = target.Meaning;
+        if (meaning.Kind is MeaningKind.System or MeaningKind.Elsewhere)
+            edges.Add(body, name, Written(target.Parts), isSure && meaning.IsSure, through: through);
+        if (meaning.Kind == MeaningKind.Elsewhere)
+        {
+            edges.Unresolved(body.Id, name.At, name.Statement, UnresolvedReasons.OtherDatabase, GraphScope.Outside, []);
+            if (name.Use == NameUse.Executes)
+                edges.Unresolved(body.Id, name.At, name.Statement, UnresolvedReasons.RunsElsewhere, GraphScope.Any, []);
+        }
+
+        foreach (var one in made.Where(m => meaning.Wanted.Any(w => MayBe(m, w))).Select(m => m.Id).Distinct(StringComparer.Ordinal))
+            edges.Add(body, name, one, isSure: false, through: through);
+        if (meaning.Wanted.Count > 0 || meaning.MayBeAny)
+            edges.Unresolved(body.Id, name.At, name.Statement, Reason(meaning.Kind), Scope(name with { Meaning = meaning }), meaning.Wanted.Select(w => new GraphName(NodeIds.Prefix(w.Set), w.Schema, w.Name)));
     }
 
     /// <summary>What a body may share with another: each body that makes one of the name, since the source may not show that it calls this one, and any that isn't here.</summary>
@@ -361,7 +548,7 @@ internal sealed class GraphBuilder(DatabaseModel model)
             .Where(s => s.Kind == kind && (kind == MeaningKind.Cursor ? model.Names.Compare(s.Name, name.Parts.Name) != NameMatch.Different : NameComparison.Server.May(s.Name, name.Parts.Name)))
             .Select(s => s.By).Distinct(StringComparer.Ordinal))
         {
-            edges.Add(body, name, by, isSure: false, use, what);
+            edges.Add(body, name, by, isSure: false, use, shared: what);
         }
 
         edges.Unresolved(body.Id, name.At, name.Statement, reason, GraphScope.Any, []);

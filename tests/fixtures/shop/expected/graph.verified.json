@@ -162,12 +162,180 @@
   ],
   "edges": [
     {
+      "from": "object:shop.basket",
+      "kind": "reads",
+      "to": "object:shop.basket_line",
+      "sites": [
+        {
+          "at": "tables/basket.sql:16:75",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/basket.sql:16:75",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/basket.sql:16:75",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:shop.basket",
+      "kind": "references",
+      "to": "object:shop.customer",
+      "sites": [
+        {
+          "at": "tables/basket.sql:11:69",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.basket_line",
+      "kind": "references",
+      "to": "object:shop.basket",
+      "sites": [
+        {
+          "at": "tables/basket.sql:16:75",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.basket_line",
+      "kind": "references",
+      "to": "object:shop.product",
+      "sites": [
+        {
+          "at": "tables/basket.sql:18:76",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:shop.basket_line#",
       "kind": "reads",
       "to": "object:shop.basket_line",
       "sites": [
         {
           "at": "procedures/basket_line#.sql:12:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.customer",
+      "kind": "reads",
+      "to": "object:shop.basket",
+      "sites": [
+        {
+          "at": "tables/basket.sql:11:69",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/basket.sql:11:69",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/basket.sql:11:69",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:shop.customer",
+      "kind": "reads",
+      "to": "object:shop.customer_order",
+      "sites": [
+        {
+          "at": "tables/order_line.sql:4:90",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/order_line.sql:4:90",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/order_line.sql:4:90",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:shop.customer_order",
+      "kind": "reads",
+      "to": "object:shop.order_line",
+      "sites": [
+        {
+          "at": "tables/order_line.sql:11:82",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/order_line.sql:11:82",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/order_line.sql:11:82",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:shop.customer_order",
+      "kind": "references",
+      "to": "object:shop.customer",
+      "sites": [
+        {
+          "at": "tables/order_line.sql:4:90",
           "certainty": "sure"
         }
       ]
@@ -228,6 +396,17 @@
       ]
     },
     {
+      "from": "object:shop.order_line",
+      "kind": "references",
+      "to": "object:shop.customer_order",
+      "sites": [
+        {
+          "at": "tables/order_line.sql:11:82",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:shop.order_summary",
       "kind": "reads",
       "to": "object:shop.customer_order",
@@ -246,6 +425,37 @@
         {
           "at": "procedures/order_summary.sql:13:11",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.product",
+      "kind": "reads",
+      "to": "object:shop.basket_line",
+      "sites": [
+        {
+          "at": "tables/basket.sql:18:76",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/basket.sql:18:76",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/basket.sql:18:76",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
         }
       ]
     },

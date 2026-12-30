@@ -328,6 +328,37 @@
       ]
     },
     {
+      "from": "object:mart.customer",
+      "kind": "reads",
+      "to": "object:mart.purchase",
+      "sites": [
+        {
+          "at": "tables/purchase.sql:3:73",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/purchase.sql:3:73",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/purchase.sql:3:73",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:mart.customer_activity",
       "kind": "reads",
       "to": "object:mart.customer",
@@ -578,6 +609,17 @@
       ]
     },
     {
+      "from": "object:mart.price",
+      "kind": "references",
+      "to": "object:mart.product",
+      "sites": [
+        {
+          "at": "tables/price.sql:4:100",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:mart.price_all",
       "kind": "reads",
       "to": "object:mart.price",
@@ -659,6 +701,68 @@
       ]
     },
     {
+      "from": "object:mart.product",
+      "kind": "reads",
+      "to": "object:mart.price",
+      "sites": [
+        {
+          "at": "tables/price.sql:4:100",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/price.sql:4:100",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/price.sql:4:100",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:mart.product",
+      "kind": "reads",
+      "to": "object:mart.purchase_line",
+      "sites": [
+        {
+          "at": "tables/purchase_line.sql:4:67",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/purchase_line.sql:4:67",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/purchase_line.sql:4:67",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:mart.product_all",
       "kind": "reads",
       "to": "object:mart.product",
@@ -677,6 +781,94 @@
       "sites": [
         {
           "at": "procedures/product_sizes.sql:12:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchase",
+      "kind": "reads",
+      "to": "object:mart.purchase_line",
+      "sites": [
+        {
+          "at": "tables/purchase_line.sql:2:69",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/purchase_line.sql:2:69",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/purchase_line.sql:2:69",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchase",
+      "kind": "references",
+      "to": "object:mart.customer",
+      "sites": [
+        {
+          "at": "tables/purchase.sql:3:73",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchase",
+      "kind": "writes",
+      "to": "object:mart.open_purchase",
+      "sites": [
+        {
+          "at": "views/open_purchase.sql:11:1",
+          "certainty": "sure",
+          "in": "indexed-view",
+          "on": [
+            "delete",
+            "insert",
+            "truncate",
+            "update"
+          ],
+          "operations": [
+            "delete",
+            "insert",
+            "update"
+          ],
+          "fires": false
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchase_line",
+      "kind": "references",
+      "to": "object:mart.product",
+      "sites": [
+        {
+          "at": "tables/purchase_line.sql:4:67",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchase_line",
+      "kind": "references",
+      "to": "object:mart.purchase",
+      "sites": [
+        {
+          "at": "tables/purchase_line.sql:2:69",
           "certainty": "sure"
         }
       ]
@@ -803,6 +995,20 @@
       ]
     }
   ],
-  "unresolved": [],
+  "unresolved": [
+    {
+      "in": "object:mart.price",
+      "at": "tables/price.sql:10:47",
+      "reason": "missing-object",
+      "scope": "names",
+      "names": [
+        {
+          "set": "object",
+          "schema": "mart",
+          "name": "price_history"
+        }
+      ]
+    }
+  ],
   "unread": []
 }

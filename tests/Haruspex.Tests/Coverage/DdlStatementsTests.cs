@@ -1,6 +1,6 @@
 using Haruspex.Ir;
-using Haruspex.SqlServer.Inference;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.Tests.Coverage;

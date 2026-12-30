@@ -272,6 +272,37 @@
       ]
     },
     {
+      "from": "object:nest.customers",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "tables/orders.sql:4:50",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/orders.sql:4:50",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/orders.sql:4:50",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:nest.dotted_keys",
       "kind": "reads",
       "to": "object:nest.order_lines",
@@ -393,6 +424,17 @@
       ]
     },
     {
+      "from": "object:nest.notes",
+      "kind": "references",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "tables/notes.sql:4:47",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:nest.one_order",
       "kind": "reads",
       "to": "object:nest.order_lines",
@@ -432,6 +474,48 @@
       "sites": [
         {
           "at": "views/order_dates.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.orders",
+      "kind": "reads",
+      "to": "object:nest.notes",
+      "sites": [
+        {
+          "at": "tables/notes.sql:4:47",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/notes.sql:4:47",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/notes.sql:4:47",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:nest.orders",
+      "kind": "references",
+      "to": "object:nest.customers",
+      "sites": [
+        {
+          "at": "tables/orders.sql:4:50",
           "certainty": "sure"
         }
       ]

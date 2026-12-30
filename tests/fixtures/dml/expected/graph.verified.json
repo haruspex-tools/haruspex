@@ -376,6 +376,21 @@
     {
       "from": "object:depot.add_note_by_synonym",
       "kind": "writes",
+      "to": "object:depot.legacy_note",
+      "sites": [
+        {
+          "at": "procedures/add_note_by_synonym.sql:8:13",
+          "certainty": "sure",
+          "through": "object:depot.legacy_note_alias",
+          "operations": [
+            "insert"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.add_note_by_synonym",
+      "kind": "writes",
       "to": "object:depot.legacy_note_alias",
       "sites": [
         {
@@ -550,6 +565,33 @@
       ]
     },
     {
+      "from": "object:depot.legacy_note",
+      "kind": "fires",
+      "to": "object:depot.legacy_note_echo",
+      "sites": [
+        {
+          "at": "triggers/legacy_note_echo.sql:2:1",
+          "certainty": "sure",
+          "in": "trigger",
+          "on": [
+            "insert"
+          ],
+          "insteadOf": false
+        }
+      ]
+    },
+    {
+      "from": "object:depot.legacy_note_alias",
+      "kind": "references",
+      "to": "object:depot.legacy_note",
+      "sites": [
+        {
+          "at": "tables/legacy_note_synonym.sql:1:1",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:depot.legacy_note_echo",
       "kind": "references",
       "to": "object:depot.legacy_note",
@@ -619,6 +661,78 @@
       ]
     },
     {
+      "from": "object:depot.part",
+      "kind": "reads",
+      "to": "object:depot.pick_line",
+      "sites": [
+        {
+          "at": "tables/pick_line.sql:4:37",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/pick_line.sql:4:37",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/pick_line.sql:4:37",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.part",
+      "kind": "reads",
+      "to": "object:depot.stock",
+      "sites": [
+        {
+          "at": "tables/stock.sql:4:49",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/stock.sql:4:49",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.part",
+      "kind": "writes",
+      "to": "object:depot.stock",
+      "sites": [
+        {
+          "at": "tables/stock.sql:4:49",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ],
+          "operations": [
+            "delete"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:depot.peek_parts",
       "kind": "reads",
       "to": "object:depot.part",
@@ -626,6 +740,69 @@
         {
           "at": "procedures/peek_parts.sql:6:68",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.pick_line",
+      "kind": "references",
+      "to": "object:depot.part",
+      "sites": [
+        {
+          "at": "tables/pick_line.sql:4:37",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.pick_line",
+      "kind": "references",
+      "to": "object:depot.pick_order",
+      "sites": [
+        {
+          "at": "tables/pick_line.sql:10:97",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.pick_order",
+      "kind": "reads",
+      "to": "object:depot.pick_line",
+      "sites": [
+        {
+          "at": "tables/pick_line.sql:10:97",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/pick_line.sql:10:97",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.pick_order",
+      "kind": "writes",
+      "to": "object:depot.pick_line",
+      "sites": [
+        {
+          "at": "tables/pick_line.sql:10:97",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ],
+          "operations": [
+            "delete"
+          ]
         }
       ]
     },
@@ -809,7 +986,8 @@
           "certainty": "sure",
           "operations": [
             "truncate"
-          ]
+          ],
+          "fires": false
         },
         {
           "at": "procedures/purge.sql:17:13",
@@ -908,6 +1086,34 @@
           "operations": [
             "update"
           ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.stock",
+      "kind": "fires",
+      "to": "object:depot.stock_audit",
+      "sites": [
+        {
+          "at": "triggers/stock_audit.sql:2:1",
+          "certainty": "sure",
+          "in": "trigger",
+          "on": [
+            "insert",
+            "update"
+          ],
+          "insteadOf": false
+        }
+      ]
+    },
+    {
+      "from": "object:depot.stock",
+      "kind": "references",
+      "to": "object:depot.part",
+      "sites": [
+        {
+          "at": "tables/stock.sql:4:49",
+          "certainty": "sure"
         }
       ]
     },
