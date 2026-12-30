@@ -1,3 +1,4 @@
+using System.Globalization;
 using Haruspex.Cli.Output;
 using Haruspex.Config;
 using Haruspex.Diagnostics;
@@ -97,7 +98,7 @@ internal static class Explain
         var obj = named.SingleOrDefault();
         if (obj is null && !document.Types.ContainsKey(target))
         {
-            return Refused(error, CliCodes.ExplainNotFound.At(null, $"{target} is neither an object nor a type in {shown}. Name a procedure as schema.name, a query file by its path, or a generated type by its name."), HaruspexCli.ExitCodes.Usage);
+            return Refused(error, CliCodes.ExplainNotFound.At(null, $"{target} is neither an object nor a type in {shown}; {Instead(document, target)}. Name a procedure as schema.name, a query file by its path, or a generated type by its name."), HaruspexCli.ExitCodes.Usage);
         }
 
         if (obj is null)
@@ -155,6 +156,37 @@ internal static class Explain
         var wanted = WithoutBrackets(target);
         return [.. document.Objects.Where(o => string.Equals(WithoutBrackets(o.Id), wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(o.Name, target, StringComparison.OrdinalIgnoreCase))];
     }
+
+    /// <summary>
+    /// What <paramref name="document"/> has in place of a name it hasn't: the objects of that name in another schema or folder, or named without one; else the objects and types
+    /// whose names are nearest; else every object, or how many there are when they are too many to read.
+    /// </summary>
+    private static string Instead(IrDocument document, string target)
+    {
+        var wanted = WithoutBrackets(target);
+        var alike = document.Objects.Where(o => string.Equals(Last(o), Last(wanted, o.Kind), StringComparison.OrdinalIgnoreCase)).Select(o => o.Id).ToList();
+        if (alike.Count == 0)
+        {
+            var near = document.Objects.Select(o => (Shown: o.Id, Name: WithoutBrackets(o.Id))).Concat(document.Objects.Select(o => (Shown: o.Id, o.Name))).Concat(document.Types.Keys.Select(t => (Shown: t, Name: t)))
+                .Where(n => Math.Abs(n.Name.Length - wanted.Length) <= EditDistance.Near)
+                .Select(n => (n.Shown, Distance: EditDistance.Between(wanted.ToUpperInvariant(), n.Name.ToUpperInvariant())))
+                .Where(n => n.Distance <= EditDistance.Near).ToList();
+            alike = [.. near.Where(n => n.Distance == near.Min(m => m.Distance)).Select(n => n.Shown).Distinct()];
+        }
+
+        return alike.Count is > 0 and <= Listed ? $"the nearest {(alike.Count == 1 ? "is" : "are")} {EnglishList.Of([.. alike.Order(StringComparer.Ordinal)])}"
+            : document.Objects.Count is > 0 and <= Listed ? $"the file's {(document.Objects.Count == 1 ? "object is" : "objects are")} {EnglishList.Of([.. document.Objects.Select(o => o.Id)])}"
+            : string.Create(CultureInfo.InvariantCulture, $"the file has {document.Objects.Count} objects");
+    }
+
+    /// <summary>The most names a message lists.</summary>
+    private const int Listed = 10;
+
+    /// <summary>A procedure's name without its schema, or a query file's without its folder.</summary>
+    private static string Last(IrObject one) => Last(WithoutBrackets(one.Id), one.Kind);
+
+    /// <summary>The same of a name as given, taken as one of <paramref name="kind"/>.</summary>
+    private static string Last(string name, IrObjectKind kind) => name[((kind == IrObjectKind.Query ? name.LastIndexOf('/') : name.IndexOf('.', StringComparison.Ordinal)) + 1)..];
 
     /// <summary>A name with each part's brackets taken off (<c>[shop].[order]]s]</c> is <c>shop.order]s</c>).</summary>
     private static string WithoutBrackets(string name)

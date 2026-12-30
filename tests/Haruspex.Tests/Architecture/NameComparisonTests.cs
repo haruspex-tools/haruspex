@@ -35,7 +35,7 @@ public class NameComparisonTests
         ["Haruspex.Cli/Acknowledgements.cs"] = (1, Asked),
         ["Haruspex.Cli/Check.cs"] = (2, Asked),
         ["Haruspex.Cli/CombinedTypes.cs"] = (2, Asked),
-        ["Haruspex.Cli/Explain.cs"] = (3, Asked),
+        ["Haruspex.Cli/Explain.cs"] = (6, Asked),
         ["Haruspex.Cli/ExplainSources.cs"] = (4, Files),
         ["Haruspex.Cli/MistypedCommand.cs"] = (1, Command),
         ["Haruspex.Cli/ModuleRun.cs"] = (1, Collation),

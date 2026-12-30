@@ -253,7 +253,7 @@ internal static class HaruspexCli
         };
         var json = new Option<bool>("--json")
         {
-            Description = "Write one JSON document for tools (version 1, provisional until 1.0).",
+            Description = "Write one JSON document for tools (version 1).",
         };
         var explain = new Command("explain", "Say why a field is what it is: the columns it is read from and each rule that acted on it, from the committed IR.")
         {

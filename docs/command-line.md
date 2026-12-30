@@ -418,7 +418,7 @@ may be. Where none of them holds, the cause is another of the baseline's types a
 candidate's side is always its own type's field, so the type that lacks it can only be the baseline's.
 A baseline given as an IR file that records no field's source columns (one a program
 wrote through the library may leave them out) says nothing of where its fields came from, and `explain` says so. The codes are the IR's own, each with a page in
-[the reasons](reasons/README.md). Asking about something the IR doesn't have is HAR6038, which lists what it has; no IR to read is
+[the reasons](reasons/README.md). Asking about something the IR doesn't have is HAR6038, which lists an object's fields or parameters, or suggests the nearest names for an object; no IR to read is
 HAR6037. It reads the config file only to find the IR and the SQL, and never reads or fetches a service's OpenAPI document. A config
 file with an error is reported as `check` reports it, with exit code 2; with `--ir` the answer is printed all the same, with no line
 of SQL and a warning that says why ([HAR6051](diagnostics/HAR6051.md)).
