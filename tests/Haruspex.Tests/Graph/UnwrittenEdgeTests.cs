@@ -254,6 +254,27 @@ public sealed class UnwrittenEdgeTests
             GraphText.From(graph, "apiary.tidy"));
     }
 
+    // A name that may be a system procedure's is as much in doubt through a synonym as it is in the call itself.
+    [Theory]
+    [InlineData("dbo.sp_keep", new[] { "apiary.tidy executes apiary.run", "apiary.tidy executes dbo.sp_keep? through apiary.run", "! apiary.tidy system-procedure any" })]
+    [InlineData("sys.sp_executesql", new[] { "apiary.tidy executes apiary.run", "apiary.tidy executes sys.sp_executesql through apiary.run", "! apiary.tidy dynamic-sql any" })]
+    [InlineData("apiary.sp_keep", new[] { "apiary.tidy executes apiary.run", "apiary.tidy executes apiary.sp_keep through apiary.run" })]
+    public void A_synonym_for_what_may_be_a_system_procedure_says_so(string target, string[] expected)
+    {
+        var graph = GraphText.Of($"""
+            {Hives}
+            CREATE PROCEDURE dbo.sp_keep AS DELETE FROM apiary.hive;
+            GO
+            CREATE PROCEDURE apiary.sp_keep AS DELETE FROM apiary.hive;
+            GO
+            CREATE SYNONYM apiary.run FOR {target};
+            GO
+            CREATE PROCEDURE apiary.tidy AS EXEC apiary.run N'DELETE FROM apiary.hive;';
+            """);
+
+        Assert.Equal(expected, GraphText.From(graph, "apiary.tidy"));
+    }
+
     [Fact]
     public void A_synonym_for_a_synonym_is_not_followed()
     {

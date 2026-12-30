@@ -804,9 +804,14 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
     }
 
     /// <summary>Whether a name may be of one of the server's own procedures, which any database's <c>dbo</c> and <c>sys</c> seem to have.</summary>
-    private bool MayBeSystems(NameParts parts)
+    private bool MayBeSystems(NameParts parts) => MayBeSystems(parts, Model.Names);
+
+    /// <summary>Whether a name may be of one of the server's own procedures.</summary>
+    /// <param name="parts">The name.</param>
+    /// <param name="names">How the database compares names.</param>
+    internal static bool MayBeSystems(NameParts parts, NameComparison names)
     {
-        if (parts.Schema is { } schema && !NameComparison.Folds(schema, "dbo") && !SystemViews.IsSystemSchema(schema, Model.Names))
+        if (parts.Schema is { } schema && !NameComparison.Folds(schema, "dbo") && !SystemViews.IsSystemSchema(schema, names))
             return false;
         return parts.Name.Length > 3 && (SystemNames.May(parts.Name[..3], "sp_") || SystemNames.May(parts.Name[..3], "xp_"));
     }

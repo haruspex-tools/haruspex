@@ -39,6 +39,16 @@ public sealed class ModelNames(DatabaseModel model)
         return resolver.Type(parts, SchemaSearch.Caller);
     }
 
+    /// <summary>What isn't known of a call of a name that may be a system procedure's; null where it can't be one's.</summary>
+    /// <param name="parts">The name.</param>
+    public UnfollowedReason? SystemProcedure(NameParts parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        return !WrittenNamesFinder.MayBeSystems(parts, model.Names) ? null
+            : SystemNames.May(parts.Name, "sp_executesql") ? UnfollowedReason.DynamicSql
+            : UnfollowedReason.SystemProcedure;
+    }
+
     /// <summary>A name without its database, where that is the variable a deployment gives this database's own name in.</summary>
     /// <param name="parts">The name as written.</param>
     public NameParts Here(NameParts parts)

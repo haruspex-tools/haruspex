@@ -350,11 +350,14 @@ internal sealed class GraphBuilder(DatabaseModel model)
     private bool RunsStrings => runsStrings ??= kept.Statements.Select(s => (s.Span, s.Statements))
         .Concat(kept.Definitions.OfType<Procedure>().Select(p => (p.Span, p.Body)).Concat(model.Triggers.Concat(model.TriggersThroughVariable).Select(t => (t.Span, t.Body)))
             .Concat(model.DdlTriggers.Select(t => (t.Span, t.Body))).Where(m => m.Body is SqlBody).Select(m => (m.Span, ((SqlBody)m.Body).Statements)))
-        .Any(text => names.In(text.Statements, new NamePlace(text.Span, SchemaSearch.Caller)).Unfollowed.Any(RunsString));
+        .Select(text => names.In(text.Statements, new NamePlace(text.Span, SchemaSearch.Caller)))
+        .Any(written => written.Unfollowed.Any(u => RunsString(u.Reason, u.What))
+            || written.Names.Where(n => n.Use == NameUse.Executes).SelectMany(n => n.Meaning.Objects.OfType<Synonym>()).Select(s => names.Target(s).Parts)
+                .Any(target => names.SystemProcedure(target) is { } reason && RunsString(reason, target.Name)));
 
-    private static bool RunsString(UnfollowedUse use) =>
-        use.Reason is UnfollowedReason.DynamicSql or UnfollowedReason.ProcedureVariable
-        || (use.Reason == UnfollowedReason.SystemProcedure && (SystemNames.May(use.What, "sp_MSforeachtable") || SystemNames.May(use.What, "sp_MSforeachdb")));
+    private static bool RunsString(UnfollowedReason reason, string name) =>
+        reason is UnfollowedReason.DynamicSql or UnfollowedReason.ProcedureVariable
+        || (reason == UnfollowedReason.SystemProcedure && (SystemNames.May(name, "sp_MSforeachtable") || SystemNames.May(name, "sp_MSforeachdb")));
 
     /// <summary>That an object may do anything, for a reason that is of the whole of it.</summary>
     private void Entry(string id, SourceSpan span, string reason) => edges.Unresolved(id, span.Start, span.Start, reason, GraphScope.Any, []);
@@ -473,8 +476,11 @@ internal sealed class GraphBuilder(DatabaseModel model)
         if (one is Synonym synonym)
         {
             var target = names.Target(synonym);
+            var systems = name.Use == NameUse.Executes ? names.SystemProcedure(target.Parts) : null;
+            if (systems is { } reason)
+                edges.Unresolved(body.Id, name.At, name.Statement, Reason(reason), GraphScope.Any, []);
             foreach (var under in target.Meaning.Objects.Where(o => o is not Synonym))
-                Follow(under, isSure && target.Meaning.IsSure);
+                Follow(under, isSure && target.Meaning.IsSure && systems is null);
             Outside(body, name, target, through, isSure);
             return;
         }

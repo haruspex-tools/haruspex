@@ -449,6 +449,7 @@ public class ObjectGraphTests
     [InlineData("DECLARE @sql nvarchar(max) = (SELECT TOP (1) t.sql FROM apiary.text AS t); EXEC sp_executesql @sql;")]
     [InlineData("EXEC sp_MSforeachtable N'ALTER PROCEDURE apiary.move AS DELETE apiary.hive;';")]
     [InlineData("GO\nCREATE TRIGGER apiary.kept ON apiary.hive AFTER INSERT AS EXEC (N'ALTER PROCEDURE apiary.[mo' + N've] AS DELETE apiary.hive;');")]
+    [InlineData("CREATE SYNONYM apiary.run FOR sys.sp_executesql;\nGO\nCREATE PROCEDURE apiary.tidy @sql nvarchar(max) AS EXEC apiary.run @sql;")]
     [InlineData("PRINT 'apiary.move';", false)]
     public void A_definition_that_a_string_may_hold_is_not_read(string sql, bool isDoubted = true)
     {
