@@ -20,7 +20,7 @@ namespace Haruspex.DifferentialTests.Server;
 /// server comes from, in order (see README.md):
 /// <list type="number">
 /// <item><c>HARUSPEX_TEST_SQLSERVER</c>, a connection string to a server of the developer's own;</item>
-/// <item>a container started by Testcontainers, from the pinned <see cref="Image"/>;</item>
+/// <item>a container started by Testcontainers, from the pinned <see cref="Image"/>, or <see cref="OlderImage"/> where asked for;</item>
 /// <item>neither: every test that needs a server is skipped, saying why, unless
 /// <c>HARUSPEX_REQUIRE_SQLSERVER=1</c> (set in CI) turns the skip into a failure.</item>
 /// </list>
@@ -33,6 +33,13 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// </summary>
     public const string Image =
         "mcr.microsoft.com/mssql/server:2025-CU10-ubuntu-24.04@sha256:245f6b1c8903edae52cb20fa31419cefcde1a49938bb8c3447099011fc871ca3";
+
+    /// <summary>
+    /// SQL Server 2022, pinned the same way, which a run uses only where <c>HARUSPEX_TEST_SQLSERVER_VERSION</c> asks for it
+    /// (<see cref="ServerVersion"/>).
+    /// </summary>
+    public const string OlderImage =
+        "mcr.microsoft.com/mssql/server:2022-latest@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff";
 
     public const string ServerVariable = "HARUSPEX_TEST_SQLSERVER";
     public const string RequireVariable = "HARUSPEX_REQUIRE_SQLSERVER";
@@ -103,7 +110,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
     public SqlServerFixture()
         : this(
             Environment.GetEnvironmentVariable(ServerVariable) is { } given && !string.IsNullOrWhiteSpace(given) ? given : null,
-            _ => new MsSqlBuilder(Image).Build(),
+            _ => new MsSqlBuilder(ServerVersion.Chosen.Image).Build(),
             ContainerStart.Patience,
             c => Task.FromResult(((MsSqlContainer)c).GetConnectionString()),
             Environment.GetEnvironmentVariable(RequireVariable) == "1",
@@ -138,6 +145,9 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
     /// <summary>The developer's own server the fixture was given, or null when it starts a container.</summary>
     internal string? Given { get; }
+
+    /// <summary>The version of the server, which it said itself when it was set up: the developer's own may be another than the one chosen.</summary>
+    public ServerVersion Version { get; private set; } = ServerVersion.Chosen;
 
     /// <summary>The database created for this run.</summary>
     public string Database { get; } = DatabasePrefix + Guid.NewGuid().ToString("N");
@@ -237,6 +247,20 @@ public sealed class SqlServerFixture : IAsyncLifetime
             var log = Interlocked.Exchange(ref startLog, null);
             Assert.Fail($"Setting up the test database failed: {failure}{(described ? Environment.NewLine + StoppedNote : string.Empty)}{(log is null ? string.Empty : Environment.NewLine + log)}");
         }
+    }
+
+    /// <summary>Skips the calling test, naming <paramref name="feature"/>, where the server is of a version that lacks it.</summary>
+    public async Task NeedsAsync(ServerFeature feature)
+    {
+        await RequireAsync().ConfigureAwait(false);
+        Assert.SkipUnless(Has(feature), $"SQL Server {Version} lacks {feature}.");
+    }
+
+    /// <summary>Whether the server has <paramref name="feature"/>, for a test that leaves out a line where it doesn't. Asked once the server is set up.</summary>
+    public bool Has(ServerFeature feature)
+    {
+        ArgumentNullException.ThrowIfNull(feature);
+        return Version != ServerVersion.V2022;
     }
 
     /// <summary>Runs a procedure once per test run; later calls reuse what it returned.</summary>
@@ -523,6 +547,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
         try
         {
+            Version = await VersionAsync().ConfigureAwait(false);
             RecentLeftovers = await DropLeftoversAsync(DatabasePrefix, TimeSpan.FromDays(1)).ConfigureAwait(false);
 
             // DisposeAsync is not always reached when the process is stopped by SIGTERM (an IDE's stop button,
@@ -807,6 +832,18 @@ public sealed class SqlServerFixture : IAsyncLifetime
         await using var command = new SqlCommand(sql, connection);
 #pragma warning restore CA2100
         await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>The version the server says it is, which a run that chose one must be on.</summary>
+    private async Task<ServerVersion> VersionAsync()
+    {
+        await using var connection = new SqlConnection(new SqlConnectionStringBuilder(server) { InitialCatalog = "master" }.ConnectionString);
+        await connection.OpenAsync().ConfigureAwait(false);
+        await using var command = new SqlCommand("SELECT CAST(SERVERPROPERTY('ProductMajorVersion') AS int);", connection);
+        var version = ServerVersion.OfMajor((int)(await command.ExecuteScalarAsync().ConfigureAwait(false))!);
+        return version == ServerVersion.Chosen || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ServerVersion.Variable))
+            ? version
+            : throw new InvalidOperationException($"{ServerVersion.Variable} asks for SQL Server {ServerVersion.Chosen}, and the server given is {version}.");
     }
 
     private const string StoppedNote = "SQL Server's container had stopped. Its log is printed with the first test to report this, and in the run's error output.";
