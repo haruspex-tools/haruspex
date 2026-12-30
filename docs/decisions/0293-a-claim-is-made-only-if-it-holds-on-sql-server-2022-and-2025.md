@@ -8,16 +8,20 @@ may give NULL, or else an unknown whose reason says that the versions differ. Th
 1. **`JSON_MODIFY` at an index of an object is unknown**, as the last step or one on the way, lax or strict, with `append` or without. Under a lax path, 2025
    leaves the document as it was. 2022 writes a key called `$`: `'$.o[0]'` over `{"o":{"p":1}}` gives `{"o":{"p":1,"$":5}}`. Only that form was seen on
    2022, a number at a lax path's last step, so nothing narrower than unknown is claimed of the others.
-2. **A claim that holds on 2025 alone may be made where the project can't be on 2022.** Two things show that: an object that 2022 can't create, for that object and
+2. **`DATEADD` may be NULL unless its number always fits an `int`.** With the caller's `ANSI_WARNINGS` and `ARITHABORT` off, a number past `int` gives NULL on 2022
+   and error 517 on 2025, which converts the number to `bigint`. Seen for a `bigint`, a `money`, a `decimal(18,0)` and a literal, each NOT NULL. So a
+   `DATEADD` over any of these, or over `COUNT_BIG`, `DATEDIFF_BIG` or `ROW_NUMBER`, now has `arithmetic-overflow`. A declared session with either option on takes it away, as it does any other overflow.
+3. **A claim that holds on 2025 alone may be made where the project can't be on 2022.** Two things show that: an object that 2022 can't create, for that object and
    what can't exist without it, unless the project defines the name it lacks; and a known compatibility level of 170, which 2022 refuses. No claim uses either yet.
-3. **A construct that 2022 lacks stays typed**, as one that a compatibility level lacks does where the level isn't known
+4. **A construct that 2022 lacks stays typed**, as one that a compatibility level lacks does where the level isn't known
    ([decision 0067](0067-a-function-a-compatibility-level-lacks-is-unknown-only-at-a-level-known-to-lack-it.md)).
 
 This doesn't say that haruspex supports 2022. [The versions page](../sql-server-versions.md) says what was observed there.
 
 **What it rests on.** The differential tests were run twice on SQL Server 2022 CU28 (build 16.0.4335.5) on 30 Dec 2026, in a changed copy that isn't kept. Many stopped early,
-at a construct 2022 lacks, so there may be more differences than they found. The statement in point 1 is the one in
-`Under_a_lax_path_json_modify_removes_a_key_for_null_and_changes_nothing_where_its_path_finds_no_place`, which runs on 2025 whenever the tests do.
+at a construct 2022 lacks, so there may be more differences than they found. The statements in points 1 and 2 are those in
+`Under_a_lax_path_json_modify_removes_a_key_for_null_and_changes_nothing_where_its_path_finds_no_place` and
+`Dateadd_converts_its_number_to_bigint_which_past_its_range_is_null_under_the_callers_ansi_warnings_off`, which run on 2025 whenever the tests do.
 
 **Context.** Every rule was observed on SQL Server 2025. Microsoft gives mainstream support to 2022 as well, until 11 Jan 2028. A project may be deployed to either, and the target platform it is built for doesn't
 settle which: a database built for 2022 can be deployed to 2025.
@@ -33,6 +37,6 @@ settle which: a database built for 2022 can be deployed to 2025.
 **Reason.** This is [decision 0201](0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md)'s rule for compatibility levels, applied to versions: an answer that differs comes back, so
 a claim that holds on one version alone is wrong on the other without a sign of it.
 
-**In the code:** `JsonPathWrite`; `FunctionTests.JsonModify.cs`.
+**In the code:** `JsonPathWrite`, `Typer.DateAdd`; `FunctionTests.JsonModify.cs`, `FunctionTests.DateFunctions.cs`.
 
 **See also:** [decision 0160](0160-json-a-function-writes-is-typed-where-its-input-s-shape-is-known.md).

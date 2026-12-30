@@ -18,6 +18,7 @@ than 2025's, haruspex claims neither ([decision 0293](decisions/0293-a-claim-is-
 | Construct | 2025 | 2022 | haruspex |
 |---|---|---|---|
 | `JSON_MODIFY` at an index of an object, `'$.o[0]'` | the document as it was | a key called `$` is written | unknown |
+| `DATEADD` with a number past `int`, with `ANSI_WARNINGS` and `ARITHABORT` off | an error (517) | NULL | may be NULL, unless the number always fits an `int` |
 
 How each collation folds accents was observed on both versions too
 ([decision 0226](decisions/0226-accents-are-folded-as-each-collation-folds-them.md)).

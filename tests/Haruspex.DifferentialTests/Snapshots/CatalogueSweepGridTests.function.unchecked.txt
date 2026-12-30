@@ -7,7 +7,6 @@ DATEADD(day, 1, 'ab'): 241
 DATEADD(day, 1, N'ab'): 241
 DATEADD(day, i, dt): 517
 DATEADD(day, d52, dt): 517
-DATEADD(day, m, dt): 517
 DATEPART(year, tm3): 9810
 DATEPART(year, 'ab'): 241
 DATEPART(year, N'ab'): 241

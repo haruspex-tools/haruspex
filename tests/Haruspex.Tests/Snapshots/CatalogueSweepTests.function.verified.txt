@@ -122,12 +122,12 @@ DATEADD(day, bt, dt) -> unknown refused: dbo.p120: DATEADD(day, bt, dt) is given
 DATEADD(day, ti, dt) -> date date
 DATEADD(day, si, dt) -> date date
 DATEADD(day, i, dt) -> date date
-DATEADD(day, bi, dt) -> date date
+DATEADD(day, bi, dt) -> date date null:arithmetic-overflow
 DATEADD(day, d52, dt) -> date date
 DATEADD(day, d380, dt) -> date date null:arithmetic-overflow
 DATEADD(day, d3838, dt) -> date date
 DATEADD(day, n102, dt) -> date date
-DATEADD(day, m, dt) -> date date
+DATEADD(day, m, dt) -> date date null:arithmetic-overflow
 DATEADD(day, sm, dt) -> date date
 DATEADD(day, f, dt) -> date date null:arithmetic-overflow
 DATEADD(day, r, dt) -> date date null:arithmetic-overflow
@@ -157,7 +157,7 @@ DATEADD(day, 2.50, dt) -> date date
 DATEADD(day, 'ab', dt) -> unknown refused: dbo.p156: DATEADD(day, '…', dt) is given varchar as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `DATEADD` takes.
 DATEADD(day, N'ab', dt) -> unknown refused: dbo.p157: DATEADD(day, N'…', dt) is given nvarchar as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `DATEADD` takes.
 DATEADD(day, 1e0, dt) -> date date
-DATEADD(day, $1, dt) -> date date
+DATEADD(day, $1, dt) -> date date null:arithmetic-overflow
 DATEPART(year, bt) -> unknown unsupported-expression: DATEPART(year, bt): a date of this type is not modelled.
 DATEPART(year, ti) -> int number/int32 {[-2147483648 2147483647]}
 DATEPART(year, si) -> int number/int32 {[-2147483648 2147483647]}
