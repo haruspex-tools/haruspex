@@ -148,7 +148,7 @@ internal sealed partial class Typer
     internal ITable? Written(DmlTarget target, ReadScope statement) => target switch
     {
         { Direct: { } direct } => statement.Names.Find(direct.Text, model.Names) is TableVariable { Declaration: var declared } ? declared : null,
-        { Named: { } only } when binder.ResolveWritten(only) is [var name] && model.FindTableRedefinition(name) is null => model.FindTable(name),
+        { Named: { } only } => binder.TableWritten(only),
         _ => null,
     };
 

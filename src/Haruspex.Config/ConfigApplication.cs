@@ -30,6 +30,10 @@ public static class ConfigApplication
     /// The procedure of the project whose text holds a place in the SQL (<c>path:line:column</c>), or null where none does, so that a
     /// warning about a statement a call reaches names the procedure to declare. Null to name none.
     /// </param>
+    /// <param name="isServers">
+    /// Whether a procedure's name surely means one of the server's own, so that the document leaves it out: a config file may name it, and a
+    /// message says why its entry does nothing. Null where none does.
+    /// </param>
     /// <returns>The document with the config applied and every name settled, with any warnings; or every problem found.</returns>
     public static Outcome<IrDocument> Apply(
         IrDocument document,
@@ -39,13 +43,14 @@ public static class ConfigApplication
         string? outputDirectory = null,
         IrDocument? declaredDocument = null,
         IReadOnlyList<QueryFile>? queries = null,
-        Func<string, ObjectName?>? holder = null)
+        Func<string, ObjectName?>? holder = null,
+        Func<ObjectName, bool>? isServers = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(procedures);
         // A canonical set carries its fold, so an override that makes a set exact drops it, and declared results bring theirs.
-        return new ConfigApplying(document, config, procedures, selectedByFile, from => Import(from, config.Directory, outputDirectory), declaredDocument, queries ?? [], holder ?? (_ => null)).Apply();
+        return new ConfigApplying(document, config, procedures, selectedByFile, from => Import(from, config.Directory, outputDirectory), declaredDocument, queries ?? [], holder ?? (_ => null), isServers ?? (_ => false)).Apply();
     }
 
     /// <summary>

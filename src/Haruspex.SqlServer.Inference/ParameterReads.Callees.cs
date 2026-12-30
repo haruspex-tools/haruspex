@@ -270,7 +270,7 @@ internal static partial class ParameterReads
             var passed = node.Parameters.Select((value, i) => (value, i)).Where(a => Candidate(a.value) is not null).ToList();
             if (passed.Count == 0)
                 return;
-            var function = model.FindFunction(name);
+            var function = model.FindCalled(name);
             foreach (var (value, i) in passed)
             {
                 var candidate = Candidate(value).GetValueOrDefault();

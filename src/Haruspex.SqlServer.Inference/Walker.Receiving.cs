@@ -663,7 +663,7 @@ internal sealed partial class Walker
                 return ((column.Value.Shape as ScalarShape)?.BuiltIn ?? (column.IsComputed ? null : TypeOf(declared)), declared is null ? unknown : Collated.Declared(declared.Collation, unknown));
             case { Direct: { IsVariable: true } variable } when names.TableVariable(variable)?.Declaration is { } declaration:
                 return Declared(declaration.Columns, name);
-            case { Direct: null, Named: { } named } when binder.ResolveWritten(named) is [var only] && model.FindTableRedefinition(only) is null && model.FindTable(only) is { } table:
+            case { Direct: null, Named: { } named } when binder.TableWritten(named) is { } table:
                 return Declared(table.Columns, name);
             default:
                 return (null, unknown);

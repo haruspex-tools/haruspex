@@ -129,7 +129,7 @@ public sealed class LostRows(DatabaseModel model)
         private bool IsKnown(DatabaseModel home, string? server, string? database, string? schema, string name)
         {
             var model = server is not null ? null : database is null ? home : home.Databases.GetValueOrDefault(database);
-            if (model is null || !readable.TryGetValue(model, out var objects))
+            if (model is null || model.ServerNames.Taking(schema, name) is not null || !readable.TryGetValue(model, out var objects))
                 return false;
             var changed = schema is null
                 ? model.NameChangesIn(NameSet.Objects).Any(c => c.MayName(name, model.Names))
@@ -408,7 +408,7 @@ public sealed class LostRows(DatabaseModel model)
 
         private bool IsScalar(FunctionCall call) =>
             call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: [var schema] }
-            && home.FindFunction(new ObjectName(schema.Value, call.FunctionName.Value)) is ScalarFunction;
+            && home.FindCalled(new ObjectName(schema.Value, call.FunctionName.Value)) is ScalarFunction;
 
         private static bool IsAggregate(FunctionCall call) =>
             call is { CallTarget: null, OverClause: null, WithinGroupClause: not { HasGraphPath: true } }

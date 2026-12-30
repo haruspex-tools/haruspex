@@ -7,7 +7,8 @@ namespace Haruspex.SqlServer.Semantics;
 /// (<see cref="SchemaSearch"/>). In a module's definition SQL Server looks in the module's schema and then in <c>dbo</c>, so
 /// the name means the one object it finds there, or none. Anywhere else it looks in the caller's default schema and then in
 /// <c>dbo</c>, and the source can't say who calls; so when exactly one schema of the project has an object of that name, a
-/// statement that runs at all has read that one, and when more do, which it reads depends on the caller.
+/// statement that runs at all has read that one, and when more do, which it reads depends on the caller. A name that SQL Server
+/// keeps for an object of its own is none of the project's, and is asked about first (<see cref="ServerNames"/>).
 /// </summary>
 public static class SchemaNames
 {

@@ -20,6 +20,7 @@ internal sealed class ConfigApplying
     private readonly IrDocument? declaredDocument;
     private readonly IReadOnlyList<QueryFile> queries;
     private readonly Func<string, ObjectName?> holder;
+    private readonly Func<ObjectName, bool> isServers;
 
     private readonly List<Diagnostic> problems = [];
     private readonly Dictionary<string, IrObjectType> types;
@@ -40,8 +41,10 @@ internal sealed class ConfigApplying
         Func<string, string> importFrom,
         IrDocument? declaredDocument,
         IReadOnlyList<QueryFile> queries,
-        Func<string, ObjectName?> holder)
+        Func<string, ObjectName?> holder,
+        Func<ObjectName, bool> isServers)
     {
+        this.isServers = isServers;
         this.queries = queries;
         this.holder = holder;
         this.document = document;
@@ -124,13 +127,14 @@ internal sealed class ConfigApplying
             if (entry is DeclaredResultsOverride { Results: var declared } && declaredDocument?.Objects.FirstOrDefault(o => target.Any(t => t.ToString() == o.Id)) is { Results: { } inferred } checkedObject)
                 Check(entry, declared, checkedObject.Id, inferred, declaredDocument.Types);
             else
-                Unused(entry, target[0].ToString());
+                Unused(entry, target[0].ToString(), isServers(target[0]) ? target[0] : null);
             return;
         }
 
         if (index < 0)
         {
-            if (selectedByFile is null || !selectedByFile.Contains(target[0]))
+            // One left out for its name is no mistake of the config file's: HAR1029 says what became of it.
+            if (!isServers(target[0]) && (selectedByFile is null || !selectedByFile.Contains(target[0])))
             {
                 problems.Add(ConfigCodes.NotSelected.At(entry.At,
                     $"the procedure {target[0]} is not selected, so it can't be overridden. Overrides apply only to the procedures its schema's \"include\" selects and \"exclude\" leaves in."));
@@ -380,12 +384,24 @@ internal sealed class ConfigApplying
         entry is DeclaredResultsOverride { DeclaredBy: { } by } ? $"the results declared in the SQL ({by})" : "the declared results";
 
     /// <summary>A declaration of a procedure that is not selected is there for its callers; with none, it does nothing.</summary>
-    private void Unused(ProcedureOverride entry, string name)
+    /// <param name="entry">The entry.</param>
+    /// <param name="name">The procedure's name.</param>
+    /// <param name="servers">Its name where that means SQL Server's own, so that no call runs the project's; else null.</param>
+    private void Unused(ProcedureOverride entry, string name, ObjectName? servers = null)
     {
         // The SQL's declaration is the database's, for every application that reads it: one that calls none of its procedures has
         // nothing to remove (docs/decisions/0152-a-procedure-s-results-may-be-declared-in-the-sql.md).
         if (entry is DeclaredResultsOverride { DeclaredBy: not null })
             return;
+        if (servers is { } kept)
+        {
+            // A call of one is of the server's, whose results are declared by its own name (Binder.BindProcedure).
+            var callers = kept.Name.StartsWith("sp_", StringComparison.OrdinalIgnoreCase) ? $" What SQL Server's own returns is declared under procedures[\"sys.{kept.Name}\"]." : "";
+            problems.Add(ConfigCodes.DeclarationUnused.At(entry.At,
+                $"the declared results are not used: {name} is a name SQL Server keeps for an object of its own, so no call runs the project's procedure, which is left out.{callers}"));
+            return;
+        }
+
         if (!document.Overrides.Any(o => string.Equals(o.Via, name, StringComparison.OrdinalIgnoreCase)))
         {
             problems.Add(ConfigCodes.DeclarationUnused.At(entry.At,

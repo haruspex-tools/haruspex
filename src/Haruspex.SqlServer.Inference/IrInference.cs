@@ -81,8 +81,12 @@ public static class IrInference
                 another.Span.Start,
                 $"The session declares that the callers hold UNMASK, but {another.Name} runs as another user, by WITH EXECUTE AS or an EXECUTE AS statement, whose permissions decide what it and whatever it calls read, so masked columns are still read as masked everywhere."));
         }
+
+        // A procedure whose name surely means the server's own has nothing to say of any call: HAR1029 says so where the source is read
+        // (docs/decisions/0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md).
         var analysed = procedures
             .Distinct()
+            .Where(name => !IsServers(model, name))
             .Select(name => model.FindProcedure(name)
                 ?? throw new ArgumentException($"No procedure named {name} in the project.", nameof(procedures)))
             .Select(procedure => (procedure, summaries.Analyse(procedure)))
@@ -150,6 +154,18 @@ public static class IrInference
         var called = endpoints.Where(e => !e.Operation || claims.Any(c => c.Setting == IrOverrideSetting.EndpointJson && c.Via == e.Record.Endpoint)).Select(e => e.Record);
         var declared = new IrDeclarations { Columns = [.. columns.Select(c => c.Record)], Endpoints = [.. called], Parameters = [.. recorded], Functions = [.. read] };
         return new Succeeded<IrDocument>(document with { Overrides = [.. claims], Declarations = declared }, [.. warnings]);
+    }
+
+    /// <summary>
+    /// Whether a procedure's name surely means the server's own object, so that no call runs the project's and the document leaves it out
+    /// (<see cref="ServerNames"/>).
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="procedure">The procedure's name.</param>
+    public static bool IsServers(DatabaseModel model, ObjectName procedure)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        return model.ServerNames.Taking(procedure) is { IsSure: true };
     }
 
     /// <summary>

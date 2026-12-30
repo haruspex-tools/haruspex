@@ -268,7 +268,7 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// <param name="reader">The body that calls it, which reaches the function's.</param>
     public FunctionSummaries.OneOf Function(ObjectName name, SourceLocation at, RowsRead read, SourceSpan reader)
     {
-        if (model.FindFunction(name) is { } function)
+        if (model.FindCalled(name) is { } function)
             Reads.Reached(reader, function.Span);
         if (read == default)
             return functions.Find(name, at, this);

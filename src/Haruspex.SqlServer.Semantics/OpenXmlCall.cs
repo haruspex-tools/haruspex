@@ -31,7 +31,7 @@ public sealed record OpenXmlCall(OpenXmlTableReference Syntax, QueryScope Argume
     {
         ArgumentNullException.ThrowIfNull(call);
         ArgumentNullException.ThrowIfNull(model);
-        return Named(call) is { } name && model.FindTableRedefinition(name) is null && model.Replaced(NameSet.Objects, name) is null ? model.FindTable(name) : null;
+        return Named(call) is { } name && model.ServerNames.Taking(name) is null && model.FindTableRedefinition(name) is null && model.Replaced(NameSet.Objects, name) is null ? model.FindTable(name) : null;
     }
 
     /// <summary>The name <c>WITH</c> gives a table of this database by, with its schema; null when it gives none, or gives it otherwise.</summary>

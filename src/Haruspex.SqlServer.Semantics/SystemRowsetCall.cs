@@ -31,20 +31,24 @@ public sealed record SystemRowsetCall(SchemaObjectFunctionTableReference Syntax,
         ArgumentNullException.ThrowIfNull(names);
         var system = name.ServerIdentifier is null && name.DatabaseIdentifier is null
             && (name.SchemaIdentifier is null || names.Compare("sys", name.SchemaIdentifier.Value) != NameMatch.Different);
-        return system && BuiltInFunctions.Named(name.BaseIdentifier.Value, FunctionForm.Rowset) is { } function
+        return system && BuiltInFunctions.Named(name.BaseIdentifier.Value, FunctionForm.Rowset) is { } function && names.May(function.Name, name.BaseIdentifier.Value)
             && (function == RowsetFunctions.FnMyPermissions || function == RowsetFunctions.FnBuiltinPermissions || function == RowsetFunctions.FnGetAuditFile
                 || function == RowsetFunctions.FnVirtualFileStats)
             ? function
             : null;
     }
 
-    /// <summary>Whether a name <see cref="Called"/> takes for a system rowset's is surely one: it has no schema, or surely the system's.</summary>
+    /// <summary>
+    /// Whether a name <see cref="Called"/> takes for a system rowset's is surely one: its own name surely is, and it has no schema, or surely the system's.
+    /// </summary>
     /// <param name="name">The name.</param>
     /// <param name="names">How the database compares names.</param>
     public static bool IsSurelySystems(SchemaObjectName name, NameComparison names)
     {
         ArgumentNullException.ThrowIfNull(name);
-        return name.SchemaIdentifier is not { Value: var schema } || SystemViews.IsSystemSchema(schema, names);
+        ArgumentNullException.ThrowIfNull(names);
+        return BuiltInFunctions.Named(name.BaseIdentifier.Value, FunctionForm.Rowset) is { } function && names.Is(function.Name, name.BaseIdentifier.Value)
+            && (name.SchemaIdentifier is not { Value: var schema } || SystemViews.IsSystemSchema(schema, names));
     }
 
     private static EquatableArray<string>? ColumnsOf(BuiltInFunction? function) =>

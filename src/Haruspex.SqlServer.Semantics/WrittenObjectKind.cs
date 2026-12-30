@@ -9,6 +9,9 @@ public enum WrittenObjectKind
     /// <summary>An object of another database or a linked server, which the project doesn't show.</summary>
     Elsewhere,
 
+    /// <summary>A name that is, or may be, of an object of the server's own (<see cref="Model.ServerNames"/>), whatever the project has of it.</summary>
+    Servers,
+
     /// <summary>A name the project has no object of, or no function of where a function is called.</summary>
     Missing,
 

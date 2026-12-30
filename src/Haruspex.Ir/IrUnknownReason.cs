@@ -27,7 +27,7 @@ public enum IrUnknownReason
     /// <summary>A SQL type that is not modelled yet.</summary>
     UnsupportedSqlType,
 
-    /// <summary>A table that is not defined in the project.</summary>
+    /// <summary>A table that is not defined in the project, or a name that means an object of SQL Server's own.</summary>
     UnresolvedTable,
 
     /// <summary>A column that cannot be found, or is ambiguous, in the tables in scope.</summary>
@@ -67,8 +67,9 @@ public enum IrUnknownReason
     ProcedureVariable,
 
     /// <summary>
-    /// A system procedure (<c>sp_…</c>, <c>xp_…</c>), whose results are SQL Server's own. A procedure of the project with such a
-    /// name may be one too: SQL Server runs its own procedure of that name instead, if it has one.
+    /// A system procedure (<c>sp_…</c>, <c>xp_…</c>) called without a schema or in <c>dbo</c> or <c>sys</c>, whose results are SQL Server's
+    /// own. A procedure of the project with such a name may be one too: SQL Server runs its own procedure of that name instead, if it has
+    /// one. In any other schema the project's own runs.
     /// </summary>
     SystemProcedure,
 

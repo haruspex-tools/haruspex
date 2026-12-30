@@ -293,7 +293,7 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
         {
             if (model.Replaced(NameSet.Objects, name) is { } change)
                 Doubted(name.ToString(), change, arguments, scope);
-            else if (model.FindFunction(name) is { } function)
+            else if (model.FindCalled(name) is { } function)
                 Arguments(function, arguments, scope);
         }
 

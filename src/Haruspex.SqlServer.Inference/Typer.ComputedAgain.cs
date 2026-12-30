@@ -370,7 +370,7 @@ internal sealed partial class Typer
 
             if (Again is not null)
                 return;
-            if (FunctionSummaries.Callee(node) is { } callee && typer.model.FindFunction(callee) is not null)
+            if (FunctionSummaries.Callee(node) is { } callee && typer.model.FindCalled(callee) is not null)
             {
                 if (typer.summaries.ClrCallers.Of(callee) is { } reaches)
                     Again = new ComputedAgain(Text(node), typer.At(node), reaches.Name == callee.ToString() ? null : reaches.Name) { IsUnread = reaches.IsUnread };

@@ -172,7 +172,7 @@ internal sealed partial class Typer
         if (query.HavingClause is not null)
             return true;
         var finder = new Cardinality.AggregateFinder(call => cardinality.MayCallFunction(call, scope, bound)
-            && !(FunctionSummaries.Callee(call) is { } callee && model.FindFunction(callee) is ScalarFunction));
+            && !(FunctionSummaries.Callee(call) is { } callee && model.FindCalled(callee) is ScalarFunction));
         foreach (var element in query.SelectElements)
             element.Accept(finder);
         query.OrderByClause?.Accept(finder);

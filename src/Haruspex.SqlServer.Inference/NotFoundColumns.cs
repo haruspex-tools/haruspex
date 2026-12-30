@@ -721,6 +721,7 @@ internal sealed partial class NotFoundColumns(
             {
                 { Kind: WrittenObjectKind.Temporary } => temporaries ? new Absent($"the temporary table {name.Written}", null) : null,
                 { Kind: WrittenObjectKind.Elsewhere or WrittenObjectKind.Missing } => new Absent(name.Written, "which the project doesn't define"),
+                { Kind: WrittenObjectKind.Servers } => new Absent(name.Written, "a name SQL Server has an object of its own by"),
                 { Kind: WrittenObjectKind.BuiltIn } when model.CompatibilityLevel is { } level && Typer.NotFoundAt(name.Written, level) =>
                     new Absent(name.Written, $"which compatibility level {level} doesn't have"),
                 { Found: Synonym } => new Absent($"the synonym {name.Written}", null),

@@ -106,6 +106,9 @@ public sealed class DatabaseModel
     /// </summary>
     public NameComparison Names => field ??= NameComparison.Of(DefaultCollation, CatalogCollation);
 
+    /// <summary>The names that mean the server's own object rather than this database's, as <see cref="Names"/> compares them.</summary>
+    public ServerNames ServerNames => field ??= new ServerNames(Names);
+
     /// <summary>
     /// This model, with <paramref name="collation"/> as its <see cref="DefaultCollation"/> if its source records none: a folder of
     /// scripts doesn't say what database it deploys to, so the config file may. A source that records one keeps its own.
@@ -397,6 +400,12 @@ public sealed class DatabaseModel
 
     /// <summary>The function with this name, or null.</summary>
     public Function? FindFunction(ObjectName name) => functions.GetValueOrDefault(name);
+
+    /// <summary>
+    /// The function a call by this name, written with its schema, runs: none where the name is, or may be, one the server keeps
+    /// (<see cref="ServerNames"/>), since the server refuses the call.
+    /// </summary>
+    public Function? FindCalled(ObjectName name) => FindFunction(name) is { } function && ServerNames.Taking(name) is null ? function : null;
 
     /// <summary>
     /// The view, synonym or function this name means in a FROM clause, besides a table: a <see cref="View"/>, a

@@ -64,11 +64,11 @@ internal sealed class ClrCallers(Summaries summaries, FunctionSummaries function
             return null;
 
         // A name with a database's is never one the model holds, though it may mean this one.
-        if (model.FindFunction(callee) is not null)
+        if (model.FindCalled(callee) is not null)
             return null;
         return model.FindReadable(callee) is Synonym synonym
             && summaries.Bindings.For(synonym.Span, SchemaSearch.Within(synonym)).ResolveWritten(synonym) is [_, ..] targets
-            && targets.All(t => model.FindFunction(t) is not null)
+            && targets.All(t => model.FindCalled(t) is not null)
             ? null
             : callee.ToString();
     }

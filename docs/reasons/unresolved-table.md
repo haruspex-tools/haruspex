@@ -4,7 +4,7 @@ An unknown reason, `IrUnknownReason.UnresolvedTable` in the IR's model. A value 
 
 ## What it means
 
-A table that is not defined in the project.
+A table that is not defined in the project, or a name that means an object of SQL Server's own.
 
 ## What to do
 

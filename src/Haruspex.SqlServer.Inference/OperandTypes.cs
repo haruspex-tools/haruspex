@@ -110,7 +110,7 @@ internal sealed class OperandTypes(Summaries summaries)
     {
         ArgumentNullException.ThrowIfNull(call);
         return call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: [var schema] }
-            && model.FindFunction(new ObjectName(schema.Value, call.FunctionName.Value)) is ScalarFunction { Redefinition: null } function ? function : null;
+            && model.FindCalled(new ObjectName(schema.Value, call.FunctionName.Value)) is ScalarFunction { Redefinition: null } function ? function : null;
     }
 
     /// <summary>A declared type, a parameter's or a function's; null where it isn't a built-in type or an alias of one.</summary>

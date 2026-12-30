@@ -129,14 +129,11 @@ internal sealed partial class Typer(
     /// <summary>
     /// A procedure's declared parameters and their types. One a script changes after its definition keeps their names, defaults and
     /// <c>OUTPUT</c>, which fail a call where they are wrong, but no type, which may not
-    /// (docs/decisions/0261-a-changed-procedure-s-parameters-have-no-type.md).
+    /// (docs/decisions/0261-a-changed-procedure-s-parameters-have-no-type.md). Nor has one whose name may mean the server's own procedure
+    /// (docs/decisions/0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md).
     /// </summary>
-    public static IReadOnlyList<ParameterShape> Parameters(DatabaseModel model, Procedure procedure) => procedure.Redefinition is { } change
-        ? [.. procedure.Parameters.Select(p => new ParameterShape(
-            p.Name,
-            new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(change), change.At),
-            HasDefault: p.Default is not null || p.IsReadOnly,
-            IsOutput: p.IsOutput))]
+    public static IReadOnlyList<ParameterShape> Parameters(DatabaseModel model, Procedure procedure) => ProcedureCalls.NotWhatRuns(model, procedure) is { } unknown
+        ? [.. procedure.Parameters.Select(p => new ParameterShape(p.Name, unknown, HasDefault: p.Default is not null || p.IsReadOnly, IsOutput: p.IsOutput))]
         :
     [
         .. procedure.Parameters.Select(p => TableTypes.Parameter(model, p) ?? WithUserType(model, p.Type, new ParameterShape(
@@ -1087,7 +1084,7 @@ internal sealed partial class Typer(
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"This form of call is not modelled: {Text(call)}", at));
 
         if (masksOnly)
-            return IsColumnsMethod(call, scope) ? Value.Unknown(MaskOnly(at)) : ByNameAlone(model.FindFunction(callee), callee, at);
+            return IsColumnsMethod(call, scope) ? Value.Unknown(MaskOnly(at)) : ByNameAlone(model.FindCalled(callee), callee, at);
 
         // Its body is read once for every call, with a table-valued parameter's columns as declared.
         if (UncheckedRows(call.Parameters, scope) is { } rows)
@@ -1099,7 +1096,7 @@ internal sealed partial class Typer(
         if (result is null)
         {
             var unknown = Value.Unknown(why!); // Never null: Find gives a return or why there is none.
-            return model.FindFunction(callee) is { } unread ? MaskedCall(unknown, unread, call)
+            return model.FindCalled(callee) is { } unread ? MaskedCall(unknown, unread, call)
                 : IsColumnsMethod(call, scope) ? unknown
                 : TakenAsMasked(unknown, $"{callee}, which isn't found", at);
         }
@@ -1115,7 +1112,7 @@ internal sealed partial class Typer(
         // (observed: A_clr_functions_text_is_read_by_the_json_functions_as_any_strings_is), so json_query nests it live and a path walks
         // the schema. NULL stays the call's own, for function-result
         // (docs/decisions/0151-json-a-clr-function-returns-may-be-declared.md).
-        if (model.FindFunction(callee) is ScalarFunction { Body: ClrBody } clr && summaries.DeclaredFunctions.Content(clr, source) is var (declaredJson, _))
+        if (model.FindCalled(callee) is ScalarFunction { Body: ClrBody } clr && summaries.DeclaredFunctions.Content(clr, source) is var (declaredJson, _))
             return MaskedCall(Value.Computed(new JsonTextShape(declaredJson) { Text = result.Declared as ScalarShape }, [.. because]), clr, call);
 
         var value = result switch
@@ -1126,7 +1123,7 @@ internal sealed partial class Typer(
             { ReturnsJson: true } => result.Content is UnknownShape unknown ? Value.Unknown(unknown) : new Value(result.Content, [.. because], IsLiveJson: true) { IsLongJson = true, IsTypeJson = true },
             _ => new Value(new JsonTextShape(result.Content), [.. because]),
         };
-        return model.FindFunction(callee) is { } function ? MaskedCall(value, function, call) : value;
+        return model.FindCalled(callee) is { } function ? MaskedCall(value, function, call) : value;
     }
 
     /// <summary>
@@ -1136,7 +1133,7 @@ internal sealed partial class Typer(
     /// </summary>
     private bool MayBeNullInput(FunctionCall call, ObjectName callee, ReadScope scope)
     {
-        var parameters = model.FindFunction(callee)?.Parameters ?? [];
+        var parameters = model.FindCalled(callee)?.Parameters ?? [];
         return call.Parameters.Select((argument, i) =>
         {
             var value = Expression(argument, scope);

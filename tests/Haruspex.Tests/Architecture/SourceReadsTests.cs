@@ -50,6 +50,7 @@ public class SourceReadsTests
         ["Init.Run"] = "Creates the config file, and reads nothing.",
         ["HaruspexSchema.Resource"] = Embedded,
         ["CollationFold.Read"] = Embedded,
+        ["ServerNames.Read"] = Embedded,
     };
 
     private static IEnumerable<string> Shipped() =>

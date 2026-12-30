@@ -13,7 +13,7 @@ namespace Haruspex.SqlServer.Inference;
 /// </summary>
 internal static class RestCalls
 {
-    /// <summary>The procedure's name, which a call names in any schema (<see cref="SystemProcedures.Find"/>).</summary>
+    /// <summary>The procedure's name, which a call names without a schema or in <c>dbo</c> or <c>sys</c> (<see cref="SystemProcedures.Find"/>).</summary>
     public const string Procedure = "sp_invoke_external_rest_endpoint";
 
     /// <summary>How long <c>@url</c> and <c>@headers</c> are, in characters: a longer argument is cut short to it.</summary>

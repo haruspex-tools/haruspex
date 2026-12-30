@@ -209,7 +209,7 @@ public sealed partial class Binder
         {
             return
             [
-                .. InDefinition(defined).Functions.Select(Model.FindFunction).OfType<Function>(),
+                .. InDefinition(defined).Functions.Select(Model.FindCalled).OfType<Function>(),
                 .. (defined.Creation?.ForeignKeys ?? []).Select(k => Model.FindTable(k.Referenced)).OfType<Table>().Where(t => !ReferenceEquals(t, defined)),
             ];
         }
@@ -223,7 +223,7 @@ public sealed partial class Binder
         [
             .. named.Tables.Select(t => own.Written(t.SchemaObject) is { } name ? Model.FindReadable(name) as View ?? (SchemaObject?)Model.FindTable(name) : null).OfType<SchemaObject>(),
             .. named.Calls.Select(c => own.BindFunction(c.SchemaObject)).OfType<KnownCallee>().Select(c => c.Function),
-            .. named.Functions.Select(Model.FindFunction).OfType<Function>(),
+            .. named.Functions.Select(Model.FindCalled).OfType<Function>(),
         ];
     }
 
@@ -417,7 +417,7 @@ public sealed partial class Binder
         return named.Functions.Count > 0;
     }
 
-    private bool FunctionsCreated(NamesWritten named, Func<SchemaObject, bool> created) => named.Functions.All(f => Model.FindFunction(f) is { } function && created(function));
+    private bool FunctionsCreated(NamesWritten named, Func<SchemaObject, bool> created) => named.Functions.All(f => Model.FindCalled(f) is { } function && created(function));
 
     private bool SequencesCreated(NamesWritten named, Func<SchemaObject, bool> created) => named.Sequences.All(s => Model.FindSequence(s) is { } sequence && created(sequence));
 
@@ -457,8 +457,12 @@ public sealed partial class Binder
     /// <summary>The object of this database a table's or view's name stands for, whether or not the project has it; null for a temporary table, another database's, or where that isn't decided.</summary>
     private ObjectName? Written(SchemaObjectName name)
     {
-        if (Temporary(name) is not null || !IsPermanent(name) || name.ServerIdentifier is not null || name.DatabaseIdentifier is not null)
+        if (Temporary(name) is not null || !IsPermanent(name) || name.ServerIdentifier is not null || name.DatabaseIdentifier is not null
+            || Model.ServerNames.Taking(name.SchemaIdentifier?.Value, name.BaseIdentifier.Value) is not null)
+        {
             return null;
+        }
+
         return name.SchemaIdentifier is not null ? SyntaxReader.Name(name)
             : SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
             {

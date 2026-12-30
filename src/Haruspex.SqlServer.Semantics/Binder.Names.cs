@@ -75,13 +75,26 @@ public sealed partial class Binder
     /// with: a schema-qualified name means itself; an unqualified one, what <see cref="SchemaNames.Resolve"/> finds among the
     /// tables, views and synonyms (every one of them where it finds several, since which is written depends on the caller's
     /// default schema), and <c>dbo</c>'s when it finds none. Empty for a name in another database or on a linked server, which
-    /// the project cannot show.
+    /// the project cannot show, and for one that surely is the server's own (<see cref="ServerNames"/>). One that only may be keeps the
+    /// project's objects, whose triggers the write may fire, but says nothing of their columns: <see cref="TableWritten"/>.
     /// </summary>
     /// <param name="name">The name as written; a temporary table's or a body's own relation's is not asked about.</param>
     public IReadOnlyList<ObjectName> ResolveWritten(SchemaObjectName name)
     {
         ArgumentNullException.ThrowIfNull(name);
         return ResolveWritten(name.ServerIdentifier is not null || name.DatabaseIdentifier is not null, name.SchemaIdentifier?.Value, name.BaseIdentifier.Value, search);
+    }
+
+    /// <summary>
+    /// The one table of the project's that a name written as the target of a write surely means, as its definition has it; null where it may mean another
+    /// object, or a statement changes the table later.
+    /// </summary>
+    /// <param name="name">The name as written.</param>
+    public Table? TableWritten(SchemaObjectName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Model.ServerNames.Taking(name.SchemaIdentifier?.Value, name.BaseIdentifier.Value) is null
+            && ResolveWritten(name) is [var only] && Model.FindTableRedefinition(only) is null ? Model.FindTable(only) : null;
     }
 
     /// <summary>
@@ -99,7 +112,7 @@ public sealed partial class Binder
 
     private List<ObjectName> ResolveWritten(bool elsewhere, string? schema, string name, SchemaSearch searched)
     {
-        if (elsewhere)
+        if (elsewhere || Model.ServerNames.Taking(schema, name) is { IsSure: true })
             return [];
         if (schema is not null)
             return [new ObjectName(schema, name)];
@@ -216,10 +229,12 @@ public sealed partial class Binder
     {
         var own = name.BaseIdentifier.Value;
 
-        // sp_executesql is dynamic SQL, under any qualification. Any other sp_ or xp_ name may be one of SQL Server's own
-        // procedures, which it runs instead of the database's whatever schema is written (observed), and which ones it has is
-        // not known here; so even a procedure of the project with such a name is not followed.
-        if (SystemNames.May(own, "sp_executesql"))
+        // The server's own procedures are looked for by a name in dbo or sys, or without a schema, and in no other schema
+        // (docs/decisions/0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md).
+        var inOther = name.SchemaIdentifier is { Value: { Length: > 0 } and var written } && Model.Names.Compare(written, "dbo") == NameMatch.Different
+            && Model.Names.Compare(written, "sys") == NameMatch.Different;
+        var isHere = name.ServerIdentifier is null && name.DatabaseIdentifier is null;
+        if (!inOther && SystemNames.May(own, "sp_executesql"))
             return new UnknowableCall(UnknowableCallKind.DynamicSql, null, $"{text} runs dynamic SQL, a string built when the procedure runs, so its result sets are not known.", at);
 
         // Any number but 1 is a procedure of its own, never the one its name alone means, and none is read (decision 0213). No name is
@@ -230,15 +245,32 @@ public sealed partial class Binder
             return new UnknowableCall(UnknowableCallKind.MissingProcedure, null, $"{text} runs number {other} of the numbered procedure {group}, and haruspex reads only number 1 of one.", at);
         }
 
-        if (own.StartsWith("sp_", StringComparison.OrdinalIgnoreCase) || own.StartsWith("xp_", StringComparison.OrdinalIgnoreCase))
-        {
-            // One the catalogue lists is SQL Server's own whatever the schema written, as above.
-            if (SystemProcedures.Find(own) is { } known)
-                return new SystemProcedureCall(known, at);
+        // A schema that only may be dbo may be the project's own.
+        var isSystems = !inOther && (name.SchemaIdentifier is not { Value: { Length: > 0 } and var where } || Model.Names.Is(where, "dbo") || Model.Names.Is(where, "sys")
+            || Model.FindProcedure(SyntaxReader.Name(name)) is null);
+        if (isSystems && SystemProcedures.Find(own, isHere ? Model.Names : NameComparison.Server, name.SchemaIdentifier is { Value: var sys } && Model.Names.Is(sys, "sys")) is { } known)
+            return new SystemProcedureCall(known, at);
 
+        var servers = isHere ? Model.ServerNames.Taking(name.SchemaIdentifier?.Value, own) : null;
+        if (servers is { Kind: ServerNameKind.View })
+        {
+            return new UnknowableCall(UnknowableCallKind.MissingProcedure, null,
+                $"{text}: {servers.Why(FragmentText.OneLine(name))} SQL Server refuses to run a view (2809).", at);
+        }
+
+        // One the list lacks may be of another version's, unless the database has it in dbo and its name begins xp_: dbo. means the database's there.
+        var isDbos = isHere && name.SchemaIdentifier is { Value: var dbo } && Model.Names.Is(dbo, "dbo") && servers is null
+            && !Model.Names.May(own[..Math.Min(3, own.Length)], "sp_") && Model.FindProcedure(SyntaxReader.Name(name)) is not null;
+        if (servers is not null || (!inOther && !isDbos && Model.ServerNames.MayBeSystemProcedure(own)))
+        {
+            // The name what is declared of its results is looked for by. The project's own procedure isn't what runs, so what is declared of that isn't of this.
             var system = new ObjectName(name.SchemaIdentifier?.Value ?? "sys", own);
-            var also = Model.FindProcedure(system) is not null ? $" The project's {system} has that name, but SQL Server runs its own procedure of that name instead, if it has one." : "";
-            return new UnknowableCall(UnknowableCallKind.SystemProcedure, system, $"{text} runs {system}, which may be a system procedure, whose results are SQL Server's own.{also}", at);
+            var hasProjects = isHere && Model.FindProcedure(system) is not null;
+            var also = !hasProjects ? ""
+                : servers is { IsSure: true } ? $" The project's {system} has that name, but SQL Server runs its own procedure of that name instead."
+                : $" The project's {system} has that name, but SQL Server runs its own procedure of that name instead, if it has one.";
+            var what = servers is { Kind: ServerNameKind.Function } ? $"{system}, which may be SQL Server's own function" : $"{system}, which may be a system procedure";
+            return new UnknowableCall(UnknowableCallKind.SystemProcedure, servers is not null && hasProjects ? system with { Schema = "sys" } : system, $"{text} runs {what}, whose results are SQL Server's own.{also}", at);
         }
 
         if (name.ServerIdentifier is not null || name.DatabaseIdentifier is not null)

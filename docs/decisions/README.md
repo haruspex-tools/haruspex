@@ -245,6 +245,7 @@ no record was deleted to make them.
 | [0280](0280-the-graph-says-how-far-each-doubt-goes.md) | 30 Dec 2026 | The graph says how far each doubt goes |
 | [0281](0281-what-each-statement-does-to-what-it-names-is-a-closed-list.md) | 29 Dec 2026 | What each statement does to what it names is a closed list |
 | [0284](0284-a-parameter-holds-its-argument-until-the-body-assigns-it.md) | 30 Dec 2026 | A parameter holds its argument until the body assigns it |
+| [0290](0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md) | 30 Dec 2026 | A name the server keeps for itself is never the project's |
 
 ## Writing a record
 

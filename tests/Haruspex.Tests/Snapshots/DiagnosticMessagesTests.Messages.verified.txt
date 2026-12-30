@@ -76,6 +76,9 @@ sql/q.sql:1:1: error HAR1027: sql/q.sql begins with CREATE VIEW, which SQL Serve
 HAR1028
 db/p1.sql:1:100064: error HAR1028: The SQL is more than 25000 levels deep here, most of them a chain of operators, such as AND, OR or +. That is a limit of haruspex's own, so that it doesn't run out of stack; SQL Server may accept the SQL. Divide the statement, or leave the script out.
 
+HAR1029
+db/p2.sql:1:1: warning HAR1029: SQL Server has a procedure of its own named sp_who, in some versions or all, and looks for that one by this name, so dbo.sp_who can't be run. It has no schemas and no function. Rename it, or move it to another schema.
+
 HAR2001
 db/p1.sql:1:27: note HAR2001: lib.p results: SET is not modelled yet, so the procedure's result sets cannot be listed.
 
