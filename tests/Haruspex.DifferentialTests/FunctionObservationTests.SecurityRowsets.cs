@@ -194,7 +194,8 @@ public partial class FunctionObservationTests
         // doesn't record; that can't be observed on one server, and is why the rowset is left unknown. An audit written to a file
         // here (invented, dropped with its files whatever happens) is read back: a column the server describes as nullable holds
         // NULL, and "none" in the others is ''. A pattern that matches no file in a folder gives no rows; one whose folder is
-        // missing, or NULL, is an error (33224). sys.fn_get_audit_file_v2, which the reference's list leaves out, is here too.
+        // missing, or NULL, is an error (33224). sys.fn_get_audit_file_v2, which the reference's list leaves out, is here too, and isn't
+        // on 2022.
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var audit = "obs_audit_" + Guid.NewGuid().ToString("N")[..12];
@@ -217,8 +218,8 @@ public partial class FunctionObservationTests
                 described.Add((await ObservedCall.Read(describe, errorsAsMessages: false, token)).Sets[0]);
             }
 
-            Assert.Equal(described[0], described[1]);
-            Assert.Equal("v1,v2: v,v", (await Run([], "SELECT IIF(OBJECT_ID(N'sys.fn_get_audit_file') IS NULL, 'null', 'v') AS v1, IIF(OBJECT_ID(N'sys.fn_get_audit_file_v2') IS NULL, 'null', 'v') AS v2;")).ToString());
+            Assert.All(described, d => Assert.Equal(described[0], d));
+            Assert.Equal(server.Version == ServerVersion.V2022 ? "v1,v2: v,null" : "v1,v2: v,v", (await Run([], "SELECT IIF(OBJECT_ID(N'sys.fn_get_audit_file') IS NULL, 'null', 'v') AS v1, IIF(OBJECT_ID(N'sys.fn_get_audit_file_v2') IS NULL, 'null', 'v') AS v2;")).ToString());
             Assert.StartsWith("n,never,columns: 49,23,event_time datetime2(7), sequence_number int, action_id varchar(4), succeeded bit, ", described[0], StringComparison.Ordinal);
             Assert.Contains(", server_principal_name nvarchar(4000), ", described[0], StringComparison.Ordinal);
             Assert.Contains(", file_name nvarchar(260), ", described[0], StringComparison.Ordinal);

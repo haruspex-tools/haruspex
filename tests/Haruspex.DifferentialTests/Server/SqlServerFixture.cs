@@ -256,6 +256,16 @@ public sealed class SqlServerFixture : IAsyncLifetime
         Assert.SkipUnless(Has(feature), $"SQL Server {Version} lacks {feature}.");
     }
 
+    /// <summary>
+    /// The error a statement that uses <paramref name="feature"/> gives: <paramref name="error"/>, or, where the server lacks the feature, the one the table
+    /// holds. So a line that needs a feature runs on 2022 too, and must be refused there for that.
+    /// </summary>
+    public int Refusal(ServerFeature feature, int error)
+    {
+        ArgumentNullException.ThrowIfNull(feature);
+        return Has(feature) ? error : feature.Error;
+    }
+
     /// <summary>Those of <paramref name="levels"/> the server has: a test over a list of levels goes through them all on 2025, and on 2022 leaves out 170.</summary>
     public IEnumerable<int> Levels(params int[] levels) => levels.Where(level => level <= Version.TopLevel);
 

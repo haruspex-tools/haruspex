@@ -1,3 +1,5 @@
+using Haruspex.DifferentialTests.Server;
+
 namespace Haruspex.DifferentialTests;
 
 // What JSON_MODIFY writes: where a key goes, what a NULL value does under a lax and a strict path, what append does, the JSON form
@@ -31,9 +33,12 @@ public partial class FunctionObservationTests
                 """)).ToString());
 
         // A missing key on the way, an index past the end, a step into a scalar or null, a key of an array and an index of an object
-        // each leave the document as it was.
+        // each leave the document as it was. SQL Server 2022 writes a key "$" at an index of an object instead.
+        const string Kept = """{"o":{"p":1},"n":null,"i":[1,2],"s":1}""";
+        const string IndexedOn2022 = """{"o":{"p":1,"$":5},"n":null,"i":[1,2],"s":1}""";
+        await server.RequireAsync();
         Assert.Equal(
-            """a,b,c,d,e,f,g: {"o":{"p":1},"n":null,"i":[1,2],"s":1},{"o":{"p":1},"n":null,"i":[1,2],"s":1},{"o":{"p":1},"n":null,"i":[1,2],"s":1},{"o":{"p":1},"n":null,"i":[1,2],"s":1},{"o":{"p":1},"n":null,"i":[1,2],"s":1},{"o":{"p":1},"n":null,"i":[1,2],"s":1},{"o":{"p":1},"n":null,"i":[1,2],"s":1}""",
+            $"a,b,c,d,e,f,g: {Kept},{Kept},{Kept},{Kept},{Kept},{(server.Version == ServerVersion.V2022 ? IndexedOn2022 : Kept)},{Kept}",
             (await Run([], """
                 DECLARE @d nvarchar(max) = N'{"o":{"p":1},"n":null,"i":[1,2],"s":1}';
                 SELECT JSON_MODIFY(@d, '$.m.q', 5) AS a, JSON_MODIFY(@d, '$.i[2]', 5) AS b, JSON_MODIFY(@d, '$.s.x', 5) AS c,

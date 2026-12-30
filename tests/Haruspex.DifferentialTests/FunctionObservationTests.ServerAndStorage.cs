@@ -345,7 +345,8 @@ public partial class FunctionObservationTests
             ("uniqueidentifier", null, null), ("varbinary(10)", null, null), ("rowversion", 206, null), ("xml", 260, 260), ("sql_variant", 260, 260), ("json", 260, 206),
             ("text", null, 206), ("image", 206, null),
         ];
-        foreach (var (type, name, pointer) in types)
+        await server.RequireAsync();
+        foreach (var (type, name, pointer) in types.Where(t => t.Type != "json" || server.Has(ServerFeature.JsonType)))
         {
             string[] table = [$"CREATE TABLE dbo.obs_typed (v {type} NULL);"];
             Assert.Equal((type, name, pointer), (type,
