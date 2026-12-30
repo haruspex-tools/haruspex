@@ -39,10 +39,35 @@ public partial class FunctionTests
         Unknown(doc, "g");
 
         // A number of minutes is converted to smallint, which an int may overflow, but a tinyint or a literal can't.
-        var narrow = Procedure("SELECT SWITCHOFFSET(dto, ti) AS a, TODATETIMEOFFSET(d2, -300) AS b, DATE_BUCKET(day, d, da) AS c FROM dbo.t;");
+        var narrow = Procedure("SELECT SWITCHOFFSET(dto, ti) AS a, TODATETIMEOFFSET(d2, -300) AS b, DATE_BUCKET(day, m, da) AS c FROM dbo.t;");
         Assert.Equal("datetimeoffset(4) nullable-column", Typed(narrow, "a"));
         Assert.Equal("datetimeoffset(3)", Typed(narrow, "b"));
         Assert.Equal("date arithmetic-overflow", Typed(narrow, "c"));
+    }
+
+    [Theory]
+    // Date_bucket_takes_a_width_that_always_fits_an_int_and_is_null_for_a_wider_one_under_the_callers_ansi_warnings_off.
+    [InlineData("t.sm", false)]
+    [InlineData("t.d90", false)]
+    [InlineData("t.d112", false)]
+    [InlineData("2147483647", false)]
+    [InlineData("1.5", false)]
+    [InlineData("1e0", false)]
+    [InlineData("t.i", false)]
+    [InlineData("t.d100", true)]
+    [InlineData("t.m", true)]
+    [InlineData("t.f", true)]
+    [InlineData("t.bi", true)]
+    [InlineData("2147483648", true)]
+    public void Date_bucket_may_be_null_unless_its_width_always_fits_an_int(string width, bool mayBeNull)
+    {
+        var doc = Procedure($"""
+            DECLARE @t TABLE (sm smallmoney NOT NULL, d90 decimal(9,0) NOT NULL, d112 decimal(11,2) NOT NULL, d100 decimal(10,0) NOT NULL, m money NOT NULL, f float NOT NULL,
+                              i int NOT NULL, bi bigint NOT NULL, da date NOT NULL);
+            SELECT DATE_BUCKET(day, {width}, t.da) AS a FROM @t AS t;
+            """);
+
+        Assert.Equal(mayBeNull ? "date arithmetic-overflow" : "date", Typed(doc, "a"));
     }
 
     [Fact]

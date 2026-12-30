@@ -41,38 +41,51 @@ public partial class FunctionTests
         Assert.Equal("int", Typed(doc, "b8"));
     }
 
-    [Fact]
-    public void Dateadd_may_be_null_when_its_number_may_be_past_bigints_range()
+    [Theory]
+    // The number is converted first, to bigint on SQL Server 2025 and, as its answers show, to int on 2022, and past that type's
+    // range the call is NULL under the caller's ANSI_WARNINGS and ARITHABORT off. So it is never null only where the number always
+    // fits an int (docs/decisions/0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md; observed on 2025:
+    // Dateadd_converts_its_number_to_bigint_which_past_its_range_is_null_under_the_callers_ansi_warnings_off).
+    [InlineData("t.ti", false)]
+    [InlineData("t.si", false)]
+    [InlineData("t.i", false)]
+    [InlineData("t.bi", true)]
+    [InlineData("t.m", true)]
+    [InlineData("t.sm", false)]
+    [InlineData("t.d90", false)]
+    [InlineData("t.d112", false)]
+    [InlineData("t.d3838", false)]
+    [InlineData("t.d100", true)]
+    [InlineData("t.d180", true)]
+    [InlineData("t.d380", true)]
+    [InlineData("t.f", true)]
+    [InlineData("t.r", true)]
+    [InlineData("2147483647", false)]
+    [InlineData("2147483648", true)]
+    [InlineData("-2147483648", false)]
+    [InlineData("-2147483649", true)]
+    [InlineData("9223372036854775807", true)]
+    [InlineData("1.5", false)]
+    [InlineData("1e0", false)]
+    [InlineData("2147483647e0", false)]
+    [InlineData("2147483648e0", true)]
+    [InlineData("-3e9", true)]
+    [InlineData("1e19", true)]
+    [InlineData("CAST(t.bi AS bigint)", true)]
+    [InlineData("DATEDIFF(second, t.da, t.da)", false)]
+    [InlineData("DATEDIFF_BIG(second, t.da, t.da)", true)]
+    [InlineData("ROW_NUMBER() OVER (ORDER BY t.da)", true)]
+    public void Dateadd_may_be_null_unless_its_number_always_fits_an_int(string number, bool mayBeNull)
     {
-        // The number is converted to bigint, which overflows to NULL under the caller's ANSI_WARNINGS and ARITHABORT off for a
-        // decimal of 19 or more integer digits, a float or a real; an integer, money, a decimal of at most 18 integer digits and
-        // a literal within bigint's range always convert (observed:
-        // Dateadd_converts_its_number_to_bigint_which_past_its_range_is_null_under_the_callers_ansi_warnings_off).
-        var doc = Procedure("""
-            DECLARE @t TABLE (d380 decimal(38,0) NOT NULL, d190 decimal(19,0) NOT NULL, d180 decimal(18,0) NOT NULL, d191 decimal(19,1) NOT NULL,
+        var doc = Procedure($"""
+            DECLARE @t TABLE (d380 decimal(38,0) NOT NULL, d180 decimal(18,0) NOT NULL, d100 decimal(10,0) NOT NULL, d90 decimal(9,0) NOT NULL, d112 decimal(11,2) NOT NULL,
                               d3838 decimal(38,38) NOT NULL, f float NOT NULL, r real NOT NULL, m money NOT NULL, sm smallmoney NOT NULL,
-                              bi bigint NOT NULL, da date NOT NULL);
-            SELECT DATEADD(day, t.d380, t.da) AS a, DATEADD(day, t.d190, t.da) AS b, DATEADD(day, t.f, t.da) AS c, DATEADD(day, t.r, t.da) AS d,
-                   DATEADD(day, t.d180, t.da) AS e, DATEADD(day, t.d191, t.da) AS f, DATEADD(day, t.d3838, t.da) AS g, DATEADD(day, t.m, t.da) AS h,
-                   DATEADD(day, t.sm, t.da) AS i, DATEADD(day, t.bi, t.da) AS j, DATEADD(day, 1e0, t.da) AS k, DATEADD(day, 1e19, t.da) AS l,
-                   DATEADD(day, 9223372036854775807, t.da) AS m, DATEADD(day, 9223372036854775808, t.da) AS n, DATEADD(second, t.d380, CAST(t.da AS datetime2)) AS o
-            FROM @t AS t;
+                              ti tinyint NOT NULL, si smallint NOT NULL, i int NOT NULL, bi bigint NOT NULL, da date NOT NULL);
+            SELECT DATEADD(day, {number}, t.da) AS a, DATEADD(second, {number}, CAST(t.da AS datetime2)) AS b FROM @t AS t;
             """);
-        Assert.Equal("date arithmetic-overflow", Typed(doc, "a"));
-        Assert.Equal("date arithmetic-overflow", Typed(doc, "b"));
-        Assert.Equal("date arithmetic-overflow", Typed(doc, "c"));
-        Assert.Equal("date arithmetic-overflow", Typed(doc, "d"));
-        Assert.Equal("date", Typed(doc, "e"));
-        Assert.Equal("date", Typed(doc, "f"));
-        Assert.Equal("date", Typed(doc, "g"));
-        Assert.Equal("date", Typed(doc, "h"));
-        Assert.Equal("date", Typed(doc, "i"));
-        Assert.Equal("date", Typed(doc, "j"));
-        Assert.Equal("date", Typed(doc, "k"));
-        Assert.Equal("date arithmetic-overflow", Typed(doc, "l"));
-        Assert.Equal("date", Typed(doc, "m"));
-        Assert.Equal("date arithmetic-overflow", Typed(doc, "n"));
-        Assert.Equal("datetime2(7) arithmetic-overflow", Typed(doc, "o"));
+
+        Assert.Equal(mayBeNull ? "date arithmetic-overflow" : "date", Typed(doc, "a"));
+        Assert.Equal(mayBeNull ? "datetime2(7) arithmetic-overflow" : "datetime2(7)", Typed(doc, "b"));
     }
 
     [Fact]

@@ -31,7 +31,7 @@ public partial class FunctionObservationTests
                 """)).ToString());
 
         // A missing key on the way, an index past the end, a step into a scalar or null, a key of an array and an index of an object
-        // each leave the document as it was.
+        // each leave the document as it was. At the index of an object (f), SQL Server 2022 CU28 wrote a key called $ instead.
         Assert.Equal(
             """a,b,c,d,e,f,g: {"o":{"p":1},"n":null,"i":[1,2],"s":1},{"o":{"p":1},"n":null,"i":[1,2],"s":1},{"o":{"p":1},"n":null,"i":[1,2],"s":1},{"o":{"p":1},"n":null,"i":[1,2],"s":1},{"o":{"p":1},"n":null,"i":[1,2],"s":1},{"o":{"p":1},"n":null,"i":[1,2],"s":1},{"o":{"p":1},"n":null,"i":[1,2],"s":1}""",
             (await Run([], """

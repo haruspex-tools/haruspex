@@ -30,8 +30,8 @@ public class SessionTests
                COUNT(*) AS counted, SUM(n) AS summed, AVG(n) AS averaged, SQRT(ratio) AS root, POWER(n, 2) AS power,
                ABS(n) AS absolute, YEAR(n) AS year_of_int, SUM(n) OVER () AS window_sum, COUNT(*) OVER () AS window_count,
                AVG(n) OVER () AS window_avg, LAG(tiny, 1, 300) OVER (ORDER BY MIN(id)) AS lagged, @small AS assigned,
-               (SELECT v FROM dbo.twice(n)) AS argument
-        FROM dbo.t GROUP BY n, big, tiny, tiny_maybe, short, ratio, id;
+               (SELECT v FROM dbo.twice(n)) AS argument, DATEADD(day, big, born) AS moved
+        FROM dbo.t GROUP BY n, big, tiny, tiny_maybe, short, ratio, id, born;
         """;
 
     private static IrDocument Procedure(SessionOptions session, string body) =>
@@ -104,6 +104,7 @@ public class SessionTests
             lagged: arithmetic-overflow
             assigned: empty-subquery arithmetic-overflow
             argument: arithmetic-overflow
+            moved: arithmetic-overflow
             """,
             Reasons(doc));
     }
@@ -138,6 +139,7 @@ public class SessionTests
             lagged:
             assigned: empty-subquery
             argument:
+            moved:
             """,
             Reasons(doc));
     }

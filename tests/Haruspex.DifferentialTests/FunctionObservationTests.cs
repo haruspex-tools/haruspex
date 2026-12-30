@@ -172,7 +172,8 @@ public partial class FunctionObservationTests(SqlServerFixture server)
     {
         // The number is converted to bigint before the date is moved. Past bigint's range that conversion overflows: an error
         // (8115) with the options on, NULL with them off, even from NOT NULL columns. Within it (bigint's greatest value,
-        // money's and a decimal of 18 integer digits), the date overflows instead, which is an error (517) under any options.
+        // money's and a decimal of 18 integer digits), the date overflows instead, which is an error (517) under any options. SQL
+        // Server 2022 CU28 gave NULL for those four with the options off, as if it converted to int.
         const string Off = "SET ANSI_WARNINGS OFF; SET ARITHABORT OFF;";
         const string Table = """
             DECLARE @t TABLE (d380 decimal(38,0) NOT NULL, d190 decimal(19,0) NOT NULL, d180 decimal(18,0) NOT NULL, f float NOT NULL,

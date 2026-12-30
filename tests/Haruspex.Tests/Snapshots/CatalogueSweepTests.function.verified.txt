@@ -122,12 +122,12 @@ DATEADD(day, bt, dt) -> unknown refused: dbo.p120: DATEADD(day, bt, dt) is given
 DATEADD(day, ti, dt) -> date date
 DATEADD(day, si, dt) -> date date
 DATEADD(day, i, dt) -> date date
-DATEADD(day, bi, dt) -> date date
+DATEADD(day, bi, dt) -> date date null:arithmetic-overflow
 DATEADD(day, d52, dt) -> date date
 DATEADD(day, d380, dt) -> date date null:arithmetic-overflow
 DATEADD(day, d3838, dt) -> date date
 DATEADD(day, n102, dt) -> date date
-DATEADD(day, m, dt) -> date date
+DATEADD(day, m, dt) -> date date null:arithmetic-overflow
 DATEADD(day, sm, dt) -> date date
 DATEADD(day, f, dt) -> date date null:arithmetic-overflow
 DATEADD(day, r, dt) -> date date null:arithmetic-overflow
@@ -157,7 +157,7 @@ DATEADD(day, 2.50, dt) -> date date
 DATEADD(day, 'ab', dt) -> unknown refused: dbo.p156: DATEADD(day, '…', dt) is given varchar as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `DATEADD` takes.
 DATEADD(day, N'ab', dt) -> unknown refused: dbo.p157: DATEADD(day, N'…', dt) is given nvarchar as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `DATEADD` takes.
 DATEADD(day, 1e0, dt) -> date date
-DATEADD(day, $1, dt) -> date date
+DATEADD(day, $1, dt) -> date date null:arithmetic-overflow
 DATEPART(year, bt) -> unknown unsupported-expression: DATEPART(year, bt): a date of this type is not modelled.
 DATEPART(year, ti) -> int number/int32 {[-2147483648 2147483647]}
 DATEPART(year, si) -> int number/int32 {[-2147483648 2147483647]}
@@ -763,12 +763,12 @@ DATE_BUCKET(day, ti, dt) -> date date
 DATE_BUCKET(day, si, dt) -> date date
 DATE_BUCKET(day, i, dt) -> date date
 DATE_BUCKET(day, bi, dt) -> date date null:arithmetic-overflow
-DATE_BUCKET(day, d52, dt) -> date date null:arithmetic-overflow
+DATE_BUCKET(day, d52, dt) -> date date
 DATE_BUCKET(day, d380, dt) -> date date null:arithmetic-overflow
-DATE_BUCKET(day, d3838, dt) -> date date null:arithmetic-overflow
-DATE_BUCKET(day, n102, dt) -> date date null:arithmetic-overflow
+DATE_BUCKET(day, d3838, dt) -> date date
+DATE_BUCKET(day, n102, dt) -> date date
 DATE_BUCKET(day, m, dt) -> date date null:arithmetic-overflow
-DATE_BUCKET(day, sm, dt) -> date date null:arithmetic-overflow
+DATE_BUCKET(day, sm, dt) -> date date
 DATE_BUCKET(day, f, dt) -> date date null:arithmetic-overflow
 DATE_BUCKET(day, r, dt) -> date date null:arithmetic-overflow
 DATE_BUCKET(day, f24, dt) -> date date null:arithmetic-overflow
@@ -793,10 +793,10 @@ DATE_BUCKET(day, sv, dt) -> unknown refused: dbo.p791: DATE_BUCKET(day, sv, dt) 
 DATE_BUCKET(day, j, dt) -> unknown refused: dbo.p792: DATE_BUCKET(day, j, dt) is given json as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; write it without `DATE_BUCKET`.
 DATE_BUCKET(day, 1, dt) -> date date
 DATE_BUCKET(day, 12345, dt) -> date date
-DATE_BUCKET(day, 2.50, dt) -> date date null:arithmetic-overflow
+DATE_BUCKET(day, 2.50, dt) -> date date
 DATE_BUCKET(day, 'ab', dt) -> unknown refused: dbo.p796: DATE_BUCKET(day, '…', dt) is given varchar as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `DATE_BUCKET` takes.
 DATE_BUCKET(day, N'ab', dt) -> unknown refused: dbo.p797: DATE_BUCKET(day, N'…', dt) is given nvarchar as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `DATE_BUCKET` takes.
-DATE_BUCKET(day, 1e0, dt) -> date date null:arithmetic-overflow
+DATE_BUCKET(day, 1e0, dt) -> date date
 DATE_BUCKET(day, $1, dt) -> date date null:arithmetic-overflow
 SWITCHOFFSET(bt, '+01:00') -> unknown refused: dbo.p800: SWITCHOFFSET(bt, '…') is given bit as argument 1, which SQL Server refuses (error 206), so the procedure cannot be created; convert it to a type `SWITCHOFFSET` takes.
 SWITCHOFFSET(ti, '+01:00') -> unknown refused: dbo.p801: SWITCHOFFSET(ti, '…') is given tinyint as argument 1, which SQL Server refuses (error 206), so the procedure cannot be created; convert it to a type `SWITCHOFFSET` takes.

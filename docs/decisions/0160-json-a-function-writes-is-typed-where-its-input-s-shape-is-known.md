@@ -51,6 +51,9 @@ key's spelling, a shape that refers to itself), the outcome is unknown rather th
 JSON is read, as it is everywhere ([decision 0093](0093-a-column-s-json-is-part-of-its-type-completed-by-the-config.md)), as
 holding each key once. Typing the content makes `FOR JSON`'s nesting of both functions observable, so the tests now show it.
 
+**Amended** (30 Dec 2026). A write at an index of an object is now unknown. What is said of it above holds on SQL Server 2025, and not on 2022
+([decision 0293](0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md)).
+
 **See also:** [built-in functions](../built-in-functions.md), "JSON paths and UNISTR" and "Regular expressions";
 [decision 0097](0097-a-path-into-json-of-known-shape-is-walked-step-by-step.md);
 [decision 0157](0157-a-function-claims-what-holds-wherever-its-value-is-read.md).
