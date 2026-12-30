@@ -474,13 +474,16 @@ internal sealed partial class Typer
         }
         else
         {
+            // A query's column of another type or length is padded as it is converted to a fixed-length one.
             value = Typed(type, reasons, at);
-            if (output.Count > 0 && value.Shape is ScalarShape typed)
+            if (output.Count > 0 && Padded(value, type, at).Shape is ScalarShape typed)
             {
+                // What the queries' facts leave open is any value of the type, short ones included.
+                var atMost = (value.Shape as ScalarShape)?.Type.Facets;
                 var each = output.Select(c => c.Value.Shape is ScalarShape { Type: var own, BuiltIn: { } from } && Conversions.Preserves(Operand.OfType(from), type)
-                    ? own.Facets
+                    ? Moved(own.Facets, from, type)
                     : typed.Type.Facets).ToList();
-                value = value with { Shape = typed with { Type = typed.Type with { Facets = ScalarFacets.Widened(each, typed.Type.Facets) } } };
+                value = value with { Shape = typed with { Type = typed.Type with { Facets = ScalarFacets.Widened(each, atMost) } } };
             }
         }
 
@@ -490,9 +493,12 @@ internal sealed partial class Typer
             : value with { Digits = digits, ListConverted = converted };
     }
 
-    /// <summary>A value the server computes, of this type: never folded to a constant, so it counts its type's digits.</summary>
+    /// <summary>
+    /// A value the server computes, of this type: never folded to a constant, so it counts its type's digits. One of a fixed length is at most that long, since
+    /// what it was computed from may be short (<see cref="SqlTypes.AtMostItsLength"/>); what pads it says so (<see cref="OfLength"/>, <see cref="TypedPadded"/>).
+    /// </summary>
     private static Value Typed(ScalarType type, EquatableArray<IrNullReason> because, SourceLocation at) =>
-        Value.Computed(SqlTypes.ToConvertedShape(type, at), because);
+        Value.Computed(SqlTypes.AtMostItsLength(SqlTypes.ToConvertedShape(type, at)), because);
 
     private static IrFacets? WithValues(IrFacets? facets, IrValueSet? set)
     {

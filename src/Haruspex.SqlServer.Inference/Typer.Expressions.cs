@@ -179,6 +179,10 @@ internal sealed partial class Typer
 
     /// <summary>A value the server computes, of this type: never folded to a constant, so it counts its type's digits.</summary>
     private Value Typed(ScalarType type, EquatableArray<IrNullReason> because, TSqlFragment at) =>
+        Typed(type, because, At(at));
+
+    /// <summary>A value the server makes of this type or converts to it from another type or length, which pads it to a fixed length.</summary>
+    private Value TypedPadded(ScalarType type, EquatableArray<IrNullReason> because, TSqlFragment at) =>
         Value.Computed(SqlTypes.ToConvertedShape(type, At(at)), because);
 
     /// <summary>
@@ -543,6 +547,9 @@ internal sealed partial class Typer
             return mayBeNull && value.Digits.Most == 1 && IsNullCast(operand) ? value : value with { Digits = mayBeNull ? IntDigits.Unknown : IntDigits.OfType, Pieces = value.Pieces };
         }
 
+        // The server may leave out a conversion to the value's own type, so a short value may stay so.
+        if (TypeOf(value) == to && MayBeShort(value))
+            shape = SqlTypes.AtMostItsLength(shape);
         return Value.Computed(shape, NullReasons.Join(value.NullableBecause, ConversionReasons(summaries.Session, value, operand, to, fits, At(call), attempt)))
             with
         { Digits = IntDigits.OfType, Pieces = ConvertedPieces(value, to, shape, call) };
@@ -653,6 +660,10 @@ internal sealed partial class Typer
                 ? []
                 : NullReasons.Join(left.NullableBecause, right.NullableBecause),
             plus);
+
+        // The operands' own lengths are added, and nothing pads the sum: one of a short operand is as short.
+        if (type.IsFixedLength)
+            sum = SumOfLengths(sum, left, right, l, r, type, At(plus));
         if (l.IsBinary)
             return sum;
 
@@ -671,6 +682,22 @@ internal sealed partial class Typer
                 type.IsMax,
                 mayBeCut: !type.IsMax && l.Length + r.Length > type.Type.MostLength),
         };
+    }
+
+    /// <summary>
+    /// The sum of two values of fixed lengths, of its type alone (<paramref name="sum"/>), with the length that follows from theirs: its type's where each is padded, but for two
+    /// <c>nchar</c> values each short by the last code unit, whose sum is as short as both (observed: A_fixed_length_value_is_as_long_as_the_value_it_comes_from_and_no_claim_says_more).
+    /// </summary>
+    private static Value SumOfLengths(Value sum, Value left, Value right, ScalarType l, ScalarType r, ScalarType type, SourceLocation at)
+    {
+        if (MayBeShort(left) || MayBeShort(right) || l.Length + r.Length != type.Length)
+            return sum;
+        var padded = Padded(sum, type, at);
+        if (!type.IsNational || Fewest(left, l) + Fewest(right, r) >= type.Length - 1 || padded.Shape is not ScalarShape { Type.Facets: { MinLength: { } least } facets } scalar)
+            return padded;
+        return padded with { Shape = scalar.WithFacets(facets with { MinLength = least with { Value = Fewest(left, l) + Fewest(right, r) } }), Digits = sum.Digits, Pieces = sum.Pieces };
+
+        static int Fewest(Value value, ScalarType type) => value.Shape is ScalarShape { Type.Facets.Length.IsFixed: true } ? type.Length : type.Length - 1;
     }
 
     // ---- arithmetic ---------------------------------------------------------------------------------------------------

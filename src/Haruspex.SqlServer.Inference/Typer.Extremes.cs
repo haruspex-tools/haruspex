@@ -26,7 +26,7 @@ internal sealed partial class Typer
         if (types.Count < values.Count || ExtremeType(types) is not { } type)
             return NotModelled(call, "GREATEST or LEAST of values of different kinds is not modelled.");
         var extreme = Typed(type, values.All(v => v.NullableBecause.Count > 0) ? Reasons(values) : [], call);
-        return values.Any(v => PaddingCut(v, type, HasTwoChars(values))) ? Unfixed(extreme) : extreme;
+        return OfLength(extreme, values, type, At(call), HasTwoChars(values));
     }
 
     private static ScalarType? ExtremeType(List<ScalarType> types)

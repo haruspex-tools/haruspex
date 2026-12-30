@@ -650,6 +650,10 @@ internal sealed partial class Typer(
         var collated = value.Shape is UnknownShape ? value : TypeOf(value) switch
         {
             { IsString: true, IsNational: true } => value,
+            // A table's own column is as it is stored; a computed value may lose its trailing spaces while the caller's ANSI_PADDING is off
+            // (observed: A_fixed_length_value_is_as_long_as_the_value_it_comes_from_and_no_claim_says_more).
+            { IsString: true } type when !MayBeShort(value) && Strip(expression) is ColumnReferenceExpression column && binder.Resolve(column, scope.Bound) is TableColumn { Column.IsComputed: false } =>
+                TypedPadded(type, value.NullableBecause, expression),
             { IsString: true } type => Typed(type, value.NullableBecause, expression),
             _ => NotModelled(expression, "COLLATE of a value that is not a string is not modelled."),
         };

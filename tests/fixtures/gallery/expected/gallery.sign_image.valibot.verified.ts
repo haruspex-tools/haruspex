@@ -17,6 +17,6 @@ export type SignImage = v.InferOutput<typeof SignImageSchema>
 
 /** gallery.sign_image: what its OUTPUT parameters hold when it ends. */
 export const SignImageOutputSchema = v.object({
-  signature: v.nullable(v.pipe(v.instance(Buffer), v.length(32))),
+  signature: v.nullable(v.pipe(v.instance(Buffer), v.maxLength(32))),
 })
 export type SignImageOutput = v.InferOutput<typeof SignImageOutputSchema>

@@ -248,8 +248,8 @@ internal sealed partial class Typer
             ?? (!fallback.IsLiveJson && OperandOf(fallback, parameters[2]) is { } from && Conversions.Converts(from, type));
         EquatableArray<IrNullReason> because = [.. value.NullableBecause, .. offsetBecause, .. itself ? [] : fallback.NullableBecause];
         if (itself)
-            return Typed(type, because, call);
-        return Typed(type, NullReasons.Join(because, ConversionReasons(summaries.Session, fallback, parameters[2], type, fits, At(call))), call);
+            return OfLength(Typed(type, because, call), [value], type, At(call), beside: false);
+        return OfLength(Typed(type, NullReasons.Join(because, ConversionReasons(summaries.Session, fallback, parameters[2], type, fits, At(call))), call), [value, fallback], type, At(call), beside: false);
     }
 
     /// <summary>

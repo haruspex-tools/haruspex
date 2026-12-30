@@ -118,6 +118,9 @@ public sealed record ScalarType(BuiltInType Type, int Length = 0, int Precision 
     /// <summary>Whether its length varies.</summary>
     public bool IsVarying => Type.IsVarying;
 
+    /// <summary>Whether it is a string or binary type of a fixed length: <c>char(n)</c>, <c>nchar(n)</c> or <c>binary(n)</c>.</summary>
+    public bool IsFixedLength => !IsVarying && !IsMax && (IsBinary || IsString);
+
     /// <summary>
     /// Whether a nullable column of it, created while <c>ANSI_PADDING</c> is off, keeps its values with their padding cut:
     /// <c>char(n)</c> its trailing spaces, in every collation, and <c>binary(n)</c> its trailing zeros. <c>nchar(n)</c> pads

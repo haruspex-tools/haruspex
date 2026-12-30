@@ -208,7 +208,7 @@ internal sealed partial class Walker
             {
                 start.Add(new(name, WithDefault(parameter, live
                     ? new Value(content, [.. because], IsLiveJson: true) { IsLongJson = true, IsTypeJson = true }
-                    : Value.Computed(new JsonTextShape(content) { Text = variableShapes[name] as ScalarShape }, because))));
+                    : Value.Computed(new JsonTextShape(content) { Text = SqlTypes.AtMostWherePassedShort(variableShapes[name]) as ScalarShape }, because))));
                 continue;
             }
 
@@ -219,7 +219,8 @@ internal sealed partial class Walker
                 continue;
             }
 
-            start.Add(new(name, Value.Computed(variableShapes[name], because, live) with { Pieces = passed?.Pieces, IsLongJson = live && variableShapes[name] is UnknownShape, IsTypeJson = live ? variableShapes[name] is UnknownShape : null }));
+            // A call in SQL may give it a short value of its own type, which isn't padded.
+            start.Add(new(name, Value.Computed(SqlTypes.AtMostWherePassedShort(variableShapes[name]), because, live) with { Pieces = passed?.Pieces, IsLongJson = live && variableShapes[name] is UnknownShape, IsTypeJson = live ? variableShapes[name] is UnknownShape : null }));
         }
 
         body = statements;
@@ -743,7 +744,7 @@ internal sealed partial class Walker
         var because = shape is UnknownShape unknown ? NullReasons.Join(value.NullableBecause, [new IrNullReason(IrNullRule.Unknown, unknown.At.ToString())]) : Converting(value, shape, at, summaries.Session, expression);
         var assigned = Unchecked(shape, value) is { } passed
             ? Value.Unknown(passed)
-            : Value.Computed(shape, because, old.IsLiveJson || IsVector(shape)) with { IsLongJson = old.IsLongJson, Pieces = keepsText ? Kept(value, shape) : null };
+            : Value.Computed(GivenItsOwnType(value, shape), because, old.IsLiveJson || IsVector(shape)) with { IsLongJson = old.IsLongJson, Pieces = keepsText ? Kept(value, shape) : null };
         state = state.WithVariable(name, definitely ? assigned : Value.Join(old, assigned, at, name.Text));
         if (state.Json.TryGetValue(new VariableSlot(name), out var slot))
         {

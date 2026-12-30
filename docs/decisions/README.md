@@ -236,6 +236,7 @@ no record was deleted to make them.
 | [0268](0268-a-declared-not-null-holds-only-where-the-server-checks-it.md) | 29 Dec 2026 | A declared `NOT NULL` holds only where the server checks it |
 | [0273](0273-a-generated-check-holds-every-fact-the-ir-has.md) | 29 Dec 2026 | A generated check holds every fact the IR has, and a sent value's type holds what the check takes |
 | [0277](0277-ansi-nulls-off-is-read-by-each-form-s-own-rule.md) | 29 Dec 2026 | ANSI_NULLS off is read by each form's own rule |
+| [0285](0285-an-exact-length-is-a-fact-of-the-value.md) | 30 Dec 2026 | An exact length is a fact of the value, not of its type |
 
 ## Writing a record
 

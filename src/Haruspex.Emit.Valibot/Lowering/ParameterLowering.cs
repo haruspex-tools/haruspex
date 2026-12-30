@@ -59,7 +59,7 @@ internal static class ParameterLowering
             return null;
         var properties = outputs.Select(p =>
         {
-            var value = types.Type(p.Type, IrEncoding.Rowset);
+            var value = types.Type(OutputParameterTypes.Returned(p), IrEncoding.Rowset);
             value = p.Type is IrUnknownType ? value : value.Nullable();
             return new ValibotProperty(Key(p), (p.HasDefault ? value.Optional() : value).Described(p.Description)) { Description = p.Description };
         }).ToList();

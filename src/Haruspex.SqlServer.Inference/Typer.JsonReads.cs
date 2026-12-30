@@ -213,15 +213,14 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// The type an OPENJSON WITH column of <paramref name="declared"/> gives: an <c>nchar(n)</c> is not padded, so it is at most n,
-    /// with no least length, where a <c>char(n)</c> is exactly n (observed: Openjson_with_does_not_pad_nchar_but_pads_char). A
+    /// The type an OPENJSON WITH column of <paramref name="declared"/> gives: an <c>nchar(n)</c> and a <c>binary(n)</c> are not padded, so each is at most n,
+    /// with no least length, where a <c>char(n)</c> is exactly n (observed: Openjson_with_does_not_pad_nchar_but_pads_char,
+    /// A_fixed_length_value_is_as_long_as_the_value_it_comes_from_and_no_claim_says_more). A
     /// value that is already n long, as an <c>nchar(n)</c> column through FOR JSON is, keeps its fixed length through the
     /// identity conversion (<see cref="Converted"/>).
     /// </summary>
     internal static Shape Unpadded(Shape declared) =>
-        declared is ScalarShape { Type.Facets: { Length: { } length } facets, BuiltIn.Type: var type } scalar && type == BuiltInType.NChar
-            ? scalar.WithFacets(facets with { Length = length with { IsFixed = false }, MinLength = null })
-            : declared;
+        SqlTypes.AtMostWherePassedShort(declared);
 
     /// <summary>
     /// An OPENJSON WITH column of <paramref name="declared"/> where nothing more is known of what its path finds: of that type,
