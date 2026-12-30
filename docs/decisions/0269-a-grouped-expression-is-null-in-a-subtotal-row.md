@@ -31,7 +31,7 @@ column only passes another on, so some refusals go unsaid (8120, 8121, 8127, 145
 
 **What it costs.** Less is claimed than the server gives in these:
 
-- `CASE WHEN GROUPING(x) = 1 THEN 'all' ELSE x END` and `HAVING GROUPING(x) = 0`, as for a plain column, since nothing is taken from `GROUPING`;
+- `CASE WHEN GROUPING(x) = 1 THEN 'all' ELSE x END` and `HAVING GROUPING(x) = 0`, until [decision 0283](0283-grouping-proves-that-a-row-does-not-total-over-an-item.md), which takes the reason away there;
 - `HAVING x IS NOT NULL` and `CASE WHEN x IS NOT NULL THEN x ELSE 'all' END`, where `x` is an expression;
 - an expression in every set of a `GROUPING SETS`, or listed both beside the subtotals and in them;
 - `ISNULL((SELECT x), 'all')`, since nothing in a query inside counts as surely a grouped one;

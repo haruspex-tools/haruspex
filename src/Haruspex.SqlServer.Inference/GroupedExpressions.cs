@@ -32,6 +32,11 @@ internal sealed class GroupedExpressions
     /// </summary>
     private readonly HashSet<string> always = new(StringComparer.Ordinal);
 
+    private readonly Dictionary<string, Item> listed = new(StringComparer.Ordinal);
+
+    /// <summary>What each item reads, with its key, or null where that isn't known.</summary>
+    private readonly List<(string? Key, List<Resolution> Reads)> reads = [];
+
     private readonly Dictionary<ScalarExpression, string?> keys = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<ScalarExpression, bool> answers = new(ReferenceEqualityComparer.Instance);
 
@@ -52,9 +57,13 @@ internal sealed class GroupedExpressions
         foreach (var item in items.Found)
         {
             var by = Typer.Strip(item.Expression);
+            var itself = KeyOf(by, scope);
+            reads.Add((itself, Reads(by)));
+            if (itself is not null)
+                listed.TryAdd(itself, new Item(itself, by is ColumnReferenceExpression read ? binder.Resolve(read, scope) : null));
             if (by is ColumnReferenceExpression { Collation: null } column)
                 alone.Add(binder.Resolve(column, scope));
-            else if (KeyOf(by, scope) is not { } key)
+            else if (itself is not { } key)
                 continue;
             else if (!plain.Contains(item))
                 rolled.Add(key);
@@ -62,11 +71,11 @@ internal sealed class GroupedExpressions
                 always.Add(key);
         }
 
-        IEnumerable<Resolution> Reads(ScalarExpression expression)
+        List<Resolution> Reads(ScalarExpression expression)
         {
             var parts = new Parts();
             expression.Accept(parts);
-            return parts.Columns.Select(c => binder.Resolve(c.Column, scope));
+            return [.. parts.Columns.Select(c => binder.Resolve(c.Column, scope))];
         }
     }
 
@@ -100,6 +109,28 @@ internal sealed class GroupedExpressions
         if (!answers.TryGetValue(expression, out var answer))
             answers[expression] = answer = expression is not ColumnReferenceExpression && Read(expression, scope);
         return answer;
+    }
+
+    /// <summary>The item an expression surely is, written as it is but for white space, comments and the case of a function's name; null for any other.</summary>
+    /// <param name="expression">The expression.</param>
+    /// <param name="scope">The scope it stands in.</param>
+    public Item? ItemOf(ScalarExpression expression, QueryScope scope) =>
+        Typer.Strip(expression) is not Literal and var bare && KeyOf(bare, scope) is { } key ? listed.GetValueOrDefault(key) : null;
+
+    /// <summary>
+    /// Those of the items proved that are the group's own value in the row. A column alone is. An expression is worked out from another item that reads a column of its own, with NULL for it where the row
+    /// totals over that, so the row must be proved not to total over any such item (observed:
+    /// <c>GroupingProofObservationTests.An_expression_that_shares_a_column_with_an_item_that_is_totalled_over_is_null_with_grouping_0</c>). One worked out so may be a value too, which the group's
+    /// own isn't, so an expression that isn't null shows nothing of another (observed: <c>GroupingProofObservationTests.One_worked_out_from_an_item_that_is_totalled_over_may_be_a_value_the_group_lacks</c>).
+    /// </summary>
+    /// <param name="kept">The items that the row doesn't total over.</param>
+    /// <param name="notNull">The items that aren't null in it.</param>
+    public IEnumerable<Item> OwnValues(IReadOnlySet<Item> kept, IReadOnlySet<Item> notNull)
+    {
+        return kept.Union(notNull).Where(item => item.Column is not null || !reads.Any(other => other.Key != item.Key
+            && !IsThere(other.Key) && other.Reads.Any(o => reads.First(r => r.Key == item.Key).Reads.Any(r => MayShare(r, o)))));
+
+        bool IsThere(string? key) => key is not null && listed[key] is var item && (kept.Contains(item) || (item.Column is not null && notNull.Contains(item)));
     }
 
     private bool Read(ScalarExpression expression, QueryScope scope)
@@ -183,6 +214,28 @@ internal sealed class GroupedExpressions
     }
 
     private static bool Holds(TSqlFragment outer, TSqlFragment inner) => inner.FirstTokenIndex >= outer.FirstTokenIndex && inner.LastTokenIndex <= outer.LastTokenIndex;
+
+    /// <summary>What a query is grouped by, once however often it is listed. Two are one only where they are the same object.</summary>
+    /// <param name="key">Its key.</param>
+    /// <param name="column">What it binds to where it is a column alone; null for an expression.</param>
+    public sealed class Item(string key, Resolution? column)
+    {
+        /// <summary>What <see cref="KeyOf"/> gives for it.</summary>
+        public string Key { get; } = key;
+
+        /// <summary>What it binds to where it is a column alone; null for an expression.</summary>
+        public Resolution? Column { get; } = column;
+
+        /// <summary>Whether it is this column alone.</summary>
+        /// <param name="source">The source the column is read through.</param>
+        /// <param name="of">The column's key among the source's.</param>
+        public bool Is(BoundSource source, ColumnKey of) => Column switch
+        {
+            TableColumn c => ReferenceEquals(c.Source, source) && ColumnKey.Of(c) == of,
+            RelationColumn { Ordinal: >= 0 } c => ReferenceEquals(c.Source, source) && ColumnKey.Of(c) == of,
+            _ => false,
+        };
+    }
 
     private sealed class Items : TSqlFragmentVisitor
     {

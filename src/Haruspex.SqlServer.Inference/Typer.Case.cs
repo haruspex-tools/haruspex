@@ -53,6 +53,9 @@ internal sealed partial class Typer
     {
         bool Impossible(Func<ScalarExpression, bool> target) => (Possible(condition, target) & took) == Truth.None;
 
+        if (scope.Facts.GroupedBy(scope.Query) is { } grouped)
+            ProveItems(condition, took, scope, grouped, found);
+
         // Each column, variable and aggregate once, however often the condition names it: the answer is the same, and each asks for the whole condition.
         var columns = new HashSet<(BoundSource, ColumnKey)>(new SourceAndKey());
         var variables = new HashSet<VariableResolution>();

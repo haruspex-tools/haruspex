@@ -413,7 +413,7 @@ internal sealed partial class Typer
             value = value.WithNullableBecause(NullReasons.Join(value.NullableBecause, [new IrNullReason(optional.IsApplied ? IrNullRule.UnmatchedLateralRow : IrNullRule.UnmatchedRow, optional.At.ToString())]));
         if (Unmatched(source, scope) is { } unmatched && value.Shape is not UnknownShape)
             value = value.WithNullableBecause(NullReasons.Join(value.NullableBecause, [unmatched]));
-        if (Rolled(source, scope) is { } rolled && value.Shape is not UnknownShape)
+        if (Rolled(source, ordinal < 0 ? null : new RelationColumnKey(ordinal), scope) is { } rolled && value.Shape is not UnknownShape)
             value = value.WithNullableBecause(NullReasons.Join(value.NullableBecause, [rolled]));
 
         // A CASE branch that tested this very value proves it, whatever made it nullable (Typer.Case.cs), unless the server may

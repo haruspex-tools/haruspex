@@ -183,6 +183,10 @@ internal sealed class ReadScope
     public ReadScope InAggregate() =>
         new(Bound, State, Sources, Named, Facts, Query, Aggregating.Add(Query), FoldingMoot, LengthMoot, WrittenAsJson, ReturnedAsRows, Sent, Output, Fetched, OnPathSteps);
 
+    /// <summary>This scope reading, in a row that doesn't total over it, an expression <paramref name="query"/> is grouped by: its columns are the group's own, as an aggregate's are.</summary>
+    public ReadScope OfTheGroup(QuerySpecification query) =>
+        new(Bound, State, Sources, Named, Facts, Query, Aggregating.Add(query), FoldingMoot, LengthMoot, WrittenAsJson, ReturnedAsRows, Sent, Output, Fetched, OnPathSteps);
+
     /// <summary>
     /// This scope reading what a <c>PIVOT</c> or <c>UNPIVOT</c> computes over its input: inside no query's select list, so no
     /// enclosing query's <c>GROUP BY</c>, <c>HAVING</c> or window reaches its aggregate, which groups as the operator does.

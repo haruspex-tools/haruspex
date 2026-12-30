@@ -247,6 +247,7 @@ no record was deleted to make them.
 | [0280](0280-the-graph-says-how-far-each-doubt-goes.md) | 30 Dec 2026 | The graph says how far each doubt goes |
 | [0281](0281-what-each-statement-does-to-what-it-names-is-a-closed-list.md) | 29 Dec 2026 | What each statement does to what it names is a closed list |
 | [0282](0282-a-warning-comes-only-from-the-reading-that-settled.md) | 29 Dec 2026 | A warning comes only from the reading that settled |
+| [0283](0283-grouping-proves-that-a-row-does-not-total-over-an-item.md) | 29 Dec 2026 | GROUPING proves that a row doesn't total over an item |
 | [0284](0284-a-parameter-holds-its-argument-until-the-body-assigns-it.md) | 30 Dec 2026 | A parameter holds its argument until the body assigns it |
 | [0285](0285-an-exact-length-is-a-fact-of-the-value.md) | 30 Dec 2026 | An exact length is a fact of the value, not of its type |
 | [0286](0286-a-number-in-a-url-may-be-a-fixed-path-s-digits.md) | 30 Dec 2026 | A number in a URL may be a fixed path's digits |

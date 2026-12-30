@@ -4,11 +4,11 @@ A null rule, `IrNullRule.SubtotalRow` in the IR's model. A value may be null, or
 
 ## What it means
 
-It is a grouped column or expression, and the query adds subtotal rows, which total over it and hold NULL in it (super-aggregate rows: `ROLLUP`, `CUBE`, `GROUPING SETS`), whatever the filters proved of it.
+It is a grouped column or expression, and the query adds subtotal rows, which total over it and hold NULL in it (super-aggregate rows: `ROLLUP`, `CUBE`, `GROUPING SETS`), unless a test shows that the row doesn't.
 
 A grouped expression is null as a whole there, though what it is made of never is: `ISNULL(label, 'none')` under `GROUP BY ROLLUP (ISNULL(label, 'none'))` gives NULL in the subtotal row. To give that row a value of its own, put an
-`ISNULL` around the whole expression.
-
+`ISNULL` around the whole expression, or test `GROUPING`: `CASE WHEN GROUPING(x) = 1 THEN 'all' ELSE x END` doesn't have this reason
+([decision 0283](../decisions/0283-grouping-proves-that-a-row-does-not-total-over-an-item.md)).
 
 ## What it rests on
 
