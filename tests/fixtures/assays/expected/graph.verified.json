@@ -1,0 +1,140 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:assay.at_two_places",
+      "kind": "function",
+      "name": "assay.at_two_places",
+      "definitions": [
+        {
+          "at": "functions/at_two_places.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:assay.attempted_readings",
+      "kind": "procedure",
+      "name": "assay.attempted_readings",
+      "definitions": [
+        {
+          "at": "procedures/attempted_readings.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:assay.exact_readings",
+      "kind": "procedure",
+      "name": "assay.exact_readings",
+      "definitions": [
+        {
+          "at": "procedures/exact_readings.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:assay.rounded_readings",
+      "kind": "procedure",
+      "name": "assay.rounded_readings",
+      "definitions": [
+        {
+          "at": "procedures/rounded_readings.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:assay.sample",
+      "kind": "table",
+      "name": "assay.sample",
+      "definitions": [
+        {
+          "at": "tables/sample.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:assay.silent_rounding",
+      "kind": "procedure",
+      "name": "assay.silent_rounding",
+      "definitions": [
+        {
+          "at": "procedures/silent_rounding.sql:3:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:assay.attempted_readings",
+      "kind": "reads",
+      "to": "object:assay.sample",
+      "sites": [
+        {
+          "at": "procedures/attempted_readings.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:assay.exact_readings",
+      "kind": "reads",
+      "to": "object:assay.sample",
+      "sites": [
+        {
+          "at": "procedures/exact_readings.sql:21:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/exact_readings.sql:25:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:assay.rounded_readings",
+      "kind": "executes",
+      "to": "object:assay.at_two_places",
+      "sites": [
+        {
+          "at": "procedures/rounded_readings.sql:26:13",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:assay.rounded_readings",
+      "kind": "reads",
+      "to": "object:assay.sample",
+      "sites": [
+        {
+          "at": "procedures/rounded_readings.sql:25:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/rounded_readings.sql:30:38",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/rounded_readings.sql:36:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:assay.silent_rounding",
+      "kind": "reads",
+      "to": "object:assay.sample",
+      "sites": [
+        {
+          "at": "procedures/silent_rounding.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

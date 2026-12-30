@@ -1,0 +1,335 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:hr.salesperson",
+      "kind": "table",
+      "name": "hr.salesperson",
+      "definitions": [
+        {
+          "at": "tables/salesperson.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:sales.archive_orders",
+      "kind": "procedure",
+      "name": "sales.archive_orders",
+      "definitions": [
+        {
+          "at": "procedures/archive_orders.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:sales.customer",
+      "kind": "table",
+      "name": "sales.customer",
+      "definitions": [
+        {
+          "at": "tables/customer.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:sales.get_order",
+      "kind": "procedure",
+      "name": "sales.get_order",
+      "definitions": [
+        {
+          "at": "procedures/get_order.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:sales.list_customer_orders",
+      "kind": "procedure",
+      "name": "sales.list_customer_orders",
+      "definitions": [
+        {
+          "at": "procedures/list_customer_orders.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:sales.list_customers",
+      "kind": "procedure",
+      "name": "sales.list_customers",
+      "definitions": [
+        {
+          "at": "procedures/list_customers.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:sales.list_orders",
+      "kind": "procedure",
+      "name": "sales.list_orders",
+      "definitions": [
+        {
+          "at": "procedures/list_orders.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:sales.order",
+      "kind": "table",
+      "name": "sales.order",
+      "definitions": [
+        {
+          "at": "tables/order.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:sales.order_line",
+      "kind": "table",
+      "name": "sales.order_line",
+      "definitions": [
+        {
+          "at": "tables/order_line.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:sales.order_report",
+      "kind": "procedure",
+      "name": "sales.order_report",
+      "definitions": [
+        {
+          "at": "procedures/order_report.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:sales.product",
+      "kind": "table",
+      "name": "sales.product",
+      "definitions": [
+        {
+          "at": "tables/product.sql:1:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:sales.archive_orders",
+      "kind": "reads",
+      "to": "object:sales.order",
+      "sites": [
+        {
+          "at": "procedures/archive_orders.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.get_order",
+      "kind": "reads",
+      "to": "object:hr.salesperson",
+      "sites": [
+        {
+          "at": "procedures/get_order.sql:37:15",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.get_order",
+      "kind": "reads",
+      "to": "object:sales.customer",
+      "sites": [
+        {
+          "at": "procedures/get_order.sql:36:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.get_order",
+      "kind": "reads",
+      "to": "object:sales.order",
+      "sites": [
+        {
+          "at": "procedures/get_order.sql:35:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.get_order",
+      "kind": "reads",
+      "to": "object:sales.order_line",
+      "sites": [
+        {
+          "at": "procedures/get_order.sql:29:21",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.get_order",
+      "kind": "reads",
+      "to": "object:sales.product",
+      "sites": [
+        {
+          "at": "procedures/get_order.sql:30:21",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.list_customer_orders",
+      "kind": "reads",
+      "to": "object:sales.customer",
+      "sites": [
+        {
+          "at": "procedures/list_customer_orders.sql:19:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.list_customer_orders",
+      "kind": "reads",
+      "to": "object:sales.order",
+      "sites": [
+        {
+          "at": "procedures/list_customer_orders.sql:15:17",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.list_customers",
+      "kind": "reads",
+      "to": "object:sales.customer",
+      "sites": [
+        {
+          "at": "procedures/list_customers.sql:11:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.list_orders",
+      "kind": "reads",
+      "to": "object:hr.salesperson",
+      "sites": [
+        {
+          "at": "procedures/list_orders.sql:20:17",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.list_orders",
+      "kind": "reads",
+      "to": "object:sales.customer",
+      "sites": [
+        {
+          "at": "procedures/list_orders.sql:17:12",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.list_orders",
+      "kind": "reads",
+      "to": "object:sales.order",
+      "sites": [
+        {
+          "at": "procedures/list_orders.sql:16:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.list_orders",
+      "kind": "reads",
+      "to": "object:sales.order_line",
+      "sites": [
+        {
+          "at": "procedures/list_orders.sql:18:11",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.list_orders",
+      "kind": "reads",
+      "to": "object:sales.product",
+      "sites": [
+        {
+          "at": "procedures/list_orders.sql:19:11",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.order_report",
+      "kind": "reads",
+      "to": "object:sales.customer",
+      "sites": [
+        {
+          "at": "procedures/order_report.sql:13:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.order_report",
+      "kind": "reads",
+      "to": "object:sales.order",
+      "sites": [
+        {
+          "at": "procedures/order_report.sql:12:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.order_report",
+      "kind": "reads",
+      "to": "object:sales.order_line",
+      "sites": [
+        {
+          "at": "procedures/order_report.sql:14:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:sales.order_report",
+      "kind": "reads",
+      "to": "object:sales.product",
+      "sites": [
+        {
+          "at": "procedures/order_report.sql:15:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    {
+      "in": "object:sales.order_report",
+      "at": "procedures/order_report.sql:16:11",
+      "reason": "missing-object",
+      "scope": "any",
+      "names": [
+        {
+          "set": "object",
+          "schema": "sales",
+          "name": "voucher"
+        }
+      ]
+    }
+  ],
+  "unread": []
+}

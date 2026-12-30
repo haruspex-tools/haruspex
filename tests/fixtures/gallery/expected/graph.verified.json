@@ -1,0 +1,215 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:gallery.add_image",
+      "kind": "procedure",
+      "name": "gallery.add_image",
+      "definitions": [
+        {
+          "at": "procedures/add_image.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gallery.get_image",
+      "kind": "procedure",
+      "name": "gallery.get_image",
+      "definitions": [
+        {
+          "at": "procedures/get_image.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gallery.get_image_json",
+      "kind": "procedure",
+      "name": "gallery.get_image_json",
+      "definitions": [
+        {
+          "at": "procedures/get_image_json.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gallery.image_facts",
+      "kind": "procedure",
+      "name": "gallery.image_facts",
+      "definitions": [
+        {
+          "at": "procedures/image_facts.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gallery.legacy_scan",
+      "kind": "table",
+      "name": "gallery.legacy_scan",
+      "definitions": [
+        {
+          "at": "tables/legacy_scan.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gallery.list_scans",
+      "kind": "procedure",
+      "name": "gallery.list_scans",
+      "definitions": [
+        {
+          "at": "procedures/list_scans.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gallery.list_scans_json",
+      "kind": "procedure",
+      "name": "gallery.list_scans_json",
+      "definitions": [
+        {
+          "at": "procedures/list_scans_json.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gallery.list_versions",
+      "kind": "procedure",
+      "name": "gallery.list_versions",
+      "definitions": [
+        {
+          "at": "procedures/list_versions.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gallery.product_image",
+      "kind": "table",
+      "name": "gallery.product_image",
+      "definitions": [
+        {
+          "at": "tables/product_image.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gallery.sign_image",
+      "kind": "procedure",
+      "name": "gallery.sign_image",
+      "definitions": [
+        {
+          "at": "procedures/sign_image.sql:1:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:gallery.add_image",
+      "kind": "reads",
+      "to": "object:gallery.product_image",
+      "sites": [
+        {
+          "at": "procedures/add_image.sql:6:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gallery.add_image",
+      "kind": "writes",
+      "to": "object:gallery.product_image",
+      "sites": [
+        {
+          "at": "procedures/add_image.sql:2:13",
+          "certainty": "sure",
+          "operations": [
+            "insert"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:gallery.get_image",
+      "kind": "reads",
+      "to": "object:gallery.product_image",
+      "sites": [
+        {
+          "at": "procedures/get_image.sql:3:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gallery.get_image_json",
+      "kind": "reads",
+      "to": "object:gallery.product_image",
+      "sites": [
+        {
+          "at": "procedures/get_image_json.sql:3:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gallery.image_facts",
+      "kind": "reads",
+      "to": "object:gallery.product_image",
+      "sites": [
+        {
+          "at": "procedures/image_facts.sql:24:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gallery.list_scans",
+      "kind": "reads",
+      "to": "object:gallery.legacy_scan",
+      "sites": [
+        {
+          "at": "procedures/list_scans.sql:2:65",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gallery.list_scans_json",
+      "kind": "reads",
+      "to": "object:gallery.legacy_scan",
+      "sites": [
+        {
+          "at": "procedures/list_scans_json.sql:2:31",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gallery.list_versions",
+      "kind": "reads",
+      "to": "object:gallery.product_image",
+      "sites": [
+        {
+          "at": "procedures/list_versions.sql:2:33",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gallery.sign_image",
+      "kind": "reads",
+      "to": "object:gallery.product_image",
+      "sites": [
+        {
+          "at": "procedures/sign_image.sql:3:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

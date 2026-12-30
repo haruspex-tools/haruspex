@@ -5,6 +5,7 @@ using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 using Haruspex.Tests.Cli;
+using Haruspex.Tests.Graph;
 using Haruspex.Tests.Snapshotting;
 
 namespace Haruspex.Tests.Fixtures;
@@ -64,7 +65,7 @@ public class FixtureSnapshotTests
 
         // The rows SQL Server returned (RecordedRowsTests), of each procedure that has a run to keep, which only a server can say.
         Assert.Empty(Snapshots(expected, RowsSuffix).Except(procedures, StringComparer.Ordinal));
-        Assert.DoesNotContain(Reviewed(expected), f => !f.EndsWith(RowsSuffix, StringComparison.Ordinal) && !SnapshotSuffixes.Any(suffix => f.EndsWith(suffix, StringComparison.Ordinal)));
+        Assert.DoesNotContain(Reviewed(expected), f => f != GraphSnapshotTests.File && !f.EndsWith(RowsSuffix, StringComparison.Ordinal) && !SnapshotSuffixes.Any(suffix => f.EndsWith(suffix, StringComparison.Ordinal)));
     }
 
     // A project is run as a user runs it, through the CLI in its folder with its config, and its expected/ holds what that
@@ -85,7 +86,7 @@ public class FixtureSnapshotTests
         var written = ProjectOutputs(outDir.Path).ToList();
         foreach (var (file, snapshot, extension) in written)
             Snapshot.Match(File.ReadAllText(Path.Combine(outDir.Path, file)), project.Expected, snapshot, extension);
-        Assert.Equal(written.Select(o => $"{o.Snapshot}.verified.{o.Extension}").Order(StringComparer.Ordinal), Reviewed(project.Expected));
+        Assert.Equal(written.Select(o => $"{o.Snapshot}.verified.{o.Extension}").Append(GraphSnapshotTests.File).Order(StringComparer.Ordinal), Reviewed(project.Expected));
     }
 
     // A snapshot is named for what it holds, the IR or the Zod of one procedure, not for the test that checks it, so that

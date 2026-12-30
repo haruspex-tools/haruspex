@@ -58,6 +58,20 @@ public static class TypeMethods
     /// <summary>Each method listed of a system CLR type, with how many arguments it takes.</summary>
     public static IEnumerable<(string Type, string Method, int Arguments)> Listed => OfClr.SelectMany(t => t.Value.Select(m => (t.Key, m.Name, m.Arguments)));
 
+    /// <summary>The properties of the system CLR types, as the documentation gives them.</summary>
+    private static readonly HashSet<string> Properties = new(StringComparer.Ordinal) { "HasM", "HasZ", "IsNull", "Lat", "Long", "M", "STSrid", "STX", "STY", "Z" };
+
+    /// <summary>Whether a type of the system's has a method of this name and number of arguments, one that changes a column (<see cref="Changes"/>) among them. A CLR type of the project's may have one too.</summary>
+    /// <param name="method">The name as written.</param>
+    /// <param name="arguments">How many arguments the call gives.</param>
+    public static bool IsSystems(string method, int arguments) =>
+        XmlMethods.Named(method) is not null || (method == "modify" && arguments is 1 or 2) || (arguments == 3 && method.Equals("WRITE", StringComparison.OrdinalIgnoreCase))
+        || OfClr.Values.Any(methods => methods.Contains((method, arguments)));
+
+    /// <summary>Whether a type of the system's has a property of this name. A CLR type of the project's may have one too.</summary>
+    /// <param name="property">The name as written.</param>
+    public static bool IsSystems(string property) => Properties.Contains(property);
+
     /// <summary>The type whose methods are known that a column is of; null for one that has none, and for a CLR type of the project's, whose methods the source doesn't give.</summary>
     /// <param name="type">The type as declared; null where there is none.</param>
     public static string? Of(SqlType? type) => type switch

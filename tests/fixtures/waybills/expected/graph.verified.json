@@ -1,0 +1,284 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:ship.book_slot",
+      "kind": "procedure",
+      "name": "ship.book_slot",
+      "definitions": [
+        {
+          "at": "procedures/book_slot.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.closed_route",
+      "kind": "procedure",
+      "name": "ship.closed_route",
+      "definitions": [
+        {
+          "at": "procedures/closed_route.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.coded_lines",
+      "kind": "procedure",
+      "name": "ship.coded_lines",
+      "definitions": [
+        {
+          "at": "procedures/coded_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.count_boxes",
+      "kind": "procedure",
+      "name": "ship.count_boxes",
+      "definitions": [
+        {
+          "at": "procedures/count_boxes.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.dated_slot",
+      "kind": "procedure",
+      "name": "ship.dated_slot",
+      "definitions": [
+        {
+          "at": "procedures/dated_slot.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.dispatch",
+      "kind": "procedure",
+      "name": "ship.dispatch",
+      "definitions": [
+        {
+          "at": "procedures/dispatch.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.early_exit",
+      "kind": "procedure",
+      "name": "ship.early_exit",
+      "definitions": [
+        {
+          "at": "procedures/early_exit.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.find_parcel",
+      "kind": "procedure",
+      "name": "ship.find_parcel",
+      "definitions": [
+        {
+          "at": "procedures/find_parcel.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.first_depot",
+      "kind": "procedure",
+      "name": "ship.first_depot",
+      "definitions": [
+        {
+          "at": "procedures/first_depot.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.line_count",
+      "kind": "function",
+      "name": "ship.line_count",
+      "definitions": [
+        {
+          "at": "functions/line_count.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.list_stops",
+      "kind": "procedure",
+      "name": "ship.list_stops",
+      "definitions": [
+        {
+          "at": "procedures/list_stops.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.load_lines",
+      "kind": "procedure",
+      "name": "ship.load_lines",
+      "definitions": [
+        {
+          "at": "procedures/load_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.maybe_manifest",
+      "kind": "procedure",
+      "name": "ship.maybe_manifest",
+      "definitions": [
+        {
+          "at": "procedures/maybe_manifest.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.maybe_route",
+      "kind": "procedure",
+      "name": "ship.maybe_route",
+      "definitions": [
+        {
+          "at": "procedures/maybe_route.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.narrow_lines",
+      "kind": "procedure",
+      "name": "ship.narrow_lines",
+      "definitions": [
+        {
+          "at": "procedures/narrow_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.open_lines",
+      "kind": "procedure",
+      "name": "ship.open_lines",
+      "definitions": [
+        {
+          "at": "procedures/open_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.patterned_lines",
+      "kind": "procedure",
+      "name": "ship.patterned_lines",
+      "definitions": [
+        {
+          "at": "procedures/patterned_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.place_lines",
+      "kind": "procedure",
+      "name": "ship.place_lines",
+      "definitions": [
+        {
+          "at": "procedures/place_lines.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.price_parcel",
+      "kind": "procedure",
+      "name": "ship.price_parcel",
+      "definitions": [
+        {
+          "at": "procedures/price_parcel.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.read_manifest",
+      "kind": "procedure",
+      "name": "ship.read_manifest",
+      "definitions": [
+        {
+          "at": "procedures/read_manifest.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.reassigned",
+      "kind": "procedure",
+      "name": "ship.reassigned",
+      "definitions": [
+        {
+          "at": "procedures/reassigned.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.register_parcel",
+      "kind": "procedure",
+      "name": "ship.register_parcel",
+      "definitions": [
+        {
+          "at": "procedures/register_parcel.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.set_route",
+      "kind": "procedure",
+      "name": "ship.set_route",
+      "definitions": [
+        {
+          "at": "procedures/set_route.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.tag_parcel",
+      "kind": "procedure",
+      "name": "ship.tag_parcel",
+      "definitions": [
+        {
+          "at": "procedures/tag_parcel.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.top_line",
+      "kind": "procedure",
+      "name": "ship.top_line",
+      "definitions": [
+        {
+          "at": "procedures/top_line.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ship.weigh",
+      "kind": "procedure",
+      "name": "ship.weigh",
+      "definitions": [
+        {
+          "at": "procedures/weigh.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:ship.dispatch",
+      "kind": "executes",
+      "to": "object:ship.load_lines",
+      "sites": [
+        {
+          "at": "procedures/dispatch.sql:3:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

@@ -1,0 +1,213 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:tailor.bands",
+      "kind": "procedure",
+      "name": "tailor.bands",
+      "definitions": [
+        {
+          "at": "procedures/bands.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tailor.contact",
+      "kind": "view",
+      "name": "tailor.contact",
+      "definitions": [
+        {
+          "at": "views/contact.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tailor.contacts",
+      "kind": "procedure",
+      "name": "tailor.contacts",
+      "definitions": [
+        {
+          "at": "procedures/contacts.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tailor.customer",
+      "kind": "table",
+      "name": "tailor.customer",
+      "definitions": [
+        {
+          "at": "tables/customer.sql:5:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tailor.customer_card",
+      "kind": "procedure",
+      "name": "tailor.customer_card",
+      "definitions": [
+        {
+          "at": "procedures/customer_card.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tailor.customer_json",
+      "kind": "procedure",
+      "name": "tailor.customer_json",
+      "definitions": [
+        {
+          "at": "procedures/customer_json.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tailor.customer_sizes",
+      "kind": "procedure",
+      "name": "tailor.customer_sizes",
+      "definitions": [
+        {
+          "at": "procedures/customer_sizes.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tailor.customer_summary",
+      "kind": "procedure",
+      "name": "tailor.customer_summary",
+      "definitions": [
+        {
+          "at": "procedures/customer_summary.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tailor.size_of",
+      "kind": "function",
+      "name": "tailor.size_of",
+      "definitions": [
+        {
+          "at": "functions/size_of.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:tailor.bands",
+      "kind": "reads",
+      "to": "object:tailor.customer",
+      "sites": [
+        {
+          "at": "procedures/bands.sql:3:18",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tailor.contact",
+      "kind": "reads",
+      "to": "object:tailor.customer",
+      "sites": [
+        {
+          "at": "views/contact.sql:4:39",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tailor.contacts",
+      "kind": "reads",
+      "to": "object:tailor.contact",
+      "sites": [
+        {
+          "at": "procedures/contacts.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tailor.contacts",
+      "kind": "reads",
+      "to": "object:tailor.customer",
+      "sites": [
+        {
+          "at": "procedures/contacts.sql:5:38",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tailor.customer_card",
+      "kind": "reads",
+      "to": "object:tailor.customer",
+      "sites": [
+        {
+          "at": "procedures/customer_card.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tailor.customer_json",
+      "kind": "reads",
+      "to": "object:tailor.customer",
+      "sites": [
+        {
+          "at": "procedures/customer_json.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tailor.customer_sizes",
+      "kind": "reads",
+      "to": "object:tailor.customer",
+      "sites": [
+        {
+          "at": "procedures/customer_sizes.sql:5:33",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tailor.customer_summary",
+      "kind": "executes",
+      "to": "object:tailor.size_of",
+      "sites": [
+        {
+          "at": "procedures/customer_summary.sql:12:8",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tailor.customer_summary",
+      "kind": "reads",
+      "to": "object:tailor.customer",
+      "sites": [
+        {
+          "at": "procedures/customer_summary.sql:13:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tailor.size_of",
+      "kind": "reads",
+      "to": "object:tailor.customer",
+      "sites": [
+        {
+          "at": "functions/size_of.sql:6:52",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

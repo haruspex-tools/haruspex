@@ -105,16 +105,16 @@ public class FunctionTableTests
     public void A_functions_name_is_read_only_through_the_catalogue()
     {
         // Reads that name nothing to type by: a user's function, called with its schema (or its database and schema), and a call by a name in brackets, which the server
-        // refuses whatever the name is, so the name is only written in the message. An xml value's methods are a catalogue
+        // refuses whatever the name is, so the name is only written in the message; and a method the graph can't follow, whose name is only written in its entry. An xml value's methods are a catalogue
         // of their own (XmlMethods), read the same way, and so are the methods that tell a method's call from a function's (TypeMethods).
-        string[] allowed = ["new ObjectName(schema.Value, call.FunctionName.Value)", "if (Parts([.. before, node.FunctionName.Value]) is not { } parts)", "ModuleRefusal.BracketedCall(FragmentText.OneLine(call.FunctionName), call.FunctionName.Value,"];
+        string[] allowed = ["new ObjectName(schema.Value, call.FunctionName.Value)", "if (Parts([.. before, node.FunctionName.Value]) is not { } parts)", "ModuleRefusal.BracketedCall(FragmentText.OneLine(call.FunctionName), call.FunctionName.Value,", "Unfollowed(UnfollowedReason.TypeMethod, node.FunctionName.Value, node);"];
         var problems = SqlLayers
             .SelectMany(p => Directory.EnumerateFiles(Path.Combine(RepositoryPaths.Root, "src", p), "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .SelectMany(f => File.ReadAllLines(f).Select((l, i) => (File: Path.GetFileName(f), Line: i + 1, Text: l.Trim())))
             .Where(l => l.Text.Contains("FunctionName.Value", StringComparison.Ordinal)
                 && !l.Text.Contains("BuiltInFunctions.Named(", StringComparison.Ordinal) && !l.Text.Contains("F.Named(", StringComparison.Ordinal)
-                && !l.Text.Contains("XmlMethods.Named(", StringComparison.Ordinal) && !l.Text.Contains("TypeMethods.Has(", StringComparison.Ordinal)
+                && !l.Text.Contains("XmlMethods.Named(", StringComparison.Ordinal) && !l.Text.Contains("TypeMethods.Has(", StringComparison.Ordinal) && !l.Text.Contains("TypeMethods.IsSystems(", StringComparison.Ordinal)
                 && !allowed.Any(a => l.Text.Contains(a, StringComparison.Ordinal)))
             .Select(l => $"{l.File}:{l.Line}: {l.Text}")
             .ToList();

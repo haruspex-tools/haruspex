@@ -1,0 +1,109 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": {
+    "collation": "SQL_Latin1_General_CP1_CI_AS"
+  },
+  "nodes": [
+    {
+      "id": "object:dye.list_vats",
+      "kind": "procedure",
+      "name": "dye.list_vats",
+      "definitions": [
+        {
+          "at": "procedures/list_vats.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:dye.rinse_tank",
+      "kind": "table",
+      "name": "dye.rinse_tank",
+      "definitions": [
+        {
+          "at": "tables/vat.sql:23:1"
+        }
+      ]
+    },
+    {
+      "id": "object:dye.states",
+      "kind": "procedure",
+      "name": "dye.states",
+      "definitions": [
+        {
+          "at": "procedures/states.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:dye.vat",
+      "kind": "table",
+      "name": "dye.vat",
+      "definitions": [
+        {
+          "at": "tables/vat.sql:5:1"
+        }
+      ]
+    },
+    {
+      "id": "object:dye.vat_card",
+      "kind": "procedure",
+      "name": "dye.vat_card",
+      "definitions": [
+        {
+          "at": "procedures/vat_card.sql:1:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:dye.list_vats",
+      "kind": "reads",
+      "to": "object:dye.vat",
+      "sites": [
+        {
+          "at": "procedures/list_vats.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:dye.states",
+      "kind": "reads",
+      "to": "object:dye.rinse_tank",
+      "sites": [
+        {
+          "at": "procedures/states.sql:5:21",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:dye.states",
+      "kind": "reads",
+      "to": "object:dye.vat",
+      "sites": [
+        {
+          "at": "procedures/states.sql:3:21",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:dye.vat_card",
+      "kind": "reads",
+      "to": "object:dye.vat",
+      "sites": [
+        {
+          "at": "procedures/vat_card.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

@@ -150,7 +150,8 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
     /// <param name="name">The name.</param>
     /// <param name="use">What is done to it.</param>
     /// <param name="makes">Whether the statement makes it.</param>
-    public void Type(SchemaObjectName? name, NameUse use, bool makes = false)
+    /// <param name="mayRun">Whether it makes or reads a value of the type (<see cref="WrittenName.MayRun"/>).</param>
+    public void Type(SchemaObjectName? name, NameUse use, bool makes = false, bool mayRun = false)
     {
         if (name is null)
             return;
@@ -158,7 +159,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         if (Parts(name) is not { } parts)
             Unfollowed(UnfollowedReason.NameNotHandled, name.GetType().Name, name);
         else if (makes || !IsSystemType(parts))
-            Add(parts, name, use, Defines(use), resolver.Type(parts, SearchAt(name)), makes: makes);
+            Add(parts, name, use, Defines(use), resolver.Type(parts, SearchAt(name)), makes: makes, mayRun: mayRun);
     }
 
     /// <summary>An XML schema collection's name.</summary>
@@ -327,7 +328,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         var meant = Meaning(on, table);
         List<SchemaObject> each = [.. Model.Triggers.Concat(Model.TriggersThroughVariable).Where(t => meant.Objects.Any(o => Model.Names.Compare(o.Name.Schema, t.Parent.Schema) != NameMatch.Different && Model.Names.Compare(o.Name.Name, t.Parent.Name) != NameMatch.Different))];
         if (each.Count > 0)
-            names.Add(new WrittenName("ALL", NameUse.Writes, WriteOperations.Define, new NameMeaning(MeaningKind.Defined) { Objects = [.. each], IsSure = meant.IsSure }, place.Source.At(table), At(StatementOf(table), table)));
+            names.Add(new WrittenName(new NameParts(null, null, null, "ALL"), NameUse.Writes, WriteOperations.Define, new NameMeaning(MeaningKind.Defined) { Objects = [.. each], IsSure = meant.IsSure }, place.Source.At(table), At(StatementOf(table), table)));
     }
 
     /// <summary><c>ENABLE TRIGGER</c> and <c>DISABLE TRIGGER</c>, on a table, the database or the server.</summary>
@@ -346,7 +347,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         if (!statement.All)
             return;
         foreach (var trigger in Model.DdlTriggers.Where(t => t.OnServer == onServer))
-            names.Add(new WrittenName("ALL", NameUse.Writes, WriteOperations.Define, resolver.DdlTrigger(trigger.Name, onServer), place.Source.At(statement), place.Source.At(statement)));
+            names.Add(new WrittenName(new NameParts(null, null, null, "ALL"), NameUse.Writes, WriteOperations.Define, resolver.DdlTrigger(trigger.Name, onServer), place.Source.At(statement), place.Source.At(statement)));
     }
 
     /// <summary><c>DROP TRIGGER</c>, on a table, the database or the server.</summary>
@@ -484,7 +485,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         // CHECKCONSTRAINTS takes a constraint's name too.
         var writes = given == DbccCommand.CheckIdent;
         var meaning = Meaning(parts, values[first], mayBeOfAnotherKind: given == DbccCommand.CheckConstraints);
-        Add(parts, values[first], writes ? NameUse.Writes : NameUse.References, writes ? WriteOperations.Define : WriteOperations.None, meaning, writes ? "DBCC CHECKIDENT" : null);
+        Add(parts, values[first], writes ? NameUse.Writes : NameUse.References, writes ? WriteOperations.Define : WriteOperations.None, meaning, writes ? "DBCC CHECKIDENT" : null, mayBePart: given == DbccCommand.CheckConstraints);
     }
 
     /// <summary>What names can't show.</summary>
@@ -588,10 +589,19 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
                 foreach (var star in CountsRows(node.FunctionName) ? [] : Wildcards(node.Parameters))
                     Whole(star.MultiPartIdentifier);
                 break;
+            case ExpressionCallTarget:
+                Method(node);
+                break;
             case MultiPartIdentifierCallTarget { MultiPartIdentifier: { Identifiers: { Count: > 0 } target } name }:
                 Claim(name);
                 List<string> before = [.. target.Select(i => i.Value)];
-                if (mutators.Contains(node) || IsMethodsColumn(before, type => TypeMethods.Has(type, node.FunctionName.Value, node.Parameters.Count)))
+                if (mutators.Contains(node))
+                {
+                    Method(node);
+                    break;
+                }
+
+                if (IsMethodsColumn(before, type => TypeMethods.Has(type, node.FunctionName.Value, node.Parameters.Count)))
                     break;
                 if (Parts([.. before, node.FunctionName.Value]) is not { } parts)
                 {
@@ -606,10 +616,17 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         }
     }
 
+    // type::Property names the type, and any other property is of a value.
+    public override void Visit(UserDefinedTypePropertyAccess node)
+    {
+        if (node.CallTarget is not UserDefinedTypeCallTarget && MayBeProjects(TypeMethods.IsSystems(node.PropertyName.Value)))
+            Unfollowed(UnfollowedReason.TypeMethod, node.PropertyName.Value, node);
+    }
+
     public override void Visit(OdbcFunctionCall node) => BuiltIn(node.Name);
 
     // clr_type::Parse(…), whose method runs the assembly's code.
-    public override void Visit(UserDefinedTypeCallTarget node) => Type(node.SchemaObjectName, NameUse.References);
+    public override void Visit(UserDefinedTypeCallTarget node) => Type(node.SchemaObjectName, NameUse.References, mayRun: true);
 
     public override void Visit(NextValueForExpression node) => Object(node.SequenceName, NameUse.References);
 
@@ -617,7 +634,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
     {
         // The name of a type that has its own keyword is there too, as xml's is.
         if (node is UserDataTypeReference)
-            Type(node.Name, NameUse.References);
+            Type(node.Name, NameUse.References, mayRun: true);
         else if (node.Name is { } name)
             Claim(name);
     }
@@ -737,7 +754,28 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         }
     }
 
+    /// <summary>The method or property that <c>SET @point.Move(1)</c> or <c>SET @point.X = 1</c> changes a variable by, which ScriptDom keeps on the statement.</summary>
+    /// <param name="node">The statement.</param>
+    public void MemberOf(SetVariableStatement node)
+    {
+        if (node.Identifier is { Value: var member }
+            && MayBeProjects(node.FunctionCallExists ? TypeMethods.IsSystems(member, node.Parameters.Count) : TypeMethods.IsSystems(member)))
+        {
+            Unfollowed(UnfollowedReason.TypeMethod, member, node.Identifier);
+        }
+    }
+
     // ---- Rules that several share ----
+
+    /// <summary>A method of a value, whose type isn't followed.</summary>
+    private void Method(FunctionCall node)
+    {
+        if (MayBeProjects(TypeMethods.IsSystems(node.FunctionName.Value, node.Parameters.Count)))
+            Unfollowed(UnfollowedReason.TypeMethod, node.FunctionName.Value, node);
+    }
+
+    /// <summary>Whether a method or property may be of a CLR type of the project's: always, but where only a type of the system's can have it, since the project has no CLR type.</summary>
+    private bool MayBeProjects(bool isSystems) => !isSystems || Model.UserTypes.OfType<ClrType>().Any();
 
     private void Procedure(SchemaObjectName name, ProcedureReference reference)
     {
@@ -859,18 +897,41 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
 
     private void Add(
         NameParts parts, TSqlFragment at, NameUse use, WriteOperations operations, NameMeaning meaning, string? how = null, bool makes = false, bool allColumns = false,
-        bool isSure = true)
+        bool isSure = true, bool mayBePart = false, bool mayRun = false)
     {
         // A procedure that is called or made by such a name is one.
         if (meaning.Kind == MeaningKind.TemporaryTable && (use == NameUse.Executes || StatementOf(at) is ProcedureStatementBody or DropProcedureStatement))
             meaning = meaning with { Kind = MeaningKind.TemporaryProcedure, IsOwn = false };
-        names.Add(new WrittenName(parts.ToString(), use, operations, isSure ? meaning : meaning with { IsSure = false }, place.Source.At(at), At(StatementOf(at), at))
+        names.Add(new WrittenName(parts, use, operations, isSure ? meaning : meaning with { IsSure = false }, place.Source.At(at), At(StatementOf(at), at))
         {
             AllColumns = allColumns,
             How = how,
-            Makes = makes,
+            Made = makes ? MadeBy(StatementOf(at)) : null,
+            MayBePart = mayBePart,
+            MayRun = mayRun,
         });
     }
+
+    private static MadeKind MadeBy(TSqlStatement? statement) => statement switch
+    {
+        SelectStatement or CreateTableStatement or CreateExternalTableStatement => MadeKind.Table,
+        ViewStatementBody => MadeKind.View,
+        ProcedureStatementBody => MadeKind.Procedure,
+        FunctionStatementBody => MadeKind.Function,
+        TriggerStatementBody => MadeKind.Trigger,
+        CreateSynonymStatement => MadeKind.Synonym,
+        CreateSequenceStatement => MadeKind.Sequence,
+        CreateTypeStatement => MadeKind.Type,
+        CreateXmlSchemaCollectionStatement => MadeKind.XmlSchemaCollection,
+        CreateAssemblyStatement => MadeKind.Assembly,
+        CreateAggregateStatement => MadeKind.Aggregate,
+        CreateDefaultStatement => MadeKind.Default,
+        CreateRuleStatement => MadeKind.Rule,
+        CreateSecurityPolicyStatement => MadeKind.SecurityPolicy,
+        CreateQueueStatement => MadeKind.Queue,
+        DeclareCursorStatement => MadeKind.Cursor,
+        _ => MadeKind.Unsaid,
+    };
 
     /// <summary>Notes that a rule has read a name, or knows why it names no object.</summary>
     private void Claim(MultiPartIdentifier? name)

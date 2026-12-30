@@ -1,0 +1,578 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:rink.booking",
+      "kind": "table",
+      "name": "rink.booking",
+      "definitions": [
+        {
+          "at": "tables/booking.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.busy_people",
+      "kind": "procedure",
+      "name": "rink.busy_people",
+      "definitions": [
+        {
+          "at": "procedures/busy_people.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.contacts",
+      "kind": "view",
+      "name": "rink.contacts",
+      "definitions": [
+        {
+          "at": "views/contacts.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.counts",
+      "kind": "procedure",
+      "name": "rink.counts",
+      "definitions": [
+        {
+          "at": "procedures/counts.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.everyone",
+      "kind": "procedure",
+      "name": "rink.everyone",
+      "definitions": [
+        {
+          "at": "procedures/everyone.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.guest",
+      "kind": "table",
+      "name": "rink.guest",
+      "definitions": [
+        {
+          "at": "tables/guest.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.locker",
+      "kind": "table",
+      "name": "rink.locker",
+      "definitions": [
+        {
+          "at": "tables/locker.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.lockers",
+      "kind": "procedure",
+      "name": "rink.lockers",
+      "definitions": [
+        {
+          "at": "procedures/lockers.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.member",
+      "kind": "table",
+      "name": "rink.member",
+      "definitions": [
+        {
+          "at": "tables/member.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.member_prefs",
+      "kind": "procedure",
+      "name": "rink.member_prefs",
+      "definitions": [
+        {
+          "at": "procedures/member_prefs.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.overlaps",
+      "kind": "procedure",
+      "name": "rink.overlaps",
+      "definitions": [
+        {
+          "at": "procedures/overlaps.sql:5:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.reach",
+      "kind": "procedure",
+      "name": "rink.reach",
+      "definitions": [
+        {
+          "at": "procedures/reach.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.regulars",
+      "kind": "procedure",
+      "name": "rink.regulars",
+      "definitions": [
+        {
+          "at": "procedures/regulars.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.session",
+      "kind": "table",
+      "name": "rink.session",
+      "definitions": [
+        {
+          "at": "tables/session.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.session_board",
+      "kind": "procedure",
+      "name": "rink.session_board",
+      "definitions": [
+        {
+          "at": "procedures/session_board.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rink.session_people",
+      "kind": "function",
+      "name": "rink.session_people",
+      "definitions": [
+        {
+          "at": "functions/session_people.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:rink.busy_people",
+      "kind": "reads",
+      "to": "object:rink.booking",
+      "sites": [
+        {
+          "at": "procedures/busy_people.sql:9:35",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.busy_people",
+      "kind": "reads",
+      "to": "object:rink.locker",
+      "sites": [
+        {
+          "at": "procedures/busy_people.sql:22:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.busy_people",
+      "kind": "reads",
+      "to": "object:rink.session",
+      "sites": [
+        {
+          "at": "procedures/busy_people.sql:19:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.contacts",
+      "kind": "reads",
+      "to": "object:rink.guest",
+      "sites": [
+        {
+          "at": "views/contacts.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.contacts",
+      "kind": "reads",
+      "to": "object:rink.member",
+      "sites": [
+        {
+          "at": "views/contacts.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.counts",
+      "kind": "reads",
+      "to": "object:rink.booking",
+      "sites": [
+        {
+          "at": "procedures/counts.sql:22:30",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.counts",
+      "kind": "reads",
+      "to": "object:rink.guest",
+      "sites": [
+        {
+          "at": "procedures/counts.sql:9:48",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/counts.sql:17:12",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.counts",
+      "kind": "reads",
+      "to": "object:rink.member",
+      "sites": [
+        {
+          "at": "procedures/counts.sql:8:43",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/counts.sql:13:12",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.counts",
+      "kind": "reads",
+      "to": "object:rink.session",
+      "sites": [
+        {
+          "at": "procedures/counts.sql:24:30",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.everyone",
+      "kind": "reads",
+      "to": "object:rink.guest",
+      "sites": [
+        {
+          "at": "procedures/everyone.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.everyone",
+      "kind": "reads",
+      "to": "object:rink.member",
+      "sites": [
+        {
+          "at": "procedures/everyone.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.lockers",
+      "kind": "reads",
+      "to": "object:rink.locker",
+      "sites": [
+        {
+          "at": "procedures/lockers.sql:9:17",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/lockers.sql:14:11",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/lockers.sql:21:49",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.lockers",
+      "kind": "reads",
+      "to": "object:rink.member",
+      "sites": [
+        {
+          "at": "procedures/lockers.sql:8:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/lockers.sql:13:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/lockers.sql:20:31",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.member_prefs",
+      "kind": "reads",
+      "to": "object:rink.booking",
+      "sites": [
+        {
+          "at": "procedures/member_prefs.sql:22:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.member_prefs",
+      "kind": "reads",
+      "to": "object:rink.member",
+      "sites": [
+        {
+          "at": "procedures/member_prefs.sql:8:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/member_prefs.sql:16:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.overlaps",
+      "kind": "reads",
+      "to": "object:rink.guest",
+      "sites": [
+        {
+          "at": "procedures/overlaps.sql:35:48",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.overlaps",
+      "kind": "reads",
+      "to": "object:rink.member",
+      "sites": [
+        {
+          "at": "procedures/overlaps.sql:11:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/overlaps.sql:25:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/overlaps.sql:34:43",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.overlaps",
+      "kind": "reads",
+      "to": "object:rink.session",
+      "sites": [
+        {
+          "at": "procedures/overlaps.sql:19:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.reach",
+      "kind": "executes",
+      "to": "object:rink.session_people",
+      "sites": [
+        {
+          "at": "procedures/reach.sql:14:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.reach",
+      "kind": "reads",
+      "to": "object:rink.contacts",
+      "sites": [
+        {
+          "at": "procedures/reach.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.regulars",
+      "kind": "reads",
+      "to": "object:rink.booking",
+      "sites": [
+        {
+          "at": "procedures/regulars.sql:10:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/regulars.sql:23:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/regulars.sql:42:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.regulars",
+      "kind": "reads",
+      "to": "object:rink.guest",
+      "sites": [
+        {
+          "at": "procedures/regulars.sql:27:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.regulars",
+      "kind": "reads",
+      "to": "object:rink.member",
+      "sites": [
+        {
+          "at": "procedures/regulars.sql:15:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/regulars.sql:19:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/regulars.sql:30:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/regulars.sql:38:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.regulars",
+      "kind": "reads",
+      "to": "object:rink.session",
+      "sites": [
+        {
+          "at": "procedures/regulars.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.session_board",
+      "kind": "reads",
+      "to": "object:rink.booking",
+      "sites": [
+        {
+          "at": "procedures/session_board.sql:11:20",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.session_board",
+      "kind": "reads",
+      "to": "object:rink.guest",
+      "sites": [
+        {
+          "at": "procedures/session_board.sql:17:20",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/session_board.sql:29:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.session_board",
+      "kind": "reads",
+      "to": "object:rink.member",
+      "sites": [
+        {
+          "at": "procedures/session_board.sql:12:20",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/session_board.sql:26:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.session_board",
+      "kind": "reads",
+      "to": "object:rink.session",
+      "sites": [
+        {
+          "at": "procedures/session_board.sql:21:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.session_people",
+      "kind": "reads",
+      "to": "object:rink.booking",
+      "sites": [
+        {
+          "at": "functions/session_people.sql:7:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.session_people",
+      "kind": "reads",
+      "to": "object:rink.guest",
+      "sites": [
+        {
+          "at": "functions/session_people.sql:13:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.session_people",
+      "kind": "reads",
+      "to": "object:rink.member",
+      "sites": [
+        {
+          "at": "functions/session_people.sql:8:10",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

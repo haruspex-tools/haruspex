@@ -1,0 +1,200 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:inn.best_room",
+      "kind": "procedure",
+      "name": "inn.best_room",
+      "definitions": [
+        {
+          "at": "procedures/best_room.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:inn.card",
+      "kind": "procedure",
+      "name": "inn.card",
+      "definitions": [
+        {
+          "at": "procedures/card.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:inn.contact",
+      "kind": "procedure",
+      "name": "inn.contact",
+      "definitions": [
+        {
+          "at": "procedures/contact.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:inn.entry",
+      "kind": "procedure",
+      "name": "inn.entry",
+      "definitions": [
+        {
+          "at": "procedures/entry.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:inn.guest",
+      "kind": "table",
+      "name": "inn.guest",
+      "definitions": [
+        {
+          "at": "tables/guest.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:inn.nights",
+      "kind": "procedure",
+      "name": "inn.nights",
+      "definitions": [
+        {
+          "at": "procedures/nights.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:inn.rooms",
+      "kind": "procedure",
+      "name": "inn.rooms",
+      "definitions": [
+        {
+          "at": "procedures/rooms.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:inn.stay",
+      "kind": "table",
+      "name": "inn.stay",
+      "definitions": [
+        {
+          "at": "tables/stay.sql:1:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:inn.best_room",
+      "kind": "reads",
+      "to": "object:inn.guest",
+      "sites": [
+        {
+          "at": "procedures/best_room.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:inn.best_room",
+      "kind": "reads",
+      "to": "object:inn.stay",
+      "sites": [
+        {
+          "at": "procedures/best_room.sql:7:99",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:inn.card",
+      "kind": "reads",
+      "to": "object:inn.guest",
+      "sites": [
+        {
+          "at": "procedures/card.sql:6:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:inn.contact",
+      "kind": "reads",
+      "to": "object:inn.guest",
+      "sites": [
+        {
+          "at": "procedures/contact.sql:5:10",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/contact.sql:10:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:inn.entry",
+      "kind": "reads",
+      "to": "object:inn.guest",
+      "sites": [
+        {
+          "at": "procedures/entry.sql:5:10",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/entry.sql:10:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:inn.nights",
+      "kind": "reads",
+      "to": "object:inn.guest",
+      "sites": [
+        {
+          "at": "procedures/nights.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:inn.nights",
+      "kind": "reads",
+      "to": "object:inn.stay",
+      "sites": [
+        {
+          "at": "procedures/nights.sql:6:78",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:inn.rooms",
+      "kind": "reads",
+      "to": "object:inn.guest",
+      "sites": [
+        {
+          "at": "procedures/rooms.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:inn.rooms",
+      "kind": "reads",
+      "to": "object:inn.stay",
+      "sites": [
+        {
+          "at": "procedures/rooms.sql:6:117",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

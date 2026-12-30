@@ -1,0 +1,287 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:pay.author",
+      "kind": "table",
+      "name": "pay.author",
+      "definitions": [
+        {
+          "at": "tables/author.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:pay.author_card_rows",
+      "kind": "procedure",
+      "name": "pay.author_card_rows",
+      "definitions": [
+        {
+          "at": "procedures/author_card_rows.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:pay.author_cards",
+      "kind": "procedure",
+      "name": "pay.author_cards",
+      "definitions": [
+        {
+          "at": "procedures/author_cards.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:pay.author_documents",
+      "kind": "procedure",
+      "name": "pay.author_documents",
+      "definitions": [
+        {
+          "at": "procedures/author_documents.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:pay.author_stats",
+      "kind": "procedure",
+      "name": "pay.author_stats",
+      "definitions": [
+        {
+          "at": "procedures/author_stats.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:pay.book",
+      "kind": "table",
+      "name": "pay.book",
+      "definitions": [
+        {
+          "at": "tables/book.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:pay.book_tag",
+      "kind": "table",
+      "name": "pay.book_tag",
+      "definitions": [
+        {
+          "at": "tables/book_tag.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:pay.get_author",
+      "kind": "procedure",
+      "name": "pay.get_author",
+      "definitions": [
+        {
+          "at": "procedures/get_author.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:pay.list_books",
+      "kind": "procedure",
+      "name": "pay.list_books",
+      "definitions": [
+        {
+          "at": "procedures/list_books.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:pay.review",
+      "kind": "table",
+      "name": "pay.review",
+      "definitions": [
+        {
+          "at": "tables/review.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:pay.review_digest",
+      "kind": "procedure",
+      "name": "pay.review_digest",
+      "definitions": [
+        {
+          "at": "procedures/review_digest.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:pay.reviews_by_book",
+      "kind": "procedure",
+      "name": "pay.reviews_by_book",
+      "definitions": [
+        {
+          "at": "procedures/reviews_by_book.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:pay.author_card_rows",
+      "kind": "reads",
+      "to": "object:pay.author",
+      "sites": [
+        {
+          "at": "procedures/author_card_rows.sql:15:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.author_card_rows",
+      "kind": "reads",
+      "to": "object:pay.book",
+      "sites": [
+        {
+          "at": "procedures/author_card_rows.sql:11:34",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.author_cards",
+      "kind": "executes",
+      "to": "object:pay.author_card_rows",
+      "sites": [
+        {
+          "at": "procedures/author_cards.sql:17:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.author_documents",
+      "kind": "reads",
+      "to": "object:pay.author",
+      "sites": [
+        {
+          "at": "procedures/author_documents.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.author_stats",
+      "kind": "reads",
+      "to": "object:pay.book",
+      "sites": [
+        {
+          "at": "procedures/author_stats.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.get_author",
+      "kind": "reads",
+      "to": "object:pay.author",
+      "sites": [
+        {
+          "at": "procedures/get_author.sql:36:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.get_author",
+      "kind": "reads",
+      "to": "object:pay.book",
+      "sites": [
+        {
+          "at": "procedures/get_author.sql:22:21",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.get_author",
+      "kind": "reads",
+      "to": "object:pay.review",
+      "sites": [
+        {
+          "at": "procedures/get_author.sql:29:21",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.list_books",
+      "kind": "reads",
+      "to": "object:pay.author",
+      "sites": [
+        {
+          "at": "procedures/list_books.sql:42:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.list_books",
+      "kind": "reads",
+      "to": "object:pay.book",
+      "sites": [
+        {
+          "at": "procedures/list_books.sql:41:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.list_books",
+      "kind": "reads",
+      "to": "object:pay.book_tag",
+      "sites": [
+        {
+          "at": "procedures/list_books.sql:21:53",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.list_books",
+      "kind": "reads",
+      "to": "object:pay.review",
+      "sites": [
+        {
+          "at": "procedures/list_books.sql:12:78",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.review_digest",
+      "kind": "reads",
+      "to": "object:pay.review",
+      "sites": [
+        {
+          "at": "procedures/review_digest.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:pay.reviews_by_book",
+      "kind": "reads",
+      "to": "object:pay.review",
+      "sites": [
+        {
+          "at": "procedures/reviews_by_book.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

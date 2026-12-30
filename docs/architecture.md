@@ -23,6 +23,8 @@ others, published alone as a NuGet package from this repository. Each project un
 | `Haruspex.SqlServer.Syntax` | reading what ScriptDom parsed (a name, a type, a table definition, a procedure, function, view, trigger or synonym) into the model's values, wherever it is written: in a script or in a body | files; which object a reference means; types of expressions, the IR | Collections, Diagnostics, Model; `Microsoft.SqlServer.TransactSql.ScriptDom` | never |
 | `Haruspex.SqlServer.Sources` | reading a folder of `.sql` files, a database project's `.sqlproj` as its build would, or a DACPAC's `model.xml`, with the projects and DACPACs they refer to, into the model | name resolution, types of expressions, the IR | Collections, Diagnostics, Model, Syntax; `Microsoft.SqlServer.TransactSql.ScriptDom` | may |
 | `Haruspex.SqlServer.Semantics` | binding a body's references to model objects (scopes, aliases, ambiguity), and interpreting the schema (which columns are never null; what types, alias types and CHECK constraints guarantee about values); SQL Server's built-in types, conversions and functions, as catalogues | result shapes, nullability inference, the IR | Collections, Diagnostics, Model, Syntax; `Microsoft.SqlServer.TransactSql.ScriptDom` | never |
+| `Haruspex.GraphDocument` | the graph of a database's objects as a document (which reads, writes, runs or names which, and what can't be told) and its deterministic JSON | SQL of any dialect, any engine | Collections | never |
+| `Haruspex.SqlServer.Graph` | building that graph from the model: what each body's names give | the IR, inference, the config file, files | Collections, Diagnostics, Model, Syntax, Semantics, GraphDocument; `Microsoft.SqlServer.TransactSql.ScriptDom` | never |
 | `Haruspex.SqlServer.Inference` | shapes, nullability, presence and JSON structure, from bound bodies into the IR | files, zips, XML; the emitters; the config file | Collections, Diagnostics, Model, Syntax, Semantics, Ir; `Microsoft.SqlServer.TransactSql.ScriptDom` | never |
 | `Haruspex.Ir` | the IR model and its deterministic JSON | SQL of any dialect | Collections | may |
 | `Haruspex.Yaml` | reading a YAML document into JSON text, by YAML 1.2's core schema, for a service's OpenAPI document | anything else: the JSON it is read as, what the document means | nothing; `YamlDotNet` | never |
@@ -39,8 +41,8 @@ others, published alone as a NuGet package from this repository. Each project un
 This table is the one copy: `ArchitectureTests` reads it (below), and every other mention of the layers points here. In
 "May refer to", a layer is named without `Haruspex.` and `SqlServer.`, and packages, in backticks, follow the semicolon.
 
-**The rule:** a layer refers only to what its row allows. In particular: ScriptDom is only for the five layers
-that handle SQL syntax; the IR and the emitters never see SQL; Model, Syntax, Semantics and Inference never read files,
+**The rule:** a layer refers only to what its row allows. In particular: ScriptDom is only for the six layers
+that handle SQL syntax; the IR and the emitters never see SQL; Model, Syntax, Semantics, Graph and Inference never read files,
 zips or XML; and Semantics never sees the IR.
 
 **Why these lines:**
@@ -57,6 +59,9 @@ zips or XML; and Semantics never sees the IR.
   while inference is haruspex's own concern. Interpreting the schema belongs with binding, so other tools get
   "this column is never null" and "this column takes `open`, `held` or `closed`" without running inference
   (`SchemaRules.ColumnFacts`, `CheckReader`). Inference maps those facts into the IR; Semantics never sees it.
+- **The graph is a document and a builder** ([decision 0279](decisions/0279-the-graph-is-a-document-and-a-builder.md)). What
+  depends on what is a question of names, so the builder needs binding and no inference, and never sees the IR. The document knows
+  no SQL, so a tool that reads it needs neither ScriptDom nor SQL Server's model.
 - **Inside Inference, the typer is apart from the walker.** What an expression or a query gives is a compositional
   semantics (`Typer`), a function of the expression, its `ReadScope` and readonly inputs; the state from statement to
   statement, its joins and fixed points are a flow-sensitive one (`Walker`). The typer holds no state and reads none of the
@@ -105,6 +110,8 @@ IR README is also the format's specification, with what a reader and writer must
 - [`Haruspex.SqlServer.Syntax`](../src/Haruspex.SqlServer.Syntax/README.md)
 - [`Haruspex.SqlServer.Sources`](../src/Haruspex.SqlServer.Sources/README.md)
 - [`Haruspex.SqlServer.Semantics`](../src/Haruspex.SqlServer.Semantics/README.md)
+- [`Haruspex.GraphDocument`](../src/Haruspex.GraphDocument/README.md), also the fields of the graph's JSON
+- [`Haruspex.SqlServer.Graph`](../src/Haruspex.SqlServer.Graph/README.md), also the reasons for what the graph can't tell
 - [`Haruspex.SqlServer.Inference`](../src/Haruspex.SqlServer.Inference/README.md), also the construct reference
 - [`Haruspex.Ir`](../src/Haruspex.Ir/README.md), also the IR format's specification and changelog
 - [`Haruspex.Config`](../src/Haruspex.Config/README.md)

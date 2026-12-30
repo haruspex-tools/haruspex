@@ -1,0 +1,758 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:flow.bill_of_materials",
+      "kind": "procedure",
+      "name": "flow.bill_of_materials",
+      "definitions": [
+        {
+          "at": "procedures/bill_of_materials.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.caught_report",
+      "kind": "procedure",
+      "name": "flow.caught_report",
+      "definitions": [
+        {
+          "at": "procedures/caught_report.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.chain_up",
+      "kind": "procedure",
+      "name": "flow.chain_up",
+      "definitions": [
+        {
+          "at": "procedures/chain_up.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.component",
+      "kind": "table",
+      "name": "flow.component",
+      "definitions": [
+        {
+          "at": "tables/part.sql:8:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.employee",
+      "kind": "table",
+      "name": "flow.employee",
+      "definitions": [
+        {
+          "at": "tables/employee.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.notes_or_names",
+      "kind": "procedure",
+      "name": "flow.notes_or_names",
+      "definitions": [
+        {
+          "at": "procedures/notes_or_names.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.org_chart",
+      "kind": "procedure",
+      "name": "flow.org_chart",
+      "definitions": [
+        {
+          "at": "procedures/org_chart.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.part",
+      "kind": "table",
+      "name": "flow.part",
+      "definitions": [
+        {
+          "at": "tables/part.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.part_counts",
+      "kind": "procedure",
+      "name": "flow.part_counts",
+      "definitions": [
+        {
+          "at": "procedures/part_counts.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.part_list",
+      "kind": "procedure",
+      "name": "flow.part_list",
+      "definitions": [
+        {
+          "at": "procedures/part_list.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.region",
+      "kind": "table",
+      "name": "flow.region",
+      "definitions": [
+        {
+          "at": "tables/region.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.region_card",
+      "kind": "procedure",
+      "name": "flow.region_card",
+      "definitions": [
+        {
+          "at": "procedures/region_card.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.region_flags",
+      "kind": "procedure",
+      "name": "flow.region_flags",
+      "definitions": [
+        {
+          "at": "procedures/region_flags.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.region_report",
+      "kind": "procedure",
+      "name": "flow.region_report",
+      "definitions": [
+        {
+          "at": "procedures/region_report.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.region_sales",
+      "kind": "procedure",
+      "name": "flow.region_sales",
+      "definitions": [
+        {
+          "at": "procedures/region_sales.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.sale",
+      "kind": "table",
+      "name": "flow.sale",
+      "definitions": [
+        {
+          "at": "tables/sale.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.sale_adjustments",
+      "kind": "procedure",
+      "name": "flow.sale_adjustments",
+      "definitions": [
+        {
+          "at": "procedures/sale_adjustments.sql:5:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.sale_card",
+      "kind": "procedure",
+      "name": "flow.sale_card",
+      "definitions": [
+        {
+          "at": "procedures/sale_card.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.sale_digest",
+      "kind": "procedure",
+      "name": "flow.sale_digest",
+      "definitions": [
+        {
+          "at": "procedures/sale_digest.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.sale_letters",
+      "kind": "procedure",
+      "name": "flow.sale_letters",
+      "definitions": [
+        {
+          "at": "procedures/sale_letters.sql:5:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.sale_line",
+      "kind": "procedure",
+      "name": "flow.sale_line",
+      "definitions": [
+        {
+          "at": "procedures/sale_line.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.sale_receipt",
+      "kind": "procedure",
+      "name": "flow.sale_receipt",
+      "definitions": [
+        {
+          "at": "procedures/sale_receipt.sql:5:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.sale_totals",
+      "kind": "procedure",
+      "name": "flow.sale_totals",
+      "definitions": [
+        {
+          "at": "procedures/sale_totals.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.sale_trail",
+      "kind": "procedure",
+      "name": "flow.sale_trail",
+      "definitions": [
+        {
+          "at": "procedures/sale_trail.sql:5:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.sales_by_mode",
+      "kind": "procedure",
+      "name": "flow.sales_by_mode",
+      "definitions": [
+        {
+          "at": "procedures/sales_by_mode.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:flow.staff_moves",
+      "kind": "procedure",
+      "name": "flow.staff_moves",
+      "definitions": [
+        {
+          "at": "procedures/staff_moves.sql:4:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:flow.bill_of_materials",
+      "kind": "reads",
+      "to": "object:flow.component",
+      "sites": [
+        {
+          "at": "procedures/bill_of_materials.sql:10:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.bill_of_materials",
+      "kind": "reads",
+      "to": "object:flow.part",
+      "sites": [
+        {
+          "at": "procedures/bill_of_materials.sql:20:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.caught_report",
+      "kind": "reads",
+      "to": "object:flow.part",
+      "sites": [
+        {
+          "at": "procedures/caught_report.sql:16:43",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.caught_report",
+      "kind": "reads",
+      "to": "object:flow.region",
+      "sites": [
+        {
+          "at": "procedures/caught_report.sql:12:37",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.caught_report",
+      "kind": "reads",
+      "to": "object:flow.sale",
+      "sites": [
+        {
+          "at": "procedures/caught_report.sql:10:37",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.chain_up",
+      "kind": "reads",
+      "to": "object:flow.employee",
+      "sites": [
+        {
+          "at": "procedures/chain_up.sql:8:92",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/chain_up.sql:14:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.notes_or_names",
+      "kind": "reads",
+      "to": "object:flow.region",
+      "sites": [
+        {
+          "at": "procedures/notes_or_names.sql:12:43",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.notes_or_names",
+      "kind": "reads",
+      "to": "object:flow.sale",
+      "sites": [
+        {
+          "at": "procedures/notes_or_names.sql:10:41",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.org_chart",
+      "kind": "reads",
+      "to": "object:flow.employee",
+      "sites": [
+        {
+          "at": "procedures/org_chart.sql:9:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.part_counts",
+      "kind": "reads",
+      "to": "object:flow.component",
+      "sites": [
+        {
+          "at": "procedures/part_counts.sql:11:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.part_counts",
+      "kind": "reads",
+      "to": "object:flow.part",
+      "sites": [
+        {
+          "at": "procedures/part_counts.sql:10:9",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.part_list",
+      "kind": "reads",
+      "to": "object:flow.component",
+      "sites": [
+        {
+          "at": "procedures/part_list.sql:21:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.part_list",
+      "kind": "reads",
+      "to": "object:flow.part",
+      "sites": [
+        {
+          "at": "procedures/part_list.sql:15:39",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.part_list",
+      "kind": "references",
+      "to": "object:flow.part_list",
+      "sites": [
+        {
+          "at": "procedures/part_list.sql:24:12",
+          "certainty": "possible",
+          "in": "temporary-table"
+        },
+        {
+          "at": "procedures/part_list.sql:27:54",
+          "certainty": "possible",
+          "in": "temporary-table"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.region_card",
+      "kind": "reads",
+      "to": "object:flow.region",
+      "sites": [
+        {
+          "at": "procedures/region_card.sql:17:41",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.region_card",
+      "kind": "reads",
+      "to": "object:flow.sale",
+      "sites": [
+        {
+          "at": "procedures/region_card.sql:26:40",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.region_flags",
+      "kind": "reads",
+      "to": "object:flow.region",
+      "sites": [
+        {
+          "at": "procedures/region_flags.sql:12:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.region_report",
+      "kind": "reads",
+      "to": "object:flow.region",
+      "sites": [
+        {
+          "at": "procedures/region_report.sql:14:11",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.region_report",
+      "kind": "reads",
+      "to": "object:flow.sale",
+      "sites": [
+        {
+          "at": "procedures/region_report.sql:13:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.region_report",
+      "kind": "references",
+      "to": "object:flow.region_report",
+      "sites": [
+        {
+          "at": "procedures/region_report.sql:9:22",
+          "certainty": "possible",
+          "in": "temporary-table"
+        },
+        {
+          "at": "procedures/region_report.sql:25:6",
+          "certainty": "possible",
+          "in": "temporary-table"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.region_sales",
+      "kind": "reads",
+      "to": "object:flow.region",
+      "sites": [
+        {
+          "at": "procedures/region_sales.sql:15:40",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/region_sales.sql:24:49",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.region_sales",
+      "kind": "reads",
+      "to": "object:flow.sale",
+      "sites": [
+        {
+          "at": "procedures/region_sales.sql:21:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.sale_adjustments",
+      "kind": "reads",
+      "to": "object:flow.sale",
+      "sites": [
+        {
+          "at": "procedures/sale_adjustments.sql:12:105",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sale_adjustments.sql:20:51",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.sale_card",
+      "kind": "reads",
+      "to": "object:flow.sale",
+      "sites": [
+        {
+          "at": "procedures/sale_card.sql:13:70",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sale_card.sql:17:36",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.sale_digest",
+      "kind": "reads",
+      "to": "object:flow.sale",
+      "sites": [
+        {
+          "at": "procedures/sale_digest.sql:18:34",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sale_digest.sql:22:87",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.sale_letters",
+      "kind": "reads",
+      "to": "object:flow.region",
+      "sites": [
+        {
+          "at": "procedures/sale_letters.sql:16:31",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.sale_letters",
+      "kind": "reads",
+      "to": "object:flow.sale",
+      "sites": [
+        {
+          "at": "procedures/sale_letters.sql:11:44",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sale_letters.sql:12:30",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sale_letters.sql:13:30",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.sale_line",
+      "kind": "reads",
+      "to": "object:flow.sale",
+      "sites": [
+        {
+          "at": "procedures/sale_line.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.sale_receipt",
+      "kind": "reads",
+      "to": "object:flow.sale",
+      "sites": [
+        {
+          "at": "procedures/sale_receipt.sql:12:30",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sale_receipt.sql:18:49",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sale_receipt.sql:22:30",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.sale_totals",
+      "kind": "reads",
+      "to": "object:flow.sale",
+      "sites": [
+        {
+          "at": "procedures/sale_totals.sql:11:45",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sale_totals.sql:14:69",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.sale_trail",
+      "kind": "reads",
+      "to": "object:flow.sale",
+      "sites": [
+        {
+          "at": "procedures/sale_trail.sql:11:45",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sale_trail.sql:14:82",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.sales_by_mode",
+      "kind": "reads",
+      "to": "object:flow.region",
+      "sites": [
+        {
+          "at": "procedures/sales_by_mode.sql:16:37",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sales_by_mode.sql:18:45",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sales_by_mode.sql:22:28",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.sales_by_mode",
+      "kind": "reads",
+      "to": "object:flow.sale",
+      "sites": [
+        {
+          "at": "procedures/sales_by_mode.sql:14:37",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.staff_moves",
+      "kind": "reads",
+      "to": "object:flow.employee",
+      "sites": [
+        {
+          "at": "procedures/staff_moves.sql:11:66",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/staff_moves.sql:16:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:flow.staff_moves",
+      "kind": "references",
+      "to": "object:flow.staff_moves",
+      "sites": [
+        {
+          "at": "procedures/staff_moves.sql:18:41",
+          "certainty": "possible",
+          "in": "temporary-table"
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    {
+      "in": "object:flow.part_list",
+      "at": "procedures/part_list.sql:24:12",
+      "reason": "caller-table",
+      "scope": "any"
+    },
+    {
+      "in": "object:flow.part_list",
+      "at": "procedures/part_list.sql:27:54",
+      "reason": "caller-table",
+      "scope": "any"
+    },
+    {
+      "in": "object:flow.region_report",
+      "at": "procedures/region_report.sql:9:22",
+      "reason": "caller-table",
+      "scope": "any"
+    },
+    {
+      "in": "object:flow.region_report",
+      "at": "procedures/region_report.sql:25:6",
+      "reason": "caller-table",
+      "scope": "any"
+    },
+    {
+      "in": "object:flow.staff_moves",
+      "at": "procedures/staff_moves.sql:18:41",
+      "reason": "caller-table",
+      "scope": "any"
+    }
+  ],
+  "unread": []
+}

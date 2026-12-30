@@ -1,0 +1,375 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:kennel.booking",
+      "kind": "table",
+      "name": "kennel.booking",
+      "definitions": [
+        {
+          "at": "tables/booking.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kennel.coalesce_into_variable",
+      "kind": "procedure",
+      "name": "kennel.coalesce_into_variable",
+      "definitions": [
+        {
+          "at": "procedures/coalesce_into_variable.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kennel.coalesce_under_json_query",
+      "kind": "procedure",
+      "name": "kennel.coalesce_under_json_query",
+      "definitions": [
+        {
+          "at": "procedures/coalesce_under_json_query.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kennel.cursor_row",
+      "kind": "procedure",
+      "name": "kennel.cursor_row",
+      "definitions": [
+        {
+          "at": "procedures/cursor_row.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kennel.dog",
+      "kind": "table",
+      "name": "kennel.dog",
+      "definitions": [
+        {
+          "at": "tables/dog.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kennel.merge_every_action",
+      "kind": "procedure",
+      "name": "kennel.merge_every_action",
+      "definitions": [
+        {
+          "at": "procedures/merge_every_action.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kennel.merge_joined_source",
+      "kind": "procedure",
+      "name": "kennel.merge_joined_source",
+      "definitions": [
+        {
+          "at": "procedures/merge_joined_source.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kennel.merge_two_actions",
+      "kind": "procedure",
+      "name": "kennel.merge_two_actions",
+      "definitions": [
+        {
+          "at": "procedures/merge_two_actions.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kennel.owner",
+      "kind": "table",
+      "name": "kennel.owner",
+      "definitions": [
+        {
+          "at": "tables/owner.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kennel.rollup_and_having",
+      "kind": "procedure",
+      "name": "kennel.rollup_and_having",
+      "definitions": [
+        {
+          "at": "procedures/rollup_and_having.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kennel.stay",
+      "kind": "table",
+      "name": "kennel.stay",
+      "definitions": [
+        {
+          "at": "tables/stay.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kennel.update_reads_its_target",
+      "kind": "procedure",
+      "name": "kennel.update_reads_its_target",
+      "definitions": [
+        {
+          "at": "procedures/update_reads_its_target.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kennel.where_reaches_inside",
+      "kind": "procedure",
+      "name": "kennel.where_reaches_inside",
+      "definitions": [
+        {
+          "at": "procedures/where_reaches_inside.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:kennel.coalesce_into_variable",
+      "kind": "reads",
+      "to": "object:kennel.dog",
+      "sites": [
+        {
+          "at": "procedures/coalesce_into_variable.sql:5:80",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.coalesce_under_json_query",
+      "kind": "reads",
+      "to": "object:kennel.dog",
+      "sites": [
+        {
+          "at": "procedures/coalesce_under_json_query.sql:5:61",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/coalesce_under_json_query.sql:10:59",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.cursor_row",
+      "kind": "reads",
+      "to": "object:kennel.dog",
+      "sites": [
+        {
+          "at": "procedures/cursor_row.sql:10:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.cursor_row",
+      "kind": "writes",
+      "to": "object:kennel.dog",
+      "sites": [
+        {
+          "at": "procedures/cursor_row.sql:16:8",
+          "certainty": "sure",
+          "operations": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.merge_every_action",
+      "kind": "reads",
+      "to": "object:kennel.booking",
+      "sites": [
+        {
+          "at": "procedures/merge_every_action.sql:10:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.merge_every_action",
+      "kind": "reads",
+      "to": "object:kennel.dog",
+      "sites": [
+        {
+          "at": "procedures/merge_every_action.sql:11:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.merge_every_action",
+      "kind": "writes",
+      "to": "object:kennel.stay",
+      "sites": [
+        {
+          "at": "procedures/merge_every_action.sql:7:7",
+          "certainty": "sure",
+          "operations": [
+            "delete",
+            "insert",
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.merge_joined_source",
+      "kind": "reads",
+      "to": "object:kennel.booking",
+      "sites": [
+        {
+          "at": "procedures/merge_joined_source.sql:7:7",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.merge_joined_source",
+      "kind": "reads",
+      "to": "object:kennel.dog",
+      "sites": [
+        {
+          "at": "procedures/merge_joined_source.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.merge_joined_source",
+      "kind": "writes",
+      "to": "object:kennel.stay",
+      "sites": [
+        {
+          "at": "procedures/merge_joined_source.sql:6:7",
+          "certainty": "sure",
+          "operations": [
+            "delete",
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.merge_two_actions",
+      "kind": "reads",
+      "to": "object:kennel.booking",
+      "sites": [
+        {
+          "at": "procedures/merge_two_actions.sql:9:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.merge_two_actions",
+      "kind": "reads",
+      "to": "object:kennel.dog",
+      "sites": [
+        {
+          "at": "procedures/merge_two_actions.sql:10:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.merge_two_actions",
+      "kind": "writes",
+      "to": "object:kennel.stay",
+      "sites": [
+        {
+          "at": "procedures/merge_two_actions.sql:6:7",
+          "certainty": "sure",
+          "operations": [
+            "insert",
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.rollup_and_having",
+      "kind": "reads",
+      "to": "object:kennel.dog",
+      "sites": [
+        {
+          "at": "procedures/rollup_and_having.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.rollup_and_having",
+      "kind": "reads",
+      "to": "object:kennel.owner",
+      "sites": [
+        {
+          "at": "procedures/rollup_and_having.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.update_reads_its_target",
+      "kind": "reads",
+      "to": "object:kennel.dog",
+      "sites": [
+        {
+          "at": "procedures/update_reads_its_target.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.update_reads_its_target",
+      "kind": "reads",
+      "to": "object:kennel.stay",
+      "sites": [
+        {
+          "at": "procedures/update_reads_its_target.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.update_reads_its_target",
+      "kind": "writes",
+      "to": "object:kennel.stay",
+      "sites": [
+        {
+          "at": "procedures/update_reads_its_target.sql:10:6",
+          "certainty": "sure",
+          "operations": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:kennel.where_reaches_inside",
+      "kind": "reads",
+      "to": "object:kennel.dog",
+      "sites": [
+        {
+          "at": "procedures/where_reaches_inside.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

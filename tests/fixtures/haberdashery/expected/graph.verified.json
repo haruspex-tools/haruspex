@@ -1,0 +1,377 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:shop.all_lines",
+      "kind": "procedure",
+      "name": "shop.all_lines",
+      "definitions": [
+        {
+          "at": "procedures/all_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.current_prices",
+      "kind": "procedure",
+      "name": "shop.current_prices",
+      "definitions": [
+        {
+          "at": "procedures/current_prices.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.lines_of",
+      "kind": "function",
+      "name": "shop.lines_of",
+      "definitions": [
+        {
+          "at": "functions/lines_of.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.list_orders",
+      "kind": "procedure",
+      "name": "shop.list_orders",
+      "definitions": [
+        {
+          "at": "procedures/list_orders.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.list_parcels",
+      "kind": "procedure",
+      "name": "shop.list_parcels",
+      "definitions": [
+        {
+          "at": "procedures/list_parcels.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.order_card",
+      "kind": "procedure",
+      "name": "shop.order_card",
+      "definitions": [
+        {
+          "at": "procedures/order_card.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.order_json",
+      "kind": "function",
+      "name": "shop.order_json",
+      "definitions": [
+        {
+          "at": "functions/order_json.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.order_line",
+      "kind": "table",
+      "name": "shop.order_line",
+      "definitions": [
+        {
+          "at": "tables/order_line.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.order_lines",
+      "kind": "procedure",
+      "name": "shop.order_lines",
+      "definitions": [
+        {
+          "at": "procedures/order_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.order_summary",
+      "kind": "procedure",
+      "name": "shop.order_summary",
+      "definitions": [
+        {
+          "at": "procedures/order_summary.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.orders",
+      "kind": "table",
+      "name": "shop.orders",
+      "definitions": [
+        {
+          "at": "tables/orders.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.orders_with_lines",
+      "kind": "procedure",
+      "name": "shop.orders_with_lines",
+      "definitions": [
+        {
+          "at": "procedures/orders_with_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.parcel",
+      "kind": "table",
+      "name": "shop.parcel",
+      "definitions": [
+        {
+          "at": "tables/parcel.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.picking",
+      "kind": "procedure",
+      "name": "shop.picking",
+      "definitions": [
+        {
+          "at": "procedures/picking.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.price",
+      "kind": "table",
+      "name": "shop.price",
+      "definitions": [
+        {
+          "at": "tables/price.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.reprice",
+      "kind": "procedure",
+      "name": "shop.reprice",
+      "definitions": [
+        {
+          "at": "procedures/reprice.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:shop.all_lines",
+      "kind": "reads",
+      "to": "object:shop.order_line",
+      "sites": [
+        {
+          "at": "procedures/all_lines.sql:7:21",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:shop.current_prices",
+      "kind": "reads",
+      "to": "object:shop.price",
+      "sites": [
+        {
+          "at": "procedures/current_prices.sql:6:15",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:shop.lines_of",
+      "kind": "reads",
+      "to": "object:shop.order_line",
+      "sites": [
+        {
+          "at": "functions/lines_of.sql:5:22",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:shop.list_orders",
+      "kind": "reads",
+      "to": "object:shop.orders",
+      "sites": [
+        {
+          "at": "procedures/list_orders.sql:6:15",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:shop.list_parcels",
+      "kind": "reads",
+      "to": "object:shop.parcel",
+      "sites": [
+        {
+          "at": "procedures/list_parcels.sql:6:15",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:shop.order_card",
+      "kind": "reads",
+      "to": "object:shop.orders",
+      "sites": [
+        {
+          "at": "procedures/order_card.sql:6:15",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:shop.order_json",
+      "kind": "reads",
+      "to": "object:shop.orders",
+      "sites": [
+        {
+          "at": "functions/order_json.sql:6:27",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:shop.order_lines",
+      "kind": "reads",
+      "to": "object:shop.order_line",
+      "sites": [
+        {
+          "at": "procedures/order_lines.sql:8:11",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:shop.order_lines",
+      "kind": "reads",
+      "to": "object:shop.orders",
+      "sites": [
+        {
+          "at": "procedures/order_lines.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.order_summary",
+      "kind": "executes",
+      "to": "object:shop.lines_of",
+      "sites": [
+        {
+          "at": "procedures/order_summary.sql:8:17",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:shop.order_summary",
+      "kind": "executes",
+      "to": "object:shop.order_json",
+      "sites": [
+        {
+          "at": "procedures/order_summary.sql:6:8",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.orders_with_lines",
+      "kind": "reads",
+      "to": "object:shop.order_line",
+      "sites": [
+        {
+          "at": "procedures/orders_with_lines.sql:8:25",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:shop.orders_with_lines",
+      "kind": "reads",
+      "to": "object:shop.orders",
+      "sites": [
+        {
+          "at": "procedures/orders_with_lines.sql:6:30",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:shop.picking",
+      "kind": "reads",
+      "to": "object:shop.order_line",
+      "sites": [
+        {
+          "at": "procedures/picking.sql:6:28",
+          "certainty": "sure",
+          "allColumns": true
+        },
+        {
+          "at": "procedures/picking.sql:11:59",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/picking.sql:15:45",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.reprice",
+      "kind": "writes",
+      "to": "object:shop.parcel",
+      "sites": [
+        {
+          "at": "procedures/reprice.sql:8:8",
+          "certainty": "sure",
+          "operations": [
+            "update"
+          ],
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:shop.reprice",
+      "kind": "writes",
+      "to": "object:shop.price",
+      "sites": [
+        {
+          "at": "procedures/reprice.sql:6:8",
+          "certainty": "sure",
+          "operations": [
+            "update"
+          ],
+          "allColumns": true
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

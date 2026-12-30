@@ -24,6 +24,9 @@ public enum UnfollowedReason
     /// <summary>A function that takes an object's name or SQL as a string, or one not known to take neither.</summary>
     FunctionTakesName,
 
+    /// <summary>A method or a property of a value whose type may be a CLR one, so an assembly's code.</summary>
+    TypeMethod,
+
     /// <summary>A call or a query that another database or server runs, whose code may name this database.</summary>
     RunsElsewhere,
 

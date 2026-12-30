@@ -1,0 +1,107 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:Application.People",
+      "kind": "table",
+      "name": "Application.People",
+      "definitions": [
+        {
+          "at": "tables/People.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:Sales.OrderLines",
+      "kind": "table",
+      "name": "Sales.OrderLines",
+      "definitions": [
+        {
+          "at": "tables/OrderLines.sql:5:1"
+        }
+      ]
+    },
+    {
+      "id": "object:Sales.Orders",
+      "kind": "table",
+      "name": "Sales.Orders",
+      "definitions": [
+        {
+          "at": "tables/Orders.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:Warehouse.StockItems",
+      "kind": "table",
+      "name": "Warehouse.StockItems",
+      "definitions": [
+        {
+          "at": "tables/StockItems.sql:5:1"
+        }
+      ]
+    },
+    {
+      "id": "object:Website.GetOrder",
+      "kind": "procedure",
+      "name": "Website.GetOrder",
+      "definitions": [
+        {
+          "at": "procedures/GetOrder.sql:1:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:Website.GetOrder",
+      "kind": "reads",
+      "to": "object:Application.People",
+      "sites": [
+        {
+          "at": "procedures/GetOrder.sql:24:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:Website.GetOrder",
+      "kind": "reads",
+      "to": "object:Sales.OrderLines",
+      "sites": [
+        {
+          "at": "procedures/GetOrder.sql:18:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:Website.GetOrder",
+      "kind": "reads",
+      "to": "object:Sales.Orders",
+      "sites": [
+        {
+          "at": "procedures/GetOrder.sql:23:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:Website.GetOrder",
+      "kind": "reads",
+      "to": "object:Warehouse.StockItems",
+      "sites": [
+        {
+          "at": "procedures/GetOrder.sql:19:14",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

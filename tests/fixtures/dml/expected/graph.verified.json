@@ -1,0 +1,939 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:depot.add_note",
+      "kind": "procedure",
+      "name": "depot.add_note",
+      "definitions": [
+        {
+          "at": "procedures/add_note.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.add_note_by_synonym",
+      "kind": "procedure",
+      "name": "depot.add_note_by_synonym",
+      "definitions": [
+        {
+          "at": "procedures/add_note_by_synonym.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.cancel_order",
+      "kind": "procedure",
+      "name": "depot.cancel_order",
+      "definitions": [
+        {
+          "at": "procedures/cancel_order.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.claim_lined_orders",
+      "kind": "procedure",
+      "name": "depot.claim_lined_orders",
+      "definitions": [
+        {
+          "at": "procedures/claim_lined_orders.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.claim_order",
+      "kind": "procedure",
+      "name": "depot.claim_order",
+      "definitions": [
+        {
+          "at": "procedures/claim_order.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.error_log",
+      "kind": "table",
+      "name": "depot.error_log",
+      "definitions": [
+        {
+          "at": "tables/error_log.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.get_order",
+      "kind": "procedure",
+      "name": "depot.get_order",
+      "definitions": [
+        {
+          "at": "procedures/get_order.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.legacy_note",
+      "kind": "table",
+      "name": "depot.legacy_note",
+      "definitions": [
+        {
+          "at": "tables/legacy_note.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.legacy_note_alias",
+      "kind": "synonym",
+      "name": "depot.legacy_note_alias",
+      "definitions": [
+        {
+          "at": "tables/legacy_note_synonym.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.legacy_note_echo",
+      "kind": "trigger",
+      "name": "depot.legacy_note_echo",
+      "definitions": [
+        {
+          "at": "triggers/legacy_note_echo.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.list_parts",
+      "kind": "procedure",
+      "name": "depot.list_parts",
+      "definitions": [
+        {
+          "at": "procedures/list_parts.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.log_error",
+      "kind": "procedure",
+      "name": "depot.log_error",
+      "definitions": [
+        {
+          "at": "procedures/log_error.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.low_floor",
+      "kind": "procedure",
+      "name": "depot.low_floor",
+      "definitions": [
+        {
+          "at": "procedures/low_floor.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.part",
+      "kind": "table",
+      "name": "depot.part",
+      "definitions": [
+        {
+          "at": "tables/part.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.peek_parts",
+      "kind": "procedure",
+      "name": "depot.peek_parts",
+      "definitions": [
+        {
+          "at": "procedures/peek_parts.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.pick_line",
+      "kind": "table",
+      "name": "depot.pick_line",
+      "definitions": [
+        {
+          "at": "tables/pick_line.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.pick_order",
+      "kind": "table",
+      "name": "depot.pick_order",
+      "definitions": [
+        {
+          "at": "tables/pick_order.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.pick_order_lines",
+      "kind": "procedure",
+      "name": "depot.pick_order_lines",
+      "definitions": [
+        {
+          "at": "procedures/pick_order.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.place_order",
+      "kind": "procedure",
+      "name": "depot.place_order",
+      "definitions": [
+        {
+          "at": "procedures/place_order.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.price",
+      "kind": "table",
+      "name": "depot.price",
+      "definitions": [
+        {
+          "at": "tables/price.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.price_list",
+      "kind": "table",
+      "name": "depot.price_list",
+      "definitions": [
+        {
+          "at": "tables/price.sql:8:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.prune_prices",
+      "kind": "procedure",
+      "name": "depot.prune_prices",
+      "definitions": [
+        {
+          "at": "procedures/prune_prices.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.purge",
+      "kind": "procedure",
+      "name": "depot.purge",
+      "definitions": [
+        {
+          "at": "procedures/purge.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.recent_note",
+      "kind": "procedure",
+      "name": "depot.recent_note",
+      "definitions": [
+        {
+          "at": "procedures/recent_note.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.reopen_order",
+      "kind": "procedure",
+      "name": "depot.reopen_order",
+      "definitions": [
+        {
+          "at": "procedures/reopen_order.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.restock",
+      "kind": "procedure",
+      "name": "depot.restock",
+      "definitions": [
+        {
+          "at": "procedures/restock.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.stock",
+      "kind": "table",
+      "name": "depot.stock",
+      "definitions": [
+        {
+          "at": "tables/stock.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.stock_audit",
+      "kind": "trigger",
+      "name": "depot.stock_audit",
+      "definitions": [
+        {
+          "at": "triggers/stock_audit.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.stock_move",
+      "kind": "table",
+      "name": "depot.stock_move",
+      "definitions": [
+        {
+          "at": "tables/stock_move.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:depot.sync_prices",
+      "kind": "procedure",
+      "name": "depot.sync_prices",
+      "definitions": [
+        {
+          "at": "procedures/sync_prices.sql:4:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:depot.add_note",
+      "kind": "reads",
+      "to": "object:depot.legacy_note",
+      "sites": [
+        {
+          "at": "procedures/add_note.sql:9:35",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.add_note",
+      "kind": "writes",
+      "to": "object:depot.legacy_note",
+      "sites": [
+        {
+          "at": "procedures/add_note.sql:8:13",
+          "certainty": "sure",
+          "operations": [
+            "insert"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.add_note_by_synonym",
+      "kind": "reads",
+      "to": "object:depot.legacy_note",
+      "sites": [
+        {
+          "at": "procedures/add_note_by_synonym.sql:9:35",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.add_note_by_synonym",
+      "kind": "writes",
+      "to": "object:depot.legacy_note_alias",
+      "sites": [
+        {
+          "at": "procedures/add_note_by_synonym.sql:8:13",
+          "certainty": "sure",
+          "operations": [
+            "insert"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.cancel_order",
+      "kind": "reads",
+      "to": "object:depot.pick_line",
+      "sites": [
+        {
+          "at": "procedures/cancel_order.sql:14:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/cancel_order.sql:18:40",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.cancel_order",
+      "kind": "reads",
+      "to": "object:depot.pick_order",
+      "sites": [
+        {
+          "at": "procedures/cancel_order.sql:15:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.cancel_order",
+      "kind": "writes",
+      "to": "object:depot.pick_line",
+      "sites": [
+        {
+          "at": "procedures/cancel_order.sql:14:6",
+          "certainty": "sure",
+          "operations": [
+            "delete"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.cancel_order",
+      "kind": "writes",
+      "to": "object:depot.pick_order",
+      "sites": [
+        {
+          "at": "procedures/cancel_order.sql:8:8",
+          "certainty": "sure",
+          "operations": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.claim_lined_orders",
+      "kind": "reads",
+      "to": "object:depot.pick_line",
+      "sites": [
+        {
+          "at": "procedures/claim_lined_orders.sql:13:16",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.claim_lined_orders",
+      "kind": "reads",
+      "to": "object:depot.pick_order",
+      "sites": [
+        {
+          "at": "procedures/claim_lined_orders.sql:12:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.claim_lined_orders",
+      "kind": "writes",
+      "to": "object:depot.pick_line",
+      "sites": [
+        {
+          "at": "procedures/claim_lined_orders.sql:13:16",
+          "certainty": "possible",
+          "operations": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.claim_lined_orders",
+      "kind": "writes",
+      "to": "object:depot.pick_order",
+      "sites": [
+        {
+          "at": "procedures/claim_lined_orders.sql:12:10",
+          "certainty": "possible",
+          "operations": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.claim_order",
+      "kind": "reads",
+      "to": "object:depot.pick_order",
+      "sites": [
+        {
+          "at": "procedures/claim_order.sql:10:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.claim_order",
+      "kind": "writes",
+      "to": "object:depot.pick_order",
+      "sites": [
+        {
+          "at": "procedures/claim_order.sql:10:10",
+          "certainty": "sure",
+          "operations": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.get_order",
+      "kind": "executes",
+      "to": "object:depot.log_error",
+      "sites": [
+        {
+          "at": "procedures/get_order.sql:21:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.get_order",
+      "kind": "reads",
+      "to": "object:depot.pick_line",
+      "sites": [
+        {
+          "at": "procedures/get_order.sql:12:18",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.get_order",
+      "kind": "reads",
+      "to": "object:depot.pick_order",
+      "sites": [
+        {
+          "at": "procedures/get_order.sql:15:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.legacy_note_echo",
+      "kind": "references",
+      "to": "object:depot.legacy_note",
+      "sites": [
+        {
+          "at": "triggers/legacy_note_echo.sql:2:1",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.list_parts",
+      "kind": "executes",
+      "to": "object:depot.log_error",
+      "sites": [
+        {
+          "at": "procedures/list_parts.sql:16:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.list_parts",
+      "kind": "reads",
+      "to": "object:depot.part",
+      "sites": [
+        {
+          "at": "procedures/list_parts.sql:9:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.list_parts",
+      "kind": "reads",
+      "to": "object:depot.stock",
+      "sites": [
+        {
+          "at": "procedures/list_parts.sql:10:15",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.log_error",
+      "kind": "writes",
+      "to": "object:depot.error_log",
+      "sites": [
+        {
+          "at": "procedures/log_error.sql:8:13",
+          "certainty": "sure",
+          "operations": [
+            "insert"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.low_floor",
+      "kind": "reads",
+      "to": "object:depot.stock",
+      "sites": [
+        {
+          "at": "procedures/low_floor.sql:9:76",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.peek_parts",
+      "kind": "reads",
+      "to": "object:depot.part",
+      "sites": [
+        {
+          "at": "procedures/peek_parts.sql:6:68",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.pick_order_lines",
+      "kind": "reads",
+      "to": "object:depot.pick_line",
+      "sites": [
+        {
+          "at": "procedures/pick_order.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.pick_order_lines",
+      "kind": "reads",
+      "to": "object:depot.pick_order",
+      "sites": [
+        {
+          "at": "procedures/pick_order.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.pick_order_lines",
+      "kind": "writes",
+      "to": "object:depot.pick_order",
+      "sites": [
+        {
+          "at": "procedures/pick_order.sql:10:6",
+          "certainty": "sure",
+          "operations": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.place_order",
+      "kind": "executes",
+      "to": "object:depot.log_error",
+      "sites": [
+        {
+          "at": "procedures/place_order.sql:38:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.place_order",
+      "kind": "writes",
+      "to": "object:depot.pick_line",
+      "sites": [
+        {
+          "at": "procedures/place_order.sql:24:17",
+          "certainty": "sure",
+          "operations": [
+            "insert"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.place_order",
+      "kind": "writes",
+      "to": "object:depot.pick_order",
+      "sites": [
+        {
+          "at": "procedures/place_order.sql:16:17",
+          "certainty": "sure",
+          "operations": [
+            "insert"
+          ]
+        },
+        {
+          "at": "procedures/place_order.sql:20:17",
+          "certainty": "sure",
+          "operations": [
+            "insert"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.place_order",
+      "kind": "writes",
+      "to": "object:depot.stock",
+      "sites": [
+        {
+          "at": "procedures/place_order.sql:27:12",
+          "certainty": "sure",
+          "operations": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.prune_prices",
+      "kind": "reads",
+      "to": "object:depot.part",
+      "sites": [
+        {
+          "at": "procedures/prune_prices.sql:8:34",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.prune_prices",
+      "kind": "reads",
+      "to": "object:depot.price_list",
+      "sites": [
+        {
+          "at": "procedures/prune_prices.sql:8:7",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.prune_prices",
+      "kind": "writes",
+      "to": "object:depot.price",
+      "sites": [
+        {
+          "at": "procedures/prune_prices.sql:7:7",
+          "certainty": "sure",
+          "operations": [
+            "delete",
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.purge",
+      "kind": "executes",
+      "to": "object:depot.recent_note",
+      "sites": [
+        {
+          "at": "procedures/purge.sql:18:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.purge",
+      "kind": "reads",
+      "to": "object:depot.part",
+      "sites": [
+        {
+          "at": "procedures/purge.sql:11:27",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/purge.sql:20:35",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.purge",
+      "kind": "reads",
+      "to": "object:depot.pick_line",
+      "sites": [
+        {
+          "at": "procedures/purge.sql:12:37",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.purge",
+      "kind": "writes",
+      "to": "object:depot.error_log",
+      "sites": [
+        {
+          "at": "procedures/purge.sql:7:16",
+          "certainty": "sure",
+          "operations": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "procedures/purge.sql:17:13",
+          "certainty": "sure",
+          "operations": [
+            "insert"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.purge",
+      "kind": "writes",
+      "to": "object:depot.part",
+      "sites": [
+        {
+          "at": "procedures/purge.sql:11:27",
+          "certainty": "possible",
+          "operations": [
+            "delete"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.purge",
+      "kind": "writes",
+      "to": "object:depot.pick_line",
+      "sites": [
+        {
+          "at": "procedures/purge.sql:12:37",
+          "certainty": "possible",
+          "operations": [
+            "delete"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.recent_note",
+      "kind": "reads",
+      "to": "object:depot.part",
+      "sites": [
+        {
+          "at": "procedures/recent_note.sql:5:88",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.reopen_order",
+      "kind": "reads",
+      "to": "object:depot.pick_order",
+      "sites": [
+        {
+          "at": "procedures/reopen_order.sql:10:29",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:depot.reopen_order",
+      "kind": "writes",
+      "to": "object:depot.pick_order",
+      "sites": [
+        {
+          "at": "procedures/reopen_order.sql:10:29",
+          "certainty": "sure",
+          "operations": [
+            "update"
+          ],
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:depot.restock",
+      "kind": "reads",
+      "to": "object:depot.stock",
+      "sites": [
+        {
+          "at": "procedures/restock.sql:10:43",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.restock",
+      "kind": "writes",
+      "to": "object:depot.stock",
+      "sites": [
+        {
+          "at": "procedures/restock.sql:16:12",
+          "certainty": "sure",
+          "operations": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.stock_audit",
+      "kind": "references",
+      "to": "object:depot.stock",
+      "sites": [
+        {
+          "at": "triggers/stock_audit.sql:2:1",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.stock_audit",
+      "kind": "writes",
+      "to": "object:depot.stock_move",
+      "sites": [
+        {
+          "at": "triggers/stock_audit.sql:7:13",
+          "certainty": "sure",
+          "operations": [
+            "insert"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:depot.sync_prices",
+      "kind": "reads",
+      "to": "object:depot.price_list",
+      "sites": [
+        {
+          "at": "procedures/sync_prices.sql:10:37",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.sync_prices",
+      "kind": "writes",
+      "to": "object:depot.price",
+      "sites": [
+        {
+          "at": "procedures/sync_prices.sql:12:7",
+          "certainty": "sure",
+          "operations": [
+            "delete",
+            "insert",
+            "update"
+          ]
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

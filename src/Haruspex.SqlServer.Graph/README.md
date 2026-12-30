@@ -1,0 +1,82 @@
+# Haruspex.SqlServer.Graph
+
+Builds the graph of a SQL Server project's objects from its model: what the body of each view, function, procedure and trigger reads, writes, runs and names. The gravest fault a graph
+can have is an edge that is missing with nothing said, so whatever can't be followed is an entry with a reason. The document it makes is in
+[`Haruspex.GraphDocument`](../Haruspex.GraphDocument/README.md), and why the two are apart is in
+[decision 0279](../../docs/decisions/0279-the-graph-is-a-document-and-a-builder.md).
+
+## How data flows through it
+
+```mermaid
+flowchart LR
+    model["DatabaseModel"] --> builder["ObjectGraph.Of"]
+    names["WrittenNames: each name in a body, and what it means"] --> builder
+    builder --> document["DependencyGraph"]
+```
+
+Every body is read before any edge is made, since what one means may be in another: a procedure that reads its caller's `#work` depends on each body that makes a `#work`.
+
+## Example
+
+```csharp
+var graph = ObjectGraph.Of(SqlScriptFolder.Read("database").Model);
+foreach (var edge in graph.Edges.Where(e => e.To == "object:apiary.hive"))
+    Console.WriteLine($"{edge.From} {edge.Kind} it");
+```
+
+## What a name gives
+
+| The name is of | What the graph has |
+|---|---|
+| one object of the project, for certain | a sure edge |
+| one of several objects, or one that a statement may rename, move or replace | a `possible` edge to each, and an entry where it may be none of them |
+| nothing in the project | an entry with the names that would satisfy it, and a `possible` edge to each object of the name that a body makes |
+| another database or server | an edge to a node of that name and an entry. The source doesn't say what its own database is called, so where the project doesn't declare that database, the object of the name here is `possible` too |
+| a temporary table, temporary procedure or cursor that the body doesn't surely make | a `possible` edge to each body that makes one of the name, and an entry, since an application may make it too |
+| `inserted` or `deleted` in a trigger | nothing more: they are rows of the table the trigger is on, which it `references` |
+
+## What can't be told
+
+| Reason | Scope | When |
+|---|---|---|
+| `missing-object` | `any`, or `names` for what is only named | Nothing in the project has the name. What is read, written or run may do more: a view, or a table with a trigger. So may a value of a type, which may be a CLR one |
+| `kind-not-held` | as above | As above, where the name may be of a kind that the model doesn't hold: an aggregate, a queue, a rule, a default or a security policy. `DBCC CHECKCONSTRAINTS` takes a constraint's name too, whose table isn't written, so its scope is `any` |
+| `name-may-change` | as above | A statement may give the name to another object, or the collation may take it for another's |
+| `whole-schema` | `names` | A permission on a schema holds whatever else is in it |
+| `maybe-this-database` | `names` | The database may be this one, and nothing here has the name |
+| `other-database` | `outside` | What the name means elsewhere may come back here, by a trigger or a view |
+| `caller-table` | `any` | A temporary table that may be the caller's |
+| `caller-procedure` | `any` | A temporary procedure, which the caller makes |
+| `caller-cursor` | `any` | A cursor that may be the caller's |
+| `encrypted` | `any` | The source doesn't hold the module's text |
+| `clr-body` | `any` | The code of the module or the type is in an assembly |
+| `type-method` | `any` | A method or a property of a value, whose type may be a CLR one |
+| `no-body` | `any` | The source lists the module without its text |
+| `defined-twice` | `any` | Another statement defines, changes or drops the object too, so the definition that stands may not be the one that was read. The edges of the one that was read are `possible` |
+| `procedure-number` | `any` | A number of a numbered procedure other than the first, which isn't read |
+| `statement-not-handled` | `any` | A kind of statement or table source that no rule reads |
+| `name-not-handled` | `any` | A name that no rule reads |
+| `dynamic-sql` | `any` | SQL that is run from a string |
+| `procedure-variable` | `any` | `EXEC @name` |
+| `system-procedure` | `any` | A procedure that may be the server's own, and act on what its arguments name. Where the project has one of the name, the edge to it is `possible` |
+| `function-takes-name` | `any` | A function that takes an object's name or SQL as a string |
+| `runs-elsewhere` | `any` | A call or a query that another database or server runs, whose code may name this database |
+| `reads-elsewhere` | `outside` | Rows read from outside the database, by a source that runs nothing here. `OPENDATASOURCE` may name this server, and no edge says what it then reads |
+| `service-broker` | `any` | A Service Broker statement, which may start a queue's procedure |
+| `partition-function` | `any` | A change to a partition function or scheme, which changes each table on it |
+
+Why there are three scopes is in [decision 0280](../../docs/decisions/0280-the-graph-says-how-far-each-doubt-goes.md).
+
+## What it guarantees
+
+- **Nothing in a body is dropped in silence.** Every name that `WrittenNames` finds is an edge, an entry or both, and everything it can't follow is an entry.
+- **`sure` means that one object.** An edge is `sure` only where the name can mean nothing else and the body surely is the module's definition.
+- **It agrees with what else is known of the same bodies** (`GraphAgreementTests`, `PackageDependencyTests`): three older readers of haruspex's, and the dependencies that a DACPAC's build recorded.
+
+## What it deliberately doesn't do
+
+What nobody writes in a body isn't there yet: that a write fires a trigger, a foreign key, the expression of a computed column, a constraint or a default, what a synonym stands for, what a write through a view
+changes, and the types of columns and of parameters. A name inside a string isn't followed, and neither are deployment scripts and query files. **So no edge to an object isn't yet "nothing uses
+it"**, and no command writes the graph until it is.
+
+How haruspex works, layer by layer, is in [the guide](../../docs/internals/README.md). Tested in `ObjectGraphTests`, and over every fixture in `GraphSnapshotTests`.

@@ -5,7 +5,7 @@ namespace Haruspex.SqlServer.Semantics;
 /// <param name="Database">The database; null where none is written.</param>
 /// <param name="Schema">The schema; null where none is written, as in <c>hive</c> and <c>apiary..hive</c>.</param>
 /// <param name="Name">The last part.</param>
-internal sealed record NameParts(string? Server, string? Database, string? Schema, string Name)
+public sealed record NameParts(string? Server, string? Database, string? Schema, string Name)
 {
     /// <summary>The parts joined by dots, without brackets.</summary>
     public override string ToString() => string.Join('.', new[] { Server, Database, Schema, Name }.SkipWhile(p => p is null).Select(p => p ?? ""));

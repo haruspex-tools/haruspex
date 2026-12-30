@@ -1,0 +1,747 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:calls.add_placeholder",
+      "kind": "procedure",
+      "name": "calls.add_placeholder",
+      "definitions": [
+        {
+          "at": "procedures/add_placeholder.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.batch",
+      "kind": "table",
+      "name": "calls.batch",
+      "definitions": [
+        {
+          "at": "tables/batch.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.batch_feed",
+      "kind": "procedure",
+      "name": "calls.batch_feed",
+      "definitions": [
+        {
+          "at": "procedures/batch_feed.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.batch_rows",
+      "kind": "procedure",
+      "name": "calls.batch_rows",
+      "definitions": [
+        {
+          "at": "procedures/batch_rows.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.daily_report",
+      "kind": "procedure",
+      "name": "calls.daily_report",
+      "definitions": [
+        {
+          "at": "procedures/daily_report.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.delivery",
+      "kind": "table",
+      "name": "calls.delivery",
+      "definitions": [
+        {
+          "at": "tables/delivery.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.delivery_stage",
+      "kind": "procedure",
+      "name": "calls.delivery_stage",
+      "definitions": [
+        {
+          "at": "procedures/delivery_stage.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.maybe_ovens",
+      "kind": "procedure",
+      "name": "calls.maybe_ovens",
+      "definitions": [
+        {
+          "at": "procedures/maybe_ovens.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.maybe_then_batches",
+      "kind": "procedure",
+      "name": "calls.maybe_then_batches",
+      "definitions": [
+        {
+          "at": "procedures/maybe_then_batches.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.oven",
+      "kind": "table",
+      "name": "calls.oven",
+      "definitions": [
+        {
+          "at": "tables/oven.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.oven_cards",
+      "kind": "procedure",
+      "name": "calls.oven_cards",
+      "definitions": [
+        {
+          "at": "procedures/oven_cards.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.oven_list",
+      "kind": "procedure",
+      "name": "calls.oven_list",
+      "definitions": [
+        {
+          "at": "procedures/oven_list.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.ovens_or_batches",
+      "kind": "procedure",
+      "name": "calls.ovens_or_batches",
+      "definitions": [
+        {
+          "at": "procedures/ovens_or_batches.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.picked_batches",
+      "kind": "procedure",
+      "name": "calls.picked_batches",
+      "definitions": [
+        {
+          "at": "procedures/picked_batches.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.quiet_then_ovens",
+      "kind": "procedure",
+      "name": "calls.quiet_then_ovens",
+      "definitions": [
+        {
+          "at": "procedures/quiet_then_ovens.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.rack_counts",
+      "kind": "procedure",
+      "name": "calls.rack_counts",
+      "definitions": [
+        {
+          "at": "procedures/rack_counts.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.rack_sizes",
+      "kind": "procedure",
+      "name": "calls.rack_sizes",
+      "definitions": [
+        {
+          "at": "procedures/rack_sizes.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.recount",
+      "kind": "procedure",
+      "name": "calls.recount",
+      "definitions": [
+        {
+          "at": "procedures/recount.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.recount_from",
+      "kind": "procedure",
+      "name": "calls.recount_from",
+      "definitions": [
+        {
+          "at": "procedures/recount_from.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.search_batches",
+      "kind": "procedure",
+      "name": "calls.search_batches",
+      "definitions": [
+        {
+          "at": "procedures/search_batches.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.search_declared",
+      "kind": "procedure",
+      "name": "calls.search_declared",
+      "definitions": [
+        {
+          "at": "procedures/search_declared.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.search_with_ovens",
+      "kind": "procedure",
+      "name": "calls.search_with_ovens",
+      "definitions": [
+        {
+          "at": "procedures/search_with_ovens.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.walk_even",
+      "kind": "procedure",
+      "name": "calls.walk_even",
+      "definitions": [
+        {
+          "at": "procedures/walk_even.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:calls.walk_odd",
+      "kind": "procedure",
+      "name": "calls.walk_odd",
+      "definitions": [
+        {
+          "at": "procedures/walk_odd.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:calls.add_placeholder",
+      "kind": "reads",
+      "to": "object:calls.oven",
+      "sites": [
+        {
+          "at": "procedures/add_placeholder.sql:4:72",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.add_placeholder",
+      "kind": "references",
+      "to": "object:calls.daily_report",
+      "sites": [
+        {
+          "at": "procedures/add_placeholder.sql:4:13",
+          "certainty": "possible",
+          "in": "temporary-table"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.batch_feed",
+      "kind": "executes",
+      "to": "object:calls.batch_rows",
+      "sites": [
+        {
+          "at": "procedures/batch_feed.sql:6:43",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.batch_feed",
+      "kind": "executes",
+      "to": "object:calls.rack_sizes",
+      "sites": [
+        {
+          "at": "procedures/batch_feed.sql:9:32",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.batch_feed",
+      "kind": "references",
+      "to": "object:calls.batch_feed",
+      "sites": [
+        {
+          "at": "procedures/batch_feed.sql:10:35",
+          "certainty": "possible",
+          "in": "temporary-table"
+        },
+        {
+          "at": "procedures/batch_feed.sql:11:20",
+          "certainty": "possible",
+          "in": "temporary-table"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.batch_feed",
+      "kind": "references",
+      "to": "object:calls.delivery_stage",
+      "sites": [
+        {
+          "at": "procedures/batch_feed.sql:10:35",
+          "certainty": "possible",
+          "in": "temporary-table"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.batch_rows",
+      "kind": "reads",
+      "to": "object:calls.batch",
+      "sites": [
+        {
+          "at": "procedures/batch_rows.sql:4:47",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.batch_rows",
+      "kind": "reads",
+      "to": "object:calls.oven",
+      "sites": [
+        {
+          "at": "procedures/batch_rows.sql:5:46",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.daily_report",
+      "kind": "executes",
+      "to": "object:calls.add_placeholder",
+      "sites": [
+        {
+          "at": "procedures/daily_report.sql:10:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.daily_report",
+      "kind": "executes",
+      "to": "object:calls.oven_list",
+      "sites": [
+        {
+          "at": "procedures/daily_report.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.daily_report",
+      "kind": "executes",
+      "to": "object:calls.picked_batches",
+      "sites": [
+        {
+          "at": "procedures/daily_report.sql:12:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.daily_report",
+      "kind": "reads",
+      "to": "object:calls.batch",
+      "sites": [
+        {
+          "at": "procedures/daily_report.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.delivery_stage",
+      "kind": "executes",
+      "to": "object:calls.rack_counts",
+      "sites": [
+        {
+          "at": "procedures/delivery_stage.sql:7:25",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.delivery_stage",
+      "kind": "reads",
+      "to": "object:calls.delivery",
+      "sites": [
+        {
+          "at": "procedures/delivery_stage.sql:6:52",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.delivery_stage",
+      "kind": "references",
+      "to": "object:calls.batch_feed",
+      "sites": [
+        {
+          "at": "procedures/delivery_stage.sql:8:32",
+          "certainty": "possible",
+          "in": "temporary-table"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.delivery_stage",
+      "kind": "references",
+      "to": "object:calls.delivery_stage",
+      "sites": [
+        {
+          "at": "procedures/delivery_stage.sql:8:32",
+          "certainty": "possible",
+          "in": "temporary-table"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.maybe_ovens",
+      "kind": "reads",
+      "to": "object:calls.oven",
+      "sites": [
+        {
+          "at": "procedures/maybe_ovens.sql:5:36",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.maybe_then_batches",
+      "kind": "executes",
+      "to": "object:calls.maybe_ovens",
+      "sites": [
+        {
+          "at": "procedures/maybe_then_batches.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.maybe_then_batches",
+      "kind": "reads",
+      "to": "object:calls.batch",
+      "sites": [
+        {
+          "at": "procedures/maybe_then_batches.sql:5:35",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.oven_cards",
+      "kind": "executes",
+      "to": "object:calls.oven_list",
+      "sites": [
+        {
+          "at": "procedures/oven_cards.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.oven_list",
+      "kind": "reads",
+      "to": "object:calls.oven",
+      "sites": [
+        {
+          "at": "procedures/oven_list.sql:4:46",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.ovens_or_batches",
+      "kind": "executes",
+      "to": "object:calls.batch_rows",
+      "sites": [
+        {
+          "at": "procedures/ovens_or_batches.sql:7:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.ovens_or_batches",
+      "kind": "executes",
+      "to": "object:calls.oven_list",
+      "sites": [
+        {
+          "at": "procedures/ovens_or_batches.sql:5:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.picked_batches",
+      "kind": "references",
+      "to": "object:calls.daily_report",
+      "sites": [
+        {
+          "at": "procedures/picked_batches.sql:4:59",
+          "certainty": "possible",
+          "in": "temporary-table"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.quiet_then_ovens",
+      "kind": "executes",
+      "to": "object:calls.maybe_ovens",
+      "sites": [
+        {
+          "at": "procedures/quiet_then_ovens.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.quiet_then_ovens",
+      "kind": "reads",
+      "to": "object:calls.oven",
+      "sites": [
+        {
+          "at": "procedures/quiet_then_ovens.sql:6:23",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.rack_counts",
+      "kind": "reads",
+      "to": "object:calls.oven",
+      "sites": [
+        {
+          "at": "procedures/rack_counts.sql:4:26",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.rack_sizes",
+      "kind": "reads",
+      "to": "object:calls.oven",
+      "sites": [
+        {
+          "at": "procedures/rack_sizes.sql:4:26",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/rack_sizes.sql:5:23",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.recount",
+      "kind": "executes",
+      "to": "object:calls.recount",
+      "sites": [
+        {
+          "at": "procedures/recount.sql:11:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.recount",
+      "kind": "reads",
+      "to": "object:calls.oven",
+      "sites": [
+        {
+          "at": "procedures/recount.sql:9:54",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.recount",
+      "kind": "references",
+      "to": "object:calls.recount_from",
+      "sites": [
+        {
+          "at": "procedures/recount.sql:6:21",
+          "certainty": "possible",
+          "in": "temporary-table"
+        },
+        {
+          "at": "procedures/recount.sql:9:17",
+          "certainty": "possible",
+          "in": "temporary-table"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.recount_from",
+      "kind": "executes",
+      "to": "object:calls.recount",
+      "sites": [
+        {
+          "at": "procedures/recount_from.sql:6:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.search_with_ovens",
+      "kind": "executes",
+      "to": "object:calls.oven_list",
+      "sites": [
+        {
+          "at": "procedures/search_with_ovens.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.search_with_ovens",
+      "kind": "executes",
+      "to": "object:calls.search_batches",
+      "sites": [
+        {
+          "at": "procedures/search_with_ovens.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.walk_even",
+      "kind": "executes",
+      "to": "object:calls.walk_odd",
+      "sites": [
+        {
+          "at": "procedures/walk_even.sql:9:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.walk_even",
+      "kind": "reads",
+      "to": "object:calls.oven",
+      "sites": [
+        {
+          "at": "procedures/walk_even.sql:5:42",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.walk_odd",
+      "kind": "executes",
+      "to": "object:calls.walk_even",
+      "sites": [
+        {
+          "at": "procedures/walk_odd.sql:9:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.walk_odd",
+      "kind": "reads",
+      "to": "object:calls.batch",
+      "sites": [
+        {
+          "at": "procedures/walk_odd.sql:5:42",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    {
+      "in": "object:calls.add_placeholder",
+      "at": "procedures/add_placeholder.sql:4:13",
+      "reason": "caller-table",
+      "scope": "any"
+    },
+    {
+      "in": "object:calls.batch_feed",
+      "at": "procedures/batch_feed.sql:10:35",
+      "reason": "caller-table",
+      "scope": "any"
+    },
+    {
+      "in": "object:calls.batch_feed",
+      "at": "procedures/batch_feed.sql:11:20",
+      "reason": "caller-table",
+      "scope": "any"
+    },
+    {
+      "in": "object:calls.delivery_stage",
+      "at": "procedures/delivery_stage.sql:8:32",
+      "reason": "caller-table",
+      "scope": "any"
+    },
+    {
+      "in": "object:calls.picked_batches",
+      "at": "procedures/picked_batches.sql:4:59",
+      "reason": "caller-table",
+      "scope": "any"
+    },
+    {
+      "in": "object:calls.recount",
+      "at": "procedures/recount.sql:6:21",
+      "reason": "caller-table",
+      "scope": "any"
+    },
+    {
+      "in": "object:calls.recount",
+      "at": "procedures/recount.sql:9:17",
+      "reason": "caller-table",
+      "scope": "any"
+    },
+    {
+      "in": "object:calls.search_batches",
+      "at": "procedures/search_batches.sql:5:6",
+      "reason": "dynamic-sql",
+      "scope": "any"
+    },
+    {
+      "in": "object:calls.search_declared",
+      "at": "procedures/search_declared.sql:7:6",
+      "reason": "dynamic-sql",
+      "scope": "any"
+    }
+  ],
+  "unread": []
+}

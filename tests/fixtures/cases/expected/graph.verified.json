@@ -1,0 +1,192 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:desk.customer",
+      "kind": "table",
+      "name": "desk.customer",
+      "definitions": [
+        {
+          "at": "tables/customer.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:desk.customer_jobs",
+      "kind": "procedure",
+      "name": "desk.customer_jobs",
+      "definitions": [
+        {
+          "at": "procedures/customer_jobs.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:desk.job",
+      "kind": "table",
+      "name": "desk.job",
+      "definitions": [
+        {
+          "at": "tables/job.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:desk.job_board",
+      "kind": "procedure",
+      "name": "desk.job_board",
+      "definitions": [
+        {
+          "at": "procedures/job_board.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:desk.job_card",
+      "kind": "procedure",
+      "name": "desk.job_card",
+      "definitions": [
+        {
+          "at": "procedures/job_card.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:desk.job_note",
+      "kind": "table",
+      "name": "desk.job_note",
+      "definitions": [
+        {
+          "at": "tables/job_note.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:desk.part_line",
+      "kind": "table",
+      "name": "desk.part_line",
+      "definitions": [
+        {
+          "at": "tables/part_line.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:desk.status_totals",
+      "kind": "procedure",
+      "name": "desk.status_totals",
+      "definitions": [
+        {
+          "at": "procedures/status_totals.sql:3:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:desk.customer_jobs",
+      "kind": "reads",
+      "to": "object:desk.customer",
+      "sites": [
+        {
+          "at": "procedures/customer_jobs.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:desk.customer_jobs",
+      "kind": "reads",
+      "to": "object:desk.job",
+      "sites": [
+        {
+          "at": "procedures/customer_jobs.sql:7:53",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:desk.job_board",
+      "kind": "reads",
+      "to": "object:desk.customer",
+      "sites": [
+        {
+          "at": "procedures/job_board.sql:23:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:desk.job_board",
+      "kind": "reads",
+      "to": "object:desk.job",
+      "sites": [
+        {
+          "at": "procedures/job_board.sql:22:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:desk.job_board",
+      "kind": "reads",
+      "to": "object:desk.job_note",
+      "sites": [
+        {
+          "at": "procedures/job_board.sql:24:11",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:desk.job_card",
+      "kind": "reads",
+      "to": "object:desk.job",
+      "sites": [
+        {
+          "at": "procedures/job_card.sql:24:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:desk.job_card",
+      "kind": "reads",
+      "to": "object:desk.part_line",
+      "sites": [
+        {
+          "at": "procedures/job_card.sql:11:46",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:desk.status_totals",
+      "kind": "reads",
+      "to": "object:desk.job",
+      "sites": [
+        {
+          "at": "procedures/status_totals.sql:13:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:desk.status_totals",
+      "kind": "reads",
+      "to": "object:desk.part_line",
+      "sites": [
+        {
+          "at": "procedures/status_totals.sql:14:11",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

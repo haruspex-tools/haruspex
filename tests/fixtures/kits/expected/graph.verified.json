@@ -1,0 +1,342 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:kit.get_kit",
+      "kind": "procedure",
+      "name": "kit.get_kit",
+      "definitions": [
+        {
+          "at": "procedures/get_kit.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kit.kit",
+      "kind": "table",
+      "name": "kit.kit",
+      "definitions": [
+        {
+          "at": "tables/kit.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kit.kit_badges",
+      "kind": "procedure",
+      "name": "kit.kit_badges",
+      "definitions": [
+        {
+          "at": "procedures/kit_badges.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kit.kit_card",
+      "kind": "view",
+      "name": "kit.kit_card",
+      "definitions": [
+        {
+          "at": "views/kit_card.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kit.kit_part",
+      "kind": "table",
+      "name": "kit.kit_part",
+      "definitions": [
+        {
+          "at": "tables/kit_part.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kit.kit_routes",
+      "kind": "procedure",
+      "name": "kit.kit_routes",
+      "definitions": [
+        {
+          "at": "procedures/kit_routes.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kit.kit_sheets",
+      "kind": "procedure",
+      "name": "kit.kit_sheets",
+      "definitions": [
+        {
+          "at": "procedures/kit_sheets.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kit.part_rows",
+      "kind": "procedure",
+      "name": "kit.part_rows",
+      "definitions": [
+        {
+          "at": "procedures/part_rows.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kit.part_sheet",
+      "kind": "function",
+      "name": "kit.part_sheet",
+      "definitions": [
+        {
+          "at": "functions/part_sheet.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kit.parts_of",
+      "kind": "function",
+      "name": "kit.parts_of",
+      "definitions": [
+        {
+          "at": "functions/parts_of.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:kit.get_kit",
+      "kind": "reads",
+      "to": "object:kit.kit",
+      "sites": [
+        {
+          "at": "procedures/get_kit.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.get_kit",
+      "kind": "reads",
+      "to": "object:kit.kit_part",
+      "sites": [
+        {
+          "at": "procedures/get_kit.sql:6:68",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.kit_badges",
+      "kind": "reads",
+      "to": "object:kit.kit",
+      "sites": [
+        {
+          "at": "procedures/kit_badges.sql:19:32",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.kit_badges",
+      "kind": "reads",
+      "to": "object:kit.kit_part",
+      "sites": [
+        {
+          "at": "procedures/kit_badges.sql:8:26",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/kit_badges.sql:9:83",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/kit_badges.sql:15:46",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/kit_badges.sql:23:49",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/kit_badges.sql:25:70",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.kit_card",
+      "kind": "reads",
+      "to": "object:kit.kit",
+      "sites": [
+        {
+          "at": "views/kit_card.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.kit_card",
+      "kind": "reads",
+      "to": "object:kit.kit_part",
+      "sites": [
+        {
+          "at": "views/kit_card.sql:5:34",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.kit_routes",
+      "kind": "executes",
+      "to": "object:kit.part_sheet",
+      "sites": [
+        {
+          "at": "procedures/kit_routes.sql:20:13",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.kit_routes",
+      "kind": "executes",
+      "to": "object:kit.parts_of",
+      "sites": [
+        {
+          "at": "procedures/kit_routes.sql:19:13",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.kit_routes",
+      "kind": "reads",
+      "to": "object:kit.kit",
+      "sites": [
+        {
+          "at": "procedures/kit_routes.sql:7:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/kit_routes.sql:9:77",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.kit_routes",
+      "kind": "reads",
+      "to": "object:kit.kit_card",
+      "sites": [
+        {
+          "at": "procedures/kit_routes.sql:18:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.kit_routes",
+      "kind": "reads",
+      "to": "object:kit.kit_part",
+      "sites": [
+        {
+          "at": "procedures/kit_routes.sql:5:37",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.kit_sheets",
+      "kind": "reads",
+      "to": "object:kit.kit",
+      "sites": [
+        {
+          "at": "procedures/kit_sheets.sql:13:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.kit_sheets",
+      "kind": "reads",
+      "to": "object:kit.kit_part",
+      "sites": [
+        {
+          "at": "procedures/kit_sheets.sql:11:34",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.part_rows",
+      "kind": "reads",
+      "to": "object:kit.kit",
+      "sites": [
+        {
+          "at": "procedures/part_rows.sql:7:70",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.part_rows",
+      "kind": "reads",
+      "to": "object:kit.kit_part",
+      "sites": [
+        {
+          "at": "procedures/part_rows.sql:6:79",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.part_sheet",
+      "kind": "reads",
+      "to": "object:kit.kit",
+      "sites": [
+        {
+          "at": "functions/part_sheet.sql:9:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.part_sheet",
+      "kind": "reads",
+      "to": "object:kit.kit_part",
+      "sites": [
+        {
+          "at": "functions/part_sheet.sql:8:48",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.parts_of",
+      "kind": "reads",
+      "to": "object:kit.kit",
+      "sites": [
+        {
+          "at": "functions/parts_of.sql:7:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.parts_of",
+      "kind": "reads",
+      "to": "object:kit.kit_part",
+      "sites": [
+        {
+          "at": "functions/parts_of.sql:6:51",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

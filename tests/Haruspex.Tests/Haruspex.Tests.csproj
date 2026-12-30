@@ -33,6 +33,8 @@
     <ProjectReference Include="..\..\src\Haruspex.SqlServer.Syntax\Haruspex.SqlServer.Syntax.csproj" />
     <ProjectReference Include="..\..\src\Haruspex.SqlServer.Sources\Haruspex.SqlServer.Sources.csproj" />
     <ProjectReference Include="..\..\src\Haruspex.SqlServer.Semantics\Haruspex.SqlServer.Semantics.csproj" />
+    <ProjectReference Include="..\..\src\Haruspex.GraphDocument\Haruspex.GraphDocument.csproj" />
+    <ProjectReference Include="..\..\src\Haruspex.SqlServer.Graph\Haruspex.SqlServer.Graph.csproj" />
     <ProjectReference Include="..\..\src\Haruspex.SqlServer.Inference\Haruspex.SqlServer.Inference.csproj" />
     <ProjectReference Include="..\..\src\Haruspex.Config\Haruspex.Config.csproj" />
     <ProjectReference Include="..\..\src\Haruspex.Yaml\Haruspex.Yaml.csproj" />

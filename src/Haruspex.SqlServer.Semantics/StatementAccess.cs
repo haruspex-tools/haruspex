@@ -29,7 +29,11 @@ internal static class StatementAccess
                 n.CursorValue(declared.Value);
         }),
         Module<DeclareTableVariableStatement>("names types, and what its defaults and checks call"),
-        Module<SetVariableStatement>("reads what its value reads, or takes a cursor", (n, s) => n.CursorValue(s.Expression)),
+        Module<SetVariableStatement>("reads what its value reads, takes a cursor, or sets a member of a value", (n, s) =>
+        {
+            n.CursorValue(s.Expression);
+            n.MemberOf(s);
+        }),
         Module<IfStatement>("holds statements"),
         Module<WhileStatement>("holds statements"),
         Module<BeginEndBlockStatement>("holds statements"),

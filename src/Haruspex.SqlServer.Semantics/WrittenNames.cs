@@ -25,7 +25,7 @@ public sealed record WrittenNames(EquatableArray<WrittenName> Names, EquatableAr
         ArgumentNullException.ThrowIfNull(fragment);
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(place);
-        return In(fragment, new NameResolver(model), model, place, StatementAccess.All);
+        return new ModelNames(model).In(fragment, place);
     }
 
     /// <summary>The names in <paramref name="fragment"/>, by a given list of statements and a resolver that other fragments share.</summary>

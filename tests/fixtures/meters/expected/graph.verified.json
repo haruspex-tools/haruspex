@@ -1,0 +1,118 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:meter.meter",
+      "kind": "table",
+      "name": "meter.meter",
+      "definitions": [
+        {
+          "at": "tables/meter.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:meter.meter_card",
+      "kind": "procedure",
+      "name": "meter.meter_card",
+      "definitions": [
+        {
+          "at": "procedures/meter_card.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:meter.reading",
+      "kind": "table",
+      "name": "meter.reading",
+      "definitions": [
+        {
+          "at": "tables/reading.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:meter.running_totals",
+      "kind": "procedure",
+      "name": "meter.running_totals",
+      "definitions": [
+        {
+          "at": "procedures/running_totals.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:meter.usage_summary",
+      "kind": "procedure",
+      "name": "meter.usage_summary",
+      "definitions": [
+        {
+          "at": "procedures/usage_summary.sql:1:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:meter.meter_card",
+      "kind": "reads",
+      "to": "object:meter.meter",
+      "sites": [
+        {
+          "at": "procedures/meter_card.sql:8:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:meter.meter_card",
+      "kind": "reads",
+      "to": "object:meter.reading",
+      "sites": [
+        {
+          "at": "procedures/meter_card.sql:6:34",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:meter.running_totals",
+      "kind": "reads",
+      "to": "object:meter.reading",
+      "sites": [
+        {
+          "at": "procedures/running_totals.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:meter.usage_summary",
+      "kind": "reads",
+      "to": "object:meter.meter",
+      "sites": [
+        {
+          "at": "procedures/usage_summary.sql:6:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:meter.usage_summary",
+      "kind": "reads",
+      "to": "object:meter.reading",
+      "sites": [
+        {
+          "at": "procedures/usage_summary.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

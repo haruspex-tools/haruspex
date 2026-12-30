@@ -1,0 +1,266 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:silo.bin",
+      "kind": "table",
+      "name": "silo.bin",
+      "definitions": [
+        {
+          "at": "tables/bin.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:silo.delivery",
+      "kind": "table",
+      "name": "silo.delivery",
+      "definitions": [
+        {
+          "at": "tables/delivery.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:silo.get_bin",
+      "kind": "procedure",
+      "name": "silo.get_bin",
+      "definitions": [
+        {
+          "at": "procedures/get_bin.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:silo.get_delivery",
+      "kind": "procedure",
+      "name": "silo.get_delivery",
+      "definitions": [
+        {
+          "at": "procedures/get_delivery.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:silo.get_delivery_and_count",
+      "kind": "procedure",
+      "name": "silo.get_delivery_and_count",
+      "definitions": [
+        {
+          "at": "procedures/get_delivery_and_count.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:silo.get_delivery_by_id",
+      "kind": "procedure",
+      "name": "silo.get_delivery_by_id",
+      "definitions": [
+        {
+          "at": "procedures/get_delivery_by_id.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:silo.get_first_sale_and_bin",
+      "kind": "procedure",
+      "name": "silo.get_first_sale_and_bin",
+      "definitions": [
+        {
+          "at": "procedures/get_first_sale_and_bin.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:silo.get_sale",
+      "kind": "procedure",
+      "name": "silo.get_sale",
+      "definitions": [
+        {
+          "at": "procedures/get_sale.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:silo.get_sale_and_bin",
+      "kind": "procedure",
+      "name": "silo.get_sale_and_bin",
+      "definitions": [
+        {
+          "at": "procedures/get_sale_and_bin.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:silo.sale",
+      "kind": "table",
+      "name": "silo.sale",
+      "definitions": [
+        {
+          "at": "tables/sale.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:silo.sale_by_weight",
+      "kind": "view",
+      "name": "silo.sale_by_weight",
+      "definitions": [
+        {
+          "at": "views/sale_by_weight.sql:1:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:silo.get_bin",
+      "kind": "reads",
+      "to": "object:silo.bin",
+      "sites": [
+        {
+          "at": "procedures/get_bin.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:silo.get_bin",
+      "kind": "reads",
+      "to": "object:silo.delivery",
+      "sites": [
+        {
+          "at": "procedures/get_bin.sql:3:50",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:silo.get_delivery",
+      "kind": "reads",
+      "to": "object:silo.delivery",
+      "sites": [
+        {
+          "at": "procedures/get_delivery.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:silo.get_delivery_and_count",
+      "kind": "reads",
+      "to": "object:silo.bin",
+      "sites": [
+        {
+          "at": "procedures/get_delivery_and_count.sql:3:55",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:silo.get_delivery_and_count",
+      "kind": "reads",
+      "to": "object:silo.delivery",
+      "sites": [
+        {
+          "at": "procedures/get_delivery_and_count.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:silo.get_delivery_by_id",
+      "kind": "reads",
+      "to": "object:silo.bin",
+      "sites": [
+        {
+          "at": "procedures/get_delivery_by_id.sql:3:50",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:silo.get_delivery_by_id",
+      "kind": "reads",
+      "to": "object:silo.delivery",
+      "sites": [
+        {
+          "at": "procedures/get_delivery_by_id.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:silo.get_first_sale_and_bin",
+      "kind": "reads",
+      "to": "object:silo.bin",
+      "sites": [
+        {
+          "at": "procedures/get_first_sale_and_bin.sql:5:12",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:silo.get_first_sale_and_bin",
+      "kind": "reads",
+      "to": "object:silo.sale",
+      "sites": [
+        {
+          "at": "procedures/get_first_sale_and_bin.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:silo.get_sale",
+      "kind": "reads",
+      "to": "object:silo.sale",
+      "sites": [
+        {
+          "at": "procedures/get_sale.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:silo.get_sale_and_bin",
+      "kind": "reads",
+      "to": "object:silo.bin",
+      "sites": [
+        {
+          "at": "procedures/get_sale_and_bin.sql:5:12",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:silo.get_sale_and_bin",
+      "kind": "reads",
+      "to": "object:silo.sale",
+      "sites": [
+        {
+          "at": "procedures/get_sale_and_bin.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:silo.sale_by_weight",
+      "kind": "reads",
+      "to": "object:silo.sale",
+      "sites": [
+        {
+          "at": "views/sale_by_weight.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

@@ -37,7 +37,7 @@ dotnet run --project src/Haruspex.Cli -- generate tests/fixtures/orders/database
   its IR (`sales.get_order.ir.verified.json`), its Zod (`sales.get_order.zod.verified.ts`) and its JSON Schema
   (`sales.get_order.jsonschema.verified.json`), named for the procedure and what they hold; `FixtureSnapshotTests` fails on a
   procedure without all three, a snapshot without a procedure or any other file there. Beside them are the rows the server
-  returned (`sales.get_order.rows.verified.json`, "The rows SQL Server returned", below). It has a seed and
+  returned (`sales.get_order.rows.verified.json`, "The rows SQL Server returned", below) and the graph of its objects (below). It has a seed and
   runs, and the differential tests deploy it, call every procedure and check every value against the IR.
 - **A project for the CLI**: a fixture whose `haruspex.json` names a `source` folder (`Fixture.IsProject`; today `shop`,
   `market`, `glossary`, `relays`, `tariffs`, `waybills`, `scales` and `ferry`). Its config chooses the procedures and names them, so what it must produce is the command's files, each as a
@@ -48,6 +48,9 @@ dotnet run --project src/Haruspex.Cli -- generate tests/fixtures/orders/database
   `FixtureSnapshotTests` checks them by running the CLI in the fixture's folder, as a user would; anything else in
   `expected/` fails it. It is not deployed, so it has no seed or runs; its
   README says why.
+
+Every fixture's `expected/` also holds `graph.verified.json`, the graph of its objects: which reads, writes, runs or names which
+([`Haruspex.SqlServer.Graph`](../../src/Haruspex.SqlServer.Graph/README.md)). `GraphSnapshotTests` checks it. No command writes it yet.
 
 A folder that lacks a part its kind needs fails discovery, and with it every test that uses a fixture: a fixture can't
 be half added and quietly skipped.

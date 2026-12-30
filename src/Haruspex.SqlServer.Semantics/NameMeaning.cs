@@ -10,11 +10,11 @@ public sealed record NameMeaning(MeaningKind Kind)
     /// <summary>The objects of the project it means, or may mean: each it may be, where <see cref="IsSure"/> is false.</summary>
     public EquatableArray<SchemaObject> Objects { get; init; } = [];
 
-    /// <summary>What of the project that is no <see cref="SchemaObject"/> it means: an assembly or a DDL trigger, by its name; null for any other.</summary>
-    public string? OnePart { get; init; }
+    /// <summary>The assemblies or DDL triggers it means, or may mean, by their names, which have one part: each it may be, where <see cref="IsSure"/> is false. Empty for any other.</summary>
+    public EquatableArray<WantedName> OneParts { get; init; } = [];
 
     /// <summary>
-    /// Whether it surely means <see cref="Objects"/>. It doesn't where there are several, a statement may change what the name means, the collation may take one
+    /// Whether it surely means <see cref="Objects"/> or <see cref="OneParts"/>. It doesn't where there are several, a statement may change what the name means, the collation may take one
     /// name for another, a SQLCMD variable is part of it, or it names another database that may be this one.
     /// </summary>
     public bool IsSure { get; init; }

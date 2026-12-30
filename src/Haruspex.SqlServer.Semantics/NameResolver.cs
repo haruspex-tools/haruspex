@@ -64,7 +64,7 @@ internal sealed class NameResolver(DatabaseModel model)
     {
         var may = held.Where(h => model.Names.Compare(h, name) != NameMatch.Different).ToList();
         return may.Count > 0
-            ? new NameMeaning(MeaningKind.Defined) { OnePart = may[0], IsSure = may is [var only] && model.Names.Compare(only, name) == NameMatch.Same }
+            ? new NameMeaning(MeaningKind.Defined) { OneParts = [.. may.Distinct(StringComparer.Ordinal).Select(m => new WantedName(set, null, m))], IsSure = may is [var only] && model.Names.Compare(only, name) == NameMatch.Same }
             : new NameMeaning(MeaningKind.Missing) { Wanted = [new WantedName(set, null, name)] };
     }
 
@@ -79,7 +79,7 @@ internal sealed class NameResolver(DatabaseModel model)
             || (parts.Database is { } system && SystemDatabases.Contains(system))
             || (parts.Schema is { } schema && SystemViews.IsSystemSchema(schema, model.Names)))
         {
-            return meaning;
+            return meaning with { IsSure = true };
         }
 
         var here = Of(WantedSet.Objects, parts.Schema, parts.Name, SchemaSearch.Caller);

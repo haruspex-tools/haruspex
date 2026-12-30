@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>The graph of a database's objects as a document: which object reads, writes, runs or names which, what can't be told, and its deterministic JSON.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Haruspex.Collections\Haruspex.Collections.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Haruspex.Tests" />
+  </ItemGroup>
+</Project>

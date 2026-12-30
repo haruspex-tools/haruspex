@@ -1,0 +1,586 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:nest.customer_tree",
+      "kind": "procedure",
+      "name": "nest.customer_tree",
+      "definitions": [
+        {
+          "at": "procedures/customer_tree.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.customers",
+      "kind": "table",
+      "name": "nest.customers",
+      "definitions": [
+        {
+          "at": "tables/customers.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.dotted_keys",
+      "kind": "procedure",
+      "name": "nest.dotted_keys",
+      "definitions": [
+        {
+          "at": "procedures/dotted_keys.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.lines_first",
+      "kind": "procedure",
+      "name": "nest.lines_first",
+      "definitions": [
+        {
+          "at": "procedures/lines_first.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.lines_of",
+      "kind": "function",
+      "name": "nest.lines_of",
+      "definitions": [
+        {
+          "at": "functions/lines_of.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.named_sources",
+      "kind": "procedure",
+      "name": "nest.named_sources",
+      "definitions": [
+        {
+          "at": "procedures/named_sources.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.nested_documents",
+      "kind": "procedure",
+      "name": "nest.nested_documents",
+      "definitions": [
+        {
+          "at": "procedures/nested_documents.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.notes",
+      "kind": "table",
+      "name": "nest.notes",
+      "definitions": [
+        {
+          "at": "tables/notes.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.one_order",
+      "kind": "procedure",
+      "name": "nest.one_order",
+      "definitions": [
+        {
+          "at": "procedures/one_order.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.order_count",
+      "kind": "procedure",
+      "name": "nest.order_count",
+      "definitions": [
+        {
+          "at": "procedures/order_count.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.order_dates",
+      "kind": "view",
+      "name": "nest.order_dates",
+      "definitions": [
+        {
+          "at": "views/order_dates.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.order_lines",
+      "kind": "table",
+      "name": "nest.order_lines",
+      "definitions": [
+        {
+          "at": "tables/order_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.orders",
+      "kind": "table",
+      "name": "nest.orders",
+      "definitions": [
+        {
+          "at": "tables/orders.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.orders_and_lines",
+      "kind": "procedure",
+      "name": "nest.orders_and_lines",
+      "definitions": [
+        {
+          "at": "procedures/orders_and_lines.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.orders_and_lines_with_nulls",
+      "kind": "procedure",
+      "name": "nest.orders_and_lines_with_nulls",
+      "definitions": [
+        {
+          "at": "procedures/orders_and_lines_with_nulls.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.orders_with_lines",
+      "kind": "procedure",
+      "name": "nest.orders_with_lines",
+      "definitions": [
+        {
+          "at": "procedures/orders_with_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.other_sources",
+      "kind": "procedure",
+      "name": "nest.other_sources",
+      "definitions": [
+        {
+          "at": "procedures/other_sources.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.rooted_orders",
+      "kind": "procedure",
+      "name": "nest.rooted_orders",
+      "definitions": [
+        {
+          "at": "procedures/rooted_orders.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.rooted_tree",
+      "kind": "procedure",
+      "name": "nest.rooted_tree",
+      "definitions": [
+        {
+          "at": "procedures/rooted_tree.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.scattered_orders",
+      "kind": "procedure",
+      "name": "nest.scattered_orders",
+      "definitions": [
+        {
+          "at": "procedures/scattered_orders.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:nest.unmatched_orders",
+      "kind": "procedure",
+      "name": "nest.unmatched_orders",
+      "definitions": [
+        {
+          "at": "procedures/unmatched_orders.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:nest.customer_tree",
+      "kind": "reads",
+      "to": "object:nest.customers",
+      "sites": [
+        {
+          "at": "procedures/customer_tree.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.customer_tree",
+      "kind": "reads",
+      "to": "object:nest.order_lines",
+      "sites": [
+        {
+          "at": "procedures/customer_tree.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.customer_tree",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/customer_tree.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.dotted_keys",
+      "kind": "reads",
+      "to": "object:nest.order_lines",
+      "sites": [
+        {
+          "at": "procedures/dotted_keys.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.dotted_keys",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/dotted_keys.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.lines_first",
+      "kind": "reads",
+      "to": "object:nest.notes",
+      "sites": [
+        {
+          "at": "procedures/lines_first.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.lines_first",
+      "kind": "reads",
+      "to": "object:nest.order_lines",
+      "sites": [
+        {
+          "at": "procedures/lines_first.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.lines_first",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/lines_first.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.lines_of",
+      "kind": "reads",
+      "to": "object:nest.order_lines",
+      "sites": [
+        {
+          "at": "functions/lines_of.sql:5:13",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.named_sources",
+      "kind": "executes",
+      "to": "object:nest.lines_of",
+      "sites": [
+        {
+          "at": "procedures/named_sources.sql:10:13",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.named_sources",
+      "kind": "reads",
+      "to": "object:nest.order_dates",
+      "sites": [
+        {
+          "at": "procedures/named_sources.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.named_sources",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/named_sources.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.nested_documents",
+      "kind": "reads",
+      "to": "object:nest.order_lines",
+      "sites": [
+        {
+          "at": "procedures/nested_documents.sql:9:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.nested_documents",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/nested_documents.sql:8:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.one_order",
+      "kind": "reads",
+      "to": "object:nest.order_lines",
+      "sites": [
+        {
+          "at": "procedures/one_order.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.one_order",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/one_order.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.order_count",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/order_count.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.order_dates",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "views/order_dates.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.orders_and_lines",
+      "kind": "reads",
+      "to": "object:nest.order_lines",
+      "sites": [
+        {
+          "at": "procedures/orders_and_lines.sql:9:11",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.orders_and_lines",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/orders_and_lines.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.orders_and_lines_with_nulls",
+      "kind": "reads",
+      "to": "object:nest.order_lines",
+      "sites": [
+        {
+          "at": "procedures/orders_and_lines_with_nulls.sql:8:11",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.orders_and_lines_with_nulls",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/orders_and_lines_with_nulls.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.orders_with_lines",
+      "kind": "reads",
+      "to": "object:nest.order_lines",
+      "sites": [
+        {
+          "at": "procedures/orders_with_lines.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.orders_with_lines",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/orders_with_lines.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.other_sources",
+      "kind": "reads",
+      "to": "object:nest.order_lines",
+      "sites": [
+        {
+          "at": "procedures/other_sources.sql:8:65",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.other_sources",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/other_sources.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.rooted_orders",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/rooted_orders.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.rooted_tree",
+      "kind": "reads",
+      "to": "object:nest.order_lines",
+      "sites": [
+        {
+          "at": "procedures/rooted_tree.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.rooted_tree",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/rooted_tree.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.scattered_orders",
+      "kind": "reads",
+      "to": "object:nest.order_lines",
+      "sites": [
+        {
+          "at": "procedures/scattered_orders.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.scattered_orders",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/scattered_orders.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.unmatched_orders",
+      "kind": "reads",
+      "to": "object:nest.order_lines",
+      "sites": [
+        {
+          "at": "procedures/unmatched_orders.sql:8:12",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:nest.unmatched_orders",
+      "kind": "reads",
+      "to": "object:nest.orders",
+      "sites": [
+        {
+          "at": "procedures/unmatched_orders.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

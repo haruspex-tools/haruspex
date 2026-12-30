@@ -1,0 +1,408 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:crate.check_manifest",
+      "kind": "procedure",
+      "name": "crate.check_manifest",
+      "definitions": [
+        {
+          "at": "procedures/check_manifest.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.count_lines",
+      "kind": "procedure",
+      "name": "crate.count_lines",
+      "definitions": [
+        {
+          "at": "procedures/count_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.first_line",
+      "kind": "procedure",
+      "name": "crate.first_line",
+      "definitions": [
+        {
+          "at": "procedures/first_line.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.first_sku",
+      "kind": "procedure",
+      "name": "crate.first_sku",
+      "definitions": [
+        {
+          "at": "procedures/first_sku.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.item",
+      "kind": "table",
+      "name": "crate.item",
+      "definitions": [
+        {
+          "at": "tables/item.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.label_crate",
+      "kind": "procedure",
+      "name": "crate.label_crate",
+      "definitions": [
+        {
+          "at": "procedures/label_crate.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.label_note",
+      "kind": "procedure",
+      "name": "crate.label_note",
+      "definitions": [
+        {
+          "at": "procedures/label_note.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.line_count",
+      "kind": "function",
+      "name": "crate.line_count",
+      "definitions": [
+        {
+          "at": "functions/line_count.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.lines_of",
+      "kind": "function",
+      "name": "crate.lines_of",
+      "definitions": [
+        {
+          "at": "functions/lines_of.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.list_lines",
+      "kind": "procedure",
+      "name": "crate.list_lines",
+      "definitions": [
+        {
+          "at": "procedures/list_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.list_packed",
+      "kind": "procedure",
+      "name": "crate.list_packed",
+      "definitions": [
+        {
+          "at": "procedures/list_packed.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.mark_crate",
+      "kind": "procedure",
+      "name": "crate.mark_crate",
+      "definitions": [
+        {
+          "at": "procedures/mark_crate.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.maybe_place",
+      "kind": "procedure",
+      "name": "crate.maybe_place",
+      "definitions": [
+        {
+          "at": "procedures/maybe_place.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.note_label",
+      "kind": "procedure",
+      "name": "crate.note_label",
+      "definitions": [
+        {
+          "at": "procedures/note_label.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.packed",
+      "kind": "function",
+      "name": "crate.packed",
+      "definitions": [
+        {
+          "at": "functions/packed.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.ping",
+      "kind": "procedure",
+      "name": "crate.ping",
+      "definitions": [
+        {
+          "at": "procedures/ping.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.place_later",
+      "kind": "procedure",
+      "name": "crate.place_later",
+      "definitions": [
+        {
+          "at": "procedures/place_later.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.place_lines",
+      "kind": "procedure",
+      "name": "crate.place_lines",
+      "definitions": [
+        {
+          "at": "procedures/place_lines.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.place_order",
+      "kind": "procedure",
+      "name": "crate.place_order",
+      "definitions": [
+        {
+          "at": "procedures/place_order.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.pong",
+      "kind": "procedure",
+      "name": "crate.pong",
+      "definitions": [
+        {
+          "at": "procedures/pong.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.read_totals",
+      "kind": "procedure",
+      "name": "crate.read_totals",
+      "definitions": [
+        {
+          "at": "procedures/read_totals.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.restamp",
+      "kind": "procedure",
+      "name": "crate.restamp",
+      "definitions": [
+        {
+          "at": "procedures/restamp.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.set_mode",
+      "kind": "procedure",
+      "name": "crate.set_mode",
+      "definitions": [
+        {
+          "at": "procedures/set_mode.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.stamp",
+      "kind": "procedure",
+      "name": "crate.stamp",
+      "definitions": [
+        {
+          "at": "procedures/stamp.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.tag_crate",
+      "kind": "procedure",
+      "name": "crate.tag_crate",
+      "definitions": [
+        {
+          "at": "procedures/tag_crate.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:crate.try_place",
+      "kind": "procedure",
+      "name": "crate.try_place",
+      "definitions": [
+        {
+          "at": "procedures/try_place.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:crate.count_lines",
+      "kind": "executes",
+      "to": "object:crate.line_count",
+      "sites": [
+        {
+          "at": "procedures/count_lines.sql:4:8",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:crate.label_note",
+      "kind": "executes",
+      "to": "object:crate.note_label",
+      "sites": [
+        {
+          "at": "procedures/label_note.sql:6:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:crate.list_lines",
+      "kind": "executes",
+      "to": "object:crate.lines_of",
+      "sites": [
+        {
+          "at": "procedures/list_lines.sql:4:22",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:crate.list_packed",
+      "kind": "executes",
+      "to": "object:crate.packed",
+      "sites": [
+        {
+          "at": "procedures/list_packed.sql:4:26",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:crate.maybe_place",
+      "kind": "executes",
+      "to": "object:crate.place_lines",
+      "sites": [
+        {
+          "at": "procedures/maybe_place.sql:7:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:crate.ping",
+      "kind": "executes",
+      "to": "object:crate.pong",
+      "sites": [
+        {
+          "at": "procedures/ping.sql:5:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:crate.place_lines",
+      "kind": "reads",
+      "to": "object:crate.item",
+      "sites": [
+        {
+          "at": "procedures/place_lines.sql:12:11",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:crate.place_order",
+      "kind": "executes",
+      "to": "object:crate.place_lines",
+      "sites": [
+        {
+          "at": "procedures/place_order.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:crate.pong",
+      "kind": "executes",
+      "to": "object:crate.ping",
+      "sites": [
+        {
+          "at": "procedures/pong.sql:4:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:crate.restamp",
+      "kind": "executes",
+      "to": "object:crate.stamp",
+      "sites": [
+        {
+          "at": "procedures/restamp.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:crate.try_place",
+      "kind": "executes",
+      "to": "object:crate.place_lines",
+      "sites": [
+        {
+          "at": "procedures/try_place.sql:6:10",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    {
+      "in": "object:crate.place_later",
+      "at": "procedures/place_later.sql:5:6",
+      "reason": "missing-object",
+      "scope": "any",
+      "names": [
+        {
+          "set": "object",
+          "schema": "crate",
+          "name": "not_built"
+        }
+      ]
+    }
+  ],
+  "unread": []
+}

@@ -1,0 +1,446 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:lend.authors_report",
+      "kind": "procedure",
+      "name": "lend.authors_report",
+      "definitions": [
+        {
+          "at": "procedures/authors_report.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.branch",
+      "kind": "table",
+      "name": "lend.branch",
+      "definitions": [
+        {
+          "at": "tables/branch.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.branch_stats",
+      "kind": "procedure",
+      "name": "lend.branch_stats",
+      "definitions": [
+        {
+          "at": "procedures/branch_stats.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.catalogue_summary",
+      "kind": "procedure",
+      "name": "lend.catalogue_summary",
+      "definitions": [
+        {
+          "at": "procedures/catalogue_summary.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.copies_at",
+      "kind": "procedure",
+      "name": "lend.copies_at",
+      "definitions": [
+        {
+          "at": "procedures/copies_at.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.copy",
+      "kind": "table",
+      "name": "lend.copy",
+      "definitions": [
+        {
+          "at": "tables/copy.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.copy_at",
+      "kind": "procedure",
+      "name": "lend.copy_at",
+      "definitions": [
+        {
+          "at": "procedures/copy_at.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.get_member",
+      "kind": "procedure",
+      "name": "lend.get_member",
+      "definitions": [
+        {
+          "at": "procedures/get_member.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.latest_loan",
+      "kind": "procedure",
+      "name": "lend.latest_loan",
+      "definitions": [
+        {
+          "at": "procedures/latest_loan.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.loan",
+      "kind": "table",
+      "name": "lend.loan",
+      "definitions": [
+        {
+          "at": "tables/loan.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.loan_totals",
+      "kind": "procedure",
+      "name": "lend.loan_totals",
+      "definitions": [
+        {
+          "at": "procedures/loan_totals.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.member",
+      "kind": "table",
+      "name": "lend.member",
+      "definitions": [
+        {
+          "at": "tables/member.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.member_by_email",
+      "kind": "procedure",
+      "name": "lend.member_by_email",
+      "definitions": [
+        {
+          "at": "procedures/member_by_email.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.member_digests",
+      "kind": "procedure",
+      "name": "lend.member_digests",
+      "definitions": [
+        {
+          "at": "procedures/member_digests.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.open_loans",
+      "kind": "procedure",
+      "name": "lend.open_loans",
+      "definitions": [
+        {
+          "at": "procedures/open_loans.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.overdue_members",
+      "kind": "procedure",
+      "name": "lend.overdue_members",
+      "definitions": [
+        {
+          "at": "procedures/overdue_members.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.search_titles",
+      "kind": "procedure",
+      "name": "lend.search_titles",
+      "definitions": [
+        {
+          "at": "procedures/search_titles.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lend.title",
+      "kind": "table",
+      "name": "lend.title",
+      "definitions": [
+        {
+          "at": "tables/title.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:lend.authors_report",
+      "kind": "reads",
+      "to": "object:lend.title",
+      "sites": [
+        {
+          "at": "procedures/authors_report.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.branch_stats",
+      "kind": "reads",
+      "to": "object:lend.branch",
+      "sites": [
+        {
+          "at": "procedures/branch_stats.sql:19:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.branch_stats",
+      "kind": "reads",
+      "to": "object:lend.copy",
+      "sites": [
+        {
+          "at": "procedures/branch_stats.sql:18:55",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.branch_stats",
+      "kind": "reads",
+      "to": "object:lend.loan",
+      "sites": [
+        {
+          "at": "procedures/branch_stats.sql:9:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.catalogue_summary",
+      "kind": "reads",
+      "to": "object:lend.member",
+      "sites": [
+        {
+          "at": "procedures/catalogue_summary.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.catalogue_summary",
+      "kind": "reads",
+      "to": "object:lend.title",
+      "sites": [
+        {
+          "at": "procedures/catalogue_summary.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.copies_at",
+      "kind": "reads",
+      "to": "object:lend.copy",
+      "sites": [
+        {
+          "at": "procedures/copies_at.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.copy_at",
+      "kind": "reads",
+      "to": "object:lend.copy",
+      "sites": [
+        {
+          "at": "procedures/copy_at.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.copy_at",
+      "kind": "reads",
+      "to": "object:lend.title",
+      "sites": [
+        {
+          "at": "procedures/copy_at.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.get_member",
+      "kind": "reads",
+      "to": "object:lend.branch",
+      "sites": [
+        {
+          "at": "procedures/get_member.sql:18:11",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.get_member",
+      "kind": "reads",
+      "to": "object:lend.loan",
+      "sites": [
+        {
+          "at": "procedures/get_member.sql:12:34",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.get_member",
+      "kind": "reads",
+      "to": "object:lend.member",
+      "sites": [
+        {
+          "at": "procedures/get_member.sql:17:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.latest_loan",
+      "kind": "reads",
+      "to": "object:lend.loan",
+      "sites": [
+        {
+          "at": "procedures/latest_loan.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.loan_totals",
+      "kind": "reads",
+      "to": "object:lend.loan",
+      "sites": [
+        {
+          "at": "procedures/loan_totals.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.loan_totals",
+      "kind": "reads",
+      "to": "object:lend.member",
+      "sites": [
+        {
+          "at": "procedures/loan_totals.sql:15:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.member_by_email",
+      "kind": "reads",
+      "to": "object:lend.member",
+      "sites": [
+        {
+          "at": "procedures/member_by_email.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.member_digests",
+      "kind": "reads",
+      "to": "object:lend.loan",
+      "sites": [
+        {
+          "at": "procedures/member_digests.sql:9:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.member_digests",
+      "kind": "reads",
+      "to": "object:lend.member",
+      "sites": [
+        {
+          "at": "procedures/member_digests.sql:15:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.open_loans",
+      "kind": "reads",
+      "to": "object:lend.loan",
+      "sites": [
+        {
+          "at": "procedures/open_loans.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.open_loans",
+      "kind": "reads",
+      "to": "object:lend.member",
+      "sites": [
+        {
+          "at": "procedures/open_loans.sql:9:11",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.overdue_members",
+      "kind": "reads",
+      "to": "object:lend.loan",
+      "sites": [
+        {
+          "at": "procedures/overdue_members.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.overdue_members",
+      "kind": "reads",
+      "to": "object:lend.member",
+      "sites": [
+        {
+          "at": "procedures/overdue_members.sql:14:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.search_titles",
+      "kind": "reads",
+      "to": "object:lend.title",
+      "sites": [
+        {
+          "at": "procedures/search_titles.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

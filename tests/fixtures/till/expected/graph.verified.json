@@ -1,0 +1,273 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:till.add_lines",
+      "kind": "procedure",
+      "name": "till.add_lines",
+      "definitions": [
+        {
+          "at": "procedures/add_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:till.basket_total",
+      "kind": "procedure",
+      "name": "till.basket_total",
+      "definitions": [
+        {
+          "at": "procedures/basket_total.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:till.count_serials",
+      "kind": "procedure",
+      "name": "till.count_serials",
+      "definitions": [
+        {
+          "at": "procedures/count_serials.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:till.echo_echoes",
+      "kind": "procedure",
+      "name": "till.echo_echoes",
+      "definitions": [
+        {
+          "at": "procedures/echo_echoes.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:till.echo_readings",
+      "kind": "procedure",
+      "name": "till.echo_readings",
+      "definitions": [
+        {
+          "at": "procedures/echo_readings.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:till.find_products",
+      "kind": "procedure",
+      "name": "till.find_products",
+      "definitions": [
+        {
+          "at": "procedures/find_products.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:till.grade_of",
+      "kind": "procedure",
+      "name": "till.grade_of",
+      "definitions": [
+        {
+          "at": "procedures/grade_of.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:till.next_shift",
+      "kind": "procedure",
+      "name": "till.next_shift",
+      "definitions": [
+        {
+          "at": "procedures/next_shift.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:till.price_band",
+      "kind": "procedure",
+      "name": "till.price_band",
+      "definitions": [
+        {
+          "at": "procedures/price_band.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:till.print_receipt",
+      "kind": "procedure",
+      "name": "till.print_receipt",
+      "definitions": [
+        {
+          "at": "procedures/print_receipt.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:till.product",
+      "kind": "table",
+      "name": "till.product",
+      "definitions": [
+        {
+          "at": "tables/product.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:till.ring_up",
+      "kind": "procedure",
+      "name": "till.ring_up",
+      "definitions": [
+        {
+          "at": "procedures/ring_up.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:till.shift_times",
+      "kind": "procedure",
+      "name": "till.shift_times",
+      "definitions": [
+        {
+          "at": "procedures/shift_times.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "type:till.echo_list",
+      "kind": "type",
+      "name": "till.echo_list",
+      "definitions": [
+        {
+          "at": "types/echo_list.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "type:till.line_list",
+      "kind": "type",
+      "name": "till.line_list",
+      "definitions": [
+        {
+          "at": "types/line_list.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "type:till.odd list",
+      "kind": "type",
+      "name": "till.odd list",
+      "definitions": [
+        {
+          "at": "types/odd_names.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "type:till.reading_list",
+      "kind": "type",
+      "name": "till.reading_list",
+      "definitions": [
+        {
+          "at": "types/reading_list.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "type:till.serial_list",
+      "kind": "type",
+      "name": "till.serial_list",
+      "definitions": [
+        {
+          "at": "types/serial_list.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "type:till.tag_list",
+      "kind": "type",
+      "name": "till.tag_list",
+      "definitions": [
+        {
+          "at": "types/tag_list.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:till.add_lines",
+      "kind": "reads",
+      "to": "object:till.product",
+      "sites": [
+        {
+          "at": "procedures/add_lines.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:till.basket_total",
+      "kind": "reads",
+      "to": "object:till.product",
+      "sites": [
+        {
+          "at": "procedures/basket_total.sql:7:83",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:till.basket_total",
+      "kind": "references",
+      "to": "type:till.line_list",
+      "sites": [
+        {
+          "at": "procedures/basket_total.sql:6:17",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:till.find_products",
+      "kind": "reads",
+      "to": "object:till.product",
+      "sites": [
+        {
+          "at": "procedures/find_products.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:till.price_band",
+      "kind": "reads",
+      "to": "object:till.product",
+      "sites": [
+        {
+          "at": "procedures/price_band.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:till.print_receipt",
+      "kind": "reads",
+      "to": "object:till.product",
+      "sites": [
+        {
+          "at": "procedures/print_receipt.sql:7:35",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/print_receipt.sql:9:29",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

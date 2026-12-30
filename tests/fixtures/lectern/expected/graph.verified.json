@@ -1,0 +1,171 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:library.all_books",
+      "kind": "procedure",
+      "name": "library.all_books",
+      "definitions": [
+        {
+          "at": "procedures/all_books.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:library.book",
+      "kind": "table",
+      "name": "library.book",
+      "definitions": [
+        {
+          "at": "tables/book.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:library.books_json",
+      "kind": "procedure",
+      "name": "library.books_json",
+      "definitions": [
+        {
+          "at": "procedures/books_json.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:library.find_book",
+      "kind": "procedure",
+      "name": "library.find_book",
+      "definitions": [
+        {
+          "at": "procedures/find_book.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:library.on_shelf",
+      "kind": "procedure",
+      "name": "library.on_shelf",
+      "definitions": [
+        {
+          "at": "procedures/on_shelf.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:library.reader",
+      "kind": "table",
+      "name": "library.reader",
+      "definitions": [
+        {
+          "at": "tables/reader.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:library.shelf",
+      "kind": "view",
+      "name": "library.shelf",
+      "definitions": [
+        {
+          "at": "views/shelf.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:library.title_or_name",
+      "kind": "procedure",
+      "name": "library.title_or_name",
+      "definitions": [
+        {
+          "at": "procedures/title_or_name.sql:1:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:library.all_books",
+      "kind": "reads",
+      "to": "object:library.book",
+      "sites": [
+        {
+          "at": "procedures/all_books.sql:3:15",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:library.books_json",
+      "kind": "reads",
+      "to": "object:library.book",
+      "sites": [
+        {
+          "at": "procedures/books_json.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:library.find_book",
+      "kind": "reads",
+      "to": "object:library.book",
+      "sites": [
+        {
+          "at": "procedures/find_book.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:library.on_shelf",
+      "kind": "reads",
+      "to": "object:library.shelf",
+      "sites": [
+        {
+          "at": "procedures/on_shelf.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:library.shelf",
+      "kind": "reads",
+      "to": "object:library.book",
+      "sites": [
+        {
+          "at": "views/shelf.sql:2:54",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:library.title_or_name",
+      "kind": "reads",
+      "to": "object:library.book",
+      "sites": [
+        {
+          "at": "procedures/title_or_name.sql:7:34",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:library.title_or_name",
+      "kind": "reads",
+      "to": "object:library.reader",
+      "sites": [
+        {
+          "at": "procedures/title_or_name.sql:5:33",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

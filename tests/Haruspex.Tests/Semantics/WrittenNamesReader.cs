@@ -105,7 +105,7 @@ internal static class WrittenNamesReader
         var objects = string.Join(", ", meaning.Objects.Select(o => o.Name.ToString()).Order(StringComparer.Ordinal));
         var what = meaning.Kind switch
         {
-            MeaningKind.Defined => (meaning.OnePart ?? objects) + (meaning.IsSure ? "" : "?") + (meaning.Wanted.Count > 0 ? $" or {Wanted(meaning)}" : ""),
+            MeaningKind.Defined => (meaning.OneParts.Count > 0 ? string.Join(", ", meaning.OneParts.Select(o => o.Name)) : objects) + (meaning.IsSure ? "" : "?") + (meaning.Wanted.Count > 0 ? $" or {Wanted(meaning)}" : ""),
             MeaningKind.Missing or MeaningKind.KindNotHeld => $"{name.Text}: {(meaning.Kind == MeaningKind.Missing ? "missing" : "kind not held")}, wants {Wanted(meaning)}",
             MeaningKind.Elsewhere => $"{name.Text}: elsewhere{(objects.Length > 0 ? $", or {objects}" : "")}{(meaning.Wanted.Count > 0 ? $", or {Wanted(meaning)}" : "")}",
             MeaningKind.WholeSchema => $"{name.Text}: whole schema, {objects}",
