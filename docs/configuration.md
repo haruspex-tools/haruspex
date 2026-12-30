@@ -1182,6 +1182,12 @@ With a document whose `GET /plans/{id}` answers `200` with a `Plan` and `default
   stands for one segment. Where every URL and method a call may send match one operation, `result` is its response. A call
   that may match no operation, or more than one, leaves `result` unknown, saying why: OpenAPI's rule that `/plans/current` is
   matched before `/plans/{id}` is the document's, not the service's, so both match.
+- **A path or an operation haruspex can't read** is unknown, and a call that may be of it is unknown too, even where another path matches
+  ([decision 0278](decisions/0278-an-operation-that-can-t-be-read-answers-for-its-url.md)). Such are a path item whose `$ref` leads to nothing, one that gives no operation, a method given both beside
+  a `$ref` and in what it names, and a path with two names side by side (`/plans/{year}{month}`), with a query, without its first `/`, or with a brace that has no
+  pair. A `$ref` among the paths themselves may bring any path, so every call of the service is unknown. To give such a call a type, declare it in `endpoints`: an endpoint speaks for every URL it matches over a path that can't be read.
+- **A `{name}` is one segment, whatever it is called**, as OpenAPI defines a path parameter. A gateway may write `/{proxy+}` in the document it exports for any path from there on. That
+  meaning isn't read, so where such a route may answer a call that another path matches, declare that other path's URL in `endpoints` with what either may answer.
 - **The response is what every status holds.** `result` is the union of the schemas of every status the operation lists,
   ranges such as `4XX` and `default` included, under every media type: SQL Server parses a JSON object or array whatever the
   reply's `Content-Type`, so a schema under `text/json` or `text/plain` may be the body's too. Only what may be an object or an
@@ -1197,15 +1203,19 @@ With a document whose `GET /plans/{id}` answers `200` with a `Plan` and `default
   the gateway's own exported document, or declare the operation in `endpoints`: an endpoint whose method and URL are an
   operation's takes its place, whatever its `{name}`s are called.
 - **The schemas** are read as [any declared JSON Schema](#the-json-schemas-a-declaration-reads) is, after OpenAPI's own forms are
-  rewritten exactly: 3.0's `nullable` allows null (beside a `$ref` too), a `writeOnly` key may be left out of a reply (in an
-  `allOf` too),
+  rewritten exactly: 3.0's `nullable` allows null (beside a `$ref` too), a `writeOnly` key may be left out of a reply (below),
   `discriminator`, `example`, `readOnly` and `x-` extensions change nothing, and `allOf` of objects is one object of their
-  keys. 3.1's schemas are JSON Schema 2020-12 as they are. Every `$ref` is followed, to another file or a URL too, which is
+  keys. 3.1's schemas are JSON Schema 2020-12 as they are, or OpenAPI 3.1's own
+  dialect of it. Every `$ref` is followed, to another file or a URL too, which is
   fetched. What can't be rewritten exactly makes the operation's response unknown, saying why: an `allOf` that isn't of
-  objects, a recursive schema, a `$id` inside the document, a reference to `http` from a document that isn't on this machine, one to
+  objects, a recursive schema, a `$id` inside the document, a `jsonSchemaDialect` or a `$schema` that names any
+  other dialect, a reference to `http` from a document that isn't on this machine, one to
   a share or a device (`\\server\share\…`), or
   a keyword neither JSON Schema nor OpenAPI has, which may allow values the type would refuse (`nullable` in 3.1 is one). An assertion that only refuses values, such as `minimum` or `pattern`, isn't checked, and is warned
   of once (HAR3151): the type is wider than the document's, never narrower.
+- **A key that is `writeOnly` is optional**, whatever `required` says, since a service leaves it out of its replies. Any schema that applies to the key may say so: its own, one a `$ref` names, a branch
+  of an `allOf`, `anyOf` or `oneOf`, one under `if`, `then`, `else` or `dependentSchemas`, or one of `patternProperties`. A pattern isn't matched with the keys' names, since haruspex doesn't read JSON Schema's
+  regular expressions. So **one pattern whose schema is `writeOnly` makes every key of the object optional**. To keep the others always there, write the `writeOnly` keys under `properties` and leave out the pattern.
 - **The IR records each operation a call reads** (IR 0.42), with the service's URL and document, the operation's responses as a pointer
   (`/paths/~1plans~1{id}/get/responses`) and the SHA-256 of every document and file it read, so a changed document is a change
   `check` reports. An operation no call reads isn't recorded.

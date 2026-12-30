@@ -20,14 +20,32 @@ internal sealed class UrlTemplate
     /// <summary>The template's parts: a character it holds, or null for a <c>{name}</c>. Its scheme and host are upper case, so that they compare without case.</summary>
     private readonly char?[] parts;
 
-    /// <summary>Whether any query may follow the template, as one may follow an OpenAPI operation's path, which never holds one.</summary>
-    private readonly bool anyQuery;
+    /// <summary>What may follow the parts.</summary>
+    private readonly After after;
 
-    private UrlTemplate(string text, char?[] parts, bool anyQuery)
+    /// <summary>Whether it matches every URL it may stand for, so that a number in the sent URL may be the digits it holds.</summary>
+    private readonly bool may;
+
+    private UrlTemplate(string text, char?[] parts, After after, bool may = false)
     {
         Text = text;
         this.parts = parts;
-        this.anyQuery = anyQuery;
+        this.after = after;
+        this.may = may;
+    }
+
+    private enum After
+    {
+        Nothing,
+
+        /// <summary>Any query, as one may follow an OpenAPI operation's path, which never holds one.</summary>
+        AnyQuery,
+
+        /// <summary>Any query or fragment.</summary>
+        QueryOrFragment,
+
+        /// <summary>Any text.</summary>
+        AnyText,
     }
 
     /// <summary>The URL as the declaration writes it.</summary>
@@ -58,7 +76,7 @@ internal sealed class UrlTemplate
             return null;
         }
 
-        var parts = new List<char?>(url[..host].ToUpperInvariant().Select(c => (char?)c));
+        var parts = Host(url, host);
         for (var i = host; i < url.Length; i++)
         {
             switch (url[i])
@@ -90,12 +108,64 @@ internal sealed class UrlTemplate
             }
         }
 
-        return new UrlTemplate(url, [.. parts], anyQuery && url.IndexOf('?', host) < 0);
+        return new UrlTemplate(url, [.. parts], anyQuery && url.IndexOf('?', host) < 0 ? After.AnyQuery : After.Nothing);
     }
 
     /// <summary>
+    /// A template that matches every URL <paramref name="url"/> may stand for, the URL of an operation whose path isn't one OpenAPI
+    /// gives (docs/decisions/0278-an-operation-that-can-t-be-read-answers-for-its-url.md): names side by side are one name; a query or a fragment ends the
+    /// path, and any may follow it; and from a brace that isn't one of a pair on, the text may be any, or not there with the <c>/</c> before it. What stands before a <c>}</c> without its
+    /// <c>{</c> may be the name, back to the last <c>/</c> or the last whole name, so the text may be any from there.
+    /// </summary>
+    /// <param name="url">The service's URL, which has no brace, and the path.</param>
+    public static UrlTemplate Any(string url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        var host = HostEnd(url);
+        var parts = Host(url, host);
+        for (var i = host; i < url.Length; i++)
+        {
+            switch (url[i])
+            {
+                case '?' or '#' when !Unopened(i):
+                    return new UrlTemplate(url, [.. parts], After.QueryOrFragment, may: true);
+                case '{' when url.IndexOfAny(['{', '}', '/', '?', '#'], i + 1) is var close and >= 0 && url[close] == '}':
+                    if (parts[^1] is not null)
+                        parts.Add(null);
+                    i = close;
+                    break;
+                case '{':
+                    return new UrlTemplate(url, [.. parts], After.AnyText, may: true);
+                case '}' or '?' or '#':
+                    var name = parts.FindLastIndex(p => p is null or '/') + 1;
+                    return new UrlTemplate(url, [.. parts[..name]], After.AnyText, may: true);
+                default:
+                    parts.Add(url[i]);
+                    break;
+            }
+        }
+
+        return new UrlTemplate(url, [.. parts], After.QueryOrFragment, may: true);
+
+        // Whether the text from a position on is inside a name that lacks its {, which may hold a ? or a #.
+        bool Unopened(int from) => url.IndexOfAny(['{', '}'], from) is var brace and >= 0 && url[brace] == '}';
+    }
+
+    /// <summary>A template that matches <paramref name="service"/>, a service's URL, and every URL under it.</summary>
+    public static UrlTemplate Under(string service)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        var host = HostEnd(service);
+        return new UrlTemplate(service, [.. Host(service, host), .. service[host..].Select(c => (char?)c), '/'], After.AnyText, may: true);
+    }
+
+    /// <summary>The parts of the scheme and host, the first <paramref name="end"/> characters of <paramref name="url"/>, in upper case, since neither's case counts.</summary>
+    private static List<char?> Host(string url, int end) => [.. url[..end].ToUpperInvariant().Select(c => (char?)c)];
+
+    /// <summary>
     /// Whether every URL <paramref name="sent"/> may be is one this template stands for: its text matched exactly, and each number
-    /// in it inside a <c>{name}</c>, whose digits are not known. Null parts of the scheme and host aren't read.
+    /// in it inside a <c>{name}</c>, whose digits are not known. Null parts of the scheme and host aren't read. For a template of
+    /// <see cref="Any"/>, whether any URL it may be is one.
     /// </summary>
     public bool Matches(SentText sent)
     {
@@ -132,13 +202,17 @@ internal sealed class UrlTemplate
         bool From(int t, int s)
         {
             if (t == parts.Length)
-                return s == text.Count || (anyQuery && text[s] == '?');
+                return after == After.AnyText || Ended(s);
+            if (after == After.AnyText && t == parts.Length - 1 && parts[t] == '/' && Ended(s))
+                return true;
             if (memo.TryGetValue((t, s), out var known))
                 return known;
             bool matched;
             if (parts[t] is { } c)
             {
-                matched = s < text.Count && text[s] == c && From(t + 1, s + 1);
+                matched = s < text.Count && (text[s] is { } written
+                    ? written == c && From(t + 1, s + 1)
+                    : may && (char.IsAsciiDigit(c) || c is '-' or '.') && (From(t + 1, s) || From(t + 1, s + 1)));
             }
             else
             {
@@ -154,6 +228,9 @@ internal sealed class UrlTemplate
             memo[(t, s)] = matched;
             return matched;
         }
+
+        // Whether the path ends at position s, with only what may follow the template after it.
+        bool Ended(int s) => s == text.Count || (text[s] == '?' && after != After.Nothing) || (text[s] == '#' && after is After.QueryOrFragment or After.AnyText);
 
         // Whether the text from start to end is exactly . or .., which a {name} never stands for.
         bool IsDotSegment(int start, int end) =>

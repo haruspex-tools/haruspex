@@ -345,7 +345,7 @@ internal sealed class SqlProject
         List<DeclaredFunction> functions = [.. declaredFunctions.Select(f => new DeclaredFunction(f.Function, f.Column, f.Content, f.Types, f.Record))];
 
         // An endpoint's URL is a template the inference matches calls against; one it can't read stops the run. An operation of a
-        // service's OpenAPI document whose path can't be read is unknown instead, saying why: the document is the service's.
+        // service's OpenAPI document whose path can't be read is unknown instead (OpenApiService): the document is the service's.
         var endpointProblems = config.Endpoints
             .Where(e => !e.Operation)
             .Select(e => DeclaredEndpoint.Problem(e.Record.Address) is { } problem ? ConfigCodes.BadPattern.At(e.UrlAt, problem) : null)
@@ -355,8 +355,10 @@ internal sealed class SqlProject
             return new Failed<IrDocument>([.. endpointProblems]);
         List<DeclaredEndpoint> endpoints = [.. config.Endpoints.Select(e => new DeclaredEndpoint(e.Content, e.Types, e.Record)
         {
-            Unknown = e.Unknown ?? (e.Operation ? DeclaredEndpoint.Problem(e.Record.Address) : null),
+            Unknown = e.Unknown,
             Operation = e.Operation,
+            PathUnread = e.PathUnread,
+            AnyPath = e.AnyPath,
         })];
 
         var others = declarations.Keys

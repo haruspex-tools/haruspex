@@ -212,6 +212,69 @@ public class OpenApiServiceTests
         Assert.Equal(IrPresence.Always, Key(declared, "name").Presence);
     }
 
+    private const string Name = """{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } }""";
+
+    [Theory]
+    [InlineData("3.1.0", "\"https://json-schema.org/draft/2020-12/schema\"", true)]
+    [InlineData("3.1.0", "\"https://spec.openapis.org/oas/3.1/dialect/base\"", true)]
+    [InlineData("3.1.0", "\"https://json-schema.org/draft/2020-12/schema#\"", true)]
+    [InlineData("3.1.0", "\"http://json-schema.org/draft-07/schema#\"", false)]
+    [InlineData("3.1.0", "1", false)]
+    [InlineData("3.0.3", "\"http://json-schema.org/draft-07/schema#\"", true)]
+    public void A_3_1_document_s_schemas_are_read_only_in_a_dialect_haruspex_knows(string version, string dialect, bool read)
+    {
+        // 3.0 has no jsonSchemaDialect: its schemas are its own.
+        using var dir = new TempDirectory();
+
+        var unknown = Operation(dir, Answering(Name, version).Replace("\"info\"", $"\"jsonSchemaDialect\": {dialect}, \"info\"", StringComparison.Ordinal)).Unknown;
+
+        if (read)
+            Assert.Null(unknown);
+        else
+            Assert.Contains("\"jsonSchemaDialect\" at openapi/billing.json names a dialect haruspex doesn't read: it reads https://json-schema.org/draft/2020-12/schema and https://spec.openapis.org/oas/3.1/dialect/base", unknown, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{ "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object" }""", "{}", null)]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-07/schema#", "type": "object" }""", "{}", "\"$schema\"")]
+    [InlineData("""{ "$ref": "#/components/schemas/Old" }""", """{ "Old": { "$schema": "http://json-schema.org/draft-07/schema#", "type": "object" } }""", "\"$schema\"")]
+    [InlineData("""{ "$ref": "#/components/schemas/Old/$defs/In" }""", """{ "Old": { "$schema": "http://json-schema.org/draft-07/schema#", "$defs": { "In": { "type": "object" } } } }""", "\"$schema\"")]
+    [InlineData("""{ "$ref": "#/components/schemas/Old%2F$defs%2FIn" }""", """{ "Old": { "$schema": "http://json-schema.org/draft-07/schema#", "$defs": { "In": { "type": "object" } } } }""", "\"$schema\"")]
+    [InlineData("""{ "type": "object", "then": { "$schema": "http://json-schema.org/draft-07/schema#" } }""", "{}", "\"$schema\"")]
+    [InlineData("""{ "$ref": "#/components/schemas/Own/$defs/In" }""", """{ "Own": { "$id": "https://billing.example/own", "$defs": { "In": { "$ref": "#/$defs/Other" }, "Other": { "type": "object" } } }, "Other": { "type": "array" } }""", "\"$id\"")]
+    [InlineData("""{ "type": "object", "then": { "$id": "https://billing.example/own", "$ref": "#/components/schemas/Other" } }""", """{ "Other": { "type": "object" } }""", "\"$id\"")]
+    [InlineData("""{ "$ref": "#/components/schemas/Map/properties/$schema" }""", """{ "Map": { "properties": { "$schema": { "type": "object" }, "$id": { "type": "string" } } } }""", null)]
+    public void A_schema_in_a_dialect_or_with_an_address_of_its_own_is_unknown_and_so_is_what_is_inside_it(string schema, string components, string? why)
+    {
+        using var dir = new TempDirectory();
+
+        var unknown = Operation(dir, Answering(schema, "3.1.0", components)).Unknown;
+
+        if (why is null)
+            Assert.Null(unknown);
+        else
+            Assert.Contains(why, unknown, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-07/schema#", "Plan": PLAN }""", false)]
+    [InlineData("""{ "$schema": "https://json-schema.org/draft/2020-12/schema", "Plan": PLAN }""", true)]
+    [InlineData("""{ "Plan": PLAN }""", true)]
+    [InlineData("""{ "openapi": "3.1.0", "jsonSchemaDialect": "http://json-schema.org/draft-07/schema#", "Plan": PLAN }""", false)]
+    [InlineData("""{ "openapi": "3.1.0", "$schema": "https://spec.openapis.org/oas/3.1/schema/2022-10-07", "Plan": PLAN }""", true)]
+    public void Another_document_s_schemas_are_read_only_in_a_dialect_haruspex_knows(string shared, bool read)
+    {
+        // An OpenAPI document's own $schema is an editor's, naming the schema of the document and not its schemas' dialect.
+        using var dir = new TempDirectory();
+        dir.File("openapi/shared.json", shared.Replace("PLAN", Name, StringComparison.Ordinal));
+
+        var unknown = Operation(dir, Answering("""{ "$ref": "shared.json#/Plan" }""", "3.1.0")).Unknown;
+
+        Assert.Equal(read, unknown is null);
+        if (!read)
+            Assert.Contains("at openapi/shared.json names a dialect haruspex doesn't read", unknown, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void An_id_inside_a_document_is_unknown_since_it_changes_how_references_resolve()
     {
@@ -345,6 +408,107 @@ public class OpenApiServiceTests
         Assert.Equal(IrPresence.Always, Key(declared, "name").Presence);
     }
 
+    [Theory]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "$ref": "#/components/schemas/Two" }, "name": { "type": "string" } } }""", """{ "W": { "type": "string", "writeOnly": true }, "Two": { "$ref": "#/components/schemas/W" }, "Says": { "properties": { "secret": { "writeOnly": true } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "allOf": [{ "type": "string" }, { "writeOnly": true }] }, "name": { "type": "string" } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "allOf": [{ "$ref": "#/components/schemas/W" }] }, "name": { "type": "string" } } }""", """{ "W": { "type": "string", "writeOnly": true }, "Two": { "$ref": "#/components/schemas/W" }, "Says": { "properties": { "secret": { "writeOnly": true } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "anyOf": [{ "type": "string", "writeOnly": true }, { "type": "integer" }] }, "name": { "type": "string" } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "oneOf": [{ "type": "string" }, { "type": "integer", "writeOnly": true }] }, "name": { "type": "string" } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string", "if": { "minLength": 1 }, "then": { "writeOnly": true } }, "name": { "type": "string" } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string", "else": { "writeOnly": true } }, "name": { "type": "string" } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string", "if": { "writeOnly": true } }, "name": { "type": "string" } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } }, "patternProperties": { "^s": { "writeOnly": true } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } }, "then": { "properties": { "secret": { "writeOnly": true } } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } }, "else": { "properties": { "secret": { "writeOnly": true } } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } }, "if": { "properties": { "secret": { "writeOnly": true } } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } }, "dependentSchemas": { "name": { "properties": { "secret": { "writeOnly": true } } } } }""", """{}""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } }, "then": { "$ref": "#/components/schemas/Says" } }""", """{ "W": { "type": "string", "writeOnly": true }, "Two": { "$ref": "#/components/schemas/W" }, "Says": { "properties": { "secret": { "writeOnly": true } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } }, "dependentSchemas": { "name": { "allOf": [{ "properties": { "secret": { "writeOnly": true } } }] } } }""", """{}""")]
+    [InlineData("""{ "$ref": "#/components/schemas/Plan", "properties": { "secret": { "type": "string", "writeOnly": true } } }""", """{ "Plan": { "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } } } }""")]
+    [InlineData("""{ "properties": { "secret": { "writeOnly": true } }, "anyOf": [{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } } }] }""", """{}""")]
+    [InlineData("""{ "patternProperties": { "x": { "writeOnly": true } }, "oneOf": [{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } } }] }""", """{}""")]
+    [InlineData("""{ "additionalProperties": { "writeOnly": true }, "anyOf": [{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } } }] }""", """{}""")]
+    [InlineData("""{ "unevaluatedProperties": { "writeOnly": true }, "anyOf": [{ "type": "object", "required": ["secret", "name"], "properties": { "secret": { "type": "string" }, "name": { "type": "string" } } }] }""", """{}""")]
+    public void A_key_any_schema_that_applies_to_it_says_is_only_written_may_be_left_out(string schema, string components)
+    {
+        using var dir = new TempDirectory();
+
+        var declared = Operation(dir, Answering(schema, "3.1.0", components));
+
+        Assert.Null(declared.Unknown);
+        Assert.Equal(IrPresence.Optional, Key(declared, "secret").Presence);
+    }
+
+    [Theory]
+    [InlineData("""{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "not": { "writeOnly": true } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } }, "not": { "properties": { "name": { "writeOnly": true } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } }, "additionalProperties": { "writeOnly": true } }""")]
+    [InlineData("""{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "secret": { "writeOnly": true } } }""")]
+    [InlineData("""{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "writeOnly": false } }, "then": { "properties": { "secret": { "writeOnly": true } } } }""")]
+    public void A_key_no_schema_that_applies_to_it_says_is_only_written_is_always_there(string schema)
+    {
+        using var dir = new TempDirectory();
+
+        Assert.Equal(IrPresence.Always, Key(Operation(dir, Answering(schema, "3.1.0")), "name").Presence);
+    }
+
+    [Fact]
+    public void One_branch_of_a_union_says_nothing_of_a_key_of_another()
+    {
+        using var dir = new TempDirectory();
+
+        var declared = Operation(dir, Answering("""
+            { "oneOf": [
+              { "type": "object", "required": ["name", "a"], "properties": { "name": { "type": "string" }, "a": { "type": "string" } } },
+              { "type": "object", "required": ["name", "b"], "properties": { "name": { "type": "string", "writeOnly": true }, "b": { "type": "string" } } }] }
+            """, "3.1.0"));
+
+        var presences = Assert.IsType<IrUnion>(declared.Content).Variants.Select(v => declared.Types[Assert.IsType<IrRef>(v).Name].Fields.Single(f => f.Name == "name").Presence);
+        Assert.Equal([IrPresence.Always, IrPresence.Optional], presences);
+    }
+
+    [Theory]
+    [InlineData("""{ "type": "object", "required": ["in"], "properties": { "in": INNER }, "then": { "properties": { "in": SAYS } } }""")]
+    [InlineData("""{ "type": "object", "required": ["in"], "properties": { "in": { "type": "array", "items": INNER } }, "then": { "properties": { "in": { "items": SAYS } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["in"], "properties": { "in": { "type": "array", "items": INNER } }, "then": { "properties": { "in": { "prefixItems": [SAYS] } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["in"], "properties": { "in": { "type": "object", "additionalProperties": INNER } }, "then": { "properties": { "in": { "properties": { "k": SAYS } } } } }""")]
+    [InlineData("""{ "type": "object", "required": ["in"], "properties": { "in": { "$ref": "#/components/schemas/Inner" } }, "patternProperties": { "": SAYS } }""")]
+    public void A_schema_that_applies_to_a_value_inside_speaks_for_its_keys_too(string schema)
+    {
+        const string Inner = """{ "type": "object", "required": ["secret"], "properties": { "secret": { "type": "string" } } }""";
+        const string Says = """{ "properties": { "secret": { "writeOnly": true } } }""";
+        using var dir = new TempDirectory();
+
+        var declared = Operation(dir, Answering(schema.Replace("INNER", Inner, StringComparison.Ordinal).Replace("SAYS", Says, StringComparison.Ordinal), "3.1.0", $$"""{ "Inner": {{Inner}} }"""));
+
+        Assert.Null(declared.Unknown);
+        Assert.Equal(IrPresence.Optional, Assert.Single(declared.Types.Values.SelectMany(t => t.Fields), f => f.Name == "secret").Presence);
+    }
+
+    [Theory]
+    [InlineData("""{ "$ref": "#/components/schemas/Gone" }""", "names nothing")]
+    [InlineData("""{ "$ref": 1 }""", "names a schema haruspex can't find")]
+    [InlineData("""{ "$dynamicRef": "#plan" }""", "names a schema haruspex can't find")]
+    public void A_schema_under_a_condition_that_can_t_be_found_leaves_the_response_unknown(string then, string why)
+    {
+        using var dir = new TempDirectory();
+
+        var declared = Operation(dir, Answering($$"""{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } }, "then": {{then}} }""", "3.1.0"));
+
+        Assert.Contains(why, declared.Unknown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_schema_under_a_condition_may_refer_to_itself()
+    {
+        using var dir = new TempDirectory();
+
+        var declared = Operation(dir, Answering("""{ "$ref": "#/components/schemas/Plan" }""", "3.1.0",
+            """{ "Plan": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } }, "then": { "$ref": "#/components/schemas/Plan" } } }"""));
+
+        Assert.Equal(IrPresence.Always, Key(declared, "name").Presence);
+    }
+
     [Fact]
     public void All_of_objects_is_one_object_of_their_keys()
     {
@@ -420,6 +584,91 @@ public class OpenApiServiceTests
 
         Assert.Contains("servers of its own", Operation(dir, onPath).Unknown, StringComparison.Ordinal);
         Assert.Contains("servers of its own", Operation(dir, onOperation).Unknown, StringComparison.Ordinal);
+    }
+
+    /// <summary>A 3.1 document of one path whose item is <paramref name="item"/>, in which <c>OP</c> is an operation, and the path items <paramref name="items"/> to refer to.</summary>
+    private static string Item(string item, string items = "") => $$"""
+        { "openapi": "3.1.0", "info": { "title": "t", "version": "1" }, "paths": { "/plans": {{item}} }, "components": { "pathItems": { {{items}} } } }
+        """.Replace("OP", """{ "responses": { "default": { "description": "", "content": { "application/json": { "schema": { "type": "object" } } } } } }""", StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("""{ "$ref": "#/components/pathItems/P", "get": OP }""", """ "P": { "post": OP } """, "GET POST")]
+    [InlineData("""{ "$ref": "#/components/pathItems/P" }""", """ "P": { "$ref": "#/components/pathItems/Q", "put": OP }, "Q": { "get": OP } """, "GET PUT")]
+    [InlineData("""{ "options": OP }""", "", "")]
+    public void The_operations_beside_a_path_item_s_ref_and_in_what_it_names_are_all_read(string item, string items, string methods)
+    {
+        using var dir = new TempDirectory();
+
+        var endpoints = Service(dir, Item(item, items)).Expected().Endpoints;
+
+        Assert.All(endpoints, e => Assert.Null(e.Unknown));
+        Assert.Equal(methods, string.Join(' ', endpoints.Select(e => e.Record.Method).Order(StringComparer.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData("""{ "$ref": "#/components/pathItems/P", "get": OP }""", """ "P": { "get": OP } """, "gives get beside its $ref and in what that names")]
+    [InlineData("""{ "$ref": "#/components/pathItems/P", "servers": [] }""", """ "P": { "get": OP } """, "names servers of its own")]
+    [InlineData("""{ "$ref": "#/components/pathItems/P", "get": OP }""", """ "P": { "servers": [] } """, "names servers of its own")]
+    [InlineData("""{ "get": 1 }""", "", "gives get a value that is no operation")]
+    [InlineData("""{ "GET": OP, "options": OP }""", "", "gives GET, which OpenAPI writes get")]
+    [InlineData("""{ "GET": OP, "get": OP }""", "", "gives GET, which OpenAPI writes get")]
+    public void An_operation_the_path_item_leaves_open_is_unknown(string item, string items, string why)
+    {
+        using var dir = new TempDirectory();
+
+        Assert.Contains(why, Assert.Single(Service(dir, Item(item, items)).Expected().Endpoints).Unknown, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("null", "has an item that is not an object")]
+    [InlineData("{}", "gives no operation")]
+    [InlineData("""{ "$ref": [] }""", "has a $ref that is not a reference")]
+    [InlineData("""{ "$ref": "#/components/pathItems/Gone", "get": OP }""", "names nothing")]
+    [InlineData("""{ "$ref": "#/paths/~1plans" }""", "refers to an item that refers to itself")]
+    public void A_path_item_that_can_t_be_read_may_have_any_operation(string item, string why)
+    {
+        using var dir = new TempDirectory();
+
+        var endpoints = Service(dir, Item(item)).Expected().Endpoints;
+
+        Assert.Equal(["DELETE", "GET", "PATCH", "POST", "PUT"], endpoints.Select(e => e.Record.Method).Order(StringComparer.Ordinal));
+        Assert.All(endpoints, e => Assert.Contains(why, e.Unknown, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("$ref", "\"paths.json\"", "have a $ref, which OpenAPI doesn't give them")]
+    [InlineData("$ref", "{ \"get\": OP }", "have a $ref, which OpenAPI doesn't give them")]
+    [InlineData("https://gateway.example/billing/plans", "{}", "is a whole URL")]
+    [InlineData("/old/../plans", "{}", "holds a . or .. segment")]
+    public void A_path_that_leaves_open_which_it_is_may_be_any_with_any_operation(string path, string item, string why)
+    {
+        using var dir = new TempDirectory();
+
+        var endpoints = Service(dir, Item(item).Replace("\"/plans\"", $"\"{path}\"", StringComparison.Ordinal)).Expected().Endpoints;
+
+        Assert.Equal(["DELETE", "GET", "PATCH", "POST", "PUT"], endpoints.Select(e => e.Record.Method).Order(StringComparer.Ordinal));
+        Assert.All(endpoints, e => Assert.Contains(why, e.Unknown, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("""{ "$ref": "#/components/responses/One" }""", """ "One": { "$ref": "#/components/responses/Two" }, "Two": { "description": "", "content": { "application/json": { "schema": { "type": "array" } } } } """, null)]
+    [InlineData("""{ "$ref": "#/components/responses/One" }""", """ "One": { "$ref": "#/components/responses/One" } """, "refers to one that refers to itself")]
+    [InlineData("""{ "$ref": 1 }""", "", "has a $ref that is not a reference")]
+    [InlineData("""{ "description": "", "content": [] }""", "", "has a content that is not an object")]
+    [InlineData("""{ "description": "", "content": null }""", "", "has a content that is not an object")]
+    public void A_response_is_followed_to_the_end_of_its_references_and_never_left_to_unlisted(string response, string responses, string? why)
+    {
+        using var dir = new TempDirectory();
+        dir.File("unlisted.json", """{ "type": "object" }""");
+
+        var declared = Operation(dir, $$"""
+            { "openapi": "3.1.0", "info": { "title": "t", "version": "1" }, "paths": { "/plans": { "get": { "responses": { "default": {{response}} } } } }, "components": { "responses": { {{responses}} } } }
+            """, """, "unlisted": "unlisted.json" """);
+
+        if (why is null)
+            Assert.IsType<IrArray>(declared.Content);
+        else
+            Assert.Contains(why, declared.Unknown, StringComparison.Ordinal);
     }
 
     [Fact]

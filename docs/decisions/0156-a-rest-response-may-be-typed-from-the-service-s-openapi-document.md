@@ -49,13 +49,20 @@ the document doesn't give for every status, or gives in a form haruspex can't re
   - OpenAPI 3.0's `nullable: true` allows null, also beside `$ref` or `allOf`: 3.0 says the siblings of `$ref` don't apply, but a
     service whose document writes `nullable` there may send null, and allowing it is wider than the document, never narrower.
   - A 3.0 `type` is one name; anything else is unknown. 3.0 has no `const`.
-  - A key that is `writeOnly` is sent in a request, not a reply, so a reply may leave it out whatever `required` says, in an
-    `allOf` too, where one branch may say it is only written and another require it.
+  - A key that is `writeOnly` is sent in a request, not a reply, so a reply may leave it out whatever `required` says. Any
+    schema that applies to the key may say so, so each schema is rewritten with the others that apply to the same value beside it (`OpenApiSchemas.Applying`): what a `$ref` names, each branch of
+    `allOf`, `anyOf` and `oneOf`, and what is under `if`, `then`, `else` and `dependentSchemas`, whether or not its condition holds. What is under `not` says nothing. One branch of a
+    union says nothing of another's keys, since each is a type of its own. A schema under `patternProperties` speaks for every key, since a pattern isn't matched with a name: haruspex
+    doesn't read ECMA-262's regular expressions, and .NET's differ from them. That is wider than the document, never narrower.
+    A `discriminator` is not followed: where a reply declared as a base type may be a subtype, a key that only the subtype marks `writeOnly` is still required, though the reply leaves it out.
   - `readOnly`, `discriminator`, `example`, `xml`, `externalDocs`, `deprecated` and `x-` extensions are annotations: they change
     no value's validity.
   - `allOf` is one object of its branches' keys where each branch is an object schema of `properties` and `required` alone, and
     a key two branches give has the same schema in both. Any other `allOf` is unknown.
-  - OpenAPI 3.1 is JSON Schema 2020-12 as it is, with the same `allOf`, and a `jsonSchemaDialect` of any other dialect is unknown.
+  - OpenAPI 3.1 is JSON Schema 2020-12 as it is, with the same `allOf`, and a schema in any other dialect is unknown.
+    A 3.1 document names its dialect in `jsonSchemaDialect`, a schema file it refers to in `$schema`, and a schema may name its own. OpenAPI 3.1's own dialect
+    (`https://spec.openapis.org/oas/3.1/dialect/base`) is read too, since it adds only annotations. In an older one a keyword may mean something else: in draft 7, what stands beside a `$ref` doesn't apply.
+    What a pointer reaches inside a schema that names a dialect, or has an `$id`, is read in that dialect and resolved against that address, so it is unknown too.
     `nullable` is no keyword of 3.1.
   - Every `$ref` is followed and written in place: within the document, to another file relative to it, or to a URL, fetched. A
     file that declares no OpenAPI version is read in the version of the document that refers to it. A schema that refers to
@@ -119,6 +126,9 @@ schema unknown, and is never looked for. On Windows, looking for a file on a sha
 credentials, so a document copied from elsewhere would choose a server, as a package would
 ([decision 0040](0040-a-dacpac-is-read-with-the-packages-of-its-database.md)). In a document fetched, `//host/plan.json` is a URL of the
 same scheme, as before.
+
+**Amended** (29 Dec 2026). An operation haruspex can't read is no longer left out where its path or its path item is at fault. It is unknown, and matched with every URL it may stand for, so
+that a call of it isn't given another path's response ([decision 0278](0278-an-operation-that-can-t-be-read-answers-for-its-url.md)).
 
 **Context.** A response was typed from a JSON Schema declared for each endpoint
 ([decision 0140](0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md)). Most services publish an OpenAPI document

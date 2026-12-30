@@ -239,6 +239,7 @@ no record was deleted to make them.
 | [0273](0273-a-generated-check-holds-every-fact-the-ir-has.md) | 29 Dec 2026 | A generated check holds every fact the IR has, and a sent value's type holds what the check takes |
 | [0274](0274-sql-that-is-too-deep-is-an-error.md) | 29 Dec 2026 | SQL that is too deep is an error |
 | [0277](0277-ansi-nulls-off-is-read-by-each-form-s-own-rule.md) | 29 Dec 2026 | ANSI_NULLS off is read by each form's own rule |
+| [0278](0278-an-operation-that-can-t-be-read-answers-for-its-url.md) | 29 Dec 2026 | An operation that can't be read answers for its URL |
 | [0279](0279-the-graph-is-a-document-and-a-builder.md) | 30 Dec 2026 | The graph is a document and a builder |
 | [0280](0280-the-graph-says-how-far-each-doubt-goes.md) | 30 Dec 2026 | The graph says how far each doubt goes |
 | [0281](0281-what-each-statement-does-to-what-it-names-is-a-closed-list.md) | 29 Dec 2026 | What each statement does to what it names is a closed list |
