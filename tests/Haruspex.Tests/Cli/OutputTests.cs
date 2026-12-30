@@ -85,7 +85,9 @@ public class OutputTests
     {
         using var folder = Kennel();
 
-        Assert.StartsWith("exit code 2\n", Printed(folder, null, "generate", "--verbose", "--quiet"), StringComparison.Ordinal);
+        Assert.Equal(
+            "exit code 2\n--- standard output\n--- standard error\nharuspex: error HAR6019: --verbose and --quiet can't go together: give one of them, or neither.\n",
+            Printed(folder, null, "generate", "--verbose", "--quiet"));
     }
 
     [Fact]

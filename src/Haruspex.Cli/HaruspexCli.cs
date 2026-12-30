@@ -466,11 +466,6 @@ internal static class HaruspexCli
         if (command == CommandName.Check)
             made.Options.Add(fitOnly);
 
-        made.Validators.Add(result =>
-        {
-            if (result.GetValue(verbose) && result.GetValue(quiet))
-                result.AddError("--verbose and --quiet can't go together.");
-        });
         made.SetAction(parsed =>
         {
             var request = new ModulesRequest(
@@ -486,6 +481,8 @@ internal static class HaruspexCli
                 Schemas = streams.Terminal.Schemas,
                 Deprecations = streams.Terminal.Deprecations,
                 FitOnly = command == CommandName.Check && parsed.GetValue(fitOnly),
+                Verbose = parsed.GetValue(verbose),
+                Quiet = parsed.GetValue(quiet),
                 Warnings = [.. streams.Warnings],
             };
             var detail = parsed.GetValue(quiet) ? OutputDetail.Quiet : parsed.GetValue(verbose) ? OutputDetail.Verbose : OutputDetail.Normal;

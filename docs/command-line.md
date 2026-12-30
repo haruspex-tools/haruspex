@@ -320,6 +320,10 @@ options shape the text alone: the machine formats hold everything.
 | `sarif` | code scanning | A [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log on standard output. |
 | `github` | GitHub Actions | The text, then each error and warning as a workflow command, which GitHub shows as an annotation at its line. The default when `GITHUB_ACTIONS` is `true`. |
 
+A command line that doesn't parse ([HAR6001](diagnostics/HAR6001.md)), such as one with an option haruspex doesn't have, is the exception. It is reported as text on standard
+error in every format, with exit code 2 and nothing on standard output, since it can't always be read for its format. Options that can't go together
+([HAR6019](diagnostics/HAR6019.md)) are reported in the format asked for.
+
 **JSON.** The document is specified by [`schemas/haruspex.output.schema.json`](../schemas/haruspex.output.schema.json), which
 it names in `$schema`: a release at its own tag (`https://haruspex.tools/schemas/v<its version>/...`), any other build on `main`, as
 [the configuration](configuration.md) says of the config file's schema. Its `version` is 1: a field may be added without a new version, but one is removed, renamed or given

@@ -161,6 +161,8 @@ examples of what 0.1.0 does, not all of it:
   trailing spaces: `char(3)` with `IN ('ab', 'xyz')` is `"ab " | "xyz"`. Code that gives such a field any string, or compares it with `'ab'`, no longer
   compiles. The comparison was never true, since the value always arrived with its spaces. An override that declares the set exact (`"values": "exact"`) now
   warns that the inference agrees ([HAR4111](diagnostics/HAR4111.md)). Remove it.
+- **`--verbose` with `--quiet`** is refused as [HAR6019](diagnostics/HAR6019.md), where it was [HAR6001](diagnostics/HAR6001.md). The exit code is still 2. With `--format json` or `sarif`
+  the report now holds the refusal, where standard output was empty.
 - **A string with trailing spaces converted to a `varchar`**, such as `'ab '` in a `CASE` beside `'none'`, or a `char(3)` column's `'ab'`, is a union with the string both as it is and
   without them: `"ab" | "ab " | "none"`. SQL Server cuts them where the caller's `ANSI_PADDING` is off, and the generated check refused that row.
 - **Two `char` values in one `CASE`, `COALESCE`, `ISNULL`, `GREATEST` or `LEAST`** give a string of at most their length, where it was exactly that. SQL Server may cut one's trailing

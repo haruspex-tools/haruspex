@@ -20,7 +20,7 @@ public class ReportFormatTests
 
     /// <summary>
     /// Each document <see cref="Documents"/> gives, written to a folder for validation: a first run, one after a change, a run
-    /// that fails, a check that fails, and a run over two modules, one of which fails.
+    /// that fails, a run refused for its options, a check that fails, and a run over two modules, one of which fails.
     /// </summary>
     private static IEnumerable<(string Name, string Text)> Documents(string format)
     {
@@ -33,6 +33,7 @@ public class ReportFormatTests
             yield return ("check", Stdout(folder, "check", "--format", format));
             folder.File("db/broken.sql", "CREATE PROCEDURE kennel.broken AS SELECT FROM;");
             yield return ("failed", Stdout(folder, "generate", "--format", format));
+            yield return ("refused", Stdout(folder, "check", "--format", format, "--verbose", "--quiet"));
         }
 
         using var modules = new TempDirectory();
@@ -52,6 +53,30 @@ public class ReportFormatTests
         if (!args.Contains("github"))
             Assert.Equal("", error.ToString());
         return CliOutput.Shown(output.ToString(), folder.Path);
+    }
+
+    [Theory]
+    [InlineData("json", "\"refused\": [\n    {\n      \"code\": \"HAR6019\",")]
+    [InlineData("sarif", "\"ruleId\": \"HAR6019\",")]
+    public void Options_that_can_t_go_together_are_refused_in_the_document(string format, string expected)
+    {
+        using var folder = OutputTests.Kennel();
+
+        Assert.Contains(expected, Stdout(folder, "check", "--format", format, "--verbose", "--quiet"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("json")]
+    [InlineData("sarif")]
+    public void A_command_line_that_can_t_be_parsed_writes_no_document(string format)
+    {
+        using var folder = new TempDirectory();
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        Assert.Equal(HaruspexCli.ExitCodes.Usage, HaruspexCli.Run(["check", "--format", format, "--verse"], output, error, folder.Path, Plain()));
+        Assert.Equal("", output.ToString());
+        Assert.Contains("error HAR6001: ", error.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]
