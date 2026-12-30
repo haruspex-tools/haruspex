@@ -28,7 +28,7 @@ export type CatalogueSummaryResult1Row = z.infer<typeof CatalogueSummaryResult1R
 
 export const CatalogueSummaryResult2RowSchema = z.object({
   /** A bigint, exact only up to 2^53 once parsed. */
-  members: z.number(),
+  members: z.number().min(-9223372036854776000).max(9223372036854776000).refine((value) => Number.isInteger(value), { error: "Not a whole number" }),
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.

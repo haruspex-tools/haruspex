@@ -203,6 +203,13 @@ internal abstract record ValibotExpression
     public sealed record TextRange(string? Least, string? Greatest) : ValibotExpression;
 
     /// <summary>
+    /// A predicate on a string, for <c>v.check</c>: a date and time with an offset is within the years 1 to 9999 in UTC, as a
+    /// <c>datetimeoffset</c> must be. The seconds are left out, since each end of the range is a whole minute, so the text read is of the
+    /// one form ECMA-262 fixes. False, never an error, for text that isn't such a date, which another check has refused.
+    /// </summary>
+    public sealed record InstantInRange : ValibotExpression;
+
+    /// <summary>
     /// A predicate on a string, <c>(value) =&gt; [...value].length &lt;= n</c> or <c>&gt;= n</c>, for <c>v.check</c>: a length in code points,
     /// as a JSON Schema's <c>maxLength</c> and <c>minLength</c> count them, a lone surrogate being one. Valibot's own length actions
     /// count UTF-16 code units, and its grapheme actions clusters.

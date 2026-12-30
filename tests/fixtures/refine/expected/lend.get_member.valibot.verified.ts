@@ -45,7 +45,7 @@ export const GetMemberRowSchema = v.object({
   /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 UTF-16 code units. */
   email: v.optional(v.pipe(v.string(), v.maxLength(80))),
   /** A bigint, exact only up to 2^53 once parsed. */
-  loans: v.pipe(v.number(), v.finite()),
+  loans: v.pipe(v.number(), v.finite(), v.minValue(-9223372036854776000), v.maxValue(9223372036854776000), v.integer("Not a whole number")),
   /**
    * May be null: COUNT is an int, which past 2,147,483,647 rows the engine or the caller's session may make null (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (count-overflow).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.

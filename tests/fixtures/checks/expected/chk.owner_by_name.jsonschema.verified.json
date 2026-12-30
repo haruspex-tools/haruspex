@@ -20,10 +20,18 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 20
+        },
+        "band": {
+          "description": "SQL type char(3). Facts: values from the check chk.ck_owner_band.",
+          "enum": [
+            "ab ",
+            "xyz"
+          ]
         }
       },
       "required": [
-        "name"
+        "name",
+        "band"
       ]
     }
   }

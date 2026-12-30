@@ -132,6 +132,85 @@ public class StoredFactsObservationTests(SqlServerFixture server)
         Assert.Equal("c,w: [G   ],[ab  ] | c,cn,w,n: [G   ],[G   ],[ab  ],[a  ]", await Run("EXEC dbo.obs_pad;", setup));
     }
 
+    /// <summary>
+    /// Not only a temporary table: a CASE, a CHOOSE, an ISNULL, a set operation, a table variable and the table a function returns convert to a varchar too. char(5) is cut only
+    /// where another char is beside it, and a national string or a max one never is.
+    /// </summary>
+    [Fact]
+    public async Task A_conversion_to_varchar_cuts_trailing_spaces_under_the_callers_ansi_padding_off()
+    {
+        string[] setup = [
+            "CREATE TABLE dbo.obs_cut (k int NOT NULL, c char(3) NOT NULL, n nchar(3) NOT NULL); INSERT dbo.obs_cut VALUES (1, 'ab', N'ab'), (2, '', N'');",
+            "CREATE FUNCTION dbo.obs_cut_rows() RETURNS @r TABLE (k int NOT NULL, w varchar(9) NOT NULL) AS BEGIN INSERT @r SELECT t.k, t.c FROM dbo.obs_cut AS t; RETURN; END;",
+            """
+            CREATE PROCEDURE dbo.obs_cut_read AS
+            SET NOCOUNT ON;
+            DECLARE @v TABLE (k int NOT NULL, w varchar(9) NOT NULL, c char(5) NOT NULL, m varchar(max) NOT NULL, n nvarchar(9) NOT NULL);
+            INSERT @v SELECT t.k, t.c, t.c, t.c, t.c FROM dbo.obs_cut AS t;
+            SELECT DATALENGTH(CASE WHEN t.k < 9 THEN t.c ELSE 'none' END) AS w,
+                DATALENGTH(ISNULL(CASE WHEN t.k > 9 THEN 'none' END, t.n)) AS wn,
+                DATALENGTH(CASE WHEN t.k < 9 THEN 'ab ' ELSE 'none' END) AS lit,
+                DATALENGTH(CASE WHEN t.k < 9 THEN t.c ELSE CAST('q' AS char(3)) END) AS same,
+                DATALENGTH(CASE WHEN t.k < 9 THEN t.c ELSE CAST('q' AS char(5)) END) AS c5,
+                DATALENGTH(ISNULL(CASE WHEN t.k > 9 THEN CAST('q' AS char(5)) END, 'ab')) AS c5v,
+                DATALENGTH(CASE WHEN t.k < 9 THEN t.c ELSE N'none' END) AS n
+            FROM dbo.obs_cut AS t ORDER BY t.k;
+            SELECT DATALENGTH(v.w) AS w, DATALENGTH(v.c) AS c, DATALENGTH(v.m) AS m, DATALENGTH(v.n) AS n FROM @v AS v ORDER BY v.k;
+            UPDATE v SET w = 'x' FROM @v AS v;
+            UPDATE v SET w = t.c FROM @v AS v JOIN dbo.obs_cut AS t ON t.k = v.k;
+            SELECT DATALENGTH(CHOOSE(t.k, t.c, t.c, 'none')) AS chosen, DATALENGTH(v.w) AS updated, DATALENGTH(f.w) AS returned
+            FROM dbo.obs_cut AS t JOIN @v AS v ON v.k = t.k JOIN dbo.obs_cut_rows() AS f ON f.k = t.k ORDER BY t.k;
+            SELECT DATALENGTH(u.w) AS united FROM (SELECT 1 AS k, 'ab ' AS w UNION ALL SELECT 2, 'none') AS u ORDER BY u.k;
+            DECLARE @rows TABLE (k int NOT NULL, w varchar(3) NOT NULL, c char(3) NOT NULL, m varchar(max) NOT NULL, n nvarchar(9) NOT NULL);
+            DECLARE @row TABLE (w varchar(3) NOT NULL, m varchar(max) NOT NULL, n nvarchar(9) NOT NULL);
+            INSERT @rows VALUES (1, 'ab ', 'ab ', 'ab ', 'ab '), (2, 'q        ', 'q        ', 'q        ', 'q        ');
+            INSERT @row VALUES ('ab ', 'ab ', 'ab ');
+            SELECT DATALENGTH(r.w) AS w2, DATALENGTH(r.c) AS c2, DATALENGTH(r.m) AS m2, DATALENGTH(r.n) AS n2 FROM @rows AS r ORDER BY r.k;
+            SELECT DATALENGTH(o.w) AS w1, DATALENGTH(o.m) AS m1, DATALENGTH(o.n) AS n1 FROM @row AS o;
+            """];
+
+        Assert.Equal("w,wn,lit,same,c5,c5v,n: 2,2,2,3,2,5,6;1,1,2,3,1,5,6 | w,c,m,n: 2,5,3,6;1,5,3,6 | chosen,updated,returned: 2,2,2;1,1,1 | united: 2;4 | w2,c2,m2,n2: 2,3,2,4;3,3,9,18 | w1,m1,n1: 3,3,6", await Run("SET ANSI_PADDING OFF; EXEC dbo.obs_cut_read; SET ANSI_PADDING ON;", setup));
+        Assert.Equal("w,wn,lit,same,c5,c5v,n: 3,3,3,3,5,5,6;3,3,3,3,5,5,6 | w,c,m,n: 3,5,3,6;3,5,3,6 | chosen,updated,returned: 3,3,3;3,3,3 | united: 3;4 | w2,c2,m2,n2: 3,3,3,6;3,3,9,18 | w1,m1,n1: 3,3,6", await Run("EXEC dbo.obs_cut_read;", setup));
+    }
+
+    /// <summary>
+    /// Two char(5) values in one expression: a column is cut where a computed char(5) comes before it, though no row takes that one, and not where the column comes first. A cut
+    /// value stays cut in a CAST to its own type and in SELECT INTO, and is padded again where it is assigned; one that a column of a table created with the setting off holds stays cut in an ISNULL. A varchar, an nchar or a binary value beside one of its own type stays whole.
+    /// </summary>
+    [Fact]
+    public async Task A_char_beside_a_computed_char_loses_its_trailing_spaces_under_the_callers_ansi_padding_off()
+    {
+        string[] setup = [
+            "CREATE TABLE dbo.obs_same (k int NOT NULL, p char(5) NOT NULL, p2 char(5) NOT NULL, w varchar(3) NOT NULL, n nchar(5) NOT NULL, b binary(3) NOT NULL); INSERT dbo.obs_same VALUES (1, 'a', 'b', 'a  ', N'a', 0x01), (5, 'a', 'b', 'a  ', N'a', 0x01);",
+            "SET ANSI_PADDING OFF; EXEC ('CREATE TABLE dbo.obs_held (c char(4) NULL); INSERT dbo.obs_held VALUES (''ab'');'); SET ANSI_PADDING ON;",
+            """
+            CREATE PROCEDURE dbo.obs_same_read AS
+            SET NOCOUNT ON;
+            DECLARE @v char(5);
+            SELECT DATALENGTH(CASE WHEN t.k < 3 THEN CAST('q' AS char(5)) ELSE t.p END) AS computed_first,
+                DATALENGTH(CASE WHEN t.k < 3 THEN t.p ELSE CAST('q' AS char(5)) END) AS column_first,
+                DATALENGTH(CASE WHEN t.k < 3 THEN t.p ELSE t.p2 END) AS columns,
+                DATALENGTH(CASE WHEN 1 = 0 THEN CAST('q' AS char(5)) ELSE t.p END) AS never_taken,
+                DATALENGTH(COALESCE(CAST(NULL AS char(5)), t.p)) AS typed_null,
+                DATALENGTH(CASE WHEN t.k < 3 THEN NULL ELSE t.p END) AS bare_null,
+                DATALENGTH(ISNULL(CASE WHEN t.k < 3 THEN CAST('q' AS char(5)) END, t.p)) AS filled,
+                DATALENGTH(ISNULL(CASE WHEN t.k < 3 THEN CAST('q' AS char(5)) END, t.w)) AS filled_varchar
+            FROM dbo.obs_same AS t ORDER BY t.k;
+            SELECT DATALENGTH(GREATEST(CAST('0' AS char(5)), t.p)) AS g, DATALENGTH(LEAST(CAST('z' AS char(5)), t.p)) AS l, DATALENGTH(GREATEST(t.p, CAST('0' AS char(5)))) AS g2
+            FROM dbo.obs_same AS t WHERE t.k = 5;
+            SELECT DATALENGTH(CASE WHEN t.k < 3 THEN 'q  ' ELSE t.w END) AS w, DATALENGTH(CASE WHEN t.k < 3 THEN CAST(N'q' AS nchar(5)) ELSE t.n END) AS n,
+                DATALENGTH(CASE WHEN t.k < 3 THEN CAST(0x02 AS binary(3)) ELSE t.b END) AS b, DATALENGTH(CAST(CASE WHEN t.k < 3 THEN CAST('q' AS char(5)) ELSE t.p END AS char(5))) AS again
+            FROM dbo.obs_same AS t WHERE t.k = 5;
+            SELECT CASE WHEN t.k < 3 THEN CAST('q' AS char(5)) ELSE t.p END AS c INTO #i FROM dbo.obs_same AS t WHERE t.k = 5;
+            SELECT @v = CASE WHEN t.k < 3 THEN CAST('q' AS char(5)) ELSE t.p END FROM dbo.obs_same AS t WHERE t.k = 5;
+            SELECT DATALENGTH(i.c) AS selected_into, DATALENGTH(@v) AS assigned, (SELECT DATALENGTH(ISNULL(o.c, '----')) FROM dbo.obs_held AS o) AS held FROM #i AS i;
+            """];
+
+        const string names = "computed_first,column_first,columns,never_taken,typed_null,bare_null,filled,filled_varchar";
+        Assert.Equal($"{names}: 5,5,5,1,1,null,5,5;1,5,5,1,1,5,1,5 | g,l,g2: 1,1,5 | w,n,b,again: 3,10,3,1 | selected_into,assigned,held: 1,5,2", await Run("SET ANSI_PADDING OFF; EXEC dbo.obs_same_read; SET ANSI_PADDING ON;", setup));
+        Assert.Equal($"{names}: 5,5,5,5,5,null,5,5;5,5,5,5,5,5,5,5 | g,l,g2: 5,5,5 | w,n,b,again: 3,10,3,5 | selected_into,assigned,held: 5,5,2", await Run("EXEC dbo.obs_same_read;", setup));
+    }
+
     [Fact]
     public async Task A_temporary_table_keeps_one_space_of_a_value_of_spaces_alone_under_the_callers_ansi_padding_off()
     {

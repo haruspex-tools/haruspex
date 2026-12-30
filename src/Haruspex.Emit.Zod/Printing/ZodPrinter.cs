@@ -142,6 +142,7 @@ internal static class ZodPrinter
             }.OfType<string>()),
             ZodExpression.Utf8BytesAtMost bytes => "(value) => new TextEncoder().encode(value).length <= " + bytes.Bytes.ToString(CultureInfo.InvariantCulture),
             ZodExpression.UnitsAtMost units => "(value) => value.length <= " + units.Units.ToString(CultureInfo.InvariantCulture),
+            ZodExpression.InstantInRange => "(value) => { const instant = Date.parse(value.replace(/^(.{16}):\\d{2}(\\.\\d+)?/, '$1')); return instant >= -62135596800000 && instant < 253402300800000 }",
             ZodExpression.IntegerTextRange integers => "(value) => /^-?\\d+$/.test(value) && BigInt(value) >= " + integers.Least + "n && BigInt(value) <= " + integers.Greatest + "n",
             ZodExpression.TextAtMost text => "(value) => String(value).length <= " + text.Most.ToString(CultureInfo.InvariantCulture),
             ZodExpression.WholeNumber => "(value) => Number.isInteger(value)",

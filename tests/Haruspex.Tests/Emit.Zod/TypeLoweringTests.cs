@@ -98,6 +98,15 @@ public class TypeLoweringTests
         Assert.Equal(String10, Lowering.Type(new IrUnion([Text10, spare]), IrEncoding.Json));
         Assert.Equal(Lowering.Type(bigint, IrEncoding.Json), Lowering.Type(new IrUnion([bigint, bigint]), IrEncoding.Json));
         Assert.Equal(Lowering.Type(bigint, IrEncoding.Json), Lowering.Type(new IrUnion([tinyint, bigint]), IrEncoding.Json));
+
+        // A bigint takes a listed whole number in its range, and an int, but neither one outside it nor a number with places.
+        IrScalar Bigint(string least, string greatest) => bigint with { Facets = new IrFacets(Min: new IrBound(least, true, new IrFactSource(IrFactSourceKind.Check, "ck")), Max: new IrBound(greatest, true, new IrFactSource(IrFactSourceKind.Check, "ck"))) };
+        IrScalar Listed(string number) => new(IrScalarKind.Number, IrFormat.Int32, "int", new IrFacets(Values: new IrValueSet([new IrValue(number, false)], IrValueMatch.Exact, [])));
+        var held = Bigint("0", "9");
+        Assert.Equal(Lowering.Type(held, IrEncoding.Json), Lowering.Type(new IrUnion([held, Listed("0")]), IrEncoding.Json));
+        Assert.Equal(Lowering.Type(held, IrEncoding.Json), Lowering.Type(new IrUnion([Bigint("1", "8"), held]), IrEncoding.Json));
+        Assert.All([Listed("10"), tinyint, new(IrScalarKind.Number, IrFormat.Decimal, "decimal(5,2)", new IrFacets(Digits: new IrDigits(5, 2, new IrFactSource(IrFactSourceKind.Type, "decimal(5,2)"))))], other =>
+            Assert.IsType<Union>(Lowering.Type(new IrUnion([held, other]), IrEncoding.Json)));
     }
 
     [Fact]

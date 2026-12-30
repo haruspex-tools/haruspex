@@ -204,12 +204,6 @@ internal sealed partial class Walker
             : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"JSON stored in {column} is text unless its SQL type is json, which is not tracked yet.", at))
         : SpacesCut(Unfixed(value));
 
-    /// <summary>A <c>char(n)</c> or <c>binary(n)</c> value, whose padding a temporary table's column may cut: at most its length.</summary>
-    private static Value Unfixed(Value value) =>
-        value.Shape is ScalarShape { BuiltIn.IsPaddingCutWithoutAnsiPadding: true, Type.Facets: { Length: { IsFixed: true } length } facets } padded
-            ? value with { Shape = padded.WithFacets(facets with { Length = length with { IsFixed = false } }) }
-            : value;
-
     /// <summary>A set of strings stored in a <c>char</c> or <c>varchar</c>, each item with and without its trailing spaces.</summary>
     private static Value SpacesCut(Value value) =>
         value.Shape is ScalarShape { BuiltIn: { IsString: true, IsNational: false }, Type.Facets: { Values.Match: IrExactMatch or IrPaddedMatch } spaced } scalar

@@ -14,18 +14,18 @@ internal sealed partial class Typer
     /// <summary>
     /// The set of values an expression returns when it returns one of <paramref name="values"/>, each converted to its type
     /// <paramref name="type"/>: the union of their sets, each converted (<see cref="ConvertedSet"/>). Null when any has no set or
-    /// a set that doesn't hold once converted, when the sets are of different matches or kinds, and when no item is left (each
+    /// a set that doesn't hold once converted, when the sets are of different matches (but for an exact one beside a padded one) or kinds, and when no item is left (each
     /// converted item overflowed, which is an error or NULL, not a value). Where every set is an expression's, its source is
     /// <paramref name="at"/> when <paramref name="here"/> (a CASE, a COALESCE: the expression whose values they are), else each
-    /// expression's (a set operation's queries).
+    /// expression's (a set operation's queries). Trailing spaces may be cut as <see cref="PaddingCut"/> says, which <paramref name="beside"/> is for.
     /// </summary>
-    private static IrValueSet? JoinedSets(IEnumerable<Value> values, ScalarType type, SourceLocation at, bool here = true)
+    private static IrValueSet? JoinedSets(IEnumerable<Value> values, ScalarType type, SourceLocation at, bool here = true, bool beside = false)
     {
         var sets = new List<IrValueSet>();
         foreach (var value in values)
         {
             if (value.Shape is not ScalarShape { BuiltIn: { } from, Type.Facets.Values: { } set }
-                || ConvertedSet(set, from, type, cutsPadding: false, stored: false) is not { } converted)
+                || ConvertedSet(set, from, type, PaddingCut(value, type, beside), stored: false) is not { } converted)
             {
                 return null;
             }
@@ -72,6 +72,53 @@ internal sealed partial class Typer
     /// <summary>Whether a value may be null because it is read twice.</summary>
     private static bool IsReadTwice(Value value) => value.NullableBecause.Any(r => r.Rule == IrNullRule.ReadTwice);
 
+    /// <summary>
+    /// The value of an expression that returns one of <paramref name="taken"/>, each converted to its type <paramref name="type"/>: with their
+    /// joined set (<see cref="JoinedSets"/>), and at most its length, not exactly, where one's padding may be cut (<see cref="PaddingCut"/>).
+    /// </summary>
+    /// <param name="value">The value, without a set.</param>
+    /// <param name="taken">The values it may be.</param>
+    /// <param name="operands">Every value written, those no row takes among them.</param>
+    /// <param name="type">Its type.</param>
+    /// <param name="at">Where it is.</param>
+    private static Value WithJoined(Value value, IReadOnlyList<Value> taken, IReadOnlyList<Value> operands, ScalarType type, SourceLocation at)
+    {
+        var beside = HasTwoChars(operands);
+        return WithSet(!type.IsVarying && taken.Any(v => PaddingCut(v, type, beside)) ? Unfixed(value) : value, JoinedSets(taken, type, at, beside: beside));
+    }
+
+    /// <summary>Whether two or more of an expression's operands are a <c>char(n)</c>, of any length: one of them may then be cut (<see cref="PaddingCut"/>).</summary>
+    private static bool HasTwoChars(IEnumerable<Value> operands) => operands.Count(v => TypeOf(v) is { } type && IsChar(type)) > 1;
+
+    private static bool IsChar(ScalarType type) => type is { IsString: true, IsNational: false, IsVarying: false };
+
+    /// <summary>
+    /// Whether <paramref name="value"/> may lose its trailing spaces in an expression of type <paramref name="to"/>, which the server cuts under the caller's
+    /// <c>ANSI_PADDING</c> off, and haruspex doesn't see that setting (observed: A_conversion_to_varchar_cuts_trailing_spaces_under_the_callers_ansi_padding_off,
+    /// A_char_beside_a_computed_char_loses_its_trailing_spaces_under_the_callers_ansi_padding_off). Into a <c>varchar(n)</c>, a string of any other type does
+    /// (<see cref="ConversionCuts"/>). Into a <c>char(n)</c>, which otherwise pads, a <c>char</c> beside another does, though both are of one length and even where no
+    /// row takes the other. Which one depends on their order and on whether each is a column or computed, which a value doesn't tell, so either may be. One cut already stays cut.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="to">The expression's type.</param>
+    /// <param name="beside">Whether the expression is a CASE, a COALESCE or an ISNULL of two or more <c>char</c> values (<see cref="HasTwoChars"/>).</param>
+    private static bool PaddingCut(Value value, ScalarType to, bool beside) =>
+        TypeOf(value) is { } from
+        && (ConversionCuts(from, to) || (IsChar(from) && IsChar(to) && (beside || (from == to && value.Shape is ScalarShape { Type.Facets.Length.IsFixed: false }))));
+
+    /// <summary>
+    /// Whether converting a string without a <c>max</c> length to <paramref name="to"/> may cut its trailing spaces: into another <c>varchar(n)</c>, wherever the
+    /// value is converted. A national string keeps its spaces, and so does a <c>max</c> one (observed as <see cref="PaddingCut"/> says).
+    /// </summary>
+    private static bool ConversionCuts(ScalarType from, ScalarType to) =>
+        from.IsString && to is { IsString: true, IsNational: false, IsMax: false, IsVarying: true } && from != to;
+
+    /// <summary>A <c>char(n)</c> or <c>binary(n)</c> value whose padding may be cut: at most its length, its digits and pieces kept.</summary>
+    internal static Value Unfixed(Value value) =>
+        value.Shape is ScalarShape { BuiltIn.IsPaddingCutWithoutAnsiPadding: true, Type.Facets: { Length: { IsFixed: true } length } facets } padded
+            ? value with { Shape = padded.WithFacets(facets with { Length = length with { IsFixed = false } }), Digits = value.Digits, Pieces = value.Pieces }
+            : value;
+
     /// <summary>The value with <paramref name="set"/> as its value set, its digits and pieces kept; unchanged when there is no set.</summary>
     private static Value WithSet(Value value, IrValueSet? set) =>
         set is not null && value.Shape is ScalarShape scalar
@@ -81,11 +128,14 @@ internal sealed partial class Typer
     /// <summary>
     /// The union of sets of one match and one kind, strings in ordinal order and numbers in numeric order, each once (a number
     /// compared by its value, so <c>1</c> and <c>1.0</c> are one); null when they differ in match or kind, or hold no item. An
-    /// empty set adds nothing: it is a value that converted to no value of the type.
+    /// empty set adds nothing: it is a value that converted to no value of the type. An exact set beside a padded one is read as padded
+    /// (<see cref="IrValueSet.AsPadded"/>): a <c>char(n)</c> column's under a binary collation beside a <c>varchar</c>'s.
     /// </summary>
     private static IrValueSet? Merged(List<IrValueSet> sets)
     {
         sets = [.. sets.Where(s => s.Items.Count > 0)];
+        if (sets.Any(s => s.Match is IrPaddedMatch))
+            sets = [.. sets.Select(s => s.AsPadded())];
         if (sets.Count == 0 || sets.Select(s => s.Match).Distinct().Count() > 1 || sets.Select(s => s.Items.Any(i => i.IsString)).Distinct().Count() > 1)
             return null;
 
@@ -158,8 +208,8 @@ internal sealed partial class Typer
             : value;
 
     /// <summary>
-    /// A set of strings stored where trailing spaces may be cut (a temporary table's <c>varchar</c>, or its nullable <c>char</c>,
-    /// made under the caller's ANSI_PADDING off): an exact set holds each item as it is and as it is cut (<see cref="Cut"/>), since
+    /// A set of strings converted or stored where trailing spaces may be cut (into another <c>varchar</c>, <see cref="ConversionCuts"/>; in a temporary table's
+    /// <c>varchar</c>, or its nullable <c>char</c>, made under the caller's ANSI_PADDING off): an exact set holds each item as it is and as it is cut (<see cref="Cut"/>), since
     /// ANSI_PADDING off only takes spaces away and never adds any, so a set none of whose items ends in a space is unchanged
     /// (decision 0229). A padded set already allows any trailing spaces: its items without them.
     /// </summary>

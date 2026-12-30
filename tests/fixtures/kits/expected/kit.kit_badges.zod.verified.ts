@@ -13,7 +13,7 @@ import { z } from 'zod'
 export const KitBadgesBadgeSchema = z.object({
   kind: z.union([z.enum(["parts"]), z.enum(["empty"])]),
   /** A bigint, exact only up to 2^53 once parsed. */
-  count: z.number(),
+  count: z.number().min(-9223372036854776000).max(9223372036854776000).refine((value) => Number.isInteger(value), { error: "Not a whole number" }),
 })
 export type KitBadgesBadge = z.infer<typeof KitBadgesBadgeSchema>
 

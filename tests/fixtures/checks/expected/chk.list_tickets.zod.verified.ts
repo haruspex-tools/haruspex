@@ -83,7 +83,7 @@ export const ListTicketsRowSchema = z.object({
   discount: z.number().min(0).max(100).multipleOf(1e-2).optional(),
   rate: z.number().min(0.0001).max(0.9999).multipleOf(1e-4).optional(),
   /** A bigint, exact only up to 2^53 once parsed. */
-  big: z.number().min(0).optional(),
+  big: z.number().min(0).max(9223372036854776000).refine((value) => Number.isInteger(value), { error: "Not a whole number" }).optional(),
   title: z.string().min(1).max(60),
   note: z.string().min(1).max(30).optional(),
   region: z.preprocess(canonicalOf(folds["Latin1_General_100_CI_AS.codepage"], ["NE", "SW"]), z.enum(["NE", "SW"])).optional(),

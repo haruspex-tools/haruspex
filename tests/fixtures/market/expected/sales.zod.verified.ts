@@ -44,7 +44,7 @@ export type ListOrdersRow = z.infer<typeof ListOrdersRowSchema>
 
 /** sales.list_orders: its parameters, checked before anything is sent. */
 export const ListOrdersParamsSchema = z.strictObject({
-  placed: z.iso.date().nullable(),
+  placed: z.iso.date().refine((value) => value >= "0001-01-01", { error: "Before 0001-01-01, the earliest date" }).nullable(),
 })
 export type ListOrdersParams = z.infer<typeof ListOrdersParamsSchema>
 

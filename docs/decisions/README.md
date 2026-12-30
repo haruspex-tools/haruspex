@@ -236,6 +236,7 @@ no record was deleted to make them.
 | [0268](0268-a-declared-not-null-holds-only-where-the-server-checks-it.md) | 29 Dec 2026 | A declared `NOT NULL` holds only where the server checks it |
 | [0269](0269-a-grouped-expression-is-null-in-a-subtotal-row.md) | 29 Dec 2026 | A grouped expression is null in a subtotal row |
 | [0272](0272-a-document-s-names-are-read-as-sql-server-reads-them.md) | 29 Dec 2026 | A document's names are read as SQL Server reads them |
+| [0273](0273-a-generated-check-holds-every-fact-the-ir-has.md) | 29 Dec 2026 | A generated check holds every fact the IR has, and a sent value's type holds what the check takes |
 | [0277](0277-ansi-nulls-off-is-read-by-each-form-s-own-rule.md) | 29 Dec 2026 | ANSI_NULLS off is read by each form's own rule |
 
 ## Writing a record

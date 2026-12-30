@@ -197,8 +197,8 @@ public class CheckConstraintObservationTests(SqlServerFixture server)
 
     [Theory]
     // LEN counts a surrogate pair as one character of nvarchar under _SC or a version 140 collation that isn't binary, and of
-    // varchar under _UTF8, binary too; as two otherwise (a code page has no such character, so varchar stores it as two). So a
-    // CHECK on LEN bounds code points only there.
+    // varchar under _UTF8, binary too; as two otherwise. A code page has no such character, so varchar stores two others in its place,
+    // each one code point (Each_byte_of_a_single_byte_varchar_is_one_code_unit_and_one_code_point).
     [InlineData("nvarchar(10) COLLATE Latin1_General_100_CI_AS_SC", true)]
     [InlineData("nvarchar(10) COLLATE Latin1_General_100_CI_AS_SC_UTF8", true)]
     [InlineData("nvarchar(10) COLLATE Japanese_XJIS_140_CI_AS", true)]
@@ -219,6 +219,48 @@ public class CheckConstraintObservationTests(SqlServerFixture server)
         Assert.Equal(!asOne, await Succeeds(setup, "INSERT INTO dbo.obs_len (c) VALUES (NCHAR(55357) + NCHAR(56832))"));
         var one = Convert.ToInt32(await Query($"CREATE TABLE dbo.obs_len (c {column} NULL); INSERT INTO dbo.obs_len (c) VALUES (NCHAR(55357) + NCHAR(56832));", "SELECT LEN(c) FROM dbo.obs_len;"), System.Globalization.CultureInfo.InvariantCulture);
         Assert.Equal(asOne ? 1 : 2, one);
+    }
+
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AS_SC", 1252)]
+    [InlineData("SQL_Latin1_General_CP437_CI_AS", 437)]
+    [InlineData("Cyrillic_General_CI_AS", 1251)]
+    [InlineData("Polish_CI_AS", 1250)]
+    [InlineData("Greek_CI_AS", 1253)]
+    [InlineData("Hebrew_CI_AS", 1255)]
+    [InlineData("Arabic_CI_AS", 1256)]
+    [InlineData("Vietnamese_CI_AS", 1258)]
+    [InlineData("Thai_CI_AS", 874)]
+    public async Task Each_byte_of_a_single_byte_varchar_is_one_code_unit_and_one_code_point(string collation, int codePage)
+    {
+        var setup = $"CREATE TABLE dbo.obs_bytes (b int NOT NULL, c varchar(1) COLLATE {collation} NULL); INSERT dbo.obs_bytes (b, c) SELECT s.value, CAST(s.value AS binary(1)) FROM GENERATE_SERIES(1, 255) AS s;";
+
+        Assert.Equal(codePage, Convert.ToInt32(await Query(setup, $"SELECT COLLATIONPROPERTY('{collation}', 'CodePage');"), System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(0, await Query(setup, "SELECT COUNT(*) FROM dbo.obs_bytes WHERE LEN(c + '|') <> 2;"));
+
+        // 255 rows of at least one code unit each, in 255 code units.
+        var text = Assert.IsType<string>(await Query(setup, "SELECT STRING_AGG(CAST(c AS nvarchar(max)), N'') WITHIN GROUP (ORDER BY b) FROM dbo.obs_bytes;"));
+        Assert.Equal((255, false), (text.Length, text.Any(char.IsSurrogate)));
+    }
+
+    [Fact]
+    public async Task A_fixed_length_column_under_a_binary_collation_holds_each_item_padded_in_its_own_unit()
+    {
+        // ANSI_PADDING off trims a nullable char alone, so these are padded whatever it was when the table was made.
+        const string Table = """
+            SET ANSI_PADDING OFF;
+            CREATE TABLE dbo.obs_fixed (
+                k int NOT NULL,
+                s char(3) COLLATE Latin1_General_BIN2 NOT NULL CHECK (s IN ('ab', 'xyz', '')),
+                j char(3) COLLATE Japanese_BIN2 NOT NULL CHECK (j IN ('ab', 'xyz', '')),
+                u char(3) COLLATE Latin1_General_100_BIN2_UTF8 NOT NULL CHECK (u IN (N'é', N'xyz', N'')),
+                n nchar(3) COLLATE Latin1_General_BIN2 NOT NULL CHECK (n IN (N'é', N'xyz', N'')));
+            SET ANSI_PADDING ON;
+            INSERT dbo.obs_fixed VALUES (1, 'ab', 'ab', N'é', N'é'), (2, 'xyz', 'xyz', N'xyz', N'xyz'), (3, '', '', N'', N'');
+            """;
+        const string Read = "SELECT STRING_AGG(CONCAT(N'[', s, N'][', j, N'][', u, N'][', n, N']') COLLATE Latin1_General_100_BIN2, N';') WITHIN GROUP (ORDER BY k) FROM dbo.obs_fixed;";
+
+        Assert.Equal("[ab ][ab ][é ][é  ];[xyz][xyz][xyz][xyz];[   ][   ][   ][   ]", await Query(Table, Read));
     }
 
     [Fact]

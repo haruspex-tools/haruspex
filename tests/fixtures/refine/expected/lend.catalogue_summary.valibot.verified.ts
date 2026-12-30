@@ -28,7 +28,7 @@ export type CatalogueSummaryResult1Row = v.InferOutput<typeof CatalogueSummaryRe
 
 export const CatalogueSummaryResult2RowSchema = v.object({
   /** A bigint, exact only up to 2^53 once parsed. */
-  members: v.pipe(v.number(), v.finite()),
+  members: v.pipe(v.number(), v.finite(), v.minValue(-9223372036854776000), v.maxValue(9223372036854776000), v.integer("Not a whole number")),
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.

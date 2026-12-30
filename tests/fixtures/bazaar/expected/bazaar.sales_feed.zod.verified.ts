@@ -52,7 +52,7 @@ export const SalesFeedResult2FeedSchema = z.object({
   sale_id: z.int32(),
   sold_at: z.iso.datetime({ offset: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?(Z|[+-]\d{2}:\d{2})$/),
   /** A bigint, exact only up to 2^53 once parsed. */
-  units: z.number(),
+  units: z.number().min(-9223372036854776000).max(9223372036854776000).refine((value) => Number.isInteger(value), { error: "Not a whole number" }),
   /**
    * decimal(38,10) runs from -9999999999999999999999999999.9999999999 to 9999999999999999999999999999.9999999999, which JavaScript reads as the nearest doubles.
    * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).

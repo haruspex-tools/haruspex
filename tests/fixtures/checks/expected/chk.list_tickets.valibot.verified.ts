@@ -97,7 +97,7 @@ export const ListTicketsRowSchema = v.object({
   discount: v.optional(v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(100), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01"))),
   rate: v.optional(v.pipe(v.number(), v.finite(), v.minValue(0.0001), v.maxValue(0.9999), v.check((value) => isMultipleOf(value, 1n, -4), "Not a multiple of 0.0001"))),
   /** A bigint, exact only up to 2^53 once parsed. */
-  big: v.optional(v.pipe(v.number(), v.finite(), v.minValue(0))),
+  big: v.optional(v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(9223372036854776000), v.integer("Not a whole number"))),
   title: v.pipe(v.string(), v.minLength(1), v.maxLength(60)),
   note: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(30))),
   region: v.optional(v.pipe(v.unknown(), v.transform(canonicalOf(folds["Latin1_General_100_CI_AS.codepage"], ["NE", "SW"])), v.picklist(["NE", "SW"]))),

@@ -12,7 +12,7 @@ export type FullNameReturnRow = z.infer<typeof FullNameReturnRowSchema>
 /** lib.full_name_return: its parameters, checked before anything is sent. */
 export const FullNameReturnParamsSchema = z.strictObject({
   loan_id: z.int32().nullable(),
-  returned_on: z.iso.date().nullable(),
+  returned_on: z.iso.date().refine((value) => value >= "0001-01-01", { error: "Before 0001-01-01, the earliest date" }).nullable(),
 })
 export type FullNameReturnParams = z.infer<typeof FullNameReturnParamsSchema>
 

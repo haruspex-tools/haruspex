@@ -14,14 +14,18 @@ namespace Haruspex.Emit.JsonSchema.Lowering;
 /// </summary>
 /// <remarks>
 /// The forms are read from the type the IR keeps (<see cref="IrScalar.Sql"/>), spelt as decision 0041 fixes, as the Zod emitter
-/// reads them: the IR has no fact for a time's fraction, and its kinds don't tell <c>datetime</c> from <c>datetime2</c>. A date's
-/// range is no pattern's to check, so a <c>datetime</c> before 1753 or a <c>smalldatetime</c> outside its range is left to the
-/// server, which refuses it with an error rather than changing it. A type not in the list takes the result's form, with a note.
+/// reads them: the IR has no fact for a time's fraction, and its kinds don't tell <c>datetime</c> from <c>datetime2</c>. A pattern says
+/// that the year is 1 or later and an offset at most 14:00, as the Zod does. Any other range is left to the server, which refuses a
+/// value outside it with an error rather than changing it: a <c>datetime</c> before 1753, a <c>smalldatetime</c> outside its range, or a
+/// <c>datetimeoffset</c> outside the years 1 to 9999 in UTC, of which a note tells. A type not in the list takes the result's form, with a note.
 /// </remarks>
 internal static class SentScalars
 {
     private const string Day = @"\d{4}-\d{2}-\d{2}";
     private const string Clock = @"\d{2}:\d{2}:\d{2}";
+
+    /// <summary>A day of year 1 or later, written without a lookahead, which not every JSON Schema validator's patterns have.</summary>
+    private const string DayOfYearOne = @"(?:000[1-9]|00[1-9]\d|0[1-9]\d{2}|[1-9]\d{3})-\d{2}-\d{2}";
 
     /// <summary>The schema of a value of <paramref name="scalar"/> a client sends.</summary>
     public static Schema Of(IrScalar scalar) => scalar switch
@@ -72,10 +76,10 @@ internal static class SentScalars
         var (name, scale) = Type(scalar);
         var pattern = (name, scale) switch
         {
-            ("date", null) => Day,
+            ("date", null) => DayOfYearOne,
             ("time", { } n) => Clock + Fraction(n),
-            ("datetime2", { } n) => Day + "T" + Clock + Fraction(n),
-            ("datetimeoffset", { } n) => Day + "T" + Clock + Fraction(n) + "(?:Z|[+-]\\d{2}:\\d{2})",
+            ("datetime2", { } n) => DayOfYearOne + "T" + Clock + Fraction(n),
+            ("datetimeoffset", { } n) => DayOfYearOne + "T" + Clock + Fraction(n) + @"(?:Z|[+-](?:0\d|1[0-3]):\d{2}|[+-]14:00)",
 
             // Three-hundredths of a second, written .xx0, .xx3 or .xx7.
             ("datetime", null) => Day + "T" + Clock + @"(?:\.\d(?:\d[037]?)?)?",
@@ -90,7 +94,8 @@ internal static class SentScalars
         var note = name == "date"
             ? "Sent as text of exactly this form, which the server converts exactly."
             : "Sent as text of exactly this form, which the server converts exactly; a finer fraction would be rounded without an error.";
-        return schema with { Notes = [.. Origins.Of(scalar), new SchemaNote(note)] };
+        SchemaNote[] range = name == "datetimeoffset" ? [new SchemaNote("The server refuses one outside the years 1 to 9999 in UTC, which this pattern doesn't check.")] : [];
+        return schema with { Notes = [.. Origins.Of(scalar), new SchemaNote(note), .. range] };
     }
 
     /// <summary>

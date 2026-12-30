@@ -155,8 +155,10 @@ public static class CheckReader
     /// (Len_counts_a_surrogate_pair_as_one_only_under_a_supplementary_character_collation): of <c>nchar</c> and <c>nvarchar</c>,
     /// under an <c>_SC</c> collation, or one of version 140 that is not binary (<c>_BIN</c> and <c>_BIN2</c> count two), but not
     /// under <c>_UTF8</c> alone (<c>Latin1_General_100_BIN2_UTF8</c> counts two); of <c>char</c> and <c>varchar</c>, under a
-    /// <c>_UTF8</c> collation, binary too, and under no other (a code page has no such character). Under anything else, or when the
-    /// collation or type is not known, it counts UTF-16 code units, which a minimum then counts, and which hold under either.
+    /// <c>_UTF8</c> collation, binary too, and under no other. A <c>char</c> or <c>varchar</c> of a single-byte code page has no such
+    /// character: each of its bytes is one code unit and one code point, so there the two counts are the same (observed:
+    /// Each_byte_of_a_single_byte_varchar_is_one_code_unit_and_one_code_point). Under anything else, a double-byte code page too, or when
+    /// the collation or type is not known, it counts UTF-16 code units, which a minimum then counts, and which hold under either.
     /// </summary>
     private static bool CountsCodePoints(ResolvedType type, string? collation)
     {
@@ -164,7 +166,7 @@ public static class CheckReader
             return false;
         return scalar.IsNational
             ? CollationCatalogue.ReadsSupplementaryCharacters(collation)
-            : collation.Split('_').Any(t => t.Equals("UTF8", StringComparison.OrdinalIgnoreCase));
+            : SchemaRules.EncodingOf(collation) is TextEncoding.Utf8 or TextEncoding.SingleByte;
     }
 
     /// <summary>

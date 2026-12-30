@@ -262,7 +262,7 @@ internal sealed partial class Typer
 
     /// <summary>
     /// A value read from a column with the value sets the filters in force prove of it (<see cref="Facts.Sets"/>) met with its
-    /// own: none where the server may compute it again after the filter (decision 0150), or where it is not a scalar.
+    /// own, each as a column of its length holds it (<see cref="SqlTypes.AsStored"/>): none where the server may compute it again after the filter (decision 0150), or where it is not a scalar.
     /// </summary>
     private static Value Filtered(Value value, BoundSource source, ColumnKey key, ReadScope scope)
     {
@@ -271,7 +271,7 @@ internal sealed partial class Typer
         var facets = scalar.Type.Facets;
         var met = facets?.Values;
         foreach (var set in scope.Facts.Sets(source, key))
-            met = ScalarFacets.Met(met, SqlTypes.ValueSet(set.Values));
+            met = ScalarFacets.Met(met, SqlTypes.AsStored(SqlTypes.ValueSet(set.Values), facets?.Length));
         return ReferenceEquals(met, facets?.Values)
             ? value
             : value with { Shape = scalar with { Type = scalar.Type with { Facets = (facets ?? new IrFacets()) with { Values = met } } } };

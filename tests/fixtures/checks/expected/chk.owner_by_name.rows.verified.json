@@ -5,9 +5,9 @@
       "run": "owner_by_name",
       "results": [
         {
-          "columns": [{ "name": "name", "type": "nvarchar(20)" }],
+          "columns": [{ "name": "name", "type": "nvarchar(20)" }, { "name": "band", "type": "char(3)" }],
           "rows": [
-            ["Al"]
+            ["Al", "ab "]
           ]
         }
       ]
@@ -16,9 +16,9 @@
       "run": "owner_by_name, the longest name",
       "results": [
         {
-          "columns": [{ "name": "name", "type": "nvarchar(20)" }],
+          "columns": [{ "name": "name", "type": "nvarchar(20)" }, { "name": "band", "type": "char(3)" }],
           "rows": [
-            ["nnnnnnnnnnnnnnnnnnnn"]
+            ["nnnnnnnnnnnnnnnnnnnn", "xyz"]
           ]
         }
       ]
@@ -27,7 +27,7 @@
       "run": "owner_by_name, no such owner",
       "results": [
         {
-          "columns": [{ "name": "name", "type": "nvarchar(20)" }],
+          "columns": [{ "name": "name", "type": "nvarchar(20)" }, { "name": "band", "type": "char(3)" }],
           "rows": []
         }
       ]

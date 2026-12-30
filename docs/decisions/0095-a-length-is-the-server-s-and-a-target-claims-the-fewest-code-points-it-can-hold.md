@@ -45,7 +45,8 @@ surrogate pair as one character: of `nchar` and `nvarchar` under an `_SC` collat
 `char` and `varchar` under a `_UTF8` collation, binary too (observed:
 `Len_counts_a_surrogate_pair_as_one_only_under_a_supplementary_character_collation`; `nvarchar` under a binary `_UTF8` collation
 counts two). A minimum in code points is claimed as it is;
-one in code units, as before, as half as many code points. Under an unknown collation `LEN` stays in code units, which hold under
+one in code units, as before, as half as many code points. A CHECK's `LEN` on a `char` or `varchar` of a single-byte collation is in code points
+too, since such a code page has no character outside the Basic Multilingual Plane ([decision 0273](0273-a-generated-check-holds-every-fact-the-ir-has.md)). Under an unknown collation `LEN` stays in code units, which hold under
 either. Two minima in different units are compared by what each guarantees in the other's (`IrMinLength.Implies`).
 
 **In the code:** `IrLength`, `IrMinLength`; `SqlTypes.Converted` and `Typer.Unpadded` in the SQL Server front end; the Zod

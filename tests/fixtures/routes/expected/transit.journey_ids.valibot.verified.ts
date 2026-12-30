@@ -39,15 +39,15 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 }
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapef83ffe = v.object({
+const shapef34486 = v.object({
   type: v.picklist(["node"]),
   schema: v.pipe(v.string(), v.maxLength(128)),
   table: v.pipe(v.string(), v.maxLength(128)),
   /** A bigint, exact only up to 2^53 once parsed. */
-  id: v.pipe(v.number(), v.finite()),
+  id: v.pipe(v.number(), v.finite(), v.minValue(-9223372036854776000), v.maxValue(9223372036854776000), v.integer("Not a whole number")),
 })
 
-export const JourneyIdsResult1ReachedSchema = shapef83ffe
+export const JourneyIdsResult1ReachedSchema = shapef34486
 export type JourneyIdsResult1Reached = v.InferOutput<typeof JourneyIdsResult1ReachedSchema>
 
 export const JourneyIdsResult1LastCrossingSchema = v.object({
@@ -55,7 +55,7 @@ export const JourneyIdsResult1LastCrossingSchema = v.object({
   schema: v.pipe(v.string(), v.maxLength(128)),
   table: v.pipe(v.string(), v.maxLength(128)),
   /** A bigint, exact only up to 2^53 once parsed. */
-  id: v.pipe(v.number(), v.finite()),
+  id: v.pipe(v.number(), v.finite(), v.minValue(-9223372036854776000), v.maxValue(9223372036854776000), v.integer("Not a whole number")),
 })
 export type JourneyIdsResult1LastCrossing = v.InferOutput<typeof JourneyIdsResult1LastCrossingSchema>
 
@@ -76,7 +76,7 @@ export const JourneyIdsResult1RowSchema = v.object({
 })
 export type JourneyIdsResult1Row = v.InferOutput<typeof JourneyIdsResult1RowSchema>
 
-export const JourneyIdsResult2ReachedSchema = shapef83ffe
+export const JourneyIdsResult2ReachedSchema = shapef34486
 export type JourneyIdsResult2Reached = v.InferOutput<typeof JourneyIdsResult2ReachedSchema>
 
 export const JourneyIdsResult2RowSchema = v.object({

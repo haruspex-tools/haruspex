@@ -316,9 +316,7 @@ internal sealed partial class Typer
             Digits = type.Type == BuiltInType.Int && !NeverFoldsToOneResult(at) ? IntDigits.Foldable(given.Select(r => r.Value.Digits)) : IntDigits.OfType,
             Pieces = EitherPieces([.. given.Select(r => r.Expression)], [.. given.Select(r => r.Value)], type, first: false),
         };
-        return JoinedSets(taken.Select(r => r.Value), type, where) is { } set && value.Shape is ScalarShape scalar
-            ? value with { Shape = scalar with { Type = scalar.Type with { Facets = (scalar.Type.Facets ?? new IrFacets()) with { Values = set } } }, Digits = value.Digits, Pieces = value.Pieces }
-            : value;
+        return WithJoined(value, [.. taken.Select(r => r.Value)], [.. given.Select(r => r.Value)], type, where);
     }
 
     /// <summary>A result by its expression, which is one node of the syntax: two results may hold equal values.</summary>

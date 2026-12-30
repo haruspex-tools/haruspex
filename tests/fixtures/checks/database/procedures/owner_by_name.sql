@@ -4,6 +4,6 @@ CREATE PROCEDURE chk.owner_by_name
 AS
 SET NOCOUNT ON;
 
-SELECT o.name
+SELECT o.name, o.band
 FROM chk.owner AS o
 WHERE o.name = @name;

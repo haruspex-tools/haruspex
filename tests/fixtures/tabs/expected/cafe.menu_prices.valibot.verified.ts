@@ -38,8 +38,8 @@ export const MenuPricesRowSchema = v.object({
    * Why: haruspex explain cafe.menu_prices pence
    */
   pence: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
-  /** char(4) pads to 4 bytes and its collation isn't declared, so the length is 2 to 4 UTF-16 code units. */
-  code: v.pipe(v.string(), v.minLength(2), v.maxLength(4)),
+  /** char(4) counts bytes and its collation isn't declared, so the length is at most 4 UTF-16 code units. */
+  code: v.pipe(v.string(), v.maxLength(4)),
   /**
    * varchar(17) counts bytes and its collation isn't declared, so the length is at most 17 UTF-16 code units.
    * Its type is varchar(17), where cafe.menu_item.short_code is char(4) and cafe.menu_item.item_id is int: what it is computed with makes it another type.

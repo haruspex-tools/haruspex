@@ -88,7 +88,8 @@ not for these facts.
   the database's default.
 - **A `padded` value set** is what a binary collation gives: it compares exactly but, like every comparison in SQL Server,
   ignores trailing spaces. String items of a `CHECK`'s set never end in a space: SQL Server pads the shorter side before
-  comparing, so `'a'` passes `IN ('a ')`, and the front end removes an item's trailing spaces. Those of an `expression`'s set
+  comparing, so `'a'` passes `IN ('a ')`, and the front end removes an item's trailing spaces. On a `NOT NULL` `char(n)` or `nchar(n)` column each
+  value has one form, so the set is `exact` and each item has its padding, counted as the column counts its length. Those of an `expression`'s set
   (0.12) are the values written, trailing spaces and all.
 
 ## Results, presence and JSON

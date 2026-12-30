@@ -68,7 +68,7 @@ public class ZodFacetsTests
         var schema = new IrFactSource(IrFactSourceKind.XmlSchema, "shop.s r/@n");
 
         Assert.Equal(
-            "z.number().min(1).max(9) // A bigint, exact only up to 2^53 once parsed.",
+            "z.number().min(1).max(9).refine((value) => Number.isInteger(value), { error: \"Not a whole number\" }) // A bigint, exact only up to 2^53 once parsed.",
             Json(Number(IrFormat.Int64, "bigint", new IrFacets(Min: new IrBound("1", true, schema), Max: new IrBound("9", true, schema)))));
     }
 
@@ -182,14 +182,14 @@ public class ZodFacetsTests
         Assert.Equal("z.never()", Json(Number(IrFormat.Int32, "int", new IrFacets(Values: Numbers()))));
 
     [Fact]
-    public void A_bigint_in_json_keeps_its_bare_number_and_only_a_checks_range_inclusively()
+    public void A_bigint_in_json_is_a_whole_number_in_its_range_inclusively()
     {
         var typeRange = new IrFacets(Min: Inclusive("-9223372036854775808"), Max: Inclusive("9223372036854775807"));
-        Assert.Equal("z.number() // A bigint, exact only up to 2^53 once parsed.", Json(Number(IrFormat.Int64, "bigint", typeRange)));
+        Assert.Equal("z.number().min(-9223372036854776000).max(9223372036854776000).refine((value) => Number.isInteger(value), { error: \"Not a whole number\" }) // A bigint, exact only up to 2^53 once parsed.", Json(Number(IrFormat.Int64, "bigint", typeRange)));
 
         // Exclusive bounds become inclusive, because two bigints past 2^53 can parse to the same double.
         var checkRange = new IrFacets(Min: Exclusive("0"), Max: new IrBound("9007199254740993", false, Check));
-        Assert.Equal("z.number().min(1).max(9007199254740992) // A bigint, exact only up to 2^53 once parsed.", Json(Number(IrFormat.Int64, "bigint", checkRange)));
+        Assert.Equal("z.number().min(1).max(9007199254740992).refine((value) => Number.isInteger(value), { error: \"Not a whole number\" }) // A bigint, exact only up to 2^53 once parsed.", Json(Number(IrFormat.Int64, "bigint", checkRange)));
     }
 
     [Fact]

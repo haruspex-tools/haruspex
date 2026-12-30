@@ -12,7 +12,7 @@ otherwise; a value it computes has its type's facets only (`LOWER` of a `CHECK`e
 not listed is not modelled.
 
 - **`GREATEST`** and **`LEAST`** of values of one kind: strings varying (fixed only when every value is of one fixed-length
-  type), as long as the longest, `nvarchar` if any is, max taken as 8000 bytes, a longer value an error (8152) under any
+  type, and a `char(n)` then at most n characters, since the padding of one may be cut: "Closed value sets through expressions"), as long as the longest, `nvarchar` if any is, max taken as 8000 bytes, a longer value an error (8152) under any
   options; integers as the widest; `float` and `real` as `float` if any is; any other kind when every value is of one type.
   NULLs are skipped, so it is NULL only when every value may be. Values of different kinds take the type of highest
   precedence by a rule of their own (an integer literal beside a decimal counts its own digits), which is not modelled

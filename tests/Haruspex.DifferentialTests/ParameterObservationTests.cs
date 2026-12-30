@@ -169,6 +169,9 @@ public partial class ParameterObservationTests(SqlServerFixture server)
     [InlineData("datetime2(7)", "2026-11-16T10:20:30.1234567", "2026-11-16T10:20:30.1234567")]
     [InlineData("datetime2(0)", "9999-12-31T23:59:59", "9999-12-31T23:59:59")]
     [InlineData("datetimeoffset(7)", "2026-11-16T10:20:30.1234567+05:30", "2026-11-16T10:20:30.1234567+05:30")]
+    [InlineData("datetimeoffset(7)", "0001-01-01T14:00:00+14:00", "0001-01-01T14:00:00+14:00")]
+    [InlineData("datetimeoffset(7)", "9999-12-31T09:59:59.9999999-14:00", "9999-12-31T09:59:59.9999999-14:00")]
+    [InlineData("datetimeoffset(7)", "9999-12-31T23:58:59.9999999-00:01", "9999-12-31T23:58:59.9999999-00:01")]
     [InlineData("datetime", "1753-01-01T00:00:00", "1753-01-01T00:00:00")]
     [InlineData("datetime", "9999-12-31T23:59:59.997", "9999-12-31T23:59:59.997")]
     [InlineData("datetime", "2026-11-16T10:20:30.003", "2026-11-16T10:20:30.003")]
@@ -195,6 +198,14 @@ public partial class ParameterObservationTests(SqlServerFixture server)
     [InlineData("smalldatetime", "1899-12-31T23:59:00")]
     [InlineData("smalldatetime", "2079-06-06T23:59:30")]
     [InlineData("date", "2026-02-30")]
+    [InlineData("date", "0000-01-01")]
+    [InlineData("datetime2(7)", "0000-12-31T23:59:59.9999999")]
+    [InlineData("datetimeoffset(7)", "0000-12-31T23:00:00-02:00")]
+    [InlineData("datetimeoffset(7)", "0001-01-01T13:59:59.9999999+14:00")]
+    [InlineData("datetimeoffset(7)", "9999-12-31T23:59:59.9999999-00:01")]
+    [InlineData("datetimeoffset(7)", "9999-12-31T10:00:00-14:00")]
+    [InlineData("datetimeoffset(7)", "2026-11-16T10:20:30+14:01")]
+    [InlineData("datetimeoffset(7)", "2026-11-16T10:20:30-14:01")]
     public async Task A_date_outside_its_type_s_range_is_refused(string declared, string sent)
     {
         var (_, error) = await Sent(declared, Max(sent));

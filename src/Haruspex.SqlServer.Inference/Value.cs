@@ -468,14 +468,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         && set.Items.Count > 0 && set.Items.All(i => i.IsString)
             ? value with
             {
-                Shape = scalar.WithFacets(facets with
-                {
-                    Values = set with
-                    {
-                        Items = [.. set.Items.Select(i => i.Text.TrimEnd(' ')).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(t => new IrValue(t, IsString: true))],
-                        Match = IrValueMatch.Padded,
-                    },
-                }),
+                Shape = scalar.WithFacets(facets with { Values = set.AsPadded() }),
                 Digits = value.Digits,
                 Pieces = value.Pieces,
             }

@@ -154,8 +154,20 @@ examples of what 0.1.0 does, not all of it:
 - **A `decimal` of more than 15 digits, and `money`**, are sent as text, so that the number arrives as JavaScript writes it. An `OUTPUT`
   parameter of type `money` is sent and read as its 8 bytes. A test double sees text or bytes where it saw a number
   ([decision 0204](decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md)).
+- **A `date`, `datetime2` or `datetimeoffset` the type can't hold** is refused before the call, as a `ParameterError`, where the server refused it: a year before 1, an offset past 14:00,
+  or an instant outside the years 1 to 9999 in UTC ([decision 0273](decisions/0273-a-generated-check-holds-every-fact-the-ir-has.md)).
+- **A `bigint` in JSON** must be a whole number in its range. SQL Server writes no other, but a test double that gives `1.5` is refused.
+- **A list of values in a `CHECK` on a `NOT NULL` `char(n)` or `nchar(n)` column** under a binary collation (`_BIN` or `_BIN2`) gives a union in place of `string`. Its strings have their
+  trailing spaces: `char(3)` with `IN ('ab', 'xyz')` is `"ab " | "xyz"`. Code that gives such a field any string, or compares it with `'ab'`, no longer
+  compiles. The comparison was never true, since the value always arrived with its spaces. An override that declares the set exact (`"values": "exact"`) now
+  warns that the inference agrees ([HAR4111](diagnostics/HAR4111.md)). Remove it.
+- **A string with trailing spaces converted to a `varchar`**, such as `'ab '` in a `CASE` beside `'none'`, or a `char(3)` column's `'ab'`, is a union with the string both as it is and
+  without them: `"ab" | "ab " | "none"`. SQL Server cuts them where the caller's `ANSI_PADDING` is off, and the generated check refused that row.
+- **Two `char` values in one `CASE`, `COALESCE`, `ISNULL`, `GREATEST` or `LEAST`** give a string of at most their length, where it was exactly that. SQL Server may cut one's trailing
+  spaces where the caller's `ANSI_PADDING` is off. A check that refused a shorter string now takes it.
+  An `ISNULL` of a `char` column that may be null gives the same, since such a column may hold its value without them.
 - **A date or time `OUTPUT` parameter** comes back as a `Date`. Before, a call whose procedure set one always failed. The application sends the same
-  text, but a test double sees a `Date` where it saw text, and gives one back. A `datetimeoffset` outside the type is the driver's error `EPARAM`
+  text, but a test double sees a `Date` where it saw text, and gives one back. A value outside the type is a `ParameterError`
   before the call, where it was the server's error 8114
   ([decision 0207](decisions/0207-a-date-or-time-output-parameter-is-bound-as-its-own-type.md)).
 - **An `OUTPUT` parameter that can't be received**, of type `xml` or `json` or of a type haruspex doesn't know, such as `sql_variant`, no longer gives a function that fails or doesn't compile.

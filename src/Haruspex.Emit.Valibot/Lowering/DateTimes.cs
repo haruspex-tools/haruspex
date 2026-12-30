@@ -22,13 +22,17 @@ namespace Haruspex.Emit.Valibot.Lowering;
 /// <c>datetime</c> holds three-hundredths of a second (written .xx0, .xx3 or .xx7) and <c>smalldatetime</c> whole minutes, a
 /// <c>datetime2</c> drops an offset and a <c>datetimeoffset</c> takes none as zero, and <c>datetime</c> reads <c>yyyy-mm-dd</c>
 /// without a time in the session's date order, so the form with <c>T</c> and seconds is the one accepted. The ranges are compared
-/// as text, which for strings of one fixed form is their order in time.
+/// as text, which for strings of one fixed form is their order in time; a <c>datetimeoffset</c>'s offset is at most 14:00 either way,
+/// and its instant in UTC is within the years 1 to 9999 (observed: <c>ParameterObservationTests</c>).
 /// </para>
 /// </remarks>
 internal static class DateTimes
 {
     private const string Day = @"\d{4}-\d{2}-\d{2}";
     private const string Clock = @"\d{2}:\d{2}:\d{2}";
+
+    /// <summary>The first day of <c>date</c>, <c>datetime2</c> and <c>datetimeoffset</c>; the last any text of four year digits can name is theirs too.</summary>
+    private const string FirstDay = "0001-01-01";
 
     /// <summary>
     /// A calendar date, leap years included: the source of Zod 4.6.7's <c>z.iso.date()</c>, as it is, so that the two modules give the
@@ -65,13 +69,16 @@ internal static class DateTimes
         // than the pattern.
         return (name, scale) switch
         {
-            ("date", null) => Iso(IsoDate),
+            ("date", null) => Iso(IsoDate).Then("check", new TextRange(FirstDay, null), Error("Before 0001-01-01, the earliest date")),
             ("time", { } n) => Iso(IsoTime).Then("regex", new Pattern(Clock + Fraction(n)), Error($"Expected a time({Count(n)}) such as 08:30:00, {Seconds(n)}")),
-            ("datetime2", { } n) => Iso(IsoLocal).Then("regex", new Pattern(Day + "T" + Clock + Fraction(n)), Error($"Expected a datetime2({Count(n)}) such as 2026-11-16T08:30:00, {Seconds(n)} and no offset")),
+            ("datetime2", { } n) => Iso(IsoLocal).Then("regex", new Pattern(Day + "T" + Clock + Fraction(n)), Error($"Expected a datetime2({Count(n)}) such as 2026-11-16T08:30:00, {Seconds(n)} and no offset"))
+                .Then("check", new TextRange(FirstDay, null), Error("Before 0001-01-01, the earliest datetime2")),
             ("datetimeoffset", { } n) => Iso(IsoOffset).Then(
                 "regex",
-                new Pattern(Day + "T" + Clock + Fraction(n) + @"(Z|[+-]\d{2}:\d{2})"),
-                Error($"Expected a datetimeoffset({Count(n)}) such as 2026-11-16T08:30:00+05:30, {Seconds(n)} and an offset")),
+                new Pattern(Day + "T" + Clock + Fraction(n) + @"(Z|[+-](0\d|1[0-3]):\d{2}|[+-]14:00)"),
+                Error($"Expected a datetimeoffset({Count(n)}) such as 2026-11-16T08:30:00+05:30, {Seconds(n)} and an offset of at most 14:00"))
+                .Then("check", new TextRange(FirstDay, null), Error("Before 0001-01-01, the earliest datetimeoffset"))
+                .Then("check", new InstantInRange(), Error("Outside the years 1 to 9999 in UTC, the range of datetimeoffset")),
 
             // Three-hundredths of a second, which are .xx0, .xx3 and .xx7 written to three places; and 9999-12-31T23:59:59.997, the
             // greatest datetime, is the greatest value of this form, so only the least needs a check.

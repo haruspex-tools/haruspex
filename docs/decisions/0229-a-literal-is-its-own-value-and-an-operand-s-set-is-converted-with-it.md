@@ -8,7 +8,7 @@ server converts it, by one rule (`Typer.ConvertedSet`): `CASE`, `IIF`, `CHOOSE`,
 a `VALUES` column and a value stored. A string is cut short to the type's length and padded to a fixed one; a number is rounded or
 truncated into the type, and one outside it, which is an error or NULL, is no value. Where the conversion may change a value in
 a way not modelled, there is no set: a number into a string or a `bit`, a string into a number or a date, a character beyond ASCII
-into a `varchar` whose code page may lack it. Sets of different matches are not merged. Every other expression builds its value
+into a `varchar` whose code page may lack it. Sets of different matches are not merged, but for an exact set beside a padded one, which is read as padded ([decision 0273](0273-a-generated-check-holds-every-fact-the-ir-has.md)). Every other expression builds its value
 afresh, and so has no set, unless it returns an operand's value unchanged (parentheses, `NULLIF`, `MIN`, a derived table's
 column): **a value keeps its operand's set only where the server returns that operand's value unchanged**, and an operator added
 later keeps to that.
@@ -33,6 +33,13 @@ set. A constant column is how SQL tags a row, and is the field a TypeScript read
   an empty string, and so is `''` in a nullable `char(3)`, which pads it first; `''` in a `varchar` stays empty, and a
   `varchar(max)` keeps every space. So such an item is held as it is and as one space. Before this decision a declared temporary table's set was made padded
   instead, a regex where an enum holds, and `SELECT … INTO` kept a `CASE`'s `'c  '` alone, which the server may store as `c`.
+  The conversion is what cuts, so it is the same in a `CASE`, a `COALESCE`, an `ISNULL`, a set operation and a table variable: a string of another type
+  converted to a `varchar(n)`, or one stored in a table variable's, is held with and without its trailing spaces. A conversion to `varchar(max)` or a national type keeps every space,
+  but an `INSERT` of several rows of `VALUES` combines them first, as a `varchar(n)` where none is national or of `max`. So a `char` or `varchar(n)` string stored in a table
+  variable's `varchar(max)` or `nvarchar` column is held both ways too, whatever the statement that stores it, which is wider than the server for one that isn't such an `INSERT`. A `char(n)`
+  pads, but a `char` beside another `char` in a `CASE`, a `COALESCE`, an `ISNULL`, a `GREATEST` or a `LEAST` may still arrive cut, though both are of one length. So the result is then at
+  most n characters, not exactly, and its set holds each item both ways. The server cuts a column that comes after a computed value and not one that comes before it. The rule doesn't
+  tell them apart: which is a column isn't kept through a derived table or a view, and a wrong guess there would be a wrong claim.
   Where another write to the column stores a padded set, such as a filter's `IN ('open', 'shut')`, the exact set is read as
   padded beside it, each item without its trailing spaces, and the column holds one padded set, as it did before.
 

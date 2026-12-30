@@ -178,7 +178,7 @@
           "type": {
             "kind": "string",
             "sql": "char(4)",
-            "length": {
+            "maxLength": {
               "value": 4,
               "unit": "bytes",
               "from": {

@@ -81,7 +81,7 @@ internal static class TableTypes
     /// docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md.
     /// </remarks>
     private static IrType? ColumnType(DatabaseModel model, TableType type, Column column) =>
-        SqlTypes.ToShape(SchemaRules.ColumnFacts(model, type, column), column.Type, column.At) is ScalarShape scalar ? scalar.Type
+        SqlTypes.ToSentShape(SchemaRules.ColumnFacts(model, type, column), column.Type, column.At) is ScalarShape scalar ? scalar.Type
         : JsonByAlias(model, column) is not null ? null
         : SqlTypes.ToParameterShape(model, column.Type, column.At) switch
         {

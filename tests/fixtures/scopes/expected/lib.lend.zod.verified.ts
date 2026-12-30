@@ -15,7 +15,7 @@ export type LendRow = z.infer<typeof LendRowSchema>
 export const LendParamsSchema = z.strictObject({
   member_id: z.int32().nullable(),
   book_id: z.int32().nullable(),
-  returned_on: z.iso.date().nullable(),
+  returned_on: z.iso.date().refine((value) => value >= "0001-01-01", { error: "Before 0001-01-01, the earliest date" }).nullable(),
 })
 export type LendParams = z.infer<typeof LendParamsSchema>
 

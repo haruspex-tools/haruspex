@@ -28,14 +28,14 @@ const jsonText = (content: () => v.GenericSchema): v.GenericSchema<string> => {
 export const MemberDigestsDigestSchema = v.object({
   nickname: v.optional(v.pipe(v.string(), v.maxLength(20))),
   /** A bigint, exact only up to 2^53 once parsed. */
-  loans: v.pipe(v.number(), v.finite()),
+  loans: v.pipe(v.number(), v.finite(), v.minValue(-9223372036854776000), v.maxValue(9223372036854776000), v.integer("Not a whole number")),
 })
 export type MemberDigestsDigest = v.InferOutput<typeof MemberDigestsDigestSchema>
 
 export const MemberDigestsSummarySchema = v.object({
   nickname: v.nullable(v.pipe(v.string(), v.maxLength(20))),
   /** A bigint, exact only up to 2^53 once parsed. */
-  loans: v.pipe(v.number(), v.finite()),
+  loans: v.pipe(v.number(), v.finite(), v.minValue(-9223372036854776000), v.maxValue(9223372036854776000), v.integer("Not a whole number")),
 })
 export type MemberDigestsSummary = v.InferOutput<typeof MemberDigestsSummarySchema>
 
