@@ -15,4 +15,11 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="Content">What a non-null value of the column parses to.</param>
 /// <param name="Types">The object types <paramref name="Content"/> refers to.</param>
 /// <param name="Record">The declaration as the IR records it, which names the column as the claims do.</param>
-public sealed record DeclaredColumn(ObjectName Table, string Column, IrType Content, EquatableMap<string, IrObjectType> Types, IrColumnDeclaration Record);
+public sealed record DeclaredColumn(ObjectName Table, string Column, IrType Content, EquatableMap<string, IrObjectType> Types, IrColumnDeclaration Record)
+{
+    /// <summary>
+    /// Why what the column's text parses to is unknown, where its schema can't be read; null when <see cref="Content"/> is its type
+    /// (docs/decisions/0289-a-schema-is-read-by-the-draft-it-names.md). No claim rests on such a declaration, so the IR records none.
+    /// </summary>
+    public string? Unknown { get; init; }
+}

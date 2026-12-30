@@ -6,8 +6,8 @@ namespace Haruspex.Config;
 /// <summary>
 /// Rewrites a schema of an OpenAPI document into the JSON Schema <see cref="DeclaredSchema"/> reads, exactly or not at all: OpenAPI
 /// 3.0's Schema Object (<c>nullable</c>, a <c>type</c> of one name, <c>$ref</c> whose siblings don't apply) and 3.1's, which is JSON
-/// Schema 2020-12, with every <c>$ref</c> followed and written in place, in the same document or another (a file, or a URL
-/// fetched), and <c>allOf</c> merged where its branches are objects whose keys can be merged. What it can't rewrite exactly makes the
+/// Schema 2020-12, or a schema file's, in the draft it names (<see cref="SchemaDialects"/>), with every <c>$ref</c> followed and
+/// written in place, in the same document or another (a file, or a URL fetched), and <c>allOf</c> merged where its branches are objects whose keys can be merged. What it can't rewrite exactly makes the
 /// schema unknown, saying why (<see cref="UntranslatableSchemaException"/>), never a schema that claims more than the document says
 /// (docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md).
 /// </summary>
@@ -88,6 +88,8 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             throw new UntranslatableSchemaException($"the schema at {Place(document, pointer)}, its references written out, holds more than {Most} schemas");
         return value switch
         {
+            JsonOtherValue { Kind: JsonTokenType.True or JsonTokenType.False } boolean when !SchemaDialects.HasBooleans(Draft(document, pointer)) =>
+                throw new UntranslatableSchemaException($"{Place(document, pointer)} is {boolean.Text}, which {SchemaDialects.Name(Draft(document, pointer))} has as a schema only for \"additionalProperties\" and \"additionalItems\""),
             JsonOtherValue { Kind: JsonTokenType.True or JsonTokenType.False } boolean when !document.Is30 => boolean,
             JsonObjectValue schema => Object(schema, document, pointer, beside),
             _ => throw new UntranslatableSchemaException($"{Place(document, pointer)} is not a schema"),
@@ -115,9 +117,10 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             var target = Follow(reference, document, pointer, [.. beside, Without(schema, "$ref", document, pointer)]);
             var others = schema.Members.Where(m => m.Name is not ("$ref" or "nullable") && !Annotations.Contains(m.Name) && !m.Name.StartsWith("x-", StringComparison.Ordinal)).ToList();
 
-            // In 3.0 a reference's siblings don't apply; in 3.1 they do, as allOf does with the target. nullable beside one, read
-            // as it was surely meant, allows null, which is wider than the document says and never narrower.
-            rewritten = document.Is30 || others.Count == 0
+            // In 3.0, and up to draft 7, a reference's siblings don't apply; in 3.1 and from 2019-09 they do, as allOf does with the target.
+            // nullable beside one in 3.0, read as it was surely meant, allows null, which is wider than the document says and never narrower. So is
+            // writeOnly beside one, which counts in every draft: it only lets a key be left out.
+            rewritten = document.Is30 || Draft(document, pointer) <= SchemaDraft.Draft7 || others.Count == 0
                 ? target
                 : AllOf([target, Object(schema with { Members = [.. others] }, document, pointer, [.. beside, new Applied(schema with { Members = [reference] }, document, pointer)])], document, pointer, schema);
         }
@@ -163,6 +166,8 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
 
             if (!Read.Contains(member.Name) || (member.Name == "const" && document.Is30))
                 throw new UntranslatableSchemaException($"\"{member.Name}\" at {Place(document, pointer)} is not a keyword haruspex reads, and may allow values the type would refuse");
+            if (!SchemaDialects.Has(Draft(document, pointer), member.Name))
+                throw new UntranslatableSchemaException($"\"{member.Name}\" at {Place(document, pointer)} is no keyword of {SchemaDialects.Name(Draft(document, pointer))}, which its $schema names");
             switch (member.Name)
             {
                 case "type" when document.Is30 && member.Value is not JsonStringValue:
@@ -498,7 +503,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} names nothing");
         Files.Add(target.Key);
         Through(target, passed);
-        return (value, target, fragment);
+        return (value, target, Uri.UnescapeDataString(fragment));
     }
 
     /// <summary>
@@ -511,6 +516,29 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             return;
         if (document.DialectProblem is { } problem)
             throw new UntranslatableSchemaException(problem);
+        if (document.IsSchemaFile)
+            Draft(document, pointer);
+        Own(schema, document, pointer);
+    }
+
+    /// <summary>
+    /// The draft the schema at <paramref name="pointer"/> is read by: in a schema file, the one the nearest <c>$schema</c> names
+    /// (docs/decisions/0289-a-schema-is-read-by-the-draft-it-names.md); in an OpenAPI document, 2020-12, which 3.1's schemas are.
+    /// </summary>
+    /// <exception cref="UntranslatableSchemaException">It is in a dialect haruspex doesn't read.</exception>
+    private SchemaDraft Draft(OpenApiDocument document, string pointer)
+    {
+        if (!document.IsSchemaFile)
+            return SchemaDraft.Draft202012;
+        var (draft, unread) = SchemaDialects.At(document.Root, pointer);
+        return unread is null
+            ? draft
+            : throw new UntranslatableSchemaException($"\"$schema\" at {Place(document, unread.Pointer)} names {unread.Dialect}, a dialect of JSON Schema haruspex doesn't read: it reads {SchemaDialects.All}");
+    }
+
+    /// <summary>Refuses a schema inside a document that gives itself an address, or, in an OpenAPI document, a dialect haruspex doesn't read.</summary>
+    private void Own(JsonObjectValue schema, OpenApiDocument document, string pointer)
+    {
         if (pointer.Length == 0)
             return;
         if (schema.Members.Any(m => m.Name == "$id"))
@@ -522,13 +550,18 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
     /// <summary>
     /// Refuses a pointer that leads into a schema <see cref="Check"/> refuses, since what is inside is read in its dialect and resolved against its address.
     /// An object on the way may be no schema, such as one of properties, one of which may be named <c>$id</c>: only a string is the keyword.
+    /// In a schema file, the dialects passed are the target's to ask (<see cref="Draft"/>).
     /// </summary>
     private void Through(OpenApiDocument document, List<(JsonValue Value, string Pointer)> passed)
     {
+        if (document.Is30)
+            return;
+        if (document.DialectProblem is { } problem)
+            throw new UntranslatableSchemaException(problem);
         foreach (var (value, pointer) in passed)
         {
             if (value is JsonObjectValue schema)
-                Check(schema with { Members = [.. schema.Members.Where(m => m.Name is "$id" or "$schema" && m.Value is JsonStringValue)] }, document, pointer);
+                Own(schema with { Members = [.. schema.Members.Where(m => m.Name is "$id" or "$schema" && m.Value is JsonStringValue)] }, document, pointer);
         }
     }
 

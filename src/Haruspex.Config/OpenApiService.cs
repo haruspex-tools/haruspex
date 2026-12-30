@@ -210,7 +210,7 @@ internal sealed class OpenApiService(OpenApiDocuments documents, SchemaFiles fil
                 throw new UntranslatableSchemaException($"the schema \"unlisted\" names can't be read");
             if (JsonPointer.Resolve(schemaDocument.Root, "", filePointer) is not var (unlistedSchema, _))
                 throw new UntranslatableSchemaException($"\"unlisted\" points at \"{filePointer}\" in {documents.Shown(file)}, which names nothing");
-            var rewritten = schemas.Rewrite(unlistedSchema, schemaDocument, filePointer);
+            var rewritten = schemas.Rewrite(unlistedSchema, schemaDocument, Uri.UnescapeDataString(filePointer));
             if (!bodies.Any(b => OpenApiSchemas.Same(b, rewritten)))
                 bodies.Add(rewritten);
         }
@@ -242,7 +242,7 @@ internal sealed class OpenApiService(OpenApiDocuments documents, SchemaFiles fil
     /// <summary>
     /// A document, read once: the service's (<paramref name="top"/>), which must be OpenAPI 3.0 or 3.1, or one a reference reaches,
     /// read in the version it declares, or else in the version of the document that refers to it, as OpenAPI reads a schema it
-    /// refers to; a schema file <c>unlisted</c> names is JSON Schema 2020-12.
+    /// refers to; a schema file <c>unlisted</c> names is read by the draft its <c>$schema</c> names.
     /// </summary>
     private OpenApiDocument? Open(string key, DiagnosticLocation at, bool top, bool schemaFile = false, OpenApiDocument? from = null)
     {

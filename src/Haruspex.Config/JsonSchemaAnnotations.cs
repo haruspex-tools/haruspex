@@ -165,7 +165,8 @@ public static class JsonSchemaAnnotations
             if (model.FindTable(column.Table) is not null || model.FindFunction(column.Table) is not TableFunction { Body: ClrBody } function)
                 continue;
             var name = ColumnDeclarationCheck.Find(column.Table, column.Column, model)?.Name ?? column.Column;
-            functions.Add(FunctionDeclaration.OfColumn(column, function.Name, name));
+            if (column.Unknown is null)
+                functions.Add(FunctionDeclaration.OfColumn(column, function.Name, name));
             ofFunctions.Add(column);
         }
 

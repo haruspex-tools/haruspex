@@ -163,6 +163,9 @@ public static class ConfigCodes
     /// <summary>A keyword beside <c>$ref</c>, which ignores it.</summary>
     public static DiagnosticCode IgnoredBesideReference { get; } = new(3152, Warning, "A keyword ignored beside a reference");
 
+    /// <summary>A <c>$schema</c> that names a dialect of JSON Schema haruspex doesn't read, so the declaration that reaches it isn't used.</summary>
+    public static DiagnosticCode UnreadDialect { get; } = new(3153, Warning, "A dialect of JSON Schema haruspex doesn't read");
+
     /// <summary>A schema key that names no schema of the project.</summary>
     public static DiagnosticCode NoSuchSchema { get; } = new(4001, Error, "A schema the project doesn't have");
 

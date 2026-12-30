@@ -11,9 +11,13 @@ namespace Haruspex.Tests.Site;
 /// </summary>
 public partial class AddressTests
 {
-    /// <summary>The standards' addresses haruspex names: JSON Schema's dialect, OpenAPI 3.1's, SARIF's schema, and the namespace of a dacpac's model.</summary>
+    /// <summary>The standards' addresses haruspex names: JSON Schema's drafts, OpenAPI 3.1's dialect, SARIF's schema, and the namespace of a dacpac's model.</summary>
     private static readonly string[] Standards =
     [
+        "https://json-schema.org/draft-04/schema",
+        "https://json-schema.org/draft-06/schema",
+        "https://json-schema.org/draft-07/schema",
+        "https://json-schema.org/draft/2019-09/schema",
         "https://json-schema.org/draft/2020-12/schema",
         "https://spec.openapis.org/oas/3.1/dialect/base",
         "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",

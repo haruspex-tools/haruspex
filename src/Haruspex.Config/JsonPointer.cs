@@ -29,20 +29,26 @@ internal static class JsonPointer
             if (at.Length > 0)
                 passed?.Add((value, at));
             at += "/" + raw;
-            var token = raw.Replace("~1", "/", StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
-            switch (value)
-            {
-                case JsonObjectValue obj when obj.Members.LastOrDefault(m => m.Name == token) is { } member:
-                    (value, path) = (member.Value, ConfigPath.Child(path, token));
-                    break;
-                case JsonArrayValue array when int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index < array.Items.Count:
-                    (value, path) = (array.Items[index], ConfigPath.Index(path, index));
-                    break;
-                default:
-                    return null;
-            }
+            if (Step(value, raw) is not var (next, token))
+                return null;
+            path = value is JsonArrayValue ? ConfigPath.Index(path, int.Parse(token, CultureInfo.InvariantCulture)) : ConfigPath.Child(path, token);
+            value = next;
         }
 
         return (value, path);
+    }
+
+    /// <summary>The value one token of a pointer names in <paramref name="value"/>, with the token unescaped; null when it names nothing.</summary>
+    /// <param name="value">The value the token is read in.</param>
+    /// <param name="raw">The token as the pointer writes it, percent-decoded.</param>
+    public static (JsonValue Value, string Token)? Step(JsonValue value, string raw)
+    {
+        var token = raw.Replace("~1", "/", StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
+        return value switch
+        {
+            JsonObjectValue obj when obj.Members.LastOrDefault(m => m.Name == token) is { } member => (member.Value, token),
+            JsonArrayValue array when int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index < array.Items.Count => (array.Items[index], token),
+            _ => null,
+        };
     }
 }

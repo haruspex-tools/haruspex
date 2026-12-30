@@ -307,6 +307,9 @@ haruspex.json:1:145: warning HAR3151: procedures["lib.p"].results.json.pattern: 
 HAR3152
 haruspex.json:1:148: warning HAR3152: procedures["lib.p"].results.json.type: is ignored beside "$ref".
 
+HAR3153
+haruspex.json:1:127: warning HAR3153: procedures["lib.p"].results.json.$schema: names https://vocabulary.example/book, a dialect of JSON Schema haruspex doesn't read, so the declaration that reaches it isn't used. It reads drafts 4, 6, 7, 2019-09 and 2020-12, and OpenAPI 3.1's own dialect. Name the draft the schema is written in; without "$schema" it is read as 2020-12.
+
 HAR4001
 haruspex.json:1:75: error HAR4001: schemas.shelf: the project has no procedure in a schema named "shelf". A schema key is the schema's name as it is, without brackets.
 

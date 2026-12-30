@@ -377,6 +377,7 @@ public class DiagnosticMessagesTests
         (3150, () => Declares("{ \"json\": { \"type\": \"string\", \"format\": \"ipv4\" } }")),
         (3151, () => Declares("{ \"json\": { \"type\": \"string\", \"pattern\": \"^a\" } }")),
         (3152, () => Declares("{ \"json\": { \"$ref\": \"#/$defs/a\", \"type\": \"string\", \"$defs\": { \"a\": { \"type\": \"string\" } } } }")),
+        (3153, () => Declares("{ \"json\": { \"$schema\": \"https://vocabulary.example/book\", \"type\": \"object\" } }")),
 
         (4001, () => Cli([GetBook], "{ \"source\": \"db\", \"out\": \"out\", \"schemas\": { \"lib\": { \"include\": [\"*\"] }, \"shelf\": { \"include\": [\"*\"] } } }")),
         (4002, () => Cli([GetBook], "{ \"source\": \"db\", \"out\": \"out\", \"schemas\": { \"lib\": { \"include\": [\"get_*\", \"list_*\"] } } }")),

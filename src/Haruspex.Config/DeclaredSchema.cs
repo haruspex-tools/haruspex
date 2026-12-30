@@ -15,7 +15,8 @@ namespace Haruspex.Config;
 /// <c>maximum</c>, <c>exclusiveMinimum</c>, <c>exclusiveMaximum</c> and <c>multipleOf</c> too, and beside <c>enum</c> or <c>const</c>
 /// anywhere, <c>multipleOf</c>, which leaves out each listed number that is no multiple. Annotations (<c>title</c>, <c>description</c>…) are ignored.
 /// Any other keyword is a warning, and is not checked: the generated type is then wider than the schema, never narrower, so a
-/// value the schema allows is never refused.
+/// value the schema allows is never refused. So is a keyword the schema's draft doesn't have (<see cref="SchemaDialects"/>). A
+/// schema in a dialect haruspex doesn't read leaves the whole declaration unread (<see cref="Unread"/>).
 /// </summary>
 /// <remarks>
 /// <para>A declared scalar has no SQL type (<see cref="IrScalar.Sql"/> is null): <c>sql</c> is the database's type, which other
@@ -64,6 +65,9 @@ internal sealed class DeclaredSchema
     /// <summary>The references being followed, innermost on top, each with the document its target is in.</summary>
     private readonly Stack<(string Target, SchemaDocument Document)> refs = new();
 
+    /// <summary>The draft the schema being read is in, by the nearest <c>$schema</c> around it.</summary>
+    private SchemaDraft draft;
+
     /// <summary>The files read for this declaration, by full path: the one it starts in, and each a reference reached.</summary>
     private readonly SortedSet<string> read = new(StringComparer.Ordinal);
 
@@ -75,7 +79,7 @@ internal sealed class DeclaredSchema
     /// </summary>
     private bool bounds;
 
-    private DeclaredSchema(SchemaDocument start, (JsonValue Value, string Path) top, List<Diagnostic> problems, SchemaFiles files, string owner, bool column, Func<string, EquatableArray<IrField>, bool, string> define)
+    private DeclaredSchema(SchemaDocument start, (JsonValue Value, string Path) top, List<Diagnostic> problems, SchemaFiles files, string owner, bool column, Func<string, EquatableArray<IrField>, bool, string> define, string pointer = "")
     {
         this.start = start;
         this.top = top;
@@ -85,6 +89,7 @@ internal sealed class DeclaredSchema
         this.column = column;
         this.define = define;
         read.Add(start.File);
+        draft = Around(start, pointer) ?? default;
     }
 
     /// <summary>The schema of a procedure's declared results, read from <paramref name="start"/>.</summary>
@@ -109,16 +114,23 @@ internal sealed class DeclaredSchema
     /// <param name="key">The column as the config file names it, <c>schema.table.column</c>.</param>
     /// <param name="types">Where each object type is defined, keyed by the column and path; no object owns them, since the
     /// inference reads them as a column's type, in every place its value reaches.</param>
-    public static DeclaredSchema ForColumn(SchemaDocument start, (JsonValue Value, string Path) schema, List<Diagnostic> problems, SchemaFiles files, string key, Dictionary<string, IrObjectType> types) =>
+    /// <param name="pointer">The pointer that names <paramref name="schema"/> in its file, whose draft depends on what it passes; empty for the root.</param>
+    public static DeclaredSchema ForColumn(SchemaDocument start, (JsonValue Value, string Path) schema, List<Diagnostic> problems, SchemaFiles files, string key, Dictionary<string, IrObjectType> types, string pointer = "") =>
         new(start, schema, problems, files, key, column: true, (irPath, fields, open) =>
         {
             var name = Unique($"{key}:{irPath}", types.ContainsKey);
             types[name] = new IrObjectType(fields) { Open = open };
             return name;
-        });
+        }, pointer);
 
     /// <summary>The files read for this declaration, by full path, in ordinal order.</summary>
     public IReadOnlyCollection<string> Files => read;
+
+    /// <summary>
+    /// Why the declaration isn't used: it reaches a schema in a dialect haruspex doesn't read (reported), so what it says isn't known.
+    /// Null when it reaches none. Known once the schema is read.
+    /// </summary>
+    public string? Unread { get; private set; }
 
     private IrNullReason Declared => new(IrNullRule.Declared, owner);
 
@@ -131,15 +143,14 @@ internal sealed class DeclaredSchema
     public IrResult? Rowset(int index)
     {
         var irPath = $"results[{index.ToString(CultureInfo.InvariantCulture)}][]";
-        var pushed = refs.Count;
+        var (pushed, outer) = (refs.Count, draft);
         try
         {
             return Row(start.Root, start.RootPath, irPath);
         }
         finally
         {
-            while (refs.Count > pushed)
-                refs.Pop();
+            Leave(pushed, outer);
         }
     }
 
@@ -148,11 +159,13 @@ internal sealed class DeclaredSchema
         // A row reached through $ref: its targets stay on the stack while its columns are read.
         while (value is JsonObjectValue withRef && Members(withRef).ContainsKey("$ref"))
         {
-            if (Follow(withRef, at) is not var (definition, definitionPath))
+            if (!Enter(withRef, at) || Follow(withRef, at) is not var (definition, definitionPath))
                 return null;
             (value, at) = (definition, definitionPath);
         }
 
+        if (value is JsonObjectValue row && !Enter(row, at))
+            return null;
         if (value is not JsonObjectValue schema || !Members(schema).ContainsKey("properties") || Types(schema, at) is not ["object"])
         {
             Report(ConfigCodes.RowsetShape, value, at, "a rowset is declared by the schema of one row: an object with \"properties\", one for each column.");
@@ -216,7 +229,7 @@ internal sealed class DeclaredSchema
     public IrType? Column()
     {
         var (root, rootPath) = top;
-        if (Node(root, rootPath, "<json>") is not var (type, nullable))
+        if (Top() is not var (type, nullable))
             return null;
         if (nullable && type is not IrAnyJson)
         {
@@ -236,7 +249,7 @@ internal sealed class DeclaredSchema
     {
         bounds = true;
         var (root, rootPath) = top;
-        if (Node(root, rootPath, "<json>") is not var (type, nullable))
+        if (Top() is not var (type, nullable))
             return null;
         if (nullable && type is not IrAnyJson)
         {
@@ -255,7 +268,7 @@ internal sealed class DeclaredSchema
     public IrType? Function()
     {
         var (root, rootPath) = top;
-        if (Node(root, rootPath, "<json>") is not var (type, nullable))
+        if (Top() is not var (type, nullable))
             return null;
         if (nullable && type is not IrAnyJson)
         {
@@ -270,17 +283,84 @@ internal sealed class DeclaredSchema
     /// The type of the body of an external REST endpoint's response, read as a column's JSON is (<see cref="Column"/>) but for its
     /// top: a body that is JSON <c>null</c> fails the call (11558), so <c>null</c> allowed there never arrives, and is left out.
     /// </summary>
-    public IrType? Response()
-    {
-        var (root, rootPath) = top;
-        return Node(root, rootPath, "<json>") is var (type, _) ? type : null;
-    }
+    public IrType? Response() => Top() is var (type, _) ? type : null;
+
+    /// <summary>
+    /// <see cref="Node"/> of the schema the declaration names; null, with nothing in it read, where what is around it is already in a
+    /// dialect haruspex doesn't read, since a problem found there would judge it by another draft.
+    /// </summary>
+    private (IrType Type, bool Nullable)? Top() => Unread is null ? Node(top.Value, top.Path, "<json>") : null;
 
     /// <summary>A schema's type, and whether it may be null; null when it cannot be translated (the problem is reported).</summary>
     private (IrType Type, bool Nullable)? Node(JsonValue value, string at, string irPath)
     {
+        // The target of a $ref stays on the stack while its definition is read, so a definition that refers to itself, at any depth, is
+        // found rather than followed for ever, and a reference inside it is read in its own document, by its own draft.
+        var (pushed, outer) = (refs.Count, draft);
+        try
+        {
+            return value is not JsonObjectValue entered || Enter(entered, at) ? Entered(value, at, irPath) : null;
+        }
+        finally
+        {
+            Leave(pushed, outer);
+        }
+    }
+
+    /// <summary>
+    /// Reads what follows by the draft <paramref name="schema"/> names in its own <c>$schema</c>, if any; false when it names a dialect
+    /// haruspex doesn't read (reported).
+    /// </summary>
+    private bool Enter(JsonObjectValue schema, string at)
+    {
+        if (SchemaDialects.Of(schema, draft) is { } own)
+        {
+            draft = own;
+            return true;
+        }
+
+        NotRead(Current, new SchemaDialects.Unread(schema.Members.Last(m => m.Name == "$schema"), ""), at);
+        return false;
+    }
+
+    /// <summary>Back to the draft and the references as they were before a schema was entered.</summary>
+    private void Leave(int references, SchemaDraft outer)
+    {
+        while (refs.Count > references)
+            refs.Pop();
+        draft = outer;
+    }
+
+    /// <summary>The draft around what <paramref name="pointer"/> names in <paramref name="document"/>, percent-decoded; null for one haruspex doesn't read (reported).</summary>
+    private SchemaDraft? Around(SchemaDocument document, string pointer)
+    {
+        var (around, unread) = SchemaDialects.Around(document.Root, pointer);
+        if (unread is null)
+            return around;
+        NotRead(document, unread, JsonPointer.Resolve(document.Root, document.RootPath, unread.Pointer)?.Path ?? document.RootPath);
+        return null;
+    }
+
+    /// <summary>Marks the declaration unread, and says so where the dialect is named, once.</summary>
+    private void NotRead(SchemaDocument document, SchemaDialects.Unread unread, string at)
+    {
+        Unread ??= $"{files.Relative(document.File)} names {unread.Dialect} in $schema, a dialect of JSON Schema haruspex doesn't read";
+        var problem = ConfigCodes.UnreadDialect.At(
+            new JsonLocation(document.File, Child(at, "$schema"), unread.Keyword.Line, unread.Keyword.Column),
+            $"names {unread.Dialect}, a dialect of JSON Schema haruspex doesn't read, so the declaration that reaches it isn't used. It reads {SchemaDialects.All}. Name the draft the schema is written in; without \"$schema\" it is read as 2020-12.");
+        if (!problems.Contains(problem))
+            problems.Add(problem);
+    }
+
+    /// <summary><see cref="Node"/>'s schema, read by <see cref="draft"/>.</summary>
+    private (IrType Type, bool Nullable)? Entered(JsonValue value, string at, string irPath)
+    {
         switch (value)
         {
+            case JsonOtherValue { Kind: System.Text.Json.JsonTokenType.True or System.Text.Json.JsonTokenType.False } boolean when !SchemaDialects.HasBooleans(draft):
+                Report(ConfigCodes.UncheckedKeyword, value, at, $"is {boolean.Text}, which is a schema in {SchemaDialects.Name(draft)} only for \"additionalProperties\" and \"additionalItems\", so the generated schema does not check it.");
+                return (new IrAnyJson(), false);
+
             // true allows every value, as {} does; false allows none, which no column or result can hold.
             case JsonOtherValue { Kind: System.Text.Json.JsonTokenType.True }:
                 return (new IrAnyJson(), false);
@@ -288,19 +368,7 @@ internal sealed class DeclaredSchema
                 Report(ConfigCodes.NoType, value, at, "is false, which allows no value at all.");
                 return null;
             case JsonObjectValue withRef when Members(withRef).ContainsKey("$ref"):
-                // The target stays on the stack while its definition is read, so a definition that refers to itself, at any
-                // depth, is found rather than followed for ever, and a reference inside it is read in its own document.
-                var pushed = refs.Count;
-                try
-                {
-                    return Follow(withRef, at) is var (definition, definitionPath) ? Node(definition, definitionPath, irPath) : null;
-                }
-                finally
-                {
-                    while (refs.Count > pushed)
-                        refs.Pop();
-                }
-
+                return Follow(withRef, at) is var (definition, definitionPath) ? Node(definition, definitionPath, irPath) : null;
             case JsonObjectValue schema:
                 return Schema(schema, at, irPath);
             default:
@@ -312,6 +380,12 @@ internal sealed class DeclaredSchema
     private (IrType Type, bool Nullable)? Schema(JsonObjectValue schema, string at, string irPath)
     {
         var members = Members(schema);
+        if (members.TryGetValue("const", out var constant) && !SchemaDialects.Has(draft, "const"))
+        {
+            Report(ConfigCodes.UncheckedKeyword, constant, Child(at, "const"), $"is no keyword of {SchemaDialects.Name(draft)}, which \"$schema\" names, so the generated schema does not check it.");
+            return Schema(Without(schema, "const"), at, irPath);
+        }
+
         if (members.ContainsKey("anyOf") || members.ContainsKey("oneOf"))
             return Union(schema, at, irPath);
         if (members.ContainsKey("enum") || members.ContainsKey("const"))
@@ -470,7 +544,7 @@ internal sealed class DeclaredSchema
             var branchPath = ConfigPath.Index(branchesPath, i);
 
             // A branch of null alone, as a nullable value's schema is often written, makes the union nullable and adds no variant.
-            if (branch is JsonObjectValue only && Types(only, branchPath) is ["null"] && only.Members.All(m => m.Name == "type" || Annotations.Contains(m.Name)))
+            if (branch is JsonObjectValue only && SchemaDialects.Of(only, draft) is not null && Types(only, branchPath) is ["null"] && only.Members.All(m => m.Name == "type" || Annotations.Contains(m.Name)))
             {
                 nullable = true;
                 continue;
@@ -663,7 +737,7 @@ internal sealed class DeclaredSchema
         // (its warning says so). items: false allows no item at all, so the array is empty.
         if (members.ContainsKey("prefixItems"))
             return Bounded(new IrArray(new IrAnyJson()));
-        if (members.TryGetValue("items", out var none) && none.Value is JsonOtherValue { Kind: System.Text.Json.JsonTokenType.False })
+        if (SchemaDialects.HasBooleans(draft) && members.TryGetValue("items", out var none) && none.Value is JsonOtherValue { Kind: System.Text.Json.JsonTokenType.False })
             return new IrArray(new IrAnyJson()) { MaxItems = 0 };
         var (type, nullable) = members.TryGetValue("items", out var items)
             ? Node(items.Value, Child(at, "items"), irPath + "[]") is var (itemType, itemNullable) ? (itemType, itemNullable) : (null, false)
@@ -703,6 +777,12 @@ internal sealed class DeclaredSchema
             if (member.Value is not JsonOtherValue { Kind: System.Text.Json.JsonTokenType.Number } number || JsonNumber.Parse(number.Text) is not { } n)
             {
                 Report(ConfigCodes.UncheckedKeyword, member, Child(at, keyword), "is not a number, as draft 2020-12 writes it (draft 4's boolean form is not read), so the generated schema does not check it.");
+                continue;
+            }
+
+            if (!isInclusive && !SchemaDialects.HasExclusiveBounds(draft))
+            {
+                Report(ConfigCodes.UncheckedKeyword, member, Child(at, keyword), $"is a number, and {SchemaDialects.Name(draft)}, which \"$schema\" names, takes only true or false here, so the generated schema does not check it.");
                 continue;
             }
 
@@ -847,6 +927,9 @@ internal sealed class DeclaredSchema
             return null;
         }
 
+        if (Around(document, Uri.UnescapeDataString(fragment)) is not { } around)
+            return null;
+        draft = around;
         refs.Push((key, document));
         return (value, valuePath);
     }

@@ -340,7 +340,7 @@ internal sealed class SqlProject
         var functionProblems = FunctionDeclarationCheck.Check(config.Functions, model);
         if (columnProblems.Count > 0 || parameterProblems.Count > 0 || functionProblems.Count > 0 || annotationProblems.Any(d => d.IsError))
             return new Failed<IrDocument>([.. columnProblems, .. parameterProblems, .. functionProblems, .. annotationProblems]);
-        List<DeclaredColumn> columns = [.. declaredColumns.Select(c => new DeclaredColumn(c.Table, c.Column, c.Content, c.Types, c.Record))];
+        List<DeclaredColumn> columns = [.. declaredColumns.Select(c => new DeclaredColumn(c.Table, c.Column, c.Content, c.Types, c.Record) { Unknown = c.Unknown })];
         List<DeclaredParameter> parameters = [.. declaredParameters.Select(p => new DeclaredParameter(p.Owner, p.Parameter, p.Content, p.Types, p.Record) { Allows = p.Allows })];
         List<DeclaredFunction> functions = [.. declaredFunctions.Select(f => new DeclaredFunction(f.Function, f.Column, f.Content, f.Types, f.Record))];
 

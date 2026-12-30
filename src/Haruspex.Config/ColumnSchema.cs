@@ -24,11 +24,14 @@ internal static class ColumnSchema
     /// <param name="at">Where the reference is written: a problem with it, rather than inside the schema, is reported there.</param>
     /// <param name="problems">Where every problem is reported.</param>
     public static ColumnDeclaration? Declare(SchemaFiles files, string directory, string key, ObjectName table, string column, string reference, DiagnosticLocation at, List<Diagnostic> problems) =>
-        Read(files, directory, key, reference, at, problems, DeclaredJson.Column) is var (content, types, schema, pointer, hashes)
-            ? new ColumnDeclaration(table, column, content, types, new IrColumnDeclaration(key, schema, pointer, hashes), at)
+        Read(files, directory, key, reference, at, problems, DeclaredJson.Column) is var (content, types, schema, pointer, hashes, unread)
+            ? new ColumnDeclaration(table, column, content, types, new IrColumnDeclaration(key, schema, pointer, hashes), at) { Unknown = unread }
             : null;
 
-    /// <summary>The declaration of a parameter's JSON <paramref name="reference"/> makes; null when it has a problem, reported at <paramref name="at"/>.</summary>
+    /// <summary>
+    /// The declaration of a parameter's JSON <paramref name="reference"/> makes; null when it has a problem, reported at
+    /// <paramref name="at"/>, or is in a dialect haruspex doesn't read, which leaves the parameter as if not declared.
+    /// </summary>
     /// <param name="files">The schema files read so far, which reports a file it can't read.</param>
     /// <param name="directory">The config file's folder, which the reference is relative to.</param>
     /// <param name="owner">The procedure or function.</param>
@@ -39,12 +42,15 @@ internal static class ColumnSchema
     public static ParameterDeclaration? DeclareParameter(SchemaFiles files, string directory, ObjectName owner, string parameter, string reference, DiagnosticLocation at, List<Diagnostic> problems)
     {
         var key = ParameterDeclaration.Key(owner, parameter);
-        return ReadChecked(files, directory, key, reference, at, problems, DeclaredJson.Parameter, out var check) is var (content, types, schema, pointer, hashes)
+        return ReadChecked(files, directory, key, reference, at, problems, DeclaredJson.Parameter, out var check) is (var content, var types, var schema, var pointer, var hashes, null)
             ? new ParameterDeclaration(owner, parameter, content, types, new IrParameterDeclaration(key, schema, pointer, hashes), at) { Check = check }
             : null;
     }
 
-    /// <summary>The declaration of a CLR scalar function's JSON <paramref name="reference"/> makes; null when it has a problem, reported at <paramref name="at"/>.</summary>
+    /// <summary>
+    /// The declaration of a CLR scalar function's JSON <paramref name="reference"/> makes; null when it has a problem, reported at
+    /// <paramref name="at"/>, or is in a dialect haruspex doesn't read, which leaves the function as if not declared.
+    /// </summary>
     /// <param name="files">The schema files read so far, which reports a file it can't read.</param>
     /// <param name="directory">The config file's folder, which the reference is relative to.</param>
     /// <param name="function">The function.</param>
@@ -54,7 +60,7 @@ internal static class ColumnSchema
     public static FunctionDeclaration? DeclareFunction(SchemaFiles files, string directory, ObjectName function, string reference, DiagnosticLocation at, List<Diagnostic> problems)
     {
         var key = FunctionDeclaration.Key(function);
-        return Read(files, directory, key, reference, at, problems, DeclaredJson.Function) is var (content, types, schema, pointer, hashes)
+        return Read(files, directory, key, reference, at, problems, DeclaredJson.Function) is (var content, var types, var schema, var pointer, var hashes, null)
             ? new FunctionDeclaration(function, null, content, types, new IrFunctionDeclaration(key, null, schema, pointer, hashes), at)
             : null;
     }
@@ -68,8 +74,12 @@ internal static class ColumnSchema
     /// </summary>
     /// <param name="key">What is declared, which names the object types the schema defines.</param>
     /// <param name="what">What holds the JSON: a column, a parameter or an endpoint's response, whose tops differ.</param>
-    /// <returns>The JSON's type, the object types it refers to, the schema file as recorded, the pointer, and every file's hash.</returns>
-    public static (IrType Content, EquatableMap<string, IrObjectType> Types, string Schema, string? Pointer, EquatableMap<string, string> Files)? Read(
+    /// <returns>
+    /// The JSON's type, the object types it refers to, the schema file as recorded, the pointer, every file's hash, and why the schema
+    /// isn't read, when it reaches one in a dialect haruspex doesn't read (<see cref="DeclaredSchema.Unread"/>): the type is then any
+    /// JSON, and says nothing.
+    /// </returns>
+    public static (IrType Content, EquatableMap<string, IrObjectType> Types, string Schema, string? Pointer, EquatableMap<string, string> Files, string? Unread)? Read(
         SchemaFiles files, string directory, string key, string reference, DiagnosticLocation at, List<Diagnostic> problems, DeclaredJson what) =>
         ReadChecked(files, directory, key, reference, at, problems, what, out _);
 
@@ -77,7 +87,7 @@ internal static class ColumnSchema
     /// As <see cref="Read"/>, with
     /// <paramref name="check"/>, which asks the schema as written whether it allows a value; null where the schema isn't read.
     /// </summary>
-    public static (IrType Content, EquatableMap<string, IrObjectType> Types, string Schema, string? Pointer, EquatableMap<string, string> Files)? ReadChecked(
+    public static (IrType Content, EquatableMap<string, IrObjectType> Types, string Schema, string? Pointer, EquatableMap<string, string> Files, string? Unread)? ReadChecked(
         SchemaFiles files, string directory, string key, string reference, DiagnosticLocation at, List<Diagnostic> problems, DeclaredJson what, out DeclaredSchemaCheck? check)
     {
         check = null;
@@ -101,7 +111,7 @@ internal static class ColumnSchema
         }
 
         var types = new Dictionary<string, IrObjectType>(StringComparer.Ordinal);
-        var translator = DeclaredSchema.ForColumn(document, (root, rootPath), problems, files, key, types);
+        var translator = DeclaredSchema.ForColumn(document, (root, rootPath), problems, files, key, types, Uri.UnescapeDataString(pointer ?? ""));
         var content = what switch
         {
             DeclaredJson.Response => translator.Response(),
@@ -109,14 +119,22 @@ internal static class ColumnSchema
             DeclaredJson.Function => translator.Function(),
             _ => translator.Column(),
         };
-        if (content is null || problems.Count(p => p.IsError) != errors)
+        if (problems.Count(p => p.IsError) != errors)
             return null;
-        check = new DeclaredSchemaCheck(document, root, rootPath, translator.Files.Select(files.Loaded).OfType<SchemaDocument>().ToEquatableMap(d => d.File, d => d));
+        if (translator.Unread is not null)
+            (content, types) = (new IrAnyJson(), []);
+        if (content is null)
+            return null;
+        check = new DeclaredSchemaCheck(document, root, rootPath, translator.Files.Select(files.Loaded).OfType<SchemaDocument>().ToEquatableMap(d => d.File, d => d))
+        {
+            Pointer = Uri.UnescapeDataString(pointer ?? ""),
+        };
         return (
             content,
             types.ToEquatableMap(t => t.Key, t => t.Value),
             files.Relative(document.File),
             string.IsNullOrEmpty(pointer) ? null : pointer,
-            translator.Files.ToEquatableMap(files.Relative, files.Sha256));
+            translator.Files.ToEquatableMap(files.Relative, files.Sha256),
+            translator.Unread);
     }
 }

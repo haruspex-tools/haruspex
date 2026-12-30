@@ -74,7 +74,7 @@ function sends. The doubles are ±0, halves, the least subnormal doubles, whole 
 - `int32` stays `z.int32()`, which refuses a whole number past int's range that the declaration's own check allows, since that
   check ignores `format` on a number (as 0189 kept it).
 - Draft 4's narrower `integer`, a number written without a fraction or an exponent, under which `1.0` and `1e+21` aren't
-  integers. Declarations are read as draft 2020-12, so a draft 4 document is judged as 2020-12 already.
+  integers. The check takes both in a draft 4 schema too, which is wider ([decision 0289](0289-a-schema-is-read-by-the-draft-it-names.md)).
 - A server column may still refuse a whole number the declaration allows: a `tinyint` refuses `1.0` and `1e+21` as it refuses 256
   (error 245). `JSON.stringify` never writes `1.0`; an exponent it writes from 1e21 up, which no integer column holds anyway.
 

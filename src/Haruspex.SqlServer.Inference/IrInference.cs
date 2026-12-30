@@ -146,11 +146,12 @@ public static class IrInference
         // only move the document's version.
         var read = functions.Select(f => f.Record).Where(f => claims.Any(c => c.Setting == IrOverrideSetting.FunctionJson && c.Via == f.Declared));
 
-        // An endpoint the config file declares is recorded always, as a declared column is. An operation of a service's OpenAPI
+        // An endpoint the config file declares is recorded always, as a declared column is, but where its schema can't be read: no claim
+        // rests on that (docs/decisions/0289-a-schema-is-read-by-the-draft-it-names.md). An operation of a service's OpenAPI
         // document is recorded where a claim rests on it: a document may hold hundreds, of which the SQL calls a few
         // (docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md).
-        var requested = endpoints.Where(e => !e.Operation || claims.Any(c => c.Setting == IrOverrideSetting.EndpointJson && c.Via == e.Record.Endpoint)).Select(e => e.Record);
-        var declared = new IrDeclarations { Columns = [.. columns.Select(c => c.Record)], Endpoints = [.. requested], Parameters = [.. recorded], Functions = [.. read] };
+        var requested = endpoints.Where(e => (!e.Operation && e.Unknown is null) || claims.Any(c => c.Setting == IrOverrideSetting.EndpointJson && c.Via == e.Record.Endpoint)).Select(e => e.Record);
+        var declared = new IrDeclarations { Columns = [.. columns.Where(c => c.Unknown is null).Select(c => c.Record)], Endpoints = [.. requested], Parameters = [.. recorded], Functions = [.. read] };
         return new Succeeded<IrDocument>(document with { Overrides = [.. claims], Declarations = declared }, [.. warnings]);
     }
 
