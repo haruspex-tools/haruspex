@@ -477,6 +477,9 @@ public class ObjectGraphTests
     [InlineData("EXEC (N'ALTER PROCEDURE apiary.move AS DELETE apiary.swarm;');", true)]
     [InlineData("DROP PROCEDURE apiary.move;\nGO\nEXEC (N'CREATE PROCEDURE apiary.Move AS DELETE apiary.swarm;');", true)]
     [InlineData("EXEC sp_rename N'apiary.tidy', N'move';", true)]
+    [InlineData("DROP PROCEDURE apiary.move;\nGO\nDECLARE @h int; EXEC sp_prepexec @h OUTPUT, NULL, N'CREATE PROCEDURE apiary.Move AS DELETE apiary.swarm;';", true)]
+    [InlineData("DROP PROCEDURE apiary.move;\nGO\nEXEC sp_addextendedproperty N'note', N'x';", false)]
+    [InlineData("DROP PROCEDURE apiary.move;\nGO\nEXEC sp_releaseapplock N'x';", false)]
     public void A_change_that_is_no_definition_in_a_script_may_do_anything(string change, bool isSaid)
     {
         var graph = ObjectGraph.Of(GraphText.Model(

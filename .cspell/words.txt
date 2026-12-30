@@ -149,6 +149,7 @@ patindex
 postcommand
 precommand
 preparedocument
+prepexec
 procoption
 publishingservername
 pwdcompare

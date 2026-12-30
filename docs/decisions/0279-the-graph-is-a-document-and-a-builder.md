@@ -27,7 +27,8 @@ only a statement in a body makes (`statement`). The kind of an object is left ou
 
 **What sets off what.** A `DELETE` may change a table it doesn't name, by a trigger, a cascade or a history table. The table has that edge, and not each statement that writes the table, so
 a reader goes from writer to table to trigger and finds nested triggers the same way. An edge from each writer to each trigger would repeat that path everywhere. Such an edge says which operations
-set it off, and a write that is known to fire no trigger says so, or a reader would follow a `TRUNCATE` too far.
+set it off, and a write that is known to fire no trigger says so, or a reader would follow a `TRUNCATE` too far. What a module's body adds to an object, such as a
+key by `ALTER TABLE`, stays once the body has run, so the object has those edges too, as possible ones.
 
 **How it is held to be right.** `GraphAgreementTests` compares it with three older readers of names. `PackageDependencyTests` compares it with the dependencies that a DACPAC's build recorded for
 each body: each is an edge, and each edge that the package doesn't record has a reason from a closed list. That comparison is of bodies alone: what the definition of a table, a synonym or a policy names

@@ -56,7 +56,7 @@ internal sealed class GraphBuilder(DatabaseModel model)
                 edges.Unresolved(body.Id, use.At, use.Statement, Reason(use.Reason), use.Reason == UnfollowedReason.ReadsElsewhere ? GraphScope.Outside : GraphScope.Any, []);
         }
 
-        return new DependencyGraph(ObjectGraph.Engine, [.. nodes.All], edges.Edges(nodes), edges.Entries, [.. Unread()])
+        return new DependencyGraph(ObjectGraph.Engine, [.. nodes.All], edges.Edges(nodes), edges.Entries(nodes), [.. Unread()])
         {
             NameCollation = model.CatalogCollation ?? model.DefaultCollation,
         };
@@ -273,14 +273,14 @@ internal sealed class GraphBuilder(DatabaseModel model)
     }
 
     /// <summary>
-    /// What each statement that isn't a module's says of an object. One that nothing else defines is made by a statement that may not run, and is there as what a body makes is.
+    /// What each statement of a script or a body says of an object. One that nothing else defines is made by a statement that may not run, and is there as what a body makes is.
     /// </summary>
     private IEnumerable<ReadDeclaration> Declared()
     {
-        var (found, reduced) = Declarations.In(kept, names);
+        var (found, reduced) = Declarations.In(kept, texts.Select(t => (t.Statements, t.Span)), names);
         foreach (var table in model.Tables)
         {
-            if (model.FindTableRedefinition(table.Name) is { } why && !(IsOfTable(why) && found.Any(d => d.Name.Equals(table.Name) && d.From.Span.At(d.Statement.StartLine, d.Statement.StartColumn) == why.At)))
+            if (model.FindTableRedefinition(table.Name) is { } why && !(IsOfTable(why) && found.Any(d => !d.InBody && d.Name.Equals(table.Name) && d.From.Span.At(d.Statement.StartLine, d.Statement.StartColumn) == why.At)))
                 Entry(NodeIds.Of(table), table.Span, UnresolvedReasons.DefinedTwice);
         }
 
@@ -295,6 +295,8 @@ internal sealed class GraphBuilder(DatabaseModel model)
                 continue;
             var written = names.In(what.Statement, new NamePlace(what.From.Span, SchemaSearch.Caller));
             List<(string Id, ObjectName Name)> about = [.. meaning.Objects.Select(o => (NodeIds.Of(o), o.Name))];
+            if (about.Count == 0 && what.InBody)
+                about.AddRange(made.Where(m => meaning.Wanted.Any(w => MayBe(m, w))).Select(m => m.Id).Distinct(StringComparer.Ordinal).Select(id => (id, what.Name)));
             if (about.Count == 0)
                 about.Add((Made(what, spelt[(what.IsType, what.Name)]), what.Name));
             foreach (var (id, name) in about)
@@ -313,6 +315,15 @@ internal sealed class GraphBuilder(DatabaseModel model)
     private string Made(Declaration what, string name)
     {
         var set = what.IsType ? WantedSet.Types : WantedSet.Objects;
+
+        // The body's own name of it makes it a statement's (Named), where the statement makes it.
+        if (what.InBody)
+        {
+            var spelt = NodeIds.Of(set, NodeIds.Written(what.Owner));
+            nodes.Name(new GraphNode(spelt, NodeIds.Written(what.Owner)) { Kind = what.Kind, Origin = "statement" });
+            return spelt;
+        }
+
         var id = NodeIds.Of(set, name);
         if (what.Kind is { } kind)
             nodes.Define(id, name, kind, what.From.Span, kept.IsReferred(what.From.Span));
@@ -355,9 +366,12 @@ internal sealed class GraphBuilder(DatabaseModel model)
             || written.Names.Where(n => n.Use == NameUse.Executes).SelectMany(n => n.Meaning.Objects.OfType<Synonym>()).Select(s => names.Target(s).Parts)
                 .Any(target => names.SystemProcedure(target) is { } reason && RunsString(reason, target.Name)));
 
+    // Many of the server's own procedures run a string, sp_prepexec among them (observed), and no list has them all: so any but these may.
     private static bool RunsString(UnfollowedReason reason, string name) =>
         reason is UnfollowedReason.DynamicSql or UnfollowedReason.ProcedureVariable
-        || (reason == UnfollowedReason.SystemProcedure && (SystemNames.May(name, "sp_MSforeachtable") || SystemNames.May(name, "sp_MSforeachdb")));
+        || (reason == UnfollowedReason.SystemProcedure && SystemProcedures.Find(name) is null && !RunNothing.Any(n => NameComparison.Folds(n, name)));
+
+    private static readonly string[] RunNothing = ["sp_addextendedproperty", "sp_updateextendedproperty", "sp_dropextendedproperty"];
 
     /// <summary>That an object may do anything, for a reason that is of the whole of it.</summary>
     private void Entry(string id, SourceSpan span, string reason) => edges.Unresolved(id, span.Start, span.Start, reason, GraphScope.Any, []);

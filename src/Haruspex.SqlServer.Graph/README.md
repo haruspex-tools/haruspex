@@ -42,6 +42,8 @@ The builder needs the statements that the model doesn't hold (`DatabaseModel.Kep
 A write or a statement may set off more than it names. Each such edge says what sets it off (`in`) and which operations do (`on`), so a reader that follows a `delete` of a table goes from it by the edges
 whose `on` has `delete`.
 
+What a module's body adds to an object, such as a key by `ALTER TABLE`, stays once the body has run, so it is there as a script's is, and `possible`.
+
 | In the source | What the graph has |
 |---|---|
 | a trigger on a table or a view | the table `fires` it, a disabled one too, since any statement may enable it |
@@ -98,8 +100,6 @@ Why there are three scopes is in [decision 0280](../../docs/decisions/0280-the-g
 
 ## What it deliberately doesn't do
 
-What nobody writes in a body isn't there yet: that a write fires a trigger, a foreign key, the expression of a computed column, a constraint or a default, what a synonym stands for, what a write through a view
-changes, and the types of columns and of parameters. A name inside a string isn't followed, and neither are deployment scripts and query files. **So no edge to an object isn't yet "nothing uses
-it"**, and no command writes the graph until it is.
+A name inside a string isn't followed yet, and neither is what deployment scripts and query files do. **So no edge to an object isn't yet "nothing uses it"**, and no command writes the graph until it is.
 
 How haruspex works, layer by layer, is in [the guide](../../docs/internals/README.md). Tested in `ObjectGraphTests`, and over every fixture in `GraphSnapshotTests`.

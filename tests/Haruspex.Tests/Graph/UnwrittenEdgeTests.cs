@@ -351,6 +351,71 @@ public sealed class UnwrittenEdgeTests
         Assert.All(graph.Edges, e => Assert.Contains(graph.Nodes, n => n.Id == e.From));
     }
 
+    // What a body adds to an object is there once the body has run, so whoever then uses the object sets it off.
+    [Theory]
+    [InlineData("ALTER TABLE apiary.frame ADD CONSTRAINT fk_hive FOREIGN KEY (hive_id) REFERENCES apiary.hive (id) ON DELETE CASCADE", "apiary.hive writes (delete) apiary.frame? in foreign-key on delete")]
+    [InlineData("ALTER TABLE frame ADD CONSTRAINT fk_hive FOREIGN KEY (hive_id) REFERENCES apiary.hive (id) ON DELETE CASCADE", "apiary.hive writes (delete) apiary.frame? in foreign-key on delete")]
+    [InlineData("IF 1 = 1 BEGIN ALTER TABLE apiary.frame ADD CONSTRAINT fk_hive FOREIGN KEY (hive_id) REFERENCES apiary.hive (id); END", "apiary.hive reads apiary.frame? in foreign-key on delete")]
+    [InlineData("CREATE TABLE apiary.fresh (hive_id int NULL REFERENCES apiary.hive (id) ON DELETE CASCADE)", "apiary.hive writes (delete) apiary.fresh? in foreign-key on delete")]
+    [InlineData("ALTER TABLE apiary.hive SET (SYSTEM_VERSIONING = ON (HISTORY_TABLE = apiary.past))", "apiary.hive writes (insert) apiary.past? in history on delete, update firing nothing")]
+    [InlineData("CREATE UNIQUE CLUSTERED INDEX ix_hives ON apiary.hives (id)", "apiary.hive writes (delete, insert, update) apiary.hives? in indexed-view on delete, insert, truncate, update firing nothing")]
+    [InlineData("CREATE SECURITY POLICY apiary.guard ADD FILTER PREDICATE apiary.seen(id) ON apiary.hive", "apiary.hive executes apiary.seen? in security-policy")]
+    [InlineData("ALTER TABLE apiary.hive ADD CHECK (apiary.counted() > 0)", "apiary.hive executes apiary.counted?")]
+    public void What_a_body_adds_sets_off_what_a_script_s_does_and_is_possible(string statement, string expected)
+    {
+        string Script(string module) => $"""
+            CREATE TABLE apiary.hive (id int NOT NULL PRIMARY KEY);
+            GO
+            CREATE TABLE apiary.frame (hive_id int NULL);
+            GO
+            CREATE TABLE apiary.past (id int NOT NULL);
+            GO
+            CREATE VIEW apiary.hives WITH SCHEMABINDING AS SELECT h.id FROM apiary.hive AS h;
+            GO
+            CREATE FUNCTION apiary.seen (@id int) RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 AS ok;
+            GO
+            CREATE FUNCTION apiary.counted () RETURNS int AS BEGIN RETURN 1; END;
+            GO
+            {module} {statement};
+            """;
+
+        Assert.Contains(expected, GraphText.From(GraphText.Of(Script("CREATE PROCEDURE apiary.change AS")), "apiary.hive"));
+        Assert.Contains(expected, GraphText.From(GraphText.Of(Script("CREATE TRIGGER apiary.changed ON apiary.frame AFTER INSERT AS")), "apiary.hive"));
+        Assert.Contains(expected, GraphText.From(GraphText.Of(Script("CREATE TRIGGER changed ON DATABASE FOR DROP_VIEW AS")), "apiary.hive"));
+    }
+
+    [Fact]
+    public void A_read_over_time_reads_the_history_that_a_body_gives_the_table() =>
+        Assert.Contains("apiary.look reads apiary.past? through apiary.hive", GraphText.From(GraphText.Of("""
+            CREATE TABLE apiary.hive (id int NOT NULL PRIMARY KEY);
+            GO
+            CREATE TABLE apiary.past (id int NOT NULL);
+            GO
+            CREATE PROCEDURE apiary.change AS ALTER TABLE apiary.hive SET (SYSTEM_VERSIONING = ON (HISTORY_TABLE = apiary.past));
+            GO
+            CREATE PROCEDURE apiary.look AS SELECT h.id FROM apiary.hive FOR SYSTEM_TIME ALL AS h;
+            """), "apiary.look"));
+
+    // An object that only a body makes stays one that a statement makes, spelt in one way wherever it is named.
+    [Fact]
+    public void A_table_that_bodies_make_and_change_is_one_node()
+    {
+        var graph = GraphText.Of("""
+            CREATE TABLE apiary.hive (id int NOT NULL PRIMARY KEY);
+            GO
+            CREATE PROCEDURE apiary.make AS CREATE TABLE apiary.fresh (hive_id int NULL);
+            GO
+            CREATE PROCEDURE apiary.tie AS ALTER TABLE Apiary.Fresh ADD CONSTRAINT fk_hive FOREIGN KEY (hive_id) REFERENCES apiary.hive (id) ON DELETE CASCADE;
+            """);
+
+        var fresh = Assert.Single(graph.Nodes, n => n.Name.Equals("apiary.fresh", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("statement", fresh.Origin);
+        Assert.Contains(graph.Edges, e => e.From == "object:apiary.hive" && e.Kind == GraphEdgeKind.Writes && e.To == fresh.Id);
+        Assert.Contains(graph.Edges, e => e.From == fresh.Id && e.To == "object:apiary.hive");
+        Assert.All(graph.Edges, e => Assert.Contains(graph.Nodes, n => n.Id == e.From));
+        Assert.All(graph.Unresolved, u => Assert.Contains(graph.Nodes, n => n.Id == u.In));
+    }
+
     // Which statement runs last isn't always told, so a key that another statement may take away is only possible.
     [Theory]
     [InlineData("ALTER TABLE apiary.frame DROP CONSTRAINT fk_hive;")]

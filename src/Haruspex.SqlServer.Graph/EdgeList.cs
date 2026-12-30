@@ -14,14 +14,15 @@ internal sealed class EdgeList
     private readonly Dictionary<(string From, GraphEdgeKind Kind, string To), Dictionary<SiteKey, GraphSite>> edges = [];
     private readonly Dictionary<(string In, SourceLocation Statement, string Reason, GraphScope Scope), GraphUnresolved> entries = [];
 
-    /// <summary>The entries.</summary>
-    public EquatableArray<GraphUnresolved> Entries => [.. entries.Values];
+    /// <summary>The entries, each of the node that <paramref name="nodes"/> has for the name.</summary>
+    /// <param name="nodes">The nodes.</param>
+    public EquatableArray<GraphUnresolved> Entries(NodeList nodes) => [.. entries.Values.Select(e => e with { In = nodes.Spelt(e.In) })];
 
-    /// <summary>The edges, each to the node that <paramref name="nodes"/> has for the name.</summary>
+    /// <summary>The edges, each from and to the node that <paramref name="nodes"/> has for the name.</summary>
     /// <param name="nodes">The nodes.</param>
     public EquatableArray<GraphEdge> Edges(NodeList nodes) =>
     [
-        .. edges.GroupBy(e => (e.Key.From, e.Key.Kind, To: nodes.Spelt(e.Key.To)))
+        .. edges.GroupBy(e => (From: nodes.Spelt(e.Key.From), e.Key.Kind, To: nodes.Spelt(e.Key.To)))
             .Select(g => new GraphEdge(g.Key.From, g.Key.Kind, g.Key.To, Sites(g.SelectMany(e => e.Value)))),
     ];
 
