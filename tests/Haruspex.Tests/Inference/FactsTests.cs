@@ -67,8 +67,8 @@ public class FactsTests
 
         Assert.True(facts.Proved(query, Sum));
         Assert.False(facts.Proved(new QuerySpecification(), Sum));
-        Assert.Equal(IrNullRule.SubtotalRow, facts.Rolled(Lines, [])?.Rule);
-        Assert.Null(facts.Rolled(Lines, [query]));
+        Assert.Equal(IrNullRule.SubtotalRow, facts.Rolled(Lines, null, [])?.Rule);
+        Assert.Null(facts.Rolled(Lines, null, [query]));
 
         // Equal as a record, but another source: one table read twice is two sources.
         Assert.Equal(Facts.Proof.None, Facts.None.With(Copy()).Proved(Lines with { }, Qty));

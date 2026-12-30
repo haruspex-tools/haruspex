@@ -2471,10 +2471,13 @@ compared by reference, since one table read twice is two sources.
   call of a function the project does not show to be scalar, with its database's name or not (it may be a CLR aggregate).
 - `ROLLUP`, `CUBE` and `GROUPING SETS` (and `WITH ROLLUP`, `WITH CUBE`) add super-aggregate rows in which the rolled-up
   columns are NULL (`Rollup_cube_and_grouping_sets_add_rows_whose_grouped_columns_are_null`). Every column of such a query's
-  own sources read outside its aggregates gets `subtotal-row`, which no filter removes, and the query returns many rows.
+  own sources read outside its aggregates gets `subtotal-row`, which only a test of `GROUPING` removes, and the query returns many rows.
   A grouped expression is NULL there as a whole, so one that has a column neither grouped alone nor inside a smaller grouped
   expression gets it too (`GroupedExpressions`, [decision 0269](../../docs/decisions/0269-a-grouped-expression-is-null-in-a-subtotal-row.md)).
   This also corrects a claim older than refinement: a `NOT NULL` grouped column was non-null there.
+- A condition that can't be passed where `GROUPING(x)`, or x's bit of `GROUPING_ID`, is 1 proves that the row doesn't total over x, so x loses `subtotal-row` and keeps its other reasons (`Typer.ProveItems`). An expression that
+  shares a column with another item is worked out from that, so both must be proved (`GroupedExpressions.OwnValues`; observed: `GroupingProofObservationTests`;
+  [decision 0283](../../docs/decisions/0283-grouping-proves-that-a-row-does-not-total-over-an-item.md)).
 
 `HAVING` also proves aggregates non-null: one compared there (`MAX(c) > 0`) is non-null in every group kept, matched in the
 select list by its text as written (`AggregateKey`, which says why that is sound: a call written otherwise is kept apart,

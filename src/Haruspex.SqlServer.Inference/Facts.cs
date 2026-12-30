@@ -105,8 +105,23 @@ internal sealed class Facts
     /// Why a column of <paramref name="source"/> read now may be NULL in a super-aggregate row: its query groups by ROLLUP,
     /// CUBE or GROUPING SETS, and the column is read outside that query's aggregates (<paramref name="aggregating"/>).
     /// </summary>
-    public IrNullReason? Rolled(BoundSource source, IReadOnlyList<QuerySpecification?> aggregating) =>
-        frames.FirstOrDefault(f => f.Rolled is not null && f.Own.Contains(source) && !aggregating.Any(q => ReferenceEquals(q, f.Query)))?.Rolled;
+    /// <param name="source">The source.</param>
+    /// <param name="key">The column's key among the source's, which a proof that the row doesn't total over it goes by; null for a graph table's own.</param>
+    /// <param name="aggregating">The queries whose aggregates' arguments are being read.</param>
+    public IrNullReason? Rolled(BoundSource source, ColumnKey? key, IReadOnlyList<QuerySpecification?> aggregating) =>
+        key is not null && frames.Any(f => f.OwnValues.Any(i => i.Is(source, key)))
+            ? null
+            : frames.FirstOrDefault(f => f.Rolled is not null && f.Own.Contains(source) && !aggregating.Any(q => ReferenceEquals(q, f.Query)))?.Rolled;
+
+    /// <summary>What <paramref name="query"/> is grouped by, where it has subtotal rows and its rows are being read; null otherwise.</summary>
+    public GroupedExpressions? GroupedBy(QuerySpecification? query) =>
+        query is null ? null : frames.FirstOrDefault(f => f.Grouped is not null && ReferenceEquals(f.Query, query))?.Grouped;
+
+    /// <summary>The query that groups by an expression read now, where the row read is proved to hold the group's own value of it; null where none is.</summary>
+    public QuerySpecification? OfItsGroup(ScalarExpression expression, QueryScope scope) =>
+        frames.All(f => f.OwnValues.IsEmpty)
+            ? null
+            : frames.FirstOrDefault(f => f.Grouped?.ItemOf(expression, scope) is { Column: null } item && frames.Any(p => p.OwnValues.Contains(item)))?.Query;
 
     /// <summary>
     /// Why an expression read now may be NULL as a whole in a super-aggregate row: it may be one that its query, or one around it, is grouped by (<see cref="GroupedExpressions"/>), read
@@ -132,6 +147,7 @@ internal sealed class Facts
         ImmutableHashSet<LocalName> variables,
         ImmutableHashSet<AggregateKey> aggregates,
         ImmutableDictionary<BoundSource, ImmutableDictionary<ColumnKey, ImmutableList<FilterValues>>> sets,
+        ImmutableHashSet<GroupedExpressions.Item> ownValues,
         Frame? ofRows = null)
     {
         /// <summary>What the filters prove of every row, before <c>HAVING</c> (<see cref="Found.Grouped"/>); null where that is all they prove.</summary>
@@ -157,6 +173,9 @@ internal sealed class Facts
 
         public ImmutableDictionary<BoundSource, ImmutableDictionary<ColumnKey, ImmutableList<FilterValues>>> Sets { get; } = sets;
 
+        /// <summary>The items that are the group's own value in the row read, which doesn't total over them.</summary>
+        public ImmutableHashSet<GroupedExpressions.Item> OwnValues { get; } = ownValues;
+
         /// <summary>This frame with only what it proves of variables, which hold the same value in every row.</summary>
         public Frame OfVariablesOnly() => new(
             Strength,
@@ -168,7 +187,8 @@ internal sealed class Facts
             ImmutableHashSet.Create<BoundSource>(ReferenceEqualityComparer.Instance),
             Variables,
             [],
-            Sets);
+            Sets,
+            []);
     }
 
     /// <summary>
@@ -185,6 +205,8 @@ internal sealed class Facts
         private readonly HashSet<LocalName> variables = [];
         private readonly HashSet<AggregateKey> aggregates = [];
         private readonly Dictionary<BoundSource, Dictionary<ColumnKey, List<FilterValues>>> sets = new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<GroupedExpressions.Item> kept = [];
+        private GroupedExpressions? keptOf;
         private Frame? ofRows;
 
         /// <summary>The query's own sources, those of its FROM, not an enclosing query's.</summary>
@@ -226,6 +248,13 @@ internal sealed class Facts
         /// <summary>An aggregate of the query proved non-null: each is computed once per group.</summary>
         public void Aggregate(AggregateKey aggregate) => aggregates.Add(aggregate);
 
+        /// <summary>An item of the query's <c>GROUP BY</c> that the row read is proved not to total over.</summary>
+        public void Kept(GroupedExpressions of, GroupedExpressions.Item item)
+        {
+            keptOf = of;
+            kept.Add(item);
+        }
+
         /// <summary>
         /// Keeps what is proved so far apart, as what holds of every row, where the query groups by ROLLUP, CUBE or GROUPING
         /// SETS: what is proved from here on is of the groups <c>HAVING</c> keeps (<see cref="InAnyGroup"/>).
@@ -240,6 +269,7 @@ internal sealed class Facts
             variables.Clear();
             aggregates.Clear();
             sets.Clear();
+            kept.Clear();
             ofRows = null;
         }
 
@@ -252,6 +282,8 @@ internal sealed class Facts
             copy.rows.UnionWith(rows);
             copy.variables.UnionWith(variables);
             copy.aggregates.UnionWith(aggregates);
+            copy.keptOf = keptOf;
+            copy.kept.UnionWith(kept);
             foreach (var (source, keys) in sets)
                 copy.sets[source] = keys.ToDictionary(k => k.Key, k => k.Value.ToList());
             return copy;
@@ -273,6 +305,7 @@ internal sealed class Facts
                 p => p.Key,
                 p => p.Value.ToImmutableDictionary(q => q.Key, q => q.Value.ToImmutableList()),
                 ReferenceEqualityComparer.Instance),
+            keptOf is null ? [] : [.. keptOf.OwnValues(kept)],
             ofRows);
     }
 }

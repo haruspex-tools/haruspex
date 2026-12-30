@@ -16,8 +16,8 @@ namespace Haruspex.SqlServer.Inference;
 /// </summary>
 internal sealed partial class Typer
 {
-    /// <summary>Why a column read in <paramref name="scope"/> may be NULL in a super-aggregate row (<see cref="Facts.Rolled(BoundSource, IReadOnlyList{QuerySpecification?})"/>).</summary>
-    private static IrNullReason? Rolled(BoundSource source, ReadScope scope) => scope.Facts.Rolled(source, scope.Aggregating);
+    /// <summary>Why a column read in <paramref name="scope"/> may be NULL in a super-aggregate row (<see cref="Facts.Rolled(BoundSource, ColumnKey?, IReadOnlyList{QuerySpecification?})"/>).</summary>
+    private static IrNullReason? Rolled(BoundSource source, ColumnKey? key, ReadScope scope) => scope.Facts.Rolled(source, key, scope.Aggregating);
 
     /// <summary>A value that is NULL too in the super-aggregate rows that total over the whole expression (<see cref="GroupedExpressions"/>).</summary>
     private static Value TotalledOver(Value value, IrNullReason[] rolled) =>
@@ -65,6 +65,8 @@ internal sealed partial class Typer
         if (query.HavingClause?.SearchCondition is { } having)
         {
             Refine(having, scope, found, rows: true, only: null);
+            if (found.Expressions is { } grouped)
+                ProveItems(having, Truth.True, scope, grouped, found);
             foreach (var aggregate in Operands(having).OfType<FunctionCall>().Where(IsAggregate).Select(AggregateKey.Of).Distinct())
             {
                 if (!Possible(having, e => e is FunctionCall call && IsAggregate(call) && AggregateKey.Of(call) == aggregate).HasFlag(Truth.True))

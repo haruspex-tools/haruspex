@@ -607,6 +607,9 @@ internal sealed partial class Typer(
         FindNullColumns(expression, scope);
 
         // Asked before what is inside it is read, since a grouped expression that no row totals over answers for that too.
+        // One the row is proved not to total over is read as from the rows of its group (Typer.Grouping.cs).
+        if (scope.Facts.OfItsGroup(expression, scope.Bound) is { } groups)
+            scope = scope.OfTheGroup(groups);
         var rolled = scope.Facts.Rolled(expression, scope.Bound, scope.Aggregating).ToArray();
         var before = masked.Count;
         masked.Open(expression);
@@ -767,7 +770,7 @@ internal sealed partial class Typer(
         // from it can be null, whatever its declaration says; unless a filter proves the row matched.
         if (source.Optional is { } optional && !scope.Facts.Matched(source))
             because.Add(new IrNullReason(optional.IsApplied ? IrNullRule.UnmatchedLateralRow : IrNullRule.UnmatchedRow, optional.At.ToString()));
-        if (Rolled(source, scope) is { } rolled)
+        if (Rolled(source, ColumnKey.Of(bound), scope) is { } rolled)
             because.Add(rolled);
         if (Unmatched(source, scope) is { } unmatched)
             because.Add(unmatched);

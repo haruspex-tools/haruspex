@@ -48,7 +48,7 @@ internal sealed partial class Typer
             because.Add(new IrNullReason(IrNullRule.NullableColumn, $"{table.Name}.{column.Text()}"));
         if (source.Optional is { } optional && !scope.Facts.Matched(source))
             because.Add(new IrNullReason(optional.IsApplied ? IrNullRule.UnmatchedLateralRow : IrNullRule.UnmatchedRow, optional.At.ToString()));
-        if (Rolled(source, scope) is { } rolled)
+        if (Rolled(source, null, scope) is { } rolled)
             because.Add(rolled);
         if (Unmatched(source, scope) is { } unmatched)
             because.Add(unmatched);
