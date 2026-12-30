@@ -121,13 +121,13 @@ internal sealed partial class Typer
     private Row Combine(List<Row> rows, List<BinaryQueryExpression> operators, SourceLocation at, bool atOnce)
     {
         if (rows.FirstOrDefault(r => r.Unlisted is not null) is { } unlisted)
-            return new Row([], unlisted.Unlisted);
+            return new Row([], unlisted.Unlisted) { FirstReadsNoTable = ReadsNoTable(rows[0]), Named = rows[0] is { Columns: { Count: > 0 } first } ? first : rows[0].Named, MayRepeatName = rows[0].MayRepeatName };
         var count = rows[0].Columns.Count;
         if (rows.Any(r => r.Columns.Count != count))
         {
             // SQL Server refuses it (205), so the procedure is never created; nothing to describe.
             var refused = Value.Unknown(Unsupported(IrUnknownReason.Refused, "The queries of this set operation list different numbers of columns, which SQL Server refuses.", at));
-            return new Row([.. rows[0].Columns.Select(c => c with { Value = refused, Origin = null, Description = null, Bare = null })], null);
+            return new Row([.. rows[0].Columns.Select(c => c with { Value = refused, Origin = null, Description = null, Bare = null })], null) { FirstReadsNoTable = ReadsNoTable(rows[0]) };
         }
 
         // Regroup: INTERSECT first, then UNION and EXCEPT left to right. Each node says which queries' values come out of it.
@@ -180,7 +180,7 @@ internal sealed partial class Typer
             });
         }
 
-        return new Row([.. columns], null, node.Rows) { LookedUp = rows.Max(r => r.LookedUp), LookedUpInTest = rows.Max(r => r.LookedUpInTest) };
+        return new Row([.. columns], null, node.Rows) { LookedUp = rows.Max(r => r.LookedUp), LookedUpInTest = rows.Max(r => r.LookedUpInTest), FirstReadsNoTable = ReadsNoTable(rows[0]) };
     }
 
     /// <summary>

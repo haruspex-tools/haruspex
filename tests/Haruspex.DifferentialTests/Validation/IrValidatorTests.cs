@@ -457,4 +457,47 @@ public class IrValidatorTests
             [("results[0]", Seen.Value), ("results[0][].a", Seen.Value), ("results[0][].b", Seen.Null), ("results[0][].b", Seen.Value), ("results[0][].c", Seen.Null)],
             report.Seen.Order());
     }
+
+    // ---- half a surrogate pair --------------------------------------------------------------------------------------
+
+    private static readonly IrFactSource From = new(IrFactSourceKind.Check, "dbo.ck");
+
+    /// <summary>A text whose <c>&lt;</c> is the first half of a pair and whose <c>&gt;</c> the second: an attribute's string can't hold one alone.</summary>
+    private static string Halves(string text) => text.Replace('<', (char)0xD83D).Replace('>', (char)0xDE00);
+
+    // As it is and as an escape, alone or beside a whole pair. The text is judged, so a length it breaks is found.
+    [Theory]
+    [InlineData("<", 1, 1)]
+    [InlineData("><", 2, 2)]
+    [InlineData("a<><", 4, 3)]
+    [InlineData(@"\ud83d", 1, 1)]
+    [InlineData(@"\uD83D\uDE00\uD83D", 3, 2)]
+    [InlineData(@"\\ud83d", 6, 6)]
+    [InlineData(@"\ud83d\n", 2, 2)]
+    public void Text_with_half_a_surrogate_pair_is_checked_by_its_length(string text, int units, int codePoints)
+    {
+        ValidationReport Checked(int most, IrLengthUnit unit) => ValidateRows(
+            $$"""[{"a":"{{Halves(text)}}"}]""",
+            Field("a", new IrScalar(IrScalarKind.String, null, "sql", new IrFacets(Length: new IrLength(most, false, unit, IrByteEncoding.Unknown, From)))));
+
+        Assert.Empty(Checked(units, IrLengthUnit.Utf16).Violations);
+        Assert.Empty(Checked(codePoints, IrLengthUnit.CodePoints).Violations);
+        Assert.StartsWith("at most", Single(Checked(units - 1, IrLengthUnit.Utf16)).Claim, StringComparison.Ordinal);
+        Assert.StartsWith("at most", Single(Checked(codePoints - 1, IrLengthUnit.CodePoints)).Claim, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""[{"a":1},{"a":"<"}""")]
+    [InlineData("<")]
+    [InlineData("""{"a":"<"},{"a":"\ud83d"}""")]
+    public void Text_with_half_a_surrogate_pair_that_is_not_json_is_found(string text) =>
+        Assert.Equal("valid JSON", Single(IrValidator.Validate(Doc(JsonResult(new IrArray(new IrRef("Row"))), ("Row", [])), "dbo.p", [Json(Halves(text))])).Claim);
+
+    [Fact]
+    public void A_pair_split_between_two_chunks_of_a_result_is_whole()
+    {
+        var row = Field("a", new IrScalar(IrScalarKind.String, null, "sql", new IrFacets(Length: new IrLength(1, false, IrLengthUnit.CodePoints, IrByteEncoding.Unknown, From))));
+
+        Assert.Empty(IrValidator.Validate(Doc(JsonResult(new IrArray(new IrRef("Row"))), ("Row", [row])), "dbo.p", [Json(Halves("""[{"a":"<"""), Halves(""">"}]"""))]).Violations);
+    }
 }

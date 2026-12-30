@@ -178,6 +178,8 @@ internal sealed partial class Typer(
         EquatableArray<IrNullReason> NoRows(Row row) => encoding == IrEncoding.Json && !row.AtLeastOne ? [new IrNullReason(IrNullRule.NoRows, at.ToString())] : [];
         EquatableArray<IrNullReason> absent = encoding == IrEncoding.Json ? [new IrNullReason(IrNullRule.NoRows, at.ToString())] : [];
 
+        // Under WITH XMLNAMESPACES the content is unknown, and the JSON may be several objects all the same.
+        SourceLocation? several = null;
         return WithCtes(
             select.WithCtesAndXmlNamespaces,
             statement,
@@ -190,14 +192,21 @@ internal sealed partial class Typer(
                 var own = query is QuerySpecification returned && !inserting ? scope.Sending(returned) : scope;
                 var outermost = Outermost(query, ForOf(query) is null && query is QuerySpecification rows ? own.ReturningRows(rows) : own);
                 var row = outermost.AsPlain ?? outermost.AsStatement ?? outermost;
+                if (ForOf(query) is JsonForClause json)
+                {
+                    var shape = ForJson(row, json, subquery: false);
+                    several = MayBeSeveral(query, row, shape);
+                    return new ResultShape(IrEncoding.Json, shape, NoRows(row), row.Rows) { RepeatedBy = row.RepeatedBy, ResultsUnknown = MaskedJson(row, at) ?? WrittenRaw(row), Several = several };
+                }
+
                 return ForOf(query) switch
                 {
-                    JsonForClause json => new ResultShape(IrEncoding.Json, ForJson(row, json, subquery: false), NoRows(row), row.Rows) { RepeatedBy = row.RepeatedBy, ResultsUnknown = MaskedJson(row, at) ?? WrittenRaw(row), Several = SeveralObjects.Clause(query) is { } clause && row.Several != false ? At(clause) : null },
                     null => new ResultShape(IrEncoding.Rowset, Rowset(row), [], row.Rows) { RepeatedBy = row.RepeatedBy, Unnamed = UnnamedWarning(row) },
                     var other => new ResultShape(IrEncoding.Rowset, Unsupported(IrUnknownReason.UnsupportedQuery, $"{Text(other)} is not modelled yet.", at), []),
                 };
             },
-            why => new ResultShape(encoding, why, absent));
+            why => new ResultShape(encoding, why, absent) { Several = several },
+            warned: select);
     }
 
     // ---- queries ------------------------------------------------------------------------------------
@@ -209,7 +218,19 @@ internal sealed partial class Typer(
     {
         var query = bound.Query;
         if (GroupedByAll(query) is { } byAll)
-            return new Row([], byAll);
+        {
+            if (!masksOnly)
+                summaries.NotFound.Specification(query, bound.Scope, binder);
+            return new Row([], byAll)
+            {
+                Several = !masksOnly && SeveralObjects.Clause(query) is not null
+                    && cardinality.Of(query, Attach(enclosing.In(bound.Scope)), readUncommitted: false, CountedAs.Committed) == IrCardinality.Many,
+                FirstReadsNoTable = HasNoTable(bound.Scope.Sources),
+                Named = [.. Named(query, bound.Scope, byAll)],
+                MayRepeatName = MayRepeatName(query, bound.Scope),
+            };
+        }
+
         var scope = Attach(enclosing.In(bound.Scope));
         uses?.Specification(query, scope, this);
         if (!masksOnly)
@@ -232,6 +253,8 @@ internal sealed partial class Typer(
             {
                 case SelectScalarExpression scalar:
                     var value = Projected(Selected(scalar.Expression, row), scalar.Expression, row, query.FromClause is null);
+                    if (value.Why is { ClrType: null } why && SpatialType(scalar.Expression, row.Bound.Names) is { } spatial)
+                        value = value with { Shape = why with { ClrType = spatial } };
                     var name = binder.ColumnName(scalar, row.Bound);
                     var pseudo = Binder.NamedAfterAnUnrecordedColumn(Binder.Reference(scalar.Expression));
                     columns.Add(new RowColumn(name, value, At(scalar), Origin(scalar.Expression, scope), scalar.Expression)
@@ -272,6 +295,7 @@ internal sealed partial class Typer(
             var isPlain = counted == CountedAs.Plain;
             return new Row([.. columns], unlisted, rows, [.. scope.Bound.Sources])
             {
+                MayRepeatName = unlisted is not null && MayRepeatName(query, scope.Bound),
                 Raced = rows != IrCardinality.One && cardinality.Guard(query, scope) is { Held: false, Found.At: var guard } ? guard : null,
                 CommittedRows = committed,
                 CommittedKeys = committed == IrCardinality.Many && query.ForClause is null ? cardinality.KeysOut(query, columns, scope) : [],
@@ -300,6 +324,110 @@ internal sealed partial class Typer(
             return false;
         var placed = columns.Select(c => Placed(c, scope.Bound.Sources).In).OfType<BoundSource>().ToList();
         return placed is [var outermost, ..] && placed.Any(s => !ReferenceEquals(s, outermost)) && cardinality.IsOneRow(outermost, query, scope);
+    }
+
+    /// <summary>
+    /// The clause of a query <c>FOR JSON … WITHOUT_ARRAY_WRAPPER</c> that may write several objects, whether or not what they hold is known;
+    /// null for any other query. One that is refused writes nothing, and what <c>FOR JSON</c> itself refuses is found whatever is known of the values: a column
+    /// without a name (13605), an alias with an empty part (13603) or that <c>PATH</c> has no place for (13601), a <c>geography</c> or <c>geometry</c> (13604), or <c>AUTO</c>
+    /// over no table, or over a set operation whose first query has none (13600). A key twice under <c>AUTO</c> is written (observed:
+    /// Json_whose_content_is_not_known_is_several_objects_too, For_json_refuses_what_it_can_t_write). A query in an object or a file that is refused as a whole is
+    /// left out by <see cref="SeveralObjects.In"/>.
+    /// </summary>
+    /// <param name="query">The query.</param>
+    /// <param name="row">Its row.</param>
+    /// <param name="shape">What <see cref="ForJson"/> gives of it.</param>
+    private SourceLocation? MayBeSeveral(QueryExpression query, Row row, Shape shape)
+    {
+        if (SeveralObjects.Clause(query) is not { } clause || !(row.Several ?? (row.Rows == IrCardinality.Many)))
+            return null;
+        var isAuto = clause.Options.Any(o => o.OptionKind == JsonForClauseOptions.Auto);
+        var columns = row.Columns.Count > 0 ? row.Columns : row.Named;
+        var isRefused = (isAuto && ReadsNoTable(row)) || columns.Any(c => string.IsNullOrEmpty(c.Name) && !c.NameNotKnown)
+            || (!isAuto && (row.MayRepeatName || HasNoPlaceFor(columns.Select(c => c.Name).OfType<string>())))
+            || columns.Any(c => c.Value.Why is { Reason: IrUnknownReason.Refused } || (c.Value.Why is { ClrType: "geography" or "geometry" } && !IsMadeText(c.Expression)))
+            || shape is UnknownShape { Reason: IrUnknownReason.Refused };
+        return isRefused ? null : At(clause);
+    }
+
+    /// <summary>The columns of a query whose names <c>FOR JSON</c> checks, though their values aren't modelled, for the reason given. A <c>*</c> that can't be expanded gives none.</summary>
+    private IEnumerable<RowColumn> Named(QuerySpecification query, QueryScope scope, UnknownShape why)
+    {
+        foreach (var element in query.SelectElements)
+        {
+            switch (element)
+            {
+                case SelectScalarExpression scalar:
+                    var name = binder.ColumnName(scalar, scope);
+                    yield return new RowColumn(name, Value.Unknown(why with { ClrType = SpatialType(scalar.Expression, scope.Names) }), At(scalar))
+                    {
+                        NameNotKnown = name is null && Binder.NamedAfterAnUnrecordedColumn(Binder.Reference(scalar.Expression)),
+                    };
+                    break;
+                case SelectStarExpression star when binder.Star(star, scope) is ExpandedStar { Columns: var columns }:
+                    foreach (var column in columns)
+                        yield return new RowColumn(column.Name, Value.Unknown(why), At(star));
+                    break;
+            }
+        }
+    }
+
+    /// <summary>Whether a <c>*</c> over columns that aren't known stands beside other columns, one of which may have the same name (13601).</summary>
+    private bool MayRepeatName(QuerySpecification query, QueryScope scope) =>
+        (query.SelectElements.Count > 1 || scope.Sources.Count > 1) && query.SelectElements.OfType<SelectStarExpression>().Any(s => binder.Star(s, scope) is not ExpandedStar);
+
+    /// <summary>
+    /// The type <c>geography</c> or <c>geometry</c> that an expression surely makes a value of: by a conversion, a call on the type itself, or a variable declared so; null for any other.
+    /// A method's result isn't followed. <c>FOR JSON</c> refuses such a value (13604; observed: For_json_refuses_what_it_can_t_write).
+    /// </summary>
+    private static string? SpatialType(ScalarExpression expression, NameEnvironment names)
+    {
+        return Strip(expression) switch
+        {
+            CastCall cast => Of(cast.DataType),
+            TryCastCall cast => Of(cast.DataType),
+            ConvertCall convert => Of(convert.DataType),
+            TryConvertCall convert => Of(convert.DataType),
+            FunctionCall { CallTarget: UserDefinedTypeCallTarget type } => TypeMethods.Spatial(type.SchemaObjectName),
+            VariableReference variable => Binder.Resolve(variable, names) switch
+            {
+                LocalVariable { Type: var type } => TypeMethods.Spatial(TypeMethods.Of(type)),
+                ParameterVariable { Parameter.Type: var type } => TypeMethods.Spatial(TypeMethods.Of(type)),
+                _ => null,
+            },
+            _ => null,
+        };
+
+        static string? Of(DataTypeReference type) => TypeMethods.Spatial(type.Name);
+    }
+
+    /// <summary>Whether an expression converts its operand to a string, which <c>FOR JSON</c> writes though the operand is spatial (observed: For_json_refuses_what_it_can_t_write).</summary>
+    private static bool IsMadeText(ScalarExpression? expression)
+    {
+        return expression is not null && Strip(expression) switch
+        {
+            CastCall cast => IsText(cast.DataType),
+            TryCastCall cast => IsText(cast.DataType),
+            ConvertCall convert => IsText(convert.DataType),
+            TryConvertCall convert => IsText(convert.DataType),
+            _ => false,
+        };
+
+        static bool IsText(DataTypeReference type) => type is SqlDataTypeReference { SqlDataTypeOption: SqlDataTypeOption.NVarChar or SqlDataTypeOption.VarChar };
+    }
+
+    /// <summary>Whether <c>FOR JSON PATH</c> refuses these names, none of them empty, by the rules <see cref="PathObject"/> builds its objects by.</summary>
+    private static bool HasNoPlaceFor(IEnumerable<string> names)
+    {
+        var keys = new JsonPathKeys();
+        return names.Any(n => keys.Add(n) != JsonPathKey.Fits);
+    }
+
+    /// <summary>Records a subquery's or a named query's clause that may write several objects (<see cref="MayBeSeveral"/>), for the warning HAR2111.</summary>
+    private void WarnOfSeveral(QueryExpression query, Row row, Shape shape)
+    {
+        if (!masksOnly && MayBeSeveral(query, row, shape) is { } several)
+            summaries.Several.Add(several);
     }
 
     /// <summary>How many rows a statement's own query returns, read in its scope as <see cref="Enter"/> gave it.</summary>
@@ -912,6 +1040,7 @@ internal sealed partial class Typer(
         {
             var plain = subquery.QueryExpression;
             var row = Nested(plain, scope);
+            Keep(subquery, scope, row);
 
             // A row unknown as a whole (GROUP BY ALL) gives its own reason, as it does for a derived table (Holds).
             if (row is { Unlisted: { } whole, Columns: [] })
@@ -939,10 +1068,9 @@ internal sealed partial class Typer(
         // returns exactly one.
         var forJson = Nested(query, scope);
         var shape = ForJson(forJson, json, subquery: true);
+        WarnOfSeveral(query, forJson, shape);
         if (shape is UnknownShape unknown)
             return Value.Unknown(unknown);
-        if (!masksOnly && SeveralObjects.Clause(query) is { } unwrapped && forJson.Several == true)
-            summaries.Several.Add(At(unwrapped));
         EquatableArray<IrNullReason> empty = forJson.AtLeastOne ? [] : [Empty(forJson, at)];
         // Without its wrapper, the text of more than one row is several values, which brackets around it make an array of
         // (observed: A_for_json_fragment_without_its_array_wrapper_holds_every_row_so_in_brackets_it_is_an_array_of_them), so
@@ -1010,6 +1138,9 @@ internal sealed partial class Typer(
                     : new LocalRelationValues([columns[0].Value], [value], null) { Rows = IrCardinality.One, AtLeastOne = true };
             case XmlForClause:
                 return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{symbol.Name}: a FOR XML query gives one column, which a column list must name (8155).", at));
+            case JsonForClause json when columns.Count == 1 && SeveralObjects.Clause(query) is not null:
+                WarnOfSeveral(query, row, ForJson(row, json, subquery: true));
+                goto default;
             default:
                 return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{symbol.Name}: a derived table or CTE whose query has this FOR clause is not modelled.", at));
         }

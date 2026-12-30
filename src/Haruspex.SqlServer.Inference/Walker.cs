@@ -862,7 +862,8 @@ internal sealed partial class Walker
                 select.WithCtesAndXmlNamespaces,
                 Reading(head),
                 scope => SetVariables(query, head, scope, typer.GroupedByAll(query)?.Detail),
-                _ => SetVariables(query, head, Reading(head), "WITH XMLNAMESPACES is not modelled yet."));
+                _ => SetVariables(query, head, Reading(head), "WITH XMLNAMESPACES is not modelled yet."),
+                warned: select);
 
             // One row reads another row's assignments in none: only another assignment of its list may run first.
             var oneRow = typer.WithCtes(select.WithCtesAndXmlNamespaces, Reading(state), scope => OneRow(query, scope), _ => false);
@@ -876,7 +877,7 @@ internal sealed partial class Walker
         // Set_rowcount_caps_the_rows_of_a_query_and_lasts_until_the_procedure_returns).
         if (state.RowLimit == 1 && result.Cardinality == IrCardinality.Many)
             result = result with { Cardinality = IrCardinality.AtMostOne };
-        if (result is { Several: { } several, Cardinality: IrCardinality.Many, Shape: not UnknownShape })
+        if (result is { Several: { } several, Cardinality: IrCardinality.Many })
             summaries.Several.Add(several);
         if (result is { RepeatedBy: { } repeated, Cardinality: IrCardinality.Many, Shape: not UnknownShape } && !context.Inserting)
             summaries.Warn(repeated);

@@ -225,18 +225,32 @@ internal sealed partial class Typer
     /// <param name="at">The statement's scope.</param>
     /// <param name="body">What reads the statement, in its scope with the CTEs.</param>
     /// <param name="failed">What a WITH that is not modelled gives.</param>
-    internal T WithCtes<T>(WithCtesAndXmlNamespaces? with, ReadScope at, Func<ReadScope, T> body, Func<UnknownShape, T> failed)
+    /// <param name="warned">
+    /// The statement, where its JSON may be several objects (<see cref="SeveralObjects"/>). Its rows are counted under <c>WITH XMLNAMESPACES</c>
+    /// too, whose prefixes only XML reads, so <paramref name="body"/> runs for the warning alone and what it gives is dropped.
+    /// </param>
+    internal T WithCtes<T>(WithCtesAndXmlNamespaces? with, ReadScope at, Func<ReadScope, T> body, Func<UnknownShape, T> failed, TSqlFragment? warned = null)
     {
         if (with is null)
             return body(at);
         if (with.XmlNamespaces is not null)
+        {
+            if (!masksOnly && uses is null && warned is not null && SeveralObjects.IsIn(warned) && CommonTables.Repeated(with, model.Names) is null)
+                _ = body(CommonTablesOf(with, at));
             return failed(Unsupported(IrUnknownReason.UnsupportedQuery, "WITH XMLNAMESPACES is not modelled yet.", At(with)));
+        }
 
         // No reader reaches this with a repeated name today: the walker blocks such a statement first (Walker.Blocked), and a view
         // or function gives its own reason first (NotCreated). It stays, so that a new reader can't let the later CTE win.
         if (CommonTables.Repeated(with, model.Names) is var (repeated, why))
             return failed(Unsupported(IrUnknownReason.Refused, $"This query is not typed: {why}.", At(repeated)));
 
+        return body(CommonTablesOf(with, at));
+    }
+
+    /// <summary>The scope <paramref name="at"/> with the CTEs of <paramref name="with"/>, each with what it holds attached.</summary>
+    private ReadScope CommonTablesOf(WithCtesAndXmlNamespaces with, ReadScope at)
+    {
         var bound = binder.BindWith(with, at.Names);
         var scope = at.In(QueryScope.Empty(null, bound.Names));
         foreach (var cte in bound.Ctes)
@@ -248,7 +262,7 @@ internal sealed partial class Typer
             scope = scope.Naming(cte.Symbol, relation);
         }
 
-        return body(scope);
+        return scope;
     }
 
     /// <summary>

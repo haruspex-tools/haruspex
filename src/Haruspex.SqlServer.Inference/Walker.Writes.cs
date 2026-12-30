@@ -237,7 +237,7 @@ internal sealed partial class Walker
         if (temps.Count > 0 && Restructured(temps, declaration))
             return null;
 
-        return typer.WithCtes(select.WithCtesAndXmlNamespaces, Reading(state).Fetching(), scope => typer.Outermost(query, scope) is { Unlisted: null } row ? row.Columns.Select(c => c.Value).ToList() : null, _ => null);
+        return typer.WithCtes(select.WithCtesAndXmlNamespaces, Reading(state).Fetching(), scope => typer.Outermost(query, scope) is { Unlisted: null } row ? row.Columns.Select(c => c.Value).ToList() : null, _ => null, warned: select);
     }
 
     /// <summary>

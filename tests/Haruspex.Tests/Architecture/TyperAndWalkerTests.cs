@@ -26,6 +26,7 @@ public class TyperAndWalkerTests
     {
         [typeof(SqlServer.Semantics.Binder)] = "Binds through Bindings, a memo whose answer to each question is a function of the question (decision 0033).",
         [typeof(Summaries)] = "Memo tables of summaries, each answer a function of the object and the way it is read; recursion is settled inside a question, never across two.",
+        [typeof(SubqueryWidths)] = "A memo whose answer to each question is a function of the question: the subquery and what its scope says of the names in it.",
         [typeof(DatabaseModel)] = "The schema, built before inference and only read during it.",
         [typeof(ParameterUses)] = "Where a query file's first walk keeps what its parameters' uses say: the typer only adds to it and never reads it, so no read depends on what it holds.",
         [typeof(MaskTally)] = "Counts the masked values expressions give; an expression compares the count before its operands are typed with the count after, and reads the last column only when its own operands moved it, so no read depends on an earlier one. The list of what each expression's rule read is opened before its operands are typed and closed after.",

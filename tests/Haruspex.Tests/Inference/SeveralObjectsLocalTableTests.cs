@@ -138,8 +138,8 @@ public class SeveralObjectsLocalTableTests
     }
 
     /// <summary>
-    /// Where a statement may have changed the table in a way that isn't followed, nothing is claimed of what is read from it, so there
-    /// is no claim of one object to warn of. A change that claims something there must count its rows too.
+    /// Where a statement may have changed the table in a way that isn't followed, nothing is claimed of what is read from it, its rows
+    /// included, so they may be several.
     /// </summary>
     [Theory]
     [InlineData($"{Temporary} INSERT #t (n) VALUES (1); INSERT shop.child (id, parent_id) VALUES (1, 1); {OfTemporary}")]
@@ -148,12 +148,20 @@ public class SeveralObjectsLocalTableTests
     [InlineData($"{Temporary} INSERT #t (n) VALUES (1); DELETE shop.v_child WHERE id = 1; {OfTemporary}")]
     [InlineData($"{Temporary} INSERT #t (n) VALUES (1); DELETE shop.s_child WHERE id = 1; {OfTemporary}")]
     [InlineData($"{Temporary} INSERT #t (n) VALUES (1); WITH c AS (SELECT t.n FROM #t AS t) INSERT c (n) VALUES (2); {OfTemporary}")]
-    [InlineData($"{Temporary} INSERT #t (n) VALUES (1); EXEC (N'INSERT #t (n) VALUES (9);'); {OfTemporary}")]
     [InlineData($"{Temporary} BEGIN TRAN; INSERT #t (n) VALUES (1); ROLLBACK; INSERT #t (n) VALUES (2); {OfTemporary}")]
-    [InlineData($"again: {Variable} INSERT @t (n) VALUES (1); SET @id = @id - 1; IF @id > 0 GOTO again; {OfVariable}")]
     [InlineData("CREATE TABLE ##t (n int NULL); INSERT ##t (n) VALUES (1); SELECT t.n FROM ##t AS t FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")]
     [InlineData(OfTemporary)]
-    public void One_changed_in_a_way_that_is_not_followed_is_claimed_as_nothing(string body)
+    public void One_changed_in_a_way_that_is_not_followed_is_claimed_as_nothing_and_warned_of(string body)
+    {
+        Assert.Single(Warnings(body));
+        Assert.Null(Assert.Single(Read(body).Expected().Objects).Results);
+    }
+
+    /// <summary>Statements after text run by <c>EXEC</c>, or after a <c>GOTO</c> that jumps back, aren't read, so nothing is said of them.</summary>
+    [Theory]
+    [InlineData($"{Temporary} INSERT #t (n) VALUES (1); EXEC (N'INSERT #t (n) VALUES (9);'); {OfTemporary}")]
+    [InlineData($"again: {Variable} INSERT @t (n) VALUES (1); SET @id = @id - 1; IF @id > 0 GOTO again; {OfVariable}")]
+    public void One_in_a_statement_that_is_not_read_is_claimed_as_nothing_and_not_warned_of(string body)
     {
         Assert.Empty(Warnings(body));
         Assert.Null(Assert.Single(Read(body).Expected().Objects).Results);

@@ -1,6 +1,7 @@
 using Haruspex.Emit.JsonSchema;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.Tests.Inference;
@@ -59,17 +60,52 @@ public class CharacterWidthTests
         // Under UTF-8 a string of the database's collation cut to 3 characters is as long as it was, and one of a single-byte
         // collation is 3.
         string[] own = ["own_collation", "collated", "derived_own_collation", "derived_star", "recursive", "view_own_collation", "unpivoted", "selected_into_own_collation", "json_with_own_document",
-            "json_with_collated_document", "json_with_collate"];
+            "json_with_collated_document", "json_with_collate", "subquery_in_subquery"];
         string[] database =
         [
             "literal", "variable", "sum", "cast_number", "is_null", "case_when", "called", "collated_default", "derived", "cte", "united", "view", "view_sum", "inline_function",
             "table_function", "values_list", "split", "json_with", "json_with_collate_utf8", "json_with_collate_default", "pivoted", "table_variable", "temporary_collated_default", "selected_into", "selected_into_literal",
+            "subquery", "subquery_united", "subquery_counted", "subquery_or_literal", "tested_exists", "tested_other_collation", "tested_in_subquery", "tested_simply",
         ];
 
         // Inside ISNULL a length that isn't known is unknown, so these are.
         Assert.All(own, form => Assert.Equal((form, "varchar(3)"), (form, CutStrings.ClaimedInside(form, Utf8))));
         Assert.All(database, form => Assert.Equal((form, form is "sum" or "view_sum" ? "varchar(11)" : "varchar(10)"), (form, CutStrings.ClaimedInside(form, Utf8))));
         Assert.Equal("nvarchar(3)", CutStrings.ClaimedInside("json_key", Utf8));
+    }
+
+    [Theory]
+    [InlineData(SingleByte, CatalogCollations.DatabaseDefault, "nvarchar(3)", "varchar(3)")]
+    [InlineData(Utf8, CatalogCollations.DatabaseDefault, "nvarchar(6)", "varchar(9)")]
+    [InlineData(Utf8, CatalogCollations.Latin1, "nvarchar(3)", "unknown")]
+    [InlineData(Japanese140, CatalogCollations.Contained, "nvarchar(6)", "unknown")]
+    [InlineData(null, CatalogCollations.Latin1, "nvarchar(3)", "unknown")]
+    [InlineData(null, CatalogCollations.DatabaseDefault, "unknown", "unknown")]
+    [InlineData(SingleByte, null, "unknown", "varchar(3)")]
+    [InlineData(Utf8, null, "unknown", "unknown")]
+    public void The_names_unpivot_gives_are_as_wide_as_the_catalog_s_collation_allows(string? collation, string? catalog, string names, string asBytes)
+    {
+        // Observed: The_names_unpivot_gives_are_of_the_catalog_s_collation. Inside ISNULL a length that isn't known is unknown, as
+        // a conversion's is where the database's collation gives another width.
+        string Inside(string form) => CutStrings.Sql(CutStrings.Infer($"SELECT ISNULL({CutStrings.OfNames[form].String}, '') AS x {CutStrings.OfNames[form].From}", collation, catalog: catalog));
+
+        Assert.Equal((names, asBytes), (Inside("names"), Inside("names_as_bytes")));
+    }
+
+    [Theory]
+    [InlineData("LEFT((SELECT {0}), 9)")]
+    [InlineData("LEFT(IIF(c.i = 1, (SELECT {0}), 'a'), 9)")]
+    [InlineData("LEFT((SELECT CASE WHEN c.i IS NULL THEN 'a' ELSE {0} END), 9)")]
+    public void A_subquery_inside_many_others_is_typed_once(string level)
+    {
+        // Each level reads the collation of the one inside it. Typing each again for that would take 2 to the 24th typings, and what
+        // a condition proves, or a string whose length doesn't matter, must not make it a new question.
+        var text = "c.c1";
+        for (var i = 0; i < 24; i++)
+            text = level.Replace("{0}", text, StringComparison.Ordinal);
+
+        Assert.Equal("varchar(3)", CutStrings.Sql(CutStrings.Infer($"SELECT ISNULL(LEFT({text}, 3), '') AS x FROM dbo.crate AS c", SingleByte)));
+        Assert.Equal("int", CutStrings.Sql(CutStrings.Infer($"SELECT ISNULL(LEN(LEFT({text}, 3)), 0) AS x FROM dbo.crate AS c", SingleByte)));
     }
 
     public static TheoryData<string> NotFollowed { get; } = [.. CutStrings.NotFollowed];

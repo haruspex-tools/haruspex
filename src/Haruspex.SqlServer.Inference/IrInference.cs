@@ -119,7 +119,7 @@ public static class IrInference
         warnings.AddRange(JsonTextNotes.In(model, queries, summaries.JsonText));
 
         // A query of more than one row, perhaps, whose JSON is claimed as one object (docs/decisions/0240-json-without-its-array-wrapper-is-claimed-as-one-object.md).
-        warnings.AddRange(SeveralObjects.In(model, queries, summaries.Several));
+        var several = warnings.Count;
 
         // A result set returned as FOR XML, which FOR JSON would build typed (docs/decisions/0133-an-xml-value-is-a-kind-of-its-own-a-branded-string.md).
         warnings.AddRange(XmlResultNotes.In(model, queries));
@@ -133,6 +133,7 @@ public static class IrInference
         // A column SQL Server can't find that reaches no output: no claim rests on it, but the server refuses it, which a warning says
         // (docs/decisions/0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md).
         warnings.AddRange(summaries.NotFound.Warnings(document, queries, RefusedObjects.Readable(model, summaries)));
+        warnings.InsertRange(several, SeveralObjects.In(model, queries, summaries));
 
         // A statement that fails whenever it runs, which the results only show by leaving out what follows it (docs/decisions/0263-a-statement-that-always-fails-is-warned-of.md).
         warnings.AddRange(summaries.Failing.Warnings(summaries.NotFound.SaidRefused));

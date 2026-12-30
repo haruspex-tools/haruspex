@@ -26,7 +26,7 @@ internal static class Inference
     /// <param name="folder">A folder for the files, made and deleted here.</param>
     /// <param name="schema">The schema's script.</param>
     /// <param name="declared">Whether the callers' options are declared, as <see cref="CallerSession"/> sets them, and with
-    /// them <see cref="Collation"/>.</param>
+    /// them <see cref="Collation"/>, which the database's names are compared by too.</param>
     public static Inferred Infer(string procedureText, string folder, string schema, bool declared)
     {
         Directory.CreateDirectory(folder);
@@ -34,7 +34,7 @@ internal static class Inference
         File.WriteAllText(Path.Combine(folder, "procedure.sql"), procedureText);
         try
         {
-            var project = SqlProject.Load(folder, declared ? Collation : null);
+            var project = SqlProject.Load(folder, declared ? Collation : null, catalogCollation: declared ? CatalogCollations.DatabaseDefault : null);
             if (project.Diagnostics.FirstOrDefault(d => d.IsError) is { } error)
                 return new Inferred(null, error.Code.ToString());
             return project.Infer(project.Procedures, new HaruspexConfig { File = "", Directory = folder, Session = declared ? Declared : SessionOptions.NotKnown }) switch

@@ -415,6 +415,14 @@ public sealed partial class Binder
         return clause.MutatorFunction.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: [.., var last] } ? last.Value : null;
     }
 
+    /// <summary>Whether a column is written as its name alone, with nothing that says which source it is of.</summary>
+    /// <param name="column">The reference.</param>
+    public static bool IsNameAlone(ColumnReferenceExpression column)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        return column.MultiPartIdentifier is { Identifiers.Count: 1 };
+    }
+
     /// <summary>Whether a column a write lists has a name, as a graph table's pseudo column, such as <c>$from_id</c>, doesn't.</summary>
     /// <param name="column">The column as written.</param>
     public static bool IsNamed(ColumnReferenceExpression column)

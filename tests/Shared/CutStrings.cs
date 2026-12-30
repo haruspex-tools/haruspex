@@ -167,8 +167,33 @@ internal static class CutStrings
         ["united_collated"] = new("", "LEFT(q.v, 3)", "FROM (SELECT c.v FROM dbo.crate AS c UNION ALL SELECT o.c1 COLLATE Latin1_General_100_CI_AS FROM dbo.crate AS o) AS q"),
         ["values_list_collated"] = new("", "LEFT(q.v, 3)", "FROM dbo.crate AS c CROSS APPLY (VALUES (c.v), (c.c1 COLLATE Latin1_General_100_CI_AS)) AS q(v)"),
         ["split_collated"] = new("", "LEFT(q.value, 3)", "FROM dbo.crate AS c CROSS APPLY STRING_SPLIT(c.v, CAST(',' AS varchar(1)) COLLATE Latin1_General_100_CI_AS) AS q"),
+
+        // What a CASE or an IIF tests gives no collation, and a subquery gives its one column's.
+        ["tested_exists"] = Of("LEFT(IIF(EXISTS (SELECT 1 FROM dbo.crate AS o), c.v, 'q'), 3)"),
+        ["tested_not_exists_national"] = Of("LEFT(IIF(NOT EXISTS (SELECT 1 FROM dbo.crate AS o WHERE o.i = 0), c.n, N'q'), 3)"),
+        ["tested_other_collation"] = Of("LEFT(CASE WHEN c.c1 = 'a' THEN c.v ELSE 'q' END, 3)"),
+        ["tested_in_subquery"] = Of("LEFT(CASE WHEN 'a' IN (SELECT o.c1 COLLATE Japanese_CI_AS FROM dbo.crate AS o) THEN c.v ELSE 'q' END, 3)"),
+        ["tested_simply"] = Of("LEFT(CASE (SELECT MAX(o.c1) FROM dbo.crate AS o) WHEN 'a' THEN c.v ELSE 'q' END, 3)"),
+        ["tested_result_own_collation"] = Of("LEFT(IIF(EXISTS (SELECT 1 FROM dbo.crate AS o), c.c1, 'q'), 3)"),
+        ["subquery_aggregated"] = Of("LEFT((SELECT STRING_AGG(o.v, ', ') FROM dbo.crate AS o), 3)"),
+        ["subquery_aggregated_national"] = Of("LEFT((SELECT STRING_AGG(q.a, N', ') FROM (VALUES (N'abcdef')) AS q(a)), 3)"),
+        ["subquery_aggregated_own_collation"] = Of("LEFT((SELECT STRING_AGG(o.c1, ', ') FROM dbo.crate AS o), 3)"),
+        ["subquery_in_subquery"] = Of("LEFT((SELECT (SELECT c.c1)), 3)"),
+        ["subquery_collated_inside"] = Of("LEFT((SELECT TOP (1) o.v COLLATE Japanese_CI_AS FROM dbo.crate AS o), 3)"),
+        ["subquery_collated_outside"] = Of("LEFT((SELECT MAX(o.v) FROM dbo.crate AS o) COLLATE Japanese_CI_AS, 3)"),
+        ["subquery_united"] = Of("LEFT((SELECT o.v FROM dbo.crate AS o UNION ALL SELECT 'q' WHERE 1 = 0), 3)"),
+        ["subquery_counted"] = Of("LEFT(CAST((SELECT COUNT(*) FROM dbo.crate AS o) AS varchar(10)), 3)"),
+        ["subquery_or_literal"] = Of("LEFT(ISNULL((SELECT MAX(o.v) FROM dbo.crate AS o), 'q'), 3)"),
+        ["subquery_own_or_literal"] = Of("LEFT(ISNULL((SELECT MAX(o.c1) FROM dbo.crate AS o), 'q'), 3)"),
         ["subquery_own_collation"] = Of("LEFT((SELECT MAX(o.c1) FROM dbo.crate AS o), 3)"),
         ["subquery"] = Of("LEFT((SELECT MAX(o.v) FROM dbo.crate AS o), 3)"),
+    };
+
+    /// <summary>A cut of the names <c>UNPIVOT</c> gives, which are <c>nvarchar</c>, and one of a <c>varchar</c> made of them.</summary>
+    public static readonly IReadOnlyDictionary<string, Form> OfNames = new Dictionary<string, Form>
+    {
+        ["names"] = new("", "LEFT(q.k, 3)", "FROM (SELECT c.c1, c.c1 AS c2 FROM dbo.crate AS c) AS s UNPIVOT (w FOR k IN (c1, c2)) AS q"),
+        ["names_as_bytes"] = new("", "LEFT(CAST(q.k AS varchar(9)), 3)", "FROM (SELECT c.i AS i1 FROM dbo.crate AS c) AS s UNPIVOT (w FOR k IN (i1)) AS q"),
     };
 
     /// <summary>What reads a cut string, <c>#</c>, for a value whose type, nullability and claims its length doesn't change.</summary>
@@ -235,10 +260,10 @@ internal static class CutStrings
     public static Form Reading(string reader, string cut) => Of(AnyLength[reader].Replace("#", cut, StringComparison.Ordinal));
 
     /// <summary>The forms whose collation haruspex doesn't follow, wherever the database's is known: a temporary table's column
-    /// is of tempdb's, or of what one of two paths made it, a subquery's and a computed column's aren't read, and what is made of two strings, or of STRING_SPLIT's two, may have either's.</summary>
+    /// is of tempdb's, or of what one of two paths made it, a computed column's isn't read, and what is made of two strings, or of STRING_SPLIT's two, may have either's.</summary>
     public static readonly IReadOnlySet<string> NotFollowed = new HashSet<string>
     {
-        "temporary", "temporary_altered", "temporary_replaced", "subquery", "subquery_own_collation", "computed", "split_own_collation", "split_collated", "sum_collated",
+        "temporary", "temporary_altered", "temporary_replaced", "computed", "tested_result_own_collation", "subquery_own_collation", "subquery_aggregated_own_collation", "subquery_own_or_literal", "split_own_collation", "split_collated", "sum_collated",
         "stuff_collated_replacement", "united_collated", "values_list_collated", "json_with_document_or_literal", "json_with_built_document",
         "json_with_json_document", "json_value_own_document",
     };
@@ -255,13 +280,17 @@ internal static class CutStrings
 
     /// <summary>What haruspex claims of a procedure of <paramref name="body"/> in a database of <paramref name="collation"/>,
     /// or of one not known.</summary>
-    public static IrDocument Infer(string body, string? collation, string more = "")
+    /// <param name="body">The procedure's body.</param>
+    /// <param name="collation">The database's collation, or null.</param>
+    /// <param name="more">More of the script, after the procedure.</param>
+    /// <param name="catalog">The collation its names are compared by, or null where nothing says.</param>
+    public static IrDocument Infer(string body, string? collation, string more = "", string? catalog = null)
     {
         using var dir = new TempDirectory();
         dir.File("db/crate.sql", Tables);
         dir.File("db/objects.sql", string.Join("\nGO\n", Objects));
         dir.File("db/form.sql", $"CREATE PROCEDURE dbo.form AS\n{body}\nGO\n{more}");
-        var project = SqlProject.Load(Path.Combine(dir.Path, "db"), collation);
+        var project = SqlProject.Load(Path.Combine(dir.Path, "db"), collation, catalogCollation: catalog);
         Assert.Empty(project.Diagnostics);
         return project.Infer(project.Select([ObjectPattern.Parse("dbo.form")]).Procedures).Expected();
     }

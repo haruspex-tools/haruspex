@@ -1,4 +1,5 @@
 using Haruspex.DifferentialTests.Server;
+using Haruspex.DifferentialTests.Validation;
 
 namespace Haruspex.DifferentialTests;
 
@@ -94,6 +95,25 @@ public class JsonTracingObservationTests(SqlServerFixture server)
         Assert.Equal($"v: {unit}", await Select($"{One} SELECT UNICODE(json_value({document}, '$.a') COLLATE Latin1_General_100_BIN2) AS v FROM @one;"));
         Assert.Equal($"k,v: 97,{unit};{unit},49", await Select($"{One} SELECT UNICODE(j.[key]) AS k, UNICODE(j.value) AS v FROM @one CROSS APPLY OPENJSON({document}) AS j;"));
         Assert.Equal($$"""t: {"a":"{{(char)0xFFFD}}","{{half}}":1}""", await Select($"{One} SELECT CAST(CAST({document} AS json) AS nvarchar(max)) AS t FROM @one;"));
+    }
+
+    /// <summary>
+    /// A string cut between the halves of a pair is sent as the half, and <c>FOR JSON</c> writes it as it is; one that the JSON escapes stays escaped.
+    /// The checks read both (<see cref="JsonText"/>), and <c>JSON.parse</c> does too (observed in <c>MssqlDriverObservationTests</c>).
+    /// </summary>
+    [Fact]
+    public async Task A_document_that_holds_half_a_surrogate_pair_is_sent_and_checked()
+    {
+        const string Half = "LEFT((NCHAR(0xD83D) + NCHAR(0xDE00)) COLLATE Latin1_General_100_CI_AS, 1)";
+        var raw = (await Select($"{One} SELECT (SELECT {Half} AS a FROM @one FOR JSON PATH) AS j;"))["j: ".Length..];
+        var escaped = (await Select($$"""{{One}} SELECT (SELECT json_query(N'{"b":"\ud83d"}') AS a FROM @one FOR JSON PATH) AS j;"""))["j: ".Length..];
+
+        Assert.Equal($$"""[{"a":"{{(char)0xD83D}}"}]""", raw);
+        Assert.Equal("""[{"a":{"b":"\ud83d"}}]""", escaped);
+        using var ofRaw = JsonText.Parse(raw);
+        using var ofEscaped = JsonText.Parse(escaped);
+        Assert.Equal(((char)0xFFFD).ToString(), ofRaw.RootElement[0].GetProperty("a").GetString());
+        Assert.Equal(((char)0xFFFD).ToString(), ofEscaped.RootElement[0].GetProperty("a").GetProperty("b").GetString());
     }
 
     [Fact]

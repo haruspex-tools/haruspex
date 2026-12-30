@@ -96,6 +96,34 @@ public class CutStringObservationTests(SqlServerFixture server)
         Assert.Equal($"x: {lengths}", Assert.Single(answer.Sets));
     }
 
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AS", null, "nvarchar(3),varchar(3)")]
+    [InlineData("Latin1_General_100_CI_AS_SC_UTF8", null, "nvarchar(6),varchar(9)")]
+    [InlineData("Japanese_XJIS_140_CI_AS", null, "nvarchar(12),varchar(6)")]
+    [InlineData("Latin1_General_100_CI_AS_SC", CatalogCollations.Latin1, "nvarchar(3),varchar(3)")]
+    [InlineData("Japanese_XJIS_140_CI_AS_UTF8", CatalogCollations.Latin1, "nvarchar(3),varchar(3)")]
+    public async Task The_names_unpivot_gives_are_of_the_catalog_s_collation(string collation, string? catalog, string types)
+    {
+        // A contained database's names are of Latin1_General_100_CI_AS_KS_WS_SC, so nvarchar(6) and varchar(3) whatever its own is: seen on a
+        // server of its own, since a server must be configured to have such a database.
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(collation, catalog);
+        await scratch.ExecuteAsync(CutStrings.Tables, token);
+        await using var session = await scratch.SessionAsync(token);
+        var seen = new List<string>();
+        foreach (var (name, form) in CutStrings.OfNames)
+        {
+            // A conversion's width is known only where the database's collation gives the same.
+            var type = await TypeOf(session, form);
+            var claimed = CutStrings.Sql(CutStrings.Infer(form.Body(), collation, catalog: catalog ?? CatalogCollations.DatabaseDefault));
+            seen.Add(type);
+            Assert.True(name == "names_as_bytes" && catalog is not null ? Holds(claimed, type) : claimed == type, $"{name}: {type}, claimed {claimed}");
+            Assert.True(Holds(CutStrings.Sql(CutStrings.Infer(form.Body(), collation)), type));
+        }
+
+        Assert.Equal(types, string.Join(',', seen));
+    }
+
     /// <summary>Whether a claim is of the type, or of one of the same name that is longer.</summary>
     private static bool Holds(string claim, string type)
     {

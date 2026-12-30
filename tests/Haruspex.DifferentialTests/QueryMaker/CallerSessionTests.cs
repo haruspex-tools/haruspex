@@ -35,6 +35,16 @@ public class CallerSessionTests
     }
 
     [Fact]
+    public void A_string_cut_out_of_the_names_unpivot_gives_is_claimed_exactly_where_the_collation_is_declared()
+    {
+        const string Names = "SELECT LEFT(p.w, 5) AS c1 FROM (SELECT i.serial AS u1 FROM qm.instrument AS i) AS s UNPIVOT (v FOR w IN (u1)) AS p;";
+        static string? Claimed(bool declared) => Of(Names, declared) is { Ir: { } ir } ? Assert.IsType<IrScalar>(ir.Types.Values.Single().Fields[0].Type).Sql : null;
+
+        Assert.Equal("nvarchar(5)", Claimed(declared: true));
+        Assert.Equal("nvarchar(20)", Claimed(declared: false));
+    }
+
+    [Fact]
     public void Both_kinds_of_schema_are_run_with_the_options_declared_and_some_batch_without()
     {
         var seeds = Enumerable.Range(1, 40).ToList();

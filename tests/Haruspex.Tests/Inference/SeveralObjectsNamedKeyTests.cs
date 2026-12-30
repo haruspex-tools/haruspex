@@ -140,7 +140,7 @@ public class SeveralObjectsNamedKeyTests
     [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT i.id, l.id AS lid FROM shop.item AS i) AS d WHERE d.id = @id AND l.id = d.lid")]
     [InlineData("SELECT l.id FROM shop.line AS l OUTER APPLY (SELECT i.id, l.id AS lid FROM shop.item AS i) AS d WHERE d.id = @id AND l.id = d.lid")]
     [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT v.id, l.id AS lid FROM shop.v_view AS v) AS d WHERE d.id = @id AND l.id = d.lid")]
-    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT i.qty, MAX(l.id) AS lid, l.id AS own FROM shop.item AS i GROUP BY i.qty, l.id) AS d WHERE d.qty = @id AND l.id = d.lid AND d.own = l.id")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT i.qty, MAX(i.id) AS m, l.id AS lid, l.id AS own FROM shop.item AS i GROUP BY i.qty) AS d WHERE d.qty = @id AND l.id = d.lid AND d.own = l.id")]
     [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT i.id, id_of = l.id FROM shop.item AS i WHERE n > 0) AS d WHERE d.id = @id AND l.id = d.id_of")]
     [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT i.id, l.* FROM shop.item AS i) AS d (k, lid, item_id, n) WHERE d.k = @id AND l.id = d.lid")]
     [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY shop.same(l.id) AS d WHERE l.id = d.x")]

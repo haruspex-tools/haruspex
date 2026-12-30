@@ -522,7 +522,7 @@ internal sealed partial class Typer
     /// </summary>
     private bool PlainCollation(ScalarExpression expression, ReadScope scope)
     {
-        var finder = new CollationFinder();
+        var finder = new CollationFinder(ofResult: false);
         expression.Accept(finder);
         return !finder.Collated && !finder.HoldsQuery && finder.Columns.All(c => binder.Resolve(c, scope.Bound) is TableColumn column && IsPlain(column));
     }
@@ -531,8 +531,15 @@ internal sealed partial class Typer
     private static bool IsPlain(TableColumn column) => column.Column is { Collation: null, IsComputed: false } && !column.Table.Name.Name.StartsWith('#');
 
     /// <summary>Every column reference in an expression, whether any part of it is under <c>COLLATE</c>, and whether it holds a query.</summary>
-    private sealed class CollationFinder : TSqlFragmentVisitor
+    /// <param name="ofResult">
+    /// Whether to read only what may give the expression its collation. What a <c>CASE</c> or an <c>IIF</c> tests gives none (observed:
+    /// A_string_cut_by_characters_is_as_long_as_its_collation_s_widest_allow), and a subquery is put in <see cref="Subqueries"/>, unread.
+    /// </param>
+    private sealed class CollationFinder(bool ofResult) : TSqlFragmentVisitor
     {
+        /// <summary>The outermost subqueries that may give the expression its collation.</summary>
+        public List<ScalarSubquery> Subqueries { get; } = [];
+
         public List<ColumnReferenceExpression> Columns { get; } = [];
 
         /// <summary>Every collation a <c>COLLATE</c> names.</summary>
@@ -554,6 +561,38 @@ internal sealed partial class Typer
         public override void Visit(ColumnReferenceExpression node) => Columns.Add(node);
 
         public override void Visit(QueryExpression node) => HoldsQuery = true;
+
+        public override void ExplicitVisit(ScalarSubquery node)
+        {
+            if (!ofResult)
+            {
+                base.ExplicitVisit(node);
+                return;
+            }
+
+            Visit((PrimaryExpression)node);
+            Subqueries.Add(node);
+        }
+
+        public override void ExplicitVisit(SearchedCaseExpression node) => Results(node, () => base.ExplicitVisit(node));
+
+        public override void ExplicitVisit(SimpleCaseExpression node) => Results(node, () => base.ExplicitVisit(node));
+
+        public override void ExplicitVisit(IIfCall node) => Results(node, () => base.ExplicitVisit(node));
+
+        /// <summary>Visits the results of a <c>CASE</c> or an <c>IIF</c>, or with <paramref name="whole"/> all of it.</summary>
+        private void Results(PrimaryExpression node, Action whole)
+        {
+            if (!ofResult)
+            {
+                whole();
+                return;
+            }
+
+            Visit(node);
+            foreach (var result in OperandCollations.ResultsOf(node))
+                result?.Accept(this);
+        }
 
         public override void Visit(PrimaryExpression node)
         {

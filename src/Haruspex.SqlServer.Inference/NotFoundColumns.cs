@@ -465,6 +465,24 @@ internal sealed partial class NotFoundColumns(
         }
     }
 
+    /// <summary>
+    /// Whether SQL Server surely refuses the statement at a place for a column it can't find, whatever reports the column, or the module the statement is in, as a warning given says
+    /// (<see cref="SaidRefused"/>). Asked once every warning has been given.
+    /// </summary>
+    /// <param name="at">A place in a statement, a view or an inline function.</param>
+    /// <param name="queries">The query files walked.</param>
+    public bool Refuses(SourceLocation at, IReadOnlyList<QueryFile> queries)
+    {
+        if (found.Count == 0 || Of(at, queries) is not { } owner)
+            return false;
+        if (SaidRefused.Contains(owner.Name))
+            return true;
+        var statement = owner.Statements is { } statements ? StatementAt(statements, at) : null;
+
+        // A caller's temporary table refuses the statement for that caller alone.
+        return found.Keys.Any(k => k.Caller is null && k.At.File == at.File && (statement is null ? owner.Statements is null && Within(owner.Span, k.At) : Holds(Bound(statement), k.At) && !Silenced(statement, k.At)));
+    }
+
     /// <summary>Whether <paramref name="file"/> names a column the server can't find, whatever reports it: its error may be the first the file gives.</summary>
     /// <param name="file">A query file walked.</param>
     public bool IsIn(QueryFile file)

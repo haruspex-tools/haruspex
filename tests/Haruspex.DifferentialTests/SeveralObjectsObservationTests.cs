@@ -99,6 +99,155 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     public async Task Auto_writes_one_object_for_each_row_of_its_outermost_table_that_stays_the_same(string query, string text) =>
         Assert.EndsWith($": {text}", (await Run($"{query} FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")).ToString(), StringComparison.Ordinal);
 
+    // ---- content that isn't known -------------------------------------------------------------------------------------
+
+    /// <summary>Two rows are two objects whatever haruspex knows of what they hold: the warning rests on the rows alone.</summary>
+    [Theory]
+    [InlineData("WITH XMLNAMESPACES ('urn:q' AS q) SELECT 0 AS c FROM #item FOR JSON PATH, WITHOUT_ARRAY_WRAPPER", """{"c":0},{"c":0}""")]
+    [InlineData("WITH XMLNAMESPACES ('urn:q' AS q), x AS (SELECT i.qty FROM #item AS i) SELECT x.qty FROM x FOR JSON PATH, WITHOUT_ARRAY_WRAPPER", """{"qty":5},{"qty":5}""")]
+    [InlineData("WITH XMLNAMESPACES ('urn:q' AS q) SELECT i.id FROM #item AS i WHERE i.id = 1 FOR JSON PATH, WITHOUT_ARRAY_WRAPPER", """{"id":1}""")]
+    [InlineData("WITH XMLNAMESPACES ('urn:q' AS q) SELECT (SELECT i.qty FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS d", """{"qty":5},{"qty":5}""")]
+    [InlineData("SELECT NULLIF(v.c, N'x') AS d FROM #item AS i CROSS JOIN (VALUES (N'')) AS v (c) FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER", """{"d":""},{"d":""}""")]
+    [InlineData("SELECT (SELECT NULLIF(v.c, N'x') AS d FROM #item AS i CROSS JOIN (VALUES (N'')) AS v (c) FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER) AS d", """{"d":""},{"d":""}""")]
+    [InlineData("SELECT i.qty AS a FROM #item AS i UNION ALL SELECT 2 FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER", """{"a":5},{"a":5},{"a":2}""")]
+    [InlineData("SELECT i.qty AS a, i.qty AS a FROM #item AS i FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER", """{"a":5,"a":5},{"a":5,"a":5}""")]
+    [InlineData("SELECT i.id FROM #item AS i GROUP BY ALL i.id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER", """{"id":1},{"id":2}""")]
+    [InlineData("SELECT TOP (1) i.id FROM #item AS i GROUP BY ALL i.id ORDER BY i.id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER", """{"id":1}""")]
+    [InlineData("SELECT x.d FROM (SELECT i.qty FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS x (d)", """{"qty":5},{"qty":5}""")]
+    [InlineData("WITH x (d) AS (SELECT i.qty FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) SELECT x.d FROM x", """{"qty":5},{"qty":5}""")]
+    [InlineData("SELECT x.d FROM (VALUES (1)) AS o (n) CROSS APPLY (SELECT i.qty FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS x (d)", """{"qty":5},{"qty":5}""")]
+    public async Task Json_whose_content_is_not_known_is_several_objects_too(string query, string text) =>
+        Assert.EndsWith($": {text}", (await Run($"{query};")).ToString(), StringComparison.Ordinal);
+
+    /// <summary>What <c>FOR JSON</c> itself refuses, whose text is never several objects.</summary>
+    [Theory]
+    [InlineData("SELECT i.qty + 1 FROM #item AS i FOR JSON PATH", 13605)]
+    [InlineData("SELECT i.qty + 1 FROM #item AS i FOR JSON AUTO", 13605)]
+    [InlineData("SELECT i.id AS a, i.qty AS a FROM #item AS i FOR JSON PATH", 13601)]
+    [InlineData("SELECT i.id AS [a..b] FROM #item AS i FOR JSON PATH", 13603)]
+    [InlineData("SELECT v.n FROM (VALUES (1), (2)) AS v (n) FOR JSON AUTO", null)]
+    [InlineData("SELECT 1 AS a UNION ALL SELECT 2 FOR JSON AUTO", 13600)]
+    [InlineData("SELECT o.value AS a FROM OPENJSON('[1,2]') AS o UNION ALL SELECT N'3' FOR JSON AUTO", 13600)]
+    [InlineData("SELECT 1 AS a UNION ALL (SELECT 2 UNION ALL SELECT 3) FOR JSON AUTO", 13600)]
+    [InlineData("SELECT 1 AS a UNION ALL SELECT i.qty FROM #item AS i FOR JSON AUTO", 13600)]
+    [InlineData("SELECT 1 AS a UNION ALL SELECT v.n FROM (VALUES (1), (2)) AS v (n) FOR JSON AUTO", 13600)]
+    [InlineData("SELECT o.value AS a FROM OPENJSON('[1,2]') AS o UNION ALL SELECT CAST(i.qty AS nvarchar(9)) FROM #item AS i FOR JSON AUTO", 13600)]
+    [InlineData("SELECT 1 AS a UNION ALL (SELECT 2 UNION ALL SELECT i.qty FROM #item AS i) FOR JSON AUTO", 13600)]
+    [InlineData("(SELECT 1 AS a UNION ALL SELECT 2) UNION ALL SELECT i.qty FROM #item AS i FOR JSON AUTO", 13600)]
+    [InlineData("SELECT 9 AS a EXCEPT SELECT i.qty FROM #item AS i FOR JSON AUTO", 13600)]
+    [InlineData("SELECT i.qty AS a FROM #item AS i UNION ALL SELECT 2 FOR JSON AUTO", null)]
+    [InlineData("(SELECT i.qty AS a FROM #item AS i UNION ALL SELECT 2) UNION ALL SELECT 3 FOR JSON AUTO", null)]
+    [InlineData("SELECT 1 AS a FOR JSON AUTO", 13600)]
+    [InlineData("SELECT COUNT(*) FROM #item AS i GROUP BY ALL i.qty FOR JSON PATH", 13605)]
+    [InlineData("SELECT COUNT(*) FROM #item AS i GROUP BY ALL i.qty FOR JSON AUTO", 13605)]
+    [InlineData("SELECT i.qty AS a, COUNT(*) AS a FROM #item AS i GROUP BY ALL i.qty FOR JSON PATH", 13601)]
+    [InlineData("SELECT i.qty AS [a..b] FROM #item AS i GROUP BY ALL i.qty FOR JSON PATH", 13603)]
+    [InlineData("SELECT o.value AS n FROM OPENJSON('[1,2]') AS o GROUP BY ALL o.value FOR JSON AUTO", 13600)]
+    [InlineData("SELECT 9 UNION ALL SELECT i.id FROM #item AS i GROUP BY ALL i.id FOR JSON PATH", 13605)]
+    [InlineData("SELECT i.qty + 1, 2 FROM #item AS i UNION ALL SELECT * FROM #line AS l FOR JSON PATH", 13605)]
+    [InlineData("SELECT i.qty AS a, 2 AS a FROM #item AS i UNION ALL SELECT * FROM #line AS l FOR JSON PATH", 13601)]
+    [InlineData("SELECT geography::Point(1, 1, 4326) AS g FROM #item AS i FOR JSON PATH", 13604)]
+    [InlineData("SELECT geography::Point(1, 1, 4326) AS g FROM #item AS i FOR JSON AUTO", 13604)]
+    [InlineData("SELECT geometry::Point(1, 1, 0) AS g FROM #item AS i FOR JSON PATH", 13604)]
+    [InlineData("SELECT i.id, CAST(NULL AS geography) AS g FROM #item AS i FOR JSON PATH", 13604)]
+    [InlineData("SELECT i.id, CONVERT(geometry, NULL) AS g FROM #item AS i FOR JSON PATH", 13604)]
+    [InlineData("SELECT i.id, TRY_CAST(NULL AS sys.geography) AS g FROM #item AS i FOR JSON AUTO", 13604)]
+    [InlineData("SELECT CAST(p.g AS nvarchar(99)) AS g FROM (SELECT geography::Point(i.id, 1, 4326) AS g FROM #item AS i) AS p FOR JSON PATH", null)]
+    [InlineData("SELECT CONVERT(varchar(99), p.g) AS g FROM (SELECT geography::Point(i.id, 1, 4326) AS g FROM #item AS i) AS p FOR JSON PATH", null)]
+    [InlineData("SELECT geography::UnionAggregate(p.g) AS g FROM (SELECT i.id, geography::Point(i.id, 1, 4326) AS g FROM #item AS i) AS p GROUP BY p.id FOR JSON PATH", 13604)]
+    [InlineData("SELECT geography::UnionAggregate(p.g) AS g FROM (SELECT i.id, geography::Point(i.id, 1, 4326) AS g FROM #item AS i) AS p GROUP BY ALL p.id FOR JSON PATH", 13604)]
+    [InlineData("SELECT *, 1 AS id FROM #item AS i GROUP BY ALL i.id, i.qty FOR JSON PATH", 13601)]
+    [InlineData("SELECT *, 1 AS id FROM #item AS i GROUP BY ALL i.id, i.qty FOR JSON AUTO", null)]
+    [InlineData("SELECT * FROM #item AS i JOIN #item AS k ON k.id = i.id GROUP BY ALL i.id, i.qty, k.id, k.qty FOR JSON PATH", 13601)]
+    [InlineData("SELECT i.nope FROM #item AS i GROUP BY ALL i.nope FOR JSON PATH", 207)]
+    [InlineData("SELECT hierarchyid::GetRoot() AS h FROM #item AS i FOR JSON PATH", null)]
+    [InlineData("SELECT i.id AS a, i.qty AS b FROM #item AS i UNION ALL SELECT 1 FOR JSON PATH", 205)]
+    public async Task For_json_refuses_what_it_can_t_write(string query, int? error) => Assert.Equal(error, (await Run($"{query}, WITHOUT_ARRAY_WRAPPER;")).Error);
+
+    /// <summary>The same of a CLR function's rows, which are no table to <c>AUTO</c>.</summary>
+    [Fact]
+    public async Task For_json_auto_refuses_the_rows_of_a_clr_function()
+    {
+        await using var clr = await server.ClrAsync();
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.split(@line nvarchar(4000)) RETURNS TABLE (field nvarchar(3)) AS EXTERNAL NAME Shelf.Shelf.Split;");
+
+        Assert.Equal(13600, await clr.ErrorAsync("SELECT s.field FROM dbo.split(N'a,b') AS s FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;"));
+        Assert.Equal(13600, await clr.ErrorAsync("SELECT s.field FROM dbo.split(N'a,b') AS s UNION ALL SELECT N'c' FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;"));
+        await clr.ExecuteAsync("SELECT s.field FROM dbo.split(N'a,b') AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;");
+    }
+
+    /// <summary>A derived table or CTE that is <c>FOR JSON</c> has one column, which a column list has to name, and a CTE has to be read.</summary>
+    [Theory]
+    [InlineData("SELECT * FROM {0} AS c;", 8155)]
+    [InlineData("SELECT 1 AS a FROM {0} AS c;", 8155)]
+    [InlineData("SELECT * FROM {0} AS c (a, b);", 8159)]
+    [InlineData("WITH c AS {0} SELECT * FROM c;", 8155)]
+    [InlineData("WITH c (d) AS {0} SELECT 1 AS a;", 422)]
+    [InlineData("WITH c (d) AS (SELECT {0}) SELECT 1 AS a;", 422)]
+    [InlineData("SELECT c.a FROM {0} AS c (a);", null)]
+    public async Task A_relation_of_json_is_refused_without_its_one_name(string statement, int? error) =>
+        Assert.Equal(error, (await Run(string.Format(null, statement, "(SELECT i.id FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER)"))).Error);
+
+    /// <summary>An aggregate without a <c>GROUP BY</c>, or of the one group of <c>GROUP BY ()</c>, belongs to the query whose table its argument names, or to its own where it names none.</summary>
+    [Theory]
+    [InlineData("SELECT MAX(i.qty) AS m FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"m":5}""")]
+    [InlineData("SELECT MAX(i.qty) AS m FROM #item AS i FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;", """{"m":5}""")]
+    [InlineData("SELECT COUNT(1) AS m FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"m":2}""")]
+    [InlineData("SELECT MAX(i.qty) AS m FROM #item AS i GROUP BY () FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"m":5}""")]
+    [InlineData("SELECT MAX(i.qty) AS m FROM #item AS i WHERE i.id > 9 GROUP BY () FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", null)]
+    [InlineData("SELECT TOP (1) (SELECT MAX(i.qty) AS m FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS d FROM #line AS l;", """{"m":5}""")]
+    [InlineData("SELECT TOP (1) (SELECT COUNT(1) AS m FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS d FROM #line AS l;", """{"m":2}""")]
+    [InlineData("SELECT (SELECT MAX(l.n) AS m FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS d FROM #line AS l;", """{"m":4},{"m":4}""")]
+    [InlineData("SELECT MAX(i.qty) AS m FROM #item AS i GROUP BY (), () FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"m":5}""")]
+    [InlineData("SELECT (SELECT MAX(i.qty)) AS m FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"m":5}""")]
+    [InlineData("SELECT (SELECT (SELECT MAX(i.qty))) AS m FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"m":5}""")]
+    [InlineData("SELECT 1 AS m FROM #item AS i ORDER BY MAX(i.qty) FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"m":1}""")]
+    [InlineData("SELECT d.n FROM (SELECT 1 AS n) AS d GROUP BY ALL d.n FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"n":1}""")]
+    [InlineData("SELECT d.id AS n FROM (SELECT TOP (1) i.id FROM #item AS i ORDER BY i.id) AS d GROUP BY ALL d.id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"n":1}""")]
+    [InlineData("SELECT (SELECT d.x FROM (SELECT MAX(i.qty) AS x) AS d) AS m FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"m":5}""")]
+    [InlineData("SELECT (SELECT p.[1] FROM (SELECT MAX(i.qty) AS q, 1 AS k) AS s PIVOT (MAX(q) FOR k IN ([1])) AS p) AS m FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"m":5}""")]
+    [InlineData("SELECT (SELECT p.v FROM (SELECT MAX(i.qty) AS q) AS s UNPIVOT (v FOR w IN (q)) AS p) AS m FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"m":5}""")]
+    [InlineData("SELECT (SELECT z.v FROM (SELECT p.[1] FROM (SELECT MAX(i.qty) AS q, 1 AS k) AS s PIVOT (MAX(q) FOR k IN ([1])) AS p) AS y UNPIVOT (v FOR w IN ([1])) AS z) AS m FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"m":5}""")]
+    [InlineData("SELECT (SELECT d.x FROM (SELECT 1 AS one) AS o CROSS APPLY (SELECT MAX(i.qty) AS x) AS d) AS m FROM #item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"m":5}""")]
+    [InlineData("SELECT (SELECT TOP (1) MAX(qty) FROM #line AS l) AS m FROM (SELECT * FROM #item) AS d FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", """{"m":5}""")]
+    [InlineData("SELECT TOP (1) (SELECT MAX(qty) AS m FROM #item FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS d FROM #line AS l;", """{"m":5}""")]
+    [InlineData("SELECT (SELECT MAX(n) AS m FROM #item FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS d FROM #line;", """{"m":4},{"m":4}""")]
+    public async Task An_aggregate_is_one_object_whatever_it_reads(string query, string? text)
+    {
+        var outcome = (await Run(query)).ToString();
+
+        if (text is null)
+            Assert.DoesNotContain("{", outcome, StringComparison.Ordinal);
+        else
+            Assert.EndsWith($": {text}", outcome, StringComparison.Ordinal);
+    }
+
+    /// <summary>One that names an outer query's column is refused where it can't be that query's own, and beside a column of the query it stands in.</summary>
+    [Theory]
+    [InlineData("SELECT d.x FROM #item AS i CROSS APPLY (SELECT MAX(i.qty) AS x) AS d", 4101)]
+    [InlineData("SELECT d.x FROM #item AS i OUTER APPLY (SELECT MAX(i.qty) AS x) AS d", 4101)]
+    [InlineData("SELECT v.x FROM #item AS i CROSS APPLY (VALUES (MAX(i.qty))) AS v (x)", 4101)]
+    [InlineData("SELECT p.v FROM #item AS i CROSS APPLY (SELECT MAX(i.qty) AS q) AS s UNPIVOT (v FOR w IN (q)) AS p", 4101)]
+    [InlineData("SELECT p.[1] FROM #item AS i CROSS APPLY (SELECT MAX(i.qty) AS q, 1 AS k) AS s PIVOT (MAX(q) FOR k IN ([1])) AS p", 4101)]
+    [InlineData("SELECT z.v FROM #item AS i CROSS APPLY (SELECT MAX(i.qty) AS q, 1 AS k) AS s PIVOT (MAX(q) FOR k IN ([1])) AS p UNPIVOT (v FOR w IN ([1])) AS z", 4101)]
+    [InlineData("SELECT (SELECT MAX(i.qty + l.n) FROM #line AS l) AS x FROM #item AS i", 8124)]
+    [InlineData("SELECT i.id FROM #item AS i WHERE i.qty = (SELECT MAX(i.qty))", 147)]
+    [InlineData("SELECT i.id FROM #item AS i JOIN #line AS l ON l.n = (SELECT MAX(i.qty))", 1015)]
+    [InlineData("SELECT d.x FROM #item AS i CROSS APPLY (SELECT MAX(l.n) AS x FROM #line AS l) AS d", null)]
+    [InlineData("SELECT d.x FROM #item AS i CROSS JOIN (SELECT MAX(n) AS x FROM #line) AS d", null)]
+    [InlineData("SELECT d.x FROM #item AS i CROSS APPLY (SELECT COUNT(*) AS x) AS d", null)]
+    [InlineData("SELECT p.[1] FROM #line AS l CROSS APPLY (SELECT i.id, i.qty, 1 AS k FROM #item AS i) AS s PIVOT (MAX(qty) FOR k IN ([1])) AS p", null)]
+    [InlineData("SELECT p.v FROM #line AS l CROSS APPLY (SELECT MAX(i.qty) AS q FROM #item AS i) AS s UNPIVOT (v FOR w IN (q)) AS p", null)]
+    [InlineData("SELECT p.v FROM #line AS l CROSS APPLY (SELECT MAX(i.id) AS q FROM #item AS i WHERE i.id < l.n) AS s UNPIVOT (v FOR w IN (q)) AS p", null)]
+    public async Task An_aggregate_of_an_outer_query_s_column_is_refused_elsewhere(string query, int? error)
+    {
+        var outcome = await Run($"{query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;");
+
+        Assert.Equal(error, outcome.Error);
+        if (error is null)
+            Assert.Contains("},{", outcome.ToString(), StringComparison.Ordinal);
+    }
+
     // ---- a body's own table filled once -------------------------------------------------------------------------------
 
     /// <summary>What a body's own table holds, on SQL Server 2025 RTM-CU10: <paramref name="rows"/> of them, once its statements have run.</summary>
@@ -137,6 +286,26 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
         "CREATE TABLE dbo.child (id int NOT NULL PRIMARY KEY, parent_id int NOT NULL REFERENCES dbo.parent (id) ON DELETE CASCADE); INSERT dbo.child VALUES (1, 1);",
         "CREATE TRIGGER dbo.tr_child ON dbo.child AFTER INSERT, UPDATE, DELETE AS BEGIN SET NOCOUNT ON; INSERT #t (n) VALUES (9); END;");
 
+    /// <summary>Neither table is followed, so both queries are warned of. Run in no transaction of the test's own, since the first procedure rolls back its own.</summary>
+    [Theory]
+    [InlineData("BEGIN TRAN; INSERT #t (n) VALUES (1); ROLLBACK; INSERT #t (n) VALUES (2);", """{"n":2}""")]
+    [InlineData("INSERT #t (n) VALUES (1); DELETE dbo.parent WHERE id = 1;", """{"n":1},{"n":9}""")]
+    public async Task A_table_not_followed_may_hold_one_row_or_two(string statements, string text)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE TABLE dbo.parent (id int NOT NULL PRIMARY KEY); INSERT dbo.parent VALUES (1);", token);
+        await scratch.ExecuteAsync("CREATE TRIGGER dbo.tr_parent ON dbo.parent AFTER DELETE AS BEGIN SET NOCOUNT ON; INSERT #t (n) VALUES (9); END;", token);
+        await scratch.ExecuteAsync($"CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; CREATE TABLE #t (n int NULL); {statements} SELECT t.n FROM #t AS t FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", token);
+        await using var session = await scratch.SessionAsync(token);
+        await using var call = session.Command("EXEC dbo.p;");
+
+        var answer = await ObservedCall.Read(call, errorsAsMessages: false, token);
+
+        Assert.Null(answer.Error);
+        Assert.EndsWith($": {text}", Assert.Single(answer.Sets), StringComparison.Ordinal);
+    }
+
     // ---- a key fixed outside a name -----------------------------------------------------------------------------------
 
     private static readonly string[] Named =
@@ -166,6 +335,7 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     [InlineData("SELECT l.id FROM dbo.line AS l CROSS APPLY (SELECT i.id, l.id AS lid FROM dbo.item AS i) AS d WHERE d.id = 1 AND l.id = d.lid FOR JSON PATH", 5)]
     [InlineData("SELECT l.id FROM dbo.line AS l OUTER APPLY (SELECT i.id, l.id AS lid FROM dbo.item AS i) AS d WHERE d.id = 1 AND l.id = d.lid FOR JSON PATH", 5)]
     [InlineData("SELECT l.id FROM dbo.line AS l CROSS APPLY (SELECT i.id, l.* FROM dbo.item AS i) AS d (k, lid, item_id, n) WHERE d.k = 1 AND l.id = d.lid FOR JSON PATH", 5)]
+    [InlineData("SELECT l.id FROM dbo.line AS l CROSS APPLY (SELECT i.id AS qty, MAX(i.id) AS m, l.id AS lid, l.id AS own FROM dbo.item AS i GROUP BY i.id) AS d WHERE d.qty = 1 AND l.id = d.lid AND d.own = l.id FOR JSON PATH", 5)]
     [InlineData("SELECT l.id FROM dbo.line AS l CROSS APPLY (SELECT l.id AS x) AS d WHERE l.id = d.x FOR JSON PATH", 5)]
     [InlineData("SELECT l.id FROM dbo.line AS l CROSS APPLY (SELECT i.id, n AS ln FROM dbo.item AS i) AS d JOIN dbo.line AS k ON k.id = l.id WHERE d.id = 1 AND l.id = d.ln FOR JSON PATH", 5)]
     [InlineData("SELECT d.id, d.lid, k.n FROM dbo.line AS l CROSS APPLY (SELECT i.id, l.id AS lid FROM dbo.item AS i) AS d JOIN dbo.line AS k ON k.id = l.id WHERE d.id = 1 FOR JSON AUTO", 5)]

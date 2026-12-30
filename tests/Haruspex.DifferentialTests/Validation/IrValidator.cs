@@ -111,7 +111,7 @@ public static partial class IrValidator
             JsonDocument json;
             try
             {
-                json = JsonDocument.Parse(text.ToString());
+                json = JsonText.Parse(text.ToString());
             }
             catch (JsonException e)
             {
@@ -194,7 +194,7 @@ public static partial class IrValidator
         /// <summary>JSON text whose content the IR claims: parsed, and checked against it at <c>path&lt;json&gt;</c>.</summary>
         private void Content(IrType content, string text, string path, string general)
         {
-            using var parsed = JsonDocument.Parse(text);
+            using var parsed = JsonText.Parse(text);
             Json(content, parsed.RootElement, path + "<json>", general + "<json>");
         }
 
@@ -819,7 +819,7 @@ public static partial class IrValidator
     {
         try
         {
-            using var _ = JsonDocument.Parse(text);
+            using var _ = JsonText.Parse(text);
             return true;
         }
         catch (JsonException)
