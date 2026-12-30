@@ -1123,7 +1123,8 @@ SELECT JSON_VALUE(@response, '$.result.name') AS name, JSON_QUERY(@response, '$.
   written into `result` too: a service whose errors send another shape is declared with `anyOf`. A body that isn't an object or
   an array fails the call, so only those parts of the schema are read.
 - **Which calls take it.** `@url` and `@method` are read from the text the SQL builds: literals, `+` and `CONCAT`, a number
-  converted to text (which stands for a `{name}`), `CASE`, `IIF`, `COALESCE`, a variable long enough to hold every text, and a
+  converted to text (which stands for a `{name}`, and may also be the digits of another declaration's path: with `/plans/{id}` and
+  `/plans/5` both declared, `/plans/` and an `int` is unknown), `CASE`, `IIF`, `COALESCE`, a variable long enough to hold every text, and a
   wrapper procedure's parameter, read at each call of the wrapper with the text the call passes. Where every URL and method a
   call may send match one declaration, `result` is its response. Anything else leaves `result` unknown, saying why: text built
   at run time (a parameter the application passes, a column), text that may match no declaration or more than one, or a

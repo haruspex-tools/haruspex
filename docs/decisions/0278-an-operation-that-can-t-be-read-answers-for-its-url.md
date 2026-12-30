@@ -30,7 +30,7 @@ and was typed as a plan. A document's reader is then told what nobody said.
 
 Where what comes before is a path and a `/`, the path without the `/` is matched too. `paths` has no `$ref` in OpenAPI, but a document that is to be put together from several files may be written with one.
 
-A number the SQL puts in the URL may be the digits such a path holds.
+A number the SQL puts in the URL may be the digits such a path holds, or any other ([decision 0286](0286-a-number-in-a-url-may-be-a-fixed-path-s-digits.md)).
 
 **An endpoint the config file declares** speaks for every URL it matches over an operation whose path can't be read (`endpoints`). It is the way to give a type to a call that such a path
 would leave unknown. Over an operation whose path can be read, the rule is decision 0156's: the endpoint takes the place of the operation of its own URL, and any other overlap is unknown.

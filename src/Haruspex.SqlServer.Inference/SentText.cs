@@ -4,7 +4,7 @@ namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
 /// One text a value may be when it is sent somewhere, such as the URL a call of a REST endpoint sends: literal text, and numbers
-/// converted to text, whose digits are not known but which never hold anything but digits, a sign and a decimal point. What
+/// converted to text, whose digits are not known but which hold nothing their type doesn't write (<see cref="NumberText"/>). What
 /// <see cref="Expand"/> makes of a value's pieces (<see cref="Value.Pieces"/>), one text for each way the pieces may go.
 /// </summary>
 /// <param name="Parts">Its parts in order, two literals never side by side.</param>
@@ -13,24 +13,15 @@ internal sealed record SentText(EquatableArray<SentText.Part> Parts)
     /// <summary>The most texts a value is expanded into: more, and it is read as text not known.</summary>
     public const int MostTexts = 64;
 
-    /// <summary>
-    /// The most characters a number converted to text is written in: 38 digits, a sign and a decimal point. A number written
-    /// longer than its target holds is an error or <c>*</c>, which the conversion's own rule reads, not a longer text.
-    /// </summary>
-    public const int MostNumberCharacters = 40;
-
     /// <summary>A part of a text.</summary>
     internal abstract record Part;
 
     /// <summary>Text the SQL writes.</summary>
     internal sealed record Literal(string Text) : Part;
 
-    /// <summary>
-    /// A number converted to text (<see cref="NumberPiece"/>): never empty, and never holding a character but a digit, a minus sign
-    /// or a decimal point.
-    /// </summary>
-    /// <param name="MostLength">The most characters it is written in: the string type it is converted to, or <see cref="MostNumberCharacters"/>.</param>
-    internal sealed record Number(int MostLength) : Part;
+    /// <summary>A number converted to text (<see cref="NumberPiece"/>): never empty.</summary>
+    /// <param name="Written">The characters it is written in, no spaces after them.</param>
+    internal sealed record Number(NumberText Written) : Part;
 
     /// <summary>The whole text when it is all literal; null when a part is a number.</summary>
     public string? Text => Parts.Count == 0 ? "" : Parts is [Literal only] ? only.Text : null;
@@ -39,8 +30,8 @@ internal sealed record SentText(EquatableArray<SentText.Part> Parts)
     public int MostLength => Parts.Sum(p => p switch
     {
         Literal literal => literal.Text.Length,
-        Number number => number.MostLength,
-        _ => MostNumberCharacters,
+        Number number => number.Written.MostLength,
+        _ => NumberText.Longest,
     });
 
     /// <summary>
@@ -61,9 +52,11 @@ internal sealed record SentText(EquatableArray<SentText.Part> Parts)
                 case LiteralPiece literal:
                     texts.ForEach(t => t.Add(new Literal(literal.Text)));
                     break;
-                case NumberPiece { Text: var text }:
-                    var most = text is ScalarShape { BuiltIn: { IsString: true, IsMax: false } type } ? Math.Min(type.Length, MostNumberCharacters) : MostNumberCharacters;
-                    texts.ForEach(t => t.Add(new Number(most)));
+                case NumberPiece { Written.Padded: true }:
+                    why = "a number converted to a char or an nchar is followed by spaces up to its length";
+                    return null;
+                case NumberPiece { Written: var written }:
+                    texts.ForEach(t => t.Add(new Number(written)));
                     break;
                 case EitherPiece either:
                     var next = new List<List<Part>>();

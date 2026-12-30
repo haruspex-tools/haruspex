@@ -127,6 +127,27 @@ public partial class JsonAssembledObservationTests(SqlServerFixture server)
     public async Task A_number_converted_to_text_is_written_so(string converted, string text) =>
         Assert.Equal($"v: {text}", await Select($"SELECT convert(nvarchar(max), {converted}) AS v;"));
 
+    [Theory]
+    // An integer that is too long for its varchar is written *, and tinyint and smallint too.
+    [InlineData("CAST(123 AS varchar(2))", "*")]
+    [InlineData("CAST(CAST(-32768 AS smallint) AS varchar(5))", "*")]
+    [InlineData("CAST(CAST(255 AS tinyint) AS varchar(2))", "*")]
+    // A char or an nchar is filled with spaces after the text, a number's or a string's, and the JSON it is written into holds them.
+    [InlineData("CAST(5 AS char(4)) + '|'", "5   |")]
+    [InlineData("CAST(5 AS nchar(4)) + '|'", "5   |")]
+    [InlineData("CAST('7' AS char(4)) + '|'", "7   |")]
+    [InlineData("JSON_VALUE('{\"a\":\"' + CAST('x' AS char(3)) + '\"}', '$.a') + '|'", "x  |")]
+    // The longest number: a sign, 0. and 38 digits.
+    [InlineData("CAST(CAST(-0.1 AS decimal(38,38)) AS varchar(50))", "-0.10000000000000000000000000000000000000")]
+    public async Task A_number_that_does_not_fit_or_is_padded_is_written_so(string converted, string text) =>
+        Assert.Equal($"v: {text}", await Select($"SELECT {converted} AS v;"));
+
+    [Theory]
+    [InlineData("CAST(123 AS nvarchar(2))")]
+    [InlineData("CAST(CAST(123 AS bigint) AS varchar(2))")]
+    [InlineData("CAST(CAST(12.5 AS decimal(9,2)) AS varchar(2))")]
+    public async Task Any_other_number_that_does_not_fit_fails(string converted) => Assert.Equal(8115, await Error($"SELECT {converted} AS v;"));
+
     [Fact]
     public async Task String_agg_and_concat_write_a_number_as_convert_with_no_style_does()
     {

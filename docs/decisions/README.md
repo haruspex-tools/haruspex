@@ -244,6 +244,7 @@ no record was deleted to make them.
 | [0280](0280-the-graph-says-how-far-each-doubt-goes.md) | 30 Dec 2026 | The graph says how far each doubt goes |
 | [0281](0281-what-each-statement-does-to-what-it-names-is-a-closed-list.md) | 29 Dec 2026 | What each statement does to what it names is a closed list |
 | [0284](0284-a-parameter-holds-its-argument-until-the-body-assigns-it.md) | 30 Dec 2026 | A parameter holds its argument until the body assigns it |
+| [0286](0286-a-number-in-a-url-may-be-a-fixed-path-s-digits.md) | 30 Dec 2026 | A number in a URL may be a fixed path's digits |
 
 ## Writing a record
 

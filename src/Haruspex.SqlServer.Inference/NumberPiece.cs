@@ -6,4 +6,5 @@ namespace Haruspex.SqlServer.Inference;
 /// </summary>
 /// <param name="Number">What the text is as a JSON number.</param>
 /// <param name="Text">What it is as a string, for the text inside quotes: the converted value's shape.</param>
-internal sealed record NumberPiece(Shape Number, Shape Text) : TextPiece;
+/// <param name="Written">The characters it is written in, which only its type and the conversion say.</param>
+internal sealed record NumberPiece(Shape Number, Shape Text, NumberText Written) : TextPiece;

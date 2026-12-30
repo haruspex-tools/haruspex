@@ -52,7 +52,8 @@ config file declares for the endpoint (`endpoints`), recorded as declared, never
   path, and `ł` as `l`), so only text that is ASCII is kept in a `varchar` (observed).
 - **One declaration or none.** Where every text the call may send matches one and the same declaration, `result` is its
   schema; otherwise `result` is unknown, saying why: text built at run time, no declaration that matches, or more than one. The
-  envelope stays typed either way.
+  envelope stays typed either way. A number in the text may also be another declaration's own digits
+  ([decision 0286](0286-a-number-in-a-url-may-be-a-fixed-path-s-digits.md)).
 - **The IR (0.36).** `endpoints` lists each declaration with the hash of every schema file it read, as `columns` does, so a
   changed declaration or schema file is a change `check` reports; each object whose results may hold a declared response lists
   an `endpoint-json` claim, its `via` the declaration (`GET https://billing.example/plans/{id}`). A wrapper's walk for one call

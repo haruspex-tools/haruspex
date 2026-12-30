@@ -19,7 +19,7 @@ for objects).
   in quotes (`SafeTextPiece`); one JSON value (`JsonPiece`); `string_agg` (`ListPiece`) and `concat_ws` (`JoinedPiece`) of
   pieces; text that is one of several (`EitherPiece`: `COALESCE`, `ISNULL`, `CASE`, or a NULL that counts as empty); text cut
   short (`CutPiece`); and text that may be anything (`OpaquePiece`). `+` and `concat` join their operands' pieces, a scalar
-  subquery, a conversion to a string type that loses nothing and a place that holds the JSON keep them, and any other rule
+  subquery, a conversion to a string type that loses nothing and adds no spaces, and a place that holds the JSON keep them, and any other rule
   drops them, which claims nothing ("Facts dropped by default" in [the guide](internals/05-values-as-a-lattice.md)).
   `JsonAssembly` reads the pieces where the text is read as JSON, as a parser reads text, each alternative apart, and joins
   what each holds. Its reader keeps a stack of the arrays and objects open, so one may open in a literal and close in a later

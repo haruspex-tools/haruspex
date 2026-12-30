@@ -187,6 +187,11 @@ examples of what 0.1.0 does, not all of it:
 - **A call to a service with an OpenAPI document** may now be unknown where it was typed. An operation that couldn't be read was left out, such as one behind a `$ref` that leads to nothing, so a call
   of it took the response of another path that matched. The unknown's reason says what couldn't be read. Correct the document, or declare the call in `endpoints`
   ([decision 0278](decisions/0278-an-operation-that-can-t-be-read-answers-for-its-url.md)).
+- **A REST call that puts a number in its URL** may now be unknown where it was typed, in two cases ([decision 0286](decisions/0286-a-number-in-a-url-may-be-a-fixed-path-s-digits.md)):
+  - **Another declared path may hold the number.** With `/plans/{id}` and `/plans/5` both declared, for the same method, `'https://billing.example/plans/' + CAST(@id AS varchar(11))` was typed as a plan, and may get what
+    `/plans/5` sends. `/plans/new` changes nothing. No setting brings the type back while both are declared.
+  - **The number is converted to `char` or `nchar`.** `CAST(@id AS char(12))` adds spaces after the number, and the URL holds them. Convert to `varchar(11)`, which adds none.
+- **Text converted to a `char` or `nchar` it doesn't fill** is no longer read as known text, in a URL or in JSON put together as text. `'{"tier":"' + CAST('x' AS char(3)) + '"}'` was typed as `"x"`, and holds `x` and two spaces.
 - **A key of a REST response that its document says is `writeOnly`** is optional wherever the document says so: in a branch of an `anyOf`, under `then` or in `patternProperties`, for example. Before, only the key's own schema,
   what its `$ref` names and an `allOf` were read, so such a key was always there, and a reply without it failed the generated validator.
 - **A REST response whose schema is in another dialect of JSON Schema** than 2020-12 or OpenAPI 3.1's own is unknown, wherever the dialect is named: in the `jsonSchemaDialect` of any document read, or in a `$schema`. Before,

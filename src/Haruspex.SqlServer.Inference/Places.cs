@@ -122,7 +122,7 @@ internal sealed class Places(Func<SourceLocation, SourceLocation> place, Func<st
     private TextPiece Of(TextPiece piece) => piece switch
     {
         LiteralPiece literal => literal with { At = place(literal.At) },
-        NumberPiece number => new NumberPiece(Of(number.Number), Of(number.Text)),
+        NumberPiece number => number with { Number = Of(number.Number), Text = Of(number.Text) },
         JsonPiece json => new JsonPiece(Of(json.Content)),
         SafeTextPiece safe => safe with { String = Of(safe.String), At = place(safe.At) },
         OpaquePiece opaque => opaque with { What = text(opaque.What), At = place(opaque.At) },

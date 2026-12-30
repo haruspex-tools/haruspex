@@ -6,7 +6,7 @@ namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
 /// The responses declared for external REST endpoints, and which one a call reads: the one declaration every URL and method the
-/// call may send matches, or none, saying why. Each match is recorded as its reader's (<see cref="DeclarationReads"/>), so that an
+/// call may send matches where no other may match one, or none, saying why. Each match is recorded as its reader's (<see cref="DeclarationReads"/>), so that an
 /// object's claims list every declaration its results may rest on
 /// (docs/decisions/0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md).
 /// </summary>
@@ -52,22 +52,26 @@ internal sealed class DeclaredEndpoints
         {
             foreach (var method in methods)
             {
-                var matched = endpoints.Where(e => e.Declared.Record.Method == method && e.Url.Matches(url)).Select(e => e.Declared).ToList();
+                // Those that may be sent this URL. A number in it may be the digits another declaration's URL holds, so one that surely matches is
+                // taken only where no other may (docs/decisions/0286-a-number-in-a-url-may-be-a-fixed-path-s-digits.md).
+                var matched = endpoints.Where(e => e.Declared.Record.Method == method && e.Url.MayMatch(url)).ToList();
 
                 // An endpoint the config file declares is the person's word on every URL it matches, where the document's isn't known.
-                if (matched.Any(m => !m.Operation))
-                    matched.RemoveAll(m => m.PathUnread);
+                if (matched.Any(m => !m.Declared.Operation && m.Url.Matches(url)))
+                    matched.RemoveAll(m => m.Declared.PathUnread);
                 switch (matched)
                 {
                     case []:
                         return Unknown("it may send a request that no endpoint declared in the config file matches");
-                    case [var one] when found is null || found == one:
+                    case var some when !some.Any(m => m.Url.Matches(url)):
+                        return Unknown($"it may send a request that {string.Join(" or ", some.Select(m => m.Declared.Record.Endpoint))} matches, but not surely, since a number in its URL may be another");
+                    case [var (_, one)] when found is null || found == one:
                         found = one;
                         break;
-                    case [var one]:
+                    case [var (_, one)]:
                         return Unknown($"it may send to {found.Record.Endpoint} and to {one.Record.Endpoint}, two endpoints declared in the config file");
                     default:
-                        return Unknown($"it may send a request that {string.Join(" and ", matched.Select(m => m.Record.Endpoint))} all match");
+                        return Unknown($"it may send a request that {string.Join(" and ", matched.Select(m => m.Declared.Record.Endpoint))} all match");
                 }
             }
         }
