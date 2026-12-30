@@ -17,8 +17,10 @@ internal sealed record SchemaHome(JsonValue Value, string Path, string Address, 
     public string? Doubt { get; init; }
 
     /// <summary>The root of <paramref name="document"/>, where a pointer starts when no schema around it has an address.</summary>
-    public static SchemaHome Of(SchemaDocument document) =>
-        new(document.Root, document.RootPath, SchemaAddresses.OfRoot(document.Root, document.File), SchemaDraft.Draft202012);
+    /// <param name="document">The document.</param>
+    /// <param name="from">The draft of the schema that refers to it, null for one a declaration names: OpenAPI before 3.1 reads the files it refers to by its own rules.</param>
+    public static SchemaHome Of(SchemaDocument document, SchemaDraft? from = null) =>
+        new(document.Root, document.RootPath, SchemaAddresses.OfRoot(document.Root, document.File), from is { } rules && SchemaDialects.IsOpenApi(rules) ? rules : SchemaDraft.Draft202012);
 
     /// <summary>
     /// The home of what is in <paramref name="schema"/>, itself included: the schema, where it gives itself an address, and else this.

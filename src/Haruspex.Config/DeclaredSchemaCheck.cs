@@ -114,7 +114,7 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             scope with
             {
                 Draft = draft,
-                Home = ReferenceEquals(schema, scope.Document.Root) || !SchemaDialects.HasAddresses(scope.Document.Root) ? scope.Home : scope.Home.In(schema, "", draft, known: true),
+                Home = ReferenceEquals(schema, scope.Document.Root) || !SchemaDialects.IsJsonSchema(scope.Document.Root) ? scope.Home : scope.Home.In(schema, "", draft, known: true),
             };
 
         private SchemaAddresses Addresses(SchemaDocument document)
@@ -130,13 +130,20 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             JsonOtherValue { Kind: JsonTokenType.True or JsonTokenType.False } when !SchemaDialects.HasBooleans(scope.Draft) => null,
             JsonOtherValue { Kind: JsonTokenType.True } => true,
             JsonOtherValue { Kind: JsonTokenType.False } => false,
-            JsonObjectValue keywords => SchemaDialects.Of(keywords, scope.Draft) is { } own ? Keywords(keywords, In(keywords, scope, own), value) : null,
+            JsonObjectValue keywords => SchemaDialects.Of(keywords, scope.Draft, scope.Document.Root) is { } own ? Keywords(keywords, In(keywords, scope, own), value) : null,
             _ => null,
         };
 
         private bool? Keywords(JsonObjectValue schema, Scope scope, JsonValue value)
         {
             var members = Members(schema);
+
+            // OpenAPI 3.0's nullable allows null only beside a type and where no enum refuses it, and many tools take it to allow null anywhere.
+            var nullable = scope.Draft == SchemaDraft.OpenApi30 ? members.GetValueOrDefault("nullable") : null;
+            if (nullable is not null && nullable.Value is not JsonOtherValue { Kind: JsonTokenType.False } && Kind(value) == "null")
+                return null;
+            foreach (var name in members.Keys.Where(k => (nullable is not null && k == "nullable") || SchemaDialects.IsOpenApiAnnotation(k, scope.Draft, scope.Document.Root)).ToList())
+                members.Remove(name);
             if (members.TryGetValue("$ref", out var reference))
             {
                 // Draft 2020-12 applies a reference's siblings too; older drafts ignore them. Which one the author meant is not
@@ -210,16 +217,16 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             if (location.Length > 0)
             {
                 // A document with an address of its own resolves a relative reference against that, not its file, so it is can't say.
-                if (from.Inside || (into.Root is JsonObjectValue root && SchemaAddresses.Keyword(root, SchemaDialects.Of(root, SchemaDraft.Draft202012) ?? scope.Draft) is not null))
+                if (from.Inside || (into.Root is JsonObjectValue root && SchemaAddresses.Keyword(root, SchemaDialects.Of(root, scope.Draft, root) ?? scope.Draft) is not null))
                     return null;
                 var file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(into.File) ?? "", Uri.UnescapeDataString(location)));
-                if (Addresses(into).Holds(location, file == into.File) || check.Documents.GetValueOrDefault(file) is not { } loaded)
+                if ((!SchemaDialects.IsOpenApi(scope.Draft) && Addresses(into).Holds(location, file == into.File)) || check.Documents.GetValueOrDefault(file) is not { } loaded)
                     return null;
-                (into, from) = (loaded, SchemaHome.Of(loaded));
+                (into, from) = (loaded, SchemaHome.Of(loaded, scope.Draft));
             }
 
             // A fragment that isn't a pointer names an anchor ($anchor), which isn't followed.
-            if (from.Doubt is not null || Addresses(into).Shared(from.Address) || JsonPointer.Resolve(from.Value, "", fragment) is not var (schema, _))
+            if (from.Doubt is not null || (!SchemaDialects.IsOpenApi(from.Draft) && Addresses(into).Shared(from.Address)) || JsonPointer.Resolve(from.Value, "", fragment) is not var (schema, _))
                 return null;
             if (following.Any(f => ReferenceEquals(f.Target, schema) && ReferenceEquals(f.Value, value)))
                 return null;
@@ -247,8 +254,8 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             var kind = Kind(value);
             var integer = kind == "number" && Number(value) is { } n ? n.IsInteger : (bool?)null;
 
-            // Draft 4's integer has no fraction and no exponent, so 1.0 and 1e2 are none there, though not every validator says so.
-            if (integer == true && scope.Draft == SchemaDraft.Draft4 && value is JsonOtherValue { Text: var text } && text.AsSpan().IndexOfAny('.', 'e', 'E') >= 0)
+            // The integer of draft 4, and so of OpenAPI before 3.1, has no fraction and no exponent, so 1.0 and 1e2 are none there, though not every validator says so.
+            if (integer == true && scope.Draft <= SchemaDraft.Draft4 && value is JsonOtherValue { Text: var text } && text.AsSpan().IndexOfAny('.', 'e', 'E') >= 0)
                 integer = null;
             bool? result = false;
             foreach (var name in names)

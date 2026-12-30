@@ -42,6 +42,23 @@ An address no `$ref` depends on changes nothing.
 **A service's schemas** ([decision 0156](0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md)): one with an address inside its document is still unknown. So now is one in draft 4 with `id`, and a `$ref` with the name of another file or a URL
 where its own file holds a schema with that address. A draft 4 file's own `id`, at its root, no longer makes its response unknown.
 
+**An OpenAPI document a declaration points into** is read by its own rules too. It was read as 2020-12, so `const` counted where OpenAPI has no such keyword, and a value that may be null was typed as never null.
+
+| Document | Its schemas are read as |
+|---|---|
+| [OpenAPI 3.0](https://spec.openapis.org/oas/v3.0.3#schema-object) | draft 4, with `nullable` |
+| [Swagger 2.0](https://spec.openapis.org/oas/v2.0#schema-object) | draft 4, without `anyOf`, `oneOf` and `not` |
+| [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0#schema-object) | the dialect its `jsonSchemaDialect` names, or 2020-12 where it names none |
+| any other version | not read: the declaration isn't used (HAR3153) |
+
+- **A file the document refers to** that names no `$schema` is read by OpenAPI 3.0's or Swagger 2.0's rules, as a service's is. `jsonSchemaDialect` speaks for its own document alone. So one file may be read by two sets of rules in one declaration.
+- **`$schema` and `$id`** count from 3.1 on. Before, OpenAPI has neither keyword.
+- **`nullable: true` allows null**, beside a `$ref` too, as for a service. The text allows it only beside a `type`, and another keyword there, such as `enum` or `allOf`, may still refuse null. Reading it wider never refuses a value that comes.
+- **Null is an error in three places** in any declared schema: at the top of a procedure's JSON (HAR3104), in a key of it that may be left out (HAR3110), and at the top of a column's, a parameter's or a function's JSON
+  (HAR3115). `nullable` is an error there only where the text itself surely allows null. Where only the wider reading does, or a keyword beside it or around it may refuse null, it is ignored, with a warning. On a rowset's row it is ignored, since a row is never null.
+- **`example`, `externalDocs`, `xml`, `discriminator` and `x-` keys** are annotations there, and give no warning.
+- **Whether the declaration allows a value** isn't said of a null where `nullable` is written, nor of anything that rests on a keyword the version lacks.
+
 **Alternatives.**
 
 - *Leave every schema with an address unread.* Simpler, but a pointer that starts there has one meaning in every draft.
@@ -49,4 +66,4 @@ where its own file holds a schema with that address. A draft 4 file's own `id`, 
 - *An error in place of the warning*, as for a `$ref` to the network. A project that runs today would stop, for a schema that may be right in every other part.
 - *A code of its own.* What the user sees and does is the same as for a dialect not read: the declaration isn't used, and the schema is what to change.
 
-**In the code:** `SchemaHome` and `SchemaAddresses` in Config, which `DeclaredSchema`, `DeclaredSchemaCheck` and `OpenApiSchemas` ask.
+**In the code:** `SchemaHome` and `SchemaAddresses` in Config, and `SchemaDialects.AtRoot` for an OpenAPI document, which `DeclaredSchema`, `DeclaredSchemaCheck` and `OpenApiSchemas` ask.

@@ -536,7 +536,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
         var (draft, unread) = SchemaDialects.At(document.Root, pointer);
         return unread is null
             ? draft
-            : throw new UntranslatableSchemaException($"\"$schema\" at {Place(document, unread.Pointer)} names {unread.Dialect}, a dialect of JSON Schema haruspex doesn't read: it reads {SchemaDialects.All}");
+            : throw new UntranslatableSchemaException($"\"{unread.Keyword.Name}\" at {Place(document, unread.Pointer)} names {unread.Dialect}, {unread.What}: it reads {SchemaDialects.All}");
     }
 
     /// <summary>Refuses a schema inside a document that gives itself an address, or, in an OpenAPI document, a dialect haruspex doesn't read.</summary>

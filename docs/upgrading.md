@@ -207,6 +207,20 @@ examples of what 0.1.0 does, not all of it:
     and `$ref`s that start at `#/components`. Remove the `$id`.
     Another is a draft 4 schema that a tool generated, where each property has an `id` such as `/properties/a`. A `$ref` to `#/definitions/s` under one names nothing by draft 4's rules. Remove each such `id`.
   - **In a service's document and its `unlisted`**, a `$ref` with the name of a file makes the response unknown where the same document holds a schema with that address.
+- **A schema you declare from an OpenAPI document is read by that document's version** ([decision 0291](decisions/0291-a-pointer-starts-at-the-nearest-schema-with-an-address.md)). Before, it was read as JSON Schema 2020-12.
+  - **`nullable: true` in OpenAPI 3.0 now allows null**, so a type that was never null may be. **It can also stop a run that passed**, where haruspex can't type a null:
+
+    | Error | Where the null is | What to do |
+    |---|---|---|
+    | [HAR3110](diagnostics/HAR3110.md) | a key of a procedure's declared JSON that isn't `required` | Make the key `required`, or remove `nullable`. |
+    | [HAR3104](diagnostics/HAR3104.md) | the whole of a procedure's declared JSON | Remove `nullable`. If the query may match no rows, use `"mayBeAbsent": true`. |
+    | [HAR3115](diagnostics/HAR3115.md) | the whole of a column's, a parameter's or a function's JSON | Remove `nullable`. A column with no value is NULL in SQL, which haruspex reads from the column. |
+
+    Where another keyword beside `nullable`, such as `enum` or `allOf`, may refuse null, haruspex ignores `nullable` there, with a warning (HAR3151), and the run goes on.
+
+    If you can't change the document, copy the schema into a file of its own, and declare that.
+  - **`const` in OpenAPI 3.0 or Swagger 2.0**, and `anyOf` and `oneOf` in Swagger 2.0, are no longer checked, with a warning (HAR3151), since that version doesn't have them.
+  - **In OpenAPI 3.1**, `jsonSchemaDialect` names the draft the schemas are read by. One haruspex doesn't read leaves the declaration unused ([HAR3153](diagnostics/HAR3153.md)). So does any other version of OpenAPI, 3.2 included.
 - **A numbered procedure** is read as its number 1 alone, and each other number (`get_order;2`) gives a warning ([HAR1025](diagnostics/HAR1025.md),
   [decision 0213](decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md)).
   - **One whose number 1 isn't in the source** has no function now. It had one with another number's parameters and results. Add the script that creates number 1.

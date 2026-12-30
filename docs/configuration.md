@@ -1231,6 +1231,12 @@ Declared results, declared columns, parameters, functions, endpoints and service
 in draft 4 is. Any other dialect isn't read, and a declaration that reaches one isn't used, with a warning ([HAR3153](diagnostics/HAR3153.md)): a column's JSON or an endpoint's response is unknown, as is a service's where its `unlisted` reaches one, and a parameter, a CLR function
 or a procedure's results are as if not declared ([decision 0289](decisions/0289-a-schema-is-read-by-the-draft-it-names.md)).
 
+**A schema in an OpenAPI document**, which a declaration's path or a `$ref` may point into, is read by that document's version ([decision 0291](decisions/0291-a-pointer-starts-at-the-nearest-schema-with-an-address.md)):
+
+- **OpenAPI 3.0 and Swagger 2.0** by draft 4's rules, so `const` isn't checked. In 3.0, `nullable: true` allows null. Swagger 2.0 has no `nullable`, `anyOf` or `oneOf`.
+- **OpenAPI 3.1** by the draft its `jsonSchemaDialect` names, or 2020-12.
+- **Any other version** isn't read, with HAR3153.
+
 The subset read:
 
 | Keyword | How it is read |

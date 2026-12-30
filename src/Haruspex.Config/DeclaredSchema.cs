@@ -68,6 +68,12 @@ internal sealed class DeclaredSchema
     /// <summary>The addresses of each file's schemas, by the file's root.</summary>
     private readonly Dictionary<JsonValue, SchemaAddresses> addresses = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>
+    /// The schemas that allow null only by OpenAPI 3.0's <c>nullable</c>: the warning that it is ignored, and whether its text surely allows null there
+    /// or only a wider reading does.
+    /// </summary>
+    private readonly Dictionary<JsonValue, (Diagnostic Ignored, bool ByText)> nulls = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>The draft the schema being read is in, by the nearest <c>$schema</c> around it.</summary>
     private SchemaDraft draft;
 
@@ -218,7 +224,7 @@ internal sealed class DeclaredSchema
         var irPath = $"results[{index.ToString(CultureInfo.InvariantCulture)}]";
         if (Node(start.Root, start.RootPath, irPath) is not var (type, nullable))
             return null;
-        if (nullable)
+        if (IsNull(start.Root, nullable))
         {
             Report(ConfigCodes.NullDocument, start.Root, start.RootPath, "the JSON document itself is never null; when a query may match no rows, use \"mayBeAbsent\": true.");
             return null;
@@ -238,7 +244,7 @@ internal sealed class DeclaredSchema
         var (root, rootPath) = top;
         if (Top() is not var (type, nullable))
             return null;
-        if (nullable && type is not IrAnyJson)
+        if (type is not IrAnyJson && IsNull(root, nullable))
         {
             Report(ConfigCodes.NullColumnJson, root, rootPath, "allows the JSON null at its top, which haruspex can't type in a column's text yet. A column with no value is NULL in SQL, which its own nullability says, so leave \"null\" out here.");
             return null;
@@ -258,7 +264,7 @@ internal sealed class DeclaredSchema
         var (root, rootPath) = top;
         if (Top() is not var (type, nullable))
             return null;
-        if (nullable && type is not IrAnyJson)
+        if (type is not IrAnyJson && IsNull(root, nullable))
         {
             Report(ConfigCodes.NullColumnJson, root, rootPath, "allows the JSON null at its top, which a parameter's JSON functions refuse (13609, as any bare scalar). A caller with no value sends NULL, which the parameter's own nullability says, so leave \"null\" out here.");
             return null;
@@ -277,7 +283,7 @@ internal sealed class DeclaredSchema
         var (root, rootPath) = top;
         if (Top() is not var (type, nullable))
             return null;
-        if (nullable && type is not IrAnyJson)
+        if (type is not IrAnyJson && IsNull(root, nullable))
         {
             Report(ConfigCodes.NullColumnJson, root, rootPath, "allows the JSON null at its top, which the server's JSON functions refuse in a function's text (13609, as any bare scalar). A function with no value returns NULL, which the value's own nullability says, so leave \"null\" out here.");
             return null;
@@ -306,7 +312,18 @@ internal sealed class DeclaredSchema
         var (pushed, outer) = (refs.Count, (draft, home));
         try
         {
-            return value is not JsonObjectValue entered || Enter(entered, at) ? Entered(value, at, irPath) : null;
+            if (value is not JsonObjectValue schema)
+                return Entered(value, at, irPath);
+            if (!Enter(schema, at))
+                return null;
+            nulls.Remove(schema);
+            var allowed = draft == SchemaDraft.OpenApi30 ? Nullable(schema, at) : null;
+            if (Entered(value, at, irPath) is not var (type, already))
+                return null;
+            if (already || allowed is not { } byNullable || type is IrAnyJson)
+                return (type, already);
+            nulls[schema] = byNullable;
+            return (type, true);
         }
         finally
         {
@@ -315,15 +332,76 @@ internal sealed class DeclaredSchema
     }
 
     /// <summary>
+    /// What OpenAPI 3.0's <c>nullable</c> says at a schema: null where it doesn't allow null; else the warning that it is ignored, for where null is an
+    /// error, and whether the text allows it too, which it does beside a type and no keyword that may refuse null.
+    /// </summary>
+    private (Diagnostic Ignored, bool ByText)? Nullable(JsonObjectValue schema, string at)
+    {
+        var members = Members(schema);
+        if (!members.TryGetValue("nullable", out var nullable) || nullable.Value is JsonOtherValue { Kind: System.Text.Json.JsonTokenType.False })
+            return null;
+        var place = new JsonLocation(Current.File, Child(at, "nullable"), nullable.Line, nullable.Column);
+        if (nullable.Value is not JsonOtherValue { Kind: System.Text.Json.JsonTokenType.True })
+        {
+            var unclear = ConfigCodes.UncheckedKeyword.At(place, "is neither true nor false, so null is allowed.");
+            if (!problems.Contains(unclear))
+                problems.Add(unclear);
+            return (unclear, false);
+        }
+
+        return members.ContainsKey("$ref")
+            ? (ConfigCodes.IgnoredBesideReference.At(place, "is ignored beside \"$ref\"."), false)
+            : (ConfigCodes.UncheckedKeyword.At(place, "allows null only beside a \"type\", and where no other keyword that applies there may refuse null, so it is ignored here."),
+                members.ContainsKey("type") && !MayRefuseNull(schema, "type"));
+    }
+
+    /// <summary>
+    /// Whether a keyword of <paramref name="schema"/>, other than <paramref name="but"/>, may refuse null. One that holds schemas may, since what they
+    /// say of null isn't asked: it decides only whether a null <c>nullable</c> allows is an error.
+    /// </summary>
+    private bool MayRefuseNull(JsonObjectValue schema, string but) => schema.Members.Any(m => m.Name != but && SchemaDialects.Has(draft, m.Name) && m switch
+    {
+        { Name: "type", Value: var type } => !(type is JsonStringValue { Value: "null" } || (type is JsonArrayValue types && types.Items.Any(t => t is JsonStringValue { Value: "null" }))),
+        { Name: "enum", Value: JsonArrayValue values } => !values.Items.Any(v => v is JsonOtherValue { Kind: System.Text.Json.JsonTokenType.Null }),
+        { Name: "const", Value: var only } => only is not JsonOtherValue { Kind: System.Text.Json.JsonTokenType.Null },
+        _ => m.Name is "allOf" or "anyOf" or "oneOf" or "not" or "if",
+    });
+
+    /// <summary>
+    /// Notes that null is allowed at <paramref name="schema"/> only by the <c>nullable</c> of <paramref name="from"/>, where each of these, which allow
+    /// it, does only by that; and where what is around them may refuse it, not by the text.
+    /// </summary>
+    private void Nulls(JsonValue schema, bool nullable, List<JsonValue> from, bool refused)
+    {
+        if (!nullable || from.Count == 0 || !from.TrueForAll(nulls.ContainsKey))
+            return;
+        var (ignored, byText) = nulls[from.Find(f => nulls[f].ByText) ?? from[0]];
+        nulls[schema] = (ignored, byText && !refused);
+    }
+
+    /// <summary>
+    /// Whether null, allowed at <paramref name="schema"/> as <see cref="Node"/> said, is allowed by the text and not only by OpenAPI 3.0's
+    /// <c>nullable</c> read wider than it: then <c>nullable</c> is ignored there, with a warning, since an error must not come from it.
+    /// </summary>
+    private bool IsNull(JsonValue schema, bool nullable)
+    {
+        if (!nullable || !nulls.TryGetValue(schema, out var by) || by.ByText)
+            return nullable;
+        if (!problems.Contains(by.Ignored))
+            problems.Add(by.Ignored);
+        return false;
+    }
+
+    /// <summary>
     /// Reads what follows by the draft <paramref name="schema"/> names in its own <c>$schema</c>, if any, and from its own address; false
     /// when it names a dialect haruspex doesn't read (reported).
     /// </summary>
     private bool Enter(JsonObjectValue schema, string at)
     {
-        if (SchemaDialects.Of(schema, draft) is { } own)
+        if (SchemaDialects.Of(schema, draft, Current.Root) is { } own)
         {
             draft = own;
-            if (!ReferenceEquals(schema, Current.Root) && SchemaDialects.HasAddresses(Current.Root))
+            if (!ReferenceEquals(schema, Current.Root) && SchemaDialects.IsJsonSchema(Current.Root))
                 home = home.In(schema, at, draft, known: true);
             return true;
         }
@@ -360,9 +438,12 @@ internal sealed class DeclaredSchema
     /// <summary>Marks the declaration unread, and says so where the dialect is named, once.</summary>
     private void NotRead(SchemaDocument document, SchemaDialects.Unread unread, string at) =>
         NotRead(
-            new JsonLocation(document.File, Child(at, "$schema"), unread.Keyword.Line, unread.Keyword.Column),
-            $"names {unread.Dialect} in $schema, a dialect of JSON Schema haruspex doesn't read",
-            $"names {unread.Dialect}, a dialect of JSON Schema haruspex doesn't read, so the declaration that reaches it isn't used. It reads {SchemaDialects.All}. Name the draft the schema is written in; without \"$schema\" it is read as 2020-12.");
+            new JsonLocation(document.File, Child(at, unread.Keyword.Name), unread.Keyword.Line, unread.Keyword.Column),
+            $"names {unread.Dialect} in {unread.Keyword.Name}, {unread.What}",
+            $"names {unread.Dialect}, {unread.What}, so the declaration that reaches it isn't used. It reads "
+            + (unread.IsVersion
+                ? "Swagger 2.0, and OpenAPI 3.0 and 3.1, whose \"openapi\" is a string such as \"3.0.3\"."
+                : $"{SchemaDialects.All}. Name the draft the schema is written in; without \"{unread.Keyword.Name}\" it is read as 2020-12."));
 
     /// <summary>Marks the declaration unread, for the reason <paramref name="why"/>, which follows the file's name, and reports <paramref name="message"/> once.</summary>
     private void NotRead(JsonLocation location, string why, string message)
@@ -387,7 +468,7 @@ internal sealed class DeclaredSchema
         switch (value)
         {
             case JsonOtherValue { Kind: System.Text.Json.JsonTokenType.True or System.Text.Json.JsonTokenType.False } boolean when !SchemaDialects.HasBooleans(draft):
-                Report(ConfigCodes.UncheckedKeyword, value, at, $"is {boolean.Text}, which is a schema in {SchemaDialects.Name(draft)} only for \"additionalProperties\" and \"additionalItems\", so the generated schema does not check it.");
+                Report(ConfigCodes.UncheckedKeyword, value, at, $"is {boolean.Text}, which is a schema in {SchemaDialects.Name(draft)} only for \"additionalProperties\"{(draft == SchemaDraft.Draft4 ? " and \"additionalItems\"" : "")}, so the generated schema does not check it.");
                 return (new IrAnyJson(), false);
 
             // true allows every value, as {} does; false allows none, which no column or result can hold.
@@ -397,7 +478,12 @@ internal sealed class DeclaredSchema
                 Report(ConfigCodes.NoType, value, at, "is false, which allows no value at all.");
                 return null;
             case JsonObjectValue withRef when Members(withRef).ContainsKey("$ref"):
-                return Follow(withRef, at) is var (definition, definitionPath) ? Node(definition, definitionPath, irPath) : null;
+                // The keywords beside a reference apply from 2019-09 on. Asked first, since following it reads on by the target's draft.
+                var refused = draft >= SchemaDraft.Draft201909 && MayRefuseNull(withRef, "$ref");
+                if (Follow(withRef, at) is not var (definition, definitionPath) || Node(definition, definitionPath, irPath) is not { } followed)
+                    return null;
+                Nulls(withRef, followed.Nullable, [definition], refused);
+                return followed;
             case JsonObjectValue schema:
                 return Schema(schema, at, irPath);
             default:
@@ -409,10 +495,10 @@ internal sealed class DeclaredSchema
     private (IrType Type, bool Nullable)? Schema(JsonObjectValue schema, string at, string irPath)
     {
         var members = Members(schema);
-        if (members.TryGetValue("const", out var constant) && !SchemaDialects.Has(draft, "const"))
+        if (schema.Members.FirstOrDefault(m => m.Name is "const" or "anyOf" or "oneOf" && !SchemaDialects.Has(draft, m.Name)) is { } lacked)
         {
-            Report(ConfigCodes.UncheckedKeyword, constant, Child(at, "const"), $"is no keyword of {SchemaDialects.Name(draft)}, which \"$schema\" names, so the generated schema does not check it.");
-            return Schema(Without(schema, "const"), at, irPath);
+            Report(ConfigCodes.UncheckedKeyword, lacked, Child(at, lacked.Name), $"is no keyword of {SchemaDialects.Name(draft)}, which the schema is read by, so the generated schema does not check it.");
+            return Schema(Without(schema, lacked.Name), at, irPath);
         }
 
         if (members.ContainsKey("anyOf") || members.ContainsKey("oneOf"))
@@ -566,6 +652,7 @@ internal sealed class DeclaredSchema
         }
 
         var variants = new List<IrType>();
+        var sources = new List<JsonValue>();
         var nullable = false;
         for (var i = 0; i < list.Items.Count; i++)
         {
@@ -573,9 +660,10 @@ internal sealed class DeclaredSchema
             var branchPath = ConfigPath.Index(branchesPath, i);
 
             // A branch of null alone, as a nullable value's schema is often written, makes the union nullable and adds no variant.
-            if (branch is JsonObjectValue only && SchemaDialects.Of(only, draft) is not null && Types(only, branchPath) is ["null"] && only.Members.All(m => m.Name == "type" || Annotates(m.Name)))
+            if (branch is JsonObjectValue only && SchemaDialects.Of(only, draft, Current.Root) is not null && Types(only, branchPath) is ["null"] && only.Members.All(m => m.Name == "type" || Annotates(m.Name)))
             {
                 nullable = true;
+                sources.Add(branch);
                 continue;
             }
 
@@ -583,7 +671,12 @@ internal sealed class DeclaredSchema
                 return null;
             variants.Add(type);
             nullable |= branchNullable;
+            if (branchNullable)
+                sources.Add(branch);
         }
+
+        // oneOf refuses a value two branches allow, null too.
+        Nulls(schema, nullable, sources, refused: MayRefuseNull(schema, keyword) || (keyword == "oneOf" && sources.Count > 1));
 
         if (variants.Count == 0)
         {
@@ -751,7 +844,7 @@ internal sealed class DeclaredSchema
             return new IrField(key.Name, type, IrPresence.Always, because);
         if (column)
             return new IrField(key.Name, type, IrPresence.Optional, because);
-        if (!nullable)
+        if (!IsNull(key.Value, nullable))
             return new IrField(key.Name, type, IrPresence.OmittedWhenNull, [Declared]);
         Report(ConfigCodes.OptionalAndNullable, key.Value, keyPath, "may be both left out and null, which haruspex can't express yet: FOR JSON leaves a null out, so make the key required, or not nullable.");
         return null;
@@ -811,7 +904,7 @@ internal sealed class DeclaredSchema
 
             if (!isInclusive && !SchemaDialects.HasExclusiveBounds(draft))
             {
-                Report(ConfigCodes.UncheckedKeyword, member, Child(at, keyword), $"is a number, and {SchemaDialects.Name(draft)}, which \"$schema\" names, takes only true or false here, so the generated schema does not check it.");
+                Report(ConfigCodes.UncheckedKeyword, member, Child(at, keyword), $"is a number, and {SchemaDialects.Name(draft)}, which the schema is read by, takes only true or false here, so the generated schema does not check it.");
                 continue;
             }
 
@@ -885,8 +978,15 @@ internal sealed class DeclaredSchema
     /// </summary>
     private const int MostStepPlaces = 1000;
 
-    /// <summary>Whether a keyword refuses no value: an annotation, or a schema's address, which is <c>id</c> in draft 4.</summary>
-    private bool Annotates(string keyword) => Annotations.Contains(keyword) || (keyword == "id" && draft == SchemaDraft.Draft4);
+    /// <summary>
+    /// Whether a keyword refuses no value: an annotation, OpenAPI's own included, a schema's address, which is <c>id</c> in draft 4, or OpenAPI
+    /// 3.0's <c>nullable</c>, which <see cref="Nullable"/> reads.
+    /// </summary>
+    private bool Annotates(string keyword) =>
+        Annotations.Contains(keyword)
+        || (keyword == "id" && draft == SchemaDraft.Draft4)
+        || (keyword == "nullable" && draft == SchemaDraft.OpenApi30)
+        || SchemaDialects.IsOpenApiAnnotation(keyword, draft, Current.Root);
 
     /// <summary>Warns of each keyword that is neither read nor an annotation: it is not checked.</summary>
     private void Keywords(JsonObjectValue schema, string at)
@@ -941,14 +1041,14 @@ internal sealed class DeclaredSchema
             var name = Uri.UnescapeDataString(location);
             if (from.Inside)
                 return Doubtful(at, target, $" from a schema with an address of its own (\"{SchemaAddresses.Name(from.Draft)}\"), which a file is found from", "Remove that address, or write the schema where the reference is.");
-            if (!SharePath.Is(name) && Addresses(document).Holds(location, Path.GetFullPath(Path.Combine(folder, name)) == Path.GetFullPath(document.File)))
+            if (!SharePath.Is(name) && !SchemaDialects.IsOpenApi(draft) && Addresses(document).Holds(location, Path.GetFullPath(Path.Combine(folder, name)) == Path.GetFullPath(document.File)))
                 return Doubtful(at, target, ", which is the address of a schema in the same file too", "Refer to that schema by a pointer, such as #/$defs/person, or give the file another name.");
 
             // Relative to the folder of the document it is written in: a schema file's, or the config file's.
             if (files.Load(folder, name, at, location, byUser: false) is not { } loaded)
                 return null;
             read.Add(loaded.File);
-            (document, from) = (loaded, SchemaHome.Of(loaded));
+            (document, from) = (loaded, SchemaHome.Of(loaded, draft));
         }
 
         if (from.Doubt is { } doubt)
@@ -961,7 +1061,7 @@ internal sealed class DeclaredSchema
             return null;
         }
 
-        if (Addresses(document).Shared(from.Address))
+        if (!SchemaDialects.IsOpenApi(from.Draft) && Addresses(document).Shared(from.Address))
             return Doubtful(at, target, " from an address two schemas of the file have, so where the pointer starts isn't sure", "Give each schema an address of its own, or none.");
         if (refs.Any(r => ReferenceEquals(r.Target, value)))
         {
