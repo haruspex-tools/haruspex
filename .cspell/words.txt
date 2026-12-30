@@ -51,6 +51,7 @@ decryptbykeyautoasymkey
 decryptbykeyautocert
 decryptbypassphrase
 dflt
+dirtree
 dropextendedproperty
 dropserver
 encryptbyasymkey
@@ -111,6 +112,7 @@ maxvalue
 minvalue
 msforeachdb
 msoledbsql
+msver
 namespaceuri
 nchar
 nestlevel
@@ -203,8 +205,11 @@ switchoffset
 symkeyproperty
 sysdatetime
 sysdatetimeoffset
+sysfiles
 syslanguages
 sysname
+sysobjects
+sysusers
 sysutcdatetime
 tablesample
 Tamazight

@@ -72,7 +72,16 @@ public static class SystemProcedures
             ["It_returns_no_result_set_and_its_return_code_is_0_for_a_2xx_status_and_the_status_otherwise"]),
     ];
 
-    /// <summary>The entry for a procedure named <paramref name="name"/> (its last part), or null.</summary>
-    public static SystemProcedure? Find(string name) =>
-        All.FirstOrDefault(p => p.Name.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+    /// <summary>
+    /// The entry for the procedure that <paramref name="name"/>, a call's last part, surely names without a schema or in <c>dbo</c> or <c>sys</c>; null where
+    /// it names none, or only may.
+    /// </summary>
+    /// <param name="name">The name as written.</param>
+    /// <param name="names">How the database the call names it in compares names.</param>
+    /// <param name="inSys">Whether the call surely names it in <c>sys</c>, where no object is a project's, so that a name that only may be this one runs it or fails.</param>
+    public static SystemProcedure? Find(string name, NameComparison names, bool inSys)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        return All.FirstOrDefault(p => inSys ? names.May(p.Name.Name, name) : names.Is(p.Name.Name, name));
+    }
 }

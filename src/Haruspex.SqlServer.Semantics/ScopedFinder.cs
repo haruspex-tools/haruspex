@@ -201,7 +201,7 @@ internal abstract class ScopedFinder(DatabaseModel model, SchemaSearch search, D
     }
 
     private Table? Table(SchemaObjectName name) =>
-        name.DatabaseIdentifier is not null || name.ServerIdentifier is not null ? null
+        name.DatabaseIdentifier is not null || name.ServerIdentifier is not null || Model.ServerNames.Taking(name.SchemaIdentifier?.Value, name.BaseIdentifier.Value) is not null ? null
         : name.SchemaIdentifier is { Value: var schema } ? Model.FindTable(new ObjectName(schema, name.BaseIdentifier.Value))
         : ctes.Any(c => Model.Names.Compare(c, name.BaseIdentifier.Value) != NameMatch.Different) ? null
         : DefinitionReads.Found(Model, name.BaseIdentifier.Value, Search) as Table;

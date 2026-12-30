@@ -103,7 +103,7 @@ public sealed partial class Binder
                 return Level.Not($"its source reads {text} TABLESAMPLE, which is not followed");
             if (Temporary(named.SchemaObject) is { } temporary)
                 return Level.Not($"its source reads the temporary table {temporary}, which is not followed");
-            if (ResolveWritten(named.SchemaObject) is not [var name] || Model.FindTableRedefinition(name) is not null || Model.FindTable(name) is not { } table)
+            if (TableWritten(named.SchemaObject) is not { } table)
                 return Level.Not($"its source reads {text}, which is not one table of the project (a view, a synonym, a table defined elsewhere or more than one)");
             if (table.IsGraph || table.Columns.Any(c => c.IsHidden || c.IsColumnSet))
                 return Level.Not($"{text} has columns a star leaves out or adds, which are not followed through a CTE");

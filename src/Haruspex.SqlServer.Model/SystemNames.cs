@@ -12,7 +12,9 @@ public static class SystemNames
     public static bool May(string written, string name)
     {
         ArgumentNullException.ThrowIfNull(written);
-        // Full-width characters are made plain first, or a name all in them may be any other as long.
-        return NameComparison.Server.May(string.Concat(written.Select(c => c is >= '\uFF01' and <= '\uFF5E' ? (char)(c - '\uFF01' + '!') : c)), name);
+        return NameComparison.Server.May(Plain(written), name);
     }
+
+    /// <summary>A name with each full-width character made the plain one it stands for, without which a name all in them may be any other as long.</summary>
+    internal static string Plain(string written) => string.Concat(written.Select(c => c is >= '\uFF01' and <= '\uFF5E' ? (char)(c - '\uFF01' + '!') : c));
 }

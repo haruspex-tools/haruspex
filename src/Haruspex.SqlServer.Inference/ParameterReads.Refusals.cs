@@ -809,7 +809,7 @@ internal static partial class ParameterReads
 
             public override void Visit(FunctionCall node)
             {
-                if (FunctionSummaries.Callee(node) is { } name && model.FindFunction(name) is { } callee)
+                if (FunctionSummaries.Callee(node) is { } name && model.FindCalled(name) is { } callee)
                     Called.Add(callee);
             }
         }

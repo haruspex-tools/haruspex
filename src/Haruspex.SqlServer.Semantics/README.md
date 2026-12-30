@@ -39,7 +39,8 @@ flowchart LR
   resolves to a parameter, a variable the body declares or neither (`VariableResolution`), from what the whole body declares
   (`BodyDeclarations`). A name written without a schema means what `SchemaNames.Resolve` decides (one object, several or none), for every kind of
   name, by where it is written (`SchemaSearch`): in a module's definition, its own schema and then `dbo`; elsewhere, and in an
-  `EXEC`, the caller's default schema and then `dbo`. A window an `OVER` clause names is resolved through its query's `WINDOW` clause, and through the windows each is
+  `EXEC`, the caller's default schema and then `dbo`. A name that SQL Server keeps for an object of its own, such as `sysfiles`, never means the project's in
+  `dbo` or without a schema, which `ServerNames` says first ([decision 0290](../../docs/decisions/0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md)). A window an `OVER` clause names is resolved through its query's `WINDOW` clause, and through the windows each is
   defined on, by `NamedWindows`, into the partition, order and frame it is computed over (`ResolvedWindow`).
 - **What a piece of SQL touches.** `WrittenNames` gives every name in it: what is done to it (read, written, run or only named), each object it may mean, and whether that
   is sure. `Binder` stops at what it can't model, and this doesn't: what can't be followed, such as SQL built at run time, is given with its reason. A closed list says what each

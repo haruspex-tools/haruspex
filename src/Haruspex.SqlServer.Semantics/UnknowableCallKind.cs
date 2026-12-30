@@ -10,8 +10,9 @@ public enum UnknowableCallKind
     ProcedureVariable,
 
     /// <summary>
-    /// A name starting <c>sp_</c> or <c>xp_</c>. SQL Server runs its own procedure of that name if it has one, whatever the
-    /// schema written and whatever the database defines (observed), and which it has is not known here.
+    /// A name starting <c>sp_</c> or <c>xp_</c>, or one of the server's own functions, without a schema or in <c>dbo</c> or <c>sys</c>. SQL Server
+    /// runs its own procedure of that name if it has one, whatever the database defines (<see cref="Model.ServerNames"/>), and which it
+    /// has is not known here.
     /// </summary>
     SystemProcedure,
 

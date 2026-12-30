@@ -102,7 +102,10 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
             return;
         }
 
-        Add(parts, name, use, operations, Meaning(parts, name, mayBeOfAnotherKind, ofCaller), how, makes, allColumns, isSure);
+        var meaning = Meaning(parts, name, mayBeOfAnotherKind, ofCaller);
+        if (use is NameUse.Reads or NameUse.Executes || (operations & (WriteOperations.Insert | WriteOperations.Update | WriteOperations.Delete)) != 0)
+            meaning = Used(parts, meaning);
+        Add(parts, name, use, operations, meaning, how, makes, allColumns, isSure);
     }
 
     /// <summary>An object whose definition the statement changes.</summary>
@@ -247,14 +250,15 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
             return;
         }
 
+        var meaning = Used(parts, Meaning(parts, name));
         var isSystems = parts is { Server: null, Database: null }
-            && (parts.Schema is { } schema ? SystemViews.IsSystemSchema(schema, Model.Names) : NamingFunctions.IsListed(parts.Name));
+            && (parts.Schema is { } schema ? SystemViews.IsSystemSchema(schema, Model.Names) : NamingFunctions.IsListed(parts.Name) || IsServersFunction(parts));
         if (isSystems)
         {
             BuiltIn(name.BaseIdentifier);
 
             // Without a schema, one the project defines may be what is called.
-            if (parts.Schema is null && Meaning(parts, name).Kind != MeaningKind.Defined)
+            if (parts.Schema is null && meaning.Kind != MeaningKind.Defined && NamingFunctions.IsListed(parts.Name))
             {
                 Claim(name);
                 return;
@@ -790,11 +794,14 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         if (isNumbered)
             Unfollowed(UnfollowedReason.ProcedureNumber, parts.ToString(), name);
 
-        // Where both the server and the project have one of the name, which of them runs is not settled here, so both are kept.
-        var maySystems = MayBeSystems(parts);
+        // Where the server may have one of the name, as some versions do, which of them runs is not settled here, so both are kept.
+        var found = Meaning(parts, name, ofCaller: true);
+        var meaning = Used(parts, found);
+        var maySystems = MayBeSystems(parts, found);
         if (maySystems)
             Unfollowed(SystemNames.May(parts.Name, "sp_executesql") ? UnfollowedReason.DynamicSql : UnfollowedReason.SystemProcedure, parts.Name, name);
-        var meaning = Meaning(parts, name, ofCaller: true);
+        if (IsServersFunction(parts))
+            BuiltIn(name.BaseIdentifier);
         if (maySystems && meaning.Kind == MeaningKind.Missing)
             return;
         Add(parts, name, NameUse.Executes, WriteOperations.None, meaning, isSure: !isNumbered && !maySystems);
@@ -802,16 +809,22 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
     }
 
     /// <summary>Whether a name may be of one of the server's own procedures, which any database's <c>dbo</c> and <c>sys</c> seem to have.</summary>
-    private bool MayBeSystems(NameParts parts)
+    /// <param name="parts">The name.</param>
+    /// <param name="found">What it means among the project's objects.</param>
+    private bool MayBeSystems(NameParts parts, NameMeaning found)
     {
         if (parts.Schema is { } schema && !NameComparison.Folds(schema, "dbo") && !SystemViews.IsSystemSchema(schema, Model.Names))
+            return false;
+
+        // The server has no extended procedure in dbo, so one the project has there is what runs (observed).
+        if (parts.Schema is not null && found is { Kind: MeaningKind.Defined, IsSure: true } && !Model.Names.May(parts.Name[..Math.Min(3, parts.Name.Length)], "sp_"))
             return false;
         return parts.Name.Length > 3 && (SystemNames.May(parts.Name[..3], "sp_") || SystemNames.May(parts.Name[..3], "xp_"));
     }
 
     private void Call(NameParts parts, TSqlFragment at)
     {
-        Add(parts, at, NameUse.Executes, WriteOperations.None, Meaning(parts, at, mayBeOfAnotherKind: true));
+        Add(parts, at, NameUse.Executes, WriteOperations.None, Used(parts, Meaning(parts, at, mayBeOfAnotherKind: true)));
         Elsewhere(parts, at);
     }
 
@@ -892,6 +905,24 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         parts.Server is null && parts.Name.StartsWith('#')
             ? Temporary(parts.Name, at)
             : resolver.Object(parts, ofCaller ? SchemaSearch.Caller : SearchAt(at), mayBeOfAnotherKind);
+
+    /// <summary>
+    /// What a name means where it is read, written or run, given what it means among the project's objects: the server's own where it surely is one of the
+    /// compatibility views, which each version read has. Any other name the server keeps (<see cref="ServerNames"/>) may be one this server lacks, and then means the
+    /// project's, so that stays, as a doubt: an edge too many is one a reader can check, and one too few isn't there to see.
+    /// </summary>
+    private NameMeaning Used(NameParts parts, NameMeaning meaning)
+    {
+        if (parts.Server is not null || meaning is { Kind: MeaningKind.System } or { Kind: MeaningKind.Elsewhere, Objects.Count: 0 } || Model.ServerNames.Taking(parts.Schema, parts.Name) is not { } taking)
+            return meaning;
+        if (!taking.IsSure || taking.Kind != ServerNameKind.View)
+            return meaning with { IsSure = false };
+        return meaning.Kind == MeaningKind.Elsewhere ? meaning with { Objects = [], Wanted = [], MayBeAny = false } : new NameMeaning(MeaningKind.System) { IsSure = true };
+    }
+
+    /// <summary>Whether a call of a name may be of a function of the server's that <see cref="ServerNames"/> lists.</summary>
+    private bool IsServersFunction(NameParts parts) =>
+        parts is { Server: null, Database: null } && Model.ServerNames.Taking(parts.Schema, parts.Name) is { Kind: ServerNameKind.Function };
 
     private NameMeaning Temporary(string name, TSqlFragment at) => new(MeaningKind.TemporaryTable) { IsOwn = own.HasTable(name, StatementOf(at)) };
 

@@ -89,7 +89,7 @@ internal sealed partial class Typer
         };
         if (!hides)
             return null;
-        return FunctionSummaries.Callee(call) is { } callee && model.FindFunction(callee) is { } function
+        return FunctionSummaries.Callee(call) is { } callee && model.FindCalled(callee) is { } function
             ? summaries.ReadsMasked(function)
             : Taken($"{Text(call)}, a call of a function that isn't found,");
 
@@ -139,7 +139,7 @@ internal sealed partial class Typer
                 "CHOOSE" => call.Parameters.Skip(1),
                 _ => Arguments(call, BuiltInFunctions.Named(name)?.KeywordArgument),
             },
-            FunctionCall call => [FunctionSummaries.Callee(call) is { } callee && model.FindFunction(callee) is not null ? null : Target(call.CallTarget), .. Arguments(call, null), .. PathOf(call) is { } path ? ColumnsInPath(path) : []],
+            FunctionCall call => [FunctionSummaries.Callee(call) is { } callee && model.FindCalled(callee) is not null ? null : Target(call.CallTarget), .. Arguments(call, null), .. PathOf(call) is { } path ? ColumnsInPath(path) : []],
             UserDefinedTypePropertyAccess property => [Target(property.CallTarget)],
 
             // A column's property is parsed as a column with a part too many: r.place.Lat.
@@ -284,7 +284,7 @@ internal sealed partial class Typer
     /// the function's, whose mask <see cref="HiddenFunction"/> counts.
     /// </summary>
     private bool IsColumnsMethod(FunctionCall call, ReadScope scope) =>
-        FunctionSummaries.Callee(call) is { } callee && model.FindFunction(callee) is null
+        FunctionSummaries.Callee(call) is { } callee && model.FindCalled(callee) is null
         && call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier: var parts } && AsColumn(parts) is { } column
         && binder.Resolve(column, scope.Bound) is not Unresolved;
 

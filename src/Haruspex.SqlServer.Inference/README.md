@@ -1196,7 +1196,7 @@ reason of its own, unless the call declares them (`WITH RESULT SETS`, above) or 
 |---|---|
 | `EXEC (@sql)`, `EXEC (N'…')`, `sp_executesql` | `dynamic-sql` |
 | `EXEC @name` | `procedure-variable` |
-| A name starting `sp_` or `xp_` | `system-procedure`. SQL Server runs its own procedure of that name if it has one, whatever schema is written and whatever the database defines (`A_system_procedures_name_runs_the_system_procedure_whatever_the_project_defines`), and which it has is not known here, so even a procedure of the project named so is not followed. One the catalogue lists is followed instead (below) |
+| A name starting `sp_` or `xp_`, without a schema or in `dbo` or `sys` | `system-procedure`. SQL Server runs its own procedure of that name if it has one, whatever the database defines (`A_system_procedures_name_runs_the_system_procedure_whatever_the_project_defines`), and which it has is not known here, so even a procedure of the project named so is not followed. Two are: `dbo.xp_…`, which means the project's, and one the catalogue lists (below). In another schema the name is the project's ([decision 0290](../../docs/decisions/0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md)) |
 | Another database, a linked server (`AT`), `OPENDATASOURCE`, a synonym, a number other than 1 of a numbered procedure (`EXEC dbo.p;2`), or no such procedure | `missing-procedure` |
 | An unqualified name that more than one schema has | `ambiguous-procedure` |
 | A CLR procedure | `external-code` |
@@ -1204,7 +1204,7 @@ reason of its own, unless the call declares them (`WITH RESULT SETS`, above) or 
 | A procedure changed after its definition by another script, whose order the source doesn't give (within one script, the definition that stands is read: [decision 0080](../../docs/decisions/0080-the-last-definition-in-a-script-stands.md)) | `redefined` |
 
 **The catalogue of system procedures** (Semantics' `SystemProcedures`, data with an observation test per entry in
-`ExecObservationTests`) lists those whose calls are followed, by name whatever the schema written: what each returns, its
+`ExecObservationTests`) lists those whose calls are followed, where the name surely is that procedure's and is written without a schema or in `dbo` or `sys`: what each returns, its
 return code and its parameters, which `Each_system_procedure_of_the_catalogue_has_the_parameters_it_lists` checks against
 `sys.all_parameters`. `sp_getapplock` and `sp_releaseapplock` return no result set and an `int`
 (`Sp_getapplock_and_sp_releaseapplock_return_no_result_set_and_an_int`), so a call of either adds nothing to the caller's results

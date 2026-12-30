@@ -103,7 +103,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         var parameters = Typer.Parameters(model, procedure)
             .Zip(procedure.Parameters, (shape, parameter) => summaries.DeclaredParameters.Content(parameter) is { } content ? shape with { Content = content } : shape)
             .ToList();
-        if (Unwalkable(procedure) is { } why)
+        if ((NotWhatRuns(model, procedure) ?? Unwalkable(procedure)) is { } why)
             return new ProcedureAnalysis([.. parameters.Select(p => Left(p, why, null) is { } left ? p with { Type = left } : p)], null, why, []);
 
         // Whether a NULL argument fails every call, for each input parameter: a walk of its own (Walker.Refusals.cs), of the
@@ -199,6 +199,15 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
 
         return Assumed(callee, context, at);
     }
+
+    /// <summary>
+    /// Why a call of a procedure by its name may run another definition than the one read, so that neither its parameters' types nor its results are
+    /// claimed: a script changes it, or its name may mean the server's own procedure. Null where it surely runs this one.
+    /// </summary>
+    internal static UnknownShape? NotWhatRuns(DatabaseModel model, Procedure procedure) =>
+        procedure.Redefinition is { } change ? new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(change), change.At)
+        : model.ServerNames.Taking(procedure.Name) is { } servers ? new UnknownShape(IrUnknownReason.SystemProcedure, servers.Why(procedure.Name.ToString()), procedure.Span.Start)
+        : null;
 
     /// <summary>
     /// Why a procedure cannot be walked at all: a CLR procedure, an encrypted one whose text the source lacks, one changed after its definition, or

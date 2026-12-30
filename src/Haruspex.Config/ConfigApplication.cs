@@ -32,6 +32,10 @@ public static class ConfigApplication
     /// </param>
     /// <param name="calledDirectly">The procedures with declared results that a selected procedure or a query file calls directly; none when null.</param>
     /// <param name="calledOtherwise">Those one calls under <c>WITH RESULT SETS</c> or <c>INSERT … EXEC</c>, where declared results have no effect; none when null.</param>
+    /// <param name="isServers">
+    /// Whether a procedure's name surely means one of the server's own, so that the document leaves it out: a config file may name it, and a
+    /// message says why its entry does nothing. Null where none does.
+    /// </param>
     /// <returns>The document with the config applied and every name settled, with any warnings; or every problem found.</returns>
     public static Outcome<IrDocument> Apply(
         IrDocument document,
@@ -43,13 +47,14 @@ public static class ConfigApplication
         IReadOnlyList<QueryFile>? queries = null,
         Func<string, ObjectName?>? holder = null,
         IReadOnlyCollection<ObjectName>? calledDirectly = null,
-        IReadOnlyCollection<ObjectName>? calledOtherwise = null)
+        IReadOnlyCollection<ObjectName>? calledOtherwise = null,
+        Func<ObjectName, bool>? isServers = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(procedures);
         // A canonical set carries its fold, so an override that makes a set exact drops it, and declared results bring theirs.
-        return new ConfigApplying(document, config, procedures, selectedByFile, from => Import(from, config.Directory, outputDirectory), declaredDocument, queries ?? [], holder ?? (_ => null), calledDirectly ?? [], calledOtherwise ?? []).Apply();
+        return new ConfigApplying(document, config, procedures, selectedByFile, from => Import(from, config.Directory, outputDirectory), declaredDocument, queries ?? [], holder ?? (_ => null), calledDirectly ?? [], calledOtherwise ?? [], isServers ?? (_ => false)).Apply();
     }
 
     /// <summary>

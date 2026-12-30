@@ -257,4 +257,40 @@ public class WrittenNamesTests
     }
 
     private static string Read(string sql) => string.Join(" | ", WrittenNamesReader.Read(sql));
+
+    // ---- A name the server keeps ----
+
+    private const string Kept = """
+        CREATE TABLE dbo.sysfiles (id int NOT NULL);
+        GO
+        CREATE TABLE apiary.sysfiles (id int NOT NULL);
+        GO
+        CREATE FUNCTION dbo.fn_helpcollations () RETURNS TABLE AS RETURN SELECT 1 AS id;
+        GO
+        CREATE PROCEDURE dbo.sp_who AS SELECT 1 AS one;
+        GO
+        CREATE PROCEDURE apiary.sp_who AS SELECT 1 AS one;
+        GO
+        CREATE PROCEDURE dbo.xp_dirtree AS SELECT 1 AS one;
+        """;
+
+    [Theory]
+    // Observed: ServerNameObservationTests. A read and a write of rows reach the server's own view; a definition
+    // means the project's. A procedure or a function is one that another version may lack, so the project's stays, as a doubt.
+    [InlineData("SELECT f.id FROM dbo.sysfiles AS f", "reads dbo.sysfiles: System")]
+    [InlineData("SELECT f.id FROM sysfiles AS f", "reads sysfiles: System")]
+    [InlineData("SELECT f.id FROM apiary.sysfiles AS f", "reads apiary.sysfiles")]
+    [InlineData("SELECT f.id FROM other.dbo.sysfiles AS f", "reads other.dbo.sysfiles: elsewhere")]
+    [InlineData("INSERT dbo.sysfiles (id) VALUES (1)", "writes (Insert) dbo.sysfiles: System")]
+    [InlineData("TRUNCATE TABLE dbo.sysfiles", "writes (Truncate) dbo.sysfiles")]
+    [InlineData("DROP TABLE dbo.sysfiles", "writes (Define) dbo.sysfiles")]
+    [InlineData("SELECT f.id FROM dbo.fn_helpcollations() AS f", "executes dbo.fn_helpcollations")]
+    [InlineData("SELECT f.id FROM fn_helpcollations() AS f", "executes dbo.fn_helpcollations?")]
+    [InlineData("EXEC dbo.sp_who", "executes dbo.sp_who? | ! SystemProcedure sp_who")]
+    [InlineData("EXEC sp_who", "executes apiary.sp_who, dbo.sp_who? | ! SystemProcedure sp_who")]
+    [InlineData("EXEC apiary.sp_who", "executes apiary.sp_who")]
+    [InlineData("EXEC dbo.xp_dirtree", "executes dbo.xp_dirtree")]
+    [InlineData("EXEC xp_dirtree", "executes dbo.xp_dirtree? | ! SystemProcedure xp_dirtree")]
+    public void A_name_the_server_keeps_is_surely_the_servers_only_for_its_views(string sql, string expected) =>
+        Assert.Equal(expected, string.Join(" | ", WrittenNamesReader.Read(sql, model: WrittenNamesReader.Model(Kept))));
 }

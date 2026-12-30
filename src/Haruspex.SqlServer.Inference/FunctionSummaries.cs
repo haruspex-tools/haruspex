@@ -91,9 +91,15 @@ internal sealed class FunctionSummaries
     /// <param name="summaries">What a body this reads may ask of the document's other objects.</param>
     public OneOf Find(ObjectName name, SourceLocation at, Summaries summaries)
     {
-        var function = model.FindFunction(name);
+        var function = model.FindCalled(name);
         if (function is null)
-            return new OneOf(null, new UnknownShape(IrUnknownReason.UnsupportedExpression, $"{name} is not a function of the project.", at));
+        {
+            return new OneOf(null, new UnknownShape(
+                IrUnknownReason.UnsupportedExpression,
+                model.ServerNames.Taking(name) is { } servers ? servers.Why(name.ToString()) : $"{name} is not a function of the project.",
+                at));
+        }
+
         if (function.Redefinition is { } redefinition)
             return new OneOf(null, new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(redefinition), redefinition.At));
         if (function is not ScalarFunction scalar)
@@ -445,7 +451,7 @@ internal sealed class FunctionSummaries
             scalars.TryAdd(function.Name, function);
         var calls = scalar.ToDictionary(
             f => f.Name,
-            f => (f.Body is SqlBody body ? Kept(f, body.Statements) : []).Where(c => model.FindFunction(c) is ScalarFunction).Distinct().ToList());
+            f => (f.Body is SqlBody body ? Kept(f, body.Statements) : []).Where(c => model.FindCalled(c) is ScalarFunction).Distinct().ToList());
 
         var index = 0;
         var indexes = new Dictionary<ObjectName, int>();

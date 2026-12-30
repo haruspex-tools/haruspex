@@ -64,7 +64,7 @@ public static class DefinitionReads
         if (target.Database is { } database)
         {
             return !IsUnmaskedTable(model, database, target.Schema, target.Name)
-                && !(target.Schema is { } schema && model.Databases.GetValueOrDefault(database)?.FindFunction(new ObjectName(schema, target.Name)) is ScalarFunction);
+                && !(target.Schema is { } schema && model.Databases.GetValueOrDefault(database)?.FindCalled(new ObjectName(schema, target.Name)) is ScalarFunction);
         }
 
         return target.Schema is { } own ? !IsHere(model, new ObjectName(own, target.Name)) : Found(model, target.Name, SchemaSearch.Within(synonym)) is null;
@@ -111,18 +111,18 @@ public static class DefinitionReads
 
     /// <summary>Whether <paramref name="name"/> is an object of this database, one definition of it, that no statement of the source replaces.</summary>
     private static bool IsHere(DatabaseModel model, ObjectName name) =>
-        model.Replaced(NameSet.Objects, name) is null && model.FindTableRedefinition(name) is null
+        model.ServerNames.Taking(name) is null && model.Replaced(NameSet.Objects, name) is null && model.FindTableRedefinition(name) is null
         && (model.FindTable(name) is not null || model.FindReadable(name) is not null || model.FindFunction(name) is not null || model.FindProcedure(name) is not null);
 
     /// <summary>The one object of this database a name without a schema surely means, looked for where <paramref name="search"/> says; null when none is.</summary>
     internal static SchemaObject? Found(DatabaseModel model, string name, SchemaSearch search) =>
-        SchemaNames.Resolve([.. model.Tables, .. model.Readable], name, search, model.NameChangesIn(NameSet.Objects), model.Names) is OneObject { Named: var found } && IsHere(model, found.Name) ? found : null;
+        model.ServerNames.Taking(null, name) is null && SchemaNames.Resolve([.. model.Tables, .. model.Readable], name, search, model.NameChangesIn(NameSet.Objects), model.Names) is OneObject { Named: var found } && IsHere(model, found.Name) ? found : null;
 
     /// <summary>Whether a name of another database the source holds is a table there, without a masked column.</summary>
     private static bool IsUnmaskedTable(DatabaseModel model, string database, string? schema, string name) =>
         !string.IsNullOrEmpty(schema)
         && (SystemViews.IsSystemSchema(schema, SystemViews.NamesIn(model, database))
-            || (model.Databases.TryGetValue(database, out var other) && other.FindTable(new ObjectName(schema, name)) is { } table
+            || (model.Databases.TryGetValue(database, out var other) && other.ServerNames.Taking(schema, name) is null && other.FindTable(new ObjectName(schema, name)) is { } table
                 && IsHere(other, table.Name) && !table.Columns.Any(c => c.IsMasked || c.IsComputed)));
 
     private sealed class Finder(DatabaseModel model, SchemaSearch search, Dictionary<string, TableDefinition> variables) : ScopedFinder(model, search, variables)

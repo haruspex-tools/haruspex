@@ -11,7 +11,9 @@ There is one: SQL Server 2025 CU10, build 17.0.5035.5, on Linux, from Microsoft'
 `SqlServerFixture.Image`, and CI runs the differential tests on it. The full-text tests need Microsoft's full-text package, which
 that image lacks: they run on the same build with the package added, on a developer's machine and not in CI.
 
-**Nothing else was observed**: no earlier version, no other build of 2025, not SQL Server on Windows, and no Azure SQL.
+**Nothing else was observed**, but for one rule: no earlier version, no other build of 2025, not SQL Server on Windows, and no Azure SQL. The
+rule is of the names SQL Server keeps for its own objects, which was also tried once, by hand, on SQL Server 2019, on 2022 and on another
+build of 2025 ([decision 0290](decisions/0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md)).
 
 **A compatibility level isn't a version.** A database at level 150 on SQL Server 2025 is run by the 2025 engine, which keeps some of
 the older behaviour and not the rest. The tables here say what the 2025 server does at each level, and nothing of what SQL Server

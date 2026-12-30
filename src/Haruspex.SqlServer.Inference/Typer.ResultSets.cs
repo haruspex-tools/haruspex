@@ -78,6 +78,9 @@ internal sealed partial class Typer
         if (model.Replaced(isObject ? NameSet.Objects : NameSet.Types, name) is { } replaced)
             return new([], new UnknownShape(IrUnknownReason.Redefined, $"Result set {position + 1} is declared {Text(definition)}: {Redefinitions.Why(name.ToString(), replaced)}", replaced.At));
 
+        if (isObject && model.ServerNames.Taking(name) is { } servers)
+            return Fails(servers.Why(name.ToString()));
+
         ITable? table = isObject
             ? model.FindTable(name)
             : model.FindUserType(name) as TableType;

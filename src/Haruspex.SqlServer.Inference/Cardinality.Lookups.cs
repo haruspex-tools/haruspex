@@ -120,9 +120,9 @@ internal sealed partial class Cardinality
         var uncommitted = ReadsUncommitted(scope);
 
         // Its body is a part of the query, and so are its scans, which are assumed to repeat nothing where they read what is committed now.
-        if (summaries.Assumed.ScansFindEachKeyOnce && !uncommitted && model.FindFunction(callee) is ScalarFunction called && !summaries.UncommittedReaders.May(called))
+        if (summaries.Assumed.ScansFindEachKeyOnce && !uncommitted && model.FindCalled(callee) is ScalarFunction called && !summaries.UncommittedReaders.May(called))
             return KeyedBy.Nothing;
-        return summaries.LookedUpBy(callee, uncommitted, () => model.FindFunction(callee) switch
+        return summaries.LookedUpBy(callee, uncommitted, () => model.FindCalled(callee) switch
         {
             ScalarFunction { Redefinition: null, Body: ClrBody } => KeyedBy.Nothing,
             ScalarFunction { Redefinition: null, Body: SqlBody { Statements: var statements } } function =>

@@ -622,6 +622,10 @@ examples of what 0.1.0 does, not all of it:
   both versions of `sqlcmd` report one. Move what follows to the next line. `GO;` is a separator as before, but in a folder's script it is an error in the few places where `sqlcmd` would have the server read `GO` as a name and
   deploy something else, such as after `SELECT 1` at the end of a procedure. Delete the `;`. `GO 0` is an error too, since one version runs the batch and the other doesn't. `GO 2`, which stopped the run, is read
   ([HAR1001](diagnostics/HAR1001.md), [decision 0259](decisions/0259-go-with-a-count-runs-its-batch-that-often.md)).
+- **An object in `dbo` named as one of SQL Server's own**, such as a table `dbo.sysfiles` or a procedure `dbo.sp_who`, is warned of. SQL Server uses its own object by that name, so the types haruspex gave were of the
+  wrong one. A procedure so named has no schemas and no function any more, and what reads or calls such an object is unknown, so `check` fails until the object is renamed or the results are declared. A procedure named `sp_…` in
+  another schema than `dbo` is followed where it is called, which gives types that were unknown ([HAR1029](diagnostics/HAR1029.md),
+  [decision 0290](decisions/0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

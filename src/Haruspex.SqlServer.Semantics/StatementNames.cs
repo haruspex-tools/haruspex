@@ -102,6 +102,8 @@ public static class StatementNames
             return new WrittenObject(name.Text, WrittenObjectKind.Temporary, null);
         if (name.Database is not null)
             return new WrittenObject(name.Text, WrittenObjectKind.Elsewhere, null);
+        if (model.ServerNames.Taking(name.Schema, name.Base) is not null)
+            return new WrittenObject(name.Text, WrittenObjectKind.Servers, null);
         var found = Candidates(name.Schema, name.Base, schema)
             .Select(c => name.Function ? model.FindFunction(c) : (SchemaObject?)model.FindTable(c) ?? model.FindReadable(c))
             .FirstOrDefault(o => o is not null);

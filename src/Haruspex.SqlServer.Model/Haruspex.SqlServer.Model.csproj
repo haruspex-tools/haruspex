@@ -18,6 +18,10 @@
     <InternalsVisibleTo Include="Haruspex.DifferentialTests" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The names SQL Server keeps for objects of its own (ServerNames), one a line, in ordinal order. -->
+    <EmbeddedResource Include="ServerNames.txt" LogicalName="Haruspex.SqlServer.Model.ServerNames.txt" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 </Project>

@@ -202,7 +202,7 @@ public sealed partial class Binder
                     return (call.Alias?.Value, Nodes(adding, call, target, call.Parameters, call.Columns));
 
                 // sys.fn_my_permissions and the other system rowsets, the server's own with or without sys.
-                if (SystemRowsetCall.Called(call.SchemaObject, Model.Names) is { } rowset)
+                if (SystemRowsetCall.Called(call.SchemaObject, Model.Names) is { } rowset && (SystemRowsetCall.IsSurelySystems(call.SchemaObject, Model.Names) || !MayBeProjects(call.SchemaObject)))
                     return (call.Alias?.Value ?? call.SchemaObject.BaseIdentifier.Value, new SystemRowsetCall(call, QueryScope.Empty(adding.Outer, adding.Names), rowset));
 
                 // A table-valued function takes no table hints (a syntax error), so it is never read uncommitted by its own.
@@ -302,7 +302,7 @@ public sealed partial class Binder
             return new ExposedName(schema, one);
         if (names.Find(one, Model.Names) is { } relation)
             return relation is TemporaryTable ? new ExposedName(null, one) : null;
-        if (names.MayBeCtes(one, Model.Names).Count > 0)
+        if (names.MayBeCtes(one, Model.Names).Count > 0 || Model.ServerNames.Taking(null, one) is not null)
             return null;
         return SchemaNames.Resolve(Readable(), one, search, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
         {
@@ -324,8 +324,12 @@ public sealed partial class Binder
         {
             return Model.Databases.TryGetValue(database, out var other)
                 && name.SchemaIdentifier is { Value: { Length: > 0 } schema }
+                && other.ServerNames.Taking(schema, name.BaseIdentifier.Value) is null
                 && other.FindReadable(new ObjectName(schema, name.BaseIdentifier.Value)) is Synonym;
         }
+
+        if (Model.ServerNames.Taking(name.SchemaIdentifier?.Value, name.BaseIdentifier.Value) is not null)
+            return false;
 
         ObjectName? objectName = name.SchemaIdentifier is not null
             ? SyntaxReader.Name(name)
@@ -359,7 +363,7 @@ public sealed partial class Binder
         {
             var one = name.BaseIdentifier.Value;
             var objects = SchemaNames.Resolve(Readable(), one, search, Model.NameChangesIn(NameSet.Objects), Model.Names);
-            if (mayBe is [var only] && objects is NoObject && Model.Unread.Count == 0)
+            if (mayBe is [var only] && objects is NoObject && Model.Unread.Count == 0 && Model.ServerNames.Taking(null, one) is null)
                 return new RelationTarget(only);
             var alternatives = mayBe.Select(c => $"the CTE {c.Name}").Concat(objects is NoObject ? [] : ["an object of the schema"]);
             return Unresolved(
@@ -380,6 +384,9 @@ public sealed partial class Binder
         if (name.ServerIdentifier is not null || name.DatabaseIdentifier is not null)
             return Unresolved(BindingProblemKind.UnsupportedSource, $"The reference {FragmentText.OneLine(name)} to another database is not modelled yet.");
 
+        // Whatever the project has of the name (docs/decisions/0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md).
+        if (Model.ServerNames.Taking(name.SchemaIdentifier?.Value, name.BaseIdentifier.Value) is { } servers)
+            return Unresolved(BindingProblemKind.UnresolvedTable, servers.Why(FragmentText.OneLine(name)));
         if (name.SchemaIdentifier is not null)
             return InSchema(SyntaxReader.Name(name), at);
 
@@ -443,6 +450,10 @@ public sealed partial class Binder
             return Unresolved($"The synonym {synonym.Name} stands for {target}, on another server, which is not modelled.");
         if (target.Database is null)
         {
+            // A name the server keeps means the server's in a target too, and no synonym's.
+            if (Model.ServerNames.Taking(target.Schema, target.Name) is { } servers)
+                return Unresolved($"The synonym {synonym.Name} stands for {target}. {servers.Why(target.ToString())}");
+
             // A target without a schema is the synonym's schema's, or else dbo's, whoever reads it (see SchemaSearch); a script
             // that deploys has one object of a name in a schema. A statement that may change which object that is leaves it unknown.
             if (target.Schema is null
@@ -484,6 +495,8 @@ public sealed partial class Binder
     {
         UnresolvedTarget Unresolved(BindingProblemKind kind, string detail) => new(new BindingProblem(kind, detail, at));
         var named = objectName with { Database = database };
+        if (other.ServerNames.Taking(objectName) is { } servers)
+            return Unresolved(BindingProblemKind.UnresolvedTable, servers.Why(named.ToString()));
         if (Changed(other, objectName, database, at) is { } changed)
             return changed;
         if (other.FindTable(objectName) is { } table)
@@ -496,6 +509,8 @@ public sealed partial class Binder
         return other.FindReadable(objectName) switch
         {
             Synonym when through is { } here => Unresolved(BindingProblemKind.UnresolvedTable, $"The synonym {here} stands for {named}, which is a synonym too, and SQL Server refuses to read through a chain of synonyms (Msg 470)."),
+            Synonym { For: { Database: null, Server: null } target } when other.ServerNames.Taking(target.Schema, target.Name) is { } kept =>
+                Unresolved(BindingProblemKind.UnresolvedTable, $"{named} is a synonym of {database} for {target}. {kept.Why(target.ToString())}"),
             Synonym { For: { Database: null, Server: null, Schema: { } schema } target } when other.FindReadable(new ObjectName(schema, target.Name)) is Synonym =>
                 Unresolved(BindingProblemKind.UnresolvedTable, Chained(named, target)),
             Synonym { For: { Database: null, Server: null, Schema: { } schema } target } when Changed(other, new ObjectName(schema, target.Name), database, at) is { } changedThere => changedThere,
@@ -553,16 +568,14 @@ public sealed partial class Binder
     {
         if (name.ServerIdentifier is not null || name.DatabaseIdentifier is not null)
             return new ForeignCallee();
+        if (Model.ServerNames.Taking(name.SchemaIdentifier?.Value, name.BaseIdentifier.Value) is { } servers)
+            return new MissingCallee { Why = servers.Why(FragmentText.OneLine(name)) };
         if (name.SchemaIdentifier is not null)
         {
             return Model.Replaced(NameSet.Objects, SyntaxReader.Name(name)) is { } replaced ? new ChangedCallee(replaced)
-                : Model.FindFunction(SyntaxReader.Name(name)) is { } function ? new KnownCallee(function) : new MissingCallee();
+                : Model.FindCalled(SyntaxReader.Name(name)) is { } function ? new KnownCallee(function) : new MissingCallee();
         }
 
-        // Without a schema, fn_my_permissions and the other system rowsets are the server's, whatever the project defines
-        // (observed: A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines).
-        if (SystemRowsetCall.Called(name, Model.Names) is not null)
-            return new MissingCallee();
         // An object of any kind takes the name, not only a function, and a synonym is read through (observed:
         // A_call_in_from_without_a_schema_reads_whatever_object_takes_the_name).
         return SchemaNames.Resolve(Readable().Concat(Model.Procedures), name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
@@ -577,6 +590,10 @@ public sealed partial class Binder
         };
     }
 
+    /// <summary>Whether the project has an object that a name without a schema may mean, or may have one.</summary>
+    private bool MayBeProjects(SchemaObjectName name) =>
+        SchemaNames.Resolve(Readable().Concat(Model.Procedures), name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects), Model.Names) is not NoObject;
+
     /// <summary>
     /// The function a synonym a call names stands for, by the rule <see cref="Through"/> reads a synonym in FROM by: its target's
     /// schema, or else the synonym's own and then <c>dbo</c>.
@@ -586,6 +603,8 @@ public sealed partial class Binder
         var target = synonym.For;
         if (target.Server is not null || target.Database is not null)
             return new ForeignCallee();
+        if (Model.ServerNames.Taking(target.Schema, target.Name) is { } servers)
+            return new MissingCallee { Why = $"it names the synonym {synonym.Name}, which stands for {target}. {servers.Why(target.ToString())}" };
         if (target.Schema is null
             && SchemaNames.Resolve(Readable(), target.Name, SchemaSearch.Within(synonym), Model.NameChangesIn(NameSet.Objects), Model.Names) is ChangedName changed)
         {
@@ -597,7 +616,7 @@ public sealed partial class Binder
             return new MissingCallee();
         if (Model.Replaced(NameSet.Objects, found) is { } replaced)
             return new ChangedCallee(replaced);
-        if (Model.FindFunction(found) is { } function)
+        if (Model.FindCalled(found) is { } function)
             return new KnownCallee(function);
         var other = Model.FindReadable(found) ?? (SchemaObject?)Model.FindTable(found) ?? Model.FindProcedure(found);
         return other is null ? new MissingCallee() : new NotAFunctionCallee(other, synonym);

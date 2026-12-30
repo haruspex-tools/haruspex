@@ -253,6 +253,7 @@ no record was deleted to make them.
 | [0286](0286-a-number-in-a-url-may-be-a-fixed-path-s-digits.md) | 30 Dec 2026 | A number in a URL may be a fixed path's digits |
 | [0287](0287-declared-results-say-what-a-direct-call-returns.md) | 30 Dec 2026 | Declared results say what a direct call returns |
 | [0289](0289-a-schema-is-read-by-the-draft-it-names.md) | 30 Dec 2026 | A schema is read by the draft it names |
+| [0290](0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md) | 30 Dec 2026 | A name the server keeps for itself is never the project's |
 
 ## Writing a record
 

@@ -24,6 +24,8 @@ public sealed partial class Binder
             return Unresolved(BindingProblemKind.UnsupportedSource, $"{name.BaseIdentifier.Value} is a temporary table, which can't have a full-text index (208), so searching it is an error (7601).");
         if (name.ServerIdentifier is not null || name.DatabaseIdentifier is not null)
             return Unresolved(BindingProblemKind.UnsupportedSource, $"The reference {FragmentText.OneLine(name)} to another database is not modelled yet.");
+        if (Model.ServerNames.Taking(name.SchemaIdentifier?.Value, name.BaseIdentifier.Value) is { } servers)
+            return Unresolved(BindingProblemKind.UnresolvedTable, servers.Why(FragmentText.OneLine(name)));
         if (name.SchemaIdentifier is not null)
             return InSchema(SyntaxReader.Name(name), at);
         return SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects), Model.Names) switch

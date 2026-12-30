@@ -20,8 +20,7 @@ public sealed partial class Binder
         return DmlTarget.Of(target, from, null, Model.Names) switch
         {
             { Unmodelled: null, Direct: { IsVariable: true } variable } => names.TableVariable(variable)?.Declaration,
-            { Unmodelled: null, Direct: null, Named: { } named } when names.Find(named.BaseIdentifier.Value, Model.Names) is null
-                && ResolveWritten(named) is [var only] && Model.FindTableRedefinition(only) is null => Model.FindTable(only),
+            { Unmodelled: null, Direct: null, Named: { } named } when names.Find(named.BaseIdentifier.Value, Model.Names) is null => TableWritten(named),
             _ => null,
         };
     }

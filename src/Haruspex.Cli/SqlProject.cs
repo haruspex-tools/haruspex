@@ -130,7 +130,8 @@ internal sealed class SqlProject
     /// <summary>
     /// The model with its descriptions found under the config file's names (<c>MS_Description</c> unless it gives others), and
     /// the reading's diagnostics with a note for each passed over (docs/decisions/0128-a-column-s-description-reaches-the-fields-that-are-that-column.md),
-    /// and an error where its objects go too deep in each other (<see cref="ObjectChains"/>).
+    /// a warning for each object whose name the server keeps for itself (<see cref="KeptNames"/>), and an error where its objects go too deep in each other
+    /// (<see cref="ObjectChains"/>).
     /// </summary>
     private static (DatabaseModel Model, IReadOnlyList<Diagnostic> Diagnostics) Described(DatabaseModel model, IReadOnlyList<Diagnostic> read, IReadOnlyCollection<string>? names)
     {
@@ -138,7 +139,7 @@ internal sealed class SqlProject
 
         // Before anything reads one object through another, which too deep a chain would overflow the stack in.
         Diagnostic[] chain = ObjectChains.Find(model) is { } deep ? [new Diagnostic(SourceCodes.TooDeep, deep.Message, deep.Objects[0].Span.Start)] : [];
-        return (described, [.. read, .. notes, .. chain]);
+        return (described, [.. read, .. KeptNames.In(model), .. notes, .. chain]);
     }
 
     /// <summary>The database's default collation, as the source records it or else as the config file declares it; null when neither does.</summary>
@@ -390,9 +391,10 @@ internal sealed class SqlProject
         LeftOutOfBaseline = leftOut;
         var called = new CalledDeclarations();
         var inferred = IrInference.Infer(model, selected, declarations, config.Session, Queries, columns, endpoints, parameters, functions, config.Assume, called).Select(d => d with { Source = recorded(d.Source) });
+
         // Each script the locations point into is recorded with its hash, for explain to match a file against before it shows a line.
         var applied = inferred.Then(document => ConfigApplication.Apply(document, config, Procedures, selectedByFile, outputDirectory, declaredDocument, Queries,
-                at => SourceLocation.TryParse(at, out var place) ? ProcedureAt(place) : null, called.Direct, called.Otherwise))
+                at => SourceLocation.TryParse(at, out var place) ? ProcedureAt(place) : null, called.Direct, called.Otherwise, name => IrInference.IsServers(model, name)))
             .Select(document => document with
             {
                 // The collation is given only where something a caller sends is held in it, which a comparison asks by the same rule.

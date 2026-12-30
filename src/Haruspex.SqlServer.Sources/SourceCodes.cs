@@ -157,6 +157,13 @@ public static class SourceCodes
     /// </summary>
     public static DiagnosticCode TooDeep { get; } = new(1028, DiagnosticSeverity.Error, "SQL too deep to read");
 
+    /// <summary>
+    /// An object in <c>dbo</c> whose name SQL Server keeps for one of its own (<see cref="Model.ServerNames"/>), so that nothing reads or runs the project's:
+    /// what names it is unknown, and a procedure is left out of the output
+    /// (docs/decisions/0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md).
+    /// </summary>
+    public static DiagnosticCode ServersName { get; } = new(1029, DiagnosticSeverity.Warning, "A name SQL Server keeps for an object of its own");
+
     /// <summary>The code of a parse's error: <see cref="ParseError"/>, or <see cref="TooDeep"/> where it is haruspex's limit.</summary>
     /// <param name="error">The error.</param>
     internal static DiagnosticCode Of(ParseError error) => error.Number == SqlParser.TooDeep ? TooDeep : ParseError;
