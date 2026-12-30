@@ -983,6 +983,9 @@ a literal that isn't JSON (13609) ([decision 0234](../../docs/decisions/0234-wha
 `RowsetRefusals` finds what a built-in rowset function in a `FROM` doesn't take: an argument's type (8116, 257, 206), a series of two types (5373), its step of 0 (4199) and an ordinal flag that isn't 0 or 1 (4199, 8748)
 (decision 0234, `RefusedRowsetObservationTests`).
 
+`XmlMethodReads` finds the calls of an `xml` value's methods that the server surely takes, by the instance, the path (`UntypedXmlPath`) and the arguments. Those name nothing that may be missing,
+so what else refuses their module is warned of (decision 0232, `XmlMethodCallObservationTests`).
+
 ## Calls
 
 `EXEC` of a procedure of the project is followed: `Walker.Calls.cs` does a call, `ProcedureCalls.cs`

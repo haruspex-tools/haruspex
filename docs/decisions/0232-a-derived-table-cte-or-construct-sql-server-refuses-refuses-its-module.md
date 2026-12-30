@@ -87,6 +87,29 @@ level has is there, so whatever else refuses a procedure that reads it is warned
 [Decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md) made the call
 unknown; this makes the view unknown and warned of, and ends a call at the statement.
 
+**A call of an `xml` value's method** names nothing that may be missing where the server surely takes it, so whatever else refuses its module is warned of (`XmlMethodReads`;
+observed: `XmlMethodCallObservationTests`). Counted as a name that may be missing, one call would keep every other refusal in its module quiet.
+
+- *What counts as there:* `value`, `exist`, `query` and `nodes` in lower case, with literal arguments, on `xml` that surely has no schema collection. That is a variable or parameter
+  so declared, a conversion to it, what `query()` gives, a table's column written with its source's name or in brackets, `(x).value(…)`,
+  or a node of `nodes()` over one of these. The nearest source of that name decides, and
+  must have the column. The path is of a closed list of forms (`UntypedXmlPath`), since any other may have an XQuery error of its own.
+- *It may be a function's.* The server also reads `g.x.value(…)` as the function `value` in the schema `x` of a database `g`. Where there is one, it refuses the call over an `xml` column
+  as ambiguous (327), in the call's place among the other errors. The module is refused either way, so the warning stands, and only its number is in doubt: a refusal the server comes to after
+  such a call says "error 206, unless it finds another error first" (`PlacedRefusal.MayBe`,
+  [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)), a view's or inline function's own columns (4506, 4511, 4514, 8158) among them, since they come after its whole query. One it comes to before stays plain. A variable, an expression, a column in brackets and a `nodes()`
+  with its column list are never a function's.
+- *What stays unsure, because a function there is what the server calls:* a method of a column that isn't `xml`, a name in another case, such as `VALUE`, and a source whose name a
+  nearer one without the column hides. So neither 258 nor 227 is said of `g.x`.
+- *What else stays unsure:* a column written alone, `x.value(…)`, which may be a function in the schema `x`; `xml` with a schema collection, where a path as simple as `/a[2]` is refused
+  (9314); `query()` of an attribute (2396); a column of a view, derived table, CTE, table variable or temporary table, whose 327 comes only when it runs; any body that makes, alters or drops a table;
+  and a method of any other type.
+- *What the server refuses for where it stands stays unsure too:* a method in `GROUP BY` (4148), however deep, or in `PRINT` (2722); a node's column that anything but a method
+  reads (493, or 525 in a conversion), one that a star selects among them; and a `value()` of `text`, `ntext` or `image` (9500).
+- *What the call gives has its type:* what `value()` names, a `bit` for `exist()` and `xml` for `query()`. So what the server refuses for that type is said as it is of a column: 8117 for
+  `MAX` of an `exist()`, or 206 for an `int` beside a date (`OperandTypes`; observed: `OperandTypeObservationTests`).
+- `QUOTED_IDENTIFIER` and `ANSI_NULLS` change nothing at CREATE: a module made with either off is created, and its call fails when it runs (1934).
+
 **What follows from it.**
 
 - `Binder.Refused` (Semantics) gives a definition's first refusal in that order, and whether it is sure. Its checks are

@@ -71,6 +71,10 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
         "UPPER(g.v)", "LOWER(g.nv)", "LTRIM(g.v)", "RTRIM(g.nv)", "REVERSE(g.v)", "SUBSTRING(g.v, 1, 2)", "SUBSTRING(g.nv, 1, 2)", "LEFT(g.v, 2)", "RIGHT(g.nv, 2)", "UPPER(g.c)", "ABS(g.d)", "ABS(g.i)", "ABS(g.m)", "CEILING(g.d)", "FLOOR(g.f)", "ROUND(g.d, 1)", "ROUND(g.r, 1)",
         "dbo.rate(1)",
 
+        // XML's methods.
+        "(g.x).exist('/a')", "(g.x).query('/a')", "(g.x).value('(/a)[1]', 'int')", "(g.x).value('(/a)[1]', 'date')", "(g.x).value('(/a)[1]', 'varchar(20)')", "(g.x).value('(/a)[1]', 'nvarchar(max)')", "(g.x).value('(/a)[1]', 'varbinary(8)')",
+        "(g.x).value('(/a)[1]', 'decimal(9,2)')", "(g.x).value('(/a)[1]', 'datetime')", "(g.x).value('(/a)[1]', 'uniqueidentifier')", "(SELECT e.a FROM (SELECT (h.x).value('(/a)[1]', 'time(3)') AS a FROM dbo.g AS h) AS e)",
+
         // Aggregates and window functions, in a query of their own.
         "(SELECT COUNT(*) FROM dbo.g)", "(SELECT COUNT_BIG(*) FROM dbo.g)", "(SELECT SUM(h.i) FROM dbo.g AS h)", "(SELECT AVG(h.d) FROM dbo.g AS h)", "(SELECT SUM(h.f) FROM dbo.g AS h)", "(SELECT MAX(h.dd) FROM dbo.g AS h)", "(SELECT MIN(h.v) FROM dbo.g AS h)", "(SELECT MAX(h.g) FROM dbo.g AS h)",
         "(SELECT TOP 1 ROW_NUMBER() OVER (ORDER BY h.i) FROM dbo.g AS h)", "(SELECT TOP 1 LAG(h.dd) OVER (ORDER BY h.i) FROM dbo.g AS h)", "(SELECT TOP 1 FIRST_VALUE(h.v) OVER (ORDER BY h.i) FROM dbo.g AS h)", "(SELECT TOP 1 SUM(h.m) OVER (ORDER BY h.i) FROM dbo.g AS h)", "(SELECT TOP 1 MAX(h.dt) OVER (PARTITION BY h.i) FROM dbo.g AS h)",

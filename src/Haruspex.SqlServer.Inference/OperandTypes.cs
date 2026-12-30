@@ -276,6 +276,7 @@ internal sealed class OperandTypes(Summaries summaries)
             IIfCall iif => Chain([iif.ThenExpression, iif.ElseExpression], scope, binder),
             NullIfExpression nullIf => Typer.SmallestInteger(nullIf.FirstExpression) is { } smallest ? new OperandType(smallest, false) : First(nullIf.FirstExpression, scope, binder),
             FunctionCall call when Called(call) is { } function => Declared(function.Returns),
+            FunctionCall call when new XmlMethodReads(model, binder).TypeOf(call, scope) is { } given => new OperandType(given, given is { IsString: false, IsBinary: false }),
             _ => Called(expression, scope, binder),
         };
 
