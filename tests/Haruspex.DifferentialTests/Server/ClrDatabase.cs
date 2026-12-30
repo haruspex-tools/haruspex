@@ -43,9 +43,13 @@ internal sealed class ClrDatabase(ClrRoom room, ScratchSession session, Func<Tas
     }
 
     /// <summary>Every result set a batch returns, as a client reads them.</summary>
-    public async Task<CallOutcome> CallAsync(string batch)
+    /// <param name="batch">The batch.</param>
+    /// <param name="seconds">How long it may take; null for the client's own limit, 30 seconds.</param>
+    public async Task<CallOutcome> CallAsync(string batch, int? seconds = null)
     {
         await using var command = session.Command(batch);
+        if (seconds is { } limit)
+            command.CommandTimeout = limit;
         return await ObservedCall.Read(command, errorsAsMessages: false, TestContext.Current.CancellationToken);
     }
 

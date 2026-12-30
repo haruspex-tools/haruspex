@@ -246,14 +246,14 @@ public class ComputedForEachUseObservationTests(SqlServerFixture server)
         foreach (var query in Over(tested).Where(q => !call.Contains("i.id", StringComparison.Ordinal) || q.Contains("APPLY", StringComparison.Ordinal)))
             await Held(clr, query, runs: 20);
 
-        // And it is one value over a statement long enough for a clock to move: 400,000 rows, kept and then counted.
+        // And it is one value over a statement long enough for a clock to move: 400,000 rows, kept and then counted. On a busy server that can take longer than the client's own limit.
         if (!call.Contains("i.id", StringComparison.Ordinal))
         {
             var kept = (await clr.CallAsync($"""
                 SELECT x.v INTO #kept FROM dbo.item AS i CROSS JOIN (SELECT TOP (100) k.id FROM dbo.item AS k) AS j CROSS APPLY (VALUES ({call}), ({call})) AS x(v) WHERE x.v IS NOT NULL;
                 SELECT COUNT(DISTINCT k.v) AS given FROM #kept AS k;
                 DROP TABLE #kept;
-                """)).ToString();
+                """, seconds: 300)).ToString();
 
             // RAND() is one number for each place it is written, here two; every other gives one.
             Assert.Equal(call == "RAND()" ? "given: 2" : "given: 1", kept);
