@@ -1,3 +1,4 @@
+using Haruspex.Cli.Output;
 using Haruspex.Collections;
 using Haruspex.Config;
 using Haruspex.Diagnostics;
@@ -80,7 +81,7 @@ internal static class ModuleSet
             if (first.TryGetValue(folder, out var earlier))
             {
                 shared.Add(CliCodes.SharedOut.At(null,
-                    $"{Name(earlier)} and {Name(module)} both write to {DiagnosticFormatter.PathAsShown(folder)}, so one module would overwrite the other's. Give each module its own \"out\"."));
+                    $"{Name(earlier)} and {Name(module)} both write to {DisplayPath.AtEnd(DisplayPath.From(module.WorkingDirectory, folder))}, so one module would overwrite the other's. Give each module its own \"out\"."));
             }
             else
             {

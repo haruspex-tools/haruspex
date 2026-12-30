@@ -22,7 +22,7 @@ internal static class Generate
             // Read before it is written over: what the folder held is what this run is compared with.
             progress.Step($"writing {DisplayPath.From(request.WorkingDirectory, module.Out)}");
             var earlier = EarlierOutput.Read(module);
-            return Write(module, request.Schemas)
+            return Write(request, module)
                 .Select(paths => Tidied(module, paths, earlier.List, narrowed: request.Include.Count > 0, request.Schemas))
                 .Select(written => (Written: written, Since: SinceLastRun.Of(earlier, module, written.Unknowns)));
         });
@@ -97,9 +97,10 @@ internal static class Generate
     /// file's backup. The folder is created here, after every other step has succeeded, so a run that fails before writing creates
     /// nothing.
     /// </summary>
-    private static Outcome<EquatableArray<string>> Write(EmittedModule module, OwnSchemas schemas)
+    private static Outcome<EquatableArray<string>> Write(RunRequest request, EmittedModule module)
     {
         var folder = module.Out;
+        var schemas = request.Schemas;
         var run = Guid.NewGuid().ToString("N");
         var staged = new[] { (Path: module.IrPath, Text: IrJsonWriter.Write(module.Document)) }
             .Concat(module.Files.Select(f => (Path: module.PathOf(f), f.Text)))
@@ -138,10 +139,10 @@ internal static class Generate
                     // Each new file left beside the old ones has its old one, the backup, as the one copy left: it is kept.
                     foreach (var p in stuck.Where(p => p.Had is not null))
                         kept.Add(p.File.Backup);
-                    var fresh = stuck.Select(p => DiagnosticFormatter.PathAsShown(p.File.Path)).ToList();
-                    var backups = stuck.Where(p => p.Had is not null).Select(p => DiagnosticFormatter.PathAsShown(p.File.Backup)).ToList();
+                    var fresh = stuck.Select(p => Shown(p.File.Path)).ToList();
+                    var backups = stuck.Where(p => p.Had is not null).Select(p => Shown(p.File.Backup)).ToList();
                     return ModuleRun.Refused<EquatableArray<string>>(CliCodes.CannotWrite,
-                        $"cannot write to {DiagnosticFormatter.PathAsShown(folder)}: {e.Message} Files written before it could not be put back ({string.Join("; ", stuck.Select(p => p.Failure))}), so {EnglishList.Of(fresh)} {(fresh.Count == 1 ? "is" : "are")} new and the others are not{(backups.Count > 0 ? $"; the old {(backups.Count == 1 ? "one is" : "ones are")} kept at {EnglishList.Of(backups)}" : "")}.");
+                        $"cannot write to {DisplayPath.AtEnd(Shown(folder))}: {e.Message} Files written before it could not be put back ({string.Join("; ", stuck.Select(p => p.Failure))}), so {EnglishList.Of(fresh)} {(fresh.Count == 1 ? "is" : "are")} new and the others are not{(backups.Count > 0 ? $"; the old {(backups.Count == 1 ? "one is" : "ones are")} kept at {EnglishList.Of(backups)}" : "")}.");
                 }
 
                 throw;
@@ -149,7 +150,7 @@ internal static class Generate
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return ModuleRun.Refused<EquatableArray<string>>(CliCodes.CannotWrite, $"cannot write to {DiagnosticFormatter.PathAsShown(folder)}: {e.Message}");
+            return ModuleRun.Refused<EquatableArray<string>>(CliCodes.CannotWrite, $"cannot write to {DisplayPath.AtEnd(Shown(folder))}: {e.Message}");
         }
         finally
         {
@@ -158,6 +159,8 @@ internal static class Generate
         }
 
         return new Succeeded<EquatableArray<string>>([.. staged.Select(f => f.Path)]);
+
+        string Shown(string path) => DisplayPath.From(request.WorkingDirectory, path);
     }
 
     /// <summary>

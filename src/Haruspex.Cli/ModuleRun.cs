@@ -183,7 +183,7 @@ internal static class ModuleRun
             return new Failed<Plan>([.. read.Diagnostics, .. include.Diagnostics]);
         return read.Then(settings => Outcome.Combine(
                 Folders(request, settings),
-                include.Then(patterns => Selects(settings, patterns).Select(_ => patterns)))
+                include.Then(patterns => Selects(request, settings, patterns).Select(_ => patterns)))
             .Select(settled => new Plan(settings, settled.First.Sources.Full, settled.First.Out, settled.Second, request.Build) { Named = settled.First.Sources.Named }));
     }
 
@@ -210,7 +210,7 @@ internal static class ModuleRun
         {
             return Refused<SourcesRead>(CliCodes.NoSource, settings.Path is null
                 ? "give the folder of .sql files, the .sqlproj or the .dacpac to read, or a config file with \"source\"."
-                : $"give the folder of .sql files, the .sqlproj or the .dacpac to read, or \"source\" in {DiagnosticFormatter.PathAsShown(settings.Path)}.");
+                : $"give the folder of .sql files, the .sqlproj or the .dacpac to read, or \"source\" in {DisplayPath.From(request.WorkingDirectory, settings.Path)}.");
         }
 
         if (sources.Length > 1)
@@ -224,7 +224,7 @@ internal static class ModuleRun
             }
         }
 
-        var missing = sources.Select(s => (s.Given, Problem: NotASource(s.Given, s.Full))).Where(s => s.Problem is not null).ToList();
+        var missing = sources.Select(s => (s.Given, Problem: NotASource(request.Sources.Count > 0 ? s.Given : DisplayPath.From(request.WorkingDirectory, s.Given), s.Full))).Where(s => s.Problem is not null).ToList();
         if (missing.Count > 0)
         {
             return new Failed<SourcesRead>([.. missing.Select(s => CliCodes.SourceNotFound.At(null,
@@ -259,7 +259,7 @@ internal static class ModuleRun
             ? new Succeeded<string>(output)
             : Refused<string>(CliCodes.NoOut, settings.Path is null
                 ? "give --out, the folder to write to, or a config file with \"out\"."
-                : $"give --out, the folder to write to, or \"out\" in {DiagnosticFormatter.PathAsShown(settings.Path)}.");
+                : $"give --out, the folder to write to, or \"out\" in {DisplayPath.From(request.WorkingDirectory, settings.Path)}.");
 
     /// <summary>The <c>--include</c> patterns, which replace the file's schema includes for one run; each schema's exclude still applies.</summary>
     private static Outcome<EquatableArray<ObjectPattern>> Includes(RunRequest request) => Outcome.All(request.Include.Select(Include));
@@ -270,12 +270,12 @@ internal static class ModuleRun
             : Refused<ObjectPattern>(CliCodes.BadInclude, $"invalid --include pattern: {problem}");
 
     /// <summary>Nothing is selected without an include or query files: typing every procedure is asked for, never the default.</summary>
-    private static Outcome<bool> Selects(Settings settings, EquatableArray<ObjectPattern> include) =>
+    private static Outcome<bool> Selects(RunRequest request, Settings settings, EquatableArray<ObjectPattern> include) =>
         include.Count > 0 || settings.Config.SelectsAnything
             ? new Succeeded<bool>(true)
             : Refused<bool>(CliCodes.NothingSelected, settings.Path is null
                 ? "nothing is selected: give --include, or a config file whose \"schemas\" include procedures or whose \"queries\" names query files. Use '*.*' to type every procedure."
-                : $"nothing is selected: give --include, or a schema with \"include\" or \"queries\" in {DiagnosticFormatter.PathAsShown(settings.Path)}, such as \"schemas\": {{ \"dbo\": {{ \"include\": [\"*\"] }} }}.");
+                : $"nothing is selected: give --include, or a schema with \"include\" or \"queries\" in {DisplayPath.From(request.WorkingDirectory, settings.Path)}, such as \"schemas\": {{ \"dbo\": {{ \"include\": [\"*\"] }} }}.");
 
     /// <summary>
     /// The project, read from the source folder, project file or DACPAC; its diagnostics, with their files under the folder each was
