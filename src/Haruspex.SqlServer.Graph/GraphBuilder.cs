@@ -35,16 +35,25 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     /// <summary>The triggers of <c>onServer</c> that the bodies' statements fire, once they are read.</summary>
     public List<FiredElsewhere> Fired { get; } = [];
 
+    /// <summary>The DDL events that the bodies' statements raise in other databases, once they are read.</summary>
+    public List<RaisedElsewhere> Raised { get; } = [];
+
     /// <summary>The graph, with what the code of the other databases that the project holds does here.</summary>
     public DependencyGraph Build()
     {
         Connect();
         var others = new OtherModules(model);
-        foreach (var (body, database, trigger, at) in Fired)
+        foreach (var (body, raised, at) in Raised)
+        {
+            if (raised.On.Database is { } on && model.Databases.GetValueOrDefault(on) is { Kept: not null } held)
+                Fired.AddRange(held.DdlTriggers.Where(raised.Fires).Select(t => new FiredElsewhere(body, on, t, at)));
+        }
+
+        foreach (var (body, database, trigger, at) in Fired.Distinct())
         {
             if (database is null)
                 continue;
-            var id = NodeIds.Of(WantedSet.ServerTriggers, trigger.Name);
+            var id = trigger.OnServer ? NodeIds.Of(WantedSet.ServerTriggers, trigger.Name) : NodeIds.Of(WantedSet.DatabaseTriggers, NodeIds.Written(new NameParts(null, database, null, trigger.Name)));
             nodes.Name(new GraphNode(id, trigger.Name) { Kind = "ddl-trigger", Database = database });
             edges.Add(body.Id, GraphEdgeKind.Fires, id, at, new GraphSite(NodeList.Place(at), false) { In = "ddl-trigger" });
             edges.Unresolved(body.Id, at, at, UnresolvedReasons.OtherDatabase, GraphScope.Outside, []);
@@ -100,7 +109,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
             unwritten.Trigger(trigger, !model.TriggersThroughVariable.Contains(trigger));
         foreach (var (body, statements, span) in texts)
         {
-            unwritten.DdlTriggers(body, statements, span);
+            unwritten.DdlTriggers(body, statements, span, Raised);
             Fired.AddRange(UnwrittenEdges.Fired(body, statements, span, onServer));
         }
 
@@ -123,6 +132,9 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
         {
             edges.Add(body.Id, GraphEdgeKind.Fires, NodeIds.Of(WantedSet.ServerTriggers, trigger.Name), by.Statement, new GraphSite(NodeList.Place(by.At), false) { In = "ddl-trigger", Through = through });
         }
+
+        foreach (var trigger in followed.Raised.Where(r => !names.FromElsewhere(r.On).IsSure).SelectMany(r => model.DdlTriggers.Where(r.Fires)).Distinct())
+            edges.Add(body.Id, GraphEdgeKind.Fires, NodeIds.Of(WantedSet.DatabaseTriggers, trigger.Name), by.Statement, new GraphSite(NodeList.Place(by.At), false) { In = "ddl-trigger", Through = through });
 
         foreach (var found in followed.Names)
         {
@@ -537,7 +549,11 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
         {
             edges.Add(body, name, NodeIds.Of(one), meaning.IsSure);
             if (name.IsOverTime)
+            {
                 unwritten?.OverTime(body, name, one, meaning.IsSure);
+                AwayOverTime(body, name, one);
+            }
+
             Reached(body, name, one, meaning.IsSure, [NodeIds.Of(one)]);
         }
 
@@ -602,6 +618,18 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
                 unwritten.OverTime(body, name, under, isUnder);
             if (!followed.Contains(id))
                 Reached(body, name, under, isUnder, [.. followed, id]);
+        }
+    }
+
+    /// <summary>What a view reads in another database, when it is read as of an earlier time: a view there may be of a temporal table here.</summary>
+    private void AwayOverTime(ReadBody body, WrittenName name, SchemaObject one)
+    {
+        if (unwritten is null || one is not (View or InlineFunction))
+            return;
+        foreach (var under in unwritten.Under(one).Select(u => u.Object).Prepend(one))
+        {
+            foreach (var read in (under is Synonym synonym ? [names.Target(synonym)] : unwritten.Sources(under)).Where(s => s.Meaning.Kind == MeaningKind.Elsewhere))
+                Away.Add(new AwayUse(body, name with { Parts = read.Parts, Meaning = read.Meaning }, NodeIds.Of(one)));
         }
     }
 

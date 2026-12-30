@@ -41,7 +41,7 @@ internal sealed class OtherModules(DatabaseModel model)
         return followed;
     }
 
-    /// <summary>What a trigger on the server leads to, which another database's project defines.</summary>
+    /// <summary>What a DDL trigger leads to, which another database's project defines.</summary>
     /// <param name="database">The database.</param>
     /// <param name="trigger">The trigger.</param>
     public Followed From(string database, DdlTrigger trigger)
@@ -65,17 +65,19 @@ internal sealed class OtherModules(DatabaseModel model)
     /// <param name="Names">Each name that may be of this database, with what is done to it.</param>
     /// <param name="Triggers">Each of this database's triggers on the server that a statement there fires.</param>
     /// <param name="IsRead">Whether all that it leads to could be read.</param>
-    internal sealed record Followed(EquatableArray<WrittenName> Names, EquatableArray<DdlTrigger> Triggers, bool IsRead);
+    /// <param name="Raised">Each event raised in a database that may be this one.</param>
+    internal sealed record Followed(EquatableArray<WrittenName> Names, EquatableArray<DdlTrigger> Triggers, bool IsRead, EquatableArray<RaisedEvent> Raised);
 
     /// <summary>How an object is come to, which says what it then does.</summary>
     /// <param name="Use">What is done to it.</param>
     /// <param name="Operations">For a write, what it does.</param>
     /// <param name="Fires">Whether a write may fire its triggers.</param>
-    private readonly record struct Arrival(NameUse Use, WriteOperations Operations, bool Fires)
+    /// <param name="IsOverTime">Whether a read is of the rows of an earlier time.</param>
+    private readonly record struct Arrival(NameUse Use, WriteOperations Operations, bool Fires, bool IsOverTime = false)
     {
         public static readonly Arrival Run = new(NameUse.Executes, WriteOperations.None, true);
 
-        public static Arrival Of(WrittenName name) => new(name.Use, name.Operations, true);
+        public static Arrival Of(WrittenName name) => new(name.Use, name.Operations, true, name.IsOverTime);
 
         /// <summary>Whether it only names the object, or changes its definition, so that none of the object's own code runs.</summary>
         public bool IsStatic => Use == NameUse.References || (Use == NameUse.Writes && (Operations & ~(WriteOperations.Create | WriteOperations.Define)) == 0);
@@ -89,14 +91,18 @@ internal sealed class OtherModules(DatabaseModel model)
             var builder = new GraphBuilder(model, onServer);
             Graph = builder.Read();
             Names = new ModelNames(model);
+            Triggers = model.DdlTriggers;
             Kinds = Graph.Nodes.ToDictionary(n => n.Id, n => n.Kind, StringComparer.Ordinal);
             Edges = Graph.Edges.ToLookup(e => e.From, StringComparer.Ordinal);
             Unread = [.. Graph.Unresolved.Where(u => u.Scope == GraphScope.Any).Select(u => u.In)];
             Away = builder.Away.ToLookup(a => a.Body.Id, a => a.Name, StringComparer.Ordinal);
             Fired = builder.Fired.ToLookup(f => f.Body.Id, StringComparer.Ordinal);
+            Raised = builder.Raised.ToLookup(r => r.Body.Id, r => r.Event, StringComparer.Ordinal);
         }
 
         public ModelNames Names { get; }
+
+        public IReadOnlyList<DdlTrigger> Triggers { get; }
 
         public IReadOnlyDictionary<string, string?> Kinds { get; }
 
@@ -109,6 +115,8 @@ internal sealed class OtherModules(DatabaseModel model)
 
         public ILookup<string, FiredElsewhere> Fired { get; }
 
+        public ILookup<string, RaisedEvent> Raised { get; }
+
         /// <summary>Whether all of its source was read.</summary>
         public bool IsRead => Graph.Unread.Count == 0;
 
@@ -120,9 +128,10 @@ internal sealed class OtherModules(DatabaseModel model)
         private readonly HashSet<(Held In, string Id, Arrival By)> seen = [];
         private readonly List<WrittenName> names = [];
         private readonly List<DdlTrigger> triggers = [];
+        private readonly List<RaisedEvent> raised = [];
         private bool isRead = true;
 
-        public Followed Found => new([.. names], [.. triggers.Distinct()], isRead);
+        public Followed Found => new([.. names], [.. triggers.Distinct()], isRead, [.. raised.Distinct()]);
 
         /// <summary>Goes on from a name that <paramref name="other"/> has; from one that no held database has, nothing runs that is read.</summary>
         public void Name(Held? other, WrittenName name, Arrival by)
@@ -151,7 +160,7 @@ internal sealed class OtherModules(DatabaseModel model)
             }
 
             isRead &= other.IsRead;
-            Object(other, NodeIds.Of(WantedSet.ServerTriggers, trigger.Name), Arrival.Run);
+            Object(other, NodeIds.Of(trigger.OnServer ? WantedSet.ServerTriggers : WantedSet.DatabaseTriggers, trigger.Name), Arrival.Run);
         }
 
         private void Object(Held other, string id, Arrival by)
@@ -164,8 +173,8 @@ internal sealed class OtherModules(DatabaseModel model)
                 return;
             isRead &= !other.Unread.Contains(id);
 
-            // What is done to a synonym is done to its target, and a write to a view to what the view is made of.
-            var isPassed = kind == "synonym" || (by.Use == NameUse.Writes && kind is "view" or "function");
+            // What is done to a synonym is done to its target, and a write to a view, or a read of an earlier time, to what the view is made of.
+            var isPassed = kind == "synonym" || ((by.Use == NameUse.Writes || by.IsOverTime) && kind is "view" or "function");
             foreach (var edge in other.Edges[id])
             {
                 foreach (var site in edge.Sites.Where(s => IsSetOff(edge, s, by)))
@@ -181,7 +190,16 @@ internal sealed class OtherModules(DatabaseModel model)
                 if (kind != "synonym")
                     Away(name, Arrival.Of(name));
                 if (isPassed)
-                    Away(name with { Use = by.Use, Operations = by.Operations, Made = null }, by);
+                    Away(name with { Use = by.Use, Operations = by.Operations, Made = null, IsOverTime = by.IsOverTime }, by);
+            }
+
+            foreach (var one in other.Raised[id])
+            {
+                raised.Add(one);
+                if (Database(one.On) is not { } database)
+                    continue;
+                foreach (var trigger in database.Triggers.Where(one.Fires))
+                    Object(database, NodeIds.Of(WantedSet.DatabaseTriggers, trigger.Name), Arrival.Run);
             }
 
             foreach (var fired in other.Fired[id])
@@ -197,8 +215,11 @@ internal sealed class OtherModules(DatabaseModel model)
         private void Away(WrittenName name, Arrival by)
         {
             names.Add(name);
-            Name(name.Parts is { Server: null, Database: { } database } && !ModelNames.IsVariable(database) ? others.In(database) : null, name, by);
+            Name(Database(name.Parts), name, by);
         }
+
+        /// <summary>The database that this project holds by the name another's code writes; null for one that a variable names, which only that code's project says.</summary>
+        private Held? Database(NameParts parts) => parts is { Server: null, Database: { } database } && !ModelNames.IsVariable(database) ? others.In(database) : null;
 
         private static bool IsSetOff(GraphEdge edge, GraphSite site, Arrival by) =>
             site.On.Count == 0 || (by.Use == NameUse.Writes && (by.Fires || edge.Kind != GraphEdgeKind.Fires) && site.On.Any(o => by.Operations.HasFlag(Operation(o))));

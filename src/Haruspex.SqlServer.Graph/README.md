@@ -63,7 +63,8 @@ Where the project refers to another database's project or package, that database
 those call, read and set off. Every name there that may be of this database is a `possible` edge from the body, `through` the name that the body writes. It is never `sure`, since the other
 database's code doesn't say which database this one is. Where all that a call leads to can be read, the call has no `runs-elsewhere`; it keeps `other-database`, as every use of another database does.
 
-A trigger on the server runs for a statement in any database, so one that either defines is followed from the other's statements too.
+A trigger on the server runs for a statement in any database, so one that either defines is followed from the other's statements too. A trigger on a database runs for a statement about an object of that
+database, whichever one the statement is in. So a `CREATE TABLE` or a `SELECT … INTO` that names another database fires that one's triggers and not this one's, and the other's code may fire this one's.
 
 A call that goes on to a third database is followed where this project holds that one by the name the code writes. By a variable, it may be any.
 

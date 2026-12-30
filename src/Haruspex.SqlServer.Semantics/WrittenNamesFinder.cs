@@ -981,10 +981,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         || BuiltInType.SystemAlias(new SqlType(SqlTypeKind.Named, parts.Name, [], parts.Schema)) is not null
         || (parts.Schema is null && (NameComparison.Folds(parts.Name, "geography") || NameComparison.Folds(parts.Name, "geometry") || NameComparison.Folds(parts.Name, "hierarchyid")));
 
-    private NameParts? Parts(SchemaObjectName name) =>
-        name.BaseIdentifier is { Value: { Length: > 0 } one }
-            ? resolver.Here(new NameParts(Blank(name.ServerIdentifier), Blank(name.DatabaseIdentifier), Blank(name.SchemaIdentifier), one))
-            : null;
+    private NameParts? Parts(SchemaObjectName name) => resolver.Written(name);
 
     private NameParts? Parts(IReadOnlyList<string> parts) => parts switch
     {
@@ -1002,8 +999,6 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         var name = new SqlParser(quotedIdentifier: true).ParseSchemaObjectName(new StringReader(text), out var errors);
         return errors.Count == 0 && name is not null ? Parts(name) : null;
     }
-
-    private static string? Blank(Identifier? part) => Blank(part?.Value);
 
     private static string? Blank(string? part) => string.IsNullOrEmpty(part) ? null : part;
 

@@ -184,27 +184,36 @@ public class GraphObservationTests(SqlServerFixture server)
         Assert.All(said, s => Assert.Contains(s == "watch" ? "DDL-TRIGGER:WATCH" : GraphReach.Id("dbo", s), reached));
     }
 
-    /// <summary>A procedure of another database, whose project this one refers to, names this one: what it fires here is reached from the call.</summary>
-    [Fact]
-    public async Task What_another_database_s_code_fires_here_is_reached()
+    /// <summary>
+    /// The code of another database, whose project this one refers to, names this one: what it fires here is reached from the statement that sets it off. A trigger on a database runs
+    /// for a statement about an object of that database, whichever one the statement is in (observed).
+    /// </summary>
+    [Theory]
+    [InlineData("EXEC {0}.dbo.post", "INSERT dbo.entry (id) VALUES (1)", "frame_gone hive_gone")]
+    [InlineData("EXEC {0}.dbo.post", "CREATE TABLE {1}.dbo.fresh (id int NULL)", "watch")]
+    [InlineData("EXEC {0}.dbo.post", "SELECT 1 AS id INTO {1}.dbo.fresh", "watch")]
+    [InlineData("EXEC {0}.dbo.post", "CREATE TABLE dbo.fresh (id int NULL)", "log_added")]
+    [InlineData("CREATE TABLE {0}.dbo.fresh (id int NULL)", "RETURN", "log_added")]
+    [InlineData("SELECT 1 AS id INTO {0}.dbo.fresh", "RETURN", "log_added")]
+    public async Task What_another_database_s_code_fires_here_is_reached(string act, string post, string ran)
     {
         var token = TestContext.Current.CancellationToken;
         await using var database = await server.ScratchAsync();
         await using var ledger = await server.ScratchAsync();
         using var dir = new TempDirectory();
-        dir.File("own/a.sql", $"{Triggers}\nGO\nCREATE PROCEDURE dbo.act AS EXEC {ledger.Name}.dbo.post;");
+        dir.File("own/a.sql", $"{Triggers}\nGO\nCREATE PROCEDURE dbo.act AS {string.Format(CultureInfo.InvariantCulture, act, ledger.Name)};");
         dir.File("own/own.sqlproj", $"""<Project Sdk="Microsoft.Build.Sql/2.3.0"><ItemGroup><ProjectReference Include="../ledger/ledger.sqlproj" DatabaseVariableLiteralValue="{ledger.Name}" /></ItemGroup></Project>""");
-        dir.File("ledger/a.sql", $"CREATE TABLE dbo.entry (id int NOT NULL);\nGO\nCREATE TRIGGER dbo.entry_added ON dbo.entry AFTER INSERT AS DELETE {database.Name}.dbo.hives;\nGO\nCREATE PROCEDURE dbo.post AS INSERT dbo.entry (id) VALUES (1);");
+        dir.File("ledger/a.sql", $"CREATE TABLE dbo.entry (id int NOT NULL);\nGO\nCREATE TRIGGER dbo.entry_added ON dbo.entry AFTER INSERT AS DELETE {database.Name}.dbo.hives;\nGO\nCREATE TRIGGER noted ON DATABASE FOR CREATE_TABLE AS INSERT {database.Name}.dbo.log (id) VALUES (1);\nGO\nCREATE PROCEDURE dbo.post AS {string.Format(CultureInfo.InvariantCulture, post, ledger.Name, database.Name)};");
         dir.File("ledger/ledger.sqlproj", """<Project Sdk="Microsoft.Build.Sql/2.3.0" />""");
         await ledger.DeployAsync(Path.Combine(dir.Path, "ledger"));
         await database.DeployAsync(Path.Combine(dir.Path, "own"));
         await database.ExecuteAsync("INSERT dbo.hive (id, span) VALUES (1, 1); INSERT dbo.frame (id, hive_id) VALUES (1, 1);", token);
         var said = await Said(database, token);
 
-        Assert.Equal(["frame_gone", "hive_gone"], said);
+        Assert.Equal(ran, string.Join(' ', said));
         var graph = new GraphReach(ObjectGraph.Of(SqlProjectReader.Read(Path.Combine(dir.Path, "own", "own.sqlproj"), statements: true).Model));
         var reached = graph.All(GraphReach.Id("dbo", "act"));
-        Assert.All(said, s => Assert.Contains(GraphReach.Id("dbo", s), reached));
+        Assert.All(said, s => Assert.Contains(s == "watch" ? "DDL-TRIGGER:WATCH" : GraphReach.Id("dbo", s), reached));
         Assert.DoesNotContain(graph.Doubts(GraphReach.Id("dbo", "act")), u => u.Scope == GraphScope.Any);
     }
 

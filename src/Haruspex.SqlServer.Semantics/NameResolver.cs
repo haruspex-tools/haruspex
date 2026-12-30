@@ -1,4 +1,5 @@
 using Haruspex.SqlServer.Model;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Semantics;
 
@@ -43,6 +44,15 @@ internal sealed class NameResolver(DatabaseModel model)
             && database.Equals("$(DatabaseName)", StringComparison.OrdinalIgnoreCase)
             ? parts with { Database = null }
             : parts;
+
+    /// <summary>A name's parts, as <see cref="Here"/> gives them; null for one without a last part.</summary>
+    /// <param name="name">The name as written.</param>
+    public NameParts? Written(SchemaObjectName name)
+    {
+        return Part(name.BaseIdentifier) is { } one ? Here(new NameParts(Part(name.ServerIdentifier), Part(name.DatabaseIdentifier), Part(name.SchemaIdentifier), one)) : null;
+
+        static string? Part(Identifier? part) => part?.Value is { Length: > 0 } written ? written : null;
+    }
 
     /// <summary>What a type's name means.</summary>
     /// <param name="parts">The name.</param>

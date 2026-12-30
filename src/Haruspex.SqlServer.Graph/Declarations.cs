@@ -49,11 +49,9 @@ internal sealed class Declarations : TSqlFragmentVisitor
     /// <c>dbo</c>, as the model takes it; a body's caller isn't known.
     /// </summary>
     private NameParts? Named(SchemaObjectName? name) =>
-        name is { BaseIdentifier.Value: { Length: > 0 } one, ServerIdentifier: null } && !one.StartsWith('#')
-            ? names.Here(new NameParts(null, Part(name.DatabaseIdentifier), Part(name.SchemaIdentifier), one)) is var here ? here with { Schema = here.Schema ?? (inBody ? null : "dbo") } : null
+        name is not null && names.Written(name) is { Server: null } here && !here.Name.StartsWith('#')
+            ? here with { Schema = here.Schema ?? (inBody ? null : "dbo") }
             : null;
-
-    private static string? Part(Identifier? part) => part?.Value is { Length: > 0 } written ? written : null;
 
     public override void Visit(TSqlStatement node)
     {

@@ -75,10 +75,9 @@ internal sealed class UnwrittenEdges(DatabaseModel model, ModelNames names, Edge
     /// <param name="body">The module's body.</param>
     /// <param name="statements">Its statements.</param>
     /// <param name="source">Where the module is.</param>
-    public void DdlTriggers(ReadBody body, StatementList statements, SourceSpan source)
+    /// <param name="raisedElsewhere">Where each event that a statement raises in another database is added.</param>
+    public void DdlTriggers(ReadBody body, StatementList statements, SourceSpan source, List<RaisedElsewhere> raisedElsewhere)
     {
-        if (model.DdlTriggers.Count == 0)
-            return;
         var finder = new Statements();
         statements.Accept(finder);
         foreach (var statement in finder.Found)
@@ -87,10 +86,16 @@ internal sealed class UnwrittenEdges(DatabaseModel model, ModelNames names, Edge
             if (raised is { Events: DdlEvents.None })
                 continue;
             var at = source.At(statement.StartLine, statement.StartColumn);
-            List<DdlTrigger> fired = [.. model.DdlTriggers.Where(t => raised is null || (t.Events & raised.Value.Events) != 0)];
+
+            // A trigger on a database runs for an event of an object of that database, whichever one the statement is in (observed).
+            List<NameParts> about = [.. (raised?.Objects ?? NamesOf.In(statement)).Select(names.Written).OfType<NameParts>()];
+            raisedElsewhere.AddRange(about.Where(o => o is { Server: null, Database: not null }).Select(o => new RaisedElsewhere(body, new RaisedEvent(o, raised?.Events), at)).Distinct());
+            var isHere = raised is null || about.Count == 0 || about.Any(o => o.Database is null);
+            var mayBeHere = isHere || about.Any(o => !names.ObjectNamed(o).IsSure);
+            List<DdlTrigger> fired = [.. model.DdlTriggers.Where(t => (t.OnServer || mayBeHere) && (raised is null || (t.Events & raised.Value.Events) != 0))];
             foreach (var trigger in fired)
-                edges.Add(body.Id, GraphEdgeKind.Fires, Id(trigger), at, new GraphSite(NodeList.Place(at), raised is not null && body.Stands) { In = "ddl-trigger" });
-            if (raised is null)
+                edges.Add(body.Id, GraphEdgeKind.Fires, Id(trigger), at, new GraphSite(NodeList.Place(at), raised is not null && (trigger.OnServer || isHere) && body.Stands) { In = "ddl-trigger" });
+            if (raised is null && fired.Count > 0)
                 edges.Unresolved(body.Id, at, at, UnresolvedReasons.DdlEvent, GraphScope.Names, fired.Select(t => new GraphName(NodeIds.Prefix(Set(t)), null, t.Name)));
         }
     }
@@ -296,6 +301,21 @@ internal sealed class UnwrittenEdges(DatabaseModel model, ModelNames names, Edge
 
         // ScriptDom's own visitor passes over them.
         public override void Visit(SecurityPolicyStatement node) => Predicates.AddRange(node.SecurityPredicateActions);
+    }
+
+    /// <summary>The names in a statement that isn't known, any of which may be of what it changes.</summary>
+    private sealed class NamesOf : TSqlFragmentVisitor
+    {
+        private readonly List<SchemaObjectName> found = [];
+
+        public static List<SchemaObjectName> In(TSqlStatement statement)
+        {
+            var names = new NamesOf();
+            statement.Accept(names);
+            return names.found;
+        }
+
+        public override void Visit(SchemaObjectName node) => found.Add(node);
     }
 
     private sealed class Statements : TSqlFragmentVisitor

@@ -3,7 +3,7 @@ using Haruspex.SqlServer.Model;
 
 namespace Haruspex.SqlServer.Graph;
 
-/// <summary>A trigger on the server that another database's project defines, and a statement of a body fires.</summary>
+/// <summary>A DDL trigger that another database's project defines, on the server or on that database, and a statement of a body fires.</summary>
 /// <param name="Body">The body.</param>
 /// <param name="Database">The database, as the project read first names it; null for that project's own.</param>
 /// <param name="Trigger">The trigger.</param>

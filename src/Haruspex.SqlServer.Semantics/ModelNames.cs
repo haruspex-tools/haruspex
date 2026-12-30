@@ -49,12 +49,12 @@ public sealed class ModelNames(DatabaseModel model)
             : UnfollowedReason.SystemProcedure;
     }
 
-    /// <summary>A name without its database, where that is the variable a deployment gives this database's own name in.</summary>
-    /// <param name="parts">The name as written.</param>
-    public NameParts Here(NameParts parts)
+    /// <summary>A name's parts, without its database where that is the variable a deployment gives this database's own name in; null for one without a last part.</summary>
+    /// <param name="name">The name as written.</param>
+    public NameParts? Written(SchemaObjectName name)
     {
-        ArgumentNullException.ThrowIfNull(parts);
-        return resolver.Here(parts);
+        ArgumentNullException.ThrowIfNull(name);
+        return resolver.Written(name);
     }
 
     /// <summary>What a synonym stands for, and the name it writes: without a schema, it is looked for in the synonym's and then in <c>dbo</c>.</summary>

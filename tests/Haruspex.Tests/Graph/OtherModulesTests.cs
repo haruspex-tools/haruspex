@@ -233,6 +233,89 @@ public class OtherModulesTests
                     "CREATE PROCEDURE dbo.post AS CREATE TABLE dbo.fresh (id int NULL);"),
                 "apiary.move"));
 
+    // A trigger on a database runs for a statement about an object of that database, whichever one the statement is in.
+    [Theory]
+    [InlineData("CREATE_TABLE", "CREATE TABLE apiary_db.apiary.fresh (id int NULL)", true)]
+    [InlineData("CREATE_TABLE", "SELECT 1 AS id INTO apiary_db.apiary.fresh", true)]
+    [InlineData("ALTER_TABLE", "ALTER TABLE apiary_db.apiary.hive ADD note int NULL", true)]
+    [InlineData("DROP_TABLE", "DROP TABLE apiary_db.apiary.hive", true)]
+    [InlineData("CREATE_STATISTICS", "CREATE STATISTICS s ON apiary_db.apiary.hive (id)", true)]
+    [InlineData("DROP_TABLE", "CREATE TABLE apiary_db.apiary.fresh (id int NULL)", false)]
+    [InlineData("CREATE_TABLE", "CREATE TABLE dbo.fresh (id int NULL)", false)]
+    [InlineData("CREATE_TABLE", "CREATE TABLE master.dbo.fresh (id int NULL)", false)]
+    public void A_trigger_on_this_database_runs_for_what_the_other_does_to_its_objects(string of, string statement, bool isFired)
+    {
+        var moves = GraphText.From(Graph($"{Hives}\nGO\nCREATE TRIGGER watch ON DATABASE FOR {of} AS DELETE apiary.swarm;", $"CREATE PROCEDURE dbo.post AS {statement};"), "apiary.move");
+
+        Assert.Equal(isFired, moves.Contains("apiary.move fires ddl-trigger:watch? in ddl-trigger through [$(Ledger)].dbo.post"));
+        Assert.Contains(Outside, moves);
+    }
+
+    // Which event CREATE STATISTICS raises isn't known here, so it may be any, in either database.
+    [Theory]
+    [InlineData("CREATE TABLE [$(Ledger)].dbo.fresh (id int NULL)", true, false)]
+    [InlineData("SELECT 1 AS id INTO [$(Ledger)].dbo.fresh", true, false)]
+    [InlineData("CREATE STATISTICS s ON [$(Ledger)].dbo.entry (id)", true, true)]
+    [InlineData("DROP TABLE [$(Ledger)].dbo.entry", false, false)]
+    [InlineData("CREATE TABLE apiary.fresh (id int NULL)", false, true)]
+    public void A_trigger_on_the_other_database_runs_for_what_is_done_to_its_objects(string statement, bool isFiredThere, bool isFiredHere)
+    {
+        var graph = Graph(
+            $"CREATE TABLE apiary.hive (id int NOT NULL);\nGO\nCREATE TRIGGER own_watch ON DATABASE FOR CREATE_TABLE AS RETURN;\nGO\nCREATE PROCEDURE apiary.move AS {statement};",
+            "CREATE TABLE dbo.entry (id int NOT NULL);\nGO\nCREATE TRIGGER watch ON DATABASE FOR CREATE_TABLE AS DELETE apiary_db.apiary.hive;");
+        var moves = GraphText.From(graph, "apiary.move");
+
+        Assert.Equal(isFiredThere, moves.Contains("apiary.move fires ddl-trigger:[$(Ledger)].[].watch? in ddl-trigger"));
+        Assert.Equal(isFiredThere, moves.Contains("apiary.move writes (delete) apiary.hive? through ddl-trigger:[$(Ledger)].[].watch"));
+        Assert.Equal(isFiredHere, graph.Edges.Any(e => e.To == "ddl-trigger:own_watch"));
+    }
+
+    [Fact]
+    public void A_trigger_on_the_other_database_that_is_not_read_may_do_anything() =>
+        Assert.Contains(Any, GraphText.From(
+            Graph(
+                "CREATE PROCEDURE apiary.move AS CREATE TABLE [$(Ledger)].dbo.fresh (id int NULL);",
+                "CREATE TRIGGER watch ON DATABASE FOR CREATE_TABLE AS EXEC (N'DELETE apiary_db.apiary.hive;');"),
+            "apiary.move"));
+
+    // The rows of an earlier time come from the history of each table that a view is made of, in whichever database the view is.
+    [Theory]
+    [InlineData("SELECT v.id FROM [$(Ledger)].dbo.v FOR SYSTEM_TIME ALL AS v", "[$(Ledger)].dbo.v")]
+    [InlineData("SELECT v.id FROM [$(Ledger)].dbo.outer_v FOR SYSTEM_TIME ALL AS v", "[$(Ledger)].dbo.outer_v")]
+    [InlineData("SELECT v.id FROM [$(Ledger)].dbo.s FOR SYSTEM_TIME ALL AS v", "[$(Ledger)].dbo.s")]
+    [InlineData("SELECT v.id FROM apiary.own_v FOR SYSTEM_TIME ALL AS v", "apiary.own_v")]
+    [InlineData("EXEC [$(Ledger)].dbo.look", "[$(Ledger)].dbo.look")]
+    [InlineData("EXEC [$(Ledger)].dbo.look_by_synonym", "[$(Ledger)].dbo.look_by_synonym")]
+    public void A_read_over_time_through_the_other_database_reads_the_history(string body, string through)
+    {
+        var graph = Graph(
+            $"""
+            CREATE TABLE apiary.hive (id int NOT NULL PRIMARY KEY, a datetime2 GENERATED ALWAYS AS ROW START NOT NULL, b datetime2 GENERATED ALWAYS AS ROW END NOT NULL, PERIOD FOR SYSTEM_TIME (a, b)) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = apiary.past));
+            GO
+            CREATE TABLE apiary.past (id int NOT NULL, a datetime2 NOT NULL, b datetime2 NOT NULL);
+            GO
+            CREATE VIEW apiary.own_v AS SELECT v.id FROM [$(Ledger)].dbo.v AS v;
+            GO
+            CREATE PROCEDURE apiary.move AS {body};
+            """,
+            """
+            CREATE VIEW dbo.v AS SELECT h.id FROM apiary_db.apiary.hive AS h;
+            GO
+            CREATE VIEW dbo.outer_v AS SELECT v.id FROM dbo.v AS v;
+            GO
+            CREATE SYNONYM dbo.s FOR apiary_db.apiary.hive;
+            GO
+            CREATE VIEW dbo.of_synonym AS SELECT s.id FROM dbo.s AS s;
+            GO
+            CREATE PROCEDURE dbo.look AS SELECT v.id FROM dbo.outer_v FOR SYSTEM_TIME ALL AS v;
+            GO
+            CREATE PROCEDURE dbo.look_by_synonym AS SELECT v.id FROM dbo.of_synonym FOR SYSTEM_TIME ALL AS v;
+            """);
+
+        Assert.Contains($"apiary.move reads apiary.past? through apiary.hive", GraphText.From(graph, "apiary.move"));
+        Assert.Contains($"apiary.move reads apiary.hive? through {through}", GraphText.From(graph, "apiary.move"));
+    }
+
     // A package that the other database lacks may have changed any of its objects.
     [Fact]
     public void A_database_that_is_not_all_read_may_do_anything()
