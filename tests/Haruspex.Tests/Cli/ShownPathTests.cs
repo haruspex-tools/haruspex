@@ -35,6 +35,8 @@ public class ShownPathTests
         { """{ "source": "nowhere" }""", "directory not found: {0}module/nowhere\n", ["check", "--config", "{0}module/haruspex.json"] },
         { """{ "source": "no.dacpac" }""", "file not found: {0}module/no.dacpac\n", ["check", "--config", "{0}module/haruspex.json"] },
         { """{ "source": "../db/p.sql" }""", "{0}db/p.sql is a file. A source is a folder of .sql files, a .sqlproj or a .dacpac: name its folder, {0}db.", ["check", "--config", "{0}module/haruspex.json"] },
+        { """{ "source": ["../db", "nowhere"] }""", "directory not found: {0}module/nowhere\n", ["check", "--config", "{0}module/haruspex.json"] },
+        { """{ "source": ["../db", "../db/p.sql"] }""", "{0}db/p.sql is a file. A source is a folder of .sql files, a .sqlproj or a .dacpac: name its folder, {0}db.", ["check", "--config", "{0}module/haruspex.json"] },
         { Module, "nothing to compare with: {0}gen/haruspex.ir.json, {0}gen/haruspex.zod.ts and {0}gen/haruspex.files.json aren't there.", ["check", "--config", "{0}module/haruspex.json"] },
         { Module, " both write to {0}gen, so one module", ["generate", "--config", "{0}module/haruspex.json", "--config", "{0}other/haruspex.json"] },
         { Module, "error HAR6008: cannot write to {0}gen: ", ["generate", "--config", "{0}module/haruspex.json"] },

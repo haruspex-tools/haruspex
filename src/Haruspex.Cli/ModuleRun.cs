@@ -224,7 +224,7 @@ internal static class ModuleRun
             }
         }
 
-        var missing = sources.Select(s => (s.Given, Problem: NotASource(request.Sources.Count > 0 ? s.Given : DisplayPath.From(request.WorkingDirectory, s.Given), s.Full))).Where(s => s.Problem is not null).ToList();
+        var missing = sources.Select(s => (s.Given, Problem: NotASource(request.Sources.Count > 0 ? s.Given : DisplayPath.From(request.WorkingDirectory, s.Full), s.Full))).Where(s => s.Problem is not null).ToList();
         if (missing.Count > 0)
         {
             return new Failed<SourcesRead>([.. missing.Select(s => CliCodes.SourceNotFound.At(null,
