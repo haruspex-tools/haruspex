@@ -53,7 +53,7 @@ internal static class ModuleRefusals
             _ => null,
         };
         if (found is null && text is not null)
-            found = binder.RefusedForACastsType(module, text, Created, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs]);
+            found = binder.RefusedForACastsType(module, text, Created, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs], placed);
         summaries.Refusals[module] = found;
         return found;
     }
@@ -88,7 +88,7 @@ internal static class ModuleRefusals
         return Parsed(summaries.Model, file.Statements, parsed, table: null)
             ?? binder.RefusedForADeclaredType(null, file.Statements, type => IsRefused(summaries, type))
             ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span, own)], pass.Skipped, own)
-            ?? binder.RefusedForACastsType(null, file.Statements, summaries.Created.ForAFile, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs]);
+            ?? binder.RefusedForACastsType(null, file.Statements, summaries.Created.ForAFile, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs], expressions);
     }
 
     /// <summary>Whether SQL Server surely refuses to create <paramref name="type"/>, so that a module that names it is refused as well.</summary>
@@ -213,6 +213,7 @@ internal static class ModuleRefusals
             reads,
             summaries.Model.Names,
             new DefinitionRefusals(summaries.OperandTypes, binder, summaries.Model, created),
+            new RowsetRefusals(summaries.Model),
             [new OperatorRefusals(summaries.Model.CompatibilityLevel), new CastRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new ArgumentRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new CallRefusals(binder, summaries.Model.CompatibilityLevel)]);
     }
 

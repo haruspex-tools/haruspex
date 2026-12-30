@@ -247,6 +247,29 @@ brace. A byte order mark, a no-break space, a form feed and a zero-width space a
 Most other constants that fail are created too, and fail when the module runs: `CAST('a' AS int)`, `ABS('a')`, `CAST('' AS uniqueidentifier)` and `LOG('')`. A literal with a SQLCMD variable in it isn't the text a deployment sends, so nothing is said of it. Nor of one
 without `N` that starts outside ASCII: it is changed to the database's code page first, where an em space is a space.
 
+**A rowset function's arguments** are refused as the source is bound, before the rest of the query (`RowsetRefusals`; observed: `RefusedRowsetObservationTests`):
+
+| Function | Refused | Error |
+|---|---|---|
+| `STRING_SPLIT` | a first or second argument that isn't a `char`, `varchar`, `nchar` or `nvarchar`; an ordinal flag of any type but `int` and `bit` | 8116 |
+| the same | a flag that is a constant other than 0, 1 or `NULL`; one that isn't a constant | 4199, 8748 |
+| `GENERATE_SERIES` | a type that isn't a whole number's, `decimal` or `numeric`; one other than the arguments' before it | 8116, 5373 |
+| the same | a step of 0 where the start and the stop are constants too | 4199 |
+| `OPENJSON` | an `xml` or a `sql_variant`, and a path of `json`; an `image` or a `rowversion` | 257, 206 |
+| `REGEXP_MATCHES`, `REGEXP_SPLIT_TO_TABLE` | what isn't one of the four strings; a pattern or flags of a `max` type; flags of `nchar` or `nvarchar` | 8116 |
+
+- The first argument the server refuses is named, after anything refused inside an argument. Nothing is said past one whose type isn't known.
+- A literal's type counts: `NULLIF(300, 1)` is a `smallint` and 5000000000 a `numeric`, so neither is a flag. A `NULL` without a type is taken anywhere.
+- A step of 0 is found only among constants. `GENERATE_SERIES(@a, 5, 0)` is created, and fails when it runs. So is one that starts at a written `NULL`, though not one that starts at `CAST(NULL AS int)`.
+- Below the level that has the function, or where the project has a function of its name, nothing is said: the server looks for an object, and not at the arguments.
+- Left out are a flag or an end that the server works out and haruspex doesn't, such as `ABS(2)`, a step of 0 with a fraction, `0.0`, a `decimal` beside a `numeric`, which are two types (5373), and two `decimal`s that no `decimal` of 38 digits holds (8116). Any other two `decimal`s are one type.
+- A call that may be refused so and goes unsaid still has its place in the order. So has one whose argument's type isn't known. An error the server would come to after it isn't surely the first, and is said as "error 206, unless it finds another error first" (`PlacedRefusal.Unsaid`, `ModuleRefusal.AfterAnother`; observed:
+  `A_fault_after_a_call_that_goes_unsaid_is_named_unless_another_comes_first`). One before it stays plain. The server gives the error of a call with a wrong number of arguments (313, 8144)
+  before any other of the module, so beside one every error is said so, and beside a call in a project with a function of its name, or where no level is declared, whose place isn't known. A view's or inline function's own columns (4506) come after its whole query. The place of a `CAST` to a refused type (243) isn't told, so it is
+  said so wherever there is such a call.
+  In a window, a subquery's clauses aren't checked in the order they are written, so an error there is said so too where the subquery holds such a call, or an error of its own beside another.
+- A call is refused over a table that isn't there, where the table comes after it. Nothing is said over a missing name.
+
 **The order of conversions.** One is found where its expression ends, among decision 0233's operators, but for what a write stores:
 
 - an `INSERT` stores after its source and `TOP`, and before its `OUTPUT`, in the order of its column list; `OUTPUT INTO` stores last;

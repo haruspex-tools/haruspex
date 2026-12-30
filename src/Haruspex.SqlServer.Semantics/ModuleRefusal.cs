@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
@@ -28,7 +29,7 @@ namespace Haruspex.SqlServer.Semantics;
 /// </remarks>
 /// <param name="Why">What is wrong, ending with the error, such as <c>two of its columns are named id, which SQL Server refuses (error 4506)</c>.</param>
 /// <param name="Remedy">What creates the object instead, such as <c>rename one of the two</c>.</param>
-public sealed record ModuleRefusal(string Why, string Remedy)
+public sealed partial record ModuleRefusal(string Why, string Remedy)
 {
     /// <summary>
     /// Whether the refusals decision 0234 adds were observed at <paramref name="level"/>: every one SQL Server 2025 has refuses them alike,
@@ -62,6 +63,16 @@ public sealed record ModuleRefusal(string Why, string Remedy)
 
     /// <summary>What a module the server creates all the same fails when it reaches: <c>its WITH</c>, or the statement.</summary>
     public string Reached => RepeatsCte ? "its WITH" : $"the statement at {Statement}";
+
+    /// <summary>
+    /// The refusal where the server may give another error before it: its error is said to be the one given unless there is another first, as the reason of a refusal that comes only after
+    /// every other already says.
+    /// </summary>
+    public ModuleRefusal AfterAnother() =>
+        Why.Contains("unless it finds another error first", StringComparison.Ordinal) ? this : this with { Why = NamedError().Replace(Why, "(error $1, unless it finds another error first)") };
+
+    [GeneratedRegex(@"\(error ([^()]*)\)")]
+    private static partial Regex NamedError();
 
     /// <summary>The reason, naming the object, as a warning and every reader of the object give it.</summary>
     /// <param name="name">The object's name, or a query file's path.</param>

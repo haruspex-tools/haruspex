@@ -980,6 +980,9 @@ column and aggregate binds to where it stands, for `GroupRefusals`: a `GROUP BY`
 doesn't give (145, 104), and set operations of different widths (205). `CallRefusals` finds `NULL` literals where a type is needed (4127, 8133, 4151), what `NTILE` and `STRING_AGG`'s separator may not be (4116, 4195, 8733, 8734) a negative length (536) and
 a literal that isn't JSON (13609) ([decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md), `RefusedClauseObservationTests`).
 
+`RowsetRefusals` finds what a built-in rowset function in a `FROM` doesn't take: an argument's type (8116, 257, 206), a series of two types (5373), its step of 0 (4199) and an ordinal flag that isn't 0 or 1 (4199, 8748)
+(decision 0234, `RefusedRowsetObservationTests`).
+
 ## Calls
 
 `EXEC` of a procedure of the project is followed: `Walker.Calls.cs` does a call, `ProcedureCalls.cs`

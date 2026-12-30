@@ -32,8 +32,9 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="reads">What notes the columns read, for the checks of a whole clause.</param>
 /// <param name="collation">How the database compares names.</param>
 /// <param name="tables">What refuses a table for more than its expressions.</param>
+/// <param name="rowsets">What refuses a rowset function for its arguments.</param>
 /// <param name="checks">The other checks.</param>
-internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, CollationRefusals collations, ColumnReads reads, NameComparison collation, DefinitionRefusals tables, IReadOnlyList<ICreateCheck> checks)
+internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, CollationRefusals collations, ColumnReads reads, NameComparison collation, DefinitionRefusals tables, RowsetRefusals rowsets, IReadOnlyList<ICreateCheck> checks)
 {
     private readonly List<PlacedRefusal> found = [];
     private readonly HashSet<TSqlFragment> unread = new(ReferenceEqualityComparer.Instance);
@@ -525,6 +526,15 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 if (call.Callee is KnownCallee { Function: { Redefinition: null } function })
                     conversions.Arguments(call.Syntax, function, call.Syntax.Parameters, At(call.Arguments), found);
             }
+            else if (rowsets.Of(relation) is { } rowset)
+            {
+                Expressions(rowset.Scope, [.. rowset.Arguments]);
+                RowsetRefusals.Check(rowset, At(rowset.Scope), found);
+            }
+            else if (rowsets.Unread(relation) is { } unread)
+            {
+                found.Add(PlacedRefusal.MayBe(unread));
+            }
         }
     }
 
@@ -592,12 +602,25 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
 
             var before = pass.found.Count;
             over.Accept(this);
-            var first = InOrder(pass.found.Skip(before)).FirstOrDefault();
+            var held = InOrder(pass.found.Skip(before)).ToList();
             pass.found.RemoveRange(before, pass.found.Count - before);
-            if (first is null)
-                base.ExplicitVisit(node);
+            var first = held.Find(f => !f.Unsaid);
+
+            // A subquery's clauses aren't checked in the order they are written, so where one holds a refusal beside another, which comes first isn't told.
+            if (held.Exists(f => f.Unsaid) || (held.Count > 1 && held.Exists(f => HoldsAQuery(over, f.At))))
+                pass.found.Add(PlacedRefusal.MayBe(node, node.StartOffset));
+            if (first is not null)
+                pass.found.Add(first with { At = node, Offset = node.StartOffset });
             else
-                pass.found.Add(first with { Offset = node.StartOffset });
+                base.ExplicitVisit(node);
+        }
+
+        /// <summary>Whether <paramref name="at"/> is a subquery of <paramref name="over"/>, or in one.</summary>
+        private static bool HoldsAQuery(OverClause over, TSqlFragment at)
+        {
+            var subqueries = new Subqueries();
+            over.Accept(subqueries);
+            return subqueries.Found.Exists(q => q.StartOffset <= at.StartOffset && at.StartOffset < q.StartOffset + q.FragmentLength);
         }
 
         public override void ExplicitVisit(ScalarSubquery node) => Subquery(node, exists: false);
@@ -609,5 +632,12 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
             if (subquery?.QueryExpression is { } query)
                 pass.Query(pass.Bind(query, scope.Bound), exists: exists);
         }
+    }
+
+    private sealed class Subqueries : TSqlFragmentVisitor
+    {
+        public List<ScalarSubquery> Found { get; } = [];
+
+        public override void Visit(ScalarSubquery node) => Found.Add(node);
     }
 }

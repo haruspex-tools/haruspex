@@ -18,4 +18,26 @@ public sealed record PlacedRefusal(TSqlFragment At, int Offset, ModuleRefusal Wh
     /// column is given once it has bound every value, and before the <c>OUTPUT</c> (observed: <c>RefusedConversionObservationTests</c>).
     /// </summary>
     public DataModificationSpecification? StoredBy { get; init; }
+
+    /// <summary>
+    /// Whether it is no refusal, but a place where the server may refuse the module for what haruspex doesn't work out. One found after it isn't surely the error the server gives, and is said
+    /// so (<see cref="ModuleRefusal.AfterAnother"/>).
+    /// </summary>
+    public bool Unsaid { get; private init; }
+
+    /// <summary>Whether that place isn't known, so that no error is surely the first: the server gives the error of a call with a wrong number of arguments before any other of the module.</summary>
+    public bool Anywhere { get; private init; }
+
+    /// <summary>A refusal the server may give anywhere among the module's others, which goes unsaid.</summary>
+    /// <param name="at">What it may refuse.</param>
+    public static PlacedRefusal MayBe(TSqlFragment at)
+    {
+        ArgumentNullException.ThrowIfNull(at);
+        return MayBe(at, at.StartOffset) with { Anywhere = true };
+    }
+
+    /// <summary>A place where the server may refuse the module, which goes unsaid.</summary>
+    /// <param name="at">What it may refuse.</param>
+    /// <param name="offset">Where in the text it is checked.</param>
+    public static PlacedRefusal MayBe(TSqlFragment at, int offset) => new(at, offset, new ModuleRefusal("", "")) { Unsaid = true };
 }
