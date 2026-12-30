@@ -586,7 +586,9 @@ internal sealed partial class Walker
             var spec = update.UpdateSpecification;
             var clauses = ConversionRefusals.Setting(spec.SetClauses);
             var bound = Bound(update.WithCtesAndXmlNamespaces);
-            if (!ModuleRefusal.ObservedAt(model.CompatibilityLevel) || binder.WrittenTable(spec.Target, spec.FromClause, bound) is not null
+
+            // A SET that stores no value itself, only variables or .WRITE, names no column here, which would ask for all of them.
+            if (clauses.Count == 0 || !ModuleRefusal.ObservedAt(model.CompatibilityLevel) || binder.WrittenTable(spec.Target, spec.FromClause, bound) is not null
                 || Storing.Of(spec.Target, spec.FromClause, [.. clauses.Select(c => c.Column)], bound, binder, DmlTarget.KnownAs(spec, model.Names)) is not { } stored
                 || StoredColumn.Twice(stored, DmlEvents.Update) is not var (first, second) || (stored[first].Name == stored[second].Name && spec.Target is not SchemaObjectFunctionTableReference)
                 || stored.Take(second + 1).Any(c => c.Column.IsIdentity || IsMade(c.Column)))

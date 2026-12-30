@@ -254,6 +254,42 @@ public partial class RefusedObjectTests
         "INSERT #q (a, a) VALUES (1, 2)", "DELETE #q OUTPUT 1, 2 INTO #q (a, a)", "MERGE #q AS t USING (SELECT 1 AS k) AS s ON t.a = s.k WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2)", "UPDATE #q SET a = 1, a = 2",
     ];
 
+    // Observed: RefusedWriteObservationTests.An_update_that_stores_no_plain_value_runs_through_a_source_with_two_names_for_a_column.
+    [Theory]
+    [InlineData("m.WRITE('a', 0, 1)")]
+    [InlineData("@i = 1")]
+    [InlineData("@i = q")]
+    [InlineData("m.WRITE('a', 0, 1), @i = 1")]
+    [InlineData("m.WRITE('a', 0, 1), p = 1")]
+    [InlineData("@i = 1, q = 1")]
+    [InlineData("m.WRITE('a', 0, 1), @i = 1, p = 1")]
+    public void An_update_that_stores_no_plain_value_is_typed_through_a_source_with_two_names_for_a_column(string set)
+    {
+        const string Noted = """
+            CREATE TABLE dbo.kn (id int NOT NULL PRIMARY KEY, a int NULL, m varchar(max) NULL);
+            GO
+            CREATE VIEW dbo.kn2 AS SELECT id, a AS p, a AS q, m FROM dbo.kn;
+            GO
+            CREATE FUNCTION dbo.kn2f() RETURNS TABLE AS RETURN SELECT id, a AS p, a AS q, m FROM dbo.kn;
+            """;
+        const string Query = "SELECT id, a AS p, a AS q, m FROM dbo.kn";
+        string[] writes =
+        [
+            $"UPDATE dbo.kn2 SET {set}", $"WITH w AS ({Query}) UPDATE w SET {set}", $"UPDATE w SET {set} FROM ({Query}) AS w",
+            $"MERGE dbo.kn2 AS w USING (SELECT 1 AS id) AS s ON s.id = w.id WHEN MATCHED THEN UPDATE SET {set};",
+        ];
+        foreach (var write in writes)
+        {
+            var outcome = InKind("procedure", "", $"DECLARE @i int; {write}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Noted).Outcome;
+
+            Assert.Empty(Refusals(outcome));
+            Assert.Equal((write, "z"), (write, Assert.Single(IrNavigation.Fields(outcome.Expected(), 0)).Name));
+        }
+
+        // A write through a function isn't modelled, so what follows it is unknown, but the module isn't refused.
+        Assert.Empty(Refusals(InKind("procedure", "", $"DECLARE @i int; UPDATE dbo.kn2f() SET {set}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Noted).Outcome));
+    }
+
     [Theory]
     [MemberData(nameof(TwiceNamed))]
     public void A_call_that_misses_a_write_that_fails_keeps_its_results(string write)
