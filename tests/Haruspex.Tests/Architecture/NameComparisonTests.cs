@@ -13,6 +13,7 @@ namespace Haruspex.Tests.Architecture;
 /// </summary>
 public class NameComparisonTests
 {
+    private const string Command = "a word where the command should be, to suggest the command that was meant";
     private const string Asked = "a name the config file or the command line gives, looked up in the project: where it finds nothing that is reported";
     private const string BesideMay = "a name as written, asked beside NameComparison, so that a statement never counts for less";
     private const string Collation = "a collation's name";
@@ -36,6 +37,7 @@ public class NameComparisonTests
         ["Haruspex.Cli/CombinedTypes.cs"] = (2, Asked),
         ["Haruspex.Cli/Explain.cs"] = (3, Asked),
         ["Haruspex.Cli/ExplainSources.cs"] = (4, Files),
+        ["Haruspex.Cli/MistypedCommand.cs"] = (1, Command),
         ["Haruspex.Cli/ModuleRun.cs"] = (1, Collation),
         ["Haruspex.Cli/ModuleSet.cs"] = (1, Files),
         ["Haruspex.Cli/Output/JsonReport.cs"] = (1, System),
