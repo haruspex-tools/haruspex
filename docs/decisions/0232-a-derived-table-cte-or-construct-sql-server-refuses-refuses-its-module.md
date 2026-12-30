@@ -81,7 +81,9 @@ statement when it runs, the statement's own results included; an `IF`'s or `WHIL
 schema then, so a function of the project's of that name is read in its place, and nothing is refused (observed:
 `A_rowset_the_level_lacks_is_found_as_the_project_s_function_of_its_name`). In a view or inline function, a rowset function is
 read with its own columns when the warning's rule asks whether everything the definition names is the project's, since one the
-level lacks is a refusal in its place; elsewhere it counts as a name that may be missing, as it defers its statement.
+level lacks is a refusal in its place; elsewhere it counts as a name that may be missing, as it defers its statement. One the
+level has is there, so whatever else refuses a procedure that reads it is warned of (observed:
+`What_refuses_a_statement_that_reads_a_rowset_function_the_level_has_is_said`).
 [Decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md) made the call
 unknown; this makes the view unknown and warned of, and ends a call at the statement.
 

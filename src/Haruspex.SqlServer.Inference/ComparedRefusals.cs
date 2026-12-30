@@ -54,8 +54,12 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
                 foreach (var element in SortedInside(call))
                 {
                     // A percentile refuses a constant that is no number for its type (402, ArgumentRefusals).
-                    if ((SortsAny(call) || SortConstant.Of(element.Expression) is { Position: not null } || element.Expression is NullLiteral) && TakesItsPercentile(call, scope))
-                        Constant(element.Expression, "order by a column", call, found);
+                    if ((SortsAny(call) || SortConstant.Of(element.Expression) is { Position: not null } || element.Expression is NullLiteral || WorkedConstant.Of(element.Expression, scope.TypeOf) is not null)
+                        && TakesItsPercentile(call, scope))
+                    {
+                        Constant(element.Expression, "order by a column", scope, call, found);
+                    }
+
                     if (SortsAny(call))
                         Compares("ORDER BY", element.Expression, scope.TypeOf(element.Expression), call, found);
                 }
@@ -189,7 +193,7 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
             Compares("PARTITION BY", partition, scope.TypeOf(partition), call, found);
         foreach (var element in window.Order?.OrderByElements ?? [])
         {
-            Constant(element.Expression, "order by a column, or by (SELECT NULL) where any order will do", call, found);
+            Constant(element.Expression, "order by a column, or by (SELECT NULL) where any order will do", scope, call, found);
             Compares("ORDER BY", element.Expression, scope.TypeOf(element.Expression), call, found);
         }
     }
@@ -198,12 +202,13 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
     /// The refusal of a window, or of what a function sorts its values by, that is a constant: a whole number is no position there, and has an error of its own where it could be one
     /// (observed: <c>RefusedClauseObservationTests</c>). A variable is taken.
     /// </summary>
-    private void Constant(ScalarExpression by, string remedy, TSqlFragment call, List<PlacedRefusal> found)
+    private void Constant(ScalarExpression by, string remedy, CreateScope scope, TSqlFragment call, List<PlacedRefusal> found)
     {
-        if (observed && SortConstant.Of(by) is { Kind: SortConstant.Kinds.Constant, Position: var position })
+        var isPosition = SortConstant.Of(by) is { Kind: SortConstant.Kinds.Constant, Position: var position } ? position >= 1 : WorkedConstant.Of(by, scope.TypeOf)?.IsPosition;
+        if (observed && isPosition is { } whole)
         {
             found.Add(new PlacedRefusal(call, call.StartOffset + call.FragmentLength, new ModuleRefusal(
-                $"{FragmentText.OneLine(call)} sorts by the constant {FragmentText.OneLine(by)}, which SQL Server refuses (error {(position >= 1 ? 5308 : 5309)})", remedy)));
+                $"{FragmentText.OneLine(call)} sorts by the constant {FragmentText.OneLine(by)}, which SQL Server refuses (error {(whole ? 5308 : 5309)})", remedy)));
         }
     }
 

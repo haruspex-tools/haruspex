@@ -134,9 +134,17 @@ internal sealed class ClauseRefusals(OperandTypes types, Binder binder, ColumnRe
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(query);
-        if (!observed || SortConstant.Of(item.Expression) is not { } sorted)
+        if (!observed)
             return;
         var shown = $"ORDER BY {Text(item.Expression)}";
+        if (SortConstant.Of(item.Expression) is not { } sorted)
+        {
+            // It is no position, whatever its value.
+            if (WorkedConstant.Of(item.Expression, e => types.Of(e, query.Scope, binder)) is not null)
+                Constant();
+            return;
+        }
+
         if (sorted.Kind == SortConstant.Kinds.Variable)
         {
             Add("1008", $"{shown} sorts by a variable", "order by a column, or by a CASE over the variable that gives one");
@@ -149,8 +157,10 @@ internal sealed class ClauseRefusals(OperandTypes types, Binder binder, ColumnRe
         }
         else if (sorted.Text is not { } text || (text.Length == 0 && !(combined && Assigns(query))) || NamesNone(query, text))
         {
-            Add("408", $"{shown} sorts by a constant", combined ? "order by a column of the first query" : "order by a column, or by (SELECT NULL) where any order will do");
+            Constant();
         }
+
+        void Constant() => Add("408", $"{shown} sorts by a constant", combined ? "order by a column of the first query" : "order by a column, or by (SELECT NULL) where any order will do");
 
         void Add(string error, string what, string remedy) =>
             found.Add(new PlacedRefusal(item, After(item), new ModuleRefusal($"{what}, which SQL Server refuses (error {error})", remedy)));

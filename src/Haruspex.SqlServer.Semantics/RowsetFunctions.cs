@@ -36,6 +36,16 @@ public static class RowsetFunctions
     /// <summary><c>sys.fn_virtualfilestats</c>, called with <c>sys.</c> or without a schema (<see cref="SystemRowsetCall"/>).</summary>
     public static readonly BuiltInFunction FnVirtualFileStats = new("fn_virtualfilestats", FunctionForm.Rowset);
 
+    /// <summary>
+    /// The lowest compatibility level that finds <paramref name="function"/>; a lower one takes its name for an object that isn't there (208). Null for one that every level finds, or that isn't a rowset function
+    /// (observed: <c>What_refuses_a_statement_that_reads_a_rowset_function_the_level_has_is_said</c>).
+    /// </summary>
+    /// <param name="function">A built-in function.</param>
+    public static int? LevelOf(BuiltInFunction function) => function == StringSplit || function == OpenJson ? 130
+        : function == GenerateSeries ? 160
+        : function == RegexpMatches || function == RegexpSplitToTable ? 170
+        : null;
+
     /// <summary>Every one, in the order above.</summary>
     public static IReadOnlyList<BuiltInFunction> All { get; } =
         [GenerateSeries, OpenJson, OpenXml, StringSplit, RegexpMatches, RegexpSplitToTable, AiGenerateChunks, FnMyPermissions, FnBuiltinPermissions, FnGetAuditFile, FnVirtualFileStats];

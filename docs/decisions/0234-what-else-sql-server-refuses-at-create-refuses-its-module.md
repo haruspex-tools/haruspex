@@ -202,8 +202,7 @@ many as its values (120, 213), the columns from one that can't be written on (27
 - A `decimal` is refused by its type, but the server works a constant out first and takes one without a fraction: 5000000000, which is a `decimal` to it, `2.` and
   `CEILING(2.5)`. So a `decimal` that isn't a variable or a literal counts only where its scale isn't zero. In a subquery the server doesn't work it out, so `(SELECT 2.)` is refused.
 - `ORDER BY 'a'` sorts by the column `a` where the select list has one. A string that may be a column's name says nothing, nor does one of spaces alone where a column has no name. An empty one is refused even there.
-- A constant is a literal, signed or in parentheses, or `NULL`. The server takes `1 + 1`, `CAST(1 AS int)` and `LEN('a')` for constants too, but not `UPPER('a')` or `ISNULL('a', 'b')`, and
-  no rule for it was found.
+- A constant is a literal, signed or in parentheses, or `NULL`, or a whole number the server works out, such as `1 + 1` ([decision 0271](0271-a-sort-by-a-constant-the-server-works-out-refuses-its-module.md)). It works out others, such as `LEN('a')`, but not `UPPER('a')`.
 - The columns of a table variable are read before anything the module names is looked for, so 2705 refuses it over a missing table too, but not over a missing type (2715).
 - A query is grouped where it has a `GROUP BY`, a `HAVING` or an aggregate of its own. An aggregate is of the innermost query that has a column in it, so `(SELECT h.k + SUM(g.a) FROM h)` groups
   the query of `g`, and is created. What a correlated subquery reads counts, and a star in the select list does, but not under `EXISTS`.
@@ -248,6 +247,29 @@ The server runs `JSON_VALUE` and `JSON_QUERY` when it creates the module where b
 brace. A byte order mark, a no-break space, a form feed and a zero-width space are refused. `JSON_MODIFY`, `ISJSON` and `OPENJSON` of the same text are created, and so is every one with a path in a variable or a column.
 Most other constants that fail are created too, and fail when the module runs: `CAST('a' AS int)`, `ABS('a')`, `CAST('' AS uniqueidentifier)` and `LOG('')`. A literal with a SQLCMD variable in it isn't the text a deployment sends, so nothing is said of it. Nor of one
 without `N` that starts outside ASCII: it is changed to the database's code page first, where an em space is a space.
+
+**A rowset function's arguments** are refused as the source is bound, before the rest of the query (`RowsetRefusals`; observed: `RefusedRowsetObservationTests`):
+
+| Function | Refused | Error |
+|---|---|---|
+| `STRING_SPLIT` | a first or second argument that isn't a `char`, `varchar`, `nchar` or `nvarchar`; an ordinal flag of any type but `int` and `bit` | 8116 |
+| the same | a flag that is a constant other than 0, 1 or `NULL`; one that isn't a constant | 4199, 8748 |
+| `GENERATE_SERIES` | a type that isn't a whole number's, `decimal` or `numeric`; one other than the arguments' before it | 8116, 5373 |
+| the same | a step of 0 where the start and the stop are constants too | 4199 |
+| `OPENJSON` | an `xml` or a `sql_variant`, and a path of `json`; an `image` or a `rowversion` | 257, 206 |
+| `REGEXP_MATCHES`, `REGEXP_SPLIT_TO_TABLE` | what isn't one of the four strings; a pattern or flags of a `max` type; flags of `nchar` or `nvarchar` | 8116 |
+
+- The first argument the server refuses is named, after anything refused inside an argument. Nothing is said past one whose type isn't known.
+- A literal's type counts: `NULLIF(300, 1)` is a `smallint` and 5000000000 a `numeric`, so neither is a flag. A `NULL` without a type is taken anywhere.
+- A step of 0 is found only among constants. `GENERATE_SERIES(@a, 5, 0)` is created, and fails when it runs. So is one that starts at a written `NULL`, though not one that starts at `CAST(NULL AS int)`.
+- Below the level that has the function, or where the project has a function of its name, nothing is said: the server looks for an object, and not at the arguments.
+- Left out are a flag or an end that the server works out and haruspex doesn't, such as `ABS(2)`, a step of 0 with a fraction, `0.0`, a `decimal` beside a `numeric`, which are two types (5373), and two `decimal`s that no `decimal` of 38 digits holds (8116). Any other two `decimal`s are one type.
+- A call that may be refused so and goes unsaid still has its place in the order. So has one whose argument's type isn't known. An error the server would come to after it isn't surely the first, and is said as "error 206, unless it finds another error first" (`PlacedRefusal.Unsaid`, `ModuleRefusal.AfterAnother`; observed:
+  `A_fault_after_a_call_that_goes_unsaid_is_named_unless_another_comes_first`). One before it stays plain. The server gives the error of a call with a wrong number of arguments (313, 8144)
+  before any other of the module, so beside one every error is said so, and beside a call in a project with a function of its name, or where no level is declared, whose place isn't known. A view's or inline function's own columns (4506) come after its whole query. The place of a `CAST` to a refused type (243) isn't told, so it is
+  said so wherever there is such a call.
+  In a window, a subquery's clauses aren't checked in the order they are written, so an error there is said so too where the subquery holds such a call, or an error of its own beside another.
+- A call is refused over a table that isn't there, where the table comes after it. Nothing is said over a missing name.
 
 **The order of conversions.** One is found where its expression ends, among decision 0233's operators, but for what a write stores:
 
@@ -314,7 +336,7 @@ twice in `AUTO` over two tables whose columns stand in one element (6810), and `
 checked: a value or a view's own query with one is typed.
 
 So are these, whose module is typed: a `DEFAULT`, whatever it is, on a `geography`, `geometry` or `hierarchyid` column of a table variable or of the table a function returns (1750, 2785), where a refusal of an `INSERT` in the
-same function is named instead; a constant the server works out, as above (408, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
+same function is named instead; a constant the server works out that isn't on decision 0271's list, such as `LEN('a')` (408, 5308, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
 10744); an aggregate or a window function in a `TOP` (162, 4108); a column twice in an `ORDER BY` (169); a separator worked out from literals alone, or by a call that isn't typed, such as `UPPER(',')` and
   `REPLACE(@s, 'a', 'b')` (8733); a percentile below level 110 (10762), which comes before a column beside its group;
   JSON worked out from literals, such as `'a' + 'b'` (13609), a path that isn't one (13607) and a `strict` path that finds nothing (13608), beside JSON in a literal; an aggregate over the columns of two queries (8124); a `GROUPING` of a column that isn't grouped by (8161); a number with a `COLLATE` in a `GROUP BY` (447); and a temporary table made in a

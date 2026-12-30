@@ -198,7 +198,7 @@ internal sealed class AcceptedExpressions(OperandTypes types, DatabaseModel mode
 
     private bool IsAccepted(BinaryExpression binary)
     {
-        if (OperandTypes.SignsWithin(binary) || OperandTypes.OperatorOf(binary.BinaryExpressionType) is not { } op || !IsAccepted(binary.FirstExpression) || !IsAccepted(binary.SecondExpression))
+        if (OperandTypes.SignsWithin(binary) || OperandTypes.HasBitNotBefore(binary) || OperandTypes.OperatorOf(binary.BinaryExpressionType) is not { } op || !IsAccepted(binary.FirstExpression) || !IsAccepted(binary.SecondExpression))
             return false;
         return TypeOf(OperandTypes.Unsigned(binary)) is { } left && TypeOf(binary.SecondExpression) is { } right && Take(op, left, right) && TypeOf(binary) is { Type: not null };
     }

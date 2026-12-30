@@ -980,10 +980,13 @@ observed: `RefusedCollationObservationTests`).
 
 `ClauseRefusals` is given whole clauses: a `TOP`, `OFFSET` or `FETCH` of anything but a whole number, or of a column of its own query (1060, 10743, 4115), an `ORDER BY` of a
 constant, a variable or a position that isn't there (408, 1008, 108), a `SELECT … INTO` with a column without a name (1038), and a table variable or a function's table with a
-name twice (2705), which is sure over a missing table too (`ModuleRefusal.OverMissingNames`). `ComparedRefusals` finds a window sorted by a constant (5308, 5309). `SortConstant` says what counts as one, and `ColumnReads` notes what each
+name twice (2705), which is sure over a missing table too (`ModuleRefusal.OverMissingNames`). `ComparedRefusals` finds a window sorted by a constant (5308, 5309). `SortConstant` says what counts as one, with `WorkedConstant` for a whole number the server works out, such as `1 + 1` ([decision 0271](../../docs/decisions/0271-a-sort-by-a-constant-the-server-works-out-refuses-its-module.md)). `ColumnReads` notes what each
 column and aggregate binds to where it stands, for `GroupRefusals`: a `GROUP BY` item without a column (164, 144), a column in no group (8120, 8121, 8127), a `DISTINCT` or a set operation sorted by what it
 doesn't give (145, 104; nothing is said of a column that `ColumnReads.IsReadThrough` and may be another item under its own name), and set operations of different widths (205). `CallRefusals` finds `NULL` literals where a type is needed (4127, 8133, 4151), what `NTILE` and `STRING_AGG`'s separator may not be (4116, 4195, 8733, 8734) a negative length (536) and
 a literal that isn't JSON (13609) ([decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md), `RefusedClauseObservationTests`).
+
+`RowsetRefusals` finds what a built-in rowset function in a `FROM` doesn't take: an argument's type (8116, 257, 206), a series of two types (5373), its step of 0 (4199) and an ordinal flag that isn't 0 or 1 (4199, 8748)
+(decision 0234, `RefusedRowsetObservationTests`).
 
 ## Calls
 
@@ -1794,7 +1797,9 @@ operators, with no difference; that took 14 minutes, so the grid kept as a test 
   `-70000.0` too: the sign is not a digit). A sign binds more loosely than `*`, `/` and `%`, so `-70000 * d` is
   `-(70000 * d)` on the server, counting five, where the parser gives `(-70000) * d`; `Typer.SignedProduct` types the product
   and negates it, and a sign inside a chain, `d * -7 * 1`, which the server reads as `d * -(7 * 1)`, is unknown
-  (`A_sign_before_a_product_negates_the_product`).
+  (`A_sign_before_a_product_negates_the_product`). A `~` before a sign goes with it: `~-a / 1.5` is `~(-(a / 1.5))`, which is refused
+  (8117), and `~a / 1.5` is `(~a) / 1.5` (`A_bit_not_before_a_sign_is_refused_by_the_type_of_the_product`,
+  `A_bit_not_before_a_sign_is_of_the_product`). A value signed more than once before a product, such as `- -a % b` or `~-~-a / b`, is unknown.
   A `bit` beside another number is converted to that number's own type, a decimal's precision and scale too (`bit * decimal(10,2)`
   is `decimal(21,4)`, that is `decimal(10,2) * decimal(10,2)`); two bits are an error (402), and so is negating one (8117)
   (`A_bit_beside_a_number_takes_the_numbers_type_and_two_bits_are_an_error`; it does not count as `decimal(1,0)`). The result is `numeric` when either operand is.

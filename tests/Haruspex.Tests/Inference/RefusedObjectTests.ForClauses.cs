@@ -54,7 +54,7 @@ public partial class RefusedObjectTests
         ("SELECT 1, 2 AS b FOR JSON AUTO", "is AUTO over no table", 13600),
     ];
 
-    /// <summary>What <c>AUTO</c> refuses for reading rowset functions alone, and the highest level that lacks one of them; one counts as a name that may be missing in a body, so only a view or inline function is warned of.</summary>
+    /// <summary>What <c>AUTO</c> refuses for reading rowset functions alone, and the highest level that lacks one of them; in a body, one the level may lack counts as a name that may be missing.</summary>
     private static readonly (string Query, int Error, int Lacks)[] AutoOverRowsets =
     [
         ("SELECT value FROM STRING_SPLIT('a', ',') FOR XML AUTO", 6800, 120),
@@ -129,10 +129,12 @@ public partial class RefusedObjectTests
                 Assert.DoesNotContain(Refusals(InKind(kind, "", $"SELECT ({query}) AS z", null, null).Outcome), d => d.Message.Contains($"(error {error})", StringComparison.Ordinal));
             }
 
-            // A body may wait to resolve it, so the procedure is unknown and not warned of.
+            // A procedure's body puts the statement off only where the level may lack the function (observed: What_refuses_a_statement_that_reads_a_rowset_function_the_level_has_is_said).
             var (outcome, reader) = InKind("procedure", "", $"SELECT ({query}) AS z", null, 170);
-            Assert.Empty(Refusals(outcome));
+            Assert.Contains($"(error {error})", Assert.Single(Refusals(outcome)).Message, StringComparison.Ordinal);
             Assert.Null(Object(outcome.Expected(), reader).Results);
+            Assert.DoesNotContain(Refusals(InKind("procedure", "", $"SELECT ({query}) AS z", null, lacks).Outcome), d => d.Message.Contains($"(error {error})", StringComparison.Ordinal));
+            Assert.DoesNotContain(Refusals(InKind("procedure", "", $"SELECT ({query}) AS z", null, null).Outcome), d => d.Message.Contains($"(error {error})", StringComparison.Ordinal));
         }
     }
 

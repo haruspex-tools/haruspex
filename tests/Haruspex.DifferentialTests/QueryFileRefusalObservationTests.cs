@@ -228,7 +228,7 @@ public class QueryFileRefusalObservationTests(SqlServerFixture server)
         (null, "SELECT 1 FROM dbo.item AS i FOR XML RAW ('a b')", "refused 6809", "6809"),
         (null, "SELECT i.d % 2 AS y FROM dbo.item AS i FOR XML RAW ('a b')", "refused 402", "402"),
         (null, "SELECT i.id FROM dbo.item AS i FOR XML RAW ('a b'); SELECT CAST(1 AS date) AS y", "refused 6850", "6850"),
-        (null, "SELECT 1 AS a FROM STRING_SPLIT('a', ',') AS s FOR JSON AUTO", "refused 13600", null),
+        (null, "SELECT 1 AS a FROM STRING_SPLIT('a', ',') AS s FOR JSON AUTO", "refused 13600", "13600"),
         (null, "DECLARE @v int = 1; IF @v = 2 SELECT 1 FOR JSON PATH; ELSE SELECT 2 AS b", "refused 13605", "13605"),
         (null, "DELETE dbo.item WHERE d % 2 = 1", "refused 402", "402"),
         (null, "WITH q AS (SELECT DISTINCT qty FROM dbo.item) DELETE q WHERE EXISTS (SELECT 1 FROM (SELECT 1) AS d)", "refused 8155", null),

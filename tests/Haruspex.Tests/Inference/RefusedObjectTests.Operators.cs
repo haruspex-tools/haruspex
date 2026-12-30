@@ -29,6 +29,28 @@ public partial class RefusedObjectTests
     }
 
     [Theory]
+    [InlineData("~-2147483648", null)]
+    [InlineData("-(2147483648) & 1", null)]
+    [InlineData("~-(+2147483648)", null)]
+    [InlineData("~2147483648", "~2147483648 has an operand of numeric")]
+    [InlineData("~(-(-2147483648))", "~(-(-2147483648)) has an operand of numeric")]
+    [InlineData("(-2147483648 / 7) & 1", "(-2147483648 / 7) & 1 has operands of numeric and int")]
+    public void The_least_int_is_an_operand_of_a_bit_operator_where_its_signs_make_it_negative(string expression, string? refused)
+    {
+        var (outcome, _) = InKind("procedure", "", $"SELECT {expression} AS z", "Latin1_General_100_CI_AS", 170, Typed);
+
+        if (refused is null)
+        {
+            Assert.Empty(Refusals(outcome));
+            Assert.NotNull(outcome.Expected().Objects[0].Results);
+        }
+        else
+        {
+            Assert.Contains(refused, Assert.Single(Refusals(outcome)).Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
     // At 100 the server gives another error for two bits added; with no level known, only what every level refuses is said.
     [InlineData(100, "w.bt + w.bt", "8117")]
     [InlineData(110, "w.bt + w.bt", "402")]
@@ -141,5 +163,28 @@ public partial class RefusedObjectTests
                 Assert.Equal(refused, Refusals(outcome).Any(w => w.Message.StartsWith(reader + ": ", StringComparison.Ordinal) && w.Message.Contains("(error 402)", StringComparison.Ordinal)));
             }
         }
+    }
+
+    [Theory]
+    // A ~ before a sign is of the product after it to the server: ~-a / 1.5 is ~(-(a / 1.5)). Without a sign, or with parentheses, it is a's.
+    [InlineData("~-w.id / 1.5", "~-w.id / 1.5 has an operand of numeric")]
+    [InlineData("~+w.id / 1.5", "~+w.id / 1.5 has an operand of numeric")]
+    [InlineData("-~-w.id / 1.5", "-~-w.id / 1.5 has an operand of numeric")]
+    [InlineData("~-w.id * 2 / 1.5", "~-w.id * 2 / 1.5 has an operand of numeric")]
+    [InlineData("~w.id / 1.5", null)]
+    [InlineData("(~-w.id) / 1.5", null)]
+    [InlineData("~(-w.id) / 1.5", null)]
+    [InlineData("~-w.id * 2", null)]
+    [InlineData("~-w.id + 1.5", null)]
+    [InlineData("2 * ~-w.id", null)]
+    [InlineData("2 * ~-w.id / 1.5", null)]
+    public void A_bit_not_before_a_sign_is_of_the_product(string expression, string? refusal)
+    {
+        var (outcome, _) = InKind("procedure", "", $"SELECT {expression} AS z FROM dbo.w AS w", "Latin1_General_100_CI_AS", 170, Typed);
+        var found = Refusals(outcome).Select(r => r.Message).ToList();
+        if (refusal is null)
+            Assert.Empty(found);
+        else
+            Assert.Contains(refusal, Assert.Single(found), StringComparison.Ordinal);
     }
 }
