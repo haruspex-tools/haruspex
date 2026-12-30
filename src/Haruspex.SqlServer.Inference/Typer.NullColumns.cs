@@ -51,7 +51,7 @@ internal sealed partial class Typer
             return value;
         if (value.IsLiveJson)
             return NotModelled(binary, "NULL beside JSON is not modelled yet.");
-        if (NullIfMayFold(other))
+        if (NullIfMayFold(other) || MayCountANull(value, other))
             return NotModelled(binary, "its type depends on whether SQL Server folds an operand to a constant, whose digits it would count.");
         if (OperandOf(value, other, arithmetic: true) is not { } operand)
             return NotModelled(binary, "an operand of this type is not modelled yet.");

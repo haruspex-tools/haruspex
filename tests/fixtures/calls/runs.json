@@ -1,6 +1,11 @@
 // The runs of the calls fixture against SQL Server, found by the differential tests. tests/fixtures/README.md says
 // what each key means.
 {
+  "casesNotReached": {
+    "calls.search_declared results[0][].batchId: null": "It runs dynamic SQL, which isn't read, and SQL Server doesn't always check a NOT NULL that a call declares, so it may be null (decision 0268). The text it runs reads a column that is never null.",
+    "calls.search_declared results[0][].product: null": "It runs dynamic SQL, which isn't read, and SQL Server doesn't always check a NOT NULL that a call declares, so it may be null (decision 0268). The text it runs reads a column that is never null."
+  },
+
   "setups": {
     "nothing baked": "DELETE FROM calls.delivery; DELETE FROM calls.batch; DELETE FROM calls.oven;"
   },

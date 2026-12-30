@@ -4,7 +4,7 @@ namespace Haruspex.DifferentialTests;
 
 // The cursor functions, the trigger functions, IDENT_SEED, IDENT_INCR and @@DATEFIRST. Each has a type the server fixes, and is
 // nullable unless it is never NULL in any state (decision 0146): a cursor, a trigger, a table and a user are each made by the
-// test, in a database of its own, at compatibility levels 160 and 170. Inference's README.md, "Cursors and triggers", gives the
+// test, in a database of its own, at compatibility levels 160 and 170. docs/built-in-functions.md, "Cursors and triggers", gives the
 // rules these rest on.
 public partial class FunctionObservationTests
 {

@@ -6,7 +6,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Inference;
 
 // JSON_PATH_EXISTS, JSON_CONTAINS and JSON_MODIFY: a document and a path, read as the server reads them. The rules, observed in
-// FunctionObservationTests.JsonPathsAndUnistr.cs, are in README.md in this folder ("JSON paths and UNISTR"), and why each claims
+// FunctionObservationTests.JsonPathsAndUnistr.cs, are in docs/built-in-functions.md ("JSON paths and UNISTR"), and why each claims
 // what it does in docs/decisions/0157-a-function-claims-what-holds-wherever-its-value-is-read.md.
 internal sealed partial class Typer
 {

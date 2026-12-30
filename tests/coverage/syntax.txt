@@ -18,7 +18,7 @@
 #          within <Node>: a part of another construct, which its entry describes.
 #          A statement with no example claims what a statement the walker has no case for gives: unknown
 #          unsupported-statement; the test checks the walker has no case for it.
-# Section  a heading of src/Haruspex.SqlServer.Inference/README.md that explains it, or empty.
+# Section  a heading of docs/built-in-functions.md or src/Haruspex.SqlServer.Inference/README.md that explains it, or empty.
 # What     one sentence: how its result is typed and when it is null, or what haruspex says instead.
 # Example  a procedure body over the tables in CoverageProbe; \| writes a bar inside it.
 #
@@ -46,8 +46,8 @@ ReceiveStatement | RECEIVE | unknown unsupported-statement | | Not modelled. | R
 ExecutableProcedureReference | EXEC procedure | modelled | Calls | The procedure called, whose result sets arrive where it is called; a JSON parameter passed to it whole takes what it reads of it. | EXEC dbo.helper;
 ExecutableStringList | EXEC ( 'string' ) | unknown dynamic-sql | Calls | Dynamic SQL, which can't be read, so the results after it can't be listed. | EXEC ('SELECT 1 AS a');
 ExecuteOption | EXEC … WITH RECOMPILE | no-effect | Calls | Changes no result. | EXEC dbo.helper WITH RECOMPILE;
-ResultSetsExecuteOption | EXEC … WITH RESULT SETS | modelled | Result sets a call declares | The declared result sets type the call whatever runs, dynamic SQL included, since the server enforces them: any other number of sets fails the call. NONE is no result set, and UNDEFINED is as no clause. | EXEC sp_executesql N'SELECT 1 AS a' WITH RESULT SETS ((a int NOT NULL));
-InlineResultSetDefinition | RESULT SETS (( columns )) | modelled | Result sets a call declares | The declared columns rename the callee's and type each value as converted to them; only NOT NULL makes one non-null. | EXEC dbo.helper WITH RESULT SETS ((renamed varchar(3) NULL));
+ResultSetsExecuteOption | EXEC … WITH RESULT SETS | modelled | Result sets a call declares | The declared result sets type the call whatever runs, dynamic SQL included, since the server converts each value to them and any other number of sets fails the call. NONE is no result set, and UNDEFINED is as no clause. | EXEC sp_executesql N'SELECT 1 AS a' WITH RESULT SETS ((a int NOT NULL));
+InlineResultSetDefinition | RESULT SETS (( columns )) | modelled | Result sets a call declares | The declared columns rename the callee's and type each value as converted to them; only NOT NULL makes one non-null, and not where SQL Server may let a NULL through. | EXEC dbo.helper WITH RESULT SETS ((renamed varchar(3) NULL));
 SchemaObjectResultSetDefinition | RESULT SETS ( AS OBJECT … ) | partly unsupported-query | Result sets a call declares | AS OBJECT a table and AS TYPE a table type, named with its schema, give its columns; a view's or a function's, a computed or hidden column, or a name without its schema aren't modelled. | EXEC dbo.helper WITH RESULT SETS (AS OBJECT dbo.box); && EXEC dbo.helper WITH RESULT SETS (AS OBJECT box);
 ResultSetDefinition | RESULT SETS ( AS FOR XML ) | unknown unsupported-query | Result sets a call declares | One ntext column named as FOR XML output is, whose rows the mssql driver joins: that set is unknown, the others are typed. | EXEC dbo.helper WITH RESULT SETS (AS FOR XML);
 
@@ -570,7 +570,7 @@ BooleanBinaryExpression | AND, OR | modelled | Which conditions prove a column n
 BooleanNotExpression | NOT | modelled | Which conditions prove a column non-null | By three-valued logic: NOT (c = 1) and NOT (c IS NULL) prove c non-null; NOT of an IN subquery doesn't. | SELECT price FROM dbo.toy WHERE NOT (price IS NULL);
 BooleanParenthesisExpression | ( condition ) | modelled | Which conditions prove a column non-null | The condition inside. | SELECT price FROM dbo.toy WHERE (price IS NOT NULL);
 BooleanTernaryExpression | BETWEEN | modelled | Which conditions prove a column non-null | BETWEEN proves the column non-null where it holds. | SELECT price FROM dbo.toy WHERE price BETWEEN 1 AND 2;
-InPredicate | IN | modelled | Which conditions prove a column non-null | IN a list or a subquery proves the column non-null where it holds. | SELECT code FROM dbo.toy WHERE code IN ('a', 'b');
+InPredicate | IN | modelled | Which conditions prove a column non-null | IN a list or a subquery proves the column non-null where it holds (with ANSI_NULLS on). | SELECT code FROM dbo.toy WHERE code IN ('a', 'b');
 LikePredicate | LIKE | modelled | Which conditions prove a column non-null | LIKE proves the column non-null where it holds. | SELECT code FROM dbo.toy WHERE code LIKE 'a%';
 ExistsPredicate | EXISTS | no-effect | Which conditions prove a column non-null | Filters rows; proves nothing about a column. | SELECT id FROM dbo.toy AS t WHERE EXISTS (SELECT 1 FROM dbo.box AS b WHERE b.toy_id = t.id);
 SubqueryComparisonPredicate | x > ALL ( … ), ANY, SOME | no-effect | Which conditions prove a column non-null | Filters rows; proves nothing about a column. | SELECT price FROM dbo.toy WHERE price > ALL (SELECT qty FROM dbo.box);

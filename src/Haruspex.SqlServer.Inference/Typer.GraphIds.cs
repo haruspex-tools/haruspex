@@ -21,7 +21,7 @@ internal sealed partial class Typer
     /// What a graph table's pseudo-column holds: the id the server computes from hidden columns, <c>nvarchar(1000)</c> in the
     /// database's collation, as the object <c>{"type":…,"schema":…,"table":…,"id":…}</c> (<see cref="GraphIdShape"/>), live JSON,
     /// so a rowset carries it as JSON text holding the object, and <c>FOR JSON</c> nests the object (observed:
-    /// An_id_is_json_text_holding_its_object_in_a_rowset_and_the_object_under_for_json).
+    /// An_id_reaches_the_driver_as_json_text_holding_its_object_and_for_json_nests_the_object).
     /// </summary>
     /// <remarks>
     /// <para>

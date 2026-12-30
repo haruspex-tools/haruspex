@@ -3,7 +3,7 @@ using Haruspex.DifferentialTests.Server;
 namespace Haruspex.DifferentialTests;
 
 // REGEXP_MATCHES and REGEXP_SPLIT_TO_TABLE as table sources: their columns, when there are rows, how they number them, what they
-// refuse and the compatibility level they need. Inference's README.md, "Regular expressions", gives the rules these rest on.
+// refuse and the compatibility level they need. docs/built-in-functions.md, "Regular expressions", gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     [Fact]

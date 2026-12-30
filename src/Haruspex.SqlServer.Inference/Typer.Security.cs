@@ -6,7 +6,7 @@ namespace Haruspex.SqlServer.Inference;
 // The security functions: the membership and permission checks, USER_ID, PWDENCRYPT and PWDCOMPARE. A check names a role, a
 // login, a user, a database or a securable, which may not exist, or may be hidden from the caller, when the procedure runs, so it
 // is typed as a catalogue lookup is (Typer.Catalogue.cs, decision 0174). The two password functions read nothing but their
-// arguments. README.md in this folder ("Security functions") gives the rules, observed in FunctionObservationTests.Security.cs.
+// arguments. docs/built-in-functions.md ("Security functions") gives the rules, observed in FunctionObservationTests.Security.cs.
 internal sealed partial class Typer
 {
     /// <summary>

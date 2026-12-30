@@ -9,7 +9,7 @@ namespace Haruspex.DifferentialTests;
 /// <c>JSON_VALUE</c>, the window functions, arithmetic and precedence over <c>float</c>, <c>real</c>, <c>money</c>,
 /// <c>smallmoney</c> and the date and time types, the bare <c>NULL</c>, and <c>GENERATE_SERIES</c>. Types are read as the server
 /// describes them (<c>sys.dm_exec_describe_first_result_set</c>); what can be NULL, and what is an error instead, from values.
-/// The rules rest on these (Haruspex.SqlServer.Inference's README.md, "Built-in functions", "Window functions"). Observed on
+/// The rules rest on these (docs/built-in-functions.md; Haruspex.SqlServer.Inference's README.md, "Window functions"). Observed on
 /// SQL Server 2025 RTM-CU10.
 /// </summary>
 public partial class FunctionObservationTests(SqlServerFixture server)

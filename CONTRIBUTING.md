@@ -41,7 +41,9 @@ the code links it. An idea a reader needs in order to understand a layer is expl
 ## Building and testing
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). Node.js (LTS) is optional: without it,
-the test that compiles the generated TypeScript is skipped, with a message saying so.
+every test that needs it is skipped, about 200 in all, each with a message saying so. They compile and run the generated TypeScript,
+validate the generated schemas, and check the npm packages and the site. Install it before you change an emitter, a schema or the
+packaging. `HARUSPEX_REQUIRE_NODE=1` makes a missing Node a failure.
 
 ```sh
 dotnet build
@@ -257,7 +259,7 @@ split into parts along the constructs it covers. The families today:
 | Family | Unit tests | Observation tests | Fixture | Reference section |
 |---|---|---|---|---|
 | Statement flow | `StatementFlowTests` | `StatementFlowObservationTests` | `tests/fixtures/flow` | "The state", "Result sets are positional", "CTEs" |
-| Calls | `ExecTests` | `ExecObservationTests`, `ResultSetGridTests` | `tests/fixtures/calls` | "Calls" |
+| Calls | `ExecTests`, `DeclaredNotNullTests` | `ExecObservationTests`, `DeclaredNotNullObservationTests`, `ResultSetGridTests` | `tests/fixtures/calls` | "Calls" |
 | Numbered procedures | `NumberedProcedureTests` | `NumberedProcedureObservationTests` | none | "Calls", [decision 0213](docs/decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md) |
 | Refinement | `RefinementTests` | `RefinementObservationTests` | `tests/fixtures/refine` | "Refinement" |
 | Writes | `DmlTests` | `DmlObservationTests`, `DdlTriggerObservationTests` | `tests/fixtures/dml` | "DML", "Triggers", "Cursors" |
@@ -277,7 +279,7 @@ split into parts along the constructs it covers. The families today:
 | Functions of a type haruspex has no scalar model of | `OpaqueFunctionTests` | `OpaqueFunctionObservationTests` | none | "Built-in functions", "Window functions" |
 | Table-valued functions | `TableFunctionTests` | `TableFunctionObservationTests` | `tests/fixtures/tabs` | "Table-valued functions" |
 | CLR functions | `ClrFunctionTests` | `ClrFunctionObservationTests` | none | "CLR functions", [decision 0148](docs/decisions/0148-a-clr-function-is-typed-from-its-declaration.md) |
-| A value the server may compute again | `ComputedAgainTests`, `ComputedForEachUseTests`, `UnreadCalleeTests`, `UnreadSourceTests` | `ComputedAgainObservationTests`, `ComputedForEachUseObservationTests` | none | "CLR functions", [decision 0150](docs/decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) |
+| A value the server may compute again | `ComputedAgainTests`, `ComputedAgainValueSetTests`, `ComputedForEachUseTests`, `UnreadCalleeTests`, `UnreadSourceTests` | `ComputedAgainObservationTests`, `ComputedForEachUseObservationTests` | none | "CLR functions", [decision 0150](docs/decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) |
 | What a filter proves of a column's value | `FilterValueTests` | `FilterValueObservationTests` | `tests/fixtures/sets` | "Refinement", [decision 0153](docs/decisions/0153-a-filter-proves-the-values-it-compares-a-column-with.md) |
 | Parameters a guard refuses NULL | `NullArgumentTests` | `StatementFlowObservationTests` (`StatementFlowObservationTests.Refusals.cs`, `StatementFlowObservationTests.Raises.cs`), `MssqlDriverObservationTests` | `tests/fixtures/wicket` | "Parameters a guard refuses NULL", "Conditions that can't raise", [decision 0158](docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md), [decision 0161](docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md) |
 | What a declared temporary table or table variable holds | `StoredFactsTests` | `StoredFactsObservationTests` | `tests/fixtures/scopes`, `tests/fixtures/sets` | "What a declared column stores", [decision 0155](docs/decisions/0155-a-declared-table-holds-what-its-writes-stored.md) |
@@ -490,7 +492,8 @@ with both.
 Nothing builds or ships any of them, except the licence texts, which go with the binary.
 
 ScriptDom (MIT) is the only SQL dependency. **DacFx must not be added**: its licence requires anyone who
-redistributes it to indemnify Microsoft, which no maintainer of a free tool should take on. DACPACs will
+redistributes it to indemnify Microsoft. The packages haruspex ships carry the libraries it uses, so they would redistribute it, and its
+maintainer doesn't take that on for a free tool. DACPACs will
 be read directly from their `model.xml`. Snapshot tests use a small helper in the repository rather than a
 snapshot library; `tests/Haruspex.Tests/Snapshotting/README.md` says why.
 

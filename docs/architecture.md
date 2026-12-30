@@ -4,7 +4,7 @@ The code is split into layers so that each can be tested alone, reused alone and
 others, published alone as a NuGet package from this repository. Each project under `src/` is one layer.
 
 ```
-.sql files, .sqlproj, .dacpac ──► Sources ──► Model ──► Semantics ──► Inference ──► IR ──► Config ──► IR ──► emitters (Zod, JSON Schema, mssql)
+.sql files, .sqlproj, .dacpac ──► Sources ──► Model ──► Semantics ──► Inference ──► IR ──► Config ──► IR ──► emitters
                                                         (binding)                         (overrides,       (names settled)
                                                                                             naming)
               Syntax (ScriptDom's declarations read into the model) is shared by Sources, Semantics and Inference.
@@ -26,7 +26,7 @@ others, published alone as a NuGet package from this repository. Each project un
 | `Haruspex.SqlServer.Inference` | shapes, nullability, presence and JSON structure, from bound bodies into the IR | files, zips, XML; the emitters; the config file | Collections, Diagnostics, Model, Syntax, Semantics, Ir; `Microsoft.SqlServer.TransactSql.ScriptDom` | never |
 | `Haruspex.Ir` | the IR model and its deterministic JSON | SQL of any dialect | Collections | may |
 | `Haruspex.Yaml` | reading a YAML document into JSON text, by YAML 1.2's core schema, for a service's OpenAPI document | anything else: the JSON it is read as, what the document means | nothing; `YamlDotNet` | never |
-| `Haruspex.Schemas` | the JSON Schemas of the files haruspex writes (the IR's, the config file's, the JSON report's and the files list's), as committed in `schemas/`, and whether a document conforms to one | what a document means, how it is written, the IR model | nothing; `Corvus.Text.Json`, `Corvus.Text.Json.Validator` | never |
+| `Haruspex.Schemas` | the JSON Schemas of the files haruspex writes (the IR's, the config file's, the JSON report's, the files list's and that of `explain --json`), as committed in `schemas/`, and whether a document conforms to one | what a document means, how it is written, the IR model | nothing; `Corvus.Text.Json`, `Corvus.Text.Json.Validator` | never |
 | `Haruspex.Config` | the config file: selection patterns, overrides as transformations of the IR, naming rules, emitter settings | SQL syntax | Collections, Diagnostics, Model, Ir, Yaml | may |
 | `Haruspex.Emit.TypeScript` | what the TypeScript emitters share: TypeScript's reserved names, numbers as JavaScript reads them, comments, keys and strings as TypeScript writes them, the names a schema module binds, the plan of a module, and the helpers a module defines | SQL, the model, the config file, any validator's API | Collections, Diagnostics, Ir | never |
 | `Haruspex.Emit.Zod` | the IR and its own target | SQL, the model, the config file | Collections, Diagnostics, Ir, Emit.TypeScript | may |
@@ -44,7 +44,7 @@ that handle SQL syntax; the IR and the emitters never see SQL; Model, Syntax, Se
 zips or XML; and Semantics never sees the IR.
 
 **Why these lines:**
-- **Model, Syntax and Sources are the "read a SQL Server project without DacFx" library** the SQL Server world lacks,
+- **Model, Syntax and Sources are a library that reads a SQL Server project** from its files alone,
   useful to linters, diff tools and documentation generators. Nothing in them may lean on inference. They are the
   packable layers, with Diagnostics because `SourceLocation` is in their public API (and Collections, because the model's
   records hold its lists), and each has a `README.md`
@@ -108,6 +108,9 @@ IR README is also the format's specification, with what a reader and writer must
 - [`Haruspex.SqlServer.Inference`](../src/Haruspex.SqlServer.Inference/README.md), also the construct reference
 - [`Haruspex.Ir`](../src/Haruspex.Ir/README.md), also the IR format's specification and changelog
 - [`Haruspex.Config`](../src/Haruspex.Config/README.md)
+- [`Haruspex.Schemas`](../src/Haruspex.Schemas/README.md)
+- [`Haruspex.Yaml`](../src/Haruspex.Yaml/README.md)
+- [`Haruspex.Emit.TypeScript`](../src/Haruspex.Emit.TypeScript/README.md)
 - [`Haruspex.Emit.Zod`](../src/Haruspex.Emit.Zod/README.md)
 - [`Haruspex.Emit.Valibot`](../src/Haruspex.Emit.Valibot/README.md)
 - [`Haruspex.Emit.Types`](../src/Haruspex.Emit.Types/README.md)

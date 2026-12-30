@@ -127,7 +127,7 @@ A few words have a fixed meaning everywhere in the documentation.
 
 | Page | What it is for |
 |---|---|
-| [README](../README.md) | What haruspex is, what an application gets from it, examples on Microsoft's samples (two procedures and a query file), its advanced features in a list, what it guarantees, its status and roadmap, how to install and run it, and who it is not for. |
+| [README](../README.md) | What haruspex is, what an application gets from it, examples on Microsoft's samples (two procedures and a query file), its advanced features in a list, what it guarantees, its status and roadmap, how to install and run it, who it is not for, and other tools to consider. |
 | [Five minutes with AdventureWorks](quick-start.md) | A first run, from a fresh clone, that a test runs as written. |
 | [The database module](database-module.md) | The generated functions: calling a procedure, what comes back, the parameters' checks, the three failures and where they run; and reading results with the schemas alone. |
 | [The application's own types](layers.md) | The three layers: the generated function calls, the generated schema checks, and a thin step written by hand makes the application's types; and the mapping helper, with which that step accounts for every key of a row. |
@@ -137,6 +137,7 @@ A few words have a fixed meaning everywhere in the documentation.
 | [Diagnostics](diagnostics/README.md) | Every code haruspex reports, with a page each: what it means, why, and what to do. |
 | [Why a type is what it is](reasons/README.md) | Every reason the IR gives for a type, a null rule, an unknown reason or a cardinality, with a page each: what it means, and the test it rests on. |
 | [What each construct gives in the IR](ir-by-construct.md) | For each T-SQL construct, the null reasons, facets, unknown reasons and nodes it writes in the IR. |
+| [Built-in functions](built-in-functions.md) | How each built-in function is typed and when it is null, the clauses a call may have, what a compatibility level refuses, and the observations each rule rests on. |
 | [XML values](xml-values.md) | How `xml` values, their methods, `FOR XML`, `OPENXML` and schema collections are typed, and the observations each rule rests on. |
 | [JSON that may be several objects](json-of-several-objects.md) | When JSON without its array wrapper is warned of as more than one object, and how its rows are counted. |
 | [Session values](session-values.md) | How the values a call reads from its session, its database or its server are typed, and the observations each rule rests on. |

@@ -5,7 +5,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Inference;
 
 // The cursor and trigger functions that take arguments, and IDENT_SEED and IDENT_INCR. Each has the type the server fixes and is
-// nullable unless it is never NULL in any state (decision 0146). README.md in this folder ("Cursors and triggers") gives the
+// nullable unless it is never NULL in any state (decision 0146). docs/built-in-functions.md ("Cursors and triggers") gives the
 // rules, observed in FunctionObservationTests.CursorsAndTriggers.cs.
 internal sealed partial class Typer
 {

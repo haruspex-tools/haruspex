@@ -32,6 +32,8 @@ haruspex does it, and name it as the literature does.
   project.
 - **Contractions are welcome in explanation** (*doesn't*, *isn't*). Specification text (the IR specification, the
   configuration reference) uses full forms and *must*, *must not*, *may*, in their usual senses.
+- **Speak well of other projects.** Say what each is good for, when to choose it and which databases it works with, and describe
+  haruspex by what it does, never by what others lack. This holds in code comments and commit messages too.
 - **No exclamation marks.**
 - **People are *they*** unless their pronouns are known.
 

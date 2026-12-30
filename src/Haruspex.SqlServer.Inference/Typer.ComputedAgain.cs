@@ -23,7 +23,7 @@ internal sealed partial class Typer
     {
         var finder = new EvaluationFinder(this, scope, scope?.Bound ?? row, []);
         expression.Accept(finder);
-        return new Evaluations(finder.MayDiffer, finder.Again, finder.Call, finder.Carried);
+        return new Evaluations(finder.MayDiffer, finder.Again, finder.Call, finder.Carried, finder.Converted);
     }
 
     /// <summary>
@@ -48,7 +48,8 @@ internal sealed partial class Typer
     /// (<see cref="FunctionTyping.OnceAStatement"/>), so a function the catalogue lacks counts. Null when there is none.
     /// </param>
     /// <param name="Carried">The same, held by a column it reads outside a subquery (<see cref="Value.Differs"/>).</param>
-    private readonly record struct Evaluations(bool MayDiffer, ComputedAgain? Again, ComputedAgain? Call, ComputedAgain? Carried);
+    /// <param name="Converted">Why a set operation's conversion may have made a column or a parameter it reads outside a subquery NULL (<see cref="Value.ListConverted"/>).</param>
+    private readonly record struct Evaluations(bool MayDiffer, ComputedAgain? Again, ComputedAgain? Call, ComputedAgain? Carried, EquatableArray<IrNullReason> Converted);
 
     /// <summary>
     /// A select list's column, marked when the server may compute it again where it is read (<see cref="Value.ComputedAgain"/>),
@@ -66,9 +67,12 @@ internal sealed partial class Typer
     {
         var found = EvaluationsOf(expression, scope);
         var differs = readsNothing ? found.Call : found.Carried;
-        return found.Again == value.ComputedAgain && differs == value.Differs
+        var marked = found.Again == value.ComputedAgain && differs == value.Differs && found.Converted == value.ListConverted
             ? value
-            : value with { ComputedAgain = found.Again, Differs = differs, Digits = value.Digits, Pieces = value.Pieces };
+            : value with { ComputedAgain = found.Again, Differs = differs, ListConverted = found.Converted, Digits = value.Digits, Pieces = value.Pieces };
+
+        // After the mark, which it reads.
+        return AsColumn(marked);
     }
 
     /// <summary>
@@ -320,6 +324,8 @@ internal sealed partial class Typer
 
         public ComputedAgain? Carried { get; private set; }
 
+        public EquatableArray<IrNullReason> Converted { get; private set; } = [];
+
         /// <summary>Notes a call that may give another value each time (<see cref="Evaluations"/>).</summary>
         private void Differs(ScalarExpression call)
         {
@@ -391,11 +397,12 @@ internal sealed partial class Typer
         // for there first.
         public override void Visit(ColumnReferenceExpression node)
         {
-            if (Carried is null && scope is not null && subqueries == 0 && node.ColumnType == ColumnType.Regular
+            if (scope is not null && subqueries == 0 && node.ColumnType == ColumnType.Regular
                 && typer.binder.Resolve(node, scope.Bound) is RelationColumn { Ordinal: >= 0 } read && scope.Sources.TryGetValue(read.Source, out var held)
                 && held.Values is { } values && read.Ordinal < values.Count)
             {
-                Carried = values[read.Ordinal].Differs;
+                Carried ??= values[read.Ordinal].Differs;
+                Converted = NullReasons.Join(Converted, values[read.Ordinal].ListConverted);
             }
 
             if (Again is null && scope is not null && node.ColumnType == ColumnType.Regular)
@@ -412,6 +419,8 @@ internal sealed partial class Typer
                     Unknown(node);
 
                 Again ??= argument.ComputedAgain;
+                if (subqueries == 0)
+                    Converted = NullReasons.Join(Converted, argument.ListConverted);
             }
         }
 

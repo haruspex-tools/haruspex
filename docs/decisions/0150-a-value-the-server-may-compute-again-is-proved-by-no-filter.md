@@ -169,6 +169,15 @@ alone in `FROM`, in a join or an `APPLY`, or held by a derived table, a CTE, a v
 - **Claims that hold and are taken away:** a T-SQL function that reads only its argument, and a list where another query reads a table and so was never computed again. Telling that list apart would rest on how the server simplifies a query.
 - **What it costs:** no claim in the corpora, nine of whose scripts have a `UNION ALL` or such a list.
 
+**No set of values is claimed of a number that may be null and may be computed again**, nor a range but its type's, since the value may not be one the query gives. It keeps its type, its digits and its reasons.
+
+- **Which types:** `tinyint`, `smallint`, `int`, `bigint`, `real`, `float`, `money` and `smallmoney`, and an alias type over one of them.
+  A `decimal`, a string and every other type keep their sets.
+- **Which values:** any that is marked, or has `computed-again` among its reasons, so a set isn't found again by a filter, a `CASE` or a temporary table. An `ISNULL` goes by either argument and its own type, and an `INTERSECT` by its left side,
+  whatever is known of its right. A value with the reason `read-twice` loses its set in those two places alone.
+- **What keeps its set:** a value never null, such as `CASE WHEN dbo.f(i.id) = 1 THEN 1 ELSE 0 END`.
+- **What it costs:** sets that hold are taken away too: an `ISNULL` over a value nothing tests, and a temporary table's column that `SELECT … INTO` made of one with that reason. No claim in the corpora changes.
+
 **What is not known.** All of this was seen on SQL Server 2025. A property of a .NET type's value (`x.shape.Area`), which may be a program's own code, was not tried and is not marked. A search of the other places a value is tested and then read (joins of
 each kind, windows, `PIVOT`, `MERGE`, `UPDATE … FROM`, partitioned views, `TOP` by the value) found none computed again but over such a list, at levels 130 to 170. That is a search, not a promise the server makes.
 A filter of a whole key by an inline function's parameter, `WHERE k.id = @v`, is claimed to give at most one row, though the argument may be `NEWID()`. It gave no more in any form without a hint, since the server sought the key and computed the value once. A scan

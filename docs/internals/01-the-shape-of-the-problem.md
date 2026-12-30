@@ -289,7 +289,7 @@ what it is told only when the telling is written down, so the IR records the dec
 | Ask the server (`sp_describe_first_result_set`) | Column types of the first result set | `FOR JSON` is one string column; nullability is "1 when unsure"; one result set; needs a deployed database |
 | Run each procedure and record | Shapes the data happened to show | Proves nothing about the cases the data lacked; needs data, credentials and safe calls |
 | Write the types by hand | Whatever the author believes | Nothing checks it, and it drifts from the SQL |
-| Type tables, not procedures (as ORMs and table generators do) | Each table's columns | Says nothing about what a query returns, least of all its JSON |
+| Type tables, not procedures (as ORMs and table generators do) | Each table's columns | A query's result, and the JSON it builds, is a different question from a table's columns |
 | Guess where unsure | More fields typed | The wrong guesses are found at runtime, by a user, with no sign of which they were |
 | **Infer from the source, soundly** | Every claim true on every run; each unknown with its reason | Some fields are unknown, and some types are looser than intuition; both are stated |
 

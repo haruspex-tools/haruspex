@@ -310,8 +310,8 @@ const card = await getLoanCard(pool, { loanId: 7 })
 ```
 
 The declaration is the type, because SQL Server holds the call to it: it converts each value to the declared column, and fails
-the call when the procedure returns another number of result sets, a set of another number of columns, or a NULL in a column
-declared `not null`. So the types are exact whatever the procedure does on the way, and a call of dynamic SQL
+the call when the procedure returns another number of result sets or a set of another number of columns. A NULL in a column
+declared `not null` fails it too, with [a few exceptions](#a-column-declared-not-null). A call of dynamic SQL
 (`exec sp_executesql @sql, … with result sets (…)`) is typed the same way, in a query file or a procedure, with nothing
 declared in the config file. Write `not null` where a column is never null: a column declared without it may be null, since
 then it depends on the caller's session.
@@ -329,6 +329,16 @@ What to know:
 
 The rules, each observed on SQL Server, are in
 [the inference reference](../src/Haruspex.SqlServer.Inference/README.md#result-sets-a-call-declares).
+
+### A column declared `not null`
+
+**A field declared `not null` may still be nullable.** SQL Server doesn't check one of the same type as the query's own column, where it takes that column for never
+null, and a few such columns can be null ([decision 0268](decisions/0268-a-declared-not-null-holds-only-where-the-server-checks-it.md)). So the field is nullable:
+
+- where haruspex reads the procedure and finds such a column in it;
+- where haruspex can't read what runs, as in dynamic SQL.
+
+[The reason's page](reasons/computed-again.md#a-column-declared-not-null) says how to state that it is never null.
 
 ## Working against two databases
 

@@ -34,7 +34,11 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
         "contentSchema", "$vocabulary",
     };
 
-    /// <summary>Assertions that only refuse values, never allow one: not checked, so the type is wider for leaving them out.</summary>
+    /// <summary>
+    /// Assertions that only refuse values, never allow one: not checked, so the type is wider. Each is kept by name, as <c>true</c>, since
+    /// two limit what another keyword speaks for: beside <c>prefixItems</c>, <see cref="DeclaredSchema"/> reads every item as any JSON, and
+    /// beside <c>patternProperties</c> it leaves the object open.
+    /// </summary>
     private static readonly HashSet<string> Narrowing = new(StringComparer.Ordinal)
     {
         "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "pattern", "uniqueItems", "minProperties",

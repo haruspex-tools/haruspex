@@ -16,8 +16,8 @@ internal sealed partial class Typer
     /// The result set one definition of <c>WITH RESULT SETS</c> declares: a rowset of the declared columns, present whenever the
     /// call succeeds. Each value arrives converted to its column's type as <c>CAST</c> converts (a string cut short, an int too
     /// long for a <c>char</c> or <c>varchar</c> written <c>*</c>, anything that doesn't convert an error), so a column claims its type's facts and
-    /// nothing of the callee's value. Only <c>NOT NULL</c> written in the declaration makes a column non-null: without either, a
-    /// column follows the caller's <c>ANSI_NULL_DFLT</c>, and an alias type's <c>NOT NULL</c> is not applied.
+    /// nothing of the callee's value. Only <c>NOT NULL</c> written in the declaration makes a column non-null, and not where the callee's NULL may
+    /// be let through (<c>Walker.LettingThrough</c>): without either, a column follows the caller's <c>ANSI_NULL_DFLT</c>, and an alias type's <c>NOT NULL</c> is not applied.
     /// </summary>
     /// <param name="definition">The set's definition: its columns, a table or table type that gives them, or <c>AS FOR XML</c>.</param>
     /// <param name="position">Its position among the declared sets, from 0, which a reason names.</param>
@@ -35,6 +35,15 @@ internal sealed partial class Typer
         };
         return new ResultShape(IrEncoding.Rowset, Rowset(row), []);
     }
+
+    /// <summary>
+    /// Why a column of a query may hold a NULL that a declared <c>NOT NULL</c> lets through. The server checks a declared column where it converts the
+    /// value, or where it takes the query's own column for nullable. It takes two kinds of column for never null that can be NULL: one of a value it
+    /// computes again, and one a set operation converts (<see cref="Value.ListConverted"/>). Every other reason was observed to fail the call (11553).
+    /// Why: docs/decisions/0268-a-declared-not-null-holds-only-where-the-server-checks-it.md.
+    /// </summary>
+    private static EquatableArray<IrNullReason> LetThrough(Value value) =>
+        [.. value.NullableBecause.Where(r => r.Rule == IrNullRule.ComputedAgain || value.ListConverted.Contains(r))];
 
     /// <summary>A column a definition lists: its name, and its type as a value converted to it.</summary>
     private RowColumn DeclaredColumn(ResultColumnDefinition column, int position)

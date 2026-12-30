@@ -28,6 +28,13 @@ internal static class NullReasons
     public static EquatableArray<IrNullReason> Join(EquatableArray<IrNullReason> a, EquatableArray<IrNullReason> b) =>
         b.Count == 0 ? a : a.Count == 0 ? b : [.. a.Concat(b).Distinct()];
 
+    /// <summary><see cref="Join"/> of any number of lists, in their order. One at a time would take the square of their number.</summary>
+    public static EquatableArray<IrNullReason> JoinAll(IEnumerable<EquatableArray<IrNullReason>> lists)
+    {
+        var some = lists.Where(l => l.Count > 0).ToList();
+        return some.Count == 0 ? None : some.Count == 1 ? some[0] : [.. some.SelectMany(l => l).Distinct()];
+    }
+
     /// <summary>Whether <paramref name="a"/> allows no more than <paramref name="b"/>: each of its reasons is one of <paramref name="b"/>'s.</summary>
     public static bool Below(IEnumerable<IrNullReason> a, IEnumerable<IrNullReason> b) => a.All(b.Contains);
 

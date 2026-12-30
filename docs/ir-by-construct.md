@@ -421,7 +421,7 @@ FULL OUTER JOIN") and its [`OPENJSON`](../src/Haruspex.SqlServer.Inference/READM
 
 Date and string functions, `STRING_AGG`, `JSON_VALUE`, window functions, arithmetic and precedence over `float`, `real`,
 `money`, `smallmoney`, `datetime` and `smalldatetime`, the bare `NULL` and `GENERATE_SERIES` are read; the engine
-rules, each observed, are in the inference reference ("Built-in functions", "Window functions", "Expressions"). For the IR:
+rules, each observed, are in [built-in functions](built-in-functions.md) and the inference reference ("Window functions", "Expressions"). For the IR:
 
 - Each has the SQL type SQL Server gives it, with that type's facets; `MIN`, `MAX`, `FIRST_VALUE`, `LAST_VALUE`,
   `PERCENTILE_DISC` and `LAG`/`LEAD` without a default give their argument's values and keep its facets. `DATENAME` has no

@@ -133,6 +133,22 @@ public class StoredFactsObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task A_temporary_table_keeps_one_space_of_a_value_of_spaces_alone_under_the_callers_ansi_padding_off()
+    {
+        // Never an empty string: '' in a nullable char is padded and then cut to one space. varchar(max) and the national types keep all.
+        string[] setup = ["""
+            CREATE PROCEDURE dbo.obs_blank AS
+            SET NOCOUNT ON;
+            CREATE TABLE #t (k int NOT NULL, w varchar(5) NULL, u varchar(5) COLLATE Latin1_General_100_BIN2_UTF8 NULL, m varchar(max) NULL, c char(3) NULL, n nvarchar(5) NULL);
+            INSERT #t VALUES (1, '', '', '', '', N''), (2, '   ', '   ', '   ', '   ', N'   ');
+            SELECT '[' + t.w + ']' AS w, '[' + t.u + ']' AS u, '[' + t.m + ']' AS m, '[' + t.c + ']' AS c, N'[' + t.n + N']' AS n FROM #t AS t ORDER BY t.k;
+            """];
+
+        Assert.Equal("w,u,m,c,n: [],[],[],[ ],[];[ ],[ ],[   ],[ ],[   ]", await Run("SET ANSI_PADDING OFF; EXEC dbo.obs_blank; SET ANSI_PADDING ON;", setup));
+        Assert.Equal("w,u,m,c,n: [],[],[],[   ],[];[   ],[   ],[   ],[   ],[   ]", await Run("EXEC dbo.obs_blank;", setup));
+    }
+
+    [Fact]
     public async Task An_omitted_column_stores_its_default_or_null()
     {
         // A literal default, an expression default, NULL without one, the next identity value; a computed column is computed.

@@ -1,10 +1,10 @@
 # An IR reader reads only versions whose documents mean what its own do
 
-**Date:** 12 Nov 2026; restated 23 Nov 2026 as the rule stands at IR 0.30, 25 Nov 2026 for 0.31, and 26 Nov 2026 for 0.32, 0.33 and 0.34, and 27 Nov 2026 for 0.35, 0.36 and 0.37, and 28 Nov 2026 for 0.38 and 0.39, and 29 Nov 2026 for 0.40 and 0.41, and 1 Dec 2026 for 0.42, 0.43, 0.44 and 0.45, and for the reset at 0.46; amended 4 Dec 2026 for 1.0.
+**Date:** 12 Nov 2026; amended 4 Dec 2026 for 1.0.
 
-**Since 0.46** the format is reset and its reader reads 0.46 alone
-([decision 0162](0162-the-ir-is-reset-at-0-46-and-read-alone.md)): the labels 0.23 to 0.45 below are history, and every older
-file is refused. The rule below holds for every version after 0.46, which is labelled by content as these were, and from 1.0
+**Since 0.46** the format is reset, and no label before 0.46 is read
+([decision 0162](0162-the-ir-is-reset-at-0-46-and-read-alone.md)): the labels 0.23 to 0.45 below are history.
+`IrDocument.ReadableVersions` says which later ones are read. The rule below holds for every version after 0.46, which is labelled by content as these were, and from 1.0
 with the rules of [decision 0168](0168-from-1-0-a-minor-version-of-the-ir-only-adds.md).
 
 **Decision.** `IrJsonReader` reads a file's `irVersion` before anything else. It reads the current version, and an older one only
@@ -34,17 +34,13 @@ it was written. Two cases show the two answers:
 correction can go the other way ([decision 0095](0095-a-length-is-the-server-s-and-a-target-claims-the-fewest-code-points-it-can-hold.md):
 older files claimed more than is true, under a label no fix moved). From 0.30 a correction to a rule doesn't move the version, and
 the build that wrote a document records it ([decision 0117](0117-an-ir-document-names-the-build-that-made-its-claims.md)); the
-version moves when the format does, a property or a value added or what one means changed, and this test decides which older
+version moves when the format does, a property or a value added or what one means changed, except that a version no release has
+carried may change in place ([decision 0163](0163-what-no-release-has-carried-changes-without-compatibility.md)), and this test decides which older
 versions are read.
 
-Every version from 0.24 to 0.45 added only what a document either has or lacks (a baseline, where a value came from, table types,
-binary values, declarations of a column's JSON, a reason in words, the build that wrote it, the packages declared builds, a
-source's several folders, descriptions, XML values, facts of an XML schema collection, declared endpoints, declared parameters,
-values of the session's state, values the server may compute again, declared CLR functions, facts a filter proves, the OpenAPI
-document an endpoint is an operation of, what a NULL argument does to a parameter, result columns without a name, refused
-parameters whose default is NULL), so the 0.45 reader reads each of them and 0.23. No 0.22 document says whether the config file
+Every version from 0.24 to 0.45 added only what a document either has or lacks, so the 0.45 reader read each of them and 0.23. No 0.22 document says whether the config file
 named a type, which 0.23 added and which decides the name a shared shape is given, so 0.22
-is refused. [`tests/ir-versions`](../../tests/ir-versions/README.md) keeps a file of every version and says which are read.
+was refused. [`tests/ir-versions`](../../tests/ir-versions/README.md) keeps a file of every version and says which are read.
 
 Labelling by content is the test's other half. A document that says nothing a version added is written with the earlier label,
 byte for byte as before, so an older reader, haruspex's own or another program's, still reads it; only a document that needs the

@@ -263,10 +263,9 @@ The names are [decision 0061](../../docs/decisions/0061-the-npm-packages-are-har
 
 ## Licences
 
-A Native AOT binary contains the .NET runtime, with the third-party components its notices list, and haruspex's libraries
-(ScriptDom and System.CommandLine, under the MIT licence), whose licences ask that their notices go with every copy. So each
+A Native AOT binary contains the .NET runtime, with the third-party components its notices list, and haruspex's libraries, whose licences ask that their notices go with every copy. So each
 platform package holds, beside its binary, haruspex's `LICENSE` and a `licenses` folder with the runtime's, the AOT compiler's
-and the two libraries' licences and notices. The publish puts them beside the binary, the native artifact carries them, and
+and each library's licence and notices. The publish puts them beside the binary, the native artifact carries them, and
 the pack script refuses a binary whose artifact lacks any of them. [packaging/licenses](../licenses/README.md) says what each
 is and where it came from.
 

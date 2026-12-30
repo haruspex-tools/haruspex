@@ -333,9 +333,11 @@ internal sealed partial class Typer
                 return isNull.IsNot == (valued is null) ? Truth.False : Truth.True;
             case BooleanComparisonExpression comparison when Is(comparison.FirstExpression) || Is(comparison.SecondExpression):
             {
-                var other = Is(comparison.FirstExpression) ? comparison.SecondExpression : comparison.FirstExpression;
+                var (itself, other) = Is(comparison.FirstExpression)
+                    ? (comparison.FirstExpression, comparison.SecondExpression)
+                    : (comparison.SecondExpression, comparison.FirstExpression);
                 if (valued is null)
-                    return Comparison(comparison.ComparisonType, other);
+                    return Comparison(comparison.ComparisonType, itself, other);
                 return comparison.ComparisonType switch
                 {
                     BooleanComparisonType.Equals => valued(other),
@@ -361,11 +363,15 @@ internal sealed partial class Typer
             {
                 // x IN (a, b) is x = a OR x = b. x IN (subquery) is FALSE when the subquery returns no rows, even for a
                 // null x, and UNKNOWN otherwise (observed: In_a_subquery_with_no_rows_is_false_and_not_in_it_is_true_even_for_a_null).
+                // With ANSI_NULLS off when the body was created, IN matches NULL with NULL whatever is on either side, two
+                // columns included, so it is not read as = is (decision 0277).
                 Truth result;
-                if (@in.Subquery is not null)
+                if (ansiNullsOff && valued is null)
+                    result = Truth.Any;
+                else if (@in.Subquery is not null)
                     result = Is(@in.Expression) && valued is null ? Truth.False | Truth.Unknown : Truth.Any;
                 else if (Is(@in.Expression))
-                    result = @in.Values.Select(v => valued is null ? Comparison(BooleanComparisonType.Equals, v) : valued(v)).Aggregate((a, b) => Combine(a, b, Or));
+                    result = @in.Values.Select(v => valued is null ? Truth.Unknown : valued(v)).Aggregate((a, b) => Combine(a, b, Or));
                 else
                     result = @in.Values.Select(v => Is(v) ? unknown : Truth.Any).Aggregate((a, b) => Combine(a, b, Or));
                 return @in.NotDefined ? Not(result) : result;
@@ -424,14 +430,16 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// A comparison of the null value with <paramref name="other"/>: UNKNOWN. With ANSI_NULLS off when the body was created,
-    /// <c>=</c> and <c>&lt;&gt;</c> against anything but a column are TRUE or FALSE instead (observed:
-    /// A_procedure_created_with_ansi_nulls_off_keeps_a_null_that_equals_a_null_variable); a comparison of two columns is not
-    /// affected.
+    /// A comparison of the null value, written as <paramref name="itself"/>, with <paramref name="other"/>: UNKNOWN. With
+    /// ANSI_NULLS off when the body was created, <c>=</c> and <c>&lt;&gt;</c> are TRUE or FALSE instead where either side is a
+    /// variable or NULL (observed: A_procedure_created_with_ansi_nulls_off_keeps_a_null_that_equals_a_null_variable,
+    /// A_variable_equal_to_a_column_may_be_null_under_ansi_nulls_off), and are taken to be so unless a column is compared with
+    /// a column or an aggregate, which stays UNKNOWN (observed: Two_columns_an_order_and_like_match_no_null_under_ansi_nulls_off,
+    /// An_aggregate_equal_to_a_column_is_never_null_under_ansi_nulls_off; decision 0277).
     /// </summary>
-    private Truth Comparison(BooleanComparisonType type, ScalarExpression other)
+    private Truth Comparison(BooleanComparisonType type, ScalarExpression itself, ScalarExpression other)
     {
-        if (!ansiNullsOff || Strip(other) is ColumnReferenceExpression)
+        if (!ansiNullsOff || (Strip(other) is ColumnReferenceExpression && Strip(itself) is not VariableReference))
             return Truth.Unknown;
         return type is BooleanComparisonType.Equals or BooleanComparisonType.NotEqualToBrackets or BooleanComparisonType.NotEqualToExclamation
             ? Truth.Any

@@ -98,7 +98,7 @@ internal sealed partial class Typer
     /// <item>Names are the first query's; each column's type is the one of highest precedence over every query's at once, an
     /// integer literal with its own digits, as COALESCE's (observed:
     /// A_chain_of_set_operations_is_typed_over_all_its_queries_at_once_so_an_integer_literal_keeps_its_digits), but what it counts after a step
-    /// of another operation is <see cref="DigitsOf(List{RowColumn}, SetNode, bool)"/>'s; a NULL literal
+    /// of another operation is <see cref="DigitsOf(IReadOnlyList{RowColumn}, SetNode, bool)"/>'s; a NULL literal
     /// adds nothing but its null.</item>
     /// <item>INTERSECT binds tighter than UNION and EXCEPT, which apply left to right (observed:
     /// Intersect_binds_tighter_than_union_and_except_whatever_the_parser_shows); the parser gives the chain left to right, so
@@ -176,7 +176,7 @@ internal sealed partial class Typer
                 // A set operation takes its first query's names, so whether it has one, and what makes it have none, too.
                 Unnamed = first.Unnamed,
                 NameNotKnown = first.NameNotKnown,
-                InRun = node.Kind is { } kind ? new RunDigits(kind, DigitsOf(each, node, c => c.Run)) : null,
+                InRun = node.Kind is { } kind ? new RunOperands(kind, [.. DigitsOf(each, node, least: true).Run], [.. DigitsOf(each, node, least: false).Run]) : null,
             });
         }
 
@@ -232,81 +232,81 @@ internal sealed partial class Typer
         _ => new SetNode([.. left.Out, .. right.Out], left, right, false, IrCardinality.Many) { Kind = kind },
     };
 
-    /// <summary>
-    /// How many digits each int of a set operation's column counts beside a decimal it meets in a later step.
-    /// </summary>
-    /// <param name="Each">Each query's operand, counting what the step it leaves counts, a NULL literal's left out.</param>
-    /// <param name="Run">The column where a run of the same operation goes on outside it, in parentheses.</param>
-    /// <param name="Result">The column where anything else reads it.</param>
-    private sealed record SetDigits(EquatableArray<Operand> Each, Operand? Run, Operand? Result);
+    /// <summary>What the last step of a set operation combines for one of its columns, and which queries make that depend on folding.</summary>
+    /// <param name="Fewest">Its operands, each int counting the fewest digits it may.</param>
+    /// <param name="Most">The same, each counting the most.</param>
+    /// <param name="Uncertain">Whether each query's column that isn't the NULL literal may count either.</param>
+    private sealed record StepOperands(EquatableArray<Operand> Fewest, EquatableArray<Operand> Most, EquatableArray<bool> Uncertain);
 
     /// <summary>
-    /// The digits of a set operation's column, step by step. In one step an int counts its own. After it, an int column of a <c>UNION</c> or a
-    /// <c>UNION ALL</c> counts its type's, and one of an <c>INTERSECT</c> or an <c>EXCEPT</c> the first query's, whatever the others count (observed:
+    /// The operands of a set operation's last step for one column, and the column it gives, step by step: in one step an int counts its own digits, and a
+    /// step is an operand of the next. After it, an int column of a <c>UNION</c> or a <c>UNION ALL</c> counts its type's, and one of an <c>INTERSECT</c> or an
+    /// <c>EXCEPT</c> the first query's, whatever the others count (observed:
     /// <c>An_intersect_and_an_except_count_the_digits_of_their_first_query_and_a_union_its_types</c>).
     /// </summary>
     /// <param name="columns">That column of every query.</param>
     /// <param name="node">The set operation.</param>
     /// <param name="least">Whether to count the fewest digits a value may have, rather than the most.</param>
-    private static SetDigits DigitsOf(List<RowColumn> columns, SetNode node, bool least)
+    private (List<Operand> Run, Operand? Result) DigitsOf(IReadOnlyList<RowColumn> columns, SetNode node, bool least)
     {
-        var each = columns.Select(c => c.IsNullLiteral ? null : OperandOf(c.Value, c.Expression ?? new NullLiteral(), least, query: true)).ToArray();
-        var (run, result) = Step(node);
-        return new SetDigits([.. each.OfType<Operand>()], run, result);
-
-        (Operand? Run, Operand? Result) Step(SetNode step)
+        if (node.Kind is not { } kind)
         {
-            if (step.Kind is not { } kind)
-                return (each[step.Out[0]], each[step.Out[0]]);
-
-            var parts = new List<Operand?>();
-            Operand? first = null;
-            foreach (var part in step.Run())
-            {
-                var given = Step(part).Result;
-                first = parts.Count == 0 ? given : first;
-
-                // A query in parentheses that is the same operation is of this run too.
-                if (given is not null && part.Kind is null && InRunOf(columns[part.Out[0]], kind) is { } inner)
-                    each[part.Out[0]] = given = given with { Digits = least ? inner.Least : inner.Most };
-                parts.Add(given);
-            }
-
-            // What isn't an integer counts its type's digits after the step, whatever its queries counted in it.
-            if (TypeChain.Combined([.. parts.OfType<Operand>()]) is not { } all)
-                return (first, first);
-            if (!all.Type.IsInteger)
-                return (all, all);
-            var digits = kind.Type == BinaryQueryExpressionType.Union ? null : OfFirst(first, all.Type);
-            foreach (var i in Queries(step))
-            {
-                if (each[i] is { Type.IsInteger: true } one && (digits is not null || one.Type == all.Type))
-                    each[i] = one with { Digits = digits };
-            }
-
-            return (all, new Operand(all.Type, digits));
+            var own = CountedOf(columns[node.Out[0]], least);
+            return (own is null ? [] : [own], own);
         }
+
+        var parts = new List<Operand>();
+        Operand? first = null;
+        var atFirst = true;
+        foreach (var part in node.Run())
+        {
+            var given = DigitsOf(columns, part, least).Result;
+            if (atFirst)
+                first = given;
+            atFirst = false;
+
+            // A query in parentheses that is the same operation is of this run too, with every operand of its own.
+            if (part.Kind is null && InRunOf(columns[part.Out[0]], kind) is { } inner)
+                parts.AddRange(least ? inner.Fewest : inner.Most);
+            else if (given is not null)
+                parts.Add(given);
+        }
+
+        // What isn't an integer counts its type's digits after the step, whatever its queries counted in it.
+        if (TypeChain.Combined(parts) is not { } all)
+            return (parts, first);
+        if (!all.Type.IsInteger)
+            return (parts, all);
+        return (parts, new Operand(all.Type, kind.Type == BinaryQueryExpressionType.Union ? null : OfFirst(first, all.Type)));
 
         // A NULL literal counts 1 as an int, as the NULL cast to one does; a query of another type is converted, and counts the column's.
         static int? OfFirst(Operand? first, ScalarType type) =>
             first is null ? (type.Type == BuiltInType.Int ? 1 : null) : first.Type == type ? first.Digits : null;
+    }
 
-        static IEnumerable<int> Queries(SetNode step) => step.Kind is null ? step.Out : step.Run().SelectMany(Queries);
+    /// <summary>What a query's column counts as it stands; null for the NULL literal, and for a value of no type.</summary>
+    private Operand? CountedOf(RowColumn column, bool least) =>
+        column.IsNullLiteral ? null : OperandOf(column.Value, column.Expression ?? new NullLiteral(), least, query: true);
+
+    /// <summary>
+    /// The operands the type of a set operation's column is of: its last step's where every query's is an exact number, whose digits and order the steps
+    /// decide; null where another type takes part, which every query's own type gives.
+    /// </summary>
+    private StepOperands? StepOf(List<RowColumn> columns, SetNode node)
+    {
+        if (!columns.All(c => c.IsNullLiteral || TypeOf(c.Value) is { IsInteger: true } or { IsDecimal: true } or { IsMoney: true } or { IsBit: true }))
+            return null;
+        var around = Around(node);
+        var uncertain = columns.Select((c, i) => (Column: c, Run: InRunOf(c, around.GetValueOrDefault(i)))).Where(c => !c.Column.IsNullLiteral)
+            .Select(c => c.Run is { } run ? run.Fewest != run.Most : CountedOf(c.Column, least: true) != CountedOf(c.Column, least: false));
+        return new StepOperands([.. DigitsOf(columns, node, least: true).Run], [.. DigitsOf(columns, node, least: false).Run], [.. uncertain]);
     }
 
     /// <summary>
-    /// What an int column of a query in parentheses counts where that query is of one run with the operation around it (<see cref="RowColumn.InRun"/>); null
-    /// where it isn't, and for a column of another type, which counts its type's digits (observed: the same).
+    /// The operands of a query in parentheses where it is of one run with the operation around it (<see cref="RowColumn.InRun"/>); null where it isn't.
     /// </summary>
-    private static IntDigits? InRunOf(RowColumn column, SetKind? around) =>
-        around is { Type: not BinaryQueryExpressionType.Except } && column.InRun is { } run && run.Kind == around && TypeOf(column.Value)?.Type == BuiltInType.Int ? run.Digits : null;
-
-    /// <summary>
-    /// A query's value, with the digits its run gives it where the server may fold one of that run's own queries, so that whether its digits are certain
-    /// is asked of what this step counts and not of the column alone.
-    /// </summary>
-    private static Value AsCounted(RowColumn column, SetKind? around) =>
-        InRunOf(column, around) is { IsUncertain: true } digits ? column.Value with { Digits = digits } : column.Value;
+    private static RunOperands? InRunOf(RowColumn column, SetKind? around) =>
+        around is { Type: not BinaryQueryExpressionType.Except } && column.InRun is { } run && run.Kind == around ? run : null;
 
     /// <summary>The operation each query of <paramref name="node"/> stands in directly, by the query's number.</summary>
     private static Dictionary<int, SetKind?> Around(SetNode node)
@@ -327,9 +327,9 @@ internal sealed partial class Typer
         }
     }
 
-    /// <summary>One of the counts <see cref="DigitsOf(List{RowColumn}, SetNode, bool)"/> gives, from its fewest to its most; the type's where it isn't an int's.</summary>
-    private static IntDigits DigitsOf(List<RowColumn> columns, SetNode node, Func<SetDigits, Operand?> of) =>
-        IntDigits.Between(of(DigitsOf(columns, node, least: true))?.Digits ?? 10, of(DigitsOf(columns, node, least: false))?.Digits ?? 10);
+    /// <summary>The digits a set operation's int column counts, from its fewest to its most; its type's where it isn't an int's.</summary>
+    private IntDigits DigitsOf(List<RowColumn> columns, SetNode node) =>
+        IntDigits.Between(DigitsOf(columns, node, least: true).Result?.Digits ?? 10, DigitsOf(columns, node, least: false).Result?.Digits ?? 10);
 
     /// <summary>Why a column of a set operation's node may be null, given each query's own reasons.</summary>
     /// <param name="node">The node.</param>
@@ -342,10 +342,7 @@ internal sealed partial class Typer
 
         // A run of UNIONs gives every query's reasons, joined at once: one at a time would take the square of their number.
         if (node is { Right: not null, Intersect: false })
-        {
-            var each = node.Run().Select(part => SetNulls(part, columns, because)).Where(reasons => reasons.Count > 0).ToList();
-            return each.Count == 0 ? NullReasons.None : each.Count == 1 ? each[0] : [.. each.SelectMany(reasons => reasons).Distinct()];
-        }
+            return NullReasons.JoinAll(node.Run().Select(part => SetNulls(part, columns, because)));
 
         var left = SetNulls(node.Left, columns, because);
         if (node.Right is null)
@@ -354,7 +351,10 @@ internal sealed partial class Typer
 
         // A right side never null is a filter of the left's NULLs, which proves nothing of a value that may be computed again. INTERSECT
         // binds tightest, so the left's value is one query's.
-        return right.Count > 0 ? left : Proved(left, columns[node.Left.Out[0]].Value.ComputedAgain);
+        // Where the right side may be null too, the server may still take the column for never null: an ISNULL of a value computed again is never null
+        // to it (observed: A_not_null_column_of_the_same_type_lets_through_a_null_the_server_computed_again).
+        var again = columns[node.Left.Out[0]].Value.ComputedAgain;
+        return right.Count > 0 && again is null ? left : Proved(left, again);
     }
 
     /// <summary>
@@ -364,6 +364,14 @@ internal sealed partial class Typer
     /// </summary>
     private static bool MayBeConstantNull(SetNode node, IReadOnlyList<RowColumn> columns) =>
         node.Left is null ? columns[node.Out[0]].MayBeConstantNull : (node.Intersect || node.Right is null) && MayBeConstantNull(node.Left, columns);
+
+    /// <summary>Whether an operator of the node is UNION or UNION ALL, whose conversion to the column's type the server takes for never NULL (<see cref="Value.ListConverted"/>).</summary>
+    private static bool HasUnion(SetNode node) =>
+        node.Left is not null && ((node.Right is not null && !node.Intersect) || HasUnion(node.Left) || (node.Right is not null && HasUnion(node.Right)));
+
+    /// <summary>Whether an INTERSECT is among the node's operators.</summary>
+    private static bool HasIntersect(SetNode node) =>
+        node.Intersect || (node.Left is { } left && HasIntersect(left)) || (node.Right is { } right && HasIntersect(right));
 
     /// <summary>Whether every operator of the node is UNION or UNION ALL.</summary>
     private static bool OnlyUnions(SetNode node) =>
@@ -389,6 +397,13 @@ internal sealed partial class Typer
         var value = SetColumnUnmasked(columns, node, at, atOnce, column).MarkedAsEach([.. columns.Where(c => !c.IsNullLiteral).Select(c => c.Value)]);
         if (value.ComputedAgain is null && node.Out.Select(i => columns[i].Value.ComputedAgain).FirstOrDefault(c => c is not null) is { } again)
             value = value with { ComputedAgain = again, Digits = value.Digits, Pieces = value.Pieces };
+        var converted = NullReasons.JoinAll(node.Out.Select(i => columns[i].Value.ListConverted).Prepend(value.ListConverted));
+        if (converted != value.ListConverted)
+            value = value with { ListConverted = converted, Digits = value.Digits, Pieces = value.Pieces };
+
+        // After the mark, which an INTERSECT takes from its left side alone, whatever is known of its right.
+        if (value.ComputedAgain is not null || (HasIntersect(node) && node.Out.Any(i => IsReadTwice(columns[i].Value))))
+            value = WithNoSet(value);
         return columns.Select(c => c.Value.MaskedBy).FirstOrDefault(by => by is not null) is { } masked ? value.Masked(masked, at) : value;
     }
 
@@ -459,15 +474,17 @@ internal sealed partial class Typer
         // Each query's value is converted to the column's type, which may overflow or round it to fewer places, NULL under the
         // caller's options; that is one more reason that query's value may be null, before INTERSECT and EXCEPT decide whose
         // nulls come out.
-        var around = Around(node);
-        var counted = columns.Select((c, i) => (Value: AsCounted(c, around.GetValueOrDefault(i)), Column: c)).Where(c => !c.Column.IsNullLiteral);
-        var combined = Chained([.. counted.Select(c => (c.Value, c.Column.Expression ?? new NullLiteral(), c.Column.At))], least => DigitsOf(columns, node, least).Each);
+        var combined = Chained([.. given.Select(c => (c.Value, c.Expression ?? new NullLiteral(), c.At))], query: true, StepOf(columns, node));
         if (combined.Type is not { } type)
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{column}: {combined.Why}", at));
         var next = 0;
         var reasons = SetNulls(node, columns, [.. columns.Select(c => c.IsNullLiteral
             ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())]
             : NullReasons.Join(c.Value.NullableBecause, combined.Converted[next++]))]);
+        next = 0;
+        var made = columns.Select(c => c.IsNullLiteral ? NullReasons.None : combined.Converted[next++]).ToList();
+        var comesOut = node.Out.ToHashSet();
+        var converted = HasUnion(node) ? NullReasons.JoinAll(made.Where((_, i) => comesOut.Contains(i))) : NullReasons.None;
 
         // When every query whose values come out is of the column's type already, nothing is converted, and the facets they
         // all have hold. Otherwise those of a query whose every value converts unchanged (Conversions.Preserves: an int into a
@@ -498,10 +515,10 @@ internal sealed partial class Typer
             }
         }
 
-        var digits = type.Type == BuiltInType.Int ? DigitsOf(columns, node, c => c.Result) : IntDigits.OfType;
+        var digits = type.Type == BuiltInType.Int ? DigitsOf(columns, node) : IntDigits.OfType;
         return value.Shape is ScalarShape scalar
-            ? value with { Shape = scalar with { Type = scalar.Type with { Facets = WithValues(scalar.Type.Facets, SetValues(output, type, at)) } }, Digits = digits }
-            : value with { Digits = digits };
+            ? value with { Shape = scalar with { Type = scalar.Type with { Facets = WithValues(scalar.Type.Facets, SetValues(output, type, at)) } }, Digits = digits, ListConverted = converted }
+            : value with { Digits = digits, ListConverted = converted };
     }
 
     /// <summary>A value the server computes, of this type: never folded to a constant, so it counts its type's digits.</summary>

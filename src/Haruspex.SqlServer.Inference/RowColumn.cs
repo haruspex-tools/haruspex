@@ -50,7 +50,7 @@ internal sealed record RowColumn(string? Name, Value Value, SourceLocation At, T
     public bool IsNullLiteral { get; init; }
 
     /// <summary>For a set operation's column, what it counts where the same operation goes on outside its parentheses; null for any other.</summary>
-    public RunDigits? InRun { get; init; }
+    public RunOperands? InRun { get; init; }
 
     /// <summary>What is known of its every value.</summary>
     public SentContent Content { get; init; }

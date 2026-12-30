@@ -1,7 +1,7 @@
 namespace Haruspex.DifferentialTests;
 
 // The date functions that round a date, move it to an offset or test a string for one: their types for each date and time
-// type, and when each is NULL. Inference's README.md, "Dates", gives the rules these rest on.
+// type, and when each is NULL. docs/built-in-functions.md, "Dates", gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     /// <summary>One row of each date and time type.</summary>

@@ -10,11 +10,8 @@ in `irVersion` every version its reader reads: up to 0.45, the current one and t
 its document holds ([decision 0166](../../docs/decisions/0166-a-side-may-say-optional.md)); 0.48's, 0.46, 0.47 and 0.48, the
 last only for a document that holds a user type's definition
 ([decision 0170](../../docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md)); 0.49's,
-0.46 to 0.49, the last only for a document in which a parameter's JSON is inferred from what the procedure reads, or says why it
-isn't ([decision 0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)), a number is
-whole ([decision 0190](../../docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)), has a step
-([decision 0194](../../docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md)), or a value or a result is unknown
-because the database refuses its SQL ([decision 0247](../../docs/decisions/0247-a-refusal-is-an-unknown-reason-of-its-own.md)). No release
+0.46 to 0.49, the last only for a document that holds something 0.49 added, such as a parameter's JSON inferred from what the
+procedure reads ([the changelog](../../src/Haruspex.Ir/README.md#changelog) lists each). No release
 has carried 0.49, so it may still change. Each IR haruspex writes is checked
 against the schema of the document's own label, so a document labelled 0.46 is checked against `0.46.schema.json`.
 

@@ -3,8 +3,16 @@
 import { z } from 'zod'
 
 export const SearchDeclaredRowSchema = z.object({
-  batchId: z.int32(),
-  product: z.string().max(30),
+  /**
+   * May be null: the server may compute it again after a filter tested it (computed-again): the query that EXEC sp_executesql \@sql, N'…', \@p = \@product gets it from isn't known, and SQL Server lets such a NULL through a declared NOT NULL.
+   * Why: haruspex explain calls.search_declared batchId
+   */
+  batchId: z.int32().nullable(),
+  /**
+   * May be null: the server may compute it again after a filter tested it (computed-again): the query that EXEC sp_executesql \@sql, N'…', \@p = \@product gets it from isn't known, and SQL Server lets such a NULL through a declared NOT NULL.
+   * Why: haruspex explain calls.search_declared product
+   */
+  product: z.string().max(30).nullable(),
   grams: z.int32().nullable(),
 })
 export type SearchDeclaredRow = z.infer<typeof SearchDeclaredRowSchema>

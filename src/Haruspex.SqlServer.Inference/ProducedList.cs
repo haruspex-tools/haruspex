@@ -49,6 +49,13 @@ internal sealed class ProducedList : IReadOnlyList<Produced>
         return more.Count == 0 ? this : new(inOrder.AddRange(more), all.Union(more));
     }
 
+    /// <summary>These with each changed by <paramref name="change"/>.</summary>
+    public ProducedList Each(Func<Produced, Produced> change)
+    {
+        var changed = inOrder.Select(change).Distinct().ToList();
+        return new([.. changed], [.. changed]);
+    }
+
     /// <inheritdoc/>
     public IEnumerator<Produced> GetEnumerator() => inOrder.GetEnumerator();
 

@@ -3,7 +3,7 @@
 **Date:** 1 Dec 2026
 
 **Decision.** The IR's format is frozen before haruspex's first release under one new label, 0.46, and its reader reads 0.46 alone.
-`IrDocument.CurrentVersion` is `0.46` and `IrDocument.ReadableVersions` lists it alone. Every document is written as 0.46, whatever it
+At the reset `IrDocument.CurrentVersion` is `0.46` and `IrDocument.ReadableVersions` lists it alone. Every document is written as 0.46, whatever it
 holds, and a document of any other version is refused before anything else in it is read, with a message that names its version
 and says to write the file again from its source with `haruspex generate`. Nothing is migrated.
 

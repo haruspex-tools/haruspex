@@ -1,7 +1,7 @@
 namespace Haruspex.DifferentialTests;
 
 // The scalar regular-expression functions of SQL Server 2025: REGEXP_REPLACE, REGEXP_SUBSTR, REGEXP_INSTR and REGEXP_COUNT, and
-// the predicate REGEXP_LIKE. Their types, when each is NULL, and the compatibility levels that have them. Inference's README.md,
+// the predicate REGEXP_LIKE. Their types, when each is NULL, and the compatibility levels that have them. docs/built-in-functions.md,
 // "Regular expressions", gives the rules these rest on.
 public partial class FunctionObservationTests
 {

@@ -20,6 +20,16 @@ internal static partial class CoveragePage
 
     private const string InferenceReadme = "../src/Haruspex.SqlServer.Inference/README.md";
 
+    /// <summary>The section of the inference's README on the built-in functions, on a page of its own beside this one.</summary>
+    private const string FunctionsPage = "built-in-functions.md";
+
+    /// <summary>The headings of <see cref="FunctionsPage"/>; an entry's section is there if it is one of them, and in the README otherwise.</summary>
+    private static readonly Lazy<IReadOnlySet<string>> FunctionHeadings = new(() =>
+        File.ReadLines(System.IO.Path.Combine(RepositoryPaths.Root, "docs", FunctionsPage))
+            .Where(l => l.StartsWith('#'))
+            .Select(l => l.TrimStart('#').Trim())
+            .ToHashSet(StringComparer.Ordinal));
+
     /// <summary>
     /// The page: <paramref name="probed"/> holds the reasons each body of <see cref="FunctionProbes"/> and each example of
     /// the inventory gives, by the body.
@@ -184,7 +194,7 @@ internal static partial class CoveragePage
 
     private static string Claim(SyntaxInventory.Entry entry)
     {
-        var modelled = entry.Section is { } section ? $"[modelled]({InferenceReadme}#{MarkdownLinkTests.Slug(section)})" : "modelled";
+        var modelled = entry.Section is { } section ? $"[modelled]({(FunctionHeadings.Value.Contains(section) ? FunctionsPage : InferenceReadme)}#{MarkdownLinkTests.Slug(section)})" : "modelled";
         return entry.Claim switch
         {
             Kind.Modelled => modelled,

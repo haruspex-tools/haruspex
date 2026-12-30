@@ -32,7 +32,12 @@ internal sealed partial class Typer
 
         UnknownShape? Add(IEnumerable<StarColumn> expanded)
         {
-            columns.AddRange(expanded.Select(c => Read(c, scope, at) with { Bare = c.Column }));
+            foreach (var column in expanded)
+            {
+                var read = Read(column, scope, at);
+                columns.Add(read with { Bare = column.Column, Value = AsColumn(read.Value) });
+            }
+
             return null;
         }
     }

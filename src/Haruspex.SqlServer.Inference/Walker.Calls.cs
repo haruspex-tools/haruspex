@@ -252,20 +252,28 @@ internal sealed partial class Walker
         if (walked.Blocker is { } why)
         {
             // Its results cannot be known; a declaration of them stands in for them, the call's own first, which the server
-            // enforces. What it did to the caller's tables is not known either way: the declaration says nothing of them.
+            // enforces, but for some NULLs (DeclaredUnread). What it did to the caller's tables is not known either way: the declaration says nothing of them.
             if (declared is not null)
             {
+                ResultTrack? stated = null;
+                if (name is { } calledName && summaries.Declared(calledName) is var (declaredName, declaration))
+                {
+                    declaredUsed = Walked.Union(declaredUsed, [declaredName]);
+                    stated = Declared(declaration, declaredName, at);
+                }
+
+                declared = DeclaredUnread(declared, stated, Text(execute), at);
                 var forgotten = Forgotten(state, new UnknownShape(why.Reason, $"the call declares its result sets, but what it does to temporary tables is not known: {why.Detail}", why.At), at);
                 if (needEscapes)
                     Escaped([forgotten.WithResults(inserting ? state.Results : state.Results.Then(declared.Prefixes()))]);
                 return new Called(forgotten, declared, null);
             }
 
-            if (name is { } calledName && summaries.Declared(calledName) is var (declaredName, declaration))
+            if (name is { } calledProcedure && summaries.Declared(calledProcedure) is var (procedure, results))
             {
-                declaredUsed = Walked.Union(declaredUsed, [declaredName]);
-                var forgotten = Forgotten(state, new UnknownShape(why.Reason, $"{declaredName}'s results are declared, but what it does to temporary tables is not known: {why.Detail}", why.At), at);
-                var received = Declared(declaration, declaredName, at);
+                declaredUsed = Walked.Union(declaredUsed, [procedure]);
+                var forgotten = Forgotten(state, new UnknownShape(why.Reason, $"{procedure}'s results are declared, but what it does to temporary tables is not known: {why.Detail}", why.At), at);
+                var received = Declared(results, procedure, at);
                 if (needEscapes)
                     Escaped([forgotten.WithResults(inserting ? state.Results : state.Results.Then(received.Prefixes()))]);
                 return new Called(forgotten, received, null);
@@ -569,7 +577,7 @@ internal sealed partial class Walker
         var track = ResultTrack.None;
         foreach (var result in declaration.Results)
             track = track.Append(new ResultShape(result.Encoding, IrShapes.ToShape(result.Type, declaration.Types, $"The declared results of {name}", at), result.AbsentBecause, result.Cardinality) { MissingBecause = result.MissingBecause }, at);
-        return track;
+        return track.Changed((_, set) => MayLetThrough(set, name.ToString(), at));
     }
 
     private static IrUnknownReason Reason(UnknowableCallKind kind) => kind switch

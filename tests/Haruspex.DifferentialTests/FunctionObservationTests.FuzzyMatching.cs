@@ -2,7 +2,7 @@ namespace Haruspex.DifferentialTests;
 
 // The fuzzy-matching functions of SQL Server 2025: EDIT_DISTANCE, EDIT_DISTANCE_SIMILARITY, JARO_WINKLER_DISTANCE and
 // JARO_WINKLER_SIMILARITY. Their types, ranges, when each is NULL, the arguments and collations each refuses, and the levels and
-// settings they need. Inference's README.md, "Fuzzy matching", gives the rules these rest on.
+// settings they need. docs/built-in-functions.md, "Fuzzy matching", gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     /// <summary>A Windows collation, which the fuzzy-matching functions need: the shared database's is a SQL one, which they refuse.</summary>

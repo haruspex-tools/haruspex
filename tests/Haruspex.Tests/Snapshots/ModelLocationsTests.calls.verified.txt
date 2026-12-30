@@ -23,7 +23,7 @@ parameter calls.ovens_or_batches @ovens at procedures/ovens_or_batches.sql:2:41
 parameter calls.recount @n at procedures/recount.sql:3:32
 parameter calls.recount_from @n at procedures/recount_from.sql:2:37
 parameter calls.search_batches @product at procedures/search_batches.sql:2:39
-parameter calls.search_declared @product at procedures/search_declared.sql:3:40
+parameter calls.search_declared @product at procedures/search_declared.sql:4:40
 parameter calls.search_with_ovens @product at procedures/search_with_ovens.sql:2:42
 parameter calls.walk_even @n at procedures/walk_even.sql:2:34
 parameter calls.walk_odd @n at procedures/walk_odd.sql:2:33
@@ -44,7 +44,7 @@ procedure calls.rack_sizes at procedures/rack_sizes.sql:2:1
 procedure calls.recount at procedures/recount.sql:3:1
 procedure calls.recount_from at procedures/recount_from.sql:2:1
 procedure calls.search_batches at procedures/search_batches.sql:2:1
-procedure calls.search_declared at procedures/search_declared.sql:3:1
+procedure calls.search_declared at procedures/search_declared.sql:4:1
 procedure calls.search_with_ovens at procedures/search_with_ovens.sql:2:1
 procedure calls.walk_even at procedures/walk_even.sql:2:1
 procedure calls.walk_odd at procedures/walk_odd.sql:2:1

@@ -5,7 +5,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Inference;
 
 // The system rowsets, sys.fn_my_permissions, sys.fn_builtin_permissions, sys.fn_get_audit_file and sys.fn_virtualfilestats, in FROM.
-// README.md in this folder ("The system rowsets") gives the rules and the observations they rest on
+// docs/built-in-functions.md ("The system rowsets") gives the rules and the observations they rest on
 // (FunctionObservationTests.SecurityRowsets.cs, FunctionObservationTests.ServerAndStorage.cs).
 internal sealed partial class Typer
 {

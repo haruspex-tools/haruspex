@@ -410,7 +410,7 @@ internal sealed partial class Typer(
                 : c.Value.IsLiveJson ? new JsonTextShape(c.Value.Shape) : c.Value.Shape,
             IrPresence.Always,
             c.Value.NullableBecause)
-        { From = c.From, Description = c.Description, Sent = Sent(c) });
+        { From = c.From, Description = c.Description, Sent = Sent(c), LetThrough = LetThrough(c.Value) });
         return new ArrayShape(new ObjectShape([.. fields]), []);
     }
 
