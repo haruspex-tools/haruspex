@@ -7,7 +7,7 @@
 import { z } from 'zod'
 
 export const DottedKeysLItemSchema = z.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8. */
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8. */
   "line.sku": z.string().max(8),
 })
 export type DottedKeysLItem = z.infer<typeof DottedKeysLItemSchema>

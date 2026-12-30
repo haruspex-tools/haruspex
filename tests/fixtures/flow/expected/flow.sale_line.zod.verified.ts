@@ -27,7 +27,7 @@ export const SaleLineResult1LineSchema = z.object({
   amount: z.number().min(0).max(9999999.99).multipleOf(1e-2),
   /**
    * One of "web", "store", "phone", as the database compares strings.
-   * varchar(6) counts bytes and its collation isn't declared, so the length is at most 6.
+   * varchar(6) counts bytes and its collation isn't known, so the length is at most 6.
    */
   channel: z.string().max(6),
 })

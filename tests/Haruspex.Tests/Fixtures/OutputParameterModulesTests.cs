@@ -78,21 +78,24 @@ public class OutputParameterModulesTests
 
     /// <summary>
     /// The schemas and the plain types are written for any driver, so the comment on a parameter that not every driver can receive doesn't say that
-    /// what it holds comes back; every other type's does.
+    /// what it holds comes back; every other type's does, one with a default only when it is given a value, since left out it isn't sent.
     /// </summary>
     [Fact]
     public void An_output_parameter_is_said_to_come_back_only_where_every_driver_can_receive_it()
     {
         const string Back = "An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results";
+        const string WhenGiven = "An OUTPUT parameter: it may be left out, and its default then applies. What it holds when the procedure ends comes back only when it is given a value, with the results";
         const string Perhaps = "An OUTPUT parameter: it may be left out. What it holds when the procedure ends comes back only through a driver that can receive a value of its type, which not every driver can.";
         Assert.All(Types, type =>
         {
             var document = Document(type);
             foreach (var module in new[] { ZodEmitter.Emit(document).Expected(), ValibotEmitter.Emit(document).Expected(), TypesEmitter.Emit(document).Expected() })
             {
-                // keep and hold have the type, and tally an int.
+                // keep and hold have the type, hold with a default, and tally an int.
                 var held = NotReceived.Contains(type) ? 2 : 0;
-                Assert.Equal((held, 3 - held), (module.Split(Perhaps).Length - 1, module.Split(Back).Length - 1));
+                Assert.Equal((held, held == 0 ? 1 : 0, held == 0 ? 2 : 1), (Count(Perhaps), Count(WhenGiven), Count(Back)));
+
+                int Count(string sentence) => module.Split(sentence).Length - 1;
             }
         });
     }

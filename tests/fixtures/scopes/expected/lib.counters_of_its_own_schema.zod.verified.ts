@@ -8,10 +8,10 @@ import { z } from 'zod'
 
 export const CountersOfItsOwnSchemaRowSchema = z.object({
   counter_id: z.int32(),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20. */
   label: z.string().max(20),
   /**
-   * varchar(6) counts bytes and its collation isn't declared, so the length is at most 6.
+   * varchar(6) counts bytes and its collation isn't known, so the length is at most 6.
    * Its type is varchar(6), where lib.lending_counter.label is varchar(20): what it is computed with makes it another type.
    * May be null: it is a function's result, typed from its declared return type, which may be null (function-result).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.

@@ -6,7 +6,8 @@ namespace Haruspex.Emit.Mssql.Planning;
 /// <summary>
 /// The driver's type a parameter is sent as, from what the IR says of its type alone: its kind, format and facets. Sending the
 /// declared type keeps the driver from choosing one by the JavaScript value (a number as <c>int</c> or <c>float</c>), and the
-/// parameters' schema has already checked the value fits it, so the server keeps it as sent (<c>ParameterAcceptanceTests</c>).
+/// parameters' schema has already checked the value fits it, so the server keeps it as sent (<c>ParameterAcceptanceTests</c>), but for a character
+/// that the code page of a <c>char</c> or <c>varchar</c> lacks, which the schema lets through and the conversion replaces.
 /// </summary>
 /// <remarks>
 /// A date or time is sent as text, an ISO 8601 string that SQL Server converts to the parameter's type exactly, in any session

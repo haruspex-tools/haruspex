@@ -13,7 +13,7 @@ export const PurchaseLinesRowSchema = v.object({
   quantity: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
    * One of "open", "paid", "sent", as the database compares strings.
-   * varchar(4) counts bytes and its collation isn't declared, so the length is at most 4 UTF-16 code units.
+   * varchar(4) counts bytes and its collation isn't known, so the length is at most 4 UTF-16 code units.
    */
   status: v.pipe(v.string(), v.maxLength(4)),
 })

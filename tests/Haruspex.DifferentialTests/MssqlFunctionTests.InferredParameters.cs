@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Haruspex.DifferentialTests.Server;
 
 namespace Haruspex.DifferentialTests;
@@ -417,7 +418,7 @@ public partial class MssqlFunctionTests
         Assert.Empty(wrong);
     }
 
-    private static string Json(object value) => System.Text.Json.JsonSerializer.Serialize(value);
+    private static string Json(object value) => JsonSerializer.Serialize(value);
 
     /// <summary>
     /// The condition that column <c>a</c> of <paramref name="type"/> holds <paramref name="value"/>, a boolean or a number, whole: as its text, as an equal
@@ -432,4 +433,28 @@ public partial class MssqlFunctionTests
         "float" or "real" => value is "true" or "false" ? "a IS NULL" : $"a = CONVERT({type}, {value})",
         _ => value is "true" or "false" ? "a IS NULL" : $"a = CONVERT(decimal(20, 4), {value})",
     };
+
+    /// <summary>A value's characters are escaped, so a code page that lacks them keeps them; a key is sent as written, so it loses them and its path finds nothing, without an error.</summary>
+    [Theory]
+    [InlineData("Latin1_General_CI_AS", "varchar(60)", """[{"named":null,"plain":"\u65E5"}]""")]
+    [InlineData("Latin1_General_CI_AS", "varchar(max)", """[{"named":null,"plain":"\u65E5"}]""")]
+    [InlineData("Latin1_General_100_CI_AS_SC_UTF8", "varchar(60)", """[{"named":"\u65E5","plain":"\u65E5"}]""")]
+    public async Task A_key_of_json_sent_to_a_varchar_loses_what_the_code_page_lacks_and_a_value_does_not(string collation, string type, string expected)
+    {
+        var keyed = $"CREATE PROCEDURE outlet.keyed @doc {type} AS SELECT JSON_VALUE(@doc, N'$.\"名\"') AS named, JSON_VALUE(@doc, N'$.plain') AS plain;";
+        var token = TestContext.Current.CancellationToken;
+        await using var database = await server.ScratchAsync(collation);
+        await database.ExecuteAsync("CREATE SCHEMA outlet;", token);
+
+        var response = Assert.Single(await GeneratedFunctions.RunAsync(
+            server,
+            Module(keyed),
+            [keyed],
+            [new("keyed", "keyed", Params(("doc", Params(("名", "日"), ("plain", "日")))))],
+            token,
+            committed: database));
+
+        Assert.Null(response.Error);
+        Assert.Equal(expected, JsonSerializer.Serialize(response.Value));
+    }
 }

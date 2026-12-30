@@ -102,6 +102,99 @@ public class ExitCodeTests
         }
     }
 
+    /// <summary>A name only the SQL can change is the input's error, at its procedure.</summary>
+    [Theory]
+    [InlineData("HAR5008", "CREATE PROCEDURE dbo.p AS SELECT t.id AS __proto__ FROM dbo.t AS t;")]
+    [InlineData("HAR5008", "CREATE PROCEDURE dbo.p AS SELECT json_object('__proto__': t.id) AS doc FROM dbo.t AS t;")]
+    [InlineData("HAR5009", "CREATE PROCEDURE dbo.p AS SELECT t.id AS toString FROM dbo.t AS t;")]
+    [InlineData("HAR5010", "CREATE PROCEDURE dbo.p @valueOf int = 1 AS SELECT t.id FROM dbo.t AS t;")]
+    [InlineData("HAR5205", "CREATE PROCEDURE dbo.p @__proto__ int AS SELECT t.id FROM dbo.t AS t;")]
+    public void A_name_in_the_sql_the_generated_code_can_t_hold_is_1_at_its_procedure(string code, string sql)
+    {
+        Refused("zod");
+        Refused("valibot");
+
+        void Refused(string schemas)
+        {
+            using var folder = Project(sql, $$"""{ "source": "db", "out": "out", "emit": ["{{schemas}}", "mssql"], "schemas": { "dbo": { "include": ["*"] } } }""");
+            var (exitCode, error) = Runs(folder);
+
+            Assert.Equal(1, exitCode);
+            Assert.Contains($"db/p.sql:1:1: error {code}: ", error, StringComparison.Ordinal);
+            Assert.DoesNotContain("haruspex.json", error, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>One a schema file the config file names declares is the config file's: a column's JSON, a parameter's and a procedure's results.</summary>
+    [Theory]
+    [InlineData("HAR5008", "SELECT t.note FROM dbo.t AS t;", """ "columns": { "dbo.t.note": { "jsonSchema": "s.json" } } """)]
+    [InlineData("HAR5008", "SELECT t.id FROM dbo.t AS t;", """ "parameters": { "dbo.p.@x": { "jsonSchema": "s.json" } } """)]
+    [InlineData("HAR5009", "EXEC sp_executesql @x;", """ "procedures": { "dbo.p": { "results": [{ "rowset": "s.json" }], "why": "it is built at run time" } } """)]
+    public void A_name_a_schema_file_declares_that_the_generated_code_can_t_hold_is_2_at_the_config_file(string code, string body, string declared)
+    {
+        using var folder = Project("CREATE PROCEDURE dbo.p @x nvarchar(max) AS " + body, $$"""{ "source": "db", "out": "out", "schemas": { "dbo": { "include": ["*"] } }, {{declared}} }""");
+        var name = code == "HAR5009" ? "toString" : "__proto__";
+        folder.File("s.json", $$"""{ "type": "object", "properties": { "{{name}}": { "type": "integer" } }, "required": ["{{name}}"] }""");
+        var (exitCode, error) = Runs(folder);
+
+        Assert.Contains($"haruspex.json: error {code}: ", error, StringComparison.Ordinal);
+        Assert.Equal(2, exitCode);
+    }
+
+    /// <summary>
+    /// The types cover a baseline too, so its SQL may be what names the column. The place is the release's procedure all the same, and the message names
+    /// the baseline and doesn't ask for a change to SQL that has no such name.
+    /// </summary>
+    [Theory]
+    [InlineData("HAR5009", "SELECT t.id FROM dbo.t AS t;", "SELECT t.id AS toString FROM dbo.t AS t;", true)]
+    [InlineData("HAR5009", "SELECT t.id, 1 AS valueOf FROM dbo.t AS t;", "SELECT t.id, 1 AS valueOf, 2 AS toString FROM dbo.t AS t;", false)]
+    [InlineData("HAR5008", "SELECT t.id FROM dbo.t AS t FOR JSON PATH;", "SELECT t.id, 1 AS __proto__ FROM dbo.t AS t FOR JSON PATH;", true)]
+    [InlineData("HAR5009", "SELECT t.id AS toString FROM dbo.t AS t;", "SELECT t.id AS toString FROM dbo.t AS t;", false)]
+    [InlineData("HAR5009", "SELECT t.id AS toString FROM dbo.t AS t;", "SELECT t.id FROM dbo.t AS t;", false)]
+    public void A_name_only_the_baseline_has_is_1_at_the_release_s_procedure_and_said_to_be_the_baseline_s(string code, string release, string baseline, bool only)
+    {
+        using var folder = Project(
+            "CREATE PROCEDURE dbo.p AS " + release,
+            """{ "source": "db", "out": "out", "baseline": "old", "schemas": { "dbo": { "include": ["*"] } } }""");
+        folder.File("old/tables.sql", "CREATE TABLE dbo.t (id int NOT NULL, note nvarchar(20) NULL);");
+        folder.File("old/p.sql", "CREATE PROCEDURE dbo.p AS " + baseline);
+        var (exitCode, error) = Runs(folder);
+
+        Assert.Contains($"db/p.sql:1:1: error {code}: ", error, StringComparison.Ordinal);
+        Assert.Equal(only, error.Contains("the name comes from the baseline old alone, and this release's SQL has no such name to change.", StringComparison.Ordinal));
+        Assert.Equal(!only, error.Contains("name it otherwise in the SQL", StringComparison.Ordinal));
+        Assert.Equal(1, exitCode);
+    }
+
+    /// <summary>
+    /// A key the SQL writes inside JSON is reported at the config file where the procedure returns declared JSON too: the IR doesn't say which of the
+    /// two made it.
+    /// </summary>
+    [Fact]
+    public void A_key_the_sql_writes_in_json_beside_declared_json_is_2()
+    {
+        using var folder = Project(
+            "CREATE PROCEDURE dbo.p AS SELECT t.note, json_object('__proto__': t.id) AS doc FROM dbo.t AS t;",
+            """{ "source": "db", "out": "out", "schemas": { "dbo": { "include": ["*"] } }, "columns": { "dbo.t.note": { "jsonSchema": "s.json" } } }""");
+        folder.File("s.json", """{ "type": "object", "properties": { "a": { "type": "integer" } }, "required": ["a"] }""");
+        var (exitCode, error) = Runs(folder);
+
+        Assert.Contains("haruspex.json: error HAR5008: ", error, StringComparison.Ordinal);
+        Assert.Equal(2, exitCode);
+    }
+
+    /// <summary>A column the SQL names stays the SQL's in a procedure that reads declared JSON.</summary>
+    [Fact]
+    public void A_column_the_sql_names_beside_declared_json_is_1()
+    {
+        using var folder = Project(
+            "CREATE PROCEDURE dbo.p AS SELECT t.note, t.id AS toString FROM dbo.t AS t;",
+            """{ "source": "db", "out": "out", "schemas": { "dbo": { "include": ["*"] } }, "columns": { "dbo.t.note": { "jsonSchema": "s.json" } } }""");
+        folder.File("s.json", """{ "type": "object", "properties": { "toString": { "type": "integer" } }, "required": ["toString"] }""");
+
+        Fails(1, "HAR5009", folder);
+    }
+
     [Fact]
     public void Output_that_cannot_be_written_is_1()
     {

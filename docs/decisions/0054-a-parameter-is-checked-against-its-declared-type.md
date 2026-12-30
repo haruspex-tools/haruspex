@@ -24,7 +24,8 @@ module states that rule as a strict schema for each procedure's parameters.
 
 So for strings and decimals the client's check isn't a second copy of a check the database makes: it is the only one. The
 facts describe the value after conversion; for a client they are the same rule read the other way: a value inside them
-arrives as it was sent, and a value outside them doesn't.
+arrives as it was sent, and a value outside them doesn't. The one exception is a character that the code page of a `char` or `varchar` lacks: no fact says which it holds, so the
+check lets it through and it is replaced without an error, as the generated comment says.
 
 **Alternatives.**
 - *Leave the facets out, and let the client emitter work them out from the type's name (`IrScalar.Sql`).* The emitter would

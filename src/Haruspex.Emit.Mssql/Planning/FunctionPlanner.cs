@@ -1,4 +1,5 @@
 using Haruspex.Diagnostics;
+using Haruspex.Emit.TypeScript.Planning;
 using Haruspex.Ir;
 
 namespace Haruspex.Emit.Mssql.Planning;
@@ -75,7 +76,7 @@ internal static class FunctionPlanner
             // A_parameter_named_proto_is_never_sent).
             if (obj.Parameters.FirstOrDefault(p => SchemaModuleNames.Key(p.Name) == "__proto__") is { } unsent)
             {
-                refusals.Add(MssqlCodes.ParameterUnusable.At(null, $"{obj.Id} has a parameter named {unsent.Name}, which the mssql driver never sends, since it keeps a request's parameters as keys of an object; rename the parameter."));
+                refusals.Add(MssqlCodes.ParameterUnusable.At(ProcedurePlace.Of(obj), $"{obj.Id} has a parameter named {unsent.Name}, which the mssql driver never sends, since it keeps a request's parameters as keys of an object; rename the parameter."));
                 continue;
             }
 
@@ -125,7 +126,7 @@ internal static class FunctionPlanner
         {
             var fails = $"{obj.Id} has {(type == "xml" ? "an" : "a")} {type} OUTPUT parameter, {parameter.Name}, which the mssql driver (12.7.14) can't receive: ";
             var other = $" the {type.ToUpperInvariant()} in a result set instead, or convert it to nvarchar(max) in the procedure.";
-            return MssqlCodes.OutputCannotBeReceived.At(null, fails + (parameter.MayBeLeftOut
+            return MssqlCodes.OutputCannotBeReceived.At(ProcedurePlace.Of(obj), fails + (parameter.MayBeLeftOut
                 ? $"a call that gives it fails with error 257 however it is bound. {Without} If you need the value, return{other}"
                 : $"the call fails with error 257 however it is bound, so the module has no function for it. Return{other}"));
         }
@@ -139,7 +140,7 @@ internal static class FunctionPlanner
                 ? "."
                 : ". Where only a script of the baseline's changes the procedure, there is nothing to write: the type is known once this release is the baseline.")
             : "return the value in a result set instead, or give the parameter a type haruspex knows.";
-        return MssqlCodes.OutputCannotBeReceived.At(null, untyped + (parameter.MayBeLeftOut
+        return MssqlCodes.OutputCannotBeReceived.At(ProcedurePlace.Of(obj), untyped + (parameter.MayBeLeftOut
             ? $". {Without} If you need the value, {instead}"
             : $", so the module has no function for it. {char.ToUpperInvariant(instead[0])}{instead[1..]}"));
     }

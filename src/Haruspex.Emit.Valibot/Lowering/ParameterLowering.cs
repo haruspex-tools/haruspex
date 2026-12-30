@@ -116,8 +116,8 @@ internal static class ParameterLowering
     {
         var what = inferred ? "JSON inferred from what the procedure reads" : "JSON the parameter is declared to hold";
         var why = inferred && content is IrAnyJson ? " " + IrFieldText.NotSaidByTheReads : "";
-        var text = type is IrScalar { Kind: IrScalarKind.String } scalar ? Text(scalar, inTable: false) : V("string");
         var escaped = type is IrScalar { Sql: { } sql } && (sql.StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || sql.StartsWith("char", StringComparison.OrdinalIgnoreCase));
+        var text = type is IrScalar { Kind: IrScalarKind.String } scalar ? Text(scalar, inTable: false, escaped) : V("string");
         if (jsonType)
         {
             // The json type rewrites a number written with an exponent, so its text is checked for one it would change or refuse.
@@ -135,7 +135,7 @@ internal static class ParameterLowering
         return new Noted(
             new JsonSent((inferred ? types.Sending : types.Declaring).Type(content, IrEncoding.Json), text, escaped),
             new ValibotNote((escaped
-                ? what + ": the value is checked against its schema, then sent as its JSON text, every character past ASCII in a string value escaped so that the code page keeps it, and that text must fit the parameter's type."
+                ? what + ": the value is checked against its schema, then sent as its JSON text, every character past ASCII in a string value escaped so that the code page keeps it, and that text must fit the parameter's type." + (SentTextNotes.OfKeys(content, named) is { } keys ? " " + keys : "")
                 : what + ": the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type.") + why));
     }
 
@@ -267,27 +267,21 @@ internal static class ParameterLowering
     /// In a table-valued parameter's row the column's length is declared to the server with the table, which refuses a longer
     /// value (error 8037, observed: <c>A_value_longer_than_its_column_fails_the_call_with_8037</c>), so the note says that.
     /// </remarks>
-    private static ValibotExpression Text(IrScalar scalar, bool inTable)
+    private static ValibotExpression Text(IrScalar scalar, bool inTable, bool escaped = false)
+    {
+        var code = AtMost(scalar, inTable);
+        return SentTextNotes.Of(scalar, inTable, escaped) is { } note ? new Noted(code, new ValibotNote(note)) : code;
+    }
+
+    private static ValibotExpression AtMost(IrScalar scalar, bool inTable)
     {
         if (scalar.Facets?.Length is not { } length)
             return V("string");
         var sql = scalar.Sql ?? "the string";
         var n = length.Value.ToString(CultureInfo.InvariantCulture);
-        if (length is { Unit: IrLengthUnit.Bytes, Encoding: IrByteEncoding.Utf8 })
-            return V("string").Then("maxBytes", new Number(n), Error($"More than {n} bytes of UTF-8, which {sql} {(inTable ? "doesn't hold" : "would cut short")}"));
-
-        var code = V("string").Then("maxLength", new Number(n), Error($"More than {n} UTF-16 code units, which {sql} {(inTable ? "doesn't hold" : "would cut short")}"));
-        var sent = inTable
-            ? $"its function sends it in a column of {sql}, and the server refuses it (error 8037)."
-            : $"its function sends it as {sql}, and the server refuses it (error 8016), where sent otherwise it is cut short.";
-        var note = (length.Unit, length.Encoding) switch
-        {
-            (IrLengthUnit.Utf16 or IrLengthUnit.CodePoints, _) => null,
-            (_, IrByteEncoding.SingleByte) => $"{sql} holds only its collation's code page, and replaces any other character without an error.",
-            (_, IrByteEncoding.DoubleByte) => $"{sql} counts bytes of a double-byte code page, so a value of {n} characters or fewer may take more; {sent} A character the code page lacks is replaced.",
-            _ => $"{sql} counts bytes and its collation isn't declared, so a value of {n} characters or fewer may take more; {sent} A character its code page lacks is replaced.",
-        };
-        return note is null ? code : new Noted(code, new ValibotNote(note));
+        return length is { Unit: IrLengthUnit.Bytes, Encoding: IrByteEncoding.Utf8 }
+            ? V("string").Then("maxBytes", new Number(n), Error($"More than {n} bytes of UTF-8, which {sql} {(inTable ? "doesn't hold" : "would cut short")}"))
+            : V("string").Then("maxLength", new Number(n), Error($"More than {n} UTF-16 code units, which {sql} {(inTable ? "doesn't hold" : "would cut short")}"));
     }
 
     private static Text Error(string message) => new(message);

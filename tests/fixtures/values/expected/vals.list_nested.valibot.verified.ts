@@ -26,7 +26,7 @@ export type ListNestedWhen = v.InferOutput<typeof ListNestedWhenSchema>
 
 export const ListNestedMetaSchema = v.object({
   label: v.pipe(v.string(), v.maxLength(40)),
-  /** char(5) counts bytes and its collation isn't declared, so the length is at most 5 UTF-16 code units. */
+  /** char(5) counts bytes and its collation isn't known, so the length is at most 5 UTF-16 code units. */
   code: v.optional(v.pipe(v.string(), v.maxLength(5))),
 })
 export type ListNestedMeta = v.InferOutput<typeof ListNestedMetaSchema>

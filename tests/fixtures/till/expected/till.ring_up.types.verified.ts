@@ -36,7 +36,7 @@ export interface RingUpParams {
   /** float is binary floating point, so a value is kept as the nearest one it holds. */
   ratio?: number | null | undefined
   /**
-   * An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results.
+   * An OUTPUT parameter: it may be left out, and its default then applies. What it holds when the procedure ends comes back only when it is given a value, with the results.
    * int: a whole number, -2147483648 to 2147483647. A fraction may be dropped without an error.
    */
   sale_id?: number | null | undefined

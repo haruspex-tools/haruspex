@@ -36,12 +36,12 @@ const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readon
   )
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapebe4de8 = v.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 UTF-16 code units. */
+const shape0bbcb0 = v.object({
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8 UTF-16 code units. */
   sku: v.pipe(v.string(), v.maxLength(8)),
 })
 
-export const NestedDocumentsTreeItemLItemSchema = shapebe4de8
+export const NestedDocumentsTreeItemLItemSchema = shape0bbcb0
 export type NestedDocumentsTreeItemLItem = v.InferOutput<typeof NestedDocumentsTreeItemLItemSchema>
 
 export const NestedDocumentsTreeItemSchema = v.object({
@@ -50,7 +50,7 @@ export const NestedDocumentsTreeItemSchema = v.object({
 })
 export type NestedDocumentsTreeItem = v.InferOutput<typeof NestedDocumentsTreeItemSchema>
 
-export const NestedDocumentsFirstLineTextLItemSchema = shapebe4de8
+export const NestedDocumentsFirstLineTextLItemSchema = shape0bbcb0
 export type NestedDocumentsFirstLineTextLItem = v.InferOutput<typeof NestedDocumentsFirstLineTextLItemSchema>
 
 export const NestedDocumentsFirstLineTextSchema = v.object({

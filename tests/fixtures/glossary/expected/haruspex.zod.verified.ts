@@ -75,7 +75,7 @@ export const SearchEntriesSchema = z.array(SearchEntriesRowSchema)
 export type SearchEntries = z.infer<typeof SearchEntriesSchema>
 
 export const SearchLabelsRowSchema = z.object({
-  /** char(8) pads to 8 bytes and its collation isn't declared, so the length is 2 to 8 code points. */
+  /** char(8) pads to 8 bytes and its collation isn't known, so the length is 2 to 8 code points. */
   ref: z.string().min(2).max(8),
   rank: z.int32().nullable(),
 })

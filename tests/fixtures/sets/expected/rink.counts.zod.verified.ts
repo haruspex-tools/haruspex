@@ -14,7 +14,7 @@ export type CountsResult1Row = z.infer<typeof CountsResult1RowSchema>
 
 export const CountsResult2RowSchema = z.object({
   person_id: z.int32(),
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80. */
   contact: z.string().max(80),
 })
 export type CountsResult2Row = z.infer<typeof CountsResult2RowSchema>

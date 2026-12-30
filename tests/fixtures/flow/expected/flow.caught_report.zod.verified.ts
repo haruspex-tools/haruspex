@@ -15,17 +15,17 @@ export const CaughtReportResult1RowSchema = z.object({
 export type CaughtReportResult1Row = z.infer<typeof CaughtReportResult1RowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape2ef27b = z.object({
+const shape8b4f2c = z.object({
   part_id: z.int32(),
   name: z.string().max(30),
   /**
    * One of "each", "kg", "m", as the database compares strings.
-   * varchar(4) counts bytes and its collation isn't declared, so the length is at most 4.
+   * varchar(4) counts bytes and its collation isn't known, so the length is at most 4.
    */
   unit: z.string().max(4).nullable(),
 })
 
-export const CaughtReportResult1Row2Schema = shape2ef27b
+export const CaughtReportResult1Row2Schema = shape8b4f2c
 export type CaughtReportResult1Row2 = z.infer<typeof CaughtReportResult1Row2Schema>
 
 export const CaughtReportResult2RowSchema = z.object({
@@ -34,10 +34,10 @@ export const CaughtReportResult2RowSchema = z.object({
 })
 export type CaughtReportResult2Row = z.infer<typeof CaughtReportResult2RowSchema>
 
-export const CaughtReportResult2Row2Schema = shape2ef27b
+export const CaughtReportResult2Row2Schema = shape8b4f2c
 export type CaughtReportResult2Row2 = z.infer<typeof CaughtReportResult2Row2Schema>
 
-export const CaughtReportResult3RowSchema = shape2ef27b
+export const CaughtReportResult3RowSchema = shape8b4f2c
 export type CaughtReportResult3Row = z.infer<typeof CaughtReportResult3RowSchema>
 
 /** flow.caught_report: its parameters, checked before anything is sent. */

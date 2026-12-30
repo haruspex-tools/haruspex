@@ -33,12 +33,12 @@ const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readon
 
 export const StatusTotalsRowSchema = v.object({
   /**
-   * varchar(3) counts bytes and its collation isn't declared, so the length is at most 3 UTF-16 code units.
+   * varchar(3) counts bytes and its collation isn't known, so the length is at most 3 UTF-16 code units.
    * Its type is varchar(3), where desk.job.status is char(1): what it is computed with makes it another type.
    * Why: haruspex explain desk.status_totals status
    */
   status: v.pipe(v.string(), v.maxLength(3)),
-  /** varchar(3) counts bytes and its collation isn't declared, so the length is at most 3 UTF-16 code units. */
+  /** varchar(3) counts bytes and its collation isn't known, so the length is at most 3 UTF-16 code units. */
   filter: v.pipe(v.string(), v.maxLength(3)),
   line_rows: v.pipe(v.string(), v.regex(/^(0|-?[1-9]\d{0,18})$/), v.check((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, "Outside the range of bigint")),
   /**

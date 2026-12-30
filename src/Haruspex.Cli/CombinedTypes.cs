@@ -1,6 +1,7 @@
 using Haruspex.Collections;
 using Haruspex.Config;
 using Haruspex.Diagnostics;
+using Haruspex.Emit.TypeScript;
 using Haruspex.Ir;
 
 namespace Haruspex.Cli;
@@ -95,6 +96,30 @@ internal static class CombinedTypes
         }
 
         return kept;
+    }
+
+    /// <summary>
+    /// What an emitter refused, a key that only the baseline has said to be the baseline's: the types cover both databases, and the refusal is placed at
+    /// the release's procedure, whose SQL doesn't hold it, so asking for another name there would ask for what can't be done.
+    /// </summary>
+    /// <param name="refused">What the emitters refused, each named by the type and the key in its message.</param>
+    /// <param name="own">The release's document.</param>
+    /// <param name="combined">The document that was emitted.</param>
+    /// <param name="shown">The baseline, as the command line or the config file gave it.</param>
+    public static Diagnostic NamedByBaseline(Diagnostic refused, IrDocument own, IrDocument combined, string shown)
+    {
+        if ((refused.Code != TypeScriptCodes.KeyUnusable && refused.Code != TypeScriptCodes.ColumnUnusable) || !refused.Message.EndsWith(TypeScriptCodes.NameOtherwise, StringComparison.Ordinal))
+            return refused;
+        var only = combined.Types.Any(type => refused.Message.StartsWith($"The type {type.Key}, ", StringComparison.Ordinal)
+            && type.Value.Fields.Any(f => refused.Message.Contains($" named {f.Name}, which ", StringComparison.Ordinal) && !Holds(type.Key, f.Name)));
+        return only
+            ? refused with { Message = $"{refused.Message[..^TypeScriptCodes.NameOtherwise.Length]}the name comes from the baseline {shown} alone, and this release's SQL has no such name to change. Rename it in the database first, then generate against a baseline that has the new name." }
+            : refused;
+
+        // A type the release has under the name says which keys are its own. One it hasn't is compared with every type it has.
+        bool Holds(string type, string? key) => own.Types.TryGetValue(type, out var row)
+            ? row.Fields.Any(f => f.Name == key)
+            : own.Types.Values.Any(t => t.Fields.Any(f => f.Name == key));
     }
 
     /// <summary>

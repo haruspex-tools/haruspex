@@ -124,10 +124,11 @@ internal static class JsonSchemaLowering
     {
         JsonSchemaCaveat.ByteLengths =>
             "varchar(n) and char(n) count bytes, not characters. A character is one byte only in a single-byte collation, so " +
-            "elsewhere n bounds the length from above.",
+            "elsewhere n bounds the length from above. For a value sent that isn't enough: the server refuses one of more bytes.",
         JsonSchemaCaveat.CodePoints =>
             "JSON Schema counts a string's length in code points, and SQL Server in UTF-16 code units or bytes, of which a code " +
-            "point may take more than one, so a maximum length bounds the code points from above.",
+            "point may take more than one, so a maximum length bounds the code points from above. For a value sent that isn't enough: the " +
+            "server refuses one of more of its own units.",
         JsonSchemaCaveat.CollationValueSets =>
             "A value set from a CHECK constraint holds as the database compares strings, where case, accents and trailing " +
             "spaces may differ, so it is a note rather than an enum.",

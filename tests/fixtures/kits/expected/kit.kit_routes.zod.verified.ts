@@ -9,13 +9,13 @@
 import { z } from 'zod'
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape9e6267 = z.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8. */
+const shape6a077d = z.object({
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8. */
   sku: z.string().max(8),
   qty: z.int().min(0).max(255),
 })
 
-export const KitRoutesViewPartSchema = shape9e6267
+export const KitRoutesViewPartSchema = shape6a077d
 export type KitRoutesViewPart = z.infer<typeof KitRoutesViewPartSchema>
 
 export const KitRoutesViewSummarySchema = z.object({
@@ -25,13 +25,13 @@ export const KitRoutesViewSummarySchema = z.object({
 export type KitRoutesViewSummary = z.infer<typeof KitRoutesViewSummarySchema>
 
 export const KitRoutesInlinePartSchema = z.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8. */
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8. */
   sku: z.string().max(8),
   colour: z.string().max(10).optional(),
 })
 export type KitRoutesInlinePart = z.infer<typeof KitRoutesInlinePartSchema>
 
-export const KitRoutesSheetPartSchema = shape9e6267
+export const KitRoutesSheetPartSchema = shape6a077d
 export type KitRoutesSheetPart = z.infer<typeof KitRoutesSheetPartSchema>
 
 export const KitRoutesCtePriceSchema = z.object({

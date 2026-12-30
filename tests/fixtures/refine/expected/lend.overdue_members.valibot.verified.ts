@@ -8,7 +8,7 @@ import * as v from 'valibot'
 
 export const OverdueMembersRowSchema = v.object({
   name: v.pipe(v.string(), v.maxLength(60)),
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 UTF-16 code units. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80 UTF-16 code units. */
   email: v.nullable(v.pipe(v.string(), v.maxLength(80))),
   due_on: v.date(),
 })

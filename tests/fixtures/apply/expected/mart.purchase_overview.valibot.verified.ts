@@ -12,7 +12,7 @@ export const PurchaseOverviewRowSchema = v.object({
   placed_on: v.date(),
   line_count: v.pipe(v.string(), v.regex(/^(0|-?[1-9]\d{0,18})$/), v.check((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, "Outside the range of bigint")),
   /**
-   * varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units.
+   * varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units.
    * May be null: it comes from an OUTER APPLY whose query may return no row (unmatched-lateral-row).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain mart.purchase_overview first_sku

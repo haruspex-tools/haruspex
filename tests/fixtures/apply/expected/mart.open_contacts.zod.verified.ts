@@ -10,7 +10,7 @@ export const OpenContactsRowSchema = z.object({
   purchase_id: z.int32(),
   placed_on: z.date(),
   display_name: z.string().max(50),
-  /** varchar(100) counts bytes and its collation isn't declared, so the length is at most 100. */
+  /** varchar(100) counts bytes and its collation isn't known, so the length is at most 100. */
   email: z.string().max(100).nullable(),
 })
 export type OpenContactsRow = z.infer<typeof OpenContactsRowSchema>

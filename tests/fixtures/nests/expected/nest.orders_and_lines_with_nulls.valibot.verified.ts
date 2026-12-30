@@ -8,7 +8,7 @@ import * as v from 'valibot'
 
 export const OrdersAndLinesWithNullsLItemSchema = v.object({
   /**
-   * varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 UTF-16 code units.
+   * varchar(8) counts bytes and its collation isn't known, so the length is at most 8 UTF-16 code units.
    * May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain nest.orders_and_lines_with_nulls 'l[].sku'

@@ -103,6 +103,56 @@ public class EmitCheckTests
         Assert.True(
             EmitCheckPackage.TryRun("node", [Path.Combine("node_modules", "eslint", "bin", "eslint.js"), "--max-warnings", "0", "generated"], RepositoryPaths.EmitLint, out var output, out var why),
             $"ESLint reported the generated Zod ({why}):\n{output}");
+
+        // And the two sets that need types, which the emit check's packages give (tests/emit-lint/tsconfig.json).
+        EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
+        Assert.True(
+            EmitCheckPackage.TryRun("node", [Path.Combine("node_modules", "eslint", "bin", "eslint.js"), "--config", "eslint.typed.config.mjs", "--max-warnings", "0", "generated"], RepositoryPaths.EmitLint, out output, out why),
+            $"ESLint's sets with types reported the generated Zod ({why}):\n{output}");
+    }
+
+    /// <summary>
+    /// What the guide says of a module with a binary value in a rowset or a parameter: it names Node's <c>Buffer</c>, so it compiles only with Node's
+    /// types and loads only where there is a <c>Buffer</c>. A module without one needs neither.
+    /// </summary>
+    [Fact]
+    public void Only_a_module_with_a_binary_value_outside_json_needs_node_s_buffer()
+    {
+        EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the schemas were not compiled and loaded without Node's types");
+        EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
+        var folder = Path.Combine(RepositoryPaths.EmitCheck, "accept", "without-node");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            foreach (var (name, column) in new[] { ("binary", "SELECT CAST(1 AS binary(4)) AS mark;"), ("json", "SELECT CAST(1 AS binary(4)) AS mark FOR JSON PATH;"), ("plain", "SELECT 1 AS mark;") })
+            {
+                var document = InferProcedure.Infer("outlet.*", ("schema.sql", "CREATE SCHEMA outlet;"), ("p.sql", $"CREATE PROCEDURE outlet.get_mark AS {column}"));
+                File.WriteAllText(Path.Combine(folder, $"{name}.zod.ts"), ZodEmitter.Emit(document).Expected());
+                File.WriteAllText(Path.Combine(folder, $"{name}.valibot.ts"), ValibotEmitter.Emit(document).Expected());
+            }
+
+            File.WriteAllText(Path.Combine(folder, "tsconfig.json"), """{ "extends": "../../tsconfig.json", "compilerOptions": { "lib": ["es2022", "dom"] }, "include": ["*.ts"] }""");
+            File.WriteAllText(Path.Combine(folder, "load.mjs"), """
+                delete globalThis.Buffer
+                for (const name of ['binary.valibot', 'binary.zod', 'json.valibot', 'json.zod', 'plain.valibot', 'plain.zod'])
+                  await import(`./${name}.ts`).then(() => console.log(`${name}: loaded`), (error) => console.log(`${name}: ${error.message}`))
+                """);
+
+            var tsc = Path.Combine(RepositoryPaths.EmitCheck, "node_modules", "typescript", "bin", "tsc");
+            Assert.False(EmitCheckPackage.TryRun("node", [tsc, "--noEmit", "--pretty", "false", "-p", "."], folder, out var compiled, out _));
+            var errors = compiled.Split('\n').Where(l => l.Contains("error TS", StringComparison.Ordinal)).ToList();
+            Assert.All(errors, e => Assert.Contains("Cannot find name 'Buffer'", e, StringComparison.Ordinal));
+            Assert.Equal(["binary.valibot.ts", "binary.zod.ts"], errors.Select(e => e[..e.IndexOf('(', StringComparison.Ordinal)]).Distinct().Order(StringComparer.Ordinal));
+
+            Assert.True(EmitCheckPackage.TryRun("node", ["load.mjs"], folder, out var loaded, out var why), $"The modules were not loaded ({why}):\n{loaded}");
+            Assert.Equal(
+                ["binary.valibot: Buffer is not defined", "binary.zod: Buffer is not defined", "json.valibot: loaded", "json.zod: loaded", "plain.valibot: loaded", "plain.zod: loaded"],
+                loaded.Split('\n').Select(l => l.Trim()).Where(l => l.Contains(": ", StringComparison.Ordinal) && !l.Contains("Warning", StringComparison.Ordinal)));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     /// <summary>

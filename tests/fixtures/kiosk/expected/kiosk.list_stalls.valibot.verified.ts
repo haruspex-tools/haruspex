@@ -10,11 +10,11 @@ import * as v from 'valibot'
 
 export const ListStallsRowSchema = v.object({
   stall_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 UTF-16 code units. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40 UTF-16 code units. */
   region: v.pipe(v.string(), v.maxLength(40)),
   /**
    * One of "food", "craft", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units.
    */
   kind: v.pipe(v.string(), v.maxLength(10)),
   /**

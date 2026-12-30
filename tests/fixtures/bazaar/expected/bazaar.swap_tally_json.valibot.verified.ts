@@ -28,7 +28,7 @@ export const SwapTallyJsonRowSchema = v.object({
   /** numeric(18,0) runs from -999999999999999999 to 999999999999999999, which JavaScript reads as the nearest doubles. */
   share: v.pipe(v.number(), v.finite(), v.minValue(-1000000000000000000), v.maxValue(1000000000000000000), v.check((value) => isMultipleOf(value, 1n, 0), "Not a multiple of 1")),
   grade: v.pipe(v.string(), v.minLength(1), v.maxLength(1)),
-  /** varchar(1) counts bytes and its collation isn't declared, so the length is at most 1 UTF-16 code unit. */
+  /** varchar(1) counts bytes and its collation isn't known, so the length is at most 1 UTF-16 code unit. */
   mark: v.pipe(v.string(), v.maxLength(1)),
   opened: v.pipe(v.string(), v.regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/), v.regex(/^\d{2}:\d{2}:\d{2}(\.\d{7})?$/)),
   logged: v.pipe(v.string(), v.regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$/), v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{7})?(Z|[+-]\d{2}:\d{2})$/)),

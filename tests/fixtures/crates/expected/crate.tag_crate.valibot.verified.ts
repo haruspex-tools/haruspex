@@ -34,9 +34,11 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
     }
     return undefined
   }
+  // JSON.stringify's own type leaves out the undefined it gives for a value it writes nothing for.
+  const write = (item: unknown): string | undefined => JSON.stringify(item)
   let text: string | undefined
   try {
-    text = JSON.stringify(value)
+    text = write(value)
   } catch (error) {
     // JSON.stringify again, only on failure, to find a bigint's path; a cycle's message names its property.
     const parents = new WeakMap<object, readonly [object, string]>()
@@ -84,25 +86,25 @@ const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readon
 
 export const TagCrateRowSchema = v.object({
   /**
-   * varchar(3) counts bytes and its collation isn't declared, so the length is at most 3 UTF-16 code units.
+   * varchar(3) counts bytes and its collation isn't known, so the length is at most 3 UTF-16 code units.
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
    * Why: haruspex explain crate.tag_crate size
    */
   size: v.nullable(v.pipe(v.string(), v.maxLength(3))),
   /**
-   * varchar(4) counts bytes and its collation isn't declared, so the length is at most 4 UTF-16 code units.
+   * varchar(4) counts bytes and its collation isn't known, so the length is at most 4 UTF-16 code units.
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
    * Why: haruspex explain crate.tag_crate fragile
    */
   fragile: v.nullable(v.pipe(v.string(), v.maxLength(4))),
   /**
-   * varchar(5) counts bytes and its collation isn't declared, so the length is at most 5 UTF-16 code units.
+   * varchar(5) counts bytes and its collation isn't known, so the length is at most 5 UTF-16 code units.
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
    * Why: haruspex explain crate.tag_crate zone
    */
   zone: v.nullable(v.pipe(v.string(), v.maxLength(5))),
   /**
-   * varchar(25) counts bytes and its collation isn't declared, so the length is at most 25 UTF-16 code units.
+   * varchar(25) counts bytes and its collation isn't known, so the length is at most 25 UTF-16 code units.
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
    * Why: haruspex explain crate.tag_crate depth
    */

@@ -12,7 +12,7 @@ export const SaleDigestResult1RowSchema = z.object({
   sale_id: z.int32(),
   /**
    * One of "web", "store", "phone", as the database compares strings.
-   * varchar(6) counts bytes and its collation isn't declared, so the length is at most 6.
+   * varchar(6) counts bytes and its collation isn't known, so the length is at most 6.
    */
   channel: z.string().max(6),
 })

@@ -37,7 +37,7 @@ export const YearTotalsResult1RowSchema = z.object({
 export type YearTotalsResult1Row = z.infer<typeof YearTotalsResult1RowSchema>
 
 export const YearTotalsResult2RowSchema = z.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   region: z.string().max(10).nullable(),
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).

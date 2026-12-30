@@ -12,20 +12,20 @@ export const RegularsResult1RowSchema = z.object({
 export type RegularsResult1Row = z.infer<typeof RegularsResult1RowSchema>
 
 export const RegularsResult2RowSchema = z.object({
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80. */
   email: z.string().max(80).nullable(),
 })
 export type RegularsResult2Row = z.infer<typeof RegularsResult2RowSchema>
 
 export const RegularsResult3RowSchema = z.object({
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80. */
   contact: z.string().max(80).nullable(),
 })
 export type RegularsResult3Row = z.infer<typeof RegularsResult3RowSchema>
 
 export const RegularsResult4RowSchema = z.object({
   member_id: z.int32(),
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40. */
   name: z.string().max(40),
 })
 export type RegularsResult4Row = z.infer<typeof RegularsResult4RowSchema>

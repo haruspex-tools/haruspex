@@ -11,9 +11,9 @@ import { z } from 'zod'
  * A shape several types share, declared once; each is exported under its own name.
  * @internal
  */
-export const shape579045 = z.object({
+export const shape3f5356 = z.object({
   user_id: z.int32(),
-  /** varchar(30) counts bytes and its collation isn't declared, so the length is at most 30. */
+  /** varchar(30) counts bytes and its collation isn't known, so the length is at most 30. */
   login: z.string().max(30),
 })
 

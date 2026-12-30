@@ -12,7 +12,7 @@ import { z } from 'zod'
 
 export const PurchasesJsonCustomerSchema = z.object({
   name: z.string().max(50),
-  /** varchar(100) counts bytes and its collation isn't declared, so the length is at most 100. */
+  /** varchar(100) counts bytes and its collation isn't known, so the length is at most 100. */
   email: z.string().max(100).optional(),
 })
 export type PurchasesJsonCustomer = z.infer<typeof PurchasesJsonCustomerSchema>
@@ -27,7 +27,7 @@ export const PurchasesJsonRowSchema = z.object({
   id: z.int32(),
   /**
    * One of "open", "paid", "sent", as the database compares strings.
-   * varchar(4) counts bytes and its collation isn't declared, so the length is at most 4.
+   * varchar(4) counts bytes and its collation isn't known, so the length is at most 4.
    */
   status: z.string().max(4),
   customer: PurchasesJsonCustomerSchema,

@@ -18,14 +18,14 @@ export const RollupAndHavingResult1RowSchema = z.object({
    * Why: haruspex explain kennel.rollup_and_having '#1.dogs'
    */
   dogs: z.int32().nullable(),
-  /** varchar(15) counts bytes and its collation isn't declared, so the length is at most 15. */
+  /** varchar(15) counts bytes and its collation isn't known, so the length is at most 15. */
   top_chip: z.string().max(15),
 })
 export type RollupAndHavingResult1Row = z.infer<typeof RollupAndHavingResult1RowSchema>
 
 export const RollupAndHavingResult2RowSchema = z.object({
   owner_id: z.int32(),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20. */
   phone: z.string().max(20),
 })
 export type RollupAndHavingResult2Row = z.infer<typeof RollupAndHavingResult2RowSchema>

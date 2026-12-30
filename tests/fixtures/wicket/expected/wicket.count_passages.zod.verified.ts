@@ -5,7 +5,7 @@ import { z } from 'zod'
 /** wicket.count_passages: its parameters, checked before anything is sent. */
 export const CountPassagesParamsSchema = z.strictObject({
   ticket_id: z.int32(),
-  /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
+  /** An OUTPUT parameter: it may be left out, and its default then applies. What it holds when the procedure ends comes back only when it is given a value, with the results. */
   passages: z.int32().nullable().optional(),
 })
 export type CountPassagesParams = z.infer<typeof CountPassagesParamsSchema>

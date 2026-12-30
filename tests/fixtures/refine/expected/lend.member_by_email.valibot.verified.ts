@@ -9,7 +9,7 @@ import * as v from 'valibot'
 export const MemberByEmailRowSchema = v.object({
   member_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   name: v.pipe(v.string(), v.maxLength(60)),
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 UTF-16 code units. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80 UTF-16 code units. */
   email: v.pipe(v.string(), v.maxLength(80)),
   nickname: v.nullable(v.pipe(v.string(), v.maxLength(20))),
 })

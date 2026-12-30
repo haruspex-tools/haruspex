@@ -9,7 +9,7 @@
 import { z } from 'zod'
 
 export const RegionCardRowSchema = z.object({
-  /** char(3) pads to 3 bytes and its collation isn't declared, so the length is 1 to 3 code points. */
+  /** char(3) pads to 3 bytes and its collation isn't known, so the length is 1 to 3 code points. */
   code: z.string().min(1).max(3),
   name: z.string().max(30),
   /**

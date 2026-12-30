@@ -332,4 +332,46 @@ public partial class MssqlFunctionTests
         Assert.Null(response.Error);
         Assert.Equal("""[{"n":0}]""", JsonSerializer.Serialize(response.Value));
     }
+
+    /// <summary>
+    /// A table type's <c>varchar(n)</c> column is sent in the database's code page and then converted to its own, so it loses what either lacks and
+    /// raises no error; a <c>varchar(max)</c> one is sent as <c>nvarchar(max)</c> and loses only what its own lacks. In a UTF-8 database nothing is lost on the way.
+    /// </summary>
+    [Theory]
+    [InlineData("Latin1_General_CI_AS", """[{"japanese":"??","utf8":"??","short":"???","long":"\u65E5\u672C"}]""")]
+    [InlineData("Latin1_General_100_CI_AS_SC_UTF8", """[{"japanese":"\u65E5\u672C","utf8":"\u65E5\u672C","short":null,"long":"\u65E5\u672C"}]""")]
+    public async Task A_table_row_s_varchar_loses_what_the_database_s_code_page_lacks_unless_it_is_max(string collation, string expected)
+    {
+        const string Names = """
+            CREATE TYPE outlet.name_list AS TABLE (
+                japanese varchar(12) COLLATE Japanese_CI_AS NOT NULL,
+                utf8 varchar(12) COLLATE Latin1_General_100_CI_AS_SC_UTF8 NOT NULL,
+                short varchar(4) COLLATE Japanese_CI_AS NULL,
+                long varchar(max) COLLATE Latin1_General_100_CI_AS_SC_UTF8 NOT NULL
+            );
+            """;
+        const string Echo = "CREATE PROCEDURE outlet.echo_names @names outlet.name_list READONLY AS SELECT n.japanese, n.utf8, n.short, n.long FROM @names AS n;";
+        var token = TestContext.Current.CancellationToken;
+        await using var database = await server.ScratchAsync(collation);
+        await database.ExecuteAsync("CREATE SCHEMA outlet;", token);
+        await database.ExecuteAsync(Names, token);
+
+        static Dictionary<string, object?> Row(string? word) => new() { ["japanese"] = "日本", ["utf8"] = "日本", ["short"] = word, ["long"] = "日本" };
+        var responses = await GeneratedFunctions.RunAsync(
+            server,
+            Module(Names, Echo),
+            [Echo],
+            [
+                new("kept", "echoNames", Params(("names", new[] { Row(expected.Contains("null", StringComparison.Ordinal) ? null : "日本語") }))),
+                new("too long", "echoNames", Params(("names", new[] { Row("日本語") }))),
+            ],
+            token,
+            committed: database);
+
+        Assert.Null(responses[0].Error);
+        Assert.Equal(expected, JsonSerializer.Serialize(responses[0].Value));
+
+        // Three characters of two bytes each don't fit varchar(4) where they arrive, and do as three question marks.
+        Assert.Equal(expected.Contains("null", StringComparison.Ordinal), responses[1].Error is not null);
+    }
 }

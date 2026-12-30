@@ -9,7 +9,7 @@ import { z } from 'zod'
 export const CustomerJsonRowSchema = z.object({
   customer_id: z.int32(),
   name: z.string().max(40),
-  /** char(3) counts bytes and its collation isn't declared, so the length is at most 3. */
+  /** char(3) counts bytes and its collation isn't known, so the length is at most 3. */
   size_code: z.string().max(3),
   chest_cm: z.number().min(-9999.9).max(9999.9).multipleOf(1e-1),
   band: z.int().min(0).max(255),

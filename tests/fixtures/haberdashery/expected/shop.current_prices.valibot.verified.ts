@@ -20,7 +20,7 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 }
 
 export const CurrentPricesRowSchema = v.object({
-  /** varchar(12) counts bytes and its collation isn't declared, so the length is at most 12 UTF-16 code units. */
+  /** varchar(12) counts bytes and its collation isn't known, so the length is at most 12 UTF-16 code units. */
   sku: v.pipe(v.string(), v.maxLength(12)),
   amount: v.pipe(v.number(), v.finite(), v.minValue(-9999999.99), v.maxValue(9999999.99), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01")),
 })

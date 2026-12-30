@@ -28,7 +28,7 @@ const jsonText = (content: () => v.GenericSchema): v.GenericSchema<string> => {
 export const OrdersWithLinesLinesSchema = v.object({
   line_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   order_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(12) counts bytes and its collation isn't declared, so the length is at most 12 UTF-16 code units. */
+  /** varchar(12) counts bytes and its collation isn't known, so the length is at most 12 UTF-16 code units. */
   sku: v.pipe(v.string(), v.maxLength(12)),
   qty: v.optional(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
 })

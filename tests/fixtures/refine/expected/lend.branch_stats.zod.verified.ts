@@ -19,7 +19,7 @@ export const BranchStatsRowSchema = z.object({
    */
   first_borrower: z.int32().nullable(),
   /**
-   * varchar(8) counts bytes and its collation isn't declared, so the length is at most 8.
+   * varchar(8) counts bytes and its collation isn't known, so the length is at most 8.
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain lend.branch_stats first_shelf

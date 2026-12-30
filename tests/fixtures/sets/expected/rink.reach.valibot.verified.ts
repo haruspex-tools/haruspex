@@ -8,16 +8,16 @@ import * as v from 'valibot'
 
 export const ReachResult1RowSchema = v.object({
   person_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 UTF-16 code units. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40 UTF-16 code units. */
   name: v.pipe(v.string(), v.maxLength(40)),
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 UTF-16 code units. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80 UTF-16 code units. */
   contact: v.nullable(v.pipe(v.string(), v.maxLength(80))),
   kind: v.picklist(["guest", "member"]),
 })
 export type ReachResult1Row = v.InferOutput<typeof ReachResult1RowSchema>
 
 export const ReachResult2RowSchema = v.object({
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 UTF-16 code units. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40 UTF-16 code units. */
   name: v.pipe(v.string(), v.maxLength(40)),
   kind: v.picklist(["guest", "member"]),
 })

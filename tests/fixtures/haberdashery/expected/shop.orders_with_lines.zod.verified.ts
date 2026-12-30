@@ -25,7 +25,7 @@ const jsonText = (content: () => z.ZodType): z.ZodString => {
 export const OrdersWithLinesLinesSchema = z.object({
   line_id: z.int32(),
   order_id: z.int32(),
-  /** varchar(12) counts bytes and its collation isn't declared, so the length is at most 12. */
+  /** varchar(12) counts bytes and its collation isn't known, so the length is at most 12. */
   sku: z.string().max(12),
   qty: z.int32().optional(),
 })

@@ -24,7 +24,7 @@ export const RingUpParamsSchema = z.strictObject({
   weight: z.number().nullable().optional(),
   /** float is binary floating point, so a value is sent as the nearest one it holds. */
   ratio: z.number().nullable().optional(),
-  /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
+  /** An OUTPUT parameter: it may be left out, and its default then applies. What it holds when the procedure ends comes back only when it is given a value, with the results. */
   sale_id: z.int32().nullable().optional(),
 })
 export type RingUpParams = z.infer<typeof RingUpParamsSchema>

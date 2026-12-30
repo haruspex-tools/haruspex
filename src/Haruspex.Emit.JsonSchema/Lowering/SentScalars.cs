@@ -35,10 +35,7 @@ internal static class SentScalars
 
         // A fixed length is a maximum too, since a shorter value sent is padded, and a minimum a CHECK proves of what is stored is
         // the server's to refuse: as the parameters' Zod checks a string.
-        { Kind: IrScalarKind.String, Facets: { } facets } => Scalars.Of(scalar with
-        {
-            Facets = facets with { Length = facets.Length is { } length ? length with { IsFixed = false } : null, MinLength = null },
-        }),
+        { Kind: IrScalarKind.String } => Text(scalar),
         // A binary value sent shorter than a fixed length is padded, as a string is.
         { Kind: IrScalarKind.Bytes, Facets.Length: { IsFixed: true } length } => Scalars.Of(scalar with { Facets = scalar.Facets with { Length = length with { IsFixed = false } } }),
         _ => Scalars.Of(scalar),
@@ -109,6 +106,38 @@ internal static class SentScalars
         var digits = Schema.OfType("string").With(Keyword.Pattern, new SchemaValue.Text(@"^-?\d{1,19}$"));
         var either = Schema.Any.With(Keyword.AnyOf, new SchemaValue.List([new SchemaValue.Nested(number with { Notes = [] }), new SchemaValue.Nested(digits)]));
         return either with { Notes = [.. number.Notes, new SchemaNote("Or the string of its digits, as a rowset hands a bigint over, which a value past 2^53 must be to arrive exactly; the mssql driver refuses one outside the range before sending it.")] };
+    }
+
+    /// <summary>
+    /// A string, whose <c>maxLength</c> counts code points: enough for a result, which can't be longer than its column, and too weak for a value
+    /// sent, which can. So the note says what the column holds, and what the server does with a longer value and with a character it lacks.
+    /// </summary>
+    private static Schema Text(IrScalar scalar)
+    {
+        var length = scalar.Facets?.Length;
+        var schema = Scalars.Of(scalar with { Facets = scalar.Facets is { } facets ? facets with { Length = null, MinLength = null } : null });
+        var sql = scalar.Sql ?? "The string";
+        if (length is not null)
+            schema = schema.With(Keyword.MaxLength, length.Value);
+
+        var n = length?.Value.ToString(CultureInfo.InvariantCulture);
+        var (counts, caveat) = (length?.Unit, length?.Encoding) switch
+        {
+            (null, _) or (IrLengthUnit.CodePoints, _) or (_, IrByteEncoding.SingleByte) => (null, JsonSchemaCaveat.CodePoints),
+            (IrLengthUnit.Utf16, _) => ($"{n} UTF-16 code units", JsonSchemaCaveat.CodePoints),
+            (_, IrByteEncoding.Utf8) => ($"{n} bytes of UTF-8", JsonSchemaCaveat.ByteLengths),
+            (_, IrByteEncoding.DoubleByte) => ($"{n} bytes of a double-byte code page", JsonSchemaCaveat.ByteLengths),
+            _ => ($"{n} bytes, and its collation isn't declared", JsonSchemaCaveat.ByteLengths),
+        };
+        var notes = new List<SchemaNote>();
+        if (counts is not null)
+            notes.Add(new SchemaNote($"{sql} holds at most {counts}. maxLength counts code points, so a value that passes here may still be too long, and the server refuses it (error 8037).", caveat));
+        if ((sql.StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || sql.StartsWith("char", StringComparison.OrdinalIgnoreCase)) && length?.Encoding != IrByteEncoding.Utf8)
+        {
+            notes.Add(new SchemaNote($"{sql} holds only its collation's code page, and replaces any other character without an error{(length is null ? ", unless the collation is a UTF-8 one" : "")}."));
+        }
+
+        return schema.Noted(notes);
     }
 
     /// <summary>Up to <paramref name="scale"/> digits of a second, or none.</summary>

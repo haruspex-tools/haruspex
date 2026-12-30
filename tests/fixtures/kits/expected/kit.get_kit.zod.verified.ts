@@ -9,21 +9,21 @@
 import { z } from 'zod'
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape054ea0 = z.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8. */
+const shape43e73b = z.object({
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8. */
   sku: z.string().max(8),
   qty: z.int().min(0).max(255),
   colour: z.string().max(10).optional(),
 })
 
-export const GetKitKitPartSchema = shape054ea0
+export const GetKitKitPartSchema = shape43e73b
 export type GetKitKitPart = z.infer<typeof GetKitKitPartSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape8a0eca = z.object({
+const shape5f6696 = z.object({
   name: z.string().max(40),
   price: z.number().min(-9999999.99).max(9999999.99).multipleOf(1e-2),
-  parts: z.array(shape054ea0).min(1).nullable(),
+  parts: z.array(shape43e73b).min(1).nullable(),
 })
 
 /**
@@ -31,10 +31,10 @@ const shape8a0eca = z.object({
  * parts: To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
  * parts: Why: haruspex explain kit.get_kit kit.parts
  */
-export const GetKitKitSchema = shape8a0eca
+export const GetKitKitSchema = shape5f6696
 export type GetKitKit = z.infer<typeof GetKitKitSchema>
 
-export const GetKitPartSchema = shape054ea0
+export const GetKitPartSchema = shape43e73b
 export type GetKitPart = z.infer<typeof GetKitPartSchema>
 
 export const GetKitEitherSchema = z.object({
@@ -42,14 +42,14 @@ export const GetKitEitherSchema = z.object({
 })
 export type GetKitEither = z.infer<typeof GetKitEitherSchema>
 
-export const GetKitEither2PartSchema = shape054ea0
+export const GetKitEither2PartSchema = shape43e73b
 export type GetKitEither2Part = z.infer<typeof GetKitEither2PartSchema>
 
 /**
  * parts: May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
  * parts: Why: haruspex explain kit.get_kit either.parts
  */
-export const GetKitEither2Schema = shape8a0eca
+export const GetKitEither2Schema = shape5f6696
 export type GetKitEither2 = z.infer<typeof GetKitEither2Schema>
 
 export const GetKitRowSchema = z.object({

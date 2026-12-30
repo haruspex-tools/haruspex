@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 export const ExistsAndInRowSchema = z.object({
   member_id: z.int32(),
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80. */
   email: z.string().max(80).nullable(),
 })
 export type ExistsAndInRow = z.infer<typeof ExistsAndInRowSchema>

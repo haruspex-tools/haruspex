@@ -29,7 +29,7 @@ export const PatternFactsRowSchema = z.object({
    */
   initial: z.string().max(1).nullable(),
   /**
-   * varchar(20) counts bytes and its collation isn't declared, so the length is at most 20.
+   * varchar(20) counts bytes and its collation isn't known, so the length is at most 20.
    * May be null: XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null (xml-value).
    * Why: haruspex explain loom.pattern_facts noted_by
    */

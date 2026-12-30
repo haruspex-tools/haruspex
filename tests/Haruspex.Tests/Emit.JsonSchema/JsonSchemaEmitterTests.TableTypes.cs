@@ -34,6 +34,31 @@ public partial class JsonSchemaEmitterTests
         Assert.Equal(3, row["code"]!["maxLength"]!.GetValue<int>());
     }
 
+    /// <summary>The column holds fewer of what maxLength counts than it lets through, and replaces what its code page lacks: both are said, as the Zod row says them.</summary>
+    [Theory]
+    [InlineData("nvarchar(10)", "nvarchar(10) holds at most 10 UTF-16 code units. maxLength counts code points", false)]
+    [InlineData("nchar(10)", "nchar(10) holds at most 10 UTF-16 code units. maxLength counts code points", false)]
+    [InlineData("varchar(10) COLLATE Latin1_General_CI_AS", null, true)]
+    [InlineData("varchar(10) COLLATE Latin1_General_100_CI_AS_SC_UTF8", "varchar(10) holds at most 10 bytes of UTF-8. maxLength counts code points", false)]
+    [InlineData("char(10) COLLATE Japanese_CI_AS", "char(10) holds at most 10 bytes of a double-byte code page. maxLength counts code points", true)]
+    [InlineData("varchar(10)", "varchar(10) holds at most 10 bytes, and its collation isn't declared. maxLength counts code points", true)]
+    [InlineData("varchar(max)", null, true)]
+    public void A_sent_string_s_note_says_what_its_column_holds(string column, string? holds, bool replaces)
+    {
+        var document = InferProcedure.Infer(
+            "shop.*",
+            ("type.sql", $"CREATE TYPE shop.label_list AS TABLE (label {column} NOT NULL);"),
+            ("procedures.sql", "CREATE PROCEDURE shop.send_labels @labels shop.label_list READONLY AS SELECT 1 AS one;"));
+        var label = Definition(Emit(document), "LabelListRow")["properties"]!["label"]!;
+        var said = label["description"]!.GetValue<string>();
+
+        Assert.Equal(column.Contains("max", StringComparison.Ordinal) ? null : 10, label["maxLength"]?.GetValue<int>());
+        Assert.Equal(holds is not null, said.Contains("(error 8037)", StringComparison.Ordinal));
+        Assert.Contains(holds ?? "", said, StringComparison.Ordinal);
+        Assert.Equal(replaces, said.Contains("replaces any other character without an error", StringComparison.Ordinal));
+        Assert.DoesNotContain("so the length is", said, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_table_type_s_json_or_vector_column_is_the_string_a_client_sends_and_a_vector_s_says_what_it_holds()
     {

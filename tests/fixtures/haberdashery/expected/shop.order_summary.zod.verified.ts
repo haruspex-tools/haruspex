@@ -44,7 +44,7 @@ export type OrderSummaryResult1Row = z.infer<typeof OrderSummaryResult1RowSchema
 export const OrderSummaryResult2RowSchema = z.object({
   line_id: z.int32(),
   order_id: z.int32(),
-  /** varchar(12) counts bytes and its collation isn't declared, so the length is at most 12. */
+  /** varchar(12) counts bytes and its collation isn't known, so the length is at most 12. */
   sku: z.string().max(12),
   qty: z.int32().nullable(),
 })

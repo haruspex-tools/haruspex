@@ -12,7 +12,7 @@ export const PartCountsRowSchema = z.object({
   part_id: z.int32(),
   /**
    * One of "each", "kg", "m", as the database compares strings.
-   * varchar(4) counts bytes and its collation isn't declared, so the length is at most 4.
+   * varchar(4) counts bytes and its collation isn't known, so the length is at most 4.
    */
   unit: z.string().max(4).nullable(),
   /**

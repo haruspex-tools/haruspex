@@ -24,10 +24,10 @@ export const SearchTitlesRowSchema = v.object({
   author: v.nullable(v.pipe(v.string(), v.maxLength(60))),
   /**
    * One of "fiction", "history", "science", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units.
    */
   genre: v.nullable(v.pipe(v.string(), v.maxLength(10))),
-  /** varchar(13) counts bytes and its collation isn't declared, so the length is at most 13 UTF-16 code units. */
+  /** varchar(13) counts bytes and its collation isn't known, so the length is at most 13 UTF-16 code units. */
   isbn: v.nullable(v.pipe(v.string(), v.maxLength(13))),
 })
 export type SearchTitlesRow = v.InferOutput<typeof SearchTitlesRowSchema>

@@ -8,16 +8,16 @@ import { z } from 'zod'
 
 export const ReachResult1RowSchema = z.object({
   person_id: z.int32(),
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40. */
   name: z.string().max(40),
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80. */
   contact: z.string().max(80).nullable(),
   kind: z.enum(["guest", "member"]),
 })
 export type ReachResult1Row = z.infer<typeof ReachResult1RowSchema>
 
 export const ReachResult2RowSchema = z.object({
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40. */
   name: z.string().max(40),
   kind: z.enum(["guest", "member"]),
 })

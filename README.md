@@ -58,7 +58,7 @@ Queries the application keeps in its own `.sql` files get the same: a function e
 types inferred from how the query uses them ([an example](#a-query-file-over-the-same-tables)).
 
 The functions belong on the server, since they take the connection and its credentials; the schemas and types, in their own
-file, may go to the browser. [The database module](docs/database-module.md) has the detail: dates, return shapes and
+file, may go to the browser, unless a procedure of theirs has a [binary value](docs/database-module.md#two-files). [The database module](docs/database-module.md) has the detail: dates, return shapes and
 `serverOnly` for Next.js.
 
 The generated types are the database's, not the application's: [the application's own types](docs/layers.md) shows the thin
@@ -202,11 +202,13 @@ And its function, after the helpers every module of functions begins with:
 export async function getOrder(db: Queryable, params: types.GetOrderParams): Promise<types.GetOrder> {
   const p = await checked(GetOrderParamsSchema, params, (issues) => new ParameterError('Website.GetOrder', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('OrderID', sql.Int, p.OrderID)
   const response = await request.execute('[Website].[GetOrder]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('Website.GetOrder', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
-  const result = await checked(GetOrderSchema, readJson(sets[0]), (issues) => new ResultError('Website.GetOrder', 'the results', issues))
+  const result = await checked(GetOrderSchema, readJson(sets[0], (message) => new ResultError('Website.GetOrder', 'the results', [{ message }])), (issues) => new ResultError('Website.GetOrder', 'the results', issues))
   return result
 }
 ```
@@ -255,6 +257,8 @@ rather than optional: a row holds a NULL as `null`, where `FOR JSON` leaves the 
 export async function getOrderLines(db: Queryable, params: types.GetOrderLinesParams): Promise<types.GetOrderLines> {
   const p = await checked(GetOrderLinesParamsSchema, params, (issues) => new ParameterError('sql/getOrderLines.sql', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; SELECT ol.OrderLineID AS id,\n       ol.Description AS description,\n       ol.Quantity AS quantity,\n       si.Brand AS brand\nFROM Sales.OrderLines AS ol\nJOIN Warehouse.StockItems AS si ON si.StockItemID = ol.StockItemID\nWHERE ol.OrderID = @OrderID\nORDER BY ol.OrderLineID;\n')
   request.input('params', sql.NVarChar(sql.MAX), '@OrderID int')
   request.input('OrderID', sql.Int, p.OrderID)
@@ -401,7 +405,7 @@ each is for.
 - **Several modules:** a module per schema ([`split`](docs/configuration.md#splitting-the-output-into-modules-split)), or per plugin ([`check --all`](src/Haruspex.Cli/README.md)).
 - **Why a type is what it is:** a field's derivation from the committed IR ([`explain`](docs/command-line.md#explain)).
 - **Tools and CI:** the report as JSON, SARIF or GitHub annotations ([the formats](docs/command-line.md#formats)).
-- **Valibot:** the same checks as Valibot schemas, which the functions take as they take Zod's ([the Valibot emitter](src/Haruspex.Emit.Valibot/README.md)).
+- **Valibot:** the same claims as Valibot schemas, which the functions take as they take Zod's ([the Valibot emitter](src/Haruspex.Emit.Valibot/README.md)).
 - **Plain types:** the types without a validator, for an application that checks values elsewhere ([plain types](docs/configuration.md#plain-types)).
 - **Other languages:** the same claims as one JSON Schema document ([the JSON Schema emitter](src/Haruspex.Emit.JsonSchema/README.md)).
 - **A backend of your own:** a program that reads the IR and writes whatever code you need ([writing a backend](docs/writing-a-backend.md)).
@@ -587,7 +591,7 @@ to check it where a query can.
 **Known gaps.** In each of these a claim can be wrong though the source shows why.
 
 - **`FOR JSON … WITHOUT_ARRAY_WRAPPER` over a query not proved to return one row at most** is claimed as one object. Over two rows
-  the server sends `{…},{…}`, which isn't JSON, so the generated function throws. `json_query` and `OPENJSON` in the SQL itself read the
+  the server sends `{…},{…}`, which isn't JSON, so the generated function throws a `ResultError`. `json_query` and `OPENJSON` in the SQL itself read the
   first object and drop the rest without an error. Each such query gets a warning ([HAR2111](docs/diagnostics/HAR2111.md)), except where its text is
   put in an array, or may be, or is only tested. A query by a whole key gets none, and a scan that meets its row twice makes two of it all the same.
 - **A columnstore index, an indexed view or a security policy that the source doesn't show**, because it was added on the server or by another project's scripts. Over a table with either of the
@@ -621,7 +625,7 @@ to check it where a query can.
   `ROLLBACK`. To keep the claims, run the procedure outside `TRY`, and validate after everything else that the script runs in that transaction
   ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
 - **A `FOR JSON` query that fails partway inside `TRY`**, where the `CATCH` doesn't throw, sends the JSON written before the error, and
-  the call succeeds. The text doesn't parse, so the generated function throws and no wrong value arrives. `THROW` in the `CATCH`
+  the call succeeds. The text doesn't parse, so the generated function throws a `ResultError` and no wrong value arrives. `THROW` in the `CATCH`
   makes it an error of the call.
 - **A table that isn't there, though haruspex counts it as created**, can have a procedure over it said to be refused
   ([HAR2109](docs/diagnostics/HAR2109.md)) for an error of its own. The server creates the procedure, and it fails only when it runs.

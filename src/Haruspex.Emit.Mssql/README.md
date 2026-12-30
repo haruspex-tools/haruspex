@@ -11,7 +11,7 @@ const order = await getOrder(pool, { order_id: 42 })
 ```
 
 The functions are a file of their own (`haruspex.mssql.ts`), which imports the schemas and types from the schema module beside
-it (`haruspex.zod.ts`): so an application's browser code can import the types and schemas, and the functions stay on the
+it (`haruspex.zod.ts`): so an application's browser code can import the types and schemas (but for a module that names Node's `Buffer`, for a binary value), and the functions stay on the
 server, where the connection and its credentials are. `MssqlOptions.ServerOnly` adds `import 'server-only'`, which makes a Next.js build
 fail where browser code imports the functions.
 
@@ -104,7 +104,8 @@ files of several config files are ([decision 0074](https://github.com/haruspex-t
   `output` for the `OUTPUT` parameters, and `returnValue` when the code may be other than 0; and nothing, when there is nothing
   to hand back. Those two keys are this emitter's, not the IR's, so a set the IR names `output` or `returnValue`, or `__proto__`,
   which as a key would set the object's prototype, is refused (HAR5203). A `FOR JSON` result is read as
-  decision 0048 fixes, whether the pool parses JSON or not.
+  decision 0048 fixes, whether the pool parses JSON or not, and text that isn't one JSON value is a `ResultError`.
+- **The pool's `stream` and `arrayRowMode` don't reach a function**, which turns both off on its own request: under either the driver gives it no rows by name.
 - **A row is what the driver builds**, checked as it arrives. Its columns without a name are under the one key `""`, as the
   driver keys them, which the Zod module's schemas state by the IR's reader convention (`IrKeyedRow`): the function reads
   nothing by position, and a test double that stands in for the driver gives `""` too

@@ -111,7 +111,9 @@ internal static class GeneratedFunctions
     /// <param name="Db"><c>transaction</c>, or <c>untouchable</c> for a connection whose <c>request()</c> throws.</param>
     /// <param name="TimeZone">The time zone the call runs in (its process's <c>TZ</c>), or null for the machine's.</param>
     /// <param name="Sets">Whether to give back the result sets as the driver gave them to the function (<see cref="Response.Sets"/>).</param>
-    public sealed record Call(string Name, string Function, IReadOnlyDictionary<string, object?>? Params = null, bool ParseJson = false, string Db = "transaction", string? TimeZone = null, bool Sets = false);
+    /// <param name="Stream">Whether the pool streams rows as events.</param>
+    /// <param name="ArrayRowMode">Whether the pool gives each row as an array.</param>
+    public sealed record Call(string Name, string Function, IReadOnlyDictionary<string, object?>? Params = null, bool ParseJson = false, string Db = "transaction", string? TimeZone = null, bool Sets = false, bool Stream = false, bool ArrayRowMode = false);
 
     /// <summary>
     /// A parameter's value that is <c>JSON.parse</c> of the string an earlier call returned at a path, the call's name first, then

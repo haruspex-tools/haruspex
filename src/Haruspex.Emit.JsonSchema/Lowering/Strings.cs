@@ -88,7 +88,7 @@ internal static class Strings
         {
             IrByteEncoding.Utf8 => "UTF-8 takes up to four a character",
             IrByteEncoding.DoubleByte => "its double-byte collation takes up to two a character",
-            _ => "its collation isn't declared",
+            _ => "its collation isn't known",
         };
         var range = length.IsFixed ? $"{fewest} to {length.Value}" : $"at most {length.Value}";
         return new SchemaNote($"{counts} and {why}, so the length is {range} code points.", JsonSchemaCaveat.ByteLengths);

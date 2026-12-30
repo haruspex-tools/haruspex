@@ -18,14 +18,14 @@ export const RollupAndHavingResult1RowSchema = v.object({
    * Why: haruspex explain kennel.rollup_and_having '#1.dogs'
    */
   dogs: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
-  /** varchar(15) counts bytes and its collation isn't declared, so the length is at most 15 UTF-16 code units. */
+  /** varchar(15) counts bytes and its collation isn't known, so the length is at most 15 UTF-16 code units. */
   top_chip: v.pipe(v.string(), v.maxLength(15)),
 })
 export type RollupAndHavingResult1Row = v.InferOutput<typeof RollupAndHavingResult1RowSchema>
 
 export const RollupAndHavingResult2RowSchema = v.object({
   owner_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units. */
   phone: v.pipe(v.string(), v.maxLength(20)),
 })
 export type RollupAndHavingResult2Row = v.InferOutput<typeof RollupAndHavingResult2RowSchema>

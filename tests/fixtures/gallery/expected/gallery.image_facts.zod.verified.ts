@@ -16,13 +16,13 @@ export const ImageFactsRowSchema = z.object({
   from_hex: z.instanceof(Buffer).check(z.maxLength(4)),
   from_bare_hex: z.instanceof(Buffer),
   /**
-   * varchar(66) counts bytes and its collation isn't declared, so the length is at most 66.
+   * varchar(66) counts bytes and its collation isn't known, so the length is at most 66.
    * Its type is varchar(66), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
    * Why: haruspex explain gallery.image_facts checksum_hex
    */
   checksum_hex: z.string().max(66),
   /**
-   * varchar(18) counts bytes and its collation isn't declared, so the length is at most 18.
+   * varchar(18) counts bytes and its collation isn't known, so the length is at most 18.
    * Its type is varchar(18), where gallery.product_image.row_version is timestamp: what it is computed with makes it another type.
    * Why: haruspex explain gallery.image_facts version_hex
    */
@@ -46,7 +46,7 @@ export const ImageFactsRowSchema = z.object({
   doubled: z.instanceof(Buffer).check(z.length(64)),
   joined: z.instanceof(Buffer).check(z.maxLength(3)),
   /**
-   * varchar(33) counts bytes and its collation isn't declared, so the length is at most 33.
+   * varchar(33) counts bytes and its collation isn't known, so the length is at most 33.
    * Its type is varchar(33), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
    * Why: haruspex explain gallery.image_facts as_text
    */
@@ -57,7 +57,7 @@ export const ImageFactsRowSchema = z.object({
    */
   checksum_part: z.instanceof(Buffer).check(z.maxLength(4)),
   /**
-   * varchar(16) counts bytes and its collation isn't declared, so the length is at most 16.
+   * varchar(16) counts bytes and its collation isn't known, so the length is at most 16.
    * Its type is varchar(16), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
    * Why: haruspex explain gallery.image_facts checksum_left
    */

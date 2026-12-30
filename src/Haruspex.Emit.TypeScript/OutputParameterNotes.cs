@@ -4,7 +4,7 @@ namespace Haruspex.Emit.TypeScript;
 
 /// <summary>
 /// What every TypeScript module says above an <c>OUTPUT</c> parameter: that a caller may leave it out, and what becomes of the value it holds
-/// when the procedure ends. The modules are written for any driver, so it says only what holds of them all.
+/// when the procedure ends. One with a default isn't sent when it is left out, so that the default applies, and a parameter that isn't sent has nothing to come back. The modules are written for any driver, so it says only what holds of them all.
 /// </summary>
 internal static class OutputParameterNotes
 {
@@ -18,5 +18,7 @@ internal static class OutputParameterNotes
     public static string Of(IrParameter parameter, string how = "") =>
         parameter.IsJsonType || parameter.Type is IrUnknownType or IrScalar { Kind: IrScalarKind.Xml }
             ? MayBeLeftOut + ". What it holds when the procedure ends comes back only through a driver that can receive a value of its type, which not every driver can."
+            : parameter.MayBeLeftOut
+            ? MayBeLeftOut + ", and its default then applies. What it holds when the procedure ends comes back only when it is given a value, with the results" + how + "."
             : MayBeLeftOut + ", and what it holds when the procedure ends comes back with the results" + how + ".";
 }

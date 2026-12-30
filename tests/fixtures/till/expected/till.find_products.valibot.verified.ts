@@ -8,10 +8,10 @@ import * as v from 'valibot'
 
 export const FindProductsRowSchema = v.object({
   product_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** char(8) pads to 8 bytes and its collation isn't declared, so the length is 3 to 8 UTF-16 code units. */
+  /** char(8) pads to 8 bytes and its collation isn't known, so the length is 3 to 8 UTF-16 code units. */
   sku: v.pipe(v.string(), v.minLength(3), v.maxLength(8)),
   name: v.pipe(v.string(), v.maxLength(40)),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units. */
   label: v.nullable(v.pipe(v.string(), v.maxLength(20))),
 })
 export type FindProductsRow = v.InferOutput<typeof FindProductsRowSchema>

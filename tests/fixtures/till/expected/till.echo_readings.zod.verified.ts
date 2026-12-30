@@ -27,7 +27,7 @@ export const ReadingListRowSchema = z.strictObject({
   token: z.guid().nullable(),
   flagged: z.boolean().nullable(),
   total: z.union([z.int(), z.bigint().min(-9223372036854775808n).max(9223372036854775807n), z.string().regex(/^-?\d{1,19}$/).refine((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, { error: "Outside the range of bigint" })]).nullable(),
-  /** char(3) counts bytes and its collation isn't declared, so a value of 3 characters or fewer may take more; its function sends it in a column of char(3), and the server refuses it (error 8037). A character its code page lacks is replaced. */
+  /** char(3) counts bytes and its collation isn't declared, so a value of 3 characters or fewer may take more; its function sends it in a column of char(3), and the server refuses it (error 8037). It is sent in the database's code page, so a character which that or its collation's code page lacks is replaced without an error. */
   code: z.string().refine((value) => value.length <= 3, { error: "More than 3 UTF-16 code units, which char(3) doesn't hold" }).nullable(),
 })
 export type ReadingListRow = z.infer<typeof ReadingListRowSchema>
@@ -39,7 +39,7 @@ export const EchoReadingsRowSchema = z.object({
   token: z.guid().nullable(),
   flagged: z.boolean().nullable(),
   total: z.string().regex(/^(0|-?[1-9]\d{0,18})$/).refine((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, { error: "Outside the range of bigint" }).nullable(),
-  /** char(3) pads to 3 bytes and its collation isn't declared, so the length is 1 to 3 code points. */
+  /** char(3) pads to 3 bytes and its collation isn't known, so the length is 1 to 3 code points. */
   code: z.string().min(1).max(3).nullable(),
 })
 export type EchoReadingsRow = z.infer<typeof EchoReadingsRowSchema>

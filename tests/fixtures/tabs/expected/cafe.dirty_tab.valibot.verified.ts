@@ -7,16 +7,16 @@
 import * as v from 'valibot'
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape74c71d = v.object({
+const shape0b100f = v.object({
   tab_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units. */
   note: v.nullable(v.pipe(v.string(), v.maxLength(20))),
 })
 
-export const DirtyTabResult1RowSchema = shape74c71d
+export const DirtyTabResult1RowSchema = shape0b100f
 export type DirtyTabResult1Row = v.InferOutput<typeof DirtyTabResult1RowSchema>
 
-export const DirtyTabResult2RowSchema = shape74c71d
+export const DirtyTabResult2RowSchema = shape0b100f
 export type DirtyTabResult2Row = v.InferOutput<typeof DirtyTabResult2RowSchema>
 
 /** cafe.dirty_tab: its parameters, checked before anything is sent. */

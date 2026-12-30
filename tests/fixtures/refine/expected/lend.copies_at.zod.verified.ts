@@ -9,7 +9,7 @@ import { z } from 'zod'
 export const CopiesAtRowSchema = z.object({
   copy_no: z.int32(),
   title_id: z.int32(),
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8. */
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8. */
   shelf: z.string().max(8).nullable(),
 })
 export type CopiesAtRow = z.infer<typeof CopiesAtRowSchema>

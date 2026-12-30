@@ -9,7 +9,7 @@ import { z } from 'zod'
 export const CopyAtRowSchema = z.object({
   branch_id: z.int32(),
   copy_no: z.int32(),
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8. */
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8. */
   shelf: z.string().max(8).nullable(),
   title: z.string().max(60),
   author: z.string().max(60).nullable(),

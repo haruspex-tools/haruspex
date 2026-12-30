@@ -34,7 +34,7 @@ const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readon
   )
 
 export const SalesJsonRowSchema = noArray(v.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   region: v.optional(v.pipe(v.string(), v.maxLength(10))),
   /**
    * decimal(38,2) runs from -999999999999999999999999999999999999.99 to 999999999999999999999999999999999999.99, which JavaScript reads as the nearest doubles.

@@ -11,7 +11,7 @@
 import { z } from 'zod'
 
 export const SalesJsonRowSchema = z.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   region: z.string().max(10).optional(),
   /**
    * decimal(38,2) runs from -999999999999999999999999999999999999.99 to 999999999999999999999999999999999999.99, which JavaScript reads as the nearest doubles.

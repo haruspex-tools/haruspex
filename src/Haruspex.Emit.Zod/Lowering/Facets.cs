@@ -160,7 +160,7 @@ internal static partial class Facets
 
     /// <summary>
     /// Why a length isn't exact in code points, when it isn't: a fixed length in UTF-16 code units, of which a code point may take
-    /// two, or one in bytes of a collation that takes more than one byte a character, or isn't declared. Null for an exact one: a
+    /// two, or one in bytes of a collation that takes more than one byte a character, or isn't known: none is declared, or the value is computed, and haruspex doesn't follow a computed value's. Null for an exact one: a
     /// maximum of code units, or any length in a single-byte collation or in code points.
     /// </summary>
     private static ZodNote? LengthNote(string sql, IrLength length)
@@ -181,7 +181,7 @@ internal static partial class Facets
         {
             IrByteEncoding.Utf8 => "UTF-8 takes up to four a character",
             IrByteEncoding.DoubleByte => "its double-byte collation takes up to two a character",
-            _ => "its collation isn't declared",
+            _ => "its collation isn't known",
         };
         var range = length.IsFixed ? $"{length.FewestCodePoints} to {length.Value} code points" : $"at most {length.Value}";
         return new ZodNote($"{counts} and {why}, so the length is {range}.", ZodCaveat.ByteLengths);

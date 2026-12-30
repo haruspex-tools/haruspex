@@ -100,6 +100,8 @@ function readRows(set: unknown): unknown {
 export async function topProducts(db: Queryable, params: types.TopProductsParams): Promise<types.TopProducts> {
   const p = await checked(TopProductsParamsSchema, params, (issues) => new ParameterError('queries/top_products.sql', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; -- @module shop\nSELECT TOP (@take) p.product_id, p.name FROM shop.products AS p ORDER BY p.price DESC;\n')
   request.input('params', sql.NVarChar(sql.MAX), '@take bigint')
   request.input('take', sql.BigInt, p.take)
@@ -114,6 +116,8 @@ export async function topProducts(db: Queryable, params: types.TopProductsParams
 export async function getProduct(db: Queryable, params: types.GetProductParams): Promise<{ product: types.GetProduct['product']; orders: types.GetProduct['orders'] }> {
   const p = await checked(GetProductParamsSchema, params, (issues) => new ParameterError('shop.get_product', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('product_id', sql.Int, p.product_id)
   const response = await request.execute('[shop].[get_product]')
   const sets = response.recordsets as unknown as readonly unknown[]
@@ -125,6 +129,8 @@ export async function getProduct(db: Queryable, params: types.GetProductParams):
 /** Calls shop.list_products. */
 export async function listProducts(db: Queryable): Promise<types.ListProducts> {
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   const response = await request.execute('[shop].[list_products]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('shop.list_products', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
@@ -135,6 +141,8 @@ export async function listProducts(db: Queryable): Promise<types.ListProducts> {
 /** Calls shop.list_staff. */
 export async function listStaff(db: Queryable): Promise<types.ListStaff> {
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   const response = await request.execute('[shop].[list_staff]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('shop.list_staff', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])

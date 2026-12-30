@@ -8,7 +8,7 @@ import * as v from 'valibot'
 
 export const ListProductsRowSchema = v.object({
   product_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units. */
   sku: v.pipe(v.string(), v.maxLength(20)),
   title: v.pipe(v.string(), v.maxLength(80)),
   colour: v.nullable(v.pipe(v.string(), v.maxLength(20))),

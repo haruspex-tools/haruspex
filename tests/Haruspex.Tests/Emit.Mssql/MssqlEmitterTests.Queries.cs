@@ -27,6 +27,7 @@ public partial class MssqlEmitterTests
             "export async function ordersOf(db: Queryable, params: types.OrdersOfParams): Promise<types.OrdersOf> {\n" +
             "  const p = await checked(OrdersOfParamsSchema, params, (issues) => new ParameterError('sql/OrdersOf.sql', issues))\n" +
             "  const request = db.request()\n" +
+            "  request.stream = false\n  request.arrayRowMode = false\n" +
             "  request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; SELECT o.order_id FROM shop.orders AS o\\nWHERE o.customer_id = @customer_id AND o.note = N\\'it\\'\\'s\\';\\n')\n" +
             "  request.input('params', sql.NVarChar(sql.MAX), '@customer_id int, @note nvarchar(40)')\n" +
             "  request.input('customer_id', sql.Int, p.customer_id)\n" +
@@ -52,6 +53,7 @@ public partial class MssqlEmitterTests
         Assert.Contains(
             "export async function listOrders(db: Queryable): Promise<types.ListOrders> {\n" +
             "  const request = db.request()\n" +
+            "  request.stream = false\n  request.arrayRowMode = false\n" +
             "  request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; SELECT 1 AS one;')\n" +
             "  const response = await request.execute('sys.sp_executesql')\n",
             Emitted(Query("ListOrders", [], "SELECT 1 AS one;", Rows)),

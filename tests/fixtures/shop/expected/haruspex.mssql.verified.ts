@@ -104,14 +104,21 @@ const forJson = 'JSON_F52E2B61-18A1-11d1-B105-00805F49916B'
 
 /**
  * A FOR JSON result as one document, whether the pool parses JSON (parseJSON) or not: the driver joins its rows into one,
- * which is the document, or its text under the column's name. No row, or empty text, is null.
+ * which is the document, or its text under the column's name. No row, or empty text, is null. Text that isn't one JSON value is
+ * the failure made from what is said of it, thrown.
  */
-function readJson(set: unknown): unknown {
+function readJson(set: unknown, fail: (message: string) => Error): unknown {
   const row: unknown = Array.isArray(set) ? set[0] : undefined
   if (row === undefined || row === null) return null
   if (typeof row === 'object' && !Array.isArray(row) && Object.keys(row).length === 1 && forJson in row) {
     const text: unknown = (row as Record<string, unknown>)[forJson]
-    if (typeof text === 'string') return text === '' ? null : JSON.parse(text)
+    if (typeof text === 'string') {
+      try {
+        return text === '' ? null : JSON.parse(text)
+      } catch {
+        throw fail('Expected one JSON value, received text that is not: a query WITHOUT_ARRAY_WRAPPER returned more than one row, or a FOR JSON query failed partway and a CATCH hid its error')
+      }
+    }
   }
   return row
 }
@@ -144,6 +151,8 @@ function decimalText(value: number | null | undefined): string | null {
 export async function basketCard(db: Queryable, params: types.BasketCardParams): Promise<types.BasketCard> {
   const p = await checked(BasketCardParamsSchema, params, (issues) => new ParameterError('queries/basket_card.sql', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; -- A basket and its lines as one JSON document, headed by a label the caller chooses, which nothing in the query types.\n-- @param @label nvarchar(40)\nSELECT\n    @label AS label,\n    b.basket_id,\n    (SELECT l.line_no, l.quantity FROM shop.basket_line AS l WHERE l.basket_id = b.basket_id ORDER BY l.line_no FOR JSON PATH) AS lines\nFROM shop.basket AS b\nWHERE b.basket_id = @basket_id\nFOR JSON PATH, WITHOUT_ARRAY_WRAPPER;\n')
   request.input('params', sql.NVarChar(sql.MAX), '@label nvarchar(40), @basket_id int')
   request.input('label', sql.NVarChar(40), p.label)
@@ -151,7 +160,7 @@ export async function basketCard(db: Queryable, params: types.BasketCardParams):
   const response = await request.execute('sys.sp_executesql')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length !== 1) throw new ResultError('queries/basket_card.sql', 'the results', [{ message: `Expected exactly one result set, received ${String(sets.length)}` }])
-  const result = await checked(BasketCardSchema, readJson(sets[0]), (issues) => new ResultError('queries/basket_card.sql', 'the results', issues))
+  const result = await checked(BasketCardSchema, readJson(sets[0], (message) => new ResultError('queries/basket_card.sql', 'the results', [{ message }])), (issues) => new ResultError('queries/basket_card.sql', 'the results', issues))
   return result
 }
 
@@ -159,6 +168,8 @@ export async function basketCard(db: Queryable, params: types.BasketCardParams):
 export async function productsUnder(db: Queryable, params: types.ProductsUnderParams): Promise<{ products: types.ProductsUnder['products'] }> {
   const p = await checked(ProductsUnderParamsSchema, params, (issues) => new ParameterError('queries/products_under.sql', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; -- Products at or under a price, cheapest first, a page at a time; every status when @status is NULL. Its one set is named,\n-- so its function returns { products }.\n-- @sets products\nSELECT p.product_id, p.sku, p.name, p.price\nFROM shop.product AS p\nWHERE p.price <= @max_price AND (p.status = @status OR @status IS NULL)\nORDER BY p.price, p.product_id\nOFFSET @skip ROWS FETCH NEXT @take ROWS ONLY;\n')
   request.input('params', sql.NVarChar(sql.MAX), '@max_price decimal(38,19), @status varchar(8), @skip bigint, @take bigint')
   request.input('max_price', sql.VarChar(41), decimalText(p.max_price))
@@ -180,12 +191,14 @@ export async function productsUnder(db: Queryable, params: types.ProductsUnderPa
 export async function basketLineRow(db: Queryable, params: types.BasketLineRowParams): Promise<types.BasketLineRow> {
   const p = await checked(BasketLineRowParamsSchema, params, (issues) => new ParameterError('shop.basket_line#', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('basket_id', sql.Int, p.basket_id)
   request.input('line_no', sql.Int, p.line_no)
   const response = await request.execute('[shop].[basket_line#]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length !== 1) throw new ResultError('shop.basket_line#', 'the results', [{ message: `Expected exactly one result set, received ${String(sets.length)}` }])
-  const result = await checked(BasketLineRowSchema, readJson(sets[0]), (issues) => new ResultError('shop.basket_line#', 'the results', issues))
+  const result = await checked(BasketLineRowSchema, readJson(sets[0], (message) => new ResultError('shop.basket_line#', 'the results', [{ message }])), (issues) => new ResultError('shop.basket_line#', 'the results', issues))
   return result
 }
 
@@ -197,17 +210,21 @@ export async function basketLineRow(db: Queryable, params: types.BasketLineRowPa
 export async function basket(db: Queryable, params: types.BasketParams): Promise<types.Basket> {
   const p = await checked(BasketParamsSchema, params, (issues) => new ParameterError('shop.get_basket', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('basket_id', sql.Int, p.basket_id)
   const response = await request.execute('[shop].[get_basket]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length !== 1) throw new ResultError('shop.get_basket', 'the results', [{ message: `Expected exactly one result set, received ${String(sets.length)}` }])
-  const result = await checked(BasketSchema, readJson(sets[0]), (issues) => new ResultError('shop.get_basket', 'the results', issues))
+  const result = await checked(BasketSchema, readJson(sets[0], (message) => new ResultError('shop.get_basket', 'the results', [{ message }])), (issues) => new ResultError('shop.get_basket', 'the results', issues))
   return result
 }
 
 /** Calls shop.list_products. */
 export async function listProducts(db: Queryable): Promise<types.ListProducts> {
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   const response = await request.execute('[shop].[list_products]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length !== 1) throw new ResultError('shop.list_products', 'the results', [{ message: `Expected exactly one result set, received ${String(sets.length)}` }])
@@ -219,6 +236,8 @@ export async function listProducts(db: Queryable): Promise<types.ListProducts> {
 export async function orderSummary(db: Queryable, params: types.OrderSummaryParams): Promise<types.OrderSummary> {
   const p = await checked(OrderSummaryParamsSchema, params, (issues) => new ParameterError('shop.order_summary', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('order_id', sql.Int, p.order_id)
   const response = await request.execute('[shop].[order_summary]')
   const sets = response.recordsets as unknown as readonly unknown[]
@@ -234,10 +253,12 @@ export async function orderSummary(db: Queryable, params: types.OrderSummaryPara
  */
 export async function adminSales(db: Queryable): Promise<types.AdminSales> {
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   const response = await request.execute('[shop_admin].[report_sales]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length !== 1) throw new ResultError('shop_admin.report_sales', 'the results', [{ message: `Expected exactly one result set, received ${String(sets.length)}` }])
-  const result = await checked(AdminSalesSchema, readJson(sets[0]), (issues) => new ResultError('shop_admin.report_sales', 'the results', issues))
+  const result = await checked(AdminSalesSchema, readJson(sets[0], (message) => new ResultError('shop_admin.report_sales', 'the results', [{ message }])), (issues) => new ResultError('shop_admin.report_sales', 'the results', issues))
   return result
 }
 
@@ -248,9 +269,11 @@ export async function adminSales(db: Queryable): Promise<types.AdminSales> {
  */
 export async function adminStock(db: Queryable): Promise<{ products: types.AdminStock['products']; count: types.AdminStock['count'] }> {
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   const response = await request.execute('[shop_admin].[report_stock]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length !== 2) throw new ResultError('shop_admin.report_stock', 'the results', [{ message: `Expected exactly 2 result sets, received ${String(sets.length)}` }])
-  const result = await checked(AdminStockSchema, { products: readJson(sets[0]), count: readRows(sets[1]) }, (issues) => new ResultError('shop_admin.report_stock', 'the results', issues))
+  const result = await checked(AdminStockSchema, { products: readJson(sets[0], (message) => new ResultError('shop_admin.report_stock', 'the results', [{ message, path: ['products'] }])), count: readRows(sets[1]) }, (issues) => new ResultError('shop_admin.report_stock', 'the results', issues))
   return { products: result.products, count: result.count }
 }

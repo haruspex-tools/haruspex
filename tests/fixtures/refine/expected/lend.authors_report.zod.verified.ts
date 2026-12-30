@@ -13,10 +13,10 @@ export const AuthorsReportRowSchema = z.object({
   titles: z.string().regex(/^(0|-?[1-9]\d{0,18})$/).refine((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, { error: "Outside the range of bigint" }),
   /**
    * One of "fiction", "history", "science", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10.
    */
   genre: z.string().max(10),
-  /** varchar(13) counts bytes and its collation isn't declared, so the length is at most 13. */
+  /** varchar(13) counts bytes and its collation isn't known, so the length is at most 13. */
   first_isbn: z.string().max(13).nullable(),
 })
 export type AuthorsReportRow = z.infer<typeof AuthorsReportRowSchema>

@@ -9,7 +9,7 @@
 import * as v from 'valibot'
 
 export const UnmatchedOrdersLItemSchema = v.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 UTF-16 code units. */
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8 UTF-16 code units. */
   sku: v.pipe(v.string(), v.maxLength(8)),
 })
 export type UnmatchedOrdersLItem = v.InferOutput<typeof UnmatchedOrdersLItemSchema>

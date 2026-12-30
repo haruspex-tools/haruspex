@@ -11,35 +11,35 @@ import { z } from 'zod'
 export const MemberNamesResult1RowSchema = z.object({
   member_id: z.int32(),
   /**
-   * varchar(5) counts bytes and its collation isn't declared, so the length is at most 5.
+   * varchar(5) counts bytes and its collation isn't known, so the length is at most 5.
    * Its type is varchar(5), where gym.member.code is char(5): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.code_left'
    */
   code_left: z.string().max(5),
   /**
-   * varchar(5) counts bytes and its collation isn't declared, so the length is at most 5.
+   * varchar(5) counts bytes and its collation isn't known, so the length is at most 5.
    * Its type is varchar(5), where gym.member.code is char(5): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.code_trimmed'
    */
   code_trimmed: z.string().max(5),
   nickname_trimmed: z.string().max(20).nullable(),
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40. */
   name_unx: z.string().max(40),
   /**
-   * varchar(40) counts bytes and its collation isn't declared, so the length is at most 40.
+   * varchar(40) counts bytes and its collation isn't known, so the length is at most 40.
    * Its type is varchar(40), where gym.member.code is char(5): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.code_upper'
    */
   code_upper: z.string().max(40),
   nickname_lower: z.string().max(20).nullable(),
   /**
-   * varchar(80) counts bytes and its collation isn't declared, so the length is at most 80.
+   * varchar(80) counts bytes and its collation isn't known, so the length is at most 80.
    * Its type is varchar(80), where gym.member.plan_name is varchar(10): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.plan_lower'
    */
   plan_lower: z.string().max(80),
   /**
-   * varchar(24) counts bytes and its collation isn't declared, so the length is at most 24.
+   * varchar(24) counts bytes and its collation isn't known, so the length is at most 24.
    * Its type is varchar(24), where gym.member.name is varchar(40): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.name_start'
    */
@@ -49,7 +49,7 @@ export const MemberNamesResult1RowSchema = z.object({
    * Why: haruspex explain gym.member_names '#1.nickname_end'
    */
   nickname_end: z.string().max(8).nullable(),
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40. */
   name_rest: z.string().max(40),
   prefs_start: z.string().nullable(),
   /**
@@ -73,7 +73,7 @@ export const MemberNamesResult1RowSchema = z.object({
    */
   joined_bytes: z.int32(),
   /**
-   * varchar(8000) counts bytes and its collation isn't declared, so the length is at most 8000.
+   * varchar(8000) counts bytes and its collation isn't known, so the length is at most 8000.
    * Its type is varchar(8000), where gym.member.name is varchar(40): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.name_doubled'
    */
@@ -110,7 +110,7 @@ export type MemberNamesResult1Row = z.infer<typeof MemberNamesResult1RowSchema>
 export const MemberNamesResult2RowSchema = z.object({
   id: z.int32(),
   /**
-   * varchar(320) counts bytes and its collation isn't declared, so the length is at most 320.
+   * varchar(320) counts bytes and its collation isn't known, so the length is at most 320.
    * Its type is varchar(320), where gym.member.name is varchar(40): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#2.shout'
    */

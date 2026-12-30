@@ -22,21 +22,21 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 }
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapeb06cd3 = v.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 UTF-16 code units. */
+const shapef87537 = v.object({
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8 UTF-16 code units. */
   sku: v.pipe(v.string(), v.maxLength(8)),
   qty: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(255)),
   colour: v.optional(v.pipe(v.string(), v.maxLength(10))),
 })
 
-export const GetKitKitPartSchema = shapeb06cd3
+export const GetKitKitPartSchema = shapef87537
 export type GetKitKitPart = v.InferOutput<typeof GetKitKitPartSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapeeaacb4 = v.object({
+const shaped8940d = v.object({
   name: v.pipe(v.string(), v.maxLength(40)),
   price: v.pipe(v.number(), v.finite(), v.minValue(-9999999.99), v.maxValue(9999999.99), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01")),
-  parts: v.nullable(v.pipe(v.array(shapeb06cd3), v.minLength(1))),
+  parts: v.nullable(v.pipe(v.array(shapef87537), v.minLength(1))),
 })
 
 /**
@@ -44,10 +44,10 @@ const shapeeaacb4 = v.object({
  * parts: To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
  * parts: Why: haruspex explain kit.get_kit kit.parts
  */
-export const GetKitKitSchema = shapeeaacb4
+export const GetKitKitSchema = shaped8940d
 export type GetKitKit = v.InferOutput<typeof GetKitKitSchema>
 
-export const GetKitPartSchema = shapeb06cd3
+export const GetKitPartSchema = shapef87537
 export type GetKitPart = v.InferOutput<typeof GetKitPartSchema>
 
 export const GetKitEitherSchema = v.object({
@@ -55,14 +55,14 @@ export const GetKitEitherSchema = v.object({
 })
 export type GetKitEither = v.InferOutput<typeof GetKitEitherSchema>
 
-export const GetKitEither2PartSchema = shapeb06cd3
+export const GetKitEither2PartSchema = shapef87537
 export type GetKitEither2Part = v.InferOutput<typeof GetKitEither2PartSchema>
 
 /**
  * parts: May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
  * parts: Why: haruspex explain kit.get_kit either.parts
  */
-export const GetKitEither2Schema = shapeeaacb4
+export const GetKitEither2Schema = shaped8940d
 export type GetKitEither2 = v.InferOutput<typeof GetKitEither2Schema>
 
 export const GetKitRowSchema = v.object({

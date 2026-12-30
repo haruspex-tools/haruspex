@@ -22,7 +22,7 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 export const SaleCardRowSchema = v.object({
   sale_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   amount: v.pipe(v.number(), v.finite(), v.minValue(-9999999.99), v.maxValue(9999999.99), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01")),
-  /** varchar(6) counts bytes and its collation isn't declared, so the length is at most 6 UTF-16 code units. */
+  /** varchar(6) counts bytes and its collation isn't known, so the length is at most 6 UTF-16 code units. */
   channel: v.pipe(v.string(), v.maxLength(6)),
   note: v.nullable(v.pipe(v.string(), v.maxLength(40))),
   others_on_channel: v.pipe(v.string(), v.regex(/^(0|-?[1-9]\d{0,18})$/), v.check((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, "Outside the range of bigint")),

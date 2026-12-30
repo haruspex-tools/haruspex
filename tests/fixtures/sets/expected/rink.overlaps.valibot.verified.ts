@@ -9,7 +9,7 @@
 import * as v from 'valibot'
 
 export const OverlapsResult1RowSchema = v.object({
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 UTF-16 code units. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80 UTF-16 code units. */
   email: v.nullable(v.pipe(v.string(), v.maxLength(80))),
 })
 export type OverlapsResult1Row = v.InferOutput<typeof OverlapsResult1RowSchema>
@@ -17,7 +17,7 @@ export type OverlapsResult1Row = v.InferOutput<typeof OverlapsResult1RowSchema>
 export const OverlapsResult2RowSchema = v.object({
   /**
    * One of "hockey", "lesson", "public", as the database compares strings.
-   * varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 UTF-16 code units.
+   * varchar(8) counts bytes and its collation isn't known, so the length is at most 8 UTF-16 code units.
    */
   kind: v.pipe(v.string(), v.maxLength(8)),
 })

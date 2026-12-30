@@ -50,7 +50,7 @@ export const YearTotalsResult1RowSchema = v.object({
 export type YearTotalsResult1Row = v.InferOutput<typeof YearTotalsResult1RowSchema>
 
 export const YearTotalsResult2RowSchema = v.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10 UTF-16 code units. */
   region: v.nullable(v.pipe(v.string(), v.maxLength(10))),
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).

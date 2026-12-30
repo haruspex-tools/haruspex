@@ -18,12 +18,12 @@ export const KitBadgesBadgeSchema = v.object({
 export type KitBadgesBadge = v.InferOutput<typeof KitBadgesBadgeSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapebe4de8 = v.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 UTF-16 code units. */
+const shape0bbcb0 = v.object({
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8 UTF-16 code units. */
   sku: v.pipe(v.string(), v.maxLength(8)),
 })
 
-export const KitBadgesTallyItemSchema = shapebe4de8
+export const KitBadgesTallyItemSchema = shape0bbcb0
 export type KitBadgesTallyItem = v.InferOutput<typeof KitBadgesTallyItemSchema>
 
 export const KitBadgesTiersSchema = v.object({
@@ -42,7 +42,7 @@ export const KitBadgesLatestSchema = v.object({
 })
 export type KitBadgesLatest = v.InferOutput<typeof KitBadgesLatestSchema>
 
-export const KitBadgesLatest2Schema = shapebe4de8
+export const KitBadgesLatest2Schema = shape0bbcb0
 export type KitBadgesLatest2 = v.InferOutput<typeof KitBadgesLatest2Schema>
 
 export const KitBadgesShareSchema = v.object({

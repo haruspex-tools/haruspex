@@ -16,14 +16,14 @@ export const CustomerSummaryRowSchema = z.object({
    */
   next_band: z.int32().nullable(),
   /**
-   * varchar(5) counts bytes and its collation isn't declared, so the length is at most 5.
+   * varchar(5) counts bytes and its collation isn't known, so the length is at most 5.
    * Its type is varchar(5), where tailor.customer.size_code is char(3): what it is computed with makes it another type.
    * Why: haruspex explain tailor.customer_summary size_label
    */
   size_label: z.string().max(5),
-  /** char(3) counts bytes and its collation isn't declared, so the length is at most 3. */
+  /** char(3) counts bytes and its collation isn't known, so the length is at most 3. */
   size_cast: z.string().max(3),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20. */
   phone_or_none: z.string().max(20),
   /**
    * Its type is int, where tailor.customer.email is varchar(60): what it is computed with makes it another type.
@@ -32,7 +32,7 @@ export const CustomerSummaryRowSchema = z.object({
   email_length: z.int32(),
   kind: z.enum(["retail", "trade"]),
   /**
-   * varchar(3) counts bytes and its collation isn't declared, so the length is at most 3.
+   * varchar(3) counts bytes and its collation isn't known, so the length is at most 3.
    * Its type is varchar(3), where tailor.customer.size_code is char(3): what it is computed with makes it another type.
    * Why: haruspex explain tailor.customer_summary size_or_m10
    */
@@ -45,7 +45,7 @@ export const CustomerSummaryRowSchema = z.object({
    */
   with_birthday: z.int32().nullable(),
   /**
-   * char(3) counts bytes and its collation isn't declared, so the length is at most 3.
+   * char(3) counts bytes and its collation isn't known, so the length is at most 3.
    * Its type is char(3), where tailor.customer.customer_id is int: what it is computed with makes it another type.
    * May be null: it is a function's result, typed from its declared return type, which may be null (function-result).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.

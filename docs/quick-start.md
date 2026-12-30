@@ -137,6 +137,8 @@ begins with:
 export async function uspGetBillOfMaterials(db: Queryable, params: types.UspGetBillOfMaterialsParams): Promise<types.UspGetBillOfMaterials> {
   const p = await checked(UspGetBillOfMaterialsParamsSchema, params, (issues) => new ParameterError('dbo.uspGetBillOfMaterials', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('StartProductID', sql.Int, p.StartProductID)
   request.input('CheckDate', sql.VarChar(sql.MAX), p.CheckDate)
   const response = await request.execute('[dbo].[uspGetBillOfMaterials]')

@@ -34,9 +34,11 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
     }
     return undefined
   }
+  // JSON.stringify's own type leaves out the undefined it gives for a value it writes nothing for.
+  const write = (item: unknown): string | undefined => JSON.stringify(item)
   let text: string | undefined
   try {
-    text = JSON.stringify(value)
+    text = write(value)
   } catch (error) {
     // JSON.stringify again, only on failure, to find a bigint's path; a cycle's message names its property.
     const parents = new WeakMap<object, readonly [object, string]>()
@@ -74,25 +76,25 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
 
 export const TagCrateRowSchema = z.object({
   /**
-   * varchar(3) counts bytes and its collation isn't declared, so the length is at most 3.
+   * varchar(3) counts bytes and its collation isn't known, so the length is at most 3.
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
    * Why: haruspex explain crate.tag_crate size
    */
   size: z.string().max(3).nullable(),
   /**
-   * varchar(4) counts bytes and its collation isn't declared, so the length is at most 4.
+   * varchar(4) counts bytes and its collation isn't known, so the length is at most 4.
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
    * Why: haruspex explain crate.tag_crate fragile
    */
   fragile: z.string().max(4).nullable(),
   /**
-   * varchar(5) counts bytes and its collation isn't declared, so the length is at most 5.
+   * varchar(5) counts bytes and its collation isn't known, so the length is at most 5.
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
    * Why: haruspex explain crate.tag_crate zone
    */
   zone: z.string().max(5).nullable(),
   /**
-   * varchar(25) counts bytes and its collation isn't declared, so the length is at most 25.
+   * varchar(25) counts bytes and its collation isn't known, so the length is at most 25.
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
    * Why: haruspex explain crate.tag_crate depth
    */

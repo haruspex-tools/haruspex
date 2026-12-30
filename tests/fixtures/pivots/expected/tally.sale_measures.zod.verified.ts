@@ -9,7 +9,7 @@
 import { z } from 'zod'
 
 export const SaleMeasuresResult1RowSchema = z.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   region: z.string().max(10).nullable(),
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
@@ -23,7 +23,7 @@ export const SaleMeasuresResult1RowSchema = z.object({
 export type SaleMeasuresResult1Row = z.infer<typeof SaleMeasuresResult1RowSchema>
 
 export const SaleMeasuresResult2RowSchema = z.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   region: z.string().max(10).nullable(),
   /**
    * The driver may round decimal(38,6) past its bounds in a row, so they are not checked.
@@ -39,7 +39,7 @@ export const SaleMeasuresResult2RowSchema = z.object({
 export type SaleMeasuresResult2Row = z.infer<typeof SaleMeasuresResult2RowSchema>
 
 export const SaleMeasuresResult3RowSchema = z.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   region: z.string().max(10).nullable(),
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
@@ -51,7 +51,7 @@ export const SaleMeasuresResult3RowSchema = z.object({
 export type SaleMeasuresResult3Row = z.infer<typeof SaleMeasuresResult3RowSchema>
 
 export const SaleMeasuresResult4RowSchema = z.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   region: z.string().max(10).nullable(),
   /**
    * The driver may round money past its bounds in a row, so they are not checked.
@@ -64,7 +64,7 @@ export const SaleMeasuresResult4RowSchema = z.object({
 export type SaleMeasuresResult4Row = z.infer<typeof SaleMeasuresResult4RowSchema>
 
 export const SaleMeasuresResult5RowSchema = z.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   region: z.string().max(10).nullable(),
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
@@ -79,7 +79,7 @@ export const SaleMeasuresResult5RowSchema = z.object({
 export type SaleMeasuresResult5Row = z.infer<typeof SaleMeasuresResult5RowSchema>
 
 export const SaleMeasuresResult6RowSchema = z.object({
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  /** varchar(10) counts bytes and its collation isn't known, so the length is at most 10. */
   region: z.string().max(10).nullable(),
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).

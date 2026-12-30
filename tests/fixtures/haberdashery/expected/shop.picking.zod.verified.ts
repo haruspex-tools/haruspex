@@ -9,7 +9,7 @@ import { z } from 'zod'
 export const PickingResult1RowSchema = z.object({
   line_id: z.int32(),
   order_id: z.int32(),
-  /** varchar(12) counts bytes and its collation isn't declared, so the length is at most 12. */
+  /** varchar(12) counts bytes and its collation isn't known, so the length is at most 12. */
   sku: z.string().max(12),
   qty: z.int32(),
 })
@@ -23,7 +23,7 @@ export const PickingResult2RowSchema = z.object({
    */
   line_id: z.int32().nullable(),
   order_id: z.int32(),
-  /** varchar(12) counts bytes and its collation isn't declared, so the length is at most 12. */
+  /** varchar(12) counts bytes and its collation isn't known, so the length is at most 12. */
   sku: z.string().max(12),
   qty: z.int32(),
   packed: z.boolean().nullable(),
@@ -31,7 +31,7 @@ export const PickingResult2RowSchema = z.object({
 export type PickingResult2Row = z.infer<typeof PickingResult2RowSchema>
 
 export const PickingResult3RowSchema = z.object({
-  /** varchar(12) counts bytes and its collation isn't declared, so the length is at most 12. */
+  /** varchar(12) counts bytes and its collation isn't known, so the length is at most 12. */
   sku: z.string().max(12),
   qty: z.int32().nullable(),
 })

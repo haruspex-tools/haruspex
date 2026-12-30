@@ -13,7 +13,7 @@ export const PurchaseLinesRowSchema = z.object({
   quantity: z.int32(),
   /**
    * One of "open", "paid", "sent", as the database compares strings.
-   * varchar(4) counts bytes and its collation isn't declared, so the length is at most 4.
+   * varchar(4) counts bytes and its collation isn't known, so the length is at most 4.
    */
   status: z.string().max(4),
 })

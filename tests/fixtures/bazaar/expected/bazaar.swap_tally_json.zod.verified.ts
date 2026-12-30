@@ -15,7 +15,7 @@ export const SwapTallyJsonRowSchema = z.object({
   /** numeric(18,0) runs from -999999999999999999 to 999999999999999999, which JavaScript reads as the nearest doubles. */
   share: z.number().min(-1000000000000000000).max(1000000000000000000).multipleOf(1),
   grade: z.string().length(1),
-  /** varchar(1) counts bytes and its collation isn't declared, so the length is at most 1. */
+  /** varchar(1) counts bytes and its collation isn't known, so the length is at most 1. */
   mark: z.string().max(1),
   opened: z.iso.time().regex(/^\d{2}:\d{2}:\d{2}(\.\d{7})?$/),
   logged: z.iso.datetime({ offset: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{7})?(Z|[+-]\d{2}:\d{2})$/),

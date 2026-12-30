@@ -37,7 +37,7 @@ export const ReadingListRowSchema = v.strictObject({
   token: v.nullable(v.pipe(v.string(), v.regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/))),
   flagged: v.nullable(v.boolean()),
   total: v.nullable(v.union([v.pipe(v.number(), v.safeInteger()), v.pipe(v.bigint(), v.minValue(-9223372036854775808n), v.maxValue(9223372036854775807n)), v.pipe(v.string(), v.regex(/^-?\d{1,19}$/), v.check((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, "Outside the range of bigint"))])),
-  /** char(3) counts bytes and its collation isn't declared, so a value of 3 characters or fewer may take more; its function sends it in a column of char(3), and the server refuses it (error 8037). A character its code page lacks is replaced. */
+  /** char(3) counts bytes and its collation isn't declared, so a value of 3 characters or fewer may take more; its function sends it in a column of char(3), and the server refuses it (error 8037). It is sent in the database's code page, so a character which that or its collation's code page lacks is replaced without an error. */
   code: v.nullable(v.pipe(v.string(), v.maxLength(3, "More than 3 UTF-16 code units, which char(3) doesn't hold"))),
 })
 export type ReadingListRow = v.InferOutput<typeof ReadingListRowSchema>
@@ -49,7 +49,7 @@ export const EchoReadingsRowSchema = v.object({
   token: v.nullable(v.pipe(v.string(), v.regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/))),
   flagged: v.nullable(v.boolean()),
   total: v.nullable(v.pipe(v.string(), v.regex(/^(0|-?[1-9]\d{0,18})$/), v.check((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, "Outside the range of bigint"))),
-  /** char(3) pads to 3 bytes and its collation isn't declared, so the length is 1 to 3 UTF-16 code units. */
+  /** char(3) pads to 3 bytes and its collation isn't known, so the length is 1 to 3 UTF-16 code units. */
   code: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(3))),
 })
 export type EchoReadingsRow = v.InferOutput<typeof EchoReadingsRowSchema>

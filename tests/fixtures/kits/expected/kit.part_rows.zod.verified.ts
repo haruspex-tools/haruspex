@@ -10,7 +10,7 @@ import { z } from 'zod'
 
 export const PartRowsResult1RowSchema = z.object({
   part_id: z.int32(),
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8. */
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8. */
   sku: z.string().max(8),
   qty: z.int().min(0).max(255),
   qty_wide: z.int32(),

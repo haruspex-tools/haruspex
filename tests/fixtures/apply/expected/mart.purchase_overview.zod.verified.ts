@@ -12,7 +12,7 @@ export const PurchaseOverviewRowSchema = z.object({
   placed_on: z.date(),
   line_count: z.string().regex(/^(0|-?[1-9]\d{0,18})$/).refine((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, { error: "Outside the range of bigint" }),
   /**
-   * varchar(20) counts bytes and its collation isn't declared, so the length is at most 20.
+   * varchar(20) counts bytes and its collation isn't known, so the length is at most 20.
    * May be null: it comes from an OUTER APPLY whose query may return no row (unmatched-lateral-row).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain mart.purchase_overview first_sku

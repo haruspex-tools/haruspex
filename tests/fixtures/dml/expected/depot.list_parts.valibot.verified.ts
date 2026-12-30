@@ -18,7 +18,7 @@ const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readon
 
 export const ListPartsRowSchema = v.object({
   part_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20 UTF-16 code units. */
   code: v.pipe(v.string(), v.maxLength(20)),
   name: v.pipe(v.string(), v.maxLength(60)),
   note: v.nullable(v.pipe(v.string(), v.maxLength(200))),

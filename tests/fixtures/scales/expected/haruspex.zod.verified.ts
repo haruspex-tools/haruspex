@@ -44,13 +44,13 @@ const jsonTypeChanges = (text: string): string | undefined => {
     if (exponent !== undefined && value > 0) {
       // A number halfway between two that JavaScript can hold is stored as the one nearer zero, as a trace less than it would be read.
       // Seen to hold for 19 digits or fewer, not counting zeros at either end.
-      const less = digits.replace(/[1-9]0*$/, (end) => `${Number(end.charAt(0)) - 1}${'9'.repeat(end.length + 29)}`)
-      const read = digits.replace(/0+$/, '').length > 19 ? value : Number(`${less}e${Number(exponent) - fraction.length - 30}`)
+      const less = digits.replace(/[1-9]0*$/, (end) => `${String(Number(end.charAt(0)) - 1)}${'9'.repeat(end.length + 29)}`)
+      const read = digits.replace(/0+$/, '').length > 19 ? value : Number(`${less}e${String(Number(exponent) - fraction.length - 30)}`)
       kept = Number(read.toFixed(10))
-      if (kept !== value && read !== value) return `The json type would store ${token} as ${Number(token) < 0 ? -kept : kept}, a slightly different number`
+      if (kept !== value && read !== value) return `The json type would store ${token} as ${String(Number(token) < 0 ? -kept : kept)}, a slightly different number`
     } else if (fraction.length > 10) {
       const places = `0${whole}${fraction.slice(0, 10)}`
-      const up = places.replace(/[0-8]9*$/, (end) => `${Number(end.charAt(0)) + 1}${'0'.repeat(end.length - 1)}`)
+      const up = places.replace(/[0-8]9*$/, (end) => `${String(Number(end.charAt(0)) + 1)}${'0'.repeat(end.length - 1)}`)
       kept = Number(`${fraction.charAt(10) >= '5' ? up : places}e-10`)
     }
     if (kept !== value || value === 0) return `The json type rounds ${token} to 10 decimal places`
@@ -137,9 +137,11 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
     }
     return undefined
   }
+  // JSON.stringify's own type leaves out the undefined it gives for a value it writes nothing for.
+  const write = (item: unknown): string | undefined => JSON.stringify(item)
   let text: string | undefined
   try {
-    text = JSON.stringify(value)
+    text = write(value)
   } catch (error) {
     // JSON.stringify again, only on failure, to find a bigint's path; a cycle's message names its property.
     const parents = new WeakMap<object, readonly [object, string]>()

@@ -9,7 +9,7 @@ import { z } from 'zod'
 export const FinishesResult1RowSchema = z.object({
   build_id: z.int32(),
   finish: z.enum(["Paint", "Tape"]),
-  /** varchar(12) counts bytes and its collation isn't declared, so the length is at most 12. */
+  /** varchar(12) counts bytes and its collation isn't known, so the length is at most 12. */
   colour: z.string().max(12),
 })
 export type FinishesResult1Row = z.infer<typeof FinishesResult1RowSchema>
@@ -17,14 +17,14 @@ export type FinishesResult1Row = z.infer<typeof FinishesResult1RowSchema>
 export const FinishesResult2RowSchema = z.object({
   build_id: z.int32(),
   /**
-   * varchar(12) counts bytes and its collation isn't declared, so the length is at most 12.
+   * varchar(12) counts bytes and its collation isn't known, so the length is at most 12.
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain tally.finishes '#2.Paint'
    */
   Paint: z.string().max(12).nullable(),
   /**
-   * varchar(12) counts bytes and its collation isn't declared, so the length is at most 12.
+   * varchar(12) counts bytes and its collation isn't known, so the length is at most 12.
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain tally.finishes '#2.Tape'

@@ -9,7 +9,7 @@ import * as v from 'valibot'
 export const CopyAtRowSchema = v.object({
   branch_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   copy_no: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 UTF-16 code units. */
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8 UTF-16 code units. */
   shelf: v.nullable(v.pipe(v.string(), v.maxLength(8))),
   title: v.pipe(v.string(), v.maxLength(60)),
   author: v.nullable(v.pipe(v.string(), v.maxLength(60))),

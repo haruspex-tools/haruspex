@@ -24,7 +24,7 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 export const GetAuthorAuthorBookSchema = v.object({
   id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   title: v.pipe(v.string(), v.maxLength(60)),
-  /** char(13) counts bytes and its collation isn't declared, so the length is at most 13 UTF-16 code units. */
+  /** char(13) counts bytes and its collation isn't known, so the length is at most 13 UTF-16 code units. */
   isbn: v.optional(v.pipe(v.string(), v.maxLength(13))),
   price: v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(9999999.99), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01")),
   published: v.optional(v.pipe(v.string(), v.regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/))),

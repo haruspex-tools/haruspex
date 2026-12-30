@@ -20,11 +20,11 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 }
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape35baad = z.object({
+const shape140278 = z.object({
   sale_id: z.int32(),
   amount: z.number().min(-9999999.99).max(9999999.99).multipleOf(1e-2).nullable(),
   touched: z.int().min(0).max(255),
-  /** varchar(7) counts bytes and its collation isn't declared, so the length is at most 7. */
+  /** varchar(7) counts bytes and its collation isn't known, so the length is at most 7. */
   channel: z.string().max(7),
 })
 
@@ -33,7 +33,7 @@ const shape35baad = z.object({
  * amount: To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
  * amount: Why: haruspex explain flow.sale_adjustments '#1.amount'
  */
-export const SaleAdjustmentsResult1RowSchema = shape35baad
+export const SaleAdjustmentsResult1RowSchema = shape140278
 export type SaleAdjustmentsResult1Row = z.infer<typeof SaleAdjustmentsResult1RowSchema>
 
 /**
@@ -43,7 +43,7 @@ export type SaleAdjustmentsResult1Row = z.infer<typeof SaleAdjustmentsResult1Row
  * amount: To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
  * amount: Why: haruspex explain flow.sale_adjustments '#2.amount'
  */
-export const SaleAdjustmentsResult2RowSchema = shape35baad
+export const SaleAdjustmentsResult2RowSchema = shape140278
 export type SaleAdjustmentsResult2Row = z.infer<typeof SaleAdjustmentsResult2RowSchema>
 
 export const SaleAdjustmentsResult3RowSchema = z.object({

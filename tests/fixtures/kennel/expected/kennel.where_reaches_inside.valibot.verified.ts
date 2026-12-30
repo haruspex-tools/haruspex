@@ -24,14 +24,14 @@ const jsonText = (content: () => v.GenericSchema): v.GenericSchema<string> => {
 }
 
 export const WhereReachesInsideChipJsonSchema = v.object({
-  /** varchar(15) counts bytes and its collation isn't declared, so the length is at most 15 UTF-16 code units. */
+  /** varchar(15) counts bytes and its collation isn't known, so the length is at most 15 UTF-16 code units. */
   chip: v.pipe(v.string(), v.maxLength(15)),
 })
 export type WhereReachesInsideChipJson = v.InferOutput<typeof WhereReachesInsideChipJsonSchema>
 
 export const WhereReachesInsideRowSchema = v.object({
   dog_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(15) counts bytes and its collation isn't declared, so the length is at most 15 UTF-16 code units. */
+  /** varchar(15) counts bytes and its collation isn't known, so the length is at most 15 UTF-16 code units. */
   chip_or_stray: v.pipe(v.string(), v.maxLength(15)),
   /** A string holding JSON, checked against the schema inside. */
   chip_json: jsonText(() => WhereReachesInsideChipJsonSchema),

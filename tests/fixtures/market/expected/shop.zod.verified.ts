@@ -3,7 +3,7 @@
 // A query file's types assume that its text runs with ANSI_NULLS and QUOTED_IDENTIFIER on, as its generated function
 // sets them.
 import { z } from 'zod'
-import { OrderTotalSchema, shape579045 } from './shared.zod.js'
+import { OrderTotalSchema, shape3f5356 } from './shared.zod.js'
 
 // JSON text: a string that must parse to a value of its content's schema. Its type stays string. The content's schema is
 // built once, when the first value is checked, so it may name a schema declared later in the module.
@@ -79,7 +79,7 @@ export type ListProductsRow = z.infer<typeof ListProductsRowSchema>
 export const ListProductsSchema = z.array(ListProductsRowSchema)
 export type ListProducts = z.infer<typeof ListProductsSchema>
 
-export const ListStaffRowSchema = shape579045
+export const ListStaffRowSchema = shape3f5356
 export type ListStaffRow = z.infer<typeof ListStaffRowSchema>
 
 /** shop.list_staff: returns rows. */

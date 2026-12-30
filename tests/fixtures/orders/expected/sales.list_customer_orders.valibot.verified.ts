@@ -24,7 +24,7 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 }
 
 export const ListCustomerOrdersAddressSchema = v.object({
-  /** char(2) counts bytes and its collation isn't declared, so the length is at most 2 UTF-16 code units. */
+  /** char(2) counts bytes and its collation isn't known, so the length is at most 2 UTF-16 code units. */
   region: v.nullable(v.pipe(v.string(), v.maxLength(2))),
 })
 export type ListCustomerOrdersAddress = v.InferOutput<typeof ListCustomerOrdersAddressSchema>

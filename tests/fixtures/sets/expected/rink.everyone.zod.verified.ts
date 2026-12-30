@@ -10,14 +10,14 @@ import { z } from 'zod'
 
 export const EveryoneRowSchema = z.object({
   person_id: z.int32(),
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40. */
+  /** varchar(40) counts bytes and its collation isn't known, so the length is at most 40. */
   name: z.string().max(40),
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80. */
   contact: z.string().max(80).nullable(),
   kind: z.enum(["guest", "member"]),
   /**
    * One of "coach", "novice", "skater", as the database compares strings.
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10.
+   * varchar(10) counts bytes and its collation isn't known, so the length is at most 10.
    * May be null: it is, or may be, the NULL literal (null-literal).
    * Why: haruspex explain rink.everyone level
    */

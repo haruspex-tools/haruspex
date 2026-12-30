@@ -7,6 +7,9 @@ import type { AuthorStatsRow } from '../generated/payloads.zod'
 import type { ComponentsNode, GetAssemblyRow } from '../generated/trees.zod'
 import type { GetKitRow } from '../generated/kits.zod'
 import type { GetImageRow } from '../generated/gallery.zod'
+import type { ColourSummaryRow } from '../generated/loom.zod'
+import type { ListBooksRow } from '../generated/payloads.zod'
+import type { CustomerTotalsRow } from '../generated/tallies.zod'
 
 // A rowset's row: every key used or ignored with a reason. A Date is a value, not an object with keys of its own.
 type Customer = Exhaustive<ListCustomersRow, {
@@ -51,6 +54,35 @@ export const version = ({ row_version }: Image): bigint => row_version.readBigUI
 
 // @ts-expect-error A binary column the account leaves out is a missing key like any other.
 export type MissingBinaryKey = Exhaustive<GetImageRow, { image_id: 'used'; thumbnail: 'used'; checksum: 'used'; original: 'used' }>
+
+// An XML value is a string with a brand, and a value: 'used' accounts for it, and the mapper reads it with its brand.
+type Colours = Exhaustive<ColourSummaryRow, { colours: 'used'; name: 'ignored: the page has its own title' }>
+
+export const colours = (row: ColourSummaryRow): Colours => row
+export const colourXml = (row: Colours): ColourSummaryRow['colours'] => row.colours
+
+// @ts-expect-error An XML column the account leaves out is a missing key like any other.
+export type MissingXmlKey = Exhaustive<ColourSummaryRow, { name: 'used' }>
+
+// A tuple keeps its places: each item is read with its own type, here a row's unnamed columns and a JSON array of fixed items.
+type Totals = Exhaustive<CustomerTotalsRow, { customer_id: 'used'; '': 'used' }>
+
+export const totals = (row: CustomerTotalsRow): Totals => row
+export const label = ({ '': [text] }: Totals): string => text.toUpperCase()
+
+// @ts-expect-error The first unnamed column is a string, not the number the last one is.
+export const wrongPlace = (row: Totals): number => row[''][0]
+
+export const pair = (row: Exhaustive<Pick<ListBooksRow, 'pair' | 'slots'>, { pair: 'used'; slots: 'used' }>): readonly [number, string] => [row.pair[1], row.slots[0]]
+
+// And of a tuple's objects, whose keys are accounted for together, no fixture's: each item keeps the keys it has.
+interface Card { parts: [{ shape: string; holes: number }, { colour: string; holes: number }] }
+
+export const card = (row: Card): Exhaustive<Card, { parts: { shape: 'used'; colour: 'used'; holes: 'ignored: the stringer counts them' } }> => row
+export const shape = (row: Exhaustive<Card, { parts: { shape: 'used'; colour: 'used'; holes: 'ignored: the stringer counts them' } }>): string => row.parts[0].shape + row.parts[1].colour
+
+// @ts-expect-error A key ignored can't be read from a tuple's item either.
+export const holes = (row: Exhaustive<Card, { parts: { shape: 'used'; colour: 'used'; holes: 'ignored: the stringer counts them' } }>): number => row.parts[0].holes
 
 // A tree: an object's keys are accounted for inside it, and a list's through its items, to any depth. The account of a
 // recursive type is recursive too.

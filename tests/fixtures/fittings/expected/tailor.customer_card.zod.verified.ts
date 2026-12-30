@@ -9,12 +9,12 @@ import { z } from 'zod'
 export const CustomerCardRowSchema = z.object({
   customer_id: z.int32(),
   name: z.string().max(40),
-  /** varchar(60) counts bytes and its collation isn't declared, so the length is at most 60. */
+  /** varchar(60) counts bytes and its collation isn't known, so the length is at most 60. */
   email: z.string().max(60),
-  /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
+  /** varchar(20) counts bytes and its collation isn't known, so the length is at most 20. */
   phone: z.string().max(20).nullable(),
   band: z.int().min(0).max(255),
-  /** char(3) counts bytes and its collation isn't declared, so the length is at most 3. */
+  /** char(3) counts bytes and its collation isn't known, so the length is at most 3. */
   size_code: z.string().max(3),
   chest_cm: z.number().min(-9999.9).max(9999.9).multipleOf(1e-1),
   born: z.date().nullable(),

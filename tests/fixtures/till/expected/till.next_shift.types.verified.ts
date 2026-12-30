@@ -25,32 +25,32 @@ export interface NextShiftParams {
    */
   opened_at?: string | null | undefined
   /**
-   * An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results, as text if it is bound as text.
+   * An OUTPUT parameter: it may be left out, and its default then applies. What it holds when the procedure ends comes back only when it is given a value, with the results, as text if it is bound as text.
    * date: text such as 2026-11-16. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error.
    */
   day?: string | null | undefined
   /**
-   * An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results, as text if it is bound as text.
+   * An OUTPUT parameter: it may be left out, and its default then applies. What it holds when the procedure ends comes back only when it is given a value, with the results, as text if it is bound as text.
    * datetime: text such as 2026-11-16T08:30:00.997, from 1753-01-01, in thousandths of a second that end in 0, 3 or 7. Any other may be rounded without an error, and an offset such as +05:30 is refused. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error.
    */
   logged_at?: string | null | undefined
   /**
-   * An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results, as text if it is bound as text.
+   * An OUTPUT parameter: it may be left out, and its default then applies. What it holds when the procedure ends comes back only when it is given a value, with the results, as text if it is bound as text.
    * smalldatetime: text such as 2026-11-16T08:30:00, in whole minutes, from 1900-01-01 to 2079-06-06. Seconds may be rounded without an error, and an offset such as +05:30 is refused. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error.
    */
   rota_slot?: string | null | undefined
   /**
-   * An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results, as text if it is bound as text.
+   * An OUTPUT parameter: it may be left out, and its default then applies. What it holds when the procedure ends comes back only when it is given a value, with the results, as text if it is bound as text.
    * time(3): text such as 08:30:00, with at most 3 digits of a second. A finer fraction may be rounded without an error.
    */
   till_time?: string | null | undefined
   /**
-   * An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results, as text if it is bound as text.
+   * An OUTPUT parameter: it may be left out, and its default then applies. What it holds when the procedure ends comes back only when it is given a value, with the results, as text if it is bound as text.
    * datetimeoffset(7): text such as 2026-11-16T08:30:00+05:30, with at most 7 digits of a second. A finer fraction may be rounded, and a missing offset taken as zero, without an error. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error.
    */
   stamped_at?: string | null | undefined
   /**
-   * An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results, as text if it is bound as text.
+   * An OUTPUT parameter: it may be left out, and its default then applies. What it holds when the procedure ends comes back only when it is given a value, with the results, as text if it is bound as text.
    * datetime2(7): text such as 2026-11-16T08:30:00, with at most 7 digits of a second. A finer fraction may be rounded, and an offset dropped, without an error. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error.
    */
   clocked_at?: string | null | undefined

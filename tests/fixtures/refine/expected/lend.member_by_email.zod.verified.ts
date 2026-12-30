@@ -9,7 +9,7 @@ import { z } from 'zod'
 export const MemberByEmailRowSchema = z.object({
   member_id: z.int32(),
   name: z.string().max(60),
-  /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80. */
+  /** varchar(80) counts bytes and its collation isn't known, so the length is at most 80. */
   email: z.string().max(80),
   nickname: z.string().max(20).nullable(),
 })

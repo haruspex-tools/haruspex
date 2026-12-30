@@ -38,17 +38,17 @@ export const CaughtReportResult1RowSchema = v.object({
 export type CaughtReportResult1Row = v.InferOutput<typeof CaughtReportResult1RowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape375c9e = v.object({
+const shape77e3d4 = v.object({
   part_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   name: v.pipe(v.string(), v.maxLength(30)),
   /**
    * One of "each", "kg", "m", as the database compares strings.
-   * varchar(4) counts bytes and its collation isn't declared, so the length is at most 4 UTF-16 code units.
+   * varchar(4) counts bytes and its collation isn't known, so the length is at most 4 UTF-16 code units.
    */
   unit: v.nullable(v.pipe(v.string(), v.maxLength(4))),
 })
 
-export const CaughtReportResult1Row2Schema = shape375c9e
+export const CaughtReportResult1Row2Schema = shape77e3d4
 export type CaughtReportResult1Row2 = v.InferOutput<typeof CaughtReportResult1Row2Schema>
 
 export const CaughtReportResult2RowSchema = v.object({
@@ -57,10 +57,10 @@ export const CaughtReportResult2RowSchema = v.object({
 })
 export type CaughtReportResult2Row = v.InferOutput<typeof CaughtReportResult2RowSchema>
 
-export const CaughtReportResult2Row2Schema = shape375c9e
+export const CaughtReportResult2Row2Schema = shape77e3d4
 export type CaughtReportResult2Row2 = v.InferOutput<typeof CaughtReportResult2Row2Schema>
 
-export const CaughtReportResult3RowSchema = shape375c9e
+export const CaughtReportResult3RowSchema = shape77e3d4
 export type CaughtReportResult3Row = v.InferOutput<typeof CaughtReportResult3RowSchema>
 
 /** flow.caught_report: its parameters, checked before anything is sent. */

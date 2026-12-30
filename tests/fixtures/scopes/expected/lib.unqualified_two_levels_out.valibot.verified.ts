@@ -9,7 +9,7 @@ import * as v from 'valibot'
 export const UnqualifiedTwoLevelsOutRowSchema = v.object({
   member_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
-   * varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 UTF-16 code units.
+   * varchar(80) counts bytes and its collation isn't known, so the length is at most 80 UTF-16 code units.
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain lib.unqualified_two_levels_out borrower_email

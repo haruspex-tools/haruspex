@@ -2,7 +2,7 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 import { z } from 'zod'
 import { ProductAttributesSchema } from '@shop/types'
-import { shape579045 } from './shared.zod.js'
+import { shape3f5356 } from './shared.zod.js'
 
 export const GetPrefsRowSchema = z.object({
   user_id: z.int32(),
@@ -20,14 +20,14 @@ export type GetPrefsParams = z.infer<typeof GetPrefsParamsSchema>
 export const GetPrefsSchema = z.array(GetPrefsRowSchema).max(1, { error: "Expected at most one row" })
 export type GetPrefs = z.infer<typeof GetPrefsSchema>
 
-export const ListRetiredUsersRowSchema = shape579045
+export const ListRetiredUsersRowSchema = shape3f5356
 export type ListRetiredUsersRow = z.infer<typeof ListRetiredUsersRowSchema>
 
 /** admin.list_retired_users: returns rows. */
 export const ListRetiredUsersSchema = z.array(ListRetiredUsersRowSchema)
 export type ListRetiredUsers = z.infer<typeof ListRetiredUsersSchema>
 
-export const ListUsersRowSchema = shape579045
+export const ListUsersRowSchema = shape3f5356
 export type ListUsersRow = z.infer<typeof ListUsersRowSchema>
 
 /** admin.list_users: returns rows. */

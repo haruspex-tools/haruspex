@@ -21,7 +21,7 @@ export const BedJsonRowSchema = v.object({
   name: v.pipe(v.string(), v.maxLength(40)),
   /**
    * One of "clay", "loam", "sand", as the database compares strings.
-   * varchar(5) counts bytes and its collation isn't declared, so the length is at most 5 UTF-16 code units.
+   * varchar(5) counts bytes and its collation isn't known, so the length is at most 5 UTF-16 code units.
    */
   soil: v.pipe(v.string(), v.maxLength(5)),
   /**

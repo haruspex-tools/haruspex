@@ -10,7 +10,7 @@ import * as v from 'valibot'
 
 export const PartRowsResult1RowSchema = v.object({
   part_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 UTF-16 code units. */
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8 UTF-16 code units. */
   sku: v.pipe(v.string(), v.maxLength(8)),
   qty: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(255)),
   qty_wide: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),

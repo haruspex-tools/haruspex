@@ -22,13 +22,13 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 }
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape5b1bb7 = v.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 UTF-16 code units. */
+const shape4e7ada = v.object({
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8 UTF-16 code units. */
   sku: v.pipe(v.string(), v.maxLength(8)),
   qty: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(255)),
 })
 
-export const KitRoutesViewPartSchema = shape5b1bb7
+export const KitRoutesViewPartSchema = shape4e7ada
 export type KitRoutesViewPart = v.InferOutput<typeof KitRoutesViewPartSchema>
 
 export const KitRoutesViewSummarySchema = v.object({
@@ -38,13 +38,13 @@ export const KitRoutesViewSummarySchema = v.object({
 export type KitRoutesViewSummary = v.InferOutput<typeof KitRoutesViewSummarySchema>
 
 export const KitRoutesInlinePartSchema = v.object({
-  /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 UTF-16 code units. */
+  /** varchar(8) counts bytes and its collation isn't known, so the length is at most 8 UTF-16 code units. */
   sku: v.pipe(v.string(), v.maxLength(8)),
   colour: v.optional(v.pipe(v.string(), v.maxLength(10))),
 })
 export type KitRoutesInlinePart = v.InferOutput<typeof KitRoutesInlinePartSchema>
 
-export const KitRoutesSheetPartSchema = shape5b1bb7
+export const KitRoutesSheetPartSchema = shape4e7ada
 export type KitRoutesSheetPart = v.InferOutput<typeof KitRoutesSheetPartSchema>
 
 export const KitRoutesCtePriceSchema = v.object({

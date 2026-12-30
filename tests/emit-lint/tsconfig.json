@@ -1,0 +1,17 @@
+{
+  // The project eslint.typed.config.mjs reads types from: the emit check's options, and its packages, which this one doesn't install.
+  "extends": "../emit-check/tsconfig.json",
+  "compilerOptions": {
+    "skipLibCheck": true,
+    "paths": {
+      "zod": ["../emit-check/node_modules/zod"],
+      "valibot": ["../emit-check/node_modules/valibot"],
+      "mssql": ["../emit-check/node_modules/@types/mssql"],
+      "@shop/types": ["../emit-check/src/shop-types.ts"],
+      "@shop/valibot-types": ["../emit-check/src/shop-types.valibot.ts"],
+      "@shop/plain-types": ["../emit-check/src/shop-types.plain.ts"],
+      "server-only": ["../emit-check/src/server-only.ts"]
+    }
+  },
+  "include": ["generated/**/*.ts"]
+}

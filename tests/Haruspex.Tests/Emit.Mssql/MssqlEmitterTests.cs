@@ -50,7 +50,7 @@ public partial class MssqlEmitterTests
         Assert.Matches(
             @"export async function getOrder\(db: Queryable, params: types\.GetOrderParams\): Promise<types\.GetOrder> \{\n" +
             @"  const p = await checked\(GetOrderParamsSchema, params, \(issues\) => new ParameterError\('shop\.GetOrder', issues\)\)\n" +
-            @"  const request = db\.request\(\)\n" +
+            @"  const request = db\.request\(\)\n  request\.stream = false\n  request\.arrayRowMode = false\n" +
             @"  request\.input\('order_id', sql\.Int, p\.order_id\)\n",
             ts);
     }
@@ -63,7 +63,7 @@ public partial class MssqlEmitterTests
         var refused = MssqlEmitter.Emit(Document(Procedure("GetOrder", [Parameter("@__proto__", Int)], Rows)));
 
         Assert.Equal(
-            "haruspex: error HAR5205: shop.GetOrder has a parameter named @__proto__, which the mssql driver never sends, since it keeps a request's parameters as keys of an object; rename the parameter.",
+            "p.sql:1:1: error HAR5205: shop.GetOrder has a parameter named @__proto__, which the mssql driver never sends, since it keeps a request's parameters as keys of an object; rename the parameter.",
             Assert.Single(Assert.IsType<Failed<string>>(refused).Diagnostics).ToString());
     }
 
@@ -249,6 +249,8 @@ public partial class MssqlEmitterTests
               if (p.spec !== undefined) throw new ParameterError('shop.Describe', [{ message: '{{Message}}', path: ['spec'] }])
               if (p['odd name'] !== undefined) throw new ParameterError('shop.Describe', [{ message: '{{Message}}', path: ['odd name'] }])
               const request = db.request()
+              request.stream = false
+              request.arrayRowMode = false
               request.input('id', sql.Int, p.id)
               request.output('n', sql.Int, p.n)
               const response = await request.execute('[shop].[Describe]')
@@ -394,7 +396,7 @@ public partial class MssqlEmitterTests
         var ts = Emitted(Procedure("P", [], Rows, Json));
 
         Assert.Contains("Promise<{ result1: types.P[0]; result2: types.P[1] }>", ts, StringComparison.Ordinal);
-        Assert.Contains("  const [result1, result2] = await checked(PSchema, [readRows(sets[0]), readJson(sets[1])], ", ts, StringComparison.Ordinal);
+        Assert.Contains("  const [result1, result2] = await checked(PSchema, [readRows(sets[0]), readJson(sets[1], (message) => new ResultError('shop.P', 'the results', [{ message, path: [1] }], true))], ", ts, StringComparison.Ordinal);
         Assert.Contains("  return { result1, result2 }\n", ts, StringComparison.Ordinal);
     }
 
@@ -413,7 +415,7 @@ public partial class MssqlEmitterTests
         var ts = Emitted(Procedure("P", [], Rows) with { ReturnsCode = true }, Procedure("Q", []) with { ReturnsCode = true });
 
         Assert.Contains("export async function p(db: Queryable): Promise<{ result: types.P; returnValue: number }> {\n", ts, StringComparison.Ordinal);
-        Assert.Contains("  return { result, returnValue: response.returnValue }\n", ts, StringComparison.Ordinal);
+        Assert.Contains("  return { result, returnValue: response.returnValue as number }\n", ts, StringComparison.Ordinal);
         Assert.Contains("export async function q(db: Queryable): Promise<{ returnValue: number }> {\n", ts, StringComparison.Ordinal);
     }
 
@@ -423,7 +425,7 @@ public partial class MssqlEmitterTests
         var ts = Emitted(Procedure("P", []));
 
         Assert.Contains(
-            "export async function p(db: Queryable): Promise<void> {\n  const request = db.request()\n  await request.execute('[shop].[P]')\n}\n",
+            "export async function p(db: Queryable): Promise<void> {\n  const request = db.request()\n  request.stream = false\n  request.arrayRowMode = false\n  await request.execute('[shop].[P]')\n}\n",
             ts,
             StringComparison.Ordinal);
         Assert.DoesNotContain("PSchema", ts, StringComparison.Ordinal);
@@ -512,8 +514,22 @@ public partial class MssqlEmitterTests
     }
 
     [Fact]
-    public void The_database_s_own_error_is_not_caught() =>
-        Assert.DoesNotContain("catch", Emitted(Procedure("P", [Parameter("@v", Int)], Rows, Json)), StringComparison.Ordinal);
+    public void The_database_s_own_error_is_not_caught()
+    {
+        var ts = Emitted(Procedure("P", [Parameter("@v", Int)], Rows, Json));
+
+        Assert.DoesNotContain("catch", ts[ts.IndexOf("export async function p", StringComparison.Ordinal)..], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_json_result_that_is_not_json_fails_as_its_schema_would_with_the_set_s_name_where_it_has_one()
+    {
+        Assert.Contains("readJson(sets[0], (message) => new ResultError('shop.P', 'the results', [{ message }])), ", Emitted(Procedure("P", [], Json)), StringComparison.Ordinal);
+        Assert.Contains(
+            "lines: readJson(sets[1], (message) => new ResultError('shop.P', 'the results', [{ message, path: ['lines'] }])) }, ",
+            Emitted(Procedure("P", [], Rows with { Name = "order" }, Json with { Name = "lines" })),
+            StringComparison.Ordinal);
+    }
 
     [Fact]
     public void The_module_imports_its_schemas_by_name_and_its_types_through_a_namespace()

@@ -116,8 +116,8 @@ internal static class ParameterLowering
     {
         var what = inferred ? "JSON inferred from what the procedure reads" : "JSON the parameter is declared to hold";
         var why = inferred && content is IrAnyJson ? " " + IrFieldText.NotSaidByTheReads : "";
-        var text = type is IrScalar { Kind: IrScalarKind.String } scalar ? Text(scalar, inTable: false) : Z("string");
         var escaped = type is IrScalar { Sql: { } sql } && (sql.StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || sql.StartsWith("char", StringComparison.OrdinalIgnoreCase));
+        var text = type is IrScalar { Kind: IrScalarKind.String } scalar ? Text(scalar, inTable: false, escaped) : Z("string");
         if (jsonType)
         {
             // The json type rewrites a number written with an exponent, so its text is checked for one it would change or refuse.
@@ -135,7 +135,7 @@ internal static class ParameterLowering
         return new Noted(
             new JsonSent((inferred ? types.Sending : types.Declaring).Type(content, IrEncoding.Json), text, escaped),
             new ZodNote((escaped
-                ? what + ": the value is checked against its schema, then sent as its JSON text, every character past ASCII in a string value escaped so that the code page keeps it, and that text must fit the parameter's type."
+                ? what + ": the value is checked against its schema, then sent as its JSON text, every character past ASCII in a string value escaped so that the code page keeps it, and that text must fit the parameter's type." + (SentTextNotes.OfKeys(content, named) is { } keys ? " " + keys : "")
                 : what + ": the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type.") + why));
     }
 
@@ -266,28 +266,14 @@ internal static class ParameterLowering
     /// In a table-valued parameter's row the column's length is declared to the server with the table, which refuses a longer
     /// value (error 8037, observed: <c>A_value_longer_than_its_column_fails_the_call_with_8037</c>), so the note says that.
     /// </remarks>
-    private static ZodExpression Text(IrScalar scalar, bool inTable)
+    private static ZodExpression Text(IrScalar scalar, bool inTable, bool escaped = false)
     {
-        if (scalar.Facets?.Length is not { } length)
-            return Z("string");
-        var sql = scalar.Sql ?? "the string";
-        var n = length.Value.ToString(CultureInfo.InvariantCulture);
-        var code = Facets.AtMost(Z("string"), scalar, length, inTable);
-        if (length is { Unit: IrLengthUnit.Bytes, Encoding: IrByteEncoding.Utf8 })
-            return code;
-
-        var sent = inTable
-            ? $"its function sends it in a column of {sql}, and the server refuses it (error 8037)."
-            : $"its function sends it as {sql}, and the server refuses it (error 8016), where sent otherwise it is cut short.";
-        var note = (length.Unit, length.Encoding) switch
-        {
-            (IrLengthUnit.Utf16 or IrLengthUnit.CodePoints, _) => null,
-            (_, IrByteEncoding.SingleByte) => $"{sql} holds only its collation's code page, and replaces any other character without an error.",
-            (_, IrByteEncoding.DoubleByte) => $"{sql} counts bytes of a double-byte code page, so a value of {n} characters or fewer may take more; {sent} A character the code page lacks is replaced.",
-            _ => $"{sql} counts bytes and its collation isn't declared, so a value of {n} characters or fewer may take more; {sent} A character its code page lacks is replaced.",
-        };
-        return note is null ? code : new Noted(code, new ZodNote(note));
+        var code = AtMost(scalar, inTable);
+        return SentTextNotes.Of(scalar, inTable, escaped) is { } note ? new Noted(code, new ZodNote(note)) : code;
     }
+
+    private static ZodExpression AtMost(IrScalar scalar, bool inTable) =>
+        scalar.Facets?.Length is { } length ? Facets.AtMost(Z("string"), scalar, length, inTable) : Z("string");
 
     /// <summary>
     /// A number, held to its type's range and places as a number in JSON a caller sends is (<see cref="Facets.Number"/>): a value
