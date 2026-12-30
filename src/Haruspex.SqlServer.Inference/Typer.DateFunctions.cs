@@ -176,8 +176,9 @@ internal sealed partial class Typer
                 return NotModelled(call, "an origin of another type than the date's is not modelled.");
         }
 
-        // The width is converted to int, which a wider number may overflow (observed in the same test).
-        var widthOverflows = bucket && TypeOf(values[0]) is { } width && !Narrower(width, call.Parameters[1], BuiltInType.Int, int.MinValue, int.MaxValue);
+        // The width is converted to int, which a wider number may overflow (observed:
+        // Date_bucket_takes_a_width_that_always_fits_an_int_and_is_null_for_a_wider_one_under_the_callers_ansi_warnings_off).
+        var widthOverflows = bucket && TypeOf(values[0]) is { } width && !AlwaysFitsInt(width, call.Parameters[1]);
         return Typed(type, widthOverflows ? NullReasons.Join(Reasons(values), Overflow(call)) : Reasons(values), call);
     }
 

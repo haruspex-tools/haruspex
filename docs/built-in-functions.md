@@ -114,9 +114,10 @@ and a `WINDOW` clause no `OVER` names among them, refuses the module for itself,
 - **`SYSDATETIME`**, `SYSUTCDATETIME` (`datetime2(7)`), **`GETDATE`**, `GETUTCDATE`, `CURRENT_TIMESTAMP` (`datetime`),
   `SYSDATETIMEOFFSET` (`datetimeoffset(7)`) and **`CURRENT_DATE`** (`date`, written without parentheses) are never null (`The_current_date_and_time_functions_are_never_null`).
 - **`DATETRUNC(part, d)`** and **`DATE_BUCKET(part, width, d [, origin])`** of a date or time type: `d`'s type; NULL when `d` or
-  the width is, while a NULL origin is the default origin. The width is converted to `int`, so a wider number may overflow
-  (`arithmetic-overflow`); a part the type lacks is an error (9810)
-  (`Datetrunc_and_date_bucket_keep_the_dates_type_and_are_null_only_for_a_null_date_or_width`).
+  the width is, while a NULL origin is the default origin. The width is converted to `int`, so a number that doesn't always fit one, as for
+  `DATEADD`, may overflow (`arithmetic-overflow`); a part the type lacks is an error (9810)
+  (`Datetrunc_and_date_bucket_keep_the_dates_type_and_are_null_only_for_a_null_date_or_width`,
+  `Date_bucket_takes_a_width_that_always_fits_an_int_and_is_null_for_a_wider_one_under_the_callers_ansi_warnings_off`).
 - **`SWITCHOFFSET(d, offset)`** and **`TODATETIMEOFFSET(d, offset)`** of a date or time type: `datetimeoffset` of `d`'s
   fractional digits, 7 for a `date`, 3 for a `datetime`, 0 for a `smalldatetime`; NULL when either is. A number of minutes
   is converted to `smallint`, so a wider one may overflow; an offset it can't read, or one past the range, is an error
