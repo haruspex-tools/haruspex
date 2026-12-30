@@ -33,6 +33,10 @@ namespace Haruspex.SqlServer.Inference;
 /// observed), which fails the call, so it describes no result the IR has to.
 /// </para>
 /// <para>
+/// A call of itself that is held to declared result sets (<see cref="CallContext.Held"/>), where the walk isn't, is walked as a call of another
+/// procedure: results declared for what it calls say nothing there. Every call in that walk is held too, so there are at most two walks of one procedure at a time.
+/// </para>
+/// <para>
 /// <b>Cache.</b> The walk of a callee from the same temporary tables, with the same flags, gives the same outcome, unless it
 /// rested on an assumption about a procedure further down the stack of calls; those are walked again.
 /// </para>
@@ -72,8 +76,8 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
     /// <summary>The procedures being walked, the outermost first: a callee's callers, which may create the temporary tables it reads.</summary>
     public IReadOnlyList<ObjectName> Walking => [.. stack.Select(f => f.Name)];
 
-    /// <summary>What is assumed of each recursive procedure being solved.</summary>
-    private readonly Dictionary<ObjectName, Assumption> assumed = [];
+    /// <summary>What is assumed of each recursive procedure being solved, apart for a walk that a call's declared result sets hold and one they don't.</summary>
+    private readonly Dictionary<(ObjectName Name, bool Held), Assumption> assumed = [];
 
     /// <summary>
     /// Each walk that depends on nothing but its procedure and context (<see cref="Frame.Dependent"/>): a walk of the same
@@ -158,7 +162,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         if (Unwalkable(callee) is { } why)
             return new Walked(null, [], why, []);
 
-        var index = stack.FindIndex(f => f.Name == callee.Name);
+        var index = stack.FindIndex(f => f.Name == callee.Name && f.Context.Held == context.Held);
         if (index < 0)
             return Run(callee, context, summaries);
 
@@ -253,7 +257,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
                 new Assumption(null, ResultTrack.None, null, context),
                 assumption =>
                 {
-                    assumed[procedure.Name] = assumption;
+                    assumed[(procedure.Name, context.Held)] = assumption;
                     frame.Context = assumption.Context;
                     frame.Recursive = false;
                     frame.Widened = false;
@@ -285,7 +289,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         finally
         {
             stack.RemoveAt(stack.Count - 1);
-            assumed.Remove(procedure.Name);
+            assumed.Remove((procedure.Name, context.Held));
         }
     }
 
@@ -331,7 +335,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
 
         var state = FlowState.Start([]).WithTemps(temps);
         // Never null: a call is recursive only while the callee is being solved, and each walk of it sets what is assumed first.
-        var assumption = assumed[callee.Name];
+        var assumption = assumed[(callee.Name, context.Held)];
         var track = assumption.Results;
         IReadOnlyList<FlowState> escapes = context.Escapes ? [state.WithResults((track ?? ResultTrack.None).Join(assumption.Sent).Prefixes())] : [];
         return new Walked(track is null ? null : state.WithResults(track), [.. escapes], null, []) { Unread = assumption.Unread };

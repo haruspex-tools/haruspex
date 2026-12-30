@@ -6,8 +6,8 @@
 
 - one with the reason `computed-again` ([decision 0150](0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md));
 - one that a `UNION`, a `UNION ALL` or a `VALUES` list of several rows converts to its column's type, where that conversion may give NULL by the caller's options;
-- one of a query haruspex doesn't read: dynamic SQL, a procedure the source doesn't hold or whose body can't be read, or a column whose type isn't known. So is a column that such a
-  procedure's own declared results say may be null, however many procedures pass the rows on. One they say is never null stays so.
+- one of a query haruspex doesn't read: dynamic SQL, a procedure the source doesn't hold or whose body can't be read, or a column whose type isn't known. That holds
+  whatever results are declared for such a procedure ([decision 0287](0287-declared-results-say-what-a-direct-call-returns.md)).
 
 It takes the reason of the query's column, or `computed-again` with a detail that says the query isn't known. Everywhere else it is never null, as
 [decision 0142](0142-a-call-s-declared-result-sets-are-its-type.md) says.

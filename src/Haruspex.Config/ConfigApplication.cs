@@ -30,6 +30,8 @@ public static class ConfigApplication
     /// The procedure of the project whose text holds a place in the SQL (<c>path:line:column</c>), or null where none does, so that a
     /// warning about a statement a call reaches names the procedure to declare. Null to name none.
     /// </param>
+    /// <param name="calledDirectly">The procedures with declared results that a selected procedure or a query file calls directly; none when null.</param>
+    /// <param name="calledOtherwise">Those one calls under <c>WITH RESULT SETS</c> or <c>INSERT … EXEC</c>, where declared results have no effect; none when null.</param>
     /// <returns>The document with the config applied and every name settled, with any warnings; or every problem found.</returns>
     public static Outcome<IrDocument> Apply(
         IrDocument document,
@@ -39,13 +41,15 @@ public static class ConfigApplication
         string? outputDirectory = null,
         IrDocument? declaredDocument = null,
         IReadOnlyList<QueryFile>? queries = null,
-        Func<string, ObjectName?>? holder = null)
+        Func<string, ObjectName?>? holder = null,
+        IReadOnlyCollection<ObjectName>? calledDirectly = null,
+        IReadOnlyCollection<ObjectName>? calledOtherwise = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(procedures);
         // A canonical set carries its fold, so an override that makes a set exact drops it, and declared results bring theirs.
-        return new ConfigApplying(document, config, procedures, selectedByFile, from => Import(from, config.Directory, outputDirectory), declaredDocument, queries ?? [], holder ?? (_ => null)).Apply();
+        return new ConfigApplying(document, config, procedures, selectedByFile, from => Import(from, config.Directory, outputDirectory), declaredDocument, queries ?? [], holder ?? (_ => null), calledDirectly ?? [], calledOtherwise ?? []).Apply();
     }
 
     /// <summary>

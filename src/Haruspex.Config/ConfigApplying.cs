@@ -20,6 +20,8 @@ internal sealed class ConfigApplying
     private readonly IrDocument? declaredDocument;
     private readonly IReadOnlyList<QueryFile> queries;
     private readonly Func<string, ObjectName?> holder;
+    private readonly IReadOnlyCollection<ObjectName> calledDirectly;
+    private readonly IReadOnlyCollection<ObjectName> calledOtherwise;
 
     private readonly List<Diagnostic> problems = [];
     private readonly Dictionary<string, IrObjectType> types;
@@ -40,10 +42,14 @@ internal sealed class ConfigApplying
         Func<string, string> importFrom,
         IrDocument? declaredDocument,
         IReadOnlyList<QueryFile> queries,
-        Func<string, ObjectName?> holder)
+        Func<string, ObjectName?> holder,
+        IReadOnlyCollection<ObjectName> calledDirectly,
+        IReadOnlyCollection<ObjectName> calledOtherwise)
     {
         this.queries = queries;
         this.holder = holder;
+        this.calledDirectly = calledDirectly;
+        this.calledOtherwise = calledOtherwise;
         this.document = document;
         this.config = config;
         this.procedures = procedures;
@@ -388,8 +394,10 @@ internal sealed class ConfigApplying
             return;
         if (!document.Overrides.Any(o => string.Equals(o.Via, name, StringComparison.OrdinalIgnoreCase)))
         {
-            problems.Add(ConfigCodes.DeclarationUnused.At(entry.At,
-                $"the declared results are not used: {name} is not selected, and no selected procedure calls it."));
+            var called = calledDirectly.Contains(entry.Procedure) ? "the results of what calls it can't be listed"
+                : calledOtherwise.Contains(entry.Procedure) ? "every call of it that haruspex reads is under WITH RESULT SETS or INSERT … EXEC, there or in a caller, where declared results have no effect"
+                : "haruspex reads no call of it in what is selected";
+            problems.Add(ConfigCodes.DeclarationUnused.At(entry.At, $"the declared results are not used: {name} is not selected, and {called}."));
         }
     }
 }

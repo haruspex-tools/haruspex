@@ -388,10 +388,11 @@ internal sealed class SqlProject
         }
 
         LeftOutOfBaseline = leftOut;
-        var inferred = IrInference.Infer(model, selected, declarations, config.Session, Queries, columns, endpoints, parameters, functions, config.Assume).Select(d => d with { Source = recorded(d.Source) });
+        var called = new CalledDeclarations();
+        var inferred = IrInference.Infer(model, selected, declarations, config.Session, Queries, columns, endpoints, parameters, functions, config.Assume, called).Select(d => d with { Source = recorded(d.Source) });
         // Each script the locations point into is recorded with its hash, for explain to match a file against before it shows a line.
         var applied = inferred.Then(document => ConfigApplication.Apply(document, config, Procedures, selectedByFile, outputDirectory, declaredDocument, Queries,
-                at => SourceLocation.TryParse(at, out var place) ? ProcedureAt(place) : null))
+                at => SourceLocation.TryParse(at, out var place) ? ProcedureAt(place) : null, called.Direct, called.Otherwise))
             .Select(document => document with
             {
                 // The collation is given only where something a caller sends is held in it, which a comparison asks by the same rule.

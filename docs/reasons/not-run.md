@@ -18,7 +18,7 @@ The sets after a refused one arrive in its place. So where a call declares sever
 [`results`](../configuration.md#declared-results-results) in the config file: those of the procedure that is called or, for `EXEC (N'…')` and `sp_executesql`, which have no name to declare, those of the
 procedure that runs them. The set is then always there, and the generated validator checks it. The server no longer converts its values to the types the call declared.
 
-Declaring results while the call keeps `WITH RESULT SETS` doesn't settle it. A JSON Schema names no SQL type: a `json` or an `xml` column is truthfully declared a string, and the server refuses it for a `varchar`.
+Declaring results while the call keeps `WITH RESULT SETS` doesn't settle it, since they say what a direct call returns ([decision 0287](../decisions/0287-declared-results-say-what-a-direct-call-returns.md)). A JSON Schema names no SQL type: a `json` or an `xml` column is truthfully declared a string, and the server refuses it for a `varchar`.
 
 
 ## What it rests on

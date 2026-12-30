@@ -1059,8 +1059,7 @@ is observed in `tests/Haruspex.DifferentialTests/ExecObservationTests.ResultSets
   (`A_column_declared_not_null_fails_the_call_on_a_null_after_the_rows_before_it`), where the server checks it. It checks one where it converts the value or takes the
   query's own column for nullable. So a column is nullable all the same where the callee's may hold a NULL that is let through: one of a value computed again, one that a `UNION` or a `VALUES`
   list converts, and any column of a query that isn't read (`Walker.LettingThrough`, `DeclaredNotNullObservationTests`,
-  [decision 0268](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0268-a-declared-not-null-holds-only-where-the-server-checks-it.md)). Where the callee's results are
-  declared in the config file or by `haruspex.results`, a column that declaration says is never null stays so. A column declared neither `NULL` nor
+  [decision 0268](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0268-a-declared-not-null-holds-only-where-the-server-checks-it.md)). A column declared neither `NULL` nor
   `NOT NULL` follows the caller's `ANSI_NULL_DFLT`, read when the batch is compiled, and an alias type's `NOT NULL` adds
   nothing (`A_column_declared_neither_null_nor_not_null_follows_the_sessions_null_default`), so both are nullable, with
   the reason `nullable-column`. The callee's own column proves nothing of the declared one: a conversion is between them.
@@ -1078,8 +1077,8 @@ is observed in `tests/Haruspex.DifferentialTests/ExecObservationTests.ResultSets
 - **Dynamic SQL is typed by it**, as any callee is, though each set may be missing: `sp_executesql` and `EXEC` of a string take the clause and convert alike
   (`With_result_sets_types_dynamic_sql_as_it_types_a_procedure`). So is a procedure the project doesn't have, or one whose
   results can't be known, but none of its columns is then never null. What such a call does to the caller's temporary tables is still not known, so they are forgotten,
-  as without the clause. A declaration of the callee's results in the config file gives way to the call's own, which the
-  server enforces.
+  as without the clause. Results declared for the callee say nothing here
+  ([decision 0287](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0287-declared-results-say-what-a-direct-call-returns.md)).
 - **Errors.** The declaration's errors are raised at the set or the row, after the sets before it have reached the client,
   and a caller's `CATCH` catches them
   (`An_error_with_result_sets_raises_is_caught_by_the_callers_catch_after_the_sets_already_sent`). So each state the callee
@@ -1184,8 +1183,7 @@ built here, traced") is what the callee's columns hold, joined over every rowset
 - **What isn't followed.** A call whose results are not known (dynamic SQL, another database, no such procedure, an
   unknown result) makes every traced column's JSON unknown, naming the call; a callee column that is not JSON text names
   its column and result set. So does such a call inside the callee, at any depth (`Walked.Unread`): its result sets go into
-  the table too, so the table stores its declaration, or, when the callee's results are declared, the declaration, which the
-  caller's results then rest on (`via`).
+  the table too, so the table stores its declaration, whatever results are declared for the callee.
 
 Into a permanent table the callee is followed the same way, and the insert is a write like any other (below, "DML").
 
@@ -1230,6 +1228,7 @@ declaration is never applied here: the config layer applies it, and checks it ag
 
 ### Recursion
 
+Here a call held to `WITH RESULT SETS`, where the walk of its procedure isn't, counts as one of another procedure, walked on its own.
 A call of a procedure that is already being walked does not walk it again: it gives what is assumed of it, at first that
 it never returns, then the result sets its last walk returned, until a walk returns what was assumed (at most 20 walks,
 `FixedPoint.MostPasses`, the one cap every solver has). The sets it may have sent when an error ends it are assumed in the same way, since a `TRY`

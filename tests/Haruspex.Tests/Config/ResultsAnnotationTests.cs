@@ -446,17 +446,17 @@ public class ResultsAnnotationTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_declaration_of_never_null_stands_where_a_call_declares_the_same_sets(bool annotated)
+    public void A_declaration_of_never_null_says_nothing_of_a_call_that_declares_the_same_sets(bool annotated)
     {
-        // The server doesn't always check a call's NOT NULL (DeclaredNotNullTests), so a callee that isn't read makes each such column nullable, unless
-        // its declaration says otherwise. error may be null by the declaration, so the call's NOT NULL proves nothing of it.
+        // The declaration says what a direct call returns. Held to a declaration, the callee may take a path no direct call takes, and send a NULL there
+        // (observed: A_refused_set_sends_the_callee_down_a_path_no_direct_call_takes).
         var run = Run("dir.renamed", annotated ? On() : "", files: ("db/renamed.sql", """
             CREATE PROCEDURE dir.renamed AS
             EXEC dir.apply_changes N'x' WITH RESULT SETS ((id int NOT NULL, done varchar(10) NOT NULL, failure nvarchar(100) NOT NULL));
             """));
 
-        var row = Row(run.Expected(), "dir.renamed");
-        Assert.Equal(annotated ? ["failure"] : ["id", "done", "failure"], row.Fields.Where(f => f.Nullable).Select(f => f.Name));
+        Assert.All(Row(run.Expected(), "dir.renamed").Fields, f => Assert.True(f.Nullable));
+        Assert.Empty(run.Expected().Overrides);
     }
 
     [Theory]
@@ -512,22 +512,98 @@ public class ResultsAnnotationTests
     }
 
     [Theory]
-    [InlineData("null", "string", true)]
-    [InlineData("string", "null", true)]
-    [InlineData("string", "string", false)]
-    public void A_place_used_in_the_callee_moves_a_set_that_may_hold_a_null_into_the_next_one(string first, string second, bool nullable)
+    [InlineData("EXEC dir.apply_changes N'x'")]
+    [InlineData("EXEC dir.middle")]
+    [InlineData("EXEC dir.further")]
+    public void Declared_results_say_nothing_of_a_call_that_declares_its_sets_however_far_out(string call)
     {
-        // The callee's first set may arrive in the second place, where a set refused in the callee used the first (observed: A_place_used_in_the_callee_puts_a_null_into_the_next_one_declared_not_null).
-        var run = Run("dir.renamed", "", $$"""
-            "procedures": { "dir.apply_changes": { "why": "x", "results": [
-              { "rowset": { "type": "object", "properties": { "v": { "type": ["string", "{{first}}"] } } } },
-              { "rowset": { "type": "object", "properties": { "v": { "type": ["string", "{{second}}"] } } } } ] } }
-            """.Replace("[\"string\", \"string\"]", "\"string\"", StringComparison.Ordinal), files: ("db/renamed.sql", """
-            CREATE PROCEDURE dir.renamed AS EXEC dir.apply_changes N'x' WITH RESULT SETS ((v varchar(10) NULL), (w varchar(10) NOT NULL));
+        // Both sets are declared never null, and the call declares one of another width: every call would fail if the declaration held here. It succeeds with no set
+        // where the callee takes the error (observed: A_refused_set_sends_the_callee_down_a_path_no_direct_call_takes).
+        const string twoSets = """
+            { "results": [
+              { "rowset": { "type": "object", "properties": { "a": { "type": "integer" }, "b": { "type": "integer" } } } },
+              { "rowset": { "type": "object", "properties": { "v": { "type": "string" } } } } ], "why": "x" }
+            """;
+        foreach (var (declared, count) in new[] { ("(v varchar(10) NOT NULL)", 1), ("(v varchar(10) NOT NULL), (w varchar(10) NOT NULL)", 2) })
+        {
+            var run = Run("dir.renamed", "", $$"""  "procedures": { "dir.apply_changes": {{twoSets}} } """, files: ("db/renamed.sql", $"""
+                CREATE PROCEDURE dir.middle AS EXEC dir.apply_changes N'x';
+                GO
+                CREATE PROCEDURE dir.further AS EXEC dir.middle;
+                GO
+                CREATE PROCEDURE dir.renamed AS {call} WITH RESULT SETS ({declared});
+                """));
+
+            var results = Object(run.Expected(), "dir.renamed").Results ?? [];
+            Assert.Equal(count, results.Count);
+            Assert.All(results, r => Assert.True(r.MayBeMissing));
+            Assert.All(run.Expected().Types.Values.SelectMany(t => t.Fields), f => Assert.True(f.Nullable));
+            Assert.DoesNotContain(run.Diagnostics, d => d.Code.ToString() == "HAR2105");
+            Assert.Contains("every call of it that haruspex reads is under WITH RESULT SETS or INSERT … EXEC", Assert.Single(run.Diagnostics, d => d.Code.ToString() == "HAR4203").Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData("dir.recursive")]
+    [InlineData("dir.mutual")]
+    [InlineData("dir.caller")]
+    public void Declared_results_say_nothing_of_the_inner_call_where_a_procedure_calls_itself_under_a_declaration(string procedure)
+    {
+        // The inner call is held to a declaration, so what it runs may take a path no direct call takes
+        // (observed: A_recursive_call_under_a_declaration_sends_the_callee_down_a_path_no_direct_call_takes).
+        const string declared = "WITH RESULT SETS ((id int NOT NULL, done varchar(10) NOT NULL, failure nvarchar(100) NULL))";
+        var run = Run(procedure, "", $$"""  "procedures": { "dir.apply_changes": { {{ChangesInConfig}} } } """, files: ("db/recursive.sql", $"""
+            CREATE PROCEDURE dir.recursive @n int AS IF @n = 0 EXEC dir.apply_changes N'x'; ELSE EXEC dir.recursive 0 {declared};
+            GO
+            CREATE PROCEDURE dir.mutual @n int AS IF @n = 0 EXEC dir.apply_changes N'x'; ELSE EXEC dir.other;
+            GO
+            CREATE PROCEDURE dir.other AS EXEC dir.mutual 0 {declared};
+            GO
+            CREATE PROCEDURE dir.caller AS EXEC dir.recursive 1;
             """));
 
-        // The second set may arrive first too, so its column is listed in both places.
-        Assert.Equal([nullable], run.Expected().Types.Values.SelectMany(t => t.Fields).Where(f => f.Name == "w").Select(f => f.Nullable).Distinct());
+        // The outer call is direct, so its set keeps its declared columns, and the inner call's may be null and may be missing.
+        var document = run.Expected();
+        Assert.True(Assert.Single(Object(document, procedure).Results!).MayBeMissing);
+        var fields = document.Types.Values.SelectMany(t => t.Fields).ToList();
+        Assert.Equal(["done", "error", "failure", "id"], fields.Where(f => f.Nullable).Select(f => f.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["action", "member_id"], fields.Where(f => !f.Nullable).Select(f => f.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("dir.apply_changes", Assert.Single(document.Overrides).Via);
+        Assert.DoesNotContain(run.Diagnostics, d => d.Code.ToString() == "HAR4203");
+    }
+
+    [Theory]
+    [InlineData("EXEC dir.apply_changes N'x' WITH RESULT SETS ((id int, done varchar(10), failure nvarchar(100))); RETURN; EXEC dir.apply_changes N'x';", "every call of it that haruspex reads is under WITH RESULT SETS or INSERT … EXEC")]
+    [InlineData("EXEC (N'SELECT 1 AS a'); EXEC dir.apply_changes N'x';", "haruspex reads no call of it in what is selected")]
+    public void An_unused_declaration_is_explained_by_the_calls_that_are_read(string body, string because)
+    {
+        var run = Run("dir.stops", "", $$"""  "procedures": { "dir.apply_changes": { {{ChangesInConfig}} } } """, files: ("db/stops.sql", $"CREATE PROCEDURE dir.stops AS {body}"));
+
+        Assert.Contains(because, Assert.Single(run.Diagnostics, d => d.Code.ToString() == "HAR4203").Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_declaration_that_one_direct_call_uses_is_used()
+    {
+        var run = Run("dir.both", "", $$"""  "procedures": { "dir.apply_changes": { {{ChangesInConfig}} } } """, files: ("db/both.sql", """
+            CREATE PROCEDURE dir.both AS
+            EXEC dir.apply_changes N'x';
+            EXEC dir.apply_changes N'x' WITH RESULT SETS ((id int NOT NULL, done varchar(10) NOT NULL, failure nvarchar(100) NOT NULL));
+            """));
+
+        Assert.DoesNotContain(run.Diagnostics, d => d.Code.ToString() == "HAR4203");
+        Assert.Equal(["error"], Row(run.Expected(), "dir.both").Fields.Where(f => f.Nullable).Select(f => f.Name));
+        Assert.Equal("dir.apply_changes", Assert.Single(run.Expected().Overrides).Via);
+    }
+
+    [Fact]
+    public void A_declaration_called_directly_where_the_results_can_t_be_listed_is_not_said_to_go_uncalled()
+    {
+        var run = Run("dir.unlisted", "", $$"""  "procedures": { "dir.apply_changes": { {{ChangesInConfig}} } } """, files: ("db/unlisted.sql", """
+            CREATE PROCEDURE dir.unlisted AS EXEC dir.apply_changes N'x'; EXEC (N'SELECT 1 AS a');
+            """));
+
+        Assert.Contains("the results of what calls it can't be listed", Assert.Single(run.Diagnostics, d => d.Code.ToString() == "HAR4203").Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -544,9 +620,10 @@ public class ResultsAnnotationTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_declaration_of_never_null_stands_under_insert_exec_where_the_procedure_runs_dynamic_sql(bool annotated)
+    public void A_declaration_of_never_null_says_nothing_under_insert_exec_where_the_procedure_runs_dynamic_sql(bool annotated)
     {
-        // The declared results speak for the procedure whose dynamic SQL isn't read, and a call's own NOT NULL proves nothing over it.
+        // An INSERT … EXEC may raise an error in the callee that no direct call raises, and its CATCH may send a NULL (observed:
+        // An_error_only_insert_exec_raises_sends_the_catch_s_set_first).
         var run = Run("dir.stored", annotated ? On("dynamic") : "", files: ("db/stored.sql", """
             CREATE PROCEDURE dir.dynamic AS EXEC (N'SELECT 1, ''add'', NULL');
             GO
@@ -559,9 +636,9 @@ public class ResultsAnnotationTests
             """));
 
         var row = Row(run.Expected(), "dir.stored");
-        Assert.True(row.Fields[2].Nullable);
+        Assert.All(row.Fields, f => Assert.True(f.Nullable));
         Assert.DoesNotContain(run.Diagnostics, d => d.Code.ToString() == "HAR2105");
-        Assert.Equal(annotated, run.Expected().Overrides.Any(o => o.Object == "dir.stored"));
+        Assert.Empty(run.Expected().Overrides);
     }
 
     [Theory]
@@ -569,9 +646,9 @@ public class ResultsAnnotationTests
     [InlineData(2, true)]
     [InlineData(1, false)]
     [InlineData(2, false)]
-    public void What_a_declaration_says_may_be_null_may_be_null_through_the_procedures_between(int between, bool annotated)
+    public void What_is_not_read_may_be_null_through_the_procedures_between_whatever_is_declared(int between, bool annotated)
     {
-        // The callee isn't read, so its NULL may be one that a call's NOT NULL lets through, however many procedures pass its rows on.
+        // The callee isn't read, so its NULL may be one that a call's NOT NULL lets through, however many procedures pass its rows on. Its declaration changes nothing.
         var run = Run("dir.renamed", annotated ? On() : "", annotated ? "" : $$"""  "procedures": { "dir.apply_changes": { {{ChangesInConfig}} } } """, files: ("db/renamed.sql", $"""
             CREATE PROCEDURE dir.middle_1 AS EXEC dir.apply_changes N'x';
             GO
@@ -581,11 +658,7 @@ public class ResultsAnnotationTests
             EXEC dir.middle_{between} WITH RESULT SETS ((id int NOT NULL, done varchar(10) NOT NULL, failure nvarchar(100) NOT NULL));
             """));
 
-        var failure = Assert.Single(Row(run.Expected(), "dir.renamed").Fields, f => f.Nullable);
-        Assert.Equal("failure", failure.Name);
-        var why = Assert.Single(failure.NullableBecause);
-        Assert.Equal(IrNullRule.ComputedAgain, why.Rule);
-        Assert.Contains("dir.apply_changes", why.Detail, StringComparison.Ordinal);
-        Assert.Contains("reaches the caller", Assert.Single(run.Diagnostics, d => d.Code.ToString() == "HAR2104" && d.Message.Contains("11553", StringComparison.Ordinal)).Message, StringComparison.Ordinal);
+        Assert.All(Row(run.Expected(), "dir.renamed").Fields, f => Assert.Equal(IrNullRule.ComputedAgain, Assert.Single(f.NullableBecause).Rule));
+        Assert.DoesNotContain(run.Diagnostics, d => d.Code.ToString() == "HAR2104");
     }
 }

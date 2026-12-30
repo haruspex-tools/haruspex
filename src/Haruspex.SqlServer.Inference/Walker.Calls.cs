@@ -231,6 +231,7 @@ internal sealed partial class Walker
         // that procedure takes the error, as they stay sent to a client (observed: Rows_sent_before_an_error_the_procedure_catches_stay_in_the_table).
         var undone = inserting;
         inserting |= context.Inserting;
+        var held = declared is not null || context.Held;
         var target = binder.BindCall(execute);
         var at = target.At;
 
@@ -247,25 +248,28 @@ internal sealed partial class Walker
         var (walked, name) = target switch
         {
             ProcedureCall { Procedure: var callee } when CaseVariantTemps(callee, state, at) is { } variants => (new Walked(null, [], variants, []), (ObjectName?)callee.Name),
-            ProcedureCall { Procedure: var callee } => (summaries.Follow(callee, new CallContext(temps, needEscapes, inserting, state.ReadUncommitted) { Arguments = Passed(execute, callee, state), Unchecked = UncheckedArguments(execute, callee, state) }, at, source, context.Arguments), (ObjectName?)callee.Name),
+            ProcedureCall { Procedure: var callee } => (summaries.Follow(callee, new CallContext(temps, needEscapes, inserting, state.ReadUncommitted) { Held = held, Arguments = Passed(execute, callee, state), Unchecked = UncheckedArguments(execute, callee, state) }, at, source, context.Arguments), (ObjectName?)callee.Name),
             UnknowableCall unknowable => (new Walked(null, [], new UnknownShape(Reason(unknowable.Kind), unknowable.Detail, at), []), unknowable.Name),
             SystemProcedureCall { Procedure: var system } => (SystemCalled(system, state, needEscapes, Text(execute), at), (ObjectName?)system.Name),
         };
 
+        if (name is { } declaredFor && summaries.Declared(declaredFor) is { Name: var declaredName })
+            summaries.CalledDeclarations.Add(declaredName, direct: !inserting && !held);
+
         if (walked.Blocker is { } why)
         {
-            // Its results cannot be known; a declaration of them stands in for them, the call's own first, which the server
-            // enforces, but for some NULLs (DeclaredUnread). What it did to the caller's tables is not known either way: the declaration says nothing of them.
+            // Its results cannot be known. The call's own declaration types them, which the server enforces but for some NULLs (DeclaredUnread), and results
+            // declared for the procedure stand in for them where the call is direct. What it did to the caller's tables is not known either way.
             if (declared is not null)
             {
-                declared = DeclaredUnread(declared, Stated(name, at), Text(execute), at);
+                declared = DeclaredUnread(declared, Text(execute), at);
                 var forgotten = Forgotten(state, new UnknownShape(why.Reason, $"the call declares its result sets, but what it does to temporary tables is not known: {why.Detail}", why.At), at);
                 if (needEscapes)
                     Escaped([forgotten.WithResults(undone ? state.Results : Sent(state, declared.Prefixes()))]);
                 return new Called(forgotten, declared, null);
             }
 
-            if (name is { } calledProcedure && summaries.Declared(calledProcedure) is var (procedure, results))
+            if (!inserting && !held && name is { } calledProcedure && summaries.Declared(calledProcedure) is var (procedure, results))
             {
                 declaredUsed = Walked.Union(declaredUsed, [procedure]);
                 var forgotten = Forgotten(state, new UnknownShape(why.Reason, $"{procedure}'s results are declared, but what it does to temporary tables is not known: {why.Detail}", why.At), at);
@@ -282,7 +286,7 @@ internal sealed partial class Walker
         declaredUsed = Walked.Union(declaredUsed, walked.Declared);
         var own = target is ProcedureCall call ? Created(call.Procedure) : [];
         if (declared is not null)
-            return CallDeclared(walked, declared, IsPartlyRead(walked), IsPartlyRead(walked) ? Stated(name, at) : null, state, own, undone, needEscapes, Text(execute), name?.ToString() ?? Text(execute), at);
+            return CallDeclared(walked, declared, IsPartlyRead(walked), state, own, undone, needEscapes, Text(execute), name?.ToString() ?? Text(execute), at);
         if (needEscapes)
         {
             Escaped([.. walked.Escapes.Select(e =>
@@ -294,29 +298,8 @@ internal sealed partial class Walker
         if (walked.End is not { } end)
             return new Called(null, ResultTrack.None, null, undone ? null : walked.Unread) { RefusedInserting = inserting ? walked.RefusedInserting : InsertingRefusals.None };
 
-        // Under INSERT … EXEC, a call inside the callee that is not followed sends it rows not known here: a declaration of the
-        // callee's results stands in for them all, as for a call whose results can't be known; without one they are not known.
-        if (inserting && walked.Unread is { } rows)
-        {
-            if (name is { } calledName && summaries.Declared(calledName) is var (declaredName, declaration))
-            {
-                declaredUsed = Walked.Union(declaredUsed, [declaredName]);
-                return new Called(Returned(state, end, own, at), Declared(declaration, declaredName, at), null) { Left = end.Variables };
-            }
-
-            return new Called(Returned(state, end, own, at), end.Results, null, rows) { Left = end.Variables };
-        }
-
-        return new Called(Returned(state, end, own, at), end.Results, null) { Left = end.Variables };
-    }
-
-    /// <summary>The results declared for a procedure that isn't all read, by the config file or its own <c>haruspex.results</c>; null where none are.</summary>
-    private ResultTrack? Stated(ObjectName? name, SourceLocation at)
-    {
-        if (name is not { } called || summaries.Declared(called) is not var (procedure, results))
-            return null;
-        declaredUsed = Walked.Union(declaredUsed, [procedure]);
-        return Declared(results, procedure, at);
+        // Under INSERT … EXEC, a call inside the callee that is not followed sends it rows not known here.
+        return new Called(Returned(state, end, own, at), end.Results, null, inserting ? walked.Unread : null) { Left = end.Variables };
     }
 
     /// <summary>

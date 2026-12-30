@@ -28,6 +28,13 @@ internal sealed record CallContext(EquatableMap<LocalName, TempTable> Temps, boo
     /// </summary>
     public EquatableMap<JsonSlotKey, UnknownShape> Unchecked { get; init; } = [];
 
+    /// <summary>
+    /// Whether a call further out declares its result sets (<c>WITH RESULT SETS</c>), so that the server may refuse a set this procedure sends, or a
+    /// statement, and send it down a path no direct call takes. Then, and under <see cref="Inserting"/>, results declared for a procedure say nothing of
+    /// what it sends: docs/decisions/0287-declared-results-say-what-a-direct-call-returns.md.
+    /// </summary>
+    public bool Held { get; init; }
+
     /// <summary>The text a call passes a parameter.</summary>
     /// <param name="Pieces">What its text is made of when it is not NULL.</param>
     /// <param name="MayBeNull">Whether it may be NULL: a parameter's value is the argument's, so it is NULL only where the argument may be.</param>

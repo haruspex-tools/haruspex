@@ -277,7 +277,7 @@ public static class ConfigCodes
     /// <summary>Declared results the inference already gives.</summary>
     public static DiagnosticCode DeclarationAgrees { get; } = new(4202, Warning, "Declared results the inference already gives");
 
-    /// <summary>Declared results of a procedure that isn't selected and that no selected procedure calls.</summary>
+    /// <summary>Declared results of a procedure that isn't selected and that nothing listed rests on.</summary>
     public static DiagnosticCode DeclarationUnused { get; } = new(4203, Warning, "Declared results nothing uses");
 
     /// <summary>A selected procedure whose result sets only a declaration can give.</summary>

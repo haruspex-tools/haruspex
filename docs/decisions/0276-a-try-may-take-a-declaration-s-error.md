@@ -34,9 +34,8 @@ declaration further out too, even for a set refused because there were too many
 `EXEC (N'…')` or `sp_executesql`, which has no name to declare, the calling procedure's (`A_set_of_a_call_that_is_not_read_is_sure_to_arrive_only_where_the_call_declares_none`). What it costs is that
 the server no longer converts the values.
 
-Declared results don't make a set certain while the call keeps the clause. They say which sets arrive, not how many were refused in the callee before one, and each of those used a place, so a right set may be one too
-many (`Declared_results_do_not_say_how_many_places_were_used`). For the same reason a column declared `NOT NULL` is never null only where the callee's results say so of every set that may have moved into its place
-(`A_place_used_in_the_callee_moves_a_set_that_may_hold_a_null_into_the_next_one`). And they name no SQL type: a `json`, an `xml` or a `sql_variant` column is truthfully declared a string, a `sql_variant` a number too, and the server refuses each
+Declared results don't make a set certain while the call keeps the clause. They say what a direct call returns, not how many sets were refused in the callee before one, and each of those used a place, so a right set may be one too
+many (`Declared_results_do_not_say_how_many_places_were_used`). Nor do they make a column never null there ([decision 0287](0287-declared-results-say-what-a-direct-call-returns.md)). And they name no SQL type: a `json`, an `xml` or a `sql_variant` column is truthfully declared a string, a `sql_variant` a number too, and the server refuses each
 for a `varchar`. The calling procedure's results can't be declared there either: haruspex infers them, so a declaration that the set is always there disagrees (HAR4201,
 `Declaring_the_caller_s_results_does_not_make_a_set_held_to_a_declaration_certain`).
 

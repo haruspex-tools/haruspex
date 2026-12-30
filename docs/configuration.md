@@ -776,14 +776,34 @@ exits as before (the `check` command will fail it).
   result sets to its caller, and the caller's IR lists that claim (an override with `via`). What it does to temporary tables
   is not known either way, so after a call of it they are unknown. A declaration that no selected procedure uses is a
   warning.
+- **They say what a direct call returns**: `EXEC` of the procedure, with nothing that holds or stores its result sets. A call under `WITH RESULT SETS` or `INSERT … EXEC` takes nothing from them, nor does
+  one inside a procedure that such a call runs. SQL Server may raise an error in the procedure there that a direct call never raises, and its `CATCH` may then send something else
+  ([decision 0287](decisions/0287-declared-results-say-what-a-direct-call-returns.md)). To have a declaration type a call, leave `WITH RESULT SETS` out of it.
+- **They must cover a call that fails**, if it sent result sets first. A caller that takes the error keeps those sets:
+
+  ```sql
+  CREATE PROCEDURE sales.sync @dry bit AS
+  EXEC sp_executesql N'
+      IF @dry = 1 BEGIN
+          SELECT CAST(NULL AS int) AS order_id;
+          THROW 50001, ''not run'', 1;
+      END;
+      SELECT 1 AS order_id;', N'@dry bit', @dry;
+  GO
+  CREATE PROCEDURE sales.try_sync AS
+  BEGIN TRY EXEC sales.sync 1; END TRY
+  BEGIN CATCH PRINT 'not run'; END CATCH;
+  ```
+
+  `sales.try_sync` succeeds and returns a row whose `order_id` is NULL. So `order_id` is declared `["integer", "null"]`, though every call of `sales.sync` that succeeds gives a number.
 - **A declaration of results haruspex can infer** is an error when it disagrees, naming where, and a warning when it agrees,
   so it can be removed. They are compared as far as a declaration can say: how many result sets, each one's encoding and
   whether it may be absent, and in every value its kind, its keys, and whether it may be null or left out. To correct part of
   inferred results, use `paths` instead; `paths` and `results` can't be used together.
 - **`INSERT … EXEC` staging.** A call whose results go into a temporary table (`INSERT INTO #t EXEC …`) and isn't followed
   (dynamic SQL, or a procedure running it) leaves every temporary table unknown, because it could change any of them. A
-  declaration of the procedure called doesn't change that: it says what the procedure returns, not what it does to
-  temporary tables. `generate` warns of each such call, naming it; to type the values read back from the table, override
+  declaration of the procedure called doesn't change that: it says what a direct call returns, not what the procedure does to
+  temporary tables. A table variable keeps its declared types, and its columns may be null unless it declares them `NOT NULL`. `generate` warns of each such call, naming it; to type the values read back from the table, override
   their paths under `paths` with `type` and `import`.
 - **Declared results are checked at runtime**, like everything else: the generated validator rejects output that doesn't
   fit the declaration, so a wrong one fails loudly on real data.

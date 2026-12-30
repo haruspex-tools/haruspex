@@ -328,6 +328,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// <summary>Whether a procedure calls a REST endpoint, itself or through others (<see cref="ProcedureCalls.CallsRest"/>).</summary>
     public bool CallsRest(ObjectName name) => procedures.CallsRest(name);
 
+    /// <summary>The procedures with declared results that the bodies read call.</summary>
+    public CalledDeclarations CalledDeclarations { get; init; } = new();
+
     /// <summary>The declaration of a procedure's results, if there is one, with the name it is declared by.</summary>
     public (ObjectName Name, DeclaredResults Results)? Declared(ObjectName name) => procedures.Declared(name);
 

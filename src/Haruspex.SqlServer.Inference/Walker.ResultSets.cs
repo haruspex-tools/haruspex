@@ -44,16 +44,15 @@ internal sealed partial class Walker
     /// callee leaves or returns from reaches a CATCH that way.
     /// </summary>
     /// <param name="partly">Whether the callee isn't all read, so that what it sends is known only in part (<see cref="IsPartlyRead"/>).</param>
-    /// <param name="stated">Where it isn't, the results declared for it, if any are.</param>
     /// <param name="undone">Whether the call is an <c>INSERT … EXEC</c>'s own, whose rows an error takes with it.</param>
-    private Called CallDeclared(Walked walked, ResultTrack declared, bool partly, ResultTrack? stated, FlowState state, ImmutableHashSet<LocalName> own, bool undone, bool needEscapes, string call, string callee, SourceLocation at)
+    private Called CallDeclared(Walked walked, ResultTrack declared, bool partly, FlowState state, ImmutableHashSet<LocalName> own, bool undone, bool needEscapes, string call, string callee, SourceLocation at)
     {
         var end = walked.End;
 
         // The callee's own columns say which NULLs the declaration lets through, on the paths that fail too, whose rows were sent before the error.
         var returned = walked.Escapes.Concat(end is null ? [] : [end]).Select(e => e.Results).ToList();
         // Where a part of it isn't read, which column lands in which declared one isn't known either.
-        var given = partly ? DeclaredUnread(declared, stated, call, at) : declared.Changed((i, set) => LettingThrough(set, field => Reasons(returned.SelectMany(r => i < r.Positions.Count ? r.Positions[i] : ProducedList.Empty), field, set, call, at)));
+        var given = partly ? DeclaredUnread(declared, call, at) : declared.Changed((i, set) => LettingThrough(set, field => Reasons(returned.SelectMany(r => i < r.Positions.Count ? r.Positions[i] : ProducedList.Empty), field, set, call, at)));
         if (needEscapes)
         {
             var sent = Sent(state, (partly ? given : Held(given, returned.Aggregate(ResultTrack.None, (all, r) => all.Join(r)), returns: false, call, callee, at)).Prefixes());
@@ -182,23 +181,14 @@ internal sealed partial class Walker
 
     /// <summary>
     /// The declared sets of a call whose callee isn't read: each <c>NOT NULL</c> column may hold a NULL that is let through, since the query may be one that
-    /// gives it, and each set may be missing, since a <c>TRY</c> not seen may take the error of one that doesn't match. Where the callee's results are declared, by
-    /// the config file or its <c>haruspex.results</c>, that declaration says which of its columns are never null, and no more: it says which sets arrive, not how many
-    /// were refused in the callee before one, each of which used a place here. So a declared set may hold any of the callee's up to its own place.
+    /// gives it, and each set may be missing, since a <c>TRY</c> not seen may take the error of one that doesn't match. Results
+    /// declared for the callee don't change that: they say what a direct call returns (docs/decisions/0287-declared-results-say-what-a-direct-call-returns.md).
     /// </summary>
-    private static ResultTrack DeclaredUnread(ResultTrack declared, ResultTrack? stated, string call, SourceLocation at)
+    private static ResultTrack DeclaredUnread(ResultTrack declared, string call, SourceLocation at)
     {
-        var sets = declared.Changed((i, set) =>
-        {
-            var width = Fields(set.Shape)?.Count;
-            return LettingThrough(set, field => stated is not null && i < stated.Positions.Count && stated.Positions.Take(i + 1).SelectMany(p => p).All(p => NeverNull(p.Result, field, width)) ? NullReasons.None : NotRead(call, at));
-        });
+        var sets = declared.Changed((_, set) => LettingThrough(set, _ => NotRead(call, at)));
         EquatableArray<IrNullReason> why = [Refused($"what {call} sends isn't known, and SQL Server refuses a result set that doesn't match its declaration, an error a TRY there may take", at)];
         return ResultTrack.Of(sets.Positions.Select(p => p.Each(r => r with { ErrorMayBeTaken = true, RefusedBecause = why })), sets.Counts, mayUseMore: true);
-
-        // A FOR JSON query's text is never null, and a set of another width is refused.
-        static bool NeverNull(ResultShape sent, int field, int? width) =>
-            sent.Encoding == IrEncoding.Json || (Fields(sent.Shape) is { } fields && (fields.Count != width || fields[field].NullableBecause.Count == 0));
     }
 
     /// <summary>

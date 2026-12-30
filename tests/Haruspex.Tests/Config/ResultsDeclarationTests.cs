@@ -298,12 +298,13 @@ public class ResultsDeclarationTests
         var run = Apply($$"""{ "schemas": { "rpt": { "include": ["staged_in_a_variable"] } }, "procedures": { "rpt.search": { {{SearchRows}} } } }""", "rpt.staged_in_a_variable");
 
         var doc = run.Document;
-        Assert.Empty(run.Problems);
+        // The rows may come from a path no direct call takes, so the declaration says nothing of them, and the warning says that it does nothing.
+        Assert.Contains("HAR4203", Assert.Single(run.Problems), StringComparison.Ordinal);
+        Assert.Contains("every call of it that haruspex reads is under WITH RESULT SETS or INSERT … EXEC, there or in a caller, where declared results have no effect.", run.Problems[0], StringComparison.Ordinal);
         Assert.DoesNotContain(doc.Unknowns, u => u.Object == "rpt.staged_in_a_variable");
         var fields = Fields(doc, doc.Objects.Single().Results!.Single().Type);
-        Assert.False(fields.Single(f => f.Name == "item_id").Nullable);
-        Assert.True(fields.Single(f => f.Name == "label").Nullable);
-        Assert.Equal([new IrOverride("rpt.staged_in_a_variable", "results", IrOverrideSetting.Results, "the filter is SQL the caller builds") { Via = "rpt.search" }], doc.Overrides);
+        Assert.Equal(["item_id", "label"], fields.Where(f => f.Nullable).Select(f => f.Name));
+        Assert.Empty(doc.Overrides);
     }
 
     [Fact]
@@ -370,7 +371,7 @@ public class ResultsDeclarationTests
             """, "rpt.list_items");
 
         Assert.Equal(
-            ["haruspex.json:1:19: warning HAR4203: procedures[\"audit.write_log\"]: the declared results are not used: audit.write_log is not selected, and no selected procedure calls it."],
+            ["haruspex.json:1:19: warning HAR4203: procedures[\"audit.write_log\"]: the declared results are not used: audit.write_log is not selected, and haruspex reads no call of it in what is selected."],
             run.Problems);
     }
 

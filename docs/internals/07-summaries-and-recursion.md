@@ -247,7 +247,11 @@ time, and no call graph is built. A cycle shows up instead on the stack of walks
 walked (`ProcedureCalls.Follow`) marks that walk as recursive, and every walk above it as resting on an assumption, so that
 none of them is cached.
 
-The recursive call is not walked again. At first it is assumed to return nothing (the path through the call ends), then to
+One call of a procedure already being walked is walked on its own, as if it were another procedure: a call held to `WITH RESULT SETS`, its own or a caller's, where the walk isn't. Declared results
+say nothing there ([decision 0287](../decisions/0287-declared-results-say-what-a-direct-call-returns.md)), so what is assumed of the direct walk doesn't hold for it. Every call further in is held too, so
+there are at most two walks of one procedure at a time.
+
+Any other recursive call is not walked again. At first it is assumed to return nothing (the path through the call ends), then to
 return what the last walk returned, until a walk returns what was assumed. One thing is harder than for functions: a
 procedure may write a temporary table before calling itself, so the recursive call may start from wider tables than the
 outer one. The walk starts from the join of both, and starts again whenever a call widens them. A walk that returns what

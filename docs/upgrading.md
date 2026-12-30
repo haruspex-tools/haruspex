@@ -207,6 +207,10 @@ examples of what 0.1.0 does, not all of it:
   union of them all. The same goes for a procedure haruspex reads, where a set
   sent inside a `TRY` doesn't match its declaration. The way out for what haruspex can't read is to leave out `WITH RESULT SETS` and declare the results in the config file ([`results`](configuration.md#declared-results-results)): the called
   procedure's or, for a direct `EXEC (N'…')` or `sp_executesql`, those of the procedure that runs it. Declaring them and keeping the clause isn't enough ([decision 0276](decisions/0276-a-try-may-take-a-declaration-s-error.md)).
+- **Declared results no longer make a column never null under `WITH RESULT SETS` or `INSERT … EXEC`.** They say what a direct call of the procedure returns, and under those clauses it may take another path and send a NULL. So a
+  column the call declares `NOT NULL`, or one of a table variable that `INSERT … EXEC` fills, may now be null where only a declaration of the called procedure's results said otherwise. A declaration that
+  only such calls use now gets the warning [HAR4203](diagnostics/HAR4203.md). The way out is to leave `WITH RESULT SETS` out of the call, so that the declaration types it. For a value read back from a table variable, override its
+  path with `"nullable": false` and why, where the data rules out null ([decision 0287](decisions/0287-declared-results-say-what-a-direct-call-returns.md)).
 - **Two warnings no longer come from a loop or a recursion that isn't read to its end yet:** that a JSON path never finds a value ([HAR2102](diagnostics/HAR2102.md)), where a later pass finds one, and that every
   call fails ([HAR2105](diagnostics/HAR2105.md)), where a procedure that calls itself does send the declared sets. Neither is given any more, even where it is true, of
   what is inside a loop that returns a result set or runs dynamic SQL, inside a procedure whose recursion never settles, or in a
