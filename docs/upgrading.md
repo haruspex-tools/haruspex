@@ -204,7 +204,8 @@ examples of what 0.1.0 does, not all of it:
   ran. SQL Server ran it and stored the rows ([decision 0270](decisions/0270-a-callee-not-all-read-can-only-send-more-sets.md)).
 - **Two warnings no longer come from a loop or a recursion that isn't read to its end yet:** that a JSON path never finds a value ([HAR2102](diagnostics/HAR2102.md)), where a later pass finds one, and that every
   call fails ([HAR2105](diagnostics/HAR2105.md)), where a procedure that calls itself does send the declared sets. Neither is given any more, even where it is true, of
-  what is inside a loop that returns a result set or runs dynamic SQL, or inside a procedure whose recursion never settles
+  what is inside a loop that returns a result set or runs dynamic SQL, inside a procedure whose recursion never settles, or in a
+  body with a `GOTO` that jumps back
   ([decision 0282](decisions/0282-a-warning-comes-only-from-the-reading-that-settled.md)).
 - **The warning of a declared result column that is too narrow** ([HAR2104](diagnostics/HAR2104.md)) says what SQL Server does with each pair of types. No type changes. It
   no longer says that JSON text is cut by a declared type as long as its own, or that a `money` or a `float` may not fit a string long enough for it.

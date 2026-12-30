@@ -23,6 +23,16 @@ public partial class QueryFileTests
     }
 
     [Fact]
+    public void A_path_that_a_jump_back_reads_again_is_not_said_never_to_be_there() => Assert.DoesNotContain(
+        Generated("""
+            DECLARE @j nvarchar(max) = (SELECT 1 AS a FOR JSON PATH, WITHOUT_ARRAY_WRAPPER), @i int = 0, @x nvarchar(50);
+            again: SET @x = JSON_VALUE(@j, '$.b'); SET @j = (SELECT 'x' AS b FOR JSON PATH, WITHOUT_ARRAY_WRAPPER); SET @i += 1;
+            IF @i < 3 GOTO again;
+            SELECT @x AS x;
+            """).Diagnostics,
+        d => d.Code.ToString() == "HAR2102");
+
+    [Fact]
     public void A_sets_comment_is_read_in_order_where_it_is_written()
     {
         var file = QueryFileReader.Parse(TwoSets, "q.sql").Expected();

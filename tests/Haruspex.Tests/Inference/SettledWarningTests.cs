@@ -95,6 +95,30 @@ public class SettledWarningTests
     public void A_call_that_always_fails_is_not_warned_of_in_a_loop_or_a_recursion_that_makes_the_results_unknown(string body, bool warned) =>
         Assert.Equal(warned, Codes("CREATE PROCEDURE dbo.one AS SELECT 'a' AS v;", $"CREATE PROCEDURE dbo.p @n int AS {body}").Contains("HAR2105"));
 
+    [Theory]
+    [InlineData("again: SET @x = JSON_VALUE(@j, '$.b'); SET @j = " + B + "; SET @i += 1; IF @i < 3 GOTO again;")]
+    [InlineData("again: SET @x = JSON_VALUE(@j, '$.b'); EXEC (N'PRINT 1'); SET @j = " + B + "; SET @i += 1; IF @i < 3 GOTO again;")]
+    [InlineData("again: IF @i = 1 SET @x = (SELECT r.v FROM dbo.reads_b(@j) AS r); SET @j = " + B + "; SET @i += 1; IF @i < 3 BEGIN PRINT 'x'; GOTO again; END;")]
+    public void A_path_that_a_jump_back_reads_again_is_not_said_never_to_be_there(string body) => Assert.Empty(Codes(
+        ReadsB,
+        $"CREATE PROCEDURE dbo.p AS DECLARE @j nvarchar(max) = {A}, @i int = 0, @x nvarchar(50); {body} SELECT @x AS x;"));
+
+    [Fact]
+    public void A_function_that_jumps_back_is_not_said_never_to_find_a_path() => Assert.Empty(Codes(
+        $"CREATE FUNCTION dbo.f () RETURNS @r TABLE (v nvarchar(50) NULL) AS BEGIN DECLARE @j nvarchar(max) = {A}, @i int = 0; again: INSERT @r SELECT JSON_VALUE(@j, '$.b'); SET @j = {B}; SET @i += 1; IF @i < 3 GOTO again; RETURN; END;",
+        $"CREATE FUNCTION dbo.s () RETURNS nvarchar(50) AS BEGIN DECLARE @j nvarchar(max) = {A}, @i int = 0, @x nvarchar(50); again: SET @x = JSON_VALUE(@j, '$.b'); SET @j = {B}; SET @i += 1; IF @i < 3 GOTO again; RETURN @x; END;",
+        "CREATE PROCEDURE dbo.p AS SELECT f.v, dbo.s() AS s FROM dbo.f() AS f;"));
+
+    // Whatever comes back to a label, dbo.one sends one set and @j has no key c. The body is read once, so which warnings of it stay true isn't known.
+    [Theory]
+    [InlineData("again: " + TwoOfOne + " IF @i < 3 GOTO again;", null)]
+    [InlineData("again: SET @x = JSON_VALUE(@j, '$.c'); IF @i < 3 GOTO again;", null)]
+    [InlineData("IF @i = 0 GOTO done; " + TwoOfOne + " done:", "HAR2105")]
+    [InlineData("SET @x = JSON_VALUE(@j, '$.c'); IF @i = 0 GOTO done; SET @i = 1; done:", "HAR2102")]
+    public void Only_a_body_with_no_jump_back_is_warned_of_what_never_happens(string body, string? code) => Assert.Equal(code is null ? [] : [code], Codes(
+        "CREATE PROCEDURE dbo.one AS SELECT 'a' AS v;",
+        $"CREATE PROCEDURE dbo.p AS DECLARE @j nvarchar(max) = {A}, @i int = 0, @x nvarchar(50); {body} SELECT @x AS x;"));
+
     [Fact]
     public void A_recursion_that_never_settles_is_not_said_to_fail() => Assert.Empty(Codes(
         $"CREATE PROCEDURE dbo.p @n int AS IF @n = 0 BEGIN SELECT 'a' AS v; RETURN; END; IF @n = 1 BEGIN EXEC dbo.p 0 WITH RESULT SETS ({Set}, {Set}, {Set}); RETURN; END; EXEC dbo.p 0; SELECT 'b' AS v;"));

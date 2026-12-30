@@ -93,6 +93,14 @@ internal sealed class WarningLog(List<Diagnostic> given)
         return iteration;
     }
 
+    /// <summary>Reads a text once that may run again from what this reading doesn't know, giving only the warnings that stay true.</summary>
+    public T Once<T>(Func<T> work)
+    {
+        var (result, warnings) = Holding(work);
+        Again(warnings.Where(w => !w.OfNone));
+        return result;
+    }
+
     /// <summary>Works out a result that is kept, with its warnings and without giving them, since what is given each time may name other places than the work did (<see cref="Summaries.Recorded"/>).</summary>
     public (T Result, IReadOnlyList<Held> Warnings) Holding<T>(Func<T> work)
     {

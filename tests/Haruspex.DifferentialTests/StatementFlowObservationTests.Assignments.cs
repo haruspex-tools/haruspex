@@ -80,6 +80,7 @@ public partial class StatementFlowObservationTests
             UNION ALL SELECT c.n + 1, @b, CAST(JSON_VALUE(c.j, '$.b') AS nvarchar(4000)) FROM c WHERE c.n < 3)
         SELECT @x = MAX(c.x) FROM c;
         """)]
+    [InlineData("again: SET @x = JSON_VALUE(@j, '$.b'); SET @j = @b; SET @i += 1; IF @i < 3 GOTO again;")]
     public async Task A_path_that_only_a_later_pass_finds_has_a_value(string body) => Assert.Equal("x: found", (await Run(
         ["CREATE FUNCTION dbo.obs_reads_b (@j nvarchar(max)) RETURNS TABLE AS RETURN SELECT JSON_VALUE(@j, '$.b') AS v;"],
         $"""

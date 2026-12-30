@@ -36,6 +36,12 @@ internal sealed class BodyLabels : TSqlFragmentVisitor
     /// </summary>
     public LabelStatement? Of(GoToStatement jump) => Named(jump) is [var (label, _)] ? label : null;
 
+    /// <summary>
+    /// Whether a <c>GOTO</c> may jump back, so that statements read once may run again from a state no walk reads. It is asked of the text, since a walk may stop
+    /// before it reaches the jump.
+    /// </summary>
+    public bool MayRepeat => jumps.Keys.Any(jump => Named(jump).Any(l => l.Label.StartOffset < jump.StartOffset));
+
     private List<(LabelStatement Label, StatementList? In)> Named(GoToStatement jump) =>
         [.. labels.Where(l => NameComparison.Server.May(l.Label.Value.TrimEnd(':'), jump.LabelName.Value))];
 

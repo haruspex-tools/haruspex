@@ -193,6 +193,15 @@ internal sealed partial class Walker
     {
         // A body may be read inside another's: a call's inside its caller's (ViewSummaries says what else finds a chain that is too deep).
         RuntimeHelpers.EnsureSufficientExecutionStack();
+        labels = BodyLabels.Of(statements);
+
+        // A GOTO that jumps back makes a loop that is read once at most, so what this walk never finds a later pass may (decision 0282).
+        return labels.MayRepeat ? summaries.Warnings.Once(() => WalkBody(parameters, statements, returnTable, undecided)) : WalkBody(parameters, statements, returnTable, undecided);
+    }
+
+    /// <summary><see cref="Walk(IReadOnlyList{Parameter}, StatementList, DeclaredTable, IReadOnlyDictionary{LocalName, UnknownShape})"/>, giving every warning it finds.</summary>
+    private Walked WalkBody(IReadOnlyList<Parameter> parameters, StatementList statements, DeclaredTable? returnTable, IReadOnlyDictionary<LocalName, UnknownShape>? undecided)
+    {
         // Declarations are compiled, not run, so binding reads them from the whole body first (BodyDeclarations).
         var declarations = binder.Declarations(parameters, statements, returnTable);
         var start = new List<KeyValuePair<LocalName, Value>>();
@@ -237,7 +246,6 @@ internal sealed partial class Walker
         }
 
         body = statements;
-        labels = BodyLabels.Of(statements);
         foreach (var variable in declarations.Variables)
         {
             var name = variable.Name;
