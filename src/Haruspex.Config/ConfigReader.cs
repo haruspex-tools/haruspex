@@ -969,7 +969,9 @@ public static class ConfigReader
             {
                 null => null,
 
-                // As if not declared: the entry's name and sets still stand.
+                // As if not declared: the entry's name and sets still stand, and one that held nothing else is no entry, since one for a
+                // procedure that isn't selected may hold results alone (docs/decisions/0289-a-schema-is-read-by-the-draft-it-names.md).
+                { Unread: true } when settings is { Name: null, Sets: null } => null,
                 { Unread: true } => new InferredResultsOverride(named, member.Name, settings.Name, settings.Paths, at, settings.NameAt) { Sets = settings.Sets, SetsAt = settings.SetsAt },
                 var declared => new DeclaredResultsOverride(named, member.Name, settings.Name, declared, at, settings.NameAt) { Sets = settings.Sets, SetsAt = settings.SetsAt },
             };

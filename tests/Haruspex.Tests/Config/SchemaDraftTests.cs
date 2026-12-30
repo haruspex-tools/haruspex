@@ -340,6 +340,41 @@ public class SchemaDraftTests
         Assert.All(problems, p => Assert.Contains("HAR3153", p, StringComparison.Ordinal));
     }
 
+    /// <summary>The problems of declaring results under <c>procedures</c> for one that isn't selected, where only <c>shop.p</c> is, and whether the run goes on.</summary>
+    private static (bool Inferred, string[] Problems) Unselected(string procedure, string dialect, string beside = "")
+    {
+        using var dir = new TempDirectory();
+        dir.File("db/objects.sql", Sql);
+        dir.File("db/p.sql", $"CREATE PROCEDURE shop.p AS EXEC {procedure};");
+        var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
+        var config = $$"""{ "procedures": { "{{procedure}}": { {{beside}} "why": "it sends one row", "results": { "rowset": { "$schema": "{{dialect}}", "type": "object", "properties": { "a": { "type": "integer" } } } } } } }""";
+        var read = ConfigReader.Read(Encoding.UTF8.GetBytes(config), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
+        var inferred = project.Infer([.. project.Procedures.Where(p => p.ToString() == "shop.p")], read.Expected());
+        return (inferred is Succeeded<IrDocument>, [.. read.Diagnostics.Concat(inferred.Diagnostics).Select(d => d.Code.ToString()).Where(c => c != "HAR4204")]);
+    }
+
+    [Theory]
+    [InlineData("sys.sp_who")]
+    [InlineData("shop.apply_plan")]
+    public void Results_in_a_dialect_not_read_do_nothing_for_a_procedure_not_selected(string procedure)
+    {
+        var (inferred, problems) = Unselected(procedure, Own);
+
+        Assert.True(inferred);
+        Assert.Equal(["HAR3153"], problems);
+        Assert.True(Unselected(procedure, "http://json-schema.org/draft-07/schema#").Inferred);
+    }
+
+    [Theory]
+    [InlineData("sys.sp_who", "\"name\": \"Who\",", "HAR4101")]
+    [InlineData("shop.apply_plan", "\"name\": \"Apply\",", "HAR4102")]
+    [InlineData("shop.apply_plan", "\"sets\": [\"rows\"],", "HAR4102")]
+    public void A_name_beside_them_is_refused_for_a_procedure_not_selected_as_beside_any_results(string procedure, string beside, string code)
+    {
+        Assert.Equal(["HAR3153", code], Unselected(procedure, Own, beside).Problems);
+        Assert.Equal([code], Unselected(procedure, "http://json-schema.org/draft-07/schema#", beside).Problems);
+    }
+
     [Theory]
     [InlineData(""" "results": { "json": "plan.json" }, "why": "a CLR procedure" """)]
     [InlineData(""" "results": { "rowset": "plan.json" }, "why": "a CLR procedure", "name": "ApplyPlan" """)]
