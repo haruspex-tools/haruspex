@@ -1,0 +1,96 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:kiosk.labels",
+      "kind": "procedure",
+      "name": "kiosk.labels",
+      "definitions": [
+        {
+          "at": "procedures/labels.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kiosk.list_stalls",
+      "kind": "procedure",
+      "name": "kiosk.list_stalls",
+      "definitions": [
+        {
+          "at": "procedures/list_stalls.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kiosk.stall",
+      "kind": "table",
+      "name": "kiosk.stall",
+      "definitions": [
+        {
+          "at": "tables/stall.sql:6:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kiosk.stall_card",
+      "kind": "procedure",
+      "name": "kiosk.stall_card",
+      "definitions": [
+        {
+          "at": "procedures/stall_card.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:kiosk.whoami",
+      "kind": "procedure",
+      "name": "kiosk.whoami",
+      "definitions": [
+        {
+          "at": "procedures/whoami.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:kiosk.labels",
+      "kind": "reads",
+      "to": "object:kiosk.stall",
+      "sites": [
+        {
+          "at": "procedures/labels.sql:5:46",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kiosk.list_stalls",
+      "kind": "reads",
+      "to": "object:kiosk.stall",
+      "sites": [
+        {
+          "at": "procedures/list_stalls.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kiosk.stall_card",
+      "kind": "reads",
+      "to": "object:kiosk.stall",
+      "sites": [
+        {
+          "at": "procedures/stall_card.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

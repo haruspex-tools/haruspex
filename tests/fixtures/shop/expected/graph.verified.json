@@ -1,0 +1,292 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:shop.basket",
+      "kind": "table",
+      "name": "shop.basket",
+      "definitions": [
+        {
+          "at": "tables/basket.sql:7:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.basket_line",
+      "kind": "table",
+      "name": "shop.basket_line",
+      "definitions": [
+        {
+          "at": "tables/basket.sql:14:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.basket_line#",
+      "kind": "procedure",
+      "name": "shop.basket_line#",
+      "definitions": [
+        {
+          "at": "procedures/basket_line#.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.customer",
+      "kind": "table",
+      "name": "shop.customer",
+      "definitions": [
+        {
+          "at": "tables/basket.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.customer_order",
+      "kind": "table",
+      "name": "shop.customer_order",
+      "definitions": [
+        {
+          "at": "tables/order_line.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.get_basket",
+      "kind": "procedure",
+      "name": "shop.get_basket",
+      "definitions": [
+        {
+          "at": "procedures/get_basket.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.list_products",
+      "kind": "procedure",
+      "name": "shop.list_products",
+      "definitions": [
+        {
+          "at": "procedures/list_products.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.order_line",
+      "kind": "table",
+      "name": "shop.order_line",
+      "definitions": [
+        {
+          "at": "tables/order_line.sql:8:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.order_summary",
+      "kind": "procedure",
+      "name": "shop.order_summary",
+      "definitions": [
+        {
+          "at": "procedures/order_summary.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.product",
+      "kind": "table",
+      "name": "shop.product",
+      "definitions": [
+        {
+          "at": "tables/product.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.recalculate_internal",
+      "kind": "procedure",
+      "name": "shop.recalculate_internal",
+      "definitions": [
+        {
+          "at": "procedures/recalculate_internal.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop_admin.purge_baskets",
+      "kind": "procedure",
+      "name": "shop_admin.purge_baskets",
+      "definitions": [
+        {
+          "at": "procedures/purge.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop_admin.report_sales",
+      "kind": "procedure",
+      "name": "shop_admin.report_sales",
+      "definitions": [
+        {
+          "at": "procedures/report_sales.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop_admin.report_stock",
+      "kind": "procedure",
+      "name": "shop_admin.report_stock",
+      "definitions": [
+        {
+          "at": "procedures/report_stock.sql:3:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:shop.basket_line#",
+      "kind": "reads",
+      "to": "object:shop.basket_line",
+      "sites": [
+        {
+          "at": "procedures/basket_line#.sql:12:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.get_basket",
+      "kind": "reads",
+      "to": "object:shop.basket",
+      "sites": [
+        {
+          "at": "procedures/get_basket.sql:20:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.get_basket",
+      "kind": "reads",
+      "to": "object:shop.basket_line",
+      "sites": [
+        {
+          "at": "procedures/get_basket.sql:14:17",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.get_basket",
+      "kind": "reads",
+      "to": "object:shop.customer",
+      "sites": [
+        {
+          "at": "procedures/get_basket.sql:21:11",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.get_basket",
+      "kind": "reads",
+      "to": "object:shop.product",
+      "sites": [
+        {
+          "at": "procedures/get_basket.sql:15:17",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.list_products",
+      "kind": "reads",
+      "to": "object:shop.product",
+      "sites": [
+        {
+          "at": "procedures/list_products.sql:12:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.order_summary",
+      "kind": "reads",
+      "to": "object:shop.customer_order",
+      "sites": [
+        {
+          "at": "procedures/order_summary.sql:12:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.order_summary",
+      "kind": "reads",
+      "to": "object:shop.order_line",
+      "sites": [
+        {
+          "at": "procedures/order_summary.sql:13:11",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.recalculate_internal",
+      "kind": "reads",
+      "to": "object:shop.basket_line",
+      "sites": [
+        {
+          "at": "procedures/recalculate_internal.sql:6:31",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop_admin.purge_baskets",
+      "kind": "writes",
+      "to": "object:shop.basket_line",
+      "sites": [
+        {
+          "at": "procedures/purge.sql:4:13",
+          "certainty": "sure",
+          "operations": [
+            "delete"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:shop_admin.report_sales",
+      "kind": "reads",
+      "to": "object:shop.product",
+      "sites": [
+        {
+          "at": "procedures/report_sales.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop_admin.report_stock",
+      "kind": "reads",
+      "to": "object:shop.product",
+      "sites": [
+        {
+          "at": "procedures/report_stock.sql:9:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/report_stock.sql:14:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

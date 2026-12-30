@@ -1,0 +1,282 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:loom.check_drafts",
+      "kind": "procedure",
+      "name": "loom.check_drafts",
+      "definitions": [
+        {
+          "at": "procedures/check_drafts.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:loom.colour_summary",
+      "kind": "procedure",
+      "name": "loom.colour_summary",
+      "definitions": [
+        {
+          "at": "procedures/colour_summary.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:loom.count_threads",
+      "kind": "procedure",
+      "name": "loom.count_threads",
+      "definitions": [
+        {
+          "at": "procedures/count_threads.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:loom.get_pattern",
+      "kind": "procedure",
+      "name": "loom.get_pattern",
+      "definitions": [
+        {
+          "at": "procedures/get_pattern.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:loom.get_pattern_json",
+      "kind": "procedure",
+      "name": "loom.get_pattern_json",
+      "definitions": [
+        {
+          "at": "procedures/get_pattern_json.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:loom.list_ends",
+      "kind": "procedure",
+      "name": "loom.list_ends",
+      "definitions": [
+        {
+          "at": "procedures/list_ends.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:loom.list_threading",
+      "kind": "procedure",
+      "name": "loom.list_threading",
+      "definitions": [
+        {
+          "at": "procedures/list_threading.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:loom.pattern",
+      "kind": "table",
+      "name": "loom.pattern",
+      "definitions": [
+        {
+          "at": "tables/pattern.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:loom.pattern_facts",
+      "kind": "procedure",
+      "name": "loom.pattern_facts",
+      "definitions": [
+        {
+          "at": "procedures/pattern_facts.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:loom.read_card",
+      "kind": "procedure",
+      "name": "loom.read_card",
+      "definitions": [
+        {
+          "at": "procedures/read_card.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:loom.save_draft",
+      "kind": "procedure",
+      "name": "loom.save_draft",
+      "definitions": [
+        {
+          "at": "procedures/save_draft.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:loom.thread_colours",
+      "kind": "procedure",
+      "name": "loom.thread_colours",
+      "definitions": [
+        {
+          "at": "procedures/thread_colours.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "xml:dbo.card_schema",
+      "kind": "xml-schema-collection",
+      "name": "dbo.card_schema",
+      "definitions": [
+        {
+          "at": "tables/card_schema.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "xml:loom.draft_schema",
+      "kind": "xml-schema-collection",
+      "name": "loom.draft_schema",
+      "definitions": [
+        {
+          "at": "tables/draft_schema.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:loom.check_drafts",
+      "kind": "reads",
+      "to": "object:loom.pattern",
+      "sites": [
+        {
+          "at": "procedures/check_drafts.sql:7:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:loom.check_drafts",
+      "kind": "references",
+      "to": "xml:loom.draft_schema",
+      "sites": [
+        {
+          "at": "procedures/check_drafts.sql:4:24",
+          "certainty": "sure",
+          "searched": [
+            "loom"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:loom.colour_summary",
+      "kind": "reads",
+      "to": "object:loom.pattern",
+      "sites": [
+        {
+          "at": "procedures/colour_summary.sql:4:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:loom.count_threads",
+      "kind": "reads",
+      "to": "object:loom.pattern",
+      "sites": [
+        {
+          "at": "procedures/count_threads.sql:6:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:loom.get_pattern",
+      "kind": "reads",
+      "to": "object:loom.pattern",
+      "sites": [
+        {
+          "at": "procedures/get_pattern.sql:3:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:loom.get_pattern_json",
+      "kind": "reads",
+      "to": "object:loom.pattern",
+      "sites": [
+        {
+          "at": "procedures/get_pattern_json.sql:3:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:loom.list_threading",
+      "kind": "reads",
+      "to": "object:loom.pattern",
+      "sites": [
+        {
+          "at": "procedures/list_threading.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:loom.pattern_facts",
+      "kind": "reads",
+      "to": "object:loom.pattern",
+      "sites": [
+        {
+          "at": "procedures/pattern_facts.sql:22:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:loom.save_draft",
+      "kind": "writes",
+      "to": "object:loom.pattern",
+      "sites": [
+        {
+          "at": "procedures/save_draft.sql:3:12",
+          "certainty": "sure",
+          "operations": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:loom.thread_colours",
+      "kind": "reads",
+      "to": "object:loom.pattern",
+      "sites": [
+        {
+          "at": "procedures/thread_colours.sql:9:25",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    {
+      "in": "object:loom.read_card",
+      "at": "procedures/read_card.sql:3:6",
+      "reason": "system-procedure",
+      "scope": "any"
+    },
+    {
+      "in": "object:loom.read_card",
+      "at": "procedures/read_card.sql:14:6",
+      "reason": "system-procedure",
+      "scope": "any"
+    }
+  ],
+  "unread": []
+}

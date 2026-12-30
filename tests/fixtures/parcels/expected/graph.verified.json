@@ -1,0 +1,362 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:parcels.claimed_options",
+      "kind": "procedure",
+      "name": "parcels.claimed_options",
+      "definitions": [
+        {
+          "at": "procedures/claimed_options.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:parcels.get_parcel",
+      "kind": "procedure",
+      "name": "parcels.get_parcel",
+      "definitions": [
+        {
+          "at": "procedures/get_parcel.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:parcels.modified_options",
+      "kind": "procedure",
+      "name": "parcels.modified_options",
+      "definitions": [
+        {
+          "at": "procedures/modified_options.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:parcels.options_by_view",
+      "kind": "procedure",
+      "name": "parcels.options_by_view",
+      "definitions": [
+        {
+          "at": "procedures/options_by_view.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:parcels.options_of",
+      "kind": "function",
+      "name": "parcels.options_of",
+      "definitions": [
+        {
+          "at": "functions/options_of.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:parcels.options_of_one",
+      "kind": "procedure",
+      "name": "parcels.options_of_one",
+      "definitions": [
+        {
+          "at": "procedures/options_of_one.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:parcels.options_text",
+      "kind": "procedure",
+      "name": "parcels.options_text",
+      "definitions": [
+        {
+          "at": "procedures/options_text.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:parcels.parcel",
+      "kind": "table",
+      "name": "parcels.parcel",
+      "definitions": [
+        {
+          "at": "tables/parcel.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:parcels.parcel_feed",
+      "kind": "procedure",
+      "name": "parcels.parcel_feed",
+      "definitions": [
+        {
+          "at": "procedures/parcel_feed.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:parcels.parcel_options",
+      "kind": "view",
+      "name": "parcels.parcel_options",
+      "definitions": [
+        {
+          "at": "views/parcel_options.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:parcels.parcel_paths",
+      "kind": "procedure",
+      "name": "parcels.parcel_paths",
+      "definitions": [
+        {
+          "at": "procedures/parcel_paths.sql:6:1"
+        }
+      ]
+    },
+    {
+      "id": "object:parcels.quote_options",
+      "kind": "procedure",
+      "name": "parcels.quote_options",
+      "definitions": [
+        {
+          "at": "procedures/quote_options.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:parcels.routes",
+      "kind": "procedure",
+      "name": "parcels.routes",
+      "definitions": [
+        {
+          "at": "procedures/routes.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:parcels.staged_options",
+      "kind": "procedure",
+      "name": "parcels.staged_options",
+      "definitions": [
+        {
+          "at": "procedures/staged_options.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:parcels.staged_routes",
+      "kind": "procedure",
+      "name": "parcels.staged_routes",
+      "definitions": [
+        {
+          "at": "procedures/staged_routes.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:parcels.claimed_options",
+      "kind": "reads",
+      "to": "object:parcels.parcel",
+      "sites": [
+        {
+          "at": "procedures/claimed_options.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.claimed_options",
+      "kind": "writes",
+      "to": "object:parcels.parcel",
+      "sites": [
+        {
+          "at": "procedures/claimed_options.sql:7:6",
+          "certainty": "sure",
+          "operations": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.get_parcel",
+      "kind": "reads",
+      "to": "object:parcels.parcel",
+      "sites": [
+        {
+          "at": "procedures/get_parcel.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.modified_options",
+      "kind": "reads",
+      "to": "object:parcels.parcel",
+      "sites": [
+        {
+          "at": "procedures/modified_options.sql:13:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.options_by_view",
+      "kind": "reads",
+      "to": "object:parcels.parcel_options",
+      "sites": [
+        {
+          "at": "procedures/options_by_view.sql:4:59",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.options_of",
+      "kind": "reads",
+      "to": "object:parcels.parcel",
+      "sites": [
+        {
+          "at": "functions/options_of.sql:5:35",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.options_of_one",
+      "kind": "executes",
+      "to": "object:parcels.options_of",
+      "sites": [
+        {
+          "at": "procedures/options_of_one.sql:5:52",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.options_of_one",
+      "kind": "reads",
+      "to": "object:parcels.parcel",
+      "sites": [
+        {
+          "at": "procedures/options_of_one.sql:4:57",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.options_text",
+      "kind": "reads",
+      "to": "object:parcels.parcel",
+      "sites": [
+        {
+          "at": "procedures/options_text.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.parcel_feed",
+      "kind": "reads",
+      "to": "object:parcels.parcel",
+      "sites": [
+        {
+          "at": "procedures/parcel_feed.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.parcel_options",
+      "kind": "reads",
+      "to": "object:parcels.parcel",
+      "sites": [
+        {
+          "at": "views/parcel_options.sql:3:36",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.parcel_paths",
+      "kind": "reads",
+      "to": "object:parcels.parcel",
+      "sites": [
+        {
+          "at": "procedures/parcel_paths.sql:21:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/parcel_paths.sql:26:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/parcel_paths.sql:31:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/parcel_paths.sql:36:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.routes",
+      "kind": "reads",
+      "to": "object:parcels.parcel",
+      "sites": [
+        {
+          "at": "procedures/routes.sql:4:34",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.staged_options",
+      "kind": "reads",
+      "to": "object:parcels.parcel",
+      "sites": [
+        {
+          "at": "procedures/staged_options.sql:5:77",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.staged_routes",
+      "kind": "executes",
+      "to": "object:parcels.routes",
+      "sites": [
+        {
+          "at": "procedures/staged_routes.sql:5:45",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:parcels.staged_routes",
+      "kind": "references",
+      "to": "object:parcels.staged_routes",
+      "sites": [
+        {
+          "at": "procedures/staged_routes.sql:6:55",
+          "certainty": "possible",
+          "in": "temporary-table"
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    {
+      "in": "object:parcels.staged_routes",
+      "at": "procedures/staged_routes.sql:6:55",
+      "reason": "caller-table",
+      "scope": "any"
+    }
+  ],
+  "unread": []
+}

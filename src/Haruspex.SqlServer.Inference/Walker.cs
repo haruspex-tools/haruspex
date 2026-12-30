@@ -534,7 +534,7 @@ internal sealed partial class Walker
             case DeleteStatement delete:
                 return Modify(delete, delete.DeleteSpecification, delete.DeleteSpecification.FromClause, delete.DeleteSpecification.WhereClause?.SearchCondition, delete.WithCtesAndXmlNamespaces, DmlEvents.Delete, state, (_, head) => head);
             case MergeStatement merge:
-                return Modify(merge, merge.MergeSpecification, null, null, merge.WithCtesAndXmlNamespaces, FiredTriggers.MergeEvents(merge.MergeSpecification), state, (target, head) => Merge(merge, target, head));
+                return Modify(merge, merge.MergeSpecification, null, null, merge.WithCtesAndXmlNamespaces, MergeEvents.Of(merge.MergeSpecification), state, (target, head) => Merge(merge, target, head));
 
             // TRUNCATE fires no trigger (observed: Truncate_does_not_fire_a_delete_trigger) and returns nothing, and removing
             // rows changes nothing a column may hold.

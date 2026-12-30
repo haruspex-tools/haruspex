@@ -1,0 +1,244 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:billing.call_api",
+      "kind": "procedure",
+      "name": "billing.call_api",
+      "definitions": [
+        {
+          "at": "procedures/call_api.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:billing.get_plan",
+      "kind": "procedure",
+      "name": "billing.get_plan",
+      "definitions": [
+        {
+          "at": "procedures/get_plan.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:billing.get_plan_v2",
+      "kind": "procedure",
+      "name": "billing.get_plan_v2",
+      "definitions": [
+        {
+          "at": "procedures/get_plan_v2.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:billing.linked_page",
+      "kind": "procedure",
+      "name": "billing.linked_page",
+      "definitions": [
+        {
+          "at": "procedures/linked_page.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:billing.list_invoices",
+      "kind": "procedure",
+      "name": "billing.list_invoices",
+      "definitions": [
+        {
+          "at": "procedures/list_invoices.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:billing.list_plans",
+      "kind": "procedure",
+      "name": "billing.list_plans",
+      "definitions": [
+        {
+          "at": "procedures/list_plans.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:billing.plan_link",
+      "kind": "table",
+      "name": "billing.plan_link",
+      "definitions": [
+        {
+          "at": "tables/plan_link.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:billing.plan_summary",
+      "kind": "procedure",
+      "name": "billing.plan_summary",
+      "definitions": [
+        {
+          "at": "procedures/plan_summary.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:billing.plans_by_tier",
+      "kind": "procedure",
+      "name": "billing.plans_by_tier",
+      "definitions": [
+        {
+          "at": "procedures/plans_by_tier.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:sys.sp_invoke_external_rest_endpoint",
+      "name": "sys.sp_invoke_external_rest_endpoint",
+      "origin": "system"
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:billing.call_api",
+      "kind": "executes",
+      "to": "object:sys.sp_invoke_external_rest_endpoint",
+      "sites": [
+        {
+          "at": "procedures/call_api.sql:5:6",
+          "certainty": "possible"
+        }
+      ]
+    },
+    {
+      "from": "object:billing.get_plan",
+      "kind": "executes",
+      "to": "object:billing.call_api",
+      "sites": [
+        {
+          "at": "procedures/get_plan.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:billing.get_plan_v2",
+      "kind": "executes",
+      "to": "object:sys.sp_invoke_external_rest_endpoint",
+      "sites": [
+        {
+          "at": "procedures/get_plan_v2.sql:5:6",
+          "certainty": "possible"
+        }
+      ]
+    },
+    {
+      "from": "object:billing.linked_page",
+      "kind": "executes",
+      "to": "object:sys.sp_invoke_external_rest_endpoint",
+      "sites": [
+        {
+          "at": "procedures/linked_page.sql:4:6",
+          "certainty": "possible"
+        }
+      ]
+    },
+    {
+      "from": "object:billing.linked_page",
+      "kind": "reads",
+      "to": "object:billing.plan_link",
+      "sites": [
+        {
+          "at": "procedures/linked_page.sql:3:75",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:billing.list_invoices",
+      "kind": "executes",
+      "to": "object:sys.sp_invoke_external_rest_endpoint",
+      "sites": [
+        {
+          "at": "procedures/list_invoices.sql:5:6",
+          "certainty": "possible"
+        }
+      ]
+    },
+    {
+      "from": "object:billing.list_plans",
+      "kind": "executes",
+      "to": "object:billing.call_api",
+      "sites": [
+        {
+          "at": "procedures/list_plans.sql:3:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:billing.plan_summary",
+      "kind": "executes",
+      "to": "object:sys.sp_invoke_external_rest_endpoint",
+      "sites": [
+        {
+          "at": "procedures/plan_summary.sql:6:16",
+          "certainty": "possible"
+        }
+      ]
+    },
+    {
+      "from": "object:billing.plans_by_tier",
+      "kind": "executes",
+      "to": "object:sys.sp_invoke_external_rest_endpoint",
+      "sites": [
+        {
+          "at": "procedures/plans_by_tier.sql:6:6",
+          "certainty": "possible"
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    {
+      "in": "object:billing.call_api",
+      "at": "procedures/call_api.sql:5:6",
+      "reason": "system-procedure",
+      "scope": "any"
+    },
+    {
+      "in": "object:billing.get_plan_v2",
+      "at": "procedures/get_plan_v2.sql:5:6",
+      "reason": "system-procedure",
+      "scope": "any"
+    },
+    {
+      "in": "object:billing.linked_page",
+      "at": "procedures/linked_page.sql:4:6",
+      "reason": "system-procedure",
+      "scope": "any"
+    },
+    {
+      "in": "object:billing.list_invoices",
+      "at": "procedures/list_invoices.sql:5:6",
+      "reason": "system-procedure",
+      "scope": "any"
+    },
+    {
+      "in": "object:billing.plan_summary",
+      "at": "procedures/plan_summary.sql:6:16",
+      "reason": "system-procedure",
+      "scope": "any"
+    },
+    {
+      "in": "object:billing.plans_by_tier",
+      "at": "procedures/plans_by_tier.sql:6:6",
+      "reason": "system-procedure",
+      "scope": "any"
+    }
+  ],
+  "unread": []
+}

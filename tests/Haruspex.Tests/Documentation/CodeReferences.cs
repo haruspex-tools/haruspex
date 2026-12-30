@@ -109,6 +109,8 @@ internal sealed partial class CodeReferences
         typeof(SqlServer.Syntax.SyntaxReader).Assembly,
         typeof(SqlScriptFolder).Assembly,
         typeof(SqlServer.Semantics.Binder).Assembly,
+        typeof(GraphDocument.DependencyGraph).Assembly,
+        typeof(SqlServer.Graph.ObjectGraph).Assembly,
         typeof(IrInference).Assembly,
         typeof(IrDocument).Assembly,
         typeof(HaruspexConfig).Assembly,

@@ -1,0 +1,779 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:mart.bowl_price",
+      "kind": "view",
+      "name": "mart.bowl_price",
+      "definitions": [
+        {
+          "at": "views/price_views.sql:16:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.customer",
+      "kind": "table",
+      "name": "mart.customer",
+      "definitions": [
+        {
+          "at": "tables/customer.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.customer_activity",
+      "kind": "procedure",
+      "name": "mart.customer_activity",
+      "definitions": [
+        {
+          "at": "procedures/customer_activity.sql:5:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.customer_contact",
+      "kind": "view",
+      "name": "mart.customer_contact",
+      "definitions": [
+        {
+          "at": "views/customer_contact.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.customer_purchases",
+      "kind": "procedure",
+      "name": "mart.customer_purchases",
+      "definitions": [
+        {
+          "at": "procedures/customer_purchases.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.customer_tree",
+      "kind": "procedure",
+      "name": "mart.customer_tree",
+      "definitions": [
+        {
+          "at": "procedures/customer_tree.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.get_purchase",
+      "kind": "procedure",
+      "name": "mart.get_purchase",
+      "definitions": [
+        {
+          "at": "procedures/get_purchase.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.last_purchase",
+      "kind": "procedure",
+      "name": "mart.last_purchase",
+      "definitions": [
+        {
+          "at": "procedures/last_purchase.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.list_products",
+      "kind": "procedure",
+      "name": "mart.list_products",
+      "definitions": [
+        {
+          "at": "procedures/list_products.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.list_purchases",
+      "kind": "procedure",
+      "name": "mart.list_purchases",
+      "definitions": [
+        {
+          "at": "procedures/list_purchases.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.open_contacts",
+      "kind": "procedure",
+      "name": "mart.open_contacts",
+      "definitions": [
+        {
+          "at": "procedures/open_contacts.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.open_purchase",
+      "kind": "view",
+      "name": "mart.open_purchase",
+      "definitions": [
+        {
+          "at": "views/open_purchase.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.open_purchase_by_id",
+      "kind": "procedure",
+      "name": "mart.open_purchase_by_id",
+      "definitions": [
+        {
+          "at": "procedures/open_purchase_by_id.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.open_purchase_contact",
+      "kind": "view",
+      "name": "mart.open_purchase_contact",
+      "definitions": [
+        {
+          "at": "views/open_purchase_contact.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.price",
+      "kind": "table",
+      "name": "mart.price",
+      "definitions": [
+        {
+          "at": "tables/price.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.price_all",
+      "kind": "view",
+      "name": "mart.price_all",
+      "definitions": [
+        {
+          "at": "views/price_views.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.price_now",
+      "kind": "view",
+      "name": "mart.price_now",
+      "definitions": [
+        {
+          "at": "views/price_views.sql:9:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.price_versions",
+      "kind": "procedure",
+      "name": "mart.price_versions",
+      "definitions": [
+        {
+          "at": "procedures/price_versions.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.product",
+      "kind": "table",
+      "name": "mart.product",
+      "definitions": [
+        {
+          "at": "tables/product.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.product_all",
+      "kind": "view",
+      "name": "mart.product_all",
+      "definitions": [
+        {
+          "at": "views/product_all.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.product_sizes",
+      "kind": "procedure",
+      "name": "mart.product_sizes",
+      "definitions": [
+        {
+          "at": "procedures/product_sizes.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.purchase",
+      "kind": "table",
+      "name": "mart.purchase",
+      "definitions": [
+        {
+          "at": "tables/purchase.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.purchase_line",
+      "kind": "table",
+      "name": "mart.purchase_line",
+      "definitions": [
+        {
+          "at": "tables/purchase_line.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.purchase_line_detail",
+      "kind": "view",
+      "name": "mart.purchase_line_detail",
+      "definitions": [
+        {
+          "at": "views/purchase_line_detail.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.purchase_lines",
+      "kind": "procedure",
+      "name": "mart.purchase_lines",
+      "definitions": [
+        {
+          "at": "procedures/purchase_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.purchase_overview",
+      "kind": "procedure",
+      "name": "mart.purchase_overview",
+      "definitions": [
+        {
+          "at": "procedures/purchase_overview.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.purchase_summary",
+      "kind": "view",
+      "name": "mart.purchase_summary",
+      "definitions": [
+        {
+          "at": "views/purchase_summary.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:mart.purchases_json",
+      "kind": "procedure",
+      "name": "mart.purchases_json",
+      "definitions": [
+        {
+          "at": "procedures/purchases_json.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:mart.bowl_price",
+      "kind": "reads",
+      "to": "object:mart.price",
+      "sites": [
+        {
+          "at": "views/price_views.sql:19:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.customer_activity",
+      "kind": "reads",
+      "to": "object:mart.customer",
+      "sites": [
+        {
+          "at": "procedures/customer_activity.sql:13:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/customer_activity.sql:23:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.customer_activity",
+      "kind": "reads",
+      "to": "object:mart.purchase",
+      "sites": [
+        {
+          "at": "procedures/customer_activity.sql:16:10",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/customer_activity.sql:26:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.customer_contact",
+      "kind": "reads",
+      "to": "object:mart.customer",
+      "sites": [
+        {
+          "at": "views/customer_contact.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.customer_purchases",
+      "kind": "reads",
+      "to": "object:mart.customer",
+      "sites": [
+        {
+          "at": "procedures/customer_purchases.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.customer_purchases",
+      "kind": "reads",
+      "to": "object:mart.purchase",
+      "sites": [
+        {
+          "at": "procedures/customer_purchases.sql:14:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.customer_tree",
+      "kind": "reads",
+      "to": "object:mart.customer",
+      "sites": [
+        {
+          "at": "procedures/customer_tree.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.customer_tree",
+      "kind": "reads",
+      "to": "object:mart.purchase",
+      "sites": [
+        {
+          "at": "procedures/customer_tree.sql:16:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.customer_tree",
+      "kind": "reads",
+      "to": "object:mart.purchase_line",
+      "sites": [
+        {
+          "at": "procedures/customer_tree.sql:20:22",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.get_purchase",
+      "kind": "reads",
+      "to": "object:mart.product",
+      "sites": [
+        {
+          "at": "procedures/get_purchase.sql:23:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.get_purchase",
+      "kind": "reads",
+      "to": "object:mart.purchase",
+      "sites": [
+        {
+          "at": "procedures/get_purchase.sql:14:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.get_purchase",
+      "kind": "reads",
+      "to": "object:mart.purchase_line",
+      "sites": [
+        {
+          "at": "procedures/get_purchase.sql:17:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.last_purchase",
+      "kind": "reads",
+      "to": "object:mart.customer",
+      "sites": [
+        {
+          "at": "procedures/last_purchase.sql:12:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.last_purchase",
+      "kind": "reads",
+      "to": "object:mart.purchase",
+      "sites": [
+        {
+          "at": "procedures/last_purchase.sql:15:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.list_products",
+      "kind": "reads",
+      "to": "object:mart.product_all",
+      "sites": [
+        {
+          "at": "procedures/list_products.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.list_purchases",
+      "kind": "reads",
+      "to": "object:mart.product",
+      "sites": [
+        {
+          "at": "procedures/list_purchases.sql:16:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.list_purchases",
+      "kind": "reads",
+      "to": "object:mart.purchase",
+      "sites": [
+        {
+          "at": "procedures/list_purchases.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.list_purchases",
+      "kind": "reads",
+      "to": "object:mart.purchase_line",
+      "sites": [
+        {
+          "at": "procedures/list_purchases.sql:15:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.open_contacts",
+      "kind": "reads",
+      "to": "object:mart.open_purchase_contact",
+      "sites": [
+        {
+          "at": "procedures/open_contacts.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.open_purchase",
+      "kind": "reads",
+      "to": "object:mart.purchase",
+      "sites": [
+        {
+          "at": "views/open_purchase.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.open_purchase_by_id",
+      "kind": "reads",
+      "to": "object:mart.open_purchase",
+      "sites": [
+        {
+          "at": "procedures/open_purchase_by_id.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.open_purchase_contact",
+      "kind": "reads",
+      "to": "object:mart.customer_contact",
+      "sites": [
+        {
+          "at": "views/open_purchase_contact.sql:6:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.open_purchase_contact",
+      "kind": "reads",
+      "to": "object:mart.open_purchase",
+      "sites": [
+        {
+          "at": "views/open_purchase_contact.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.price_all",
+      "kind": "reads",
+      "to": "object:mart.price",
+      "sites": [
+        {
+          "at": "views/price_views.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.price_now",
+      "kind": "reads",
+      "to": "object:mart.price",
+      "sites": [
+        {
+          "at": "views/price_views.sql:12:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.price_versions",
+      "kind": "reads",
+      "to": "object:mart.bowl_price",
+      "sites": [
+        {
+          "at": "procedures/price_versions.sql:14:22",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/price_versions.sql:18:35",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.price_versions",
+      "kind": "reads",
+      "to": "object:mart.price",
+      "sites": [
+        {
+          "at": "procedures/price_versions.sql:7:22",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.price_versions",
+      "kind": "reads",
+      "to": "object:mart.price_all",
+      "sites": [
+        {
+          "at": "procedures/price_versions.sql:9:22",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.price_versions",
+      "kind": "reads",
+      "to": "object:mart.price_now",
+      "sites": [
+        {
+          "at": "procedures/price_versions.sql:11:22",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.price_versions",
+      "kind": "reads",
+      "to": "object:mart.product",
+      "sites": [
+        {
+          "at": "procedures/price_versions.sql:17:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.product_all",
+      "kind": "reads",
+      "to": "object:mart.product",
+      "sites": [
+        {
+          "at": "views/product_all.sql:5:6",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "object:mart.product_sizes",
+      "kind": "reads",
+      "to": "object:mart.product",
+      "sites": [
+        {
+          "at": "procedures/product_sizes.sql:12:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchase_line_detail",
+      "kind": "reads",
+      "to": "object:mart.purchase",
+      "sites": [
+        {
+          "at": "views/purchase_line_detail.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchase_line_detail",
+      "kind": "reads",
+      "to": "object:mart.purchase_line",
+      "sites": [
+        {
+          "at": "views/purchase_line_detail.sql:6:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchase_lines",
+      "kind": "reads",
+      "to": "object:mart.purchase_line_detail",
+      "sites": [
+        {
+          "at": "procedures/purchase_lines.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchase_overview",
+      "kind": "reads",
+      "to": "object:mart.purchase_summary",
+      "sites": [
+        {
+          "at": "procedures/purchase_overview.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchase_summary",
+      "kind": "reads",
+      "to": "object:mart.customer",
+      "sites": [
+        {
+          "at": "views/purchase_summary.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchase_summary",
+      "kind": "reads",
+      "to": "object:mart.product",
+      "sites": [
+        {
+          "at": "views/purchase_summary.sql:16:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchase_summary",
+      "kind": "reads",
+      "to": "object:mart.purchase",
+      "sites": [
+        {
+          "at": "views/purchase_summary.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchase_summary",
+      "kind": "reads",
+      "to": "object:mart.purchase_line",
+      "sites": [
+        {
+          "at": "views/purchase_summary.sql:12:53",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchases_json",
+      "kind": "reads",
+      "to": "object:mart.customer",
+      "sites": [
+        {
+          "at": "procedures/purchases_json.sql:12:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchases_json",
+      "kind": "reads",
+      "to": "object:mart.purchase",
+      "sites": [
+        {
+          "at": "procedures/purchases_json.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:mart.purchases_json",
+      "kind": "reads",
+      "to": "object:mart.purchase_line",
+      "sites": [
+        {
+          "at": "procedures/purchases_json.sql:16:14",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

@@ -1,0 +1,190 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:chk.legacy_tag",
+      "kind": "table",
+      "name": "chk.legacy_tag",
+      "definitions": [
+        {
+          "at": "tables/legacy_tag.sql:5:1"
+        }
+      ]
+    },
+    {
+      "id": "object:chk.legacy_tags",
+      "kind": "procedure",
+      "name": "chk.legacy_tags",
+      "definitions": [
+        {
+          "at": "procedures/legacy_tags.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:chk.list_tickets",
+      "kind": "procedure",
+      "name": "chk.list_tickets",
+      "definitions": [
+        {
+          "at": "procedures/list_tickets.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:chk.owner",
+      "kind": "table",
+      "name": "chk.owner",
+      "definitions": [
+        {
+          "at": "tables/owner.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:chk.owner_by_name",
+      "kind": "procedure",
+      "name": "chk.owner_by_name",
+      "definitions": [
+        {
+          "at": "procedures/owner_by_name.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:chk.ticket",
+      "kind": "table",
+      "name": "chk.ticket",
+      "definitions": [
+        {
+          "at": "tables/ticket.sql:7:1"
+        }
+      ]
+    },
+    {
+      "id": "object:chk.ticket_event",
+      "kind": "table",
+      "name": "chk.ticket_event",
+      "definitions": [
+        {
+          "at": "tables/ticket_event.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:chk.ticket_rows",
+      "kind": "procedure",
+      "name": "chk.ticket_rows",
+      "definitions": [
+        {
+          "at": "procedures/ticket_rows.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "type:chk.pct",
+      "kind": "type",
+      "name": "chk.pct",
+      "definitions": [
+        {
+          "at": "tables/types.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "type:chk.short_code",
+      "kind": "type",
+      "name": "chk.short_code",
+      "definitions": [
+        {
+          "at": "tables/types.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:chk.legacy_tags",
+      "kind": "reads",
+      "to": "object:chk.legacy_tag",
+      "sites": [
+        {
+          "at": "procedures/legacy_tags.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:chk.list_tickets",
+      "kind": "reads",
+      "to": "object:chk.owner",
+      "sites": [
+        {
+          "at": "procedures/list_tickets.sql:39:11",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:chk.list_tickets",
+      "kind": "reads",
+      "to": "object:chk.ticket",
+      "sites": [
+        {
+          "at": "procedures/list_tickets.sql:38:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:chk.list_tickets",
+      "kind": "reads",
+      "to": "object:chk.ticket_event",
+      "sites": [
+        {
+          "at": "procedures/list_tickets.sql:33:17",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:chk.owner_by_name",
+      "kind": "reads",
+      "to": "object:chk.owner",
+      "sites": [
+        {
+          "at": "procedures/owner_by_name.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:chk.ticket_rows",
+      "kind": "reads",
+      "to": "object:chk.owner",
+      "sites": [
+        {
+          "at": "procedures/ticket_rows.sql:29:11",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:chk.ticket_rows",
+      "kind": "reads",
+      "to": "object:chk.ticket",
+      "sites": [
+        {
+          "at": "procedures/ticket_rows.sql:28:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

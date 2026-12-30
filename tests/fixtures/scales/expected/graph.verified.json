@@ -1,0 +1,102 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:yard.charge_fee",
+      "kind": "procedure",
+      "name": "yard.charge_fee",
+      "definitions": [
+        {
+          "at": "procedures/charge_fee.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:yard.count_axles",
+      "kind": "procedure",
+      "name": "yard.count_axles",
+      "definitions": [
+        {
+          "at": "procedures/count_axles.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:yard.count_bays",
+      "kind": "procedure",
+      "name": "yard.count_bays",
+      "definitions": [
+        {
+          "at": "procedures/count_bays.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:yard.count_pallets",
+      "kind": "procedure",
+      "name": "yard.count_pallets",
+      "definitions": [
+        {
+          "at": "procedures/count_pallets.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:yard.log_drift",
+      "kind": "procedure",
+      "name": "yard.log_drift",
+      "definitions": [
+        {
+          "at": "procedures/log_drift.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:yard.log_tare",
+      "kind": "procedure",
+      "name": "yard.log_tare",
+      "definitions": [
+        {
+          "at": "procedures/log_tare.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:yard.price_ticket",
+      "kind": "procedure",
+      "name": "yard.price_ticket",
+      "definitions": [
+        {
+          "at": "procedures/price_ticket.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:yard.read_gauge",
+      "kind": "procedure",
+      "name": "yard.read_gauge",
+      "definitions": [
+        {
+          "at": "procedures/read_gauge.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:yard.weigh_load",
+      "kind": "procedure",
+      "name": "yard.weigh_load",
+      "definitions": [
+        {
+          "at": "procedures/weigh_load.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [],
+  "unresolved": [],
+  "unread": []
+}

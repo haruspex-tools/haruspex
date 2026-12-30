@@ -1,0 +1,674 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:bom.component",
+      "kind": "table",
+      "name": "bom.component",
+      "definitions": [
+        {
+          "at": "tables/component.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bom.components",
+      "kind": "function",
+      "name": "bom.components",
+      "definitions": [
+        {
+          "at": "functions/components.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bom.get_assembly",
+      "kind": "procedure",
+      "name": "bom.get_assembly",
+      "definitions": [
+        {
+          "at": "procedures/get_assembly.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bom.list_parts",
+      "kind": "procedure",
+      "name": "bom.list_parts",
+      "definitions": [
+        {
+          "at": "procedures/list_parts.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bom.part",
+      "kind": "table",
+      "name": "bom.part",
+      "definitions": [
+        {
+          "at": "tables/part.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bom.parts_by_name",
+      "kind": "function",
+      "name": "bom.parts_by_name",
+      "definitions": [
+        {
+          "at": "functions/parts_by_name.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bom.parts_in_a_list",
+      "kind": "function",
+      "name": "bom.parts_in_a_list",
+      "definitions": [
+        {
+          "at": "functions/parts_in_a_list.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bom.parts_or_note",
+      "kind": "function",
+      "name": "bom.parts_or_note",
+      "definitions": [
+        {
+          "at": "functions/parts_or_note.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bom.rows_by_name",
+      "kind": "function",
+      "name": "bom.rows_by_name",
+      "definitions": [
+        {
+          "at": "functions/rows_by_name.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bom.show_nested",
+      "kind": "procedure",
+      "name": "bom.show_nested",
+      "definitions": [
+        {
+          "at": "procedures/show_nested.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:cat.category",
+      "kind": "table",
+      "name": "cat.category",
+      "definitions": [
+        {
+          "at": "tables/category.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:cat.category_contents",
+      "kind": "function",
+      "name": "cat.category_contents",
+      "definitions": [
+        {
+          "at": "functions/category_contents.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:cat.category_tree",
+      "kind": "function",
+      "name": "cat.category_tree",
+      "definitions": [
+        {
+          "at": "functions/category_tree.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:cat.category_within",
+      "kind": "function",
+      "name": "cat.category_within",
+      "definitions": [
+        {
+          "at": "functions/category_within.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:cat.get_category",
+      "kind": "procedure",
+      "name": "cat.get_category",
+      "definitions": [
+        {
+          "at": "procedures/get_category.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:cat.item",
+      "kind": "table",
+      "name": "cat.item",
+      "definitions": [
+        {
+          "at": "tables/item.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:cat.item_card",
+      "kind": "function",
+      "name": "cat.item_card",
+      "definitions": [
+        {
+          "at": "functions/item_card.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:cat.item_label",
+      "kind": "function",
+      "name": "cat.item_label",
+      "definitions": [
+        {
+          "at": "functions/item_label.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:cat.item_rows",
+      "kind": "procedure",
+      "name": "cat.item_rows",
+      "definitions": [
+        {
+          "at": "procedures/item_rows.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:cat.item_tag",
+      "kind": "function",
+      "name": "cat.item_tag",
+      "definitions": [
+        {
+          "at": "functions/item_tag.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:cat.list_items",
+      "kind": "procedure",
+      "name": "cat.list_items",
+      "definitions": [
+        {
+          "at": "procedures/list_items.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:bom.components",
+      "kind": "executes",
+      "to": "object:bom.components",
+      "sites": [
+        {
+          "at": "functions/components.sql:14:27",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.components",
+      "kind": "reads",
+      "to": "object:bom.component",
+      "sites": [
+        {
+          "at": "functions/components.sql:15:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.components",
+      "kind": "reads",
+      "to": "object:bom.part",
+      "sites": [
+        {
+          "at": "functions/components.sql:16:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.get_assembly",
+      "kind": "executes",
+      "to": "object:bom.components",
+      "sites": [
+        {
+          "at": "procedures/get_assembly.sql:10:19",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.get_assembly",
+      "kind": "reads",
+      "to": "object:bom.part",
+      "sites": [
+        {
+          "at": "procedures/get_assembly.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.list_parts",
+      "kind": "executes",
+      "to": "object:bom.components",
+      "sites": [
+        {
+          "at": "procedures/list_parts.sql:8:19",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.list_parts",
+      "kind": "reads",
+      "to": "object:bom.part",
+      "sites": [
+        {
+          "at": "procedures/list_parts.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.parts_by_name",
+      "kind": "executes",
+      "to": "object:bom.parts_by_name",
+      "sites": [
+        {
+          "at": "functions/parts_by_name.sql:9:58",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.parts_by_name",
+      "kind": "reads",
+      "to": "object:bom.component",
+      "sites": [
+        {
+          "at": "functions/parts_by_name.sql:10:18",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.parts_by_name",
+      "kind": "reads",
+      "to": "object:bom.part",
+      "sites": [
+        {
+          "at": "functions/parts_by_name.sql:10:42",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.parts_in_a_list",
+      "kind": "executes",
+      "to": "object:bom.parts_in_a_list",
+      "sites": [
+        {
+          "at": "functions/parts_in_a_list.sql:9:45",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.parts_in_a_list",
+      "kind": "reads",
+      "to": "object:bom.component",
+      "sites": [
+        {
+          "at": "functions/parts_in_a_list.sql:10:18",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.parts_in_a_list",
+      "kind": "reads",
+      "to": "object:bom.part",
+      "sites": [
+        {
+          "at": "functions/parts_in_a_list.sql:10:42",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.parts_or_note",
+      "kind": "executes",
+      "to": "object:bom.parts_or_note",
+      "sites": [
+        {
+          "at": "functions/parts_or_note.sql:10:68",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.parts_or_note",
+      "kind": "reads",
+      "to": "object:bom.component",
+      "sites": [
+        {
+          "at": "functions/parts_or_note.sql:13:18",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.parts_or_note",
+      "kind": "reads",
+      "to": "object:bom.part",
+      "sites": [
+        {
+          "at": "functions/parts_or_note.sql:13:42",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.rows_by_name",
+      "kind": "executes",
+      "to": "object:bom.rows_by_name",
+      "sites": [
+        {
+          "at": "functions/rows_by_name.sql:9:73",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.rows_by_name",
+      "kind": "reads",
+      "to": "object:bom.component",
+      "sites": [
+        {
+          "at": "functions/rows_by_name.sql:10:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.rows_by_name",
+      "kind": "reads",
+      "to": "object:bom.part",
+      "sites": [
+        {
+          "at": "functions/rows_by_name.sql:9:111",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.show_nested",
+      "kind": "executes",
+      "to": "object:bom.parts_by_name",
+      "sites": [
+        {
+          "at": "procedures/show_nested.sql:8:19",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.show_nested",
+      "kind": "executes",
+      "to": "object:bom.parts_in_a_list",
+      "sites": [
+        {
+          "at": "procedures/show_nested.sql:9:19",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.show_nested",
+      "kind": "executes",
+      "to": "object:bom.parts_or_note",
+      "sites": [
+        {
+          "at": "procedures/show_nested.sql:10:19",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.show_nested",
+      "kind": "executes",
+      "to": "object:bom.rows_by_name",
+      "sites": [
+        {
+          "at": "procedures/show_nested.sql:11:19",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bom.show_nested",
+      "kind": "executes",
+      "to": "object:cat.category_within",
+      "sites": [
+        {
+          "at": "procedures/show_nested.sql:12:19",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.category_contents",
+      "kind": "executes",
+      "to": "object:cat.category_tree",
+      "sites": [
+        {
+          "at": "functions/category_contents.sql:8:37",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.category_contents",
+      "kind": "reads",
+      "to": "object:cat.item",
+      "sites": [
+        {
+          "at": "functions/category_contents.sql:7:56",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.category_tree",
+      "kind": "executes",
+      "to": "object:cat.category_contents",
+      "sites": [
+        {
+          "at": "functions/category_tree.sql:9:27",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.category_tree",
+      "kind": "reads",
+      "to": "object:cat.category",
+      "sites": [
+        {
+          "at": "functions/category_tree.sql:10:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.category_within",
+      "kind": "executes",
+      "to": "object:cat.category_within",
+      "sites": [
+        {
+          "at": "functions/category_within.sql:8:44",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.category_within",
+      "kind": "reads",
+      "to": "object:cat.category",
+      "sites": [
+        {
+          "at": "functions/category_within.sql:9:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.get_category",
+      "kind": "executes",
+      "to": "object:cat.category_contents",
+      "sites": [
+        {
+          "at": "procedures/get_category.sql:10:19",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.get_category",
+      "kind": "executes",
+      "to": "object:cat.category_tree",
+      "sites": [
+        {
+          "at": "procedures/get_category.sql:9:19",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.get_category",
+      "kind": "reads",
+      "to": "object:cat.category",
+      "sites": [
+        {
+          "at": "procedures/get_category.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.item_card",
+      "kind": "reads",
+      "to": "object:cat.category",
+      "sites": [
+        {
+          "at": "functions/item_card.sql:10:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.item_card",
+      "kind": "reads",
+      "to": "object:cat.item",
+      "sites": [
+        {
+          "at": "functions/item_card.sql:9:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.item_rows",
+      "kind": "executes",
+      "to": "object:cat.item_card",
+      "sites": [
+        {
+          "at": "procedures/item_rows.sql:7:8",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.item_rows",
+      "kind": "reads",
+      "to": "object:cat.item",
+      "sites": [
+        {
+          "at": "procedures/item_rows.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.list_items",
+      "kind": "executes",
+      "to": "object:cat.item_card",
+      "sites": [
+        {
+          "at": "procedures/list_items.sql:7:8",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.list_items",
+      "kind": "executes",
+      "to": "object:cat.item_label",
+      "sites": [
+        {
+          "at": "procedures/list_items.sql:9:19",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.list_items",
+      "kind": "executes",
+      "to": "object:cat.item_tag",
+      "sites": [
+        {
+          "at": "procedures/list_items.sql:11:19",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:cat.list_items",
+      "kind": "reads",
+      "to": "object:cat.item",
+      "sites": [
+        {
+          "at": "procedures/list_items.sql:12:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

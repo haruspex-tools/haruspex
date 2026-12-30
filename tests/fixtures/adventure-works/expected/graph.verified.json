@@ -1,0 +1,128 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:Production.BillOfMaterials",
+      "kind": "table",
+      "name": "Production.BillOfMaterials",
+      "definitions": [
+        {
+          "at": "tables/BillOfMaterials.sql:5:1"
+        }
+      ]
+    },
+    {
+      "id": "object:Production.GetComponents",
+      "kind": "function",
+      "name": "Production.GetComponents",
+      "definitions": [
+        {
+          "at": "functions/GetComponents.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:Production.GetProductTree",
+      "kind": "procedure",
+      "name": "Production.GetProductTree",
+      "definitions": [
+        {
+          "at": "procedures/GetProductTree.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:Production.Product",
+      "kind": "table",
+      "name": "Production.Product",
+      "definitions": [
+        {
+          "at": "tables/Product.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "type:dbo.Flag",
+      "kind": "type",
+      "name": "dbo.Flag",
+      "definitions": [
+        {
+          "at": "tables/schemas.sql:5:1"
+        }
+      ]
+    },
+    {
+      "id": "type:dbo.Name",
+      "kind": "type",
+      "name": "dbo.Name",
+      "definitions": [
+        {
+          "at": "tables/schemas.sql:7:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:Production.GetComponents",
+      "kind": "executes",
+      "to": "object:Production.GetComponents",
+      "sites": [
+        {
+          "at": "functions/GetComponents.sql:12:27",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:Production.GetComponents",
+      "kind": "reads",
+      "to": "object:Production.BillOfMaterials",
+      "sites": [
+        {
+          "at": "functions/GetComponents.sql:13:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:Production.GetComponents",
+      "kind": "reads",
+      "to": "object:Production.Product",
+      "sites": [
+        {
+          "at": "functions/GetComponents.sql:14:14",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:Production.GetProductTree",
+      "kind": "executes",
+      "to": "object:Production.GetComponents",
+      "sites": [
+        {
+          "at": "procedures/GetProductTree.sql:9:19",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:Production.GetProductTree",
+      "kind": "reads",
+      "to": "object:Production.Product",
+      "sites": [
+        {
+          "at": "procedures/GetProductTree.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

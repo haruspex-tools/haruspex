@@ -245,6 +245,15 @@ whereand
 xact
 xjis
 xmlnamespaces
+checkconstraints
+checkdb
+checktable
+contig
+freetext
+indexdefrag
+readtext
+updatetext
+writetext
 
 # CTEs and UDDT (a user-defined data type), as ScriptDom's type names spell them (WithCtesAndXmlNamespaces,
 # CreateTypeUddtStatement)

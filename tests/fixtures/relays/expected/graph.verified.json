@@ -1,0 +1,199 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:io.read_lines",
+      "kind": "function",
+      "name": "io.read_lines",
+      "definitions": [
+        {
+          "at": "functions/read_lines.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:rest.get_plan",
+      "kind": "function",
+      "name": "rest.get_plan",
+      "definitions": [
+        {
+          "at": "functions/get_plan.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.plan_request",
+      "kind": "table",
+      "name": "shop.plan_request",
+      "definitions": [
+        {
+          "at": "tables/plan_request.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.plan_tiers",
+      "kind": "procedure",
+      "name": "shop.plan_tiers",
+      "definitions": [
+        {
+          "at": "procedures/plan_tiers.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.plans",
+      "kind": "procedure",
+      "name": "shop.plans",
+      "definitions": [
+        {
+          "at": "procedures/plans.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.stock",
+      "kind": "procedure",
+      "name": "shop.stock",
+      "definitions": [
+        {
+          "at": "procedures/stock.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:shop.stock_lines",
+      "kind": "procedure",
+      "name": "shop.stock_lines",
+      "definitions": [
+        {
+          "at": "procedures/stock_lines.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:shop.plan_tiers",
+      "kind": "executes",
+      "to": "object:rest.get_plan",
+      "sites": [
+        {
+          "at": "procedures/plan_tiers.sql:3:25",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.plan_tiers",
+      "kind": "reads",
+      "to": "object:shop.plan_request",
+      "sites": [
+        {
+          "at": "procedures/plan_tiers.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.plans",
+      "kind": "executes",
+      "to": "object:rest.get_plan",
+      "sites": [
+        {
+          "at": "procedures/plans.sql:3:37",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.plans",
+      "kind": "reads",
+      "to": "object:shop.plan_request",
+      "sites": [
+        {
+          "at": "procedures/plans.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.stock",
+      "kind": "executes",
+      "to": "object:io.read_lines",
+      "sites": [
+        {
+          "at": "procedures/stock.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.stock_lines",
+      "kind": "executes",
+      "to": "object:io.read_lines",
+      "sites": [
+        {
+          "at": "procedures/stock_lines.sql:5:13",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:shop.stock_lines",
+      "kind": "reads",
+      "to": "object:shop.plan_request",
+      "sites": [
+        {
+          "at": "procedures/stock_lines.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    {
+      "in": "object:rest.get_plan",
+      "at": "functions/get_plan.sql:2:1",
+      "reason": "clr-body",
+      "scope": "any"
+    },
+    {
+      "in": "object:rest.get_plan",
+      "at": "functions/get_plan.sql:2:1",
+      "reason": "missing-object",
+      "scope": "names",
+      "names": [
+        {
+          "set": "assembly",
+          "schema": null,
+          "name": "RestTools"
+        }
+      ]
+    },
+    {
+      "in": "object:io.read_lines",
+      "at": "functions/read_lines.sql:2:1",
+      "reason": "clr-body",
+      "scope": "any"
+    },
+    {
+      "in": "object:io.read_lines",
+      "at": "functions/read_lines.sql:2:1",
+      "reason": "missing-object",
+      "scope": "names",
+      "names": [
+        {
+          "set": "assembly",
+          "schema": null,
+          "name": "FileTools"
+        }
+      ]
+    }
+  ],
+  "unread": []
+}

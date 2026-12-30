@@ -9,6 +9,8 @@
     <Project Path="src/Haruspex.SqlServer.Syntax/Haruspex.SqlServer.Syntax.csproj" />
     <Project Path="src/Haruspex.SqlServer.Sources/Haruspex.SqlServer.Sources.csproj" />
     <Project Path="src/Haruspex.SqlServer.Semantics/Haruspex.SqlServer.Semantics.csproj" />
+    <Project Path="src/Haruspex.GraphDocument/Haruspex.GraphDocument.csproj" />
+    <Project Path="src/Haruspex.SqlServer.Graph/Haruspex.SqlServer.Graph.csproj" />
     <Project Path="src/Haruspex.SqlServer.Inference/Haruspex.SqlServer.Inference.csproj" />
     <Project Path="src/Haruspex.Ir/Haruspex.Ir.csproj" />
     <Project Path="src/Haruspex.Config/Haruspex.Config.csproj" />

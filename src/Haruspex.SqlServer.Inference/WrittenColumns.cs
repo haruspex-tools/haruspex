@@ -337,7 +337,7 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         if (stored.Count == 0 || Through(merge.Target, null, [.. stored.Select(s => Reference(s.Name))], names, binder, stored: true, known: null) is null)
             return null;
 
-        var events = FiredTriggers.MergeEvents(merge);
+        var events = MergeEvents.Of(merge);
         foreach (var (column, i) in stored.Select((c, i) => (c, i)))
         {
             if (stored.Take(i).FirstOrDefault(s => s.Name != column.Name && column.Repeats(s, events)) is { } earlier)

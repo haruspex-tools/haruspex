@@ -1,0 +1,104 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": {
+    "collation": "Latin1_General_100_CI_AS"
+  },
+  "nodes": [
+    {
+      "id": "object:apiary.move",
+      "kind": "procedure",
+      "name": "apiary.move",
+      "origin": "statement",
+      "definitions": [
+        {
+          "at": "a.sql:2:9"
+        },
+        {
+          "at": "a.sql:10:1"
+        }
+      ]
+    },
+    {
+      "id": "object:far.ledger.dbo.entry",
+      "name": "far.ledger.dbo.entry",
+      "server": "far",
+      "database": "ledger"
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:apiary.move",
+      "kind": "fires",
+      "to": "object:apiary.move",
+      "sites": []
+    },
+    {
+      "from": "object:apiary.move",
+      "kind": "writes",
+      "to": "object:far.ledger.dbo.entry",
+      "sites": [
+        {
+          "at": "a.sql:2:9",
+          "certainty": "sure",
+          "in": "cursor"
+        },
+        {
+          "at": "a.sql:10:1",
+          "certainty": "possible",
+          "operations": [
+            "insert",
+            "update"
+          ],
+          "searched": [
+            null,
+            "dbo"
+          ],
+          "allColumns": true,
+          "how": "MERGE"
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    {
+      "in": "object:apiary.move",
+      "at": "a.sql:2:9",
+      "reason": "missing-object",
+      "scope": "names",
+      "names": [
+        {
+          "set": "object",
+          "schema": null,
+          "name": "tidy"
+        },
+        {
+          "set": "object",
+          "schema": "dbo",
+          "name": "tidy"
+        }
+      ]
+    },
+    {
+      "in": "object:apiary.move",
+      "at": "a.sql:10:1",
+      "reason": "dynamic-sql",
+      "scope": "any"
+    }
+  ],
+  "unread": [
+    {
+      "kind": "package",
+      "name": "quay.dacpac",
+      "scope": "any"
+    },
+    {
+      "kind": "script",
+      "at": "a.sql:2:9",
+      "scope": "names",
+      "names": []
+    }
+  ]
+}

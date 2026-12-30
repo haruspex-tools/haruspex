@@ -1,0 +1,113 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:bake.brief_or_full",
+      "kind": "procedure",
+      "name": "bake.brief_or_full",
+      "definitions": [
+        {
+          "at": "procedures/brief_or_full.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bake.full_or_brief",
+      "kind": "procedure",
+      "name": "bake.full_or_brief",
+      "definitions": [
+        {
+          "at": "procedures/full_or_brief.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bake.sale",
+      "kind": "table",
+      "name": "bake.sale",
+      "definitions": [
+        {
+          "at": "tables/sale.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bake.shop",
+      "kind": "table",
+      "name": "bake.shop",
+      "definitions": [
+        {
+          "at": "tables/shop.sql:1:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:bake.brief_or_full",
+      "kind": "reads",
+      "to": "object:bake.sale",
+      "sites": [
+        {
+          "at": "procedures/brief_or_full.sql:11:32",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/brief_or_full.sql:15:42",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bake.brief_or_full",
+      "kind": "reads",
+      "to": "object:bake.shop",
+      "sites": [
+        {
+          "at": "procedures/brief_or_full.sql:12:10",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/brief_or_full.sql:16:10",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bake.full_or_brief",
+      "kind": "reads",
+      "to": "object:bake.sale",
+      "sites": [
+        {
+          "at": "procedures/full_or_brief.sql:9:42",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/full_or_brief.sql:13:32",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bake.full_or_brief",
+      "kind": "reads",
+      "to": "object:bake.shop",
+      "sites": [
+        {
+          "at": "procedures/full_or_brief.sql:10:10",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/full_or_brief.sql:14:10",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

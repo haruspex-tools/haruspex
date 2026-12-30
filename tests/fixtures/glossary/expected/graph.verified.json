@@ -1,0 +1,180 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:archive.entry",
+      "kind": "table",
+      "name": "archive.entry",
+      "definitions": [
+        {
+          "at": "tables/archive_entry.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lex.entries_with_notes",
+      "kind": "procedure",
+      "name": "lex.entries_with_notes",
+      "definitions": [
+        {
+          "at": "procedures/entries_with_notes.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lex.entry",
+      "kind": "table",
+      "name": "lex.entry",
+      "definitions": [
+        {
+          "at": "tables/entry.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lex.label",
+      "kind": "table",
+      "name": "lex.label",
+      "definitions": [
+        {
+          "at": "tables/label.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lex.note",
+      "kind": "table",
+      "name": "lex.note",
+      "definitions": [
+        {
+          "at": "tables/note.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lex.search_archive",
+      "kind": "procedure",
+      "name": "lex.search_archive",
+      "definitions": [
+        {
+          "at": "procedures/search_archive.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lex.search_entries",
+      "kind": "procedure",
+      "name": "lex.search_entries",
+      "definitions": [
+        {
+          "at": "procedures/search_entries.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lex.search_labels",
+      "kind": "procedure",
+      "name": "lex.search_labels",
+      "definitions": [
+        {
+          "at": "procedures/search_labels.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:lex.search_notes",
+      "kind": "procedure",
+      "name": "lex.search_notes",
+      "definitions": [
+        {
+          "at": "procedures/search_notes.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "type:lex.label_ref",
+      "kind": "type",
+      "name": "lex.label_ref",
+      "definitions": [
+        {
+          "at": "types/label_ref.sql:1:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:lex.entries_with_notes",
+      "kind": "reads",
+      "to": "object:lex.entry",
+      "sites": [
+        {
+          "at": "procedures/entries_with_notes.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lex.entries_with_notes",
+      "kind": "reads",
+      "to": "object:lex.note",
+      "sites": [
+        {
+          "at": "procedures/entries_with_notes.sql:5:11",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lex.search_archive",
+      "kind": "reads",
+      "to": "object:archive.entry",
+      "sites": [
+        {
+          "at": "procedures/search_archive.sql:5:20",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lex.search_entries",
+      "kind": "reads",
+      "to": "object:lex.entry",
+      "sites": [
+        {
+          "at": "procedures/search_entries.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lex.search_labels",
+      "kind": "reads",
+      "to": "object:lex.label",
+      "sites": [
+        {
+          "at": "procedures/search_labels.sql:4:20",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lex.search_notes",
+      "kind": "reads",
+      "to": "object:lex.note",
+      "sites": [
+        {
+          "at": "procedures/search_notes.sql:5:20",
+          "certainty": "sure",
+          "allColumns": true
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

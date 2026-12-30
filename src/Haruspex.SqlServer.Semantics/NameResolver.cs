@@ -1,0 +1,195 @@
+using Haruspex.SqlServer.Model;
+
+namespace Haruspex.SqlServer.Semantics;
+
+/// <summary>
+/// What a name means among everything the project defines, and what it may mean where that isn't sure. It asks the same questions as the binder does
+/// (<see cref="SchemaNames.Resolve"/>, <see cref="DatabaseModel.Replaced"/>), and where the binder stops at a doubt, it gives each object the name may be.
+/// </summary>
+/// <param name="model">The project's model.</param>
+internal sealed class NameResolver(DatabaseModel model)
+{
+    /// <summary>The databases every server has, none of which is the project's.</summary>
+    private static readonly HashSet<string> SystemDatabases = new(StringComparer.OrdinalIgnoreCase) { "master", "model", "msdb", "tempdb" };
+
+    private readonly Dictionary<(WantedSet Set, string? Schema, string Name, string? Own), NameMeaning> known = [];
+
+    // An object of any kind takes its name in its schema, so every kind is looked among, whatever the statement needs (observed:
+    // An_exec_without_a_schema_runs_whatever_object_takes_the_name).
+    private readonly List<SchemaObject> objects =
+        [.. model.Tables, .. model.Readable, .. model.Procedures, .. model.Sequences, .. model.Triggers, .. model.TriggersThroughVariable.DistinctBy(t => t.Name)];
+
+    /// <summary>What a name of a table, a view, a procedure or any other of <c>sys.objects</c> means.</summary>
+    /// <param name="parts">The name.</param>
+    /// <param name="search">Where it is looked for without a schema.</param>
+    /// <param name="mayBeOfAnotherKind">Whether it may be of a kind the model doesn't hold.</param>
+    public NameMeaning Object(NameParts parts, SchemaSearch search, bool mayBeOfAnotherKind = false)
+    {
+        var meaning = parts.Server is not null || parts.Database is not null
+            ? Elsewhere(parts)
+            : parts.Schema is { } schema && SystemViews.IsSystemSchema(schema, model.Names) ? new NameMeaning(MeaningKind.System) { IsSure = true }
+            : Of(WantedSet.Objects, parts.Schema, parts.Name, search);
+        return mayBeOfAnotherKind && meaning.Kind == MeaningKind.Missing ? meaning with { Kind = MeaningKind.KindNotHeld } : meaning;
+    }
+
+    /// <summary>What a type's name means.</summary>
+    /// <param name="parts">The name.</param>
+    /// <param name="search">Where it is looked for without a schema.</param>
+    public NameMeaning Type(NameParts parts, SchemaSearch search) => Of(WantedSet.Types, parts.Schema, parts.Name, search);
+
+    /// <summary>What an XML schema collection's name means.</summary>
+    /// <param name="parts">The name.</param>
+    /// <param name="search">Where it is looked for without a schema.</param>
+    public NameMeaning XmlSchemaCollection(NameParts parts, SchemaSearch search) => Of(WantedSet.XmlSchemaCollections, parts.Schema, parts.Name, search);
+
+    /// <summary>What an assembly's name means.</summary>
+    /// <param name="name">The name.</param>
+    public NameMeaning Assembly(string name) => OnePart(WantedSet.Assemblies, model.Assemblies.Select(a => a.Name), name);
+
+    /// <summary>What the name of a trigger on the database or the server means.</summary>
+    /// <param name="name">The name.</param>
+    /// <param name="onServer">Whether it is on the server.</param>
+    public NameMeaning DdlTrigger(string name, bool onServer) =>
+        OnePart(onServer ? WantedSet.ServerTriggers : WantedSet.DatabaseTriggers, model.DdlTriggers.Where(t => t.OnServer == onServer).Select(t => t.Name), name);
+
+    /// <summary>Every object of a schema, and whatever else the schema has.</summary>
+    /// <param name="schema">The schema.</param>
+    public NameMeaning WholeSchema(string schema) => new(MeaningKind.WholeSchema)
+    {
+        Objects = [.. objects.Where(o => model.Names.Compare(o.Name.Schema, schema) != NameMatch.Different)],
+        Wanted = [new WantedName(WantedSet.Objects, schema, null)],
+    };
+
+    private NameMeaning OnePart(WantedSet set, IEnumerable<string> held, string name)
+    {
+        var may = held.Where(h => model.Names.Compare(h, name) != NameMatch.Different).ToList();
+        return may.Count > 0
+            ? new NameMeaning(MeaningKind.Defined) { OneParts = [.. may.Distinct(StringComparer.Ordinal).Select(m => new WantedName(set, null, m))], IsSure = may is [var only] && model.Names.Compare(only, name) == NameMatch.Same }
+            : new NameMeaning(MeaningKind.Missing) { Wanted = [new WantedName(set, null, name)] };
+    }
+
+    /// <summary>
+    /// A name with a database or a server. The source doesn't say what its own database is called, so one it doesn't declare may be this one (observed: the server
+    /// takes a three-part name of the current database for a name of it), and a linked server may lead back here.
+    /// </summary>
+    private NameMeaning Elsewhere(NameParts parts)
+    {
+        var meaning = new NameMeaning(MeaningKind.Elsewhere) { Database = parts.Database, Server = parts.Server };
+        if ((parts.Server is null && parts.Database is { } declared && model.Databases.ContainsKey(declared))
+            || (parts.Database is { } system && SystemDatabases.Contains(system))
+            || (parts.Schema is { } schema && SystemViews.IsSystemSchema(schema, model.Names)))
+        {
+            return meaning with { IsSure = true };
+        }
+
+        var here = Of(WantedSet.Objects, parts.Schema, parts.Name, SchemaSearch.Caller);
+        return meaning with { Objects = here.Objects, Wanted = here.Objects.Count > 0 && here.IsSure ? [] : here.Wanted, MayBeAny = here.MayBeAny };
+    }
+
+    private NameMeaning Of(WantedSet set, string? schema, string name, SchemaSearch search)
+    {
+        var key = (set, schema, name, schema is null ? search.Own : null);
+        if (!known.TryGetValue(key, out var meaning))
+            known[key] = meaning = schema is null ? WithoutSchema(set, name, search) : WithSchema(set, schema, name);
+        return meaning;
+    }
+
+    private NameMeaning WithSchema(WantedSet set, string schema, string name)
+    {
+        // A SQLCMD variable that nothing sets: the deployment gives the part, which may be any.
+        if (IsOpen(schema) || IsOpen(name))
+        {
+            List<SchemaObject> may = [.. Held(set).Where(o => (IsOpen(schema) || model.Names.Compare(o.Name.Schema, schema) != NameMatch.Different) && (IsOpen(name) || model.Names.Compare(o.Name.Name, name) != NameMatch.Different))];
+            return new NameMeaning(may.Count > 0 ? MeaningKind.Defined : MeaningKind.Missing)
+            {
+                Objects = [.. may],
+                Wanted = [new WantedName(set, IsOpen(schema) ? null : schema, IsOpen(name) ? null : name)],
+            };
+        }
+
+        var matched = Held(set).Select(o => (Object: o, Match: (NameMatch)Math.Min((int)model.Names.Compare(o.Name.Schema, schema), (int)model.Names.Compare(o.Name.Name, name)))).Where(o => o.Match != NameMatch.Different).ToList();
+        List<SchemaObject> same = [.. matched.Where(o => o.Match == NameMatch.Same).Select(o => o.Object)];
+        var found = same.Count > 0 ? same : [.. matched.Select(o => o.Object)];
+        var wanted = new WantedName(set, schema, name);
+        if (same.Count == 1 && model.Replaced(Space(set), new ObjectName(schema, name)) is null)
+            return new NameMeaning(MeaningKind.Defined) { Objects = [same[0]], IsSure = true };
+        return Doubtful(set, found, c => c.MayName(schema, name, model.Names), [wanted]);
+    }
+
+    private NameMeaning WithoutSchema(WantedSet set, string name, SchemaSearch search)
+    {
+        if (IsOpen(name))
+            return new NameMeaning(MeaningKind.Missing) { Wanted = [new WantedName(set, null, null)], MayBeAny = true };
+        string?[] schemas = search.Own is not { } own ? [null] : NameComparison.Folds(own, "dbo") ? [own] : [own, "dbo"];
+        IReadOnlyList<WantedName> wanted = [.. schemas.Select(s => new WantedName(set, s, name))];
+        switch (SchemaNames.Resolve(Held(set), name, search, model.NameChangesIn(Space(set)), model.Names))
+        {
+            case OneObject { Named: var one }:
+                return new NameMeaning(MeaningKind.Defined) { Objects = [one], IsSure = true, Searched = [.. Searched(one)] };
+            case SeveralObjects { Candidates: var several }:
+                return new NameMeaning(MeaningKind.Defined) { Objects = [.. several], Searched = [.. schemas] };
+            case UnsureObjects { Candidates: var unsure }:
+                return new NameMeaning(MeaningKind.Defined) { Objects = [.. unsure], Searched = [.. schemas], Wanted = [.. wanted] };
+            case ChangedName { Found: var found }:
+                // Taken away from the module's schema, the name is dbo's.
+                var later = Held(set).Where(o => search.Own is not null && NameComparison.Folds(o.Name.Schema, "dbo") && model.Names.Compare(o.Name.Name, name) != NameMatch.Different);
+                return Doubtful(set, [.. found.Concat(later).Distinct()], MayBe, wanted) with { Searched = [.. schemas] };
+            default:
+                return Doubtful(set, [], MayBe, wanted);
+        }
+
+        bool MayBe(NameChange change) => search.Own is null ? change.MayName(name, model.Names) : schemas.OfType<string>().Any(s => change.MayName(s, name, model.Names));
+
+        // Found in the first schema, it isn't looked for in the next.
+        string?[] Searched(SchemaObject one) => search.Own is { } first && model.Names.Compare(one.Name.Schema, first) == NameMatch.Same ? [first] : schemas;
+    }
+
+    /// <summary>
+    /// A name that may not mean what it finds: each object it finds, each that a statement may move, rename or give by a synonym to it, however many statements
+    /// that takes, and the names that would satisfy it.
+    /// </summary>
+    private NameMeaning Doubtful(WantedSet set, List<SchemaObject> found, Func<NameChange, bool> mayBe, IReadOnlyList<WantedName> wanted)
+    {
+        List<SchemaObject> may = [.. found];
+        var mayBeAny = false;
+        var followed = new HashSet<ObjectName>();
+        var left = new Queue<Func<NameChange, bool>>([mayBe]);
+        List<NameChange> changes = [.. model.NameChangesIn(Space(set)).Where(c => c.Appears)];
+        while (left.TryDequeue(out var isIt))
+        {
+            foreach (var change in changes.Where(isIt))
+            {
+                if (change.From is not { } old)
+                {
+                    // What is moved or renamed isn't written as a literal.
+                    mayBeAny |= change.Move is not null;
+                    continue;
+                }
+
+                if (!followed.Add(change.FromAnySchema ? old with { Schema = "" } : old))
+                    continue;
+                may.AddRange(Held(set).Where(o => model.Names.Compare(o.Name.Name, old.Name) != NameMatch.Different && (change.FromAnySchema || model.Names.Compare(o.Name.Schema, old.Schema) != NameMatch.Different)));
+                left.Enqueue(change.FromAnySchema ? c => c.MayName(old.Name, model.Names) : c => c.MayName(old.Schema, old.Name, model.Names));
+            }
+        }
+
+        may = [.. may.Distinct()];
+        return new NameMeaning(may.Count > 0 ? MeaningKind.Defined : MeaningKind.Missing) { Objects = [.. may], Wanted = [.. wanted], MayBeAny = mayBeAny };
+    }
+
+    private static bool IsOpen(string part) => part.Contains("$(", StringComparison.Ordinal);
+
+    private static NameSet Space(WantedSet set) => set switch
+    {
+        WantedSet.Types => NameSet.Types,
+        WantedSet.XmlSchemaCollections => NameSet.XmlSchemaCollections,
+        _ => NameSet.Objects,
+    };
+
+    private IEnumerable<SchemaObject> Held(WantedSet set) => set switch
+    {
+        WantedSet.Types => model.UserTypes,
+        WantedSet.XmlSchemaCollections => model.XmlSchemaCollections,
+        _ => objects,
+    };
+}

@@ -1,0 +1,262 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:tally.build",
+      "kind": "table",
+      "name": "tally.build",
+      "definitions": [
+        {
+          "at": "tables/build.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tally.finishes",
+      "kind": "procedure",
+      "name": "tally.finishes",
+      "definitions": [
+        {
+          "at": "procedures/finishes.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tally.part_counts",
+      "kind": "procedure",
+      "name": "tally.part_counts",
+      "definitions": [
+        {
+          "at": "procedures/part_counts.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tally.part_counts_json",
+      "kind": "procedure",
+      "name": "tally.part_counts_json",
+      "definitions": [
+        {
+          "at": "procedures/part_counts_json.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tally.sale",
+      "kind": "table",
+      "name": "tally.sale",
+      "definitions": [
+        {
+          "at": "tables/sale.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tally.sale_measures",
+      "kind": "procedure",
+      "name": "tally.sale_measures",
+      "definitions": [
+        {
+          "at": "procedures/sale_measures.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tally.sale_year",
+      "kind": "view",
+      "name": "tally.sale_year",
+      "definitions": [
+        {
+          "at": "views/sale_year.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tally.sales_by_year",
+      "kind": "procedure",
+      "name": "tally.sales_by_year",
+      "definitions": [
+        {
+          "at": "procedures/sales_by_year.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tally.sales_json",
+      "kind": "procedure",
+      "name": "tally.sales_json",
+      "definitions": [
+        {
+          "at": "procedures/sales_json.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tally.strong_regions",
+      "kind": "procedure",
+      "name": "tally.strong_regions",
+      "definitions": [
+        {
+          "at": "procedures/strong_regions.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:tally.year_totals",
+      "kind": "procedure",
+      "name": "tally.year_totals",
+      "definitions": [
+        {
+          "at": "procedures/year_totals.sql:3:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:tally.finishes",
+      "kind": "reads",
+      "to": "object:tally.build",
+      "sites": [
+        {
+          "at": "procedures/finishes.sql:8:64",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/finishes.sql:13:64",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/finishes.sql:19:61",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tally.part_counts",
+      "kind": "reads",
+      "to": "object:tally.build",
+      "sites": [
+        {
+          "at": "procedures/part_counts.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tally.part_counts_json",
+      "kind": "reads",
+      "to": "object:tally.build",
+      "sites": [
+        {
+          "at": "procedures/part_counts_json.sql:7:51",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tally.sale_measures",
+      "kind": "reads",
+      "to": "object:tally.sale",
+      "sites": [
+        {
+          "at": "procedures/sale_measures.sql:8:48",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sale_measures.sql:13:49",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sale_measures.sql:18:50",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sale_measures.sql:23:48",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sale_measures.sql:28:49",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sale_measures.sql:33:49",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tally.sale_year",
+      "kind": "reads",
+      "to": "object:tally.sale",
+      "sites": [
+        {
+          "at": "views/sale_year.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tally.sales_by_year",
+      "kind": "reads",
+      "to": "object:tally.sale",
+      "sites": [
+        {
+          "at": "procedures/sales_by_year.sql:8:49",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sales_by_year.sql:13:48",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/sales_by_year.sql:18:48",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tally.sales_json",
+      "kind": "reads",
+      "to": "object:tally.sale",
+      "sites": [
+        {
+          "at": "procedures/sales_json.sql:7:49",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tally.strong_regions",
+      "kind": "reads",
+      "to": "object:tally.sale",
+      "sites": [
+        {
+          "at": "procedures/strong_regions.sql:7:49",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:tally.year_totals",
+      "kind": "reads",
+      "to": "object:tally.sale_year",
+      "sites": [
+        {
+          "at": "procedures/year_totals.sql:8:39",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/year_totals.sql:11:59",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

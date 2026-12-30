@@ -405,7 +405,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
                 ?? (insert.InsertSpecification.InsertSource is ExecuteInsertSource source ? Call(source.Execute, binder, at, visited) : null),
             UpdateStatement update => Write(update.UpdateSpecification, update.UpdateSpecification.FromClause, update.WithCtesAndXmlNamespaces, DmlEvents.Update, binder, at, visited),
             DeleteStatement delete => Write(delete.DeleteSpecification, delete.DeleteSpecification.FromClause, delete.WithCtesAndXmlNamespaces, DmlEvents.Delete, binder, at, visited),
-            MergeStatement merge => Write(merge.MergeSpecification, null, merge.WithCtesAndXmlNamespaces, MergeEvents(merge.MergeSpecification), binder, at, visited),
+            MergeStatement merge => Write(merge.MergeSpecification, null, merge.WithCtesAndXmlNamespaces, MergeEvents.Of(merge.MergeSpecification), binder, at, visited),
             ExecuteStatement execute => Call(execute.ExecuteSpecification, binder, at, visited),
             BeginEndBlockStatement or IfStatement or WhileStatement or TryCatchStatement
                 or DeclareVariableStatement or DeclareTableVariableStatement or SetVariableStatement or PredicateSetStatement
@@ -508,24 +508,6 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
             default:
                 return $"calls what is not followed at {at}";
         }
-    }
-
-    /// <summary>The statements a MERGE is, for triggers: one per kind of action it has (observed: Merge_fires_the_trigger_of_each_action_it_has).</summary>
-    public static DmlEvents MergeEvents(MergeSpecification merge)
-    {
-        var events = DmlEvents.None;
-        foreach (var clause in merge.ActionClauses)
-        {
-            events |= clause.Action switch
-            {
-                InsertMergeAction => DmlEvents.Insert,
-                UpdateMergeAction => DmlEvents.Update,
-                DeleteMergeAction => DmlEvents.Delete,
-                _ => DmlEvents.Insert | DmlEvents.Update | DmlEvents.Delete,
-            };
-        }
-
-        return events;
     }
 
     /// <summary>Every statement in a body, at any depth, and the queries that only define cursors.</summary>

@@ -1,0 +1,181 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:vals.get_sample",
+      "kind": "procedure",
+      "name": "vals.get_sample",
+      "definitions": [
+        {
+          "at": "procedures/get_sample.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:vals.list_nested",
+      "kind": "procedure",
+      "name": "vals.list_nested",
+      "definitions": [
+        {
+          "at": "procedures/list_nested.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:vals.list_nested_with_nulls",
+      "kind": "procedure",
+      "name": "vals.list_nested_with_nulls",
+      "definitions": [
+        {
+          "at": "procedures/list_nested_with_nulls.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:vals.list_samples",
+      "kind": "procedure",
+      "name": "vals.list_samples",
+      "definitions": [
+        {
+          "at": "procedures/list_samples.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:vals.list_samples_with_nulls",
+      "kind": "procedure",
+      "name": "vals.list_samples_with_nulls",
+      "definitions": [
+        {
+          "at": "procedures/list_samples_with_nulls.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:vals.sample",
+      "kind": "table",
+      "name": "vals.sample",
+      "definitions": [
+        {
+          "at": "tables/sample.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:vals.sample_rows",
+      "kind": "procedure",
+      "name": "vals.sample_rows",
+      "definitions": [
+        {
+          "at": "procedures/sample_rows.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:vals.sample_tag",
+      "kind": "table",
+      "name": "vals.sample_tag",
+      "definitions": [
+        {
+          "at": "tables/sample_tag.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:vals.get_sample",
+      "kind": "reads",
+      "to": "object:vals.sample",
+      "sites": [
+        {
+          "at": "procedures/get_sample.sql:39:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:vals.list_nested",
+      "kind": "reads",
+      "to": "object:vals.sample",
+      "sites": [
+        {
+          "at": "procedures/list_nested.sql:25:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:vals.list_nested",
+      "kind": "reads",
+      "to": "object:vals.sample_tag",
+      "sites": [
+        {
+          "at": "procedures/list_nested.sql:20:21",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:vals.list_nested_with_nulls",
+      "kind": "reads",
+      "to": "object:vals.sample",
+      "sites": [
+        {
+          "at": "procedures/list_nested_with_nulls.sql:24:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:vals.list_nested_with_nulls",
+      "kind": "reads",
+      "to": "object:vals.sample_tag",
+      "sites": [
+        {
+          "at": "procedures/list_nested_with_nulls.sql:19:21",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:vals.list_samples",
+      "kind": "reads",
+      "to": "object:vals.sample",
+      "sites": [
+        {
+          "at": "procedures/list_samples.sql:39:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:vals.list_samples_with_nulls",
+      "kind": "reads",
+      "to": "object:vals.sample",
+      "sites": [
+        {
+          "at": "procedures/list_samples_with_nulls.sql:38:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:vals.sample_rows",
+      "kind": "reads",
+      "to": "object:vals.sample",
+      "sites": [
+        {
+          "at": "procedures/sample_rows.sql:38:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

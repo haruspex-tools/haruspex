@@ -1,0 +1,137 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:transit.crossing",
+      "kind": "table",
+      "name": "transit.crossing",
+      "definitions": [
+        {
+          "at": "tables/crossing.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:transit.journey_ids",
+      "kind": "procedure",
+      "name": "transit.journey_ids",
+      "definitions": [
+        {
+          "at": "procedures/journey_ids.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:transit.journeys",
+      "kind": "procedure",
+      "name": "transit.journeys",
+      "definitions": [
+        {
+          "at": "procedures/journeys.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:transit.reach",
+      "kind": "procedure",
+      "name": "transit.reach",
+      "definitions": [
+        {
+          "at": "procedures/reach.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:transit.stop",
+      "kind": "table",
+      "name": "transit.stop",
+      "definitions": [
+        {
+          "at": "tables/stop.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:transit.journey_ids",
+      "kind": "reads",
+      "to": "object:transit.crossing",
+      "sites": [
+        {
+          "at": "procedures/journey_ids.sql:8:25",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/journey_ids.sql:13:25",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:transit.journey_ids",
+      "kind": "reads",
+      "to": "object:transit.stop",
+      "sites": [
+        {
+          "at": "procedures/journey_ids.sql:8:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/journey_ids.sql:13:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:transit.journeys",
+      "kind": "reads",
+      "to": "object:transit.crossing",
+      "sites": [
+        {
+          "at": "procedures/journeys.sql:13:25",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:transit.journeys",
+      "kind": "reads",
+      "to": "object:transit.stop",
+      "sites": [
+        {
+          "at": "procedures/journeys.sql:13:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:transit.reach",
+      "kind": "reads",
+      "to": "object:transit.crossing",
+      "sites": [
+        {
+          "at": "procedures/reach.sql:7:29",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:transit.reach",
+      "kind": "reads",
+      "to": "object:transit.stop",
+      "sites": [
+        {
+          "at": "procedures/reach.sql:7:10",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

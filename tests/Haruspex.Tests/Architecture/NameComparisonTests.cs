@@ -17,6 +17,7 @@ public class NameComparisonTests
     private const string BesideMay = "a name as written, asked beside NameComparison, so that a statement never counts for less";
     private const string Collation = "a collation's name";
     private const string Documents = "a name in two documents, or in one, already settled by the run that wrote it";
+    private const string Elsewhere = "a name of another database or the system's, whose spellings are gathered into one node of the graph: none is of an object that is defined";
     private const string Encoding = "an encoding's name, in an XML declaration";
     private const string Files = "a path, a package's or a file's name, or a name of MSBuild's";
     private const string Guarded = "a name in a namespace HAR1022 keeps free of pairs that differ only in case, or a list that is unknown or refused where two do";
@@ -72,6 +73,7 @@ public class NameComparisonTests
         ["Haruspex.Ir/IrSqlTypes.Reads.cs"] = (1, System),
         ["Haruspex.Ir/IrSqlTypes.cs"] = (2, System),
         ["Haruspex.Ir/IrTableType.cs"] = (1, Documents),
+        ["Haruspex.SqlServer.Graph/NodeList.cs"] = (1, Elsewhere),
         ["Haruspex.SqlServer.Inference/AcceptedDefinitions.cs"] = (1, System),
         ["Haruspex.SqlServer.Inference/AcceptedExpressions.cs"] = (1, System),
         ["Haruspex.SqlServer.Inference/AcceptedQueries.cs"] = (1, System),
@@ -140,7 +142,6 @@ public class NameComparisonTests
         ["Haruspex.SqlServer.Semantics/BuiltInType.cs"] = (1, System),
         ["Haruspex.SqlServer.Semantics/CheckReader.cs"] = (1, Guarded),
         ["Haruspex.SqlServer.Semantics/Collations/CollationFold.cs"] = (2, Collation),
-        ["Haruspex.SqlServer.Semantics/DefinitionReads.cs"] = (1, Guarded),
         ["Haruspex.SqlServer.Semantics/ForQueries.cs"] = (3, System),
         ["Haruspex.SqlServer.Semantics/ExplicitNames.cs"] = (2, System),
         ["Haruspex.SqlServer.Semantics/LocalName.cs"] = (1, Guarded),
@@ -148,6 +149,7 @@ public class NameComparisonTests
         ["Haruspex.SqlServer.Semantics/ResolvedType.cs"] = (1, System),
         ["Haruspex.SqlServer.Semantics/ScanHint.cs"] = (1, System),
         ["Haruspex.SqlServer.Semantics/SchemaNames.cs"] = (1, Guarded),
+        ["Haruspex.SqlServer.Semantics/ScopedFinder.cs"] = (1, Guarded),
         ["Haruspex.SqlServer.Semantics/StatementNames.cs"] = (4, Guarded),
         ["Haruspex.SqlServer.Semantics/TableFacts.cs"] = (2, Guarded),
         ["Haruspex.SqlServer.Semantics/SystemProcedure.cs"] = (1, System),

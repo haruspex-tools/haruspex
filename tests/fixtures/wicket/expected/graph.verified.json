@@ -1,0 +1,240 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:wicket.admit",
+      "kind": "procedure",
+      "name": "wicket.admit",
+      "definitions": [
+        {
+          "at": "procedures/admit.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:wicket.admit_at",
+      "kind": "procedure",
+      "name": "wicket.admit_at",
+      "definitions": [
+        {
+          "at": "procedures/admit_at.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:wicket.admit_checked",
+      "kind": "procedure",
+      "name": "wicket.admit_checked",
+      "definitions": [
+        {
+          "at": "procedures/admit_checked.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:wicket.admit_default",
+      "kind": "procedure",
+      "name": "wicket.admit_default",
+      "definitions": [
+        {
+          "at": "procedures/admit_default.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:wicket.admit_quietly",
+      "kind": "procedure",
+      "name": "wicket.admit_quietly",
+      "definitions": [
+        {
+          "at": "procedures/admit_quietly.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:wicket.check_zone",
+      "kind": "procedure",
+      "name": "wicket.check_zone",
+      "definitions": [
+        {
+          "at": "procedures/check_zone.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:wicket.count_passages",
+      "kind": "procedure",
+      "name": "wicket.count_passages",
+      "definitions": [
+        {
+          "at": "procedures/count_passages.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:wicket.log_then_admit",
+      "kind": "procedure",
+      "name": "wicket.log_then_admit",
+      "definitions": [
+        {
+          "at": "procedures/log_then_admit.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:wicket.passage",
+      "kind": "table",
+      "name": "wicket.passage",
+      "definitions": [
+        {
+          "at": "tables/passage.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:wicket.peek",
+      "kind": "procedure",
+      "name": "wicket.peek",
+      "definitions": [
+        {
+          "at": "procedures/peek.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:wicket.scan",
+      "kind": "procedure",
+      "name": "wicket.scan",
+      "definitions": [
+        {
+          "at": "procedures/scan.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:wicket.ticket",
+      "kind": "table",
+      "name": "wicket.ticket",
+      "definitions": [
+        {
+          "at": "tables/ticket.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:wicket.warn_then_log",
+      "kind": "procedure",
+      "name": "wicket.warn_then_log",
+      "definitions": [
+        {
+          "at": "procedures/warn_then_log.sql:2:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:wicket.admit",
+      "kind": "reads",
+      "to": "object:wicket.ticket",
+      "sites": [
+        {
+          "at": "procedures/admit.sql:5:33",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:wicket.admit_at",
+      "kind": "writes",
+      "to": "object:wicket.passage",
+      "sites": [
+        {
+          "at": "procedures/admit_at.sql:9:13",
+          "certainty": "sure",
+          "operations": [
+            "insert"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:wicket.check_zone",
+      "kind": "reads",
+      "to": "object:wicket.ticket",
+      "sites": [
+        {
+          "at": "procedures/check_zone.sql:15:25",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:wicket.count_passages",
+      "kind": "reads",
+      "to": "object:wicket.passage",
+      "sites": [
+        {
+          "at": "procedures/count_passages.sql:5:34",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:wicket.log_then_admit",
+      "kind": "writes",
+      "to": "object:wicket.passage",
+      "sites": [
+        {
+          "at": "procedures/log_then_admit.sql:5:13",
+          "certainty": "sure",
+          "operations": [
+            "insert"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:wicket.peek",
+      "kind": "reads",
+      "to": "object:wicket.ticket",
+      "sites": [
+        {
+          "at": "procedures/peek.sql:5:20",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:wicket.scan",
+      "kind": "reads",
+      "to": "object:wicket.ticket",
+      "sites": [
+        {
+          "at": "procedures/scan.sql:6:35",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:wicket.warn_then_log",
+      "kind": "writes",
+      "to": "object:wicket.passage",
+      "sites": [
+        {
+          "at": "procedures/warn_then_log.sql:6:13",
+          "certainty": "sure",
+          "operations": [
+            "insert"
+          ]
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

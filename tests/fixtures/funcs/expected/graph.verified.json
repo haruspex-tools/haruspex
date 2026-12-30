@@ -1,0 +1,270 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:gym.lenient",
+      "kind": "procedure",
+      "name": "gym.lenient",
+      "definitions": [
+        {
+          "at": "procedures/lenient.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gym.member",
+      "kind": "table",
+      "name": "gym.member",
+      "definitions": [
+        {
+          "at": "tables/member.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gym.member_dates",
+      "kind": "procedure",
+      "name": "gym.member_dates",
+      "definitions": [
+        {
+          "at": "procedures/member_dates.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gym.member_names",
+      "kind": "procedure",
+      "name": "gym.member_names",
+      "definitions": [
+        {
+          "at": "procedures/member_names.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gym.name_matches",
+      "kind": "procedure",
+      "name": "gym.name_matches",
+      "definitions": [
+        {
+          "at": "procedures/name_matches.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gym.series",
+      "kind": "procedure",
+      "name": "gym.series",
+      "definitions": [
+        {
+          "at": "procedures/series.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gym.transaction_state",
+      "kind": "procedure",
+      "name": "gym.transaction_state",
+      "definitions": [
+        {
+          "at": "procedures/transaction_state.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gym.visit",
+      "kind": "table",
+      "name": "gym.visit",
+      "definitions": [
+        {
+          "at": "tables/visit.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gym.visit_money",
+      "kind": "procedure",
+      "name": "gym.visit_money",
+      "definitions": [
+        {
+          "at": "procedures/visit_money.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gym.visit_nulls_ignored",
+      "kind": "procedure",
+      "name": "gym.visit_nulls_ignored",
+      "definitions": [
+        {
+          "at": "procedures/visit_nulls_ignored.sql:6:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gym.visit_totals",
+      "kind": "procedure",
+      "name": "gym.visit_totals",
+      "definitions": [
+        {
+          "at": "procedures/visit_totals.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:gym.visit_windows",
+      "kind": "procedure",
+      "name": "gym.visit_windows",
+      "definitions": [
+        {
+          "at": "procedures/visit_windows.sql:1:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:gym.lenient",
+      "kind": "reads",
+      "to": "object:gym.visit",
+      "sites": [
+        {
+          "at": "procedures/lenient.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gym.member_dates",
+      "kind": "reads",
+      "to": "object:gym.member",
+      "sites": [
+        {
+          "at": "procedures/member_dates.sql:32:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gym.member_names",
+      "kind": "reads",
+      "to": "object:gym.member",
+      "sites": [
+        {
+          "at": "procedures/member_names.sql:26:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/member_names.sql:34:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gym.name_matches",
+      "kind": "reads",
+      "to": "object:gym.member",
+      "sites": [
+        {
+          "at": "procedures/name_matches.sql:8:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/name_matches.sql:12:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/name_matches.sql:17:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gym.series",
+      "kind": "reads",
+      "to": "object:gym.visit",
+      "sites": [
+        {
+          "at": "procedures/series.sql:9:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gym.visit_money",
+      "kind": "reads",
+      "to": "object:gym.member",
+      "sites": [
+        {
+          "at": "procedures/visit_money.sql:25:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gym.visit_money",
+      "kind": "reads",
+      "to": "object:gym.visit",
+      "sites": [
+        {
+          "at": "procedures/visit_money.sql:24:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gym.visit_nulls_ignored",
+      "kind": "reads",
+      "to": "object:gym.visit",
+      "sites": [
+        {
+          "at": "procedures/visit_nulls_ignored.sql:16:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gym.visit_totals",
+      "kind": "reads",
+      "to": "object:gym.member",
+      "sites": [
+        {
+          "at": "procedures/visit_totals.sql:8:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/visit_totals.sql:16:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gym.visit_totals",
+      "kind": "reads",
+      "to": "object:gym.visit",
+      "sites": [
+        {
+          "at": "procedures/visit_totals.sql:15:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:gym.visit_windows",
+      "kind": "reads",
+      "to": "object:gym.visit",
+      "sites": [
+        {
+          "at": "procedures/visit_windows.sql:28:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

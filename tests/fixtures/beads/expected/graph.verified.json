@@ -1,0 +1,175 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:bead.channels",
+      "kind": "function",
+      "name": "bead.channels",
+      "definitions": [
+        {
+          "at": "functions/channels.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bead.order",
+      "kind": "table",
+      "name": "bead.order",
+      "definitions": [
+        {
+          "at": "tables/order.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bead.order_card",
+      "kind": "procedure",
+      "name": "bead.order_card",
+      "definitions": [
+        {
+          "at": "procedures/order_card.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bead.order_ids",
+      "kind": "procedure",
+      "name": "bead.order_ids",
+      "definitions": [
+        {
+          "at": "procedures/order_ids.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bead.order_line",
+      "kind": "table",
+      "name": "bead.order_line",
+      "definitions": [
+        {
+          "at": "tables/order_line.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bead.order_object",
+      "kind": "procedure",
+      "name": "bead.order_object",
+      "definitions": [
+        {
+          "at": "procedures/order_object.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:bead.order_tag",
+      "kind": "table",
+      "name": "bead.order_tag",
+      "definitions": [
+        {
+          "at": "tables/order_tag.sql:1:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:bead.order_card",
+      "kind": "executes",
+      "to": "object:bead.channels",
+      "sites": [
+        {
+          "at": "procedures/order_card.sql:10:43",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bead.order_card",
+      "kind": "reads",
+      "to": "object:bead.order",
+      "sites": [
+        {
+          "at": "procedures/order_card.sql:10:73",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/order_card.sql:31:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bead.order_card",
+      "kind": "reads",
+      "to": "object:bead.order_line",
+      "sites": [
+        {
+          "at": "procedures/order_card.sql:15:17",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bead.order_card",
+      "kind": "reads",
+      "to": "object:bead.order_tag",
+      "sites": [
+        {
+          "at": "procedures/order_card.sql:24:17",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bead.order_ids",
+      "kind": "reads",
+      "to": "object:bead.order",
+      "sites": [
+        {
+          "at": "procedures/order_ids.sql:10:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bead.order_ids",
+      "kind": "reads",
+      "to": "object:bead.order_line",
+      "sites": [
+        {
+          "at": "procedures/order_ids.sql:9:17",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bead.order_object",
+      "kind": "reads",
+      "to": "object:bead.order",
+      "sites": [
+        {
+          "at": "procedures/order_object.sql:26:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:bead.order_object",
+      "kind": "reads",
+      "to": "object:bead.order_line",
+      "sites": [
+        {
+          "at": "procedures/order_object.sql:16:21",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

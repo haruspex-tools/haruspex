@@ -97,7 +97,7 @@ internal sealed partial class Typer
         {
             InsertSpecification => DmlEvents.Insert,
             UpdateSpecification => DmlEvents.Update,
-            MergeSpecification merge => FiredTriggers.MergeEvents(merge),
+            MergeSpecification merge => MergeEvents.Of(merge),
             _ => DmlEvents.None,
         };
         if ((instead & does & DmlEvents.Insert) != 0)

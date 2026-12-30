@@ -1,0 +1,150 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:ferry.berths_of",
+      "kind": "function",
+      "name": "ferry.berths_of",
+      "definitions": [
+        {
+          "at": "functions/berths_of.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ferry.crossing",
+      "kind": "table",
+      "name": "ferry.crossing",
+      "definitions": [
+        {
+          "at": "tables/crossing.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ferry.get_crossing",
+      "kind": "procedure",
+      "name": "ferry.get_crossing",
+      "definitions": [
+        {
+          "at": "procedures/get_crossing.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ferry.get_crossing_load",
+      "kind": "procedure",
+      "name": "ferry.get_crossing_load",
+      "definitions": [
+        {
+          "at": "procedures/get_crossing_load.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ferry.get_crossing_quickly",
+      "kind": "procedure",
+      "name": "ferry.get_crossing_quickly",
+      "definitions": [
+        {
+          "at": "procedures/get_crossing_quickly.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:ferry.vessel",
+      "kind": "table",
+      "name": "ferry.vessel",
+      "definitions": [
+        {
+          "at": "tables/vessel.sql:1:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:ferry.berths_of",
+      "kind": "reads",
+      "to": "object:ferry.vessel",
+      "sites": [
+        {
+          "at": "functions/berths_of.sql:3:34",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:ferry.get_crossing",
+      "kind": "reads",
+      "to": "object:ferry.crossing",
+      "sites": [
+        {
+          "at": "procedures/get_crossing.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:ferry.get_crossing",
+      "kind": "reads",
+      "to": "object:ferry.vessel",
+      "sites": [
+        {
+          "at": "procedures/get_crossing.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:ferry.get_crossing_load",
+      "kind": "executes",
+      "to": "object:ferry.berths_of",
+      "sites": [
+        {
+          "at": "procedures/get_crossing_load.sql:3:23",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:ferry.get_crossing_load",
+      "kind": "reads",
+      "to": "object:ferry.crossing",
+      "sites": [
+        {
+          "at": "procedures/get_crossing_load.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:ferry.get_crossing_quickly",
+      "kind": "reads",
+      "to": "object:ferry.crossing",
+      "sites": [
+        {
+          "at": "procedures/get_crossing_quickly.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:ferry.get_crossing_quickly",
+      "kind": "reads",
+      "to": "object:ferry.vessel",
+      "sites": [
+        {
+          "at": "procedures/get_crossing_quickly.sql:5:6",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}

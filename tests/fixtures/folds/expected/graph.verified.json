@@ -1,0 +1,215 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "version": 1,
+  "engine": "sql-server",
+  "detail": "objects",
+  "nameComparison": null,
+  "nodes": [
+    {
+      "id": "object:store.budget",
+      "kind": "view",
+      "name": "store.budget",
+      "definitions": [
+        {
+          "at": "views/budget.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:store.budget_report",
+      "kind": "procedure",
+      "name": "store.budget_report",
+      "definitions": [
+        {
+          "at": "procedures/budget_report.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:store.product",
+      "kind": "table",
+      "name": "store.product",
+      "definitions": [
+        {
+          "at": "tables/product.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "object:store.product_card",
+      "kind": "view",
+      "name": "store.product_card",
+      "definitions": [
+        {
+          "at": "views/product_card.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:store.product_cards",
+      "kind": "procedure",
+      "name": "store.product_cards",
+      "definitions": [
+        {
+          "at": "procedures/product_cards.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:store.product_links",
+      "kind": "procedure",
+      "name": "store.product_links",
+      "definitions": [
+        {
+          "at": "procedures/product_links.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "object:store.product_refs",
+      "kind": "procedure",
+      "name": "store.product_refs",
+      "definitions": [
+        {
+          "at": "procedures/product_refs.sql:4:1"
+        }
+      ]
+    },
+    {
+      "id": "object:store.tag",
+      "kind": "table",
+      "name": "store.tag",
+      "definitions": [
+        {
+          "at": "tables/tag.sql:1:1"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "object:store.budget",
+      "kind": "reads",
+      "to": "object:store.product",
+      "sites": [
+        {
+          "at": "views/budget.sql:12:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:store.budget",
+      "kind": "reads",
+      "to": "object:store.tag",
+      "sites": [
+        {
+          "at": "views/budget.sql:6:81",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:store.budget_report",
+      "kind": "reads",
+      "to": "object:store.budget",
+      "sites": [
+        {
+          "at": "procedures/budget_report.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:store.product_card",
+      "kind": "reads",
+      "to": "object:store.product",
+      "sites": [
+        {
+          "at": "views/product_card.sql:7:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:store.product_card",
+      "kind": "reads",
+      "to": "object:store.tag",
+      "sites": [
+        {
+          "at": "views/product_card.sql:6:92",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:store.product_cards",
+      "kind": "reads",
+      "to": "object:store.product_card",
+      "sites": [
+        {
+          "at": "procedures/product_cards.sql:7:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/product_cards.sql:11:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:store.product_links",
+      "kind": "reads",
+      "to": "object:store.product",
+      "sites": [
+        {
+          "at": "procedures/product_links.sql:8:12",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:store.product_links",
+      "kind": "reads",
+      "to": "object:store.tag",
+      "sites": [
+        {
+          "at": "procedures/product_links.sql:7:59",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:store.product_refs",
+      "kind": "reads",
+      "to": "object:store.product",
+      "sites": [
+        {
+          "at": "procedures/product_refs.sql:11:6",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/product_refs.sql:18:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:store.product_refs",
+      "kind": "reads",
+      "to": "object:store.tag",
+      "sites": [
+        {
+          "at": "procedures/product_refs.sql:10:43",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/product_refs.sql:17:72",
+          "certainty": "sure"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "unread": []
+}
