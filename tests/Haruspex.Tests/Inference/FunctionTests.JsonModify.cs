@@ -126,6 +126,57 @@ public partial class FunctionTests
             Assert.Contains("every call is an error", UnknownAt(doc, name), StringComparison.Ordinal);
     }
 
+    [Theory]
+    // The last step or one on the way, of the document or of an object in it, in an array and past one; a number, NULL and append;
+    // lax and strict.
+    [InlineData("'$.o[0]', 5")]
+    [InlineData("'$.o[0]', NULL")]
+    [InlineData("'append $.o[0]', 5")]
+    [InlineData("'strict $.o[0]', 5")]
+    [InlineData("'append strict $.o[0]', 5")]
+    [InlineData("'$[0]', 5")]
+    [InlineData("'$.o[0].x', 5")]
+    [InlineData("'strict $.o[0].x', 5")]
+    [InlineData("'$.i[1][0]', 5")]
+    public void Json_modify_at_an_index_of_an_object_is_not_known_since_the_server_s_versions_differ(string write)
+    {
+        // Under_a_lax_path_json_modify_removes_a_key_for_null_and_changes_nothing_where_its_path_finds_no_place: 2025 leaves the document
+        // as it was, and 2022 wrote a key called $
+        // (docs/decisions/0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md).
+        var doc = Procedure($$"""SELECT t.id, JSON_MODIFY(N'{"o":{"p":1},"i":[1,{"q":2}],"s":1}', {{write}}) AS m FROM dbo.t AS t FOR JSON PATH;""");
+
+        var why = UnknownAt(doc, "m");
+        Assert.Contains("is an index of an object, and what SQL Server writes there differs between its versions", why, StringComparison.Ordinal);
+        Assert.DoesNotContain("every call is an error", why, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Json_modify_at_an_index_of_an_object_whose_keys_are_data_is_not_known()
+    {
+        using var dir = new TempDirectory();
+        dir.File("db/tables.sql", Parts);
+        dir.File("db/p.sql", "CREATE PROCEDURE shop.p AS\nSELECT p.part_id, JSON_MODIFY(p.spec, N'$[0]', 1) AS m FROM shop.parts AS p FOR JSON PATH;");
+        dir.File("schemas/map.schema.json", """{ "type": "object", "additionalProperties": { "type": "integer", "format": "int32" } }""");
+        var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
+        var read = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "columns": { "shop.parts.spec": { "jsonSchema": "schemas/map.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
+
+        Assert.Contains("is an index of an object", UnknownAt(project.Infer(project.Procedures, read.Expected()).Expected(), "m"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Json_modify_at_an_index_of_a_scalar_or_past_an_array_s_end_leaves_the_document_as_it_was()
+    {
+        // The other steps that find no place, which no version was seen to write.
+        var doc = Procedure("""
+            SELECT t.id, JSON_MODIFY(N'{"o":{"p":1},"i":[1,2],"s":1}', '$.s[0]', 5) AS scalar, JSON_MODIFY(N'{"o":{"p":1},"i":[1,2],"s":1}', '$.i[9]', 5) AS past,
+                   JSON_MODIFY(N'{"o":{"p":1},"i":[1,2],"s":1}', '$.z[0]', 5) AS missing, JSON_MODIFY(N'{"o":{"p":1},"i":[1,2],"s":1}', '$.i.x', 5) AS array_key
+            FROM dbo.t AS t FOR JSON PATH;
+            """);
+
+        foreach (var name in new[] { "scalar", "past", "missing", "array_key" })
+            Assert.Equal(["o", "i", "s"], Written(doc, name).Select(f => f.Name));
+    }
+
     [Fact]
     public void Append_to_a_missing_key_makes_an_array_of_the_value_and_to_an_array_adds_an_item()
     {

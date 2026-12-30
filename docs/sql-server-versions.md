@@ -7,11 +7,22 @@ behave otherwise.
 
 ## The server the tests run
 
-There is one: SQL Server 2025 CU10, build 17.0.5035.5, on Linux, from Microsoft's container image. The tests pin that image, in
+There is one that every test runs on: SQL Server 2025 CU10, build 17.0.5035.5, on Linux, from Microsoft's container image. The tests pin that image, in
 `SqlServerFixture.Image`, and CI runs the differential tests on it. The full-text tests need Microsoft's full-text package, which
 that image lacks: they run on the same build with the package added, on a developer's machine and not in CI.
 
-**Nothing else was observed**: no earlier version, no other build of 2025, not SQL Server on Windows, and no Azure SQL.
+**SQL Server 2022 was observed in part.** On 30 Dec 2026 the tests were run twice on 2022 CU28, build 16.0.4335.5, in a copy changed so that they could start there.
+Many stopped early, at a construct 2022 lacks, so what they would have checked next isn't known. CI doesn't repeat those runs. Where they found another answer
+than 2025's, haruspex claims neither ([decision 0293](decisions/0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md)):
+
+| Construct | 2025 | 2022 | haruspex |
+|---|---|---|---|
+| `JSON_MODIFY` at an index of an object, `'$.o[0]'` | the document as it was | a key called `$` is written | unknown |
+
+How each collation folds accents was observed on both versions too
+([decision 0226](decisions/0226-accents-are-folded-as-each-collation-folds-them.md)).
+
+**Nothing else was observed**: no version before 2022, no other build of either, not SQL Server on Windows, and no Azure SQL.
 
 **A compatibility level isn't a version.** A database at level 150 on SQL Server 2025 is run by the 2025 engine, which keeps some of
 the older behaviour and not the rest. The tables here say what the 2025 server does at each level, and nothing of what SQL Server

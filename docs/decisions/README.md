@@ -252,6 +252,7 @@ no record was deleted to make them.
 | [0285](0285-an-exact-length-is-a-fact-of-the-value.md) | 30 Dec 2026 | An exact length is a fact of the value, not of its type |
 | [0286](0286-a-number-in-a-url-may-be-a-fixed-path-s-digits.md) | 30 Dec 2026 | A number in a URL may be a fixed path's digits |
 | [0287](0287-declared-results-say-what-a-direct-call-returns.md) | 30 Dec 2026 | Declared results say what a direct call returns |
+| [0293](0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md) | 30 Dec 2026 | A claim is made only if it holds on SQL Server 2022 and 2025 |
 
 ## Writing a record
 

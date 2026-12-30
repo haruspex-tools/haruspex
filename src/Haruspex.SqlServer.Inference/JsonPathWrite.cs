@@ -14,8 +14,9 @@ namespace Haruspex.SqlServer.Inference;
 /// Observed (FunctionObservationTests.JsonModify.cs): a key that is there is replaced in its place, and one that isn't is added at
 /// its object's end, spelled as the path spells it; under a lax path a NULL value removes the key, and in an array writes
 /// <c>null</c>; a step that finds no place (a missing key on the way, an index past the end, a step into a scalar or <c>null</c>,
-/// a key of an array, an index of an object) changes nothing under a lax path and is an error under a strict one, which also
-/// writes <c>null</c> for NULL. <c>append</c> adds an item to an array, makes an array of the value at a missing key whose object
+/// a key of an array) changes nothing under a lax path and is an error under a strict one, which also
+/// writes <c>null</c> for NULL. An index of an object does the same on SQL Server 2025, but 2022 wrote a key called <c>$</c>, so what it
+/// makes is not known (docs/decisions/0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md). <c>append</c> adds an item to an array, makes an array of the value at a missing key whose object
 /// is there, and under a lax path leaves anything else as it was. A document that is a scalar is an error.
 /// </remarks>
 internal static class JsonPathWrite
@@ -108,6 +109,8 @@ internal static class JsonPathWrite
                     // One item changes, perhaps none: the items are either.
                     var inner = last ? Appended(array.Items) : At(array.Items, from + 1);
                     return inner.Shape is { } items ? new Outcome(array with { Items = JsonShapes.Join(array.Items, items) }) : inner;
+                case (ObjectShape or RecordShape, JsonPath.Index):
+                    return new Outcome(null, NotKnown: $"`{here}` is an index of an object, and what SQL Server writes there differs between its versions");
                 case (ObjectShape or RecordShape or TupleShape or ArrayShape or ScalarShape or JsonTextShape, _):
                     return NoPlace(shape, $"`{here}` is a step `{Path.Prefix(from)}` never has");
                 default:

@@ -607,7 +607,8 @@ the server refuses (8116), and those are not modelled; so is a literal path it c
   | a key the object has, or may have | the value replaces it in its place; a value that may be NULL makes the key left out when null, and the NULL literal removes it | the value replaces it, `null` for NULL; where the key isn't there, an error (13608) |
   | a key the object doesn't have | added at the object's end, spelled as the path spells it, the same way | an error: no value |
   | an index of an array | the item replaced, `null` for NULL; past the end, nothing changes | the same; past the end, an error |
-  | no place on the way (a missing key, a scalar, `null`, a key of an array, an index of an object) | nothing changes | an error |
+  | no place on the way (a missing key, a scalar, `null`, a key of an array) | nothing changes | an error |
+  | an index of an object, the last step or one on the way, with `append` too | not known: SQL Server 2025 changes nothing, and 2022 wrote a key called `$` ([decision 0293](decisions/0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md)) | not known |
   | with `append`, an array | the value added as its last item, `null` for NULL | the same |
   | with `append`, a missing key whose object is there | an array of the value | an error |
   | with `append`, anything else | nothing changes | an error (13621) |
