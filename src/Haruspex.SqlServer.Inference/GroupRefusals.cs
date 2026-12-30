@@ -19,6 +19,7 @@ namespace Haruspex.SqlServer.Inference;
 internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binder binder, DatabaseModel model)
 {
     private readonly bool observed = ModuleRefusal.ObservedAt(model.CompatibilityLevel);
+    private readonly Dictionary<BoundQuery, int[]> widthsOf = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>What refuses one query, all that it holds gone through.</summary>
     /// <param name="query">The query.</param>
@@ -248,12 +249,32 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
     public void Widths(BoundSetOperation set, bool ownDocument, List<PlacedRefusal> found)
     {
         ArgumentNullException.ThrowIfNull(set);
-        var widths = BoundQueries.Of(set).OfType<BoundSpecification>().Select(q => q.Query.ForClause is not null && !ownDocument ? 1 : Width(q)).OfType<int>().Distinct().Take(2).ToList();
-        if (!observed || widths.Count < 2)
+        var widths = TwoWidths(set, ownDocument);
+        if (!observed || widths.Length < 2)
             return;
         var operation = set.Operation;
         found.Add(new PlacedRefusal(operation, End(operation.SecondQueryExpression), Why(
             string.Create(CultureInfo.InvariantCulture, $"its {operation.BinaryQueryExpressionType.ToString().ToUpperInvariant()} combines queries of {widths[0]} and {widths[1]} columns"), "205", "give each query the same number of columns")));
+    }
+
+    /// <summary>The first two widths that differ among the queries of <paramref name="query"/>, kept for the next operation of a long list, whose first query this one is.</summary>
+    private int[] TwoWidths(BoundQuery query, bool ownDocument)
+    {
+        // The whole statement's are asked for once, and a FOR clause counts otherwise there.
+        if (ownDocument)
+            return Listed();
+        if (!widthsOf.TryGetValue(query, out var known))
+            widthsOf[query] = known = Listed();
+        return known;
+
+        int[] Listed() => query switch
+        {
+            BoundParenthesis parenthesis => TwoWidths(parenthesis.Inner, ownDocument),
+            BoundSetOperation set => [.. TwoWidths(set.First, ownDocument).Concat(TwoWidths(set.Second, ownDocument)).Distinct().Take(2)],
+            BoundSpecification { Query.ForClause: not null } when !ownDocument => [1],
+            BoundSpecification specification when Width(specification) is { } width => [width],
+            _ => [],
+        };
     }
 
     private int? Width(BoundSpecification query) => ClauseRefusals.Count(query, binder);
