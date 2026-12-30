@@ -198,7 +198,7 @@ public class TypeScriptPlannerTests
         var document = Document(new() { ["Row"] = new([new IrField("__proto__", Number, IrPresence.Always, [])]) }, Procedure("s.p", Rows("Row")));
 
         Assert.Equal(
-            "haruspex: error HAR5008: The type Row, which s.p returns, has a key named __proto__, which the schema never checks and an object literal can't hold; name it otherwise in the SQL.",
+            "p.sql:1:1: error HAR5008: The type Row, which s.p returns, has a key named __proto__, which the schema never checks and an object literal can't hold; name it otherwise in the SQL.",
             Refused(document));
     }
 
@@ -208,7 +208,7 @@ public class TypeScriptPlannerTests
         var document = Document([], new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@__proto__", Number, false, new IrPassedIn())], []));
 
         Assert.Equal(
-            "haruspex: error HAR5008: s.p has a parameter named @__proto__, which as a key of its parameters' object the schema never checks and an object literal can't hold; rename the parameter.",
+            "p.sql:1:1: error HAR5008: s.p has a parameter named @__proto__, which as a key of its parameters' object the schema never checks and an object literal can't hold; rename the parameter.",
             Refused(document));
     }
 
@@ -221,7 +221,7 @@ public class TypeScriptPlannerTests
             new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@t", new IrArray(new IrRef("LinesRow")), true, new IrPassedTable("s.lines"))], []));
 
         Assert.Equal(
-            "haruspex: error HAR5008: The type LinesRow, which s.p takes, has a key named __proto__, which the schema never checks and an object literal can't hold; name it otherwise in the SQL.",
+            "p.sql:1:1: error HAR5008: The type LinesRow, which s.p takes, has a key named __proto__, which the schema never checks and an object literal can't hold; name it otherwise in the SQL.",
             Refused(document));
     }
 
@@ -257,7 +257,7 @@ public class TypeScriptPlannerTests
         var document = Document(new() { ["Row"] = new([new IrField(column, Number, IrPresence.Always, [])]) }, Procedure("s.p", Rows("Row")));
 
         Assert.Equal(
-            $"haruspex: error HAR5009: The type Row, which s.p returns as rows, has a column named {column}, which the mssql driver hands over as an array of the member every object inherits and the value; name it otherwise in the SQL.",
+            $"p.sql:1:1: error HAR5009: The type Row, which s.p returns as rows, has a column named {column}, which the mssql driver hands over as an array of the member every object inherits and the value; name it otherwise in the SQL.",
             Refused(document));
     }
 
@@ -283,7 +283,7 @@ public class TypeScriptPlannerTests
         var document = Document(new() { ["LinesRow"] = row }, new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [parameter], []));
 
         Assert.Equal(
-            $"haruspex: error HAR5010: s.p has a parameter named {name}, which may be left out, and every object inherits a member of that name, so a call that leaves it out is checked as if it gave that member; rename the parameter.",
+            $"p.sql:1:1: error HAR5010: s.p has a parameter named {name}, which may be left out, and every object inherits a member of that name, so a call that leaves it out is checked as if it gave that member; rename the parameter.",
             Refused(document));
     }
 

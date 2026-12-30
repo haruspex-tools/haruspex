@@ -9,6 +9,9 @@ namespace Haruspex.Emit.TypeScript;
 /// </summary>
 public static class TypeScriptCodes
 {
+    /// <summary>What <see cref="KeyUnusable"/> and <see cref="ColumnUnusable"/> ask of a type's key, which a run with a baseline rewords where only the baseline has the key.</summary>
+    public const string NameOtherwise = "name it otherwise in the SQL.";
+
     /// <summary>A name in the IR that isn't a TypeScript identifier, or is a reserved word.</summary>
     public static DiagnosticCode BadName { get; } = new(5001, DiagnosticSeverity.Error, "An IR name isn't a TypeScript identifier");
 

@@ -9,7 +9,8 @@
   error's `number`, `state`, `class`, `procName` and `lineNumber`, so a caller's existing handling keeps working.
 - **What came back broke the contract.** The schema rejected a result set or the `OUTPUT` parameters: it throws a `ResultError`
   naming the procedure, the part (`the results` or `the OUTPUT parameters`) and each issue's path. The database and the module
-  are deployed out of step, which no retry fixes.
+  are deployed out of step, which no retry fixes. Text of `FOR JSON` that isn't one JSON value is a `ResultError` too, whose message says what in the SQL
+  causes it and never shows the text. With the pool's `parseJSON` on, the driver finds it first, and its error (`EJSON`) passes through as any of its own does.
 
 Connection failures and timeouts are the driver's, untouched. Each error class is written into every module, and has a stable
 `name` (HaruspexParameterError, HaruspexResultError) and a `kind` (`parameters`, `result`), so code that handles errors from

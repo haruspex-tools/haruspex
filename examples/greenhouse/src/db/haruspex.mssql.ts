@@ -95,14 +95,21 @@ const forJson = 'JSON_F52E2B61-18A1-11d1-B105-00805F49916B'
 
 /**
  * A FOR JSON result as one document, whether the pool parses JSON (parseJSON) or not: the driver joins its rows into one,
- * which is the document, or its text under the column's name. No row, or empty text, is null.
+ * which is the document, or its text under the column's name. No row, or empty text, is null. Text that isn't one JSON value is
+ * the failure made from what is said of it, thrown.
  */
-function readJson(set: unknown): unknown {
+function readJson(set: unknown, fail: (message: string) => Error): unknown {
   const row: unknown = Array.isArray(set) ? set[0] : undefined
   if (row === undefined || row === null) return null
   if (typeof row === 'object' && !Array.isArray(row) && Object.keys(row).length === 1 && forJson in row) {
     const text: unknown = (row as Record<string, unknown>)[forJson]
-    if (typeof text === 'string') return text === '' ? null : JSON.parse(text)
+    if (typeof text === 'string') {
+      try {
+        return text === '' ? null : JSON.parse(text)
+      } catch {
+        throw fail('Expected one JSON value, received text that is not: a query WITHOUT_ARRAY_WRAPPER returned more than one row, or a FOR JSON query failed partway and a CATCH hid its error')
+      }
+    }
   }
   return row
 }
@@ -120,17 +127,21 @@ function readRows(set: unknown): unknown {
 export async function getPlant(db: Queryable, params: types.GetPlantParams): Promise<types.GetPlant> {
   const p = await checked(GetPlantParamsSchema, params, (issues) => new ParameterError('garden.get_plant', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('plant_id', sql.Int, p.plant_id)
   const response = await request.execute('[garden].[get_plant]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('garden.get_plant', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
-  const result = await checked(GetPlantSchema, readJson(sets[0]), (issues) => new ResultError('garden.get_plant', 'the results', issues))
+  const result = await checked(GetPlantSchema, readJson(sets[0], (message) => new ResultError('garden.get_plant', 'the results', [{ message }])), (issues) => new ResultError('garden.get_plant', 'the results', issues))
   return result
 }
 
 /** Calls garden.list_plants. */
 export async function listPlants(db: Queryable): Promise<types.ListPlants> {
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   const response = await request.execute('[garden].[list_plants]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('garden.list_plants', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
@@ -142,6 +153,8 @@ export async function listPlants(db: Queryable): Promise<types.ListPlants> {
 export async function thirstyPlants(db: Queryable, params: types.ThirstyPlantsParams): Promise<types.ThirstyPlants> {
   const p = await checked(ThirstyPlantsParamsSchema, params, (issues) => new ParameterError('queries/thirsty_plants.sql', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; -- The plants not watered since a given time, the longest unwatered first; only those of one kind when @kind is given.\n-- @since is compared with an aggregate, from which its type isn\'t inferred, so it is declared:\n-- @param @since datetime2(0)\nSELECT p.plant_id, p.name, MAX(w.watered_at) AS last_watered\nFROM garden.plant AS p\nLEFT JOIN garden.water_log AS w ON w.plant_id = p.plant_id\nWHERE p.kind = @kind OR @kind IS NULL\nGROUP BY p.plant_id, p.name\nHAVING MAX(w.watered_at) < @since OR MAX(w.watered_at) IS NULL\nORDER BY MAX(w.watered_at), p.name;\n')
   request.input('params', sql.NVarChar(sql.MAX), '@kind nvarchar(10), @since datetime2(0)')
   request.input('kind', sql.NVarChar(10), p.kind)

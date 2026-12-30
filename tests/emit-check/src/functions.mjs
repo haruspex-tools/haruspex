@@ -129,6 +129,8 @@ try {
   const zone = process.env.TZ
   for (const call of calls) {
     pool.config.parseJSON = call.parseJson ?? false
+    pool.config.stream = call.stream ?? false
+    pool.config.arrayRowMode = call.arrayRowMode ?? false
     inZone(call.timeZone ?? zone)
     const db = call.db === 'untouchable' ? { request: () => { throw new Error('the connection was touched') } } : call.sets ? watched((sets) => (entry.sets = sets)) : transaction
     // The zone's offset from UTC on a summer's day, in minutes east, so a test can see which zone the call ran in.

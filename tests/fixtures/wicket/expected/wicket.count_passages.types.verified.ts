@@ -12,7 +12,7 @@ export interface CountPassagesParams {
   /** int: a whole number, -2147483648 to 2147483647. A fraction may be dropped without an error. */
   ticket_id: number
   /**
-   * An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results.
+   * An OUTPUT parameter: it may be left out, and its default then applies. What it holds when the procedure ends comes back only when it is given a value, with the results.
    * int: a whole number, -2147483648 to 2147483647. A fraction may be dropped without an error.
    */
   passages?: number | null | undefined

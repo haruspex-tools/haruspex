@@ -60,15 +60,15 @@ internal static class TypeScriptPlanner
             foreach (var set in obj.SetNames?.Where(TypeScriptNames.IsUnusableKey) ?? [])
                 refusals.Add(TypeScriptCodes.SetNameUnusable.At(null, $"A result set of {obj.Id} is named {set}, which as a key of an object sets its prototype rather than adding a key; rename the set."));
             foreach (var parameter in obj.Parameters.Where(p => TypeScriptNames.IsUnusableKey(TypeScriptModuleNames.Key(p))))
-                refusals.Add(TypeScriptCodes.KeyUnusable.At(null, $"{obj.Id} has a parameter named {parameter.Name}, which as a key of its parameters' object the schema never checks and an object literal can't hold; rename the parameter."));
+                refusals.Add(TypeScriptCodes.KeyUnusable.At(ProcedurePlace.Of(obj), $"{obj.Id} has a parameter named {parameter.Name}, which as a key of its parameters' object the schema never checks and an object literal can't hold; rename the parameter."));
             foreach (var parameter in obj.Parameters.Where(p => MayBeAbsent(p) && TypeScriptNames.IsInheritedMember(TypeScriptModuleNames.Key(p)) && !TypeScriptNames.IsUnusableKey(TypeScriptModuleNames.Key(p))))
-                refusals.Add(TypeScriptCodes.LeftOutKeyInherited.At(null, $"{obj.Id} has a parameter named {parameter.Name}, which may be left out, and every object inherits a member of that name, so a call that leaves it out is checked as if it gave that member; rename the parameter."));
+                refusals.Add(TypeScriptCodes.LeftOutKeyInherited.At(ProcedurePlace.Of(obj), $"{obj.Id} has a parameter named {parameter.Name}, which may be left out, and every object inherits a member of that name, so a call that leaves it out is checked as if it gave that member; rename the parameter."));
             // A table type's row is sent, and is only scalars (the reader holds a document to both), so it is declared as it is,
             // once, before the first procedure that takes it.
             foreach (var row in obj.Parameters.SelectMany(p => IrTypeTree.References(p.Type)).Where(n => !declared.Contains(n)).Distinct())
             {
                 RequireIdentifier(row, refusals);
-                RequireUsableKeys(row, document.Types[row], $"which {obj.Id} takes", refusals);
+                RequireUsableKeys(row, document.Types[row], $"which {obj.Id} takes", ProcedurePlace.Of(obj), refusals);
                 entries.Add(new TypeScriptPlanEntry.TableRow(row, document.Types[row]));
                 declared.Add(row);
             }
@@ -84,7 +84,7 @@ internal static class TypeScriptPlanner
             foreach (var name in reached)
             {
                 RequireIdentifier(name, refusals);
-                RequireUsableKeys(name, document.Types[name], $"which {obj.Id} {(returned.Contains(name) ? "returns" : "takes")}", refusals);
+                RequireUsableKeys(name, document.Types[name], $"which {obj.Id} {(returned.Contains(name) ? "returns" : "takes")}", KeyPlace(document, graph, obj, name, returned.Contains(name)), refusals);
 
                 // Scalars map differently by encoding (a date is a string in JSON, a Date in a row), so a type shared between
                 // encodings would need two schemas. haruspex's front end never shares one so, but an IR is a file anything can
@@ -97,7 +97,7 @@ internal static class TypeScriptPlanner
                 }
 
                 if (encodings.Single() == IrEncoding.Rowset)
-                    RequireDriverColumns(name, document.Types[name], obj, refusals);
+                    RequireDriverColumns(name, document.Types[name], obj, KeyPlace(document, graph, obj, name, returned: true), refusals);
                 else
                     RequireKeysAbsentAsWritten(name, document.Types[name], $"which {obj.Id} {(returned.Contains(name) ? "returns" : "takes")}", refusals);
                 entries.Add(new TypeScriptPlanEntry.NamedType(name, document.Types[name], encodings.Single()));
@@ -201,10 +201,36 @@ internal static class TypeScriptPlanner
     /// refused at the type's first declaration, naming the procedure that reaches it there, since SQL gives it (an alias, a
     /// <c>json_object</c> key, a declared result) and only SQL can rename it.
     /// </summary>
-    private static void RequireUsableKeys(string name, IrObjectType type, string reachedBy, List<Diagnostic> refusals)
+    /// <param name="name">The type's name.</param>
+    /// <param name="type">The type.</param>
+    /// <param name="reachedBy">What reaches it, as the message says it.</param>
+    /// <param name="at">Where the key was made (<see cref="KeyPlace"/>).</param>
+    /// <param name="refusals">What is refused.</param>
+    private static void RequireUsableKeys(string name, IrObjectType type, string reachedBy, DiagnosticLocation? at, List<Diagnostic> refusals)
     {
         if (type.Fields.FirstOrDefault(f => f.Name is { } key && TypeScriptNames.IsUnusableKey(key)) is { } field)
-            refusals.Add(TypeScriptCodes.KeyUnusable.At(null, $"The type {name}, {reachedBy}, has a key named {field.Name}, which the schema never checks and an object literal can't hold; name it otherwise in the SQL."));
+            refusals.Add(TypeScriptCodes.KeyUnusable.At(at, $"The type {name}, {reachedBy}, has a key named {field.Name}, which the schema never checks and an object literal can't hold; {TypeScriptCodes.NameOtherwise}"));
+    }
+
+    /// <summary>
+    /// Where the keys of a type that <paramref name="obj"/> returns or takes were made: at the procedure, whose SQL names them, or null for a key that
+    /// a schema file the config file names may have made, which a run reports at the config file.
+    /// </summary>
+    /// <remarks>
+    /// The IR records which procedures rest on a declaration, not which keys. Declared results name any key of a result. Declared JSON of a column, an
+    /// endpoint, a parameter or a function names keys inside a value, never a row's columns, which the SQL names. So a key of an object made in the
+    /// SQL is taken for a declared one where the same procedure returns declared JSON too. The IR keeps no place for a parameter or a column, so the
+    /// procedure's is the nearest.
+    /// </remarks>
+    private static SourceLocation? KeyPlace(IrDocument document, IrTypeGraph graph, IrObject obj, string name, bool returned)
+    {
+        var settings = document.Overrides.Where(o => o.Object == obj.Id).Select(o => o.Setting).ToHashSet();
+        var declared = returned
+            ? settings.Contains(IrOverrideSetting.Results)
+                || (!(obj.Results ?? []).Any(r => r.Encoding == IrEncoding.Rowset && r.Type is IrArray { Items: IrRef row } && row.Name == name)
+                    && settings.Overlaps([IrOverrideSetting.ColumnJson, IrOverrideSetting.EndpointJson, IrOverrideSetting.ParameterJson, IrOverrideSetting.FunctionJson]))
+            : obj.Parameters.Any(p => p.Content is { } content && graph.ReachableFrom([content]).Contains(name));
+        return declared ? null : ProcedurePlace.Of(obj);
     }
 
     /// <summary>
@@ -227,10 +253,10 @@ internal static class TypeScriptPlanner
     /// no schema of the column's value holds. Such a column is refused; <c>__proto__</c> is refused already
     /// (<see cref="RequireUsableKeys"/>). Decision 0092.
     /// </summary>
-    private static void RequireDriverColumns(string name, IrObjectType type, IrObject obj, List<Diagnostic> refusals)
+    private static void RequireDriverColumns(string name, IrObjectType type, IrObject obj, DiagnosticLocation? at, List<Diagnostic> refusals)
     {
         if (type.Fields.FirstOrDefault(f => f.Name is { } key && TypeScriptNames.IsInheritedMember(key) && !TypeScriptNames.IsUnusableKey(key)) is { } field)
-            refusals.Add(TypeScriptCodes.ColumnUnusable.At(null, $"The type {name}, which {obj.Id} returns as rows, has a column named {field.Name}, which the mssql driver hands over as an array of the member every object inherits and the value; name it otherwise in the SQL."));
+            refusals.Add(TypeScriptCodes.ColumnUnusable.At(at, $"The type {name}, which {obj.Id} returns as rows, has a column named {field.Name}, which the mssql driver hands over as an array of the member every object inherits and the value; {TypeScriptCodes.NameOtherwise}"));
     }
 
     /// <summary>

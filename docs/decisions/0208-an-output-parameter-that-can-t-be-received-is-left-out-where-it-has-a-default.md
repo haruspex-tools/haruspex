@@ -28,7 +28,7 @@ RTM-CU10, for `xml`, `json`, `sql_variant` and an alias of it, `hierarchyid`, `g
   meets the same error, and so does a function that leaves out a parameter of another type.
 
 **The schemas still describe the parameter.** They and the IR say what the procedure takes, and another driver may receive it. Only the functions are written for this one. The comment on such a parameter, in the
-plain types too, says that what it holds comes back only through a driver that can receive it, where any other parameter's says that it comes back.
+plain types too, says that what it holds comes back only through a driver that can receive it, where any other parameter's says that it comes back, and of one with a default, that it does only when it is given a value.
 
 **Alternatives.**
 

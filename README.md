@@ -202,11 +202,13 @@ And its function, after the helpers every module of functions begins with:
 export async function getOrder(db: Queryable, params: types.GetOrderParams): Promise<types.GetOrder> {
   const p = await checked(GetOrderParamsSchema, params, (issues) => new ParameterError('Website.GetOrder', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('OrderID', sql.Int, p.OrderID)
   const response = await request.execute('[Website].[GetOrder]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('Website.GetOrder', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
-  const result = await checked(GetOrderSchema, readJson(sets[0]), (issues) => new ResultError('Website.GetOrder', 'the results', issues))
+  const result = await checked(GetOrderSchema, readJson(sets[0], (message) => new ResultError('Website.GetOrder', 'the results', [{ message }])), (issues) => new ResultError('Website.GetOrder', 'the results', issues))
   return result
 }
 ```
@@ -255,6 +257,8 @@ rather than optional: a row holds a NULL as `null`, where `FOR JSON` leaves the 
 export async function getOrderLines(db: Queryable, params: types.GetOrderLinesParams): Promise<types.GetOrderLines> {
   const p = await checked(GetOrderLinesParamsSchema, params, (issues) => new ParameterError('sql/getOrderLines.sql', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; SELECT ol.OrderLineID AS id,\n       ol.Description AS description,\n       ol.Quantity AS quantity,\n       si.Brand AS brand\nFROM Sales.OrderLines AS ol\nJOIN Warehouse.StockItems AS si ON si.StockItemID = ol.StockItemID\nWHERE ol.OrderID = @OrderID\nORDER BY ol.OrderLineID;\n')
   request.input('params', sql.NVarChar(sql.MAX), '@OrderID int')
   request.input('OrderID', sql.Int, p.OrderID)
@@ -587,7 +591,7 @@ to check it where a query can.
 **Known gaps.** In each of these a claim can be wrong though the source shows why.
 
 - **`FOR JSON … WITHOUT_ARRAY_WRAPPER` over a query not proved to return one row at most** is claimed as one object. Over two rows
-  the server sends `{…},{…}`, which isn't JSON, so the generated function throws. `json_query` and `OPENJSON` in the SQL itself read the
+  the server sends `{…},{…}`, which isn't JSON, so the generated function throws a `ResultError`. `json_query` and `OPENJSON` in the SQL itself read the
   first object and drop the rest without an error. Each such query gets a warning ([HAR2111](docs/diagnostics/HAR2111.md)), except where its text is
   put in an array, or may be, or is only tested. A query by a whole key gets none, and a scan that meets its row twice makes two of it all the same.
 - **A columnstore index, an indexed view or a security policy that the source doesn't show**, because it was added on the server or by another project's scripts. Over a table with either of the
@@ -621,7 +625,7 @@ to check it where a query can.
   `ROLLBACK`. To keep the claims, run the procedure outside `TRY`, and validate after everything else that the script runs in that transaction
   ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
 - **A `FOR JSON` query that fails partway inside `TRY`**, where the `CATCH` doesn't throw, sends the JSON written before the error, and
-  the call succeeds. The text doesn't parse, so the generated function throws and no wrong value arrives. `THROW` in the `CATCH`
+  the call succeeds. The text doesn't parse, so the generated function throws a `ResultError` and no wrong value arrives. `THROW` in the `CATCH`
   makes it an error of the call.
 - **A table that isn't there, though haruspex counts it as created**, can have a procedure over it said to be refused
   ([HAR2109](docs/diagnostics/HAR2109.md)) for an error of its own. The server creates the procedure, and it fails only when it runs.

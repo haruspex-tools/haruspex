@@ -434,13 +434,13 @@ HAR5007
 haruspex: error HAR5007: A result set of s.p is named __proto__, which as a key of an object sets its prototype rather than adding a key; rename the set.
 
 HAR5008
-haruspex: error HAR5008: The type Row, which s.p returns, has a key named __proto__, which the schema never checks and an object literal can't hold; name it otherwise in the SQL.
+p.sql:1:1: error HAR5008: The type Row, which s.p returns, has a key named __proto__, which the schema never checks and an object literal can't hold; name it otherwise in the SQL.
 
 HAR5009
-haruspex: error HAR5009: The type Row, which s.p returns as rows, has a column named constructor, which the mssql driver hands over as an array of the member every object inherits and the value; name it otherwise in the SQL.
+p.sql:1:1: error HAR5009: The type Row, which s.p returns as rows, has a column named constructor, which the mssql driver hands over as an array of the member every object inherits and the value; name it otherwise in the SQL.
 
 HAR5010
-haruspex: error HAR5010: s.p has a parameter named @constructor, which may be left out, and every object inherits a member of that name, so a call that leaves it out is checked as if it gave that member; rename the parameter.
+p.sql:1:1: error HAR5010: s.p has a parameter named @constructor, which may be left out, and every object inherits a member of that name, so a call that leaves it out is checked as if it gave that member; rename the parameter.
 
 HAR5011
 haruspex: error HAR5011: The type Card, which s.p returns, has a key named constructor, which may be absent, and every object inherits a member of that name, so a value without the key is checked as if it held that member; name it otherwise in the SQL, or have it always written.
@@ -461,10 +461,10 @@ HAR5204
 haruspex: error HAR5204: The function of s.p must declare the column qty of the table type s.lines to the driver, and its type gives no driver type to declare it as.
 
 HAR5205
-haruspex: error HAR5205: s.p has a parameter named @__proto__, which the mssql driver never sends, since it keeps a request's parameters as keys of an object; rename the parameter.
+p.sql:1:1: error HAR5205: s.p has a parameter named @__proto__, which the mssql driver never sends, since it keeps a request's parameters as keys of an object; rename the parameter.
 
 HAR5206
-haruspex: warning HAR5206: shop.describe_product has an xml OUTPUT parameter, @spec, which the mssql driver (12.7.14) can't receive: the call fails with error 257 however it is bound, so the module has no function for it. Return the XML in a result set instead, or convert it to nvarchar(max) in the procedure.
+p.sql:1:1: warning HAR5206: shop.describe_product has an xml OUTPUT parameter, @spec, which the mssql driver (12.7.14) can't receive: the call fails with error 257 however it is bound, so the module has no function for it. Return the XML in a result set instead, or convert it to nvarchar(max) in the procedure.
 
 HAR5207
 haruspex: error HAR5207: lab.[get can't be split into the parts of a procedure's name, so its function can't execute it: write a part that holds a dot or a bracket in brackets, each ] in it doubled, as in shop.[order.v2].

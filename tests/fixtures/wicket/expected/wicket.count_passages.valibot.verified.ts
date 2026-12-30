@@ -15,7 +15,7 @@ const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readon
 /** wicket.count_passages: its parameters, checked before anything is sent. */
 export const CountPassagesParamsSchema = v.strictObject({
   ticket_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
+  /** An OUTPUT parameter: it may be left out, and its default then applies. What it holds when the procedure ends comes back only when it is given a value, with the results. */
   passages: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)))),
 })
 export type CountPassagesParams = v.InferOutput<typeof CountPassagesParamsSchema>

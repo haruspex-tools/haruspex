@@ -58,7 +58,7 @@ naming each part:
 | `result` | The one result set. |
 | `result1`, `result2`, … | Each result set, for a procedure that returns more than one. |
 | each set's name | Each result set, under the name the config file's `sets` gives it, however many there are: `{ order, lines }` in place of `result` or `result1`, `result2` ([decision 0070](decisions/0070-a-procedure-s-result-sets-are-named-all-or-none.md)). |
-| `output` | The `OUTPUT` parameters, by their declared names, for a procedure that has any. |
+| `output` | The `OUTPUT` parameters, by their declared names, for a procedure that has any. One with a default comes back only when the call gives it a value (below). |
 | `returnValue` | The procedure's return code, for a procedure whose body has a `RETURN` with a value other than 0 or NULL. Without one, the code is always 0 (observed), so it isn't handed back. |
 
 A procedure that returns no result set has no `result`, and one that hands back nothing at all returns nothing. The shape follows
@@ -70,7 +70,8 @@ return, is ignored, as a key a result's type doesn't list is, unless `"objects":
 procedure always returns that doesn't arrive fails the call either way
 ([decision 0063](decisions/0063-a-function-ignores-result-sets-after-those-it-knows.md)). A `FOR JSON` result is read the same whether
 the pool was made with the driver's `parseJSON` option or not
-([decision 0048](decisions/0048-an-absent-json-result-reads-as-null.md)).
+([decision 0048](decisions/0048-an-absent-json-result-reads-as-null.md)). The pool's `stream` and `arrayRowMode` options change nothing either: each function turns both
+off for its own request, because under either the driver doesn't give it rows by name.
 
 ## How the parameters are checked
 
@@ -81,7 +82,9 @@ application is the only one there is ([decision 0054](decisions/0054-a-parameter
 The schema checks:
 
 - **names**: a key the procedure doesn't declare is an error, so a misspelt name fails rather than being ignored;
-- **lengths**, in the units the type counts: UTF-16 code units for `nvarchar`, bytes for a `varchar` in a UTF-8 collation;
+- **lengths**, in the units the type counts: UTF-16 code units for `nvarchar`, bytes for a `varchar` in a UTF-8 collation. A `varchar` in any other
+  collation is checked in UTF-16 code units. In a double-byte collation, or one the source doesn't declare, a value that passes may still take more bytes than the
+  type holds, and the server then refuses it, unless the characters are ones it replaces (below);
 - **ranges and places**: an integer type's range, and a decimal's precision and scale;
 - **dates and times**, as an ISO 8601 string of exactly the form the type holds (`2026-11-16` for a `date`,
   `2026-11-16T08:30:00` for a `datetime2(0)`), never a JavaScript `Date`, which the schema refuses because its meaning would
@@ -103,7 +106,8 @@ The schema checks:
   the top, `undefined`, a function or a symbol under an unlisted key is left out, as `JSON.stringify` leaves it.
   For a `char` or `varchar` parameter every character past ASCII in a string value is written as a JSON escape (`ā` as `\u0101`,
   an emoji as its two surrogates' escapes), which the code page keeps and the server reads back as the character, and the escaped
-  text is what is checked. Keys are sent as written, since a path never finds a key written as an escape ([decision 0145](decisions/0145-varchar-json-is-read-through-its-code-page.md)). The parameters' type is then what the schema takes (`z.input`), the value, while the function sends the text
+  text is what is checked. Keys are sent as written, since a path never finds a key written as an escape ([decision 0145](decisions/0145-varchar-json-is-read-through-its-code-page.md)).
+  So a character of a key that the code page lacks is replaced without an error, and the procedure may then not find the key. A comment says so where the schema lists a key past ASCII or allows keys it doesn't list. The parameters' type is then what the schema takes (`z.input`), the value, while the function sends the text
   ([decision 0143](decisions/0143-a-parameter-s-json-may-be-declared.md)). A number's declared `minimum`, `maximum`,
   `exclusiveMinimum` and `exclusiveMaximum` are checked exactly: a number is refused exactly when the declaration refuses the
   text the function would send ([decision 0189](decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)),
@@ -115,6 +119,13 @@ The schema checks:
   where every read of it is as text too short to keep it, and a number or a boolean where no read of it keeps it. So a key read both as `varchar(3)`
   and as `int` takes any `int` and a number of at most three characters, and no boolean, though a longer `int` is still cut by the text read
   ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+
+**What the check lets through and the database changes:** a character that the code page of a `char` or `varchar` parameter lacks. It becomes `?`, or for
+`varchar(max)` the nearest letter the server has for it, without an error: under a Western European collation `Ω` is stored as `?` or `O`, and `ā` as `?` or `a`. A comment on
+each such parameter says so. A table type's `char(n)` or `varchar(n)` column is sent in the database's code page whatever its own collation is, so it loses the characters
+that either code page lacks: in a database of a Western European collation, `日本` sent to a `varchar(12)` column of a Japanese or a UTF-8 collation arrives as `??`. A `varchar(max)` column loses only
+those its own code page lacks. Where a name or an address may hold any letter, declare the parameter or the column `nvarchar`. A UTF-8 collation keeps every letter too, where it is the
+database's and the column has no other.
 
 Each value is then sent with the driver's type for the declared one: `nvarchar(40)` as `sql.NVarChar(40)`, a decimal of at most 15 digits with its
 precision and scale, `binary(32)` as `sql.VarBinary(32)`, which the server pads to its length. A decimal of more digits, and `money`, is sent as
@@ -133,8 +144,13 @@ type, `sql.DateTime2(7)` for a `datetime2(7)`, and comes back as the `Date` a co
 > tried arrived right in mssql 10.0.6, 11.0.3, 12.0.0, 12.7.14 and 12.8.4. With another version, call one such procedure in a process whose `TZ` isn't UTC and
 > compare what it stores. Input parameters, which are sent as text, don't depend on it.
 
-Every parameter accepts `null`, since a procedure can't declare one `NOT NULL`. One with a default may be
-left out, and it is then not sent at all, so that its default applies.
+A parameter accepts `null` unless the procedure refuses it. Where every call that sends NULL ends in an error before the procedure changes anything, as after
+`IF @id IS NULL THROW …`, the schema refuses `null` too ([decision 0158](decisions/0158-a-parameter-a-guard-refuses-null-is-required.md)), and `haruspex explain` names the statement
+that refuses it. An `OUTPUT` parameter accepts it whatever the procedure does with it. A table-valued parameter never accepts `null`.
+
+A parameter with a default may be left out, and it is then not sent at all, so that its default applies. One whose default is NULL, where the procedure refuses NULL,
+must be given, unless it is an `OUTPUT` one ([decision 0161](decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)). An `OUTPUT` parameter that is left out with its default isn't in `output`,
+since nothing was sent for its value to come back in. To receive it, give it a value: `null` where its default is NULL.
 
 An `OUTPUT` parameter that the driver can't receive, such as an `xml` or `json` one, must be left out: the function's type takes no value for it, not even `null`, and what it returns
 doesn't hold it. It is written so only where the parameter has a default; without one the procedure has no function ([HAR5206](diagnostics/HAR5206.md)). The schemas still describe the
@@ -157,9 +173,10 @@ A function fails in one of three ways, each thrown
   `sales.order_sheet, the results: result set 2: Expected exactly one row`. The database and the application are deployed out
   of step, which no retry fixes: it calls for a deployment, not a second attempt.
 
-JSON that doesn't parse is none of these. It is the error `JSON.parse` throws, whose `name` is `'SyntaxError'` and whose message doesn't name
-the procedure. It comes from a `FOR JSON` query that failed partway inside a `TRY` whose `CATCH` doesn't throw, or from one
-`WITHOUT_ARRAY_WRAPPER` that returned two rows; both are among [the known gaps](../README.md#what-it-guarantees-and-what-it-cant-see).
+JSON that doesn't parse is a `ResultError` too, and no deployment fixes it, only a change to the SQL. It comes from a `FOR JSON` query `WITHOUT_ARRAY_WRAPPER` that returned more than one
+row, which needs a whole key in its filter, `TOP (1)` or the array wrapper, or from one that failed partway inside a `TRY` whose `CATCH` doesn't throw. Both are among
+[the known gaps](../README.md#what-it-guarantees-and-what-it-cant-see). On a pool with `parseJSON` on, the driver parses the text first, so the error is its own `RequestError`, whose
+`code` is `'EJSON'` and which has no `number` or `procName`.
 
 Connection failures and timeouts are the driver's, untouched. Each module writes its own error classes, so an application
 with several modules tells the errors apart by `name` or `kind`, not `instanceof`:
@@ -222,7 +239,7 @@ import { getOrderCard } from './db/haruspex.mssql'
 const card = await getOrderCard(pool, { order_id: 42 })
 ```
 
-The function sends the file's text, as it is written, through `sp_executesql`, declaring each parameter with the type haruspex
+The function sends the file's text through `sp_executesql`, unchanged but for its line endings: a CRLF or a lone CR is sent as LF, so a string literal that spans lines holds LF whatever the file has. It declares each parameter with the type haruspex
 inferred for it, or the one a comment in the file declares (`-- @param @label nvarchar(40)`), so the query runs with the types
 it was typed with. A query file, unlike a procedure, keeps no `ANSI_NULLS` or `QUOTED_IDENTIFIER` from a creation, so it would
 run under the session's. It is typed with both on, and the function sends `SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; ` before

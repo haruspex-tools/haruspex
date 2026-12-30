@@ -166,6 +166,13 @@ examples of what 0.1.0 does, not all of it:
 - **Two `char` values in one `CASE`, `COALESCE`, `ISNULL`, `GREATEST` or `LEAST`** give a string of at most their length, where it was exactly that. SQL Server may cut one's trailing
   spaces where the caller's `ANSI_PADDING` is off. A check that refused a shorter string now takes it.
   An `ISNULL` of a `char` column that may be null gives the same, since such a column may hold its value without them.
+- **A `FOR JSON` result that isn't one JSON value** fails as a `ResultError` that names the procedure, where it was the error `JSON.parse` throws. Code that catches that error round a call
+  should test for `'HaruspexResultError'`.
+- **Each function sets `stream` and `arrayRowMode` to `false`** on the request it is given, whatever the pool's options are. The module compiles with `@types/mssql` 9.1.5 or later.
+- **A name in the SQL that the generated code can't hold** is reported at its procedure, with exit code 1, where it was reported at `haruspex.json` with 2
+  ([HAR5008](diagnostics/HAR5008.md), [HAR5009](diagnostics/HAR5009.md), [HAR5010](diagnostics/HAR5010.md) and [HAR5205](diagnostics/HAR5205.md)). A script that tells 1 from 2 sees the
+  change. A name that a schema file declares stays at `haruspex.json`, with 2, and so does a `__proto__` key in JSON that the SQL writes, where the procedure returns declared JSON too. With a
+  baseline the name may be the baseline's alone, and the message then says so. The warning [HAR5206](diagnostics/HAR5206.md) is placed at the procedure too.
 - **A date or time `OUTPUT` parameter** comes back as a `Date`. Before, a call whose procedure set one always failed. The application sends the same
   text, but a test double sees a `Date` where it saw text, and gives one back. A value outside the type is a `ParameterError`
   before the call, where it was the server's error 8114

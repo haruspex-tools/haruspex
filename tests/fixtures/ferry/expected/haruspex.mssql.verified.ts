@@ -101,6 +101,8 @@ function readRows(set: unknown): unknown {
 export async function getCrossing(db: Queryable, params: types.GetCrossingParams): Promise<types.GetCrossing> {
   const p = await checked(GetCrossingParamsSchema, params, (issues) => new ParameterError('ferry.get_crossing', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('crossing_id', sql.Int, p.crossing_id)
   const response = await request.execute('[ferry].[get_crossing]')
   const sets = response.recordsets as unknown as readonly unknown[]
@@ -113,6 +115,8 @@ export async function getCrossing(db: Queryable, params: types.GetCrossingParams
 export async function getCrossingLoad(db: Queryable, params: types.GetCrossingLoadParams): Promise<types.GetCrossingLoad> {
   const p = await checked(GetCrossingLoadParamsSchema, params, (issues) => new ParameterError('ferry.get_crossing_load', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('crossing_id', sql.Int, p.crossing_id)
   const response = await request.execute('[ferry].[get_crossing_load]')
   const sets = response.recordsets as unknown as readonly unknown[]
@@ -125,6 +129,8 @@ export async function getCrossingLoad(db: Queryable, params: types.GetCrossingLo
 export async function getCrossingQuickly(db: Queryable, params: types.GetCrossingQuicklyParams): Promise<types.GetCrossingQuickly> {
   const p = await checked(GetCrossingQuicklyParamsSchema, params, (issues) => new ParameterError('ferry.get_crossing_quickly', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('crossing_id', sql.Int, p.crossing_id)
   const response = await request.execute('[ferry].[get_crossing_quickly]')
   const sets = response.recordsets as unknown as readonly unknown[]

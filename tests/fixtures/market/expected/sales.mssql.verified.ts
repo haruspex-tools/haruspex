@@ -95,14 +95,21 @@ const forJson = 'JSON_F52E2B61-18A1-11d1-B105-00805F49916B'
 
 /**
  * A FOR JSON result as one document, whether the pool parses JSON (parseJSON) or not: the driver joins its rows into one,
- * which is the document, or its text under the column's name. No row, or empty text, is null.
+ * which is the document, or its text under the column's name. No row, or empty text, is null. Text that isn't one JSON value is
+ * the failure made from what is said of it, thrown.
  */
-function readJson(set: unknown): unknown {
+function readJson(set: unknown, fail: (message: string) => Error): unknown {
   const row: unknown = Array.isArray(set) ? set[0] : undefined
   if (row === undefined || row === null) return null
   if (typeof row === 'object' && !Array.isArray(row) && Object.keys(row).length === 1 && forJson in row) {
     const text: unknown = (row as Record<string, unknown>)[forJson]
-    if (typeof text === 'string') return text === '' ? null : JSON.parse(text)
+    if (typeof text === 'string') {
+      try {
+        return text === '' ? null : JSON.parse(text)
+      } catch {
+        throw fail('Expected one JSON value, received text that is not: a query WITHOUT_ARRAY_WRAPPER returned more than one row, or a FOR JSON query failed partway and a CATCH hid its error')
+      }
+    }
   }
   return row
 }
@@ -116,6 +123,8 @@ function readRows(set: unknown): unknown {
 export async function getOrder(db: Queryable, params: types.GetOrderParams): Promise<types.GetOrder> {
   const p = await checked(GetOrderParamsSchema, params, (issues) => new ParameterError('sales.get_order', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('order_id', sql.Int, p.order_id)
   const response = await request.execute('[sales].[get_order]')
   const sets = response.recordsets as unknown as readonly unknown[]
@@ -128,6 +137,8 @@ export async function getOrder(db: Queryable, params: types.GetOrderParams): Pro
 export async function listOrders(db: Queryable, params: types.ListOrdersParams): Promise<types.ListOrders> {
   const p = await checked(ListOrdersParamsSchema, params, (issues) => new ParameterError('sales.list_orders', issues))
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   request.input('placed', sql.VarChar(sql.MAX), p.placed)
   const response = await request.execute('[sales].[list_orders]')
   const sets = response.recordsets as unknown as readonly unknown[]
@@ -143,9 +154,11 @@ export async function listOrders(db: Queryable, params: types.ListOrdersParams):
  */
 export async function orderFeed(db: Queryable): Promise<types.OrderFeed> {
   const request = db.request()
+  request.stream = false
+  request.arrayRowMode = false
   const response = await request.execute('[sales].[order_feed]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('sales.order_feed', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
-  const result = await checked(OrderFeedSchema, readJson(sets[0]), (issues) => new ResultError('sales.order_feed', 'the results', issues))
+  const result = await checked(OrderFeedSchema, readJson(sets[0], (message) => new ResultError('sales.order_feed', 'the results', [{ message }])), (issues) => new ResultError('sales.order_feed', 'the results', issues))
   return result
 }

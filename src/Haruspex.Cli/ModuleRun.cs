@@ -390,6 +390,9 @@ internal static class ModuleRun
 
         public Baseline? Baseline { get; init; }
 
+        /// <summary>The baseline as the command line or the config file gave it, for messages; null when nothing was combined with one.</summary>
+        public string? BaselineShown { get; init; }
+
         public EquatableArray<Diagnostic> Combination { get; init; } = [];
 
         /// <summary>What HAR4202 says instead of asking for a declaration to go, at each declaration the baseline needs.</summary>
@@ -412,6 +415,7 @@ internal static class ModuleRun
                 .Select(combined => new Typed(typed.Plan, typed.Project, combined.Document, typed.Database)
                 {
                     Baseline = baseline,
+                    BaselineShown = DisplayPath.From(request.WorkingDirectory, path),
                     Combination = combined.Found,
                     Kept = CombinedTypes.Kept(baseline, config, DisplayPath.From(request.WorkingDirectory, path)),
                 }));
@@ -419,8 +423,8 @@ internal static class ModuleRun
 
     /// <summary>
     /// What each emitter the config file names gives (<see cref="HaruspexConfig.Emitters"/>), in its order. An emitter knows no
-    /// config file, so its settings are mapped across here; what it refuses is a name or an import the file's settings made, so it
-    /// is reported against the file.
+    /// config file, so its settings are mapped across here. What it refuses at a place in the SQL is reported there; anything else is a name
+    /// or an import the file's settings made, and is reported against the file.
     /// </summary>
     private static Outcome<EmittedModule> Emit(Typed typed)
     {
@@ -430,10 +434,12 @@ internal static class ModuleRun
         var files = SplitModules.Assigned(plan.Config, project, document).Then(assigned =>
         {
             if (plan.Config.Split is null)
-                return OneModule(plan, document).Select(one => (Files: one, Modules: (EquatableArray<string>)[]));
+                return Rebased(OneModule(plan, document), project).Select(one => (Files: one, Modules: (EquatableArray<string>)[]));
             var modules = IrModules.Of(document, assigned);
-            return SplitModules.Emit(plan.Config, document, modules).Select(split => (Files: split, Modules: modules.Names));
+            return Rebased(SplitModules.Emit(plan.Config, document, modules), project).Select(split => (Files: split, Modules: modules.Names));
         });
+        if (typed.BaselineShown is { } shown && files is Failed<(EquatableArray<EmittedFile> Files, EquatableArray<string> Modules)> { Diagnostics: var refused })
+            files = new Failed<(EquatableArray<EmittedFile> Files, EquatableArray<string> Modules)>([.. refused.Select(d => CombinedTypes.NamedByBaseline(d, typed.Database, document, shown))]);
         return Located(files, plan.Config.Location).Select(emitted => new EmittedModule(plan.Config, plan.Out, project, document, emitted.Files)
         {
             Modules = emitted.Modules,

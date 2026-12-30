@@ -34,7 +34,7 @@ export const RingUpParamsSchema = v.strictObject({
   weight: v.optional(v.nullable(v.pipe(v.number(), v.finite()))),
   /** float is binary floating point, so a value is sent as the nearest one it holds. */
   ratio: v.optional(v.nullable(v.pipe(v.number(), v.finite()))),
-  /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
+  /** An OUTPUT parameter: it may be left out, and its default then applies. What it holds when the procedure ends comes back only when it is given a value, with the results. */
   sale_id: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)))),
 })
 export type RingUpParams = v.InferOutput<typeof RingUpParamsSchema>

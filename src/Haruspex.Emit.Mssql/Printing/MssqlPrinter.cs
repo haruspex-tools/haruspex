@@ -117,14 +117,21 @@ internal static class MssqlPrinter
 
         /**
          * A FOR JSON result as one document, whether the pool parses JSON (parseJSON) or not: the driver joins its rows into one,
-         * which is the document, or its text under the column's name. No row, or empty text, is null.
+         * which is the document, or its text under the column's name. No row, or empty text, is null. Text that isn't one JSON value is
+         * the failure made from what is said of it, thrown.
          */
-        function readJson(set: unknown): unknown {
+        function readJson(set: unknown, fail: (message: string) => Error): unknown {
           const row: unknown = Array.isArray(set) ? set[0] : undefined
           if (row === undefined || row === null) return null
           if (typeof row === 'object' && !Array.isArray(row) && Object.keys(row).length === 1 && forJson in row) {
             const text: unknown = (row as Record<string, unknown>)[forJson]
-            if (typeof text === 'string') return text === '' ? null : JSON.parse(text)
+            if (typeof text === 'string') {
+              try {
+                return text === '' ? null : JSON.parse(text)
+              } catch {
+                throw fail('Expected one JSON value, received text that is not: a query WITHOUT_ARRAY_WRAPPER returned more than one row, or a FOR JSON query failed partway and a CATCH hid its error')
+              }
+            }
           }
           return row
         }
@@ -485,7 +492,9 @@ internal static class MssqlPrinter
                 .Append(SingleQuoted(key)).Append("] }])\n");
         }
 
-        output.Append("  const request = db.request()\n");
+        // A request takes either option from the pool while its own is null, and under either the driver hands the function no rows it can
+        // read: with stream it gives them, and the database's error, as events alone; with arrayRowMode each row is an array.
+        output.Append("  const request = db.request()\n  request.stream = false\n  request.arrayRowMode = false\n");
 
         // A query file runs through sp_executesql: its text, and its parameters' declarations, are sp_executesql's own first
         // two parameters, and each of the query's is passed beside them by name, converted by the server to its declared type.
@@ -519,17 +528,17 @@ internal static class MssqlPrinter
             // Named sets are checked as one object, so an issue's path starts with its set's name.
             case var named when procedure.SetNames is { } sets:
                 output.Append("  const result = await checked(").Append(SchemaModuleNames.ResultsSchema(name)).Append(", { ")
-                    .Append(string.Join(", ", named.Select((encoding, i) => sets[i] + ": " + Read(encoding, i)))).Append(" }, ")
+                    .Append(string.Join(", ", named.Select((encoding, i) => sets[i] + ": " + Read(id, encoding, i, SingleQuoted(sets[i]))))).Append(" }, ")
                     .Append(Fail(id, "the results")).Append(")\n");
                 break;
             case []:
                 break;
             case [var only]:
-                output.Append("  const result = await checked(").Append(SchemaModuleNames.ResultsSchema(name)).Append(", ").Append(Read(only, 0)).Append(", ").Append(Fail(id, "the results")).Append(")\n");
+                output.Append("  const result = await checked(").Append(SchemaModuleNames.ResultsSchema(name)).Append(", ").Append(Read(id, only, 0)).Append(", ").Append(Fail(id, "the results")).Append(")\n");
                 break;
             case var many:
                 output.Append("  const [").Append(string.Join(", ", many.Select((_, i) => Result(i)))).Append("] = await checked(")
-                    .Append(SchemaModuleNames.ResultsSchema(name)).Append(", [").Append(string.Join(", ", many.Select(Read))).Append("], ")
+                    .Append(SchemaModuleNames.ResultsSchema(name)).Append(", [").Append(string.Join(", ", many.Select((encoding, i) => Read(id, encoding, i, Count(i), sets: true)))).Append("], ")
                     .Append(Fail(id, "the results", sets: true)).Append(")\n");
                 break;
         }
@@ -599,9 +608,13 @@ internal static class MssqlPrinter
 
     private static string Result(int index) => "result" + (index + 1).ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>How the result set at <paramref name="index"/> is read, by its encoding.</summary>
-    private static string Read(IrEncoding encoding, int index) =>
-        (encoding == IrEncoding.Json ? "readJson" : "readRows") + "(sets[" + index.ToString(CultureInfo.InvariantCulture) + "])";
+    /// <summary>
+    /// How the result set at <paramref name="index"/> is read, by its encoding. Of several, the failure of one that is no JSON has the
+    /// set's <paramref name="key"/> in the value checked as its path, as an issue of its schema would.
+    /// </summary>
+    private static string Read(string id, IrEncoding encoding, int index, string? key = null, bool sets = false) =>
+        encoding != IrEncoding.Json ? $"readRows(sets[{Count(index)}])"
+        : $"readJson(sets[{Count(index)}], (message) => new ResultError({id}, 'the results', [{{ message{(key is null ? "" : $", path: [{key}]")} }}]{(sets ? ", true" : "")}))";
 
     /// <summary>
     /// The failure a check of <paramref name="part"/> throws; with <paramref name="sets"/>, of several result sets, whose
