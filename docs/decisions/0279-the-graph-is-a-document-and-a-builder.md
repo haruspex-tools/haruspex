@@ -30,9 +30,10 @@ a reader goes from writer to table to trigger and finds nested triggers the same
 set it off, and a write that is known to fire no trigger says so, or a reader would follow a `TRUNCATE` too far. What a module's body adds to an object, such as a
 key by `ALTER TABLE`, stays once the body has run, so the object has those edges too, as possible ones.
 
-**How it is held to be right.** `GraphAgreementTests` compares it with three older readers of names. `PackageDependencyTests` compares it with the dependencies that a DACPAC's build recorded for
-each body: each is an edge, and each edge that the package doesn't record has a reason from a closed list. That comparison is of bodies alone: what the definition of a table, a synonym or a policy names
-is held by `UnwrittenEdgeTests`. A string that is an object's name isn't followed either.
+**How it is held to be right.** `GraphAgreementTests` compares it with three older readers of names, and with the triggers that inference follows a statement to. `PackageDependencyTests` compares it
+with the dependencies that a DACPAC's build recorded for each object: each is an edge, and each edge that the package doesn't record has a reason from a closed list. `GraphObservationTests` deploys the
+fixtures and compares it with what the server says each object depends on, with the triggers that run, and with what stops working once an object is renamed. A string that is an object's name isn't
+followed yet.
 
 **In the code:** `DependencyGraph`, `GraphJsonWriter`, `ObjectGraph` and `GraphBuilder`; the fields are in
 [the document's README](../../src/Haruspex.GraphDocument/README.md).

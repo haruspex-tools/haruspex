@@ -155,14 +155,14 @@ public class OtherModulesTests
         Assert.DoesNotContain(Any, moves);
     }
 
-    // A third database that this project holds by its name is followed into, and one that a variable names there may be any.
+    // A third database that this project holds by its name is followed into, and one that a variable names there may be any, though a variable here has the name.
     [Theory]
-    [InlineData("reports", false)]
-    [InlineData("[$(Reports)]", true)]
-    public void A_call_on_to_a_third_database_is_followed_by_its_name(string third, bool isAny)
+    [InlineData("reports", "DatabaseVariableLiteralValue=\"reports\"", false)]
+    [InlineData("[$(Reports)]", "DatabaseSqlCmdVariable=\"Reports\"", true)]
+    public void A_call_on_to_a_third_database_is_followed_by_its_name(string third, string here, bool isAny)
     {
         using var dir = new TempDirectory();
-        dir.File("own/own.sqlproj", """<Project Sdk="Microsoft.Build.Sql/2.3.0"><ItemGroup><ProjectReference Include="../ledger/ledger.sqlproj" DatabaseSqlCmdVariable="Ledger" /><ProjectReference Include="../reports/reports.sqlproj" DatabaseVariableLiteralValue="reports" /></ItemGroup></Project>""");
+        dir.File("own/own.sqlproj", $"""<Project Sdk="Microsoft.Build.Sql/2.3.0"><ItemGroup><ProjectReference Include="../ledger/ledger.sqlproj" DatabaseSqlCmdVariable="Ledger" /><ProjectReference Include="../reports/reports.sqlproj" {here} /></ItemGroup></Project>""");
         dir.File("own/a.sql", Hives);
         dir.File("ledger/ledger.sqlproj", """<Project Sdk="Microsoft.Build.Sql/2.3.0" />""");
         dir.File("ledger/a.sql", $"CREATE PROCEDURE dbo.post AS EXEC {third}.dbo.sum_up;");

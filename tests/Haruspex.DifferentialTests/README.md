@@ -154,6 +154,13 @@ aggregates, duplicate keys, what nests as JSON, scalar formats) by `JsonConstruc
 other cases and trailing spaces, `char(n)` pads to bytes, an alias type's NOT NULL) are pinned the same way by
 `CheckConstraintObservationTests`.
 
+## The graph of objects meets the same server
+
+`GraphObservationTests` compares the graph of the fixtures' objects (`src/Haruspex.SqlServer.Graph`) with the database they are deployed to: what
+the server's own views say each object depends on, and what each module selects and updates. Its triggers are watched as they run. It also
+renames each object in turn, inside a transaction, and asks which modules no longer compile: each must reach that object in the graph, or say
+that it may.
+
 ## The generated Zod meets the same data
 
 `ZodAcceptanceTests` runs every run's output through the Zod emitted for its procedure, and fails if a parse that

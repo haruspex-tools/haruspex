@@ -106,7 +106,8 @@ Why there are three scopes is in [decision 0280](../../docs/decisions/0280-the-g
 
 - **Nothing in a body is dropped in silence.** Every name that `WrittenNames` finds is an edge, an entry or both, and everything it can't follow is an entry.
 - **`sure` means that one object.** An edge is `sure` only where the name can mean nothing else and the body surely is the module's definition.
-- **It agrees with what else is known of the same bodies** (`GraphAgreementTests`, `PackageDependencyTests`): three older readers of haruspex's, and the dependencies that a DACPAC's build recorded.
+- **It agrees with what else is known of the same objects** (`GraphAgreementTests`, `PackageDependencyTests`): older readers of haruspex's, and the dependencies that a DACPAC's build recorded.
+- **It has what a server shows** (`GraphObservationTests`): the dependencies that its own views list, the triggers that run, and each object that another stops working without.
 
 ## What it deliberately doesn't do
 
