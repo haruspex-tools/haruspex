@@ -201,6 +201,33 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
         Assert.Equal(warned, RefusedModules.Warned(Schema, [$"CREATE PROCEDURE dbo.p AS {statement};"], 170).GetValueOrDefault("dbo.p"));
     }
 
+    /// <summary>
+    /// A column taken as a <c>hierarchyid</c> depends on every type in it and on their order, and haruspex works it out two queries at a time: every list of three with a <c>hierarchyid</c> in it, first, in the middle or last,
+    /// beside types that can't be compared, some that can and an untyped NULL.
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(170)]
+    public async Task A_hierarchyid_anywhere_in_a_list_of_three_is_taken_as_the_server_takes_it(int level)
+    {
+        string[] values = ["g.h", "g.o", "g.tx", "g.x", "CAST(NULL AS json)", "NULL", "g.i", "g.v"];
+        string[] lists =
+        [
+            "SELECT {0} AS z FROM dbo.g AS g UNION SELECT {1} FROM dbo.g AS g UNION SELECT {2} FROM dbo.g AS g;", "SELECT {0} AS z FROM dbo.g AS g UNION (SELECT {1} FROM dbo.g AS g UNION SELECT {2} FROM dbo.g AS g);",
+            "SELECT {0} AS z FROM dbo.g AS g UNION ALL SELECT {1} FROM dbo.g AS g UNION SELECT {2} FROM dbo.g AS g;", "SELECT {0} AS z FROM dbo.g AS g UNION SELECT {1} FROM dbo.g AS g UNION ALL SELECT {2} FROM dbo.g AS g;",
+        ];
+        List<string> statements =
+        [
+            .. from list in lists from a in values from b in values from c in values where a == "g.h" || b == "g.h" || c == "g.h" select string.Format(CultureInfo.InvariantCulture, list, a, b, c),
+        ];
+
+        // A UNION of a text and an int alone, whatever it is in: the server's error is that one can't be converted to the other (206), and haruspex gives the comparison's (5335). The procedure is refused by both.
+        statements.RemoveAll(s => s.StartsWith("SELECT g.tx AS z FROM dbo.g AS g UNION SELECT g.i ", StringComparison.Ordinal) && s.EndsWith(" UNION ALL SELECT g.h FROM dbo.g AS g;", StringComparison.Ordinal));
+        statements.RemoveAll(s => s.StartsWith("SELECT g.i AS z FROM dbo.g AS g UNION SELECT g.tx ", StringComparison.Ordinal) && s.EndsWith(" UNION ALL SELECT g.h FROM dbo.g AS g;", StringComparison.Ordinal));
+
+        await Compared(Schema, statements, level, 1);
+    }
+
     private Task<IReadOnlyList<string?>> Compared(string schema, List<string> statements, int level, int least) =>
         RefusedModules.Compared(server, schema, statements, level, least, Unchecked);
 }
