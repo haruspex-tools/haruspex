@@ -238,6 +238,7 @@ no record was deleted to make them.
 | [0272](0272-a-document-s-names-are-read-as-sql-server-reads-them.md) | 29 Dec 2026 | A document's names are read as SQL Server reads them |
 | [0273](0273-a-generated-check-holds-every-fact-the-ir-has.md) | 29 Dec 2026 | A generated check holds every fact the IR has, and a sent value's type holds what the check takes |
 | [0277](0277-ansi-nulls-off-is-read-by-each-form-s-own-rule.md) | 29 Dec 2026 | ANSI_NULLS off is read by each form's own rule |
+| [0284](0284-a-parameter-holds-its-argument-until-the-body-assigns-it.md) | 30 Dec 2026 | A parameter holds its argument until the body assigns it |
 
 ## Writing a record
 

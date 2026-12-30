@@ -2657,7 +2657,7 @@ or a function's body. So any table looked up by a whole key counts, at any depth
 - in a scalar subquery that joins its own tables and reads nothing of the outer row (`A_join_inside_a_scalar_subquery_gives_the_outer_row_twice`);
 - in a query nested in an `EXISTS`, an `IN` or an `ANY`. That one was seen only where a hint had the lookup scan (`A_lookup_nested_in_exists_or_in_gives_the_outer_row_twice`);
 - in a view, a CTE, a derived table or an inline function that joins or looks up a row of its own, where the query that reads it fixes the row, though it reads nothing of the outer one
-  (`A_relation_whose_row_the_caller_fixes_gives_the_outer_row_twice`), and in a scalar function that does so, given a literal or nothing, or that keeps what one query found in a variable and looks the next row up by
+  (`A_relation_whose_row_the_caller_fixes_gives_the_outer_row_twice`), and in a scalar function that does so, given a literal or nothing, or that keeps what one query found in a variable, or in a parameter, and looks the next row up by
   it (`A_scalar_function_with_a_lookup_of_its_own_gives_the_callers_row_twice_whatever_it_is_given`);
 - by a condition other than an equality (`NOT (s.code <> p.code)`, `BETWEEN`, two bounds, `OR`, `HAVING`), or by another name for the key: a computed column, or a column that `CROSS APPLY (VALUES …)` hands on
   (`A_key_named_in_any_condition_gives_the_outer_row_twice`);
@@ -2988,7 +2988,9 @@ bound like a derived table: its arguments read the enclosing queries' columns, a
   `TOP (1)` is at most one.
 - **A multi-statement function** is its declared return table (`Walker.ReadReturnTable`), and its `nvarchar(max)` columns hold the JSON
   its body writes to them: the body is walked as a procedure's is, the return table a table variable ("JSON built
-  here, traced"); a body the walk cannot follow leaves them as declared. A body that calls a procedure is one: SQL Server
+  here, traced"), and each parameter holding the call's argument until the body assigns it
+  (`A_parameter_holds_what_the_body_last_gave_it_however_it_was_assigned`;
+  [decision 0284](../../docs/decisions/0284-a-parameter-holds-its-argument-until-the-body-assigns-it.md)); a body the walk cannot follow leaves them as declared. A body that calls a procedure is one: SQL Server
   creates the function and refuses the call when it runs (557, `A_function_that_calls_a_procedure_is_created_and_every_call_of_it_fails`),
   so the call is not followed, nor is one of an extended stored procedure, which a function may make. The table enforces
   its declaration, so a NULL into a `NOT NULL` column, a repeated `PRIMARY KEY` or `UNIQUE` value (one NULL at most) and a value

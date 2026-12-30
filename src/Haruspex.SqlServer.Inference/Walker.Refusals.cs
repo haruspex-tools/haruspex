@@ -280,7 +280,7 @@ internal sealed partial class Walker
             // An IF, a block or a TRY assigns only in the statements inside it, which the walk reaches one by one.
             if (statement is IfStatement or BeginEndBlockStatement or TryCatchStatement or WhileStatement)
                 return false;
-            var finder = new Assignments(parameter, walker.Resolved);
+            var finder = new ParameterAssignments(parameter, walker.Resolved);
             statement.Accept(finder);
             return finder.Found;
         }
@@ -307,34 +307,5 @@ internal sealed partial class Walker
         public override void Visit(NextValueForExpression node) => Found = true;
 
         public override void Visit(OutputIntoClause node) => Found |= node.IntoTable is not VariableTableReference;
-    }
-
-    /// <summary>
-    /// Finds an assignment to one parameter, each variable as the binder resolves it: SET, SELECT @p =, an UPDATE's SET @p =, FETCH
-    /// INTO, or an OUTPUT argument.
-    /// </summary>
-    private sealed class Assignments(LocalName parameter, Func<VariableReference, VariableResolution> resolve) : TSqlFragmentVisitor
-    {
-        public bool Found { get; private set; }
-
-        private void Check(VariableReference? variable) => Found |= variable is not null && resolve(variable).Name == parameter;
-
-        public override void Visit(SetVariableStatement node) => Check(node.Variable);
-
-        public override void Visit(SelectSetVariable node) => Check(node.Variable);
-
-        public override void Visit(AssignmentSetClause node) => Check(node.Variable);
-
-        public override void Visit(FetchCursorStatement node)
-        {
-            foreach (var variable in node.IntoVariables)
-                Check(variable);
-        }
-
-        public override void Visit(ExecuteParameter node)
-        {
-            if (node.IsOutput)
-                Check(node.ParameterValue as VariableReference);
-        }
     }
 }

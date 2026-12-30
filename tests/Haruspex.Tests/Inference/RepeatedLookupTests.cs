@@ -415,6 +415,11 @@ public class RepeatedLookupTests
     [InlineData("dbo.reads_view()", false)]
     [InlineData("dbo.keeps()", false)]
     [InlineData("dbo.passes_on()", false)]
+    [InlineData("dbo.selects(1)", false)]
+    [InlineData("dbo.sets(1)", false)]
+    [InlineData("dbo.sets_a_null(NULL)", false)]
+    [InlineData("dbo.passes_changed(1)", false)]
+    [InlineData("dbo.sets_another(1, 2)", true)]
     [InlineData("dbo.with_cte(1)", false)]
     [InlineData("dbo.by_key(@id)", true)]
     [InlineData("dbo.by_key(7)", true)]
@@ -438,6 +443,11 @@ public class RepeatedLookupTests
         "CREATE FUNCTION dbo.reads_view () RETURNS int AS BEGIN RETURN (SELECT x.q FROM dbo.joined AS x WHERE x.id = 1); END;",
         "CREATE FUNCTION dbo.keeps () RETURNS int AS BEGIN DECLARE @v int = (SELECT k.ref FROM dbo.link AS k WHERE k.id = 1); RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @v); END;",
         "CREATE FUNCTION dbo.passes_on () RETURNS int AS BEGIN DECLARE @v int = (SELECT k.ref FROM dbo.link AS k WHERE k.id = 1); RETURN dbo.by_key(@v); END;",
+        "CREATE FUNCTION dbo.selects (@c int) RETURNS int AS BEGIN SELECT @c = k.ref FROM dbo.link AS k WHERE k.id = @c; RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c); END;",
+        "CREATE FUNCTION dbo.sets (@c int) RETURNS int AS BEGIN SET @c = (SELECT k.ref FROM dbo.link AS k WHERE k.id = 1); RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c); END;",
+        "CREATE FUNCTION dbo.sets_a_null (@c int) RETURNS int AS BEGIN IF @c IS NULL SET @c = (SELECT k.ref FROM dbo.link AS k WHERE k.id = 1); RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c); END;",
+        "CREATE FUNCTION dbo.passes_changed (@c int) RETURNS int AS BEGIN SET @c = (SELECT k.ref FROM dbo.link AS k WHERE k.id = 1); RETURN dbo.by_key(@c); END;",
+        "CREATE FUNCTION dbo.sets_another (@c int, @other int) RETURNS int AS BEGIN SET @other = 1; RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c); END;",
         "CREATE FUNCTION dbo.with_cte (@i int) RETURNS int AS BEGIN DECLARE @q int; WITH c AS (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @i) SELECT @q = c.qty FROM c; RETURN @q; END;",
         "CREATE FUNCTION dbo.by_key (@c int) RETURNS int AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c); END;",
         "CREATE FUNCTION dbo.by_key_uncommitted (@c int) RETURNS int AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WITH (NOLOCK) WHERE s.code = @c); END;",

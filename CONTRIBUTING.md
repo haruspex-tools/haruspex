@@ -278,6 +278,7 @@ split into parts along the constructs it covers. The families today:
 | A call's clauses, and `COLLATE` | `FunctionTests` (`FunctionTests.Clauses.cs`), `ClauseTableTests` | `ClauseObservationTests` | `tests/fixtures/funcs` | "Clauses" |
 | Functions of a type haruspex has no scalar model of | `OpaqueFunctionTests` | `OpaqueFunctionObservationTests` | none | "Built-in functions", "Window functions" |
 | Table-valued functions | `TableFunctionTests` | `TableFunctionObservationTests` | `tests/fixtures/tabs` | "Table-valued functions" |
+| A function's parameter that its body assigns | `AssignedParameterTests` | `AssignedParameterObservationTests` | none | "Table-valued functions", [decision 0284](docs/decisions/0284-a-parameter-holds-its-argument-until-the-body-assigns-it.md) |
 | CLR functions | `ClrFunctionTests` | `ClrFunctionObservationTests` | none | "CLR functions", [decision 0148](docs/decisions/0148-a-clr-function-is-typed-from-its-declaration.md) |
 | A value the server may compute again | `ComputedAgainTests`, `ComputedAgainValueSetTests`, `ComputedForEachUseTests`, `UnreadCalleeTests`, `UnreadSourceTests` | `ComputedAgainObservationTests`, `ComputedForEachUseObservationTests` | none | "CLR functions", [decision 0150](docs/decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) |
 | What a filter proves of a column's value | `FilterValueTests` | `FilterValueObservationTests` | `tests/fixtures/sets` | "Refinement", [decision 0153](docs/decisions/0153-a-filter-proves-the-values-it-compares-a-column-with.md) |

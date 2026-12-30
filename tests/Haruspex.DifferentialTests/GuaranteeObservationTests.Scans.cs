@@ -1051,8 +1051,10 @@ public partial class GuaranteeObservationTests
     [InlineData(170)]
     public async Task A_scalar_function_with_a_lookup_of_its_own_gives_the_callers_row_twice_whatever_it_is_given(int level)
     {
-        string[] functions = ["joins(@key)", "joins(1)", "joins_one()", "reads_view()", "keeps()", "passes_on()"];
+        string[] functions = ["joins(@key)", "joins(1)", "joins_one()", "reads_view()", "keeps()", "passes_on()", "selects(@key)", "sets(@key)"];
         string[] twice = [.. functions.Select(f => Kept($"dbo.{f} > 0"))];
+        // A SET whose own query reads the parameter keeps the server from inlining the function; under an IF, what is looked up is worked out from the condition. The server uses a seek for both.
+        string[] once = [Kept("dbo.sets_from_itself(@key) > 0"), Kept("dbo.sets_a_null(NULL) > 0")];
         var setup = At(
             level,
             $"CREATE VIEW dbo.joined AS {Joining};",
@@ -1061,9 +1063,14 @@ public partial class GuaranteeObservationTests
             "CREATE FUNCTION dbo.reads_view () RETURNS int AS BEGIN RETURN (SELECT x.q FROM dbo.joined AS x WHERE x.id = 1); END;",
             "CREATE FUNCTION dbo.keeps () RETURNS int AS BEGIN DECLARE @v int = (SELECT g.v FROM dbo.cfg AS g WHERE g.id = 1); RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @v); END;",
             "CREATE FUNCTION dbo.qty_by (@code int) RETURNS int AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @code); END;",
-            "CREATE FUNCTION dbo.passes_on () RETURNS int AS BEGIN DECLARE @v int = (SELECT g.v FROM dbo.cfg AS g WHERE g.id = 1); RETURN dbo.qty_by(@v); END;");
+            "CREATE FUNCTION dbo.passes_on () RETURNS int AS BEGIN DECLARE @v int = (SELECT g.v FROM dbo.cfg AS g WHERE g.id = 1); RETURN dbo.qty_by(@v); END;",
+            "CREATE FUNCTION dbo.selects (@i int) RETURNS int AS BEGIN SELECT @i = g.v FROM dbo.cfg AS g WHERE g.id = @i; RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @i); END;",
+            "CREATE FUNCTION dbo.sets (@i int) RETURNS int AS BEGIN SET @i = (SELECT g.v FROM dbo.cfg AS g WHERE g.id = 1); RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @i); END;",
+            "CREATE FUNCTION dbo.sets_a_null (@i int) RETURNS int AS BEGIN IF @i IS NULL SET @i = (SELECT g.v FROM dbo.cfg AS g WHERE g.id = 1); RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @i); END;",
+            "CREATE FUNCTION dbo.sets_from_itself (@i int) RETURNS int AS BEGIN SET @i = (SELECT g.v FROM dbo.cfg AS g WHERE g.id = @i); RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @i); END;");
 
         Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: setup));
+        Assert.Equal(Each(once, Once), await Looked(once, waits: false, setup: setup));
     }
 
     /// <summary>A key compared with a variable or a literal, which the server seeks where no hint says otherwise.</summary>

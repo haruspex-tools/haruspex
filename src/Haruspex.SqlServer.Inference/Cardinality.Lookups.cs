@@ -166,6 +166,10 @@ internal sealed partial class Cardinality
         if (body.HasOther)
             return KeyedBy.Column;
 
+        // A parameter the body assigns is as a variable of its own from there: the server puts what it was given in the caller's query with the rest
+        // (observed: A_scalar_function_with_a_lookup_of_its_own_gives_the_callers_row_twice_whatever_it_is_given).
+        var assigned = function.Parameters.Select(p => new LocalName(p.Name)).Where(IsAssigned).ToHashSet();
+
         // A query that reads a table may be dropped into the caller's whatever it looks up, so it counts as one by the parameters.
         var level = body.HasQuery ? KeyedBy.Variable : KeyedBy.Nothing;
         foreach (var (query, isTest) in body.Queries)
@@ -190,7 +194,14 @@ internal sealed partial class Cardinality
         {
             var variables = new ReadVariables();
             read.Accept(variables);
-            return variables.Found.Any(v => Binder.Resolve(v, names) is not ParameterVariable);
+            return variables.Found.Any(v => Binder.Resolve(v, names) is not ParameterVariable parameter || assigned.Contains(parameter.Name));
+        }
+
+        bool IsAssigned(LocalName parameter)
+        {
+            var assignments = new ParameterAssignments(parameter, v => Binder.Resolve(v, names));
+            statements.Accept(assignments);
+            return assignments.Found;
         }
     }
 

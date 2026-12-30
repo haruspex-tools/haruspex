@@ -298,6 +298,8 @@ examples of what 0.1.0 does, not all of it:
   - **A scalar function called with its database's name**, `Ledger.dbo.f(p.code)`, may look a row up by a scan, so a query that calls one may have any
     number of rows ([decision 0242](decisions/0242-a-scan-can-repeat-or-miss-a-row.md)). It may also be a CLR function or aggregate, so a filter may not
     prove a value beside it to be never null.
+  - **A scalar function that changes its own parameter and then looks a row up by it** may give its caller's row twice, so a query that calls one may have any number of rows, and the array of a `FOR JSON` query that does is no longer
+    held to one item ([decision 0284](decisions/0284-a-parameter-holds-its-argument-until-the-body-assigns-it.md)).
   - **A T-SQL function that calls a function the source doesn't hold**, or reads such a view or table, missing or in another database, may reach a CLR function, so a filter no longer proves its value never
     null. The reason `computed-again` names what to add; adding a reference to its database is enough only for a table
     ([decision 0150](decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md)).
@@ -334,6 +336,9 @@ examples of what 0.1.0 does, not all of it:
     table, and haruspex left them out: a column was typed never null, one of a few known values or JSON by the rows of the `CATCH` alone.
   - **A procedure that calls itself in a `TRY`** may return the result sets that the inner call sent before it failed. Those that it sends only before an error were left out. Where it may send
     more at each depth, its results are now unknown ([`unresolved-recursion`](reasons/unresolved-recursion.md)): declare them with `haruspex.results`.
+  - **A multi-statement function's parameter that its body changes** is read as what the body gave it. It was read as the call's argument throughout, so JSON the function wrote from it could be claimed to
+    hold a key that isn't there, or one never null that is. Such a key may now be omitted, and JSON put in the parameter has no known shape. A cursor's query that reads a parameter now claims any value of its type, or null,
+    even where the body never changes it. For the claim, select the parameter's value outside the cursor ([decision 0284](decisions/0284-a-parameter-holds-its-argument-until-the-body-assigns-it.md)).
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and

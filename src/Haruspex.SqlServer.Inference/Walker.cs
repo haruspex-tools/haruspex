@@ -73,6 +73,7 @@ internal sealed partial class Walker
         binder = summaries.Bindings.For(source, search);
         this.source = source;
         this.uses = uses;
+        given = parameters;
         typer = new Typer(model, source, search, summaries, parameters, ansiNullsOff, read, uses);
         this.summaries = summaries;
         followsCalls = context is not null;
@@ -119,6 +120,9 @@ internal sealed partial class Walker
 
     /// <summary>Whose result sets a block leaves unlisted, as words: a query file's, whose walk searches its caller's schema, or a module's.</summary>
     private string ResultSets => ofProject ? "the procedure's result sets" : "the file's result sets";
+
+    /// <summary>What a call of a multi-statement function gives each parameter; null for any other body.</summary>
+    private readonly EquatableMap<LocalName, Value>? given;
 
     /// <summary>The procedure's statements, while it is walked.</summary>
     private StatementList? body;
@@ -195,6 +199,13 @@ internal sealed partial class Walker
             var live = false;
             Typed(name, parameter.Type);
             variableShapes[name] = undecided?.GetValueOrDefault(name) ?? typer.DeclaredShape(parameter.Type, parameter.At, name, out live);
+
+            // A multi-statement function's parameter holds its argument until the body assigns it.
+            if (given?.TryGetValue(name, out var argument) == true)
+            {
+                start.Add(new(name, argument));
+                continue;
+            }
 
             // Its text, and whether it may be NULL, when the call passed known text to a procedure that calls a REST endpoint
             // (CallContext.Arguments); otherwise any value of its type, or NULL.
