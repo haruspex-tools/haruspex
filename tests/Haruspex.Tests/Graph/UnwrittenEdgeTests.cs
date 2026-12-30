@@ -384,6 +384,21 @@ public sealed class UnwrittenEdgeTests
         Assert.Contains(expected, GraphText.From(GraphText.Of(Script("CREATE TRIGGER changed ON DATABASE FOR DROP_VIEW AS")), "apiary.hive"));
     }
 
+    // Without a schema, a body's name is its own schema's or dbo's, by who calls it.
+    [Theory]
+    [InlineData("DROP INDEX ix_hives ON hives")]
+    [InlineData("DROP INDEX ix_hives ON apiary.hives")]
+    public void An_index_that_a_body_may_drop_is_possible(string drop) =>
+        Assert.Contains("apiary.hive writes (delete, insert, update) apiary.hives? in indexed-view on delete, insert, truncate, update firing nothing", GraphText.From(GraphText.Of($"""
+            CREATE TABLE apiary.hive (id int NOT NULL PRIMARY KEY);
+            GO
+            CREATE VIEW apiary.hives WITH SCHEMABINDING AS SELECT h.id FROM apiary.hive AS h;
+            GO
+            CREATE UNIQUE CLUSTERED INDEX ix_hives ON apiary.hives (id);
+            GO
+            CREATE PROCEDURE apiary.change AS {drop};
+            """), "apiary.hive"));
+
     [Fact]
     public void A_read_over_time_reads_the_history_that_a_body_gives_the_table() =>
         Assert.Contains("apiary.look reads apiary.past? through apiary.hive", GraphText.From(GraphText.Of("""

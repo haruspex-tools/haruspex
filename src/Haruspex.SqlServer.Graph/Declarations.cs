@@ -117,7 +117,13 @@ internal sealed class Declarations : TSqlFragmentVisitor
 
     private void Reduce(SchemaObjectName? name)
     {
-        if (Named(name) is { } one)
-            reduced.Add(new ObjectName(one.Schema ?? "dbo", one.Name));
+        if (Named(name) is not { } one)
+            return;
+        if (one.Schema is { } schema)
+            reduced.Add(new ObjectName(schema, one.Name));
+
+        // Without a schema, in a body, it may be each of the name.
+        else
+            reduced.UnionWith(names.ObjectNamed(one).Objects.Select(o => o.Name));
     }
 }
