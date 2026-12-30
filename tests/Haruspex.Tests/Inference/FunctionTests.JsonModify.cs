@@ -1,6 +1,7 @@
 using System.Text;
 using Haruspex.Cli;
 using Haruspex.Collections;
+using Haruspex.Diagnostics;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 
@@ -28,19 +29,22 @@ public partial class FunctionTests
         """;
 
     /// <summary>Infers <c>shop.p</c> of <paramref name="body"/> with <c>spec</c> declared as <see cref="Spec"/> and <c>extra</c> as any JSON.</summary>
-    private static IrDocument Modified(string body)
+    private static IrDocument Modified(string body) => ModifiedAs(Spec, body).Expected();
+
+    /// <summary>The same with <c>spec</c> declared as <paramref name="spec"/>, and what was reported.</summary>
+    private static Outcome<IrDocument> ModifiedAs(string spec, string body)
     {
         using var dir = new TempDirectory();
         dir.File("db/tables.sql", Parts);
         dir.File("db/p.sql", $"CREATE PROCEDURE shop.p AS\n{body}");
-        dir.File("schemas/spec.schema.json", Spec);
+        dir.File("schemas/spec.schema.json", spec);
         dir.File("schemas/any.schema.json", "{}");
         var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
         Assert.Empty(project.Diagnostics);
         var columns = """{ "columns": { "shop.parts.spec": { "jsonSchema": "schemas/spec.schema.json" }, "shop.parts.extra": { "jsonSchema": "schemas/any.schema.json" } } }""";
         var read = ConfigReader.Read(Encoding.UTF8.GetBytes(columns), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
         Assert.DoesNotContain(read.Diagnostics, d => d.IsError);
-        return project.Infer(project.Procedures, read.Expected()).Expected();
+        return project.Infer(project.Procedures, read.Expected());
     }
 
     /// <summary>The fields of the object a row's JSON text holds, or a nested object is, at the field <paramref name="name"/>.</summary>
@@ -124,6 +128,26 @@ public partial class FunctionTests
             Assert.Equal(["colour", "size", "tags", "a+b"], Written(doc, name).Select(f => f.Name));
         foreach (var name in new[] { "strict_missing", "strict_append", "strict_into" })
             Assert.Contains("every call is an error", UnknownAt(doc, name), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(1, "1 item")]
+    [InlineData(2, "2 items")]
+    public void An_index_past_an_array_s_end_is_said_with_the_items_counted(int most, string counted)
+    {
+        var bounded = $$"""{ "type": "array", "maxItems": {{most}}, "items": { "type": "integer" } }""";
+        var literal = most == 1 ? "[1]" : "[1,2]";
+
+        var run = ModifiedAs(bounded, $"""
+            SELECT JSON_VALUE(p.spec, '$[5]') AS a, JSON_VALUE(N'{literal}', '$[5]') AS b, JSON_MODIFY(p.spec, N'strict $[5]', 1) AS c, JSON_MODIFY(N'{literal}', N'strict $[5]', 1) AS d
+            FROM shop.parts AS p
+            FOR JSON PATH;
+            """);
+
+        Assert.Contains(run.Diagnostics, d => d.Message.Contains($"the array has at most {counted})", StringComparison.Ordinal));
+        Assert.Contains(run.Diagnostics, d => d.Message.Contains($"the array has {counted})", StringComparison.Ordinal));
+        Assert.Contains($" is past the end of an array of at most {counted}, and the path is strict", UnknownAt(run.Expected(), "c"), StringComparison.Ordinal);
+        Assert.Contains($" is past the end of an array of {counted}, and the path is strict", UnknownAt(run.Expected(), "d"), StringComparison.Ordinal);
     }
 
     [Fact]

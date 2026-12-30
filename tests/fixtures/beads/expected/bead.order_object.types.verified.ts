@@ -43,7 +43,7 @@ export interface OrderObjectRow {
   id: number
   card: OrderObjectCard
   /**
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain bead.order_object lineByGift
    */

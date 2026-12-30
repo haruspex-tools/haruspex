@@ -88,6 +88,18 @@ public partial class FunctionTests
         Assert.All(maybe, n => Unknown(WithLength(call, n), "a"));
     }
 
+    [Theory]
+    [InlineData("STUFF('abc', 1, 3, NULL)", "STUFF with a NULL replacement is not modelled.")]
+    [InlineData("STUFF('abc', 1, -1, 'x')", "STUFF with a negative length is not modelled.")]
+    [InlineData("STUFF('abc', 0, 1, 'x')", "STUFF at a position outside its string is not modelled.")]
+    [InlineData("STUFF('abc', 4, 1, 'x')", "STUFF at a position outside its string is not modelled.")]
+    public void A_stuff_that_is_not_modelled_says_which_argument_is_why(string call, string why)
+    {
+        var doc = Procedure($"SELECT {call} AS a FROM dbo.t;");
+
+        Assert.EndsWith(": " + why, Why(doc, "a"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_max_string_stays_max_whatever_its_length_folds_to()
     {

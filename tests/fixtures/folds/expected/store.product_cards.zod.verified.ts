@@ -23,7 +23,7 @@ export const ProductCardsResult1RowSchema = z.object({
   name: z.string().max(40),
   /**
    * A string holding JSON, checked against the schema inside.
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Why: haruspex explain store.product_cards '#1.tags'
    */
   tags: jsonText(() => z.array(z.string().max(20))).nullable(),
@@ -34,13 +34,13 @@ export const ProductCardsResult2RowSchema = z.object({
   product_id: z.int32(),
   /**
    * A string holding JSON, checked against the schema inside.
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain store.product_cards '#2.tags'
    */
   tags: jsonText(() => z.array(z.string().max(20))).optional(),
   /**
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain store.product_cards '#2.tag_list'
    */

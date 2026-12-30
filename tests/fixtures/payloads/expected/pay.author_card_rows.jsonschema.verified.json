@@ -89,7 +89,7 @@
           }
         },
         "book_list": {
-          "description": "A string holding JSON, which contentSchema describes. May be null: read-twice (procedures/author_card_rows.sql:10:28). May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice). Why: haruspex explain pay.author_card_rows book_list",
+          "description": "A string holding JSON, which contentSchema describes. May be null: read-twice (procedures/author_card_rows.sql:10:28). May be null: it is read a second time after it was tested, and may then be null (read-twice). Why: haruspex explain pay.author_card_rows book_list",
           "type": [
             "string",
             "null"

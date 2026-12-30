@@ -1,3 +1,4 @@
+using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 using static Haruspex.TestSupport.IrNavigation;
 
@@ -259,6 +260,15 @@ public partial class StatementFlowTests
         Assert.Equal([IrNullRule.ReadTwice], Rules(doc, "code"));
         Assert.Equal([IrNullRule.ReadTwice], Rules(doc, "card"));
         Assert.Contains(":3:", Field(doc, "card").NullableBecause[0].At, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_guarded_read_s_comment_says_it_was_tested_before_and_names_no_coalesce()
+    {
+        var zod = ZodEmitter.Emit(Guarded("", "")).Expected();
+
+        Assert.Contains("May be null: it is read a second time after it was tested, and may then be null (read-twice).", zod, StringComparison.Ordinal);
+        Assert.DoesNotContain("COALESCE", zod, StringComparison.Ordinal);
     }
 
     [Theory]

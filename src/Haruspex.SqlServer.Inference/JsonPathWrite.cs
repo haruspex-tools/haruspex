@@ -92,7 +92,7 @@ internal static class JsonPathWrite
                     return InRecord(record, from, last);
                 case (TupleShape tuple, JsonPath.Index(var index)):
                     if (index >= tuple.Items.Count)
-                        return NoPlace(shape, $"`{here}` is past the end of an array of {tuple.Items.Count} items");
+                        return NoPlace(shape, $"`{here}` is past the end of an array of {JsonPathWalk.Items(tuple.Items.Count)}");
                     var item = tuple.Items[index];
                     var changed = last && !Append ? new Outcome(Value.Shape) : last ? Appended(item.Type) : At(item.Type, from + 1);
                     if (changed.Shape is not { } type)
@@ -101,7 +101,7 @@ internal static class JsonPathWrite
                     return new Outcome(new TupleShape([.. tuple.Items.Select((e, i) => i == index ? element : e)]));
                 case (ArrayShape array, JsonPath.Index(var position)):
                     if (array.MaxItems is { } most && position >= most)
-                        return NoPlace(shape, $"`{here}` is past the end of an array of at most {most} items");
+                        return NoPlace(shape, $"`{here}` is past the end of an array of at most {JsonPathWalk.Items(most)}");
                     if (last && !Append)
                         return new Outcome(array with { Items = JsonShapes.Join(array.Items, Value.Shape), ItemsNullableBecause = NullReasons.Join(array.ItemsNullableBecause, Value.NullableBecause) });
 

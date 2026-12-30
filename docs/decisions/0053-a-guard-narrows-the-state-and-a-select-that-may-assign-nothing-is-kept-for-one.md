@@ -90,6 +90,12 @@ replaces it, and a join keeps only what every path holds.
 read, and the code said so ("whatever the read is"), so the guide's example of a guarded read could return NULL under a
 snapshot transaction. A body that sets no level now claims nothing from a read with no hint: the assumption above is not made.
 
+**Amended 30 Dec 2026.** The words of `read-twice` were about `COALESCE` and inline functions alone, so the comment on a raced
+read named a construct its procedure doesn't have. They now say what all three have in common: "it is read a second time after it
+was tested, and may then be null". The alternative was a rule of its own for the raced read, whose words could name the guard. It
+would be a new value in the IR, which an older reader refuses, for a difference the reason's place already shows: it points at the
+guard. The new words change comments in generated files, for each of the three, and no type, check or IR.
+
 **In the code:** `Walker.Narrowed`, `Typer.Proves`, `Typer.ProvesRows` and `Typer.Finds` (`Typer.Guards.cs`),
 `PossibleAssignment`, `FoundRow`, `Cardinality.Guard`, `FlowState.Unassigned`, `FlowState.Possible`, `FlowState.Found`,
 `FlowState.Transactions` and `FlowState.Isolation`; the Inference README, "Guards"; the guide's chapter 6, "What a guard proves".

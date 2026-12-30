@@ -182,6 +182,11 @@ examples of what 0.1.0 does, not all of it:
 - **The mapping helper's types** are stricter where they were wrong, so a mapper may stop compiling. An `xml` column is a value: its account is `'used'` or `'ignored: '` and a reason, where it had
   to name the members of a string. A tuple's items have their own types by place, where each had the type of all of them, so a cast or a test that told them apart
   may now be reported as unneeded.
+- **Some reasons are worded otherwise**, and no type or check changes with them:
+  - Where a value may be null because it is read again after a test (`read-twice`), the comment says "it is read a second time after it was tested, and may then be null". It said that `COALESCE` or an inline function
+    reads its argument twice, also where the SQL has neither.
+  - The comment on a value read past the end of an array of one says "1 item", where it said "1 items". The IR's file changes with it.
+  - A `STUFF` that isn't modelled for its NULL replacement or its negative length says so in the report and the IR's file, where it said that the position was outside the string.
 - **A comment on a result's length** says that a collation "isn't known" where it said "isn't declared". No check changes.
 - **A date or time `OUTPUT` parameter** comes back as a `Date`. Before, a call whose procedure set one always failed. The application sends the same
   text, but a test double sees a `Date` where it saw text, and gives one back. A value outside the type is a `ParameterError`

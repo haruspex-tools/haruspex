@@ -10,7 +10,7 @@
 export interface OrderIdsRow {
   order_id: number
   /**
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Why: haruspex explain bead.order_ids line_ids
    */
   line_ids: string | null
