@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
@@ -23,15 +21,11 @@ internal sealed class UrlTemplate
     /// <summary>What may follow the parts.</summary>
     private readonly After after;
 
-    /// <summary>Whether it matches every URL it may stand for, so that a number in the sent URL may be the digits it holds.</summary>
-    private readonly bool may;
-
-    private UrlTemplate(string text, char?[] parts, After after, bool may = false)
+    private UrlTemplate(string text, char?[] parts, After after)
     {
         Text = text;
         this.parts = parts;
         this.after = after;
-        this.may = may;
     }
 
     private enum After
@@ -128,24 +122,24 @@ internal sealed class UrlTemplate
             switch (url[i])
             {
                 case '?' or '#' when !Unopened(i):
-                    return new UrlTemplate(url, [.. parts], After.QueryOrFragment, may: true);
+                    return new UrlTemplate(url, [.. parts], After.QueryOrFragment);
                 case '{' when url.IndexOfAny(['{', '}', '/', '?', '#'], i + 1) is var close and >= 0 && url[close] == '}':
                     if (parts[^1] is not null)
                         parts.Add(null);
                     i = close;
                     break;
                 case '{':
-                    return new UrlTemplate(url, [.. parts], After.AnyText, may: true);
+                    return new UrlTemplate(url, [.. parts], After.AnyText);
                 case '}' or '?' or '#':
                     var name = parts.FindLastIndex(p => p is null or '/') + 1;
-                    return new UrlTemplate(url, [.. parts[..name]], After.AnyText, may: true);
+                    return new UrlTemplate(url, [.. parts[..name]], After.AnyText);
                 default:
                     parts.Add(url[i]);
                     break;
             }
         }
 
-        return new UrlTemplate(url, [.. parts], After.QueryOrFragment, may: true);
+        return new UrlTemplate(url, [.. parts], After.QueryOrFragment);
 
         // Whether the text from a position on is inside a name that lacks its {, which may hold a ? or a #.
         bool Unopened(int from) => url.IndexOfAny(['{', '}'], from) is var brace and >= 0 && url[brace] == '}';
@@ -156,7 +150,7 @@ internal sealed class UrlTemplate
     {
         ArgumentNullException.ThrowIfNull(service);
         var host = HostEnd(service);
-        return new UrlTemplate(service, [.. Host(service, host), .. service[host..].Select(c => (char?)c), '/'], After.AnyText, may: true);
+        return new UrlTemplate(service, [.. Host(service, host), .. service[host..].Select(c => (char?)c), '/'], After.AnyText);
     }
 
     /// <summary>The parts of the scheme and host, the first <paramref name="end"/> characters of <paramref name="url"/>, in upper case, since neither's case counts.</summary>
@@ -164,77 +158,87 @@ internal sealed class UrlTemplate
 
     /// <summary>
     /// Whether every URL <paramref name="sent"/> may be is one this template stands for: its text matched exactly, and each number
-    /// in it inside a <c>{name}</c>, whose digits are not known. Null parts of the scheme and host aren't read. For a template of
-    /// <see cref="Any"/>, whether any URL it may be is one.
+    /// in it inside a <c>{name}</c>, whose digits are not known.
     /// </summary>
-    public bool Matches(SentText sent)
+    public bool Matches(SentText sent) => Matches(sent, may: false);
+
+    /// <summary>
+    /// Whether any URL <paramref name="sent"/> may be is one this template stands for: as <see cref="Matches(SentText)"/>, or with a
+    /// number's characters among the template's own text, or shared between that and a <c>{name}</c>. It may say so of a number its
+    /// type can't be, such as <c>007</c>, and never says no of one it can.
+    /// </summary>
+    public bool MayMatch(SentText sent) => Matches(sent, may: true);
+
+    private bool Matches(SentText sent, bool may)
     {
         ArgumentNullException.ThrowIfNull(sent);
 
-        // The sent text as characters, a number as null; its scheme and host, written in literal text, upper case.
-        var text = new List<char?>();
+        // The sent text, a character or a whole number at each position; its scheme and host, written in literal text, upper case.
+        var text = new List<(char Character, NumberText? Number)>();
         foreach (var part in sent.Parts)
         {
             if (part is SentText.Literal literal)
-                text.AddRange(literal.Text.Select(c => (char?)c));
-            else
-                text.Add(null);
+                text.AddRange(literal.Text.Select(c => (c, (NumberText?)null)));
+            else if (part is SentText.Number number)
+                text.Add(('\0', number.Written));
         }
 
-        var prefix = new StringBuilder();
-        foreach (var c in text)
-        {
-            if (c is not { } known)
-                break;
-            prefix.Append(known);
-        }
-
-        var host = HostEnd(prefix.ToString());
+        var prefix = string.Concat(text.TakeWhile(c => c.Number is null).Select(c => c.Character));
+        var host = HostEnd(prefix);
         if (host == prefix.Length && prefix.Length < text.Count)
-            return false; // A number in the host.
+            return false; // A number in the host, which no template surely matches, so that none is taken whatever another may match.
         for (var i = 0; i < host; i++)
-            text[i] = char.ToUpperInvariant(prefix[i]);
+            text[i] = (char.ToUpperInvariant(prefix[i]), null);
 
-        var memo = new Dictionary<(int, int), bool>();
-        return From(0, 0);
+        var memo = new Dictionary<(int, int, bool), bool>();
+        return From(0, 0, begun: false);
 
-        // Whether the template from part t matches the text from position s.
-        bool From(int t, int s)
+        // Whether the template from part t matches the text from position s; begun, after a part of the number there, which may end or go on.
+        bool From(int t, int s, bool begun)
+        {
+            if (memo.TryGetValue((t, s, begun), out var known))
+                return known;
+            return memo[(t, s, begun)] = (begun && From(t, s + 1, begun: false)) || Next(t, s, begun);
+        }
+
+        bool Next(int t, int s, bool begun)
         {
             if (t == parts.Length)
-                return after == After.AnyText || Ended(s);
-            if (after == After.AnyText && t == parts.Length - 1 && parts[t] == '/' && Ended(s))
+                return after == After.AnyText || (!begun && Ended(s));
+            if (after == After.AnyText && t == parts.Length - 1 && parts[t] == '/' && !begun && Ended(s))
                 return true;
-            if (memo.TryGetValue((t, s), out var known))
-                return known;
-            bool matched;
             if (parts[t] is { } c)
             {
-                matched = s < text.Count && (text[s] is { } written
-                    ? written == c && From(t + 1, s + 1)
-                    : may && (char.IsAsciiDigit(c) || c is '-' or '.') && (From(t + 1, s) || From(t + 1, s + 1)));
-            }
-            else
-            {
-                matched = false;
-                for (var end = s + 1; end <= text.Count && !matched; end++)
-                {
-                    if (text[end - 1] is { } at && Ends.Contains(at, StringComparison.Ordinal))
-                        break;
-                    matched = !IsDotSegment(s, end) && From(t + 1, end);
-                }
+                if (s == text.Count)
+                    return false;
+                if (text[s].Number is not { } written)
+                    return text[s].Character == c && From(t + 1, s + 1, begun: false);
+                return may
+                    && ((char.IsAsciiDigit(c) || (begun ? c == '.' && written.Point : c == '-' && written.Signed)) ? From(t + 1, s, begun: true)
+                        : c == '*' && written.Star && !begun && From(t + 1, s + 1, begun: false));
             }
 
-            memo[(t, s)] = matched;
-            return matched;
+            // A {name}: at least one character, each way it may end.
+            for (var end = s + 1; end <= text.Count; end++)
+            {
+                var (last, number) = text[end - 1];
+                if (number is null && Ends.Contains(last, StringComparison.Ordinal))
+                    return false;
+                if (!IsDotSegment(s, end) && (From(t + 1, end, begun: false) || (may && number is not null && From(t + 1, end - 1, begun: true))))
+                    return true;
+            }
+
+            return false;
         }
 
         // Whether the path ends at position s, with only what may follow the template after it.
-        bool Ended(int s) => s == text.Count || (text[s] == '?' && after != After.Nothing) || (text[s] == '#' && after is After.QueryOrFragment or After.AnyText);
+        bool Ended(int s) =>
+            s == text.Count
+            || (text[s].Number is null && ((text[s].Character == '?' && after != After.Nothing) || (text[s].Character == '#' && after is After.QueryOrFragment or After.AnyText)));
 
         // Whether the text from start to end is exactly . or .., which a {name} never stands for.
         bool IsDotSegment(int start, int end) =>
-            end - start is 1 or 2 && Enumerable.Range(start, end - start).All(i => text[i] == '.');
+            end - start is 1 or 2 && Enumerable.Range(start, end - start).All(i => text[i] is { Number: null, Character: '.' });
     }
 
     /// <summary>Where a URL's scheme and host end: at the first <c>/</c>, <c>?</c> or <c>#</c> after <c>://</c>, or its end.</summary>

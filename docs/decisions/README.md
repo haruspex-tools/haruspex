@@ -248,6 +248,7 @@ no record was deleted to make them.
 | [0281](0281-what-each-statement-does-to-what-it-names-is-a-closed-list.md) | 29 Dec 2026 | What each statement does to what it names is a closed list |
 | [0282](0282-a-warning-comes-only-from-the-reading-that-settled.md) | 29 Dec 2026 | A warning comes only from the reading that settled |
 | [0284](0284-a-parameter-holds-its-argument-until-the-body-assigns-it.md) | 30 Dec 2026 | A parameter holds its argument until the body assigns it |
+| [0286](0286-a-number-in-a-url-may-be-a-fixed-path-s-digits.md) | 30 Dec 2026 | A number in a URL may be a fixed path's digits |
 | [0287](0287-declared-results-say-what-a-direct-call-returns.md) | 30 Dec 2026 | Declared results say what a direct call returns |
 
 ## Writing a record

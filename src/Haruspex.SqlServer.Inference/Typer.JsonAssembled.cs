@@ -89,7 +89,7 @@ internal sealed partial class Typer
 
     /// <summary>
     /// What a value converted to a string type is as text: a string's own pieces, cut short when the type is shorter (and none
-    /// from <c>nvarchar</c> into <c>varchar</c>, whose code page may turn a character into a quotation mark); a number in a form that is always a
+    /// from <c>nvarchar</c> into <c>varchar</c>, whose code page may turn a character into a quotation mark, or into a <c>char</c> that adds spaces after it); a number in a form that is always a
     /// JSON number of its value (observed: A_number_converted_to_text_is_written_so); any other number, a date, a time or a
     /// <c>uniqueidentifier</c> as text that needs no escape inside quotes. Null for anything else.
     /// </summary>
@@ -106,6 +106,10 @@ internal sealed partial class Typer
         {
             // Into varchar from nvarchar, a character the code page lacks may become a quotation mark or a backslash.
             if (value.Pieces is not { } pieces || (from.IsNational && !to.IsNational))
+                return null;
+
+            // A char or an nchar adds spaces after a shorter text (observed: A_number_that_does_not_fit_or_is_padded_is_written_so).
+            if (!to.IsVarying && !to.IsMax && !(from == to || (pieces.All(p => p is LiteralPiece) && pieces.Sum(p => ((LiteralPiece)p).Text.Length) == to.Length)))
                 return null;
             return to.IsMax || (!from.IsMax && to.Length >= from.Length) ? pieces : [new CutPiece(pieces, AtTypeLimit: false)];
         }
@@ -125,7 +129,7 @@ internal sealed partial class Typer
             _ => null,
         };
         if (number is not null)
-            return [new NumberPiece(number, converted)];
+            return [new NumberPiece(number, converted, NumberText.Of(from, to))];
         if (from.IsNumber || from.IsBit || from.IsDateOrTime || from.Family == TypeFamily.Uuid)
             return [new SafeTextPiece(converted, $"{Text(call)} is written into the brackets as text that is not a JSON number of its value", at)];
         return null;
@@ -160,7 +164,7 @@ internal sealed partial class Typer
         EquatableArray<TextPiece> Of(int i) => values[i] is not { } value
             ? []
             : value.Pieces is null && !value.IsLiveJson && TypeOf(value) is { } type && value.Shape is ScalarShape scalar && (type.IsBit || type.Type == BuiltInType.Int)
-                ? [new NumberPiece(type.IsBit ? BitAsNumber(At(arguments[i])) : scalar, AnyText)]
+                ? [new NumberPiece(type.IsBit ? BitAsNumber(At(arguments[i])) : scalar, AnyText, NumberText.Of(type, new ScalarType(BuiltInType.NVarChar, -1)))]
                 : PiecesOf(value, arguments[i]);
 
         if (!separated)
