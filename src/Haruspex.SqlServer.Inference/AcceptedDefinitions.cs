@@ -83,7 +83,7 @@ internal sealed class AcceptedDefinitions(OperandTypes types, DatabaseModel mode
         var value = given.Expression;
         while (value is ParenthesisExpression inner)
             value = inner.Expression;
-        if (types.Of(table, table.Column(given.Column)) is not { Type: { } type } column || type.Family == TypeFamily.Vector)
+        if (types.Of(table, table.Column(given.Column)) is not { Type: { } type } column || type.Family is TypeFamily.Vector or TypeFamily.Clr)
             return false;
         return value switch
         {

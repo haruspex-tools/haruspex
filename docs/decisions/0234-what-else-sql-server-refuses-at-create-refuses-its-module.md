@@ -111,7 +111,8 @@ before. `TYPE` is the exception: a statement's own `FOR XML` with it is checked 
   (`XmlPathElements`).
 - In `AUTO` a second table's columns go to an element of their own, so a name given twice counts only over one table source or a set operation.
   Nothing is said there of a binary column, nor of a name after one, since what the server refuses depends on the table's key.
-- Nothing is said where a column's name or type isn't known, as that of an `xml` method isn't here, or where a name isn't a plain XML name: the server has errors of its own for those.
+- Nothing is said where a column's name or type isn't known, as that of an `xml` method isn't here, or where a name isn't one haruspex can read. The names a document is written with, and what else `EXPLICIT` asks of its columns, are in
+  [decision 0272](0272-a-document-s-names-are-read-as-sql-server-reads-them.md).
 
 **A document where rows are taken.** `FOR XML` (6819) and `FOR JSON` (13602) on a cursor's query or a `SELECT INTO` are refused as the text is parsed, in the
 text's order with what else is, so over a missing table too (`DocumentForRows`; `A_document_for_a_cursor_or_a_select_into_is_refused`). A `SELECT` that sets
@@ -266,9 +267,29 @@ another error first (observed at 100, 160 and 170):
 - a column that isn't there (207);
 - a computed column or rowversion named before the second mention in an `INSERT` or `OUTPUT INTO` (271, 273); named after it, 264 comes first;
 - a table variable's identity column anywhere in the list (1077);
-- what wasn't observed: an identity column in an `OUTPUT INTO` or a `MERGE`, and a computed column or rowversion in a `MERGE`;
-- a table that isn't the project's or a table variable: a temporary table, whose names are read when the statement runs, a view, a synonym or a CTE;
-- an `UPDATE` of an inline function, `UPDATE dbo.f() SET a = 1, a = 2`, though it is a `SET` and refused with 264.
+- what wasn't observed: an identity column in an `OUTPUT INTO`;
+- a table that isn't the project's or a table variable: a temporary table, whose names are read when the statement runs, or a synonym, whose module is unknown without a warning, but typed for an `INSERT` into a
+  graph table and an `OUTPUT INTO`.
+
+A `MERGE` is refused for it before a computed column, a rowversion or an identity column of its list.
+
+**One column by two names.** A view, an inline function, a CTE or a derived table may give a column of its table two names, `SELECT v, v AS v2`. A write that stores a value in both is refused as one that names it twice
+is (264; observed: `A_column_stored_twice_through_another_source_is_refused_unless_a_trigger_runs_instead`):
+
+- so is an `INSERT` that lists no columns, through a source that has the column twice;
+- two actions of a `MERGE` may store the column by one name, and not one by each;
+- it is taken where an `INSTEAD OF` trigger for that write runs on the view, or on one it reads, and the two are different columns of that view. With more than one such view, the first on the way decides. So a view that names a
+  column twice, over one with a trigger that has it once, is refused, and so is one name written twice, whatever the trigger. A trigger of the table changes nothing;
+- it is found where a name written twice is, but in a `MERGE`: there it comes after every value is bound, and a value of the wrong type for the column may be found before it or after. No rule was found for
+  which, so the warning says that there may be another error first (observed: `Another_error_may_come_before_a_merge_s_two_names_of_one_column`).
+
+It is said only where every column stored is a plain column of one table. Through a `DISTINCT` or a `GROUP BY` the server creates the module, but for a `MERGE` whose `INSERT` names a column twice. Through a
+`UNION ALL` it may refuse any write that names one twice (264). That `MERGE` and those writes are typed. So is
+an `INSERT` through a view from a query with a star, an `UPDATE` that changes one of the two with `.WRITE`, and what is refused for something else: too few or too many values (109, 110, 213), a column that is computed (271) or isn't there
+(207), two tables (4405) and a trigger for one action of a `MERGE` and not another (5316).
+
+**A graph table's pseudo column.** A write that sets or lists one, `$from_id` say, through a view, a CTE or a derived table of plain columns alone is refused (207), as is one through a synonym by the rule of the table. The module is
+unknown, without a warning. One that has an expression or a pseudo column among its columns may have it, so the module is typed.
 
 Where the collation may or may not take two names for one, the module is unknown without a warning.
 
@@ -288,12 +309,12 @@ that ends in an error. A caller's `CATCH` runs, and its results are listed.
 A warning says so, and which calls fail, there and where a write names a temporary table's column twice (264)
 ([decision 0263](0263-a-statement-that-always-fails-is-warned-of.md)).
 
-**Left out.** `FOR XML EXPLICIT` with column names it can't read (6802, 6803, 6820, 6824), `FOR XML PATH` with a name that is no path (6846, 6849, 6850, 6854),
-a row's or a root's name that is no XML name (6850, 6861), a `geography` or `geometry` in either (6865), an `XMLSCHEMA` that has no place or no type for a column (6847, 6855, 6863), a binary column in `FOR XML AUTO` (6830, 6831), a name
+**Left out.** An `XMLSCHEMA` that has no place or no type for a column (6847, 6855, 6863), a binary column in `FOR XML AUTO` (6830, 6831), a name
 twice in `AUTO` over two tables whose columns stand in one element (6810), and `FOR XML AUTO` for a set operation over no table (6800) are refused too, and aren't
 checked: a value or a view's own query with one is typed.
 
-So are these, whose module is typed: a constant the server works out, as above (408, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
+So are these, whose module is typed: a `DEFAULT`, whatever it is, on a `geography`, `geometry` or `hierarchyid` column of a table variable or of the table a function returns (1750, 2785), where a refusal of an `INSERT` in the
+same function is named instead; a constant the server works out, as above (408, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
 10744); an aggregate or a window function in a `TOP` (162, 4108); a column twice in an `ORDER BY` (169); a separator worked out from literals alone, or by a call that isn't typed, such as `UPPER(',')` and
   `REPLACE(@s, 'a', 'b')` (8733); a percentile below level 110 (10762), which comes before a column beside its group;
   JSON worked out from literals, such as `'a' + 'b'` (13609), a path that isn't one (13607) and a `strict` path that finds nothing (13608), beside JSON in a literal; an aggregate over the columns of two queries (8124); a `GROUPING` of a column that isn't grouped by (8161); a number with a `COLLATE` in a `GROUP BY` (447); and a temporary table made in a
@@ -322,7 +343,8 @@ Where one of these stands beside a refusal that is checked, the warning names th
 - *Which of several values a `MERGE` stores is refused first.* No order was found. For some values it is the last in the text, and for some the same
   one whichever is written first; and renaming a variable can change it (observed: `Which_of_two_values_a_merge_can_t_store_comes_first_follows_no_order_found`).
   The warning names the first in the text, and the server may name another; the module is refused either way.
-- *CLR types*.
+- *What a method of a CLR type gives*, such as `hierarchyid::GetRoot()` or `place.STAsText()`, whose type haruspex doesn't know here. A value declared as a `geography`, `geometry` or
+  `hierarchyid`, or converted to one, is checked as any other.
 - *The arguments of built-in functions other than those above* (8116, 257), `CHOOSE`'s index among them:
   [decision 0235](0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md) adds them.
 - *A column of nothing but `NULL`*, whose type haruspex doesn't know. The server takes it as it takes `NULL`, so nothing it refuses is missed where it is stored.

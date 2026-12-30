@@ -122,7 +122,7 @@ internal sealed class OperandTypes(Summaries summaries)
     /// </summary>
     /// <param name="target">The type written.</param>
     public OperandType? OfTarget(DataTypeReference target) =>
-        SyntaxReader.Type(target) is { Kind: not SqlTypeKind.Named } type && Declared(type) is { } to
+        SyntaxReader.Type(target) is { } type && (type.Kind != SqlTypeKind.Named || BuiltInType.Of(type) is not null) && Declared(type) is { } to
             ? to with { Declared = to.Type is { IsString: false, IsBinary: false } || target is ParameterizedDataTypeReference { Parameters.Count: > 0 } }
             : null;
 
@@ -490,8 +490,11 @@ internal sealed class OperandTypes(Summaries summaries)
 
     // ---- types -------------------------------------------------------------------------------------------------------------
 
-    /// <summary>A declared type, with its alias followed; null for one that isn't built in.</summary>
-    private OperandType? Declared(SqlType? type) => SchemaRules.ResolveType(model, type)?.Scalar is { } scalar ? new OperandType(scalar, true) : null;
+    /// <summary>A declared type, with its alias followed; null for one that isn't built in. Those of the CLR, such as <c>geography</c>, are.</summary>
+    private OperandType? Declared(SqlType? type) =>
+        SchemaRules.ResolveType(model, type)?.Scalar is { } scalar ? new OperandType(scalar, true)
+        : type is not null && BuiltInType.Of(type) is { Family: TypeFamily.Clr } system ? new OperandType(ScalarType.Of(system), true)
+        : null;
 
     private static OperandType? LiteralType(Literal literal)
     {

@@ -12,6 +12,18 @@ public enum XmlPathName
     /// <summary>It is an attribute its element has already (6810).</summary>
     AttributeTwice,
 
-    /// <summary>It isn't a path read here, such as <c>a//b</c> or a name with a prefix, which SQL Server may refuse for itself.</summary>
+    /// <summary>It has a step with nothing in it, <c>/a</c> or <c>a//b</c> (6849).</summary>
+    EmptyStep,
+
+    /// <summary>It has a step that is no XML name, <c>a b</c> or <c>@a/b</c> (6850).</summary>
+    NoName,
+
+    /// <summary>It has a step with a prefix that nothing declares, <c>a:b</c> (6846).</summary>
+    Undeclared,
+
+    /// <summary>It has a step named <c>xmlns</c>, or with that prefix (6867).</summary>
+    IsXmlns,
+
+    /// <summary>It isn't a path read here, such as one with a letter beyond Latin-1, which SQL Server may refuse for itself.</summary>
     NotRead,
 }

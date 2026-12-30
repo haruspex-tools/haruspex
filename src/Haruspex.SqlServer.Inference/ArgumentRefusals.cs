@@ -16,8 +16,6 @@ internal sealed class ArgumentRefusals(OperandTypes types, int? level) : ICreate
     /// <summary>The clauses a call may have and be refused as it is without them (observed: <c>ArgumentTypeGridTests</c>).</summary>
     private const Clause Observed = Clause.Over | Clause.Distinct | Clause.WithinGroup | Clause.NullTreatment | Clause.TrimSide | Clause.KeyValuePairs | Clause.JsonOrderBy | Clause.NullOnNull | Clause.ArrayWrapper;
 
-    private static readonly BuiltInType[] Clr = [BuiltInType.Geography, BuiltInType.Geometry, BuiltInType.HierarchyId];
-
     /// <summary>
     /// The window functions that give another row's value, which refuse a NULL without a type but with <c>IGNORE NULLS</c> (observed:
     /// <c>NullColumnObservationTests.A_window_function_takes_null_only_where_it_ignores_nulls</c>).
@@ -115,12 +113,12 @@ internal sealed class ArgumentRefusals(OperandTypes types, int? level) : ICreate
 
     /// <summary>
     /// Whether the server converts <paramref name="value"/> to <paramref name="target"/>, so that it goes on to the style. It converts
-    /// the NULL literal to every type, a CLR one too, of which haruspex knows no more than the name.
+    /// the NULL literal to every type.
     /// </summary>
     private bool Converts(ScalarExpression value, DataTypeReference target, CreateScope scope) => scope.TypeOf(value) switch
     {
         null => false,
-        { Type: null } => types.OfTarget(target) is not null || (target.Name?.Identifiers is [var name] && Clr.Any(t => t.Name.Equals(name.Value, StringComparison.OrdinalIgnoreCase))),
+        { Type: null } => types.OfTarget(target) is not null,
         { Type: var from } => types.OfTarget(target) is { Type: { } to } && ImplicitConversion.KindOf(from, to.Type) != ConversionKind.Refused,
     };
 

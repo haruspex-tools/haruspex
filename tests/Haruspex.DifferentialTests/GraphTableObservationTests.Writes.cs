@@ -2,7 +2,7 @@ namespace Haruspex.DifferentialTests;
 
 // What the server does at CREATE with a write that sets or lists a graph table's pseudo column, which haruspex compares by no name
 // (GraphIdTests.Writes.cs): it refuses one set with 271 and one listed where the target has none with 207, and takes one listed for an
-// edge table it writes. A column named twice beside them is still refused with 264. $rowguid and $identity name a column of the table, so
+// edge table it writes, by a synonym too, or through a view that has it. A column named twice beside them is still refused with 264. $rowguid and $identity name a column of the table, so
 // a write that sets or lists one is created, and refused with 264 beside that column. A pseudo column of another kind of table is refused
 // with 207, a write to a table that isn't there is created, and a SET's first refusal, 264 or 271, follows the text.
 public partial class GraphTableObservationTests
@@ -16,6 +16,10 @@ public partial class GraphTableObservationTests
             "CREATE VIEW dbo.obs_roads AS SELECT km FROM dbo.obs_road;",
             "CREATE TABLE dbo.obs_tag (g uniqueidentifier ROWGUIDCOL NOT NULL DEFAULT NEWID(), v int NULL, id int IDENTITY);",
             "CREATE VIEW dbo.obs_tags AS SELECT g, v FROM dbo.obs_tag;",
+            "CREATE VIEW dbo.obs_ends AS SELECT km, $from_id AS f, $to_id AS t FROM dbo.obs_road;",
+            "CREATE VIEW dbo.obs_all AS SELECT * FROM dbo.obs_road;",
+            "CREATE SYNONYM dbo.obs_other_road FOR dbo.obs_road;",
+            "CREATE SYNONYM dbo.obs_other_roads FOR dbo.obs_roads;",
         ];
         string[] writes =
         [
@@ -50,11 +54,24 @@ public partial class GraphTableObservationTests
             "CREATE TABLE #obs_x (a int); UPDATE #obs_x SET $from_id = NULL",
             "UPDATE dbo.obs_road SET km = 1, km = 2, $to_id = NULL",
             "UPDATE dbo.obs_road SET $to_id = NULL, km = 1, km = 2",
+
+            // Through a view, a CTE, a derived table and a synonym. A view that selects one, or a graph table's *, has it.
+            "UPDATE dbo.obs_roads SET $from_id = NULL",
+            "MERGE dbo.obs_roads AS t USING (SELECT 1 AS k) AS s ON s.k = t.km WHEN NOT MATCHED THEN INSERT (km, $to_id) VALUES (1, NULL);",
+            "WITH c AS (SELECT km FROM dbo.obs_road) INSERT INTO c (km, $edge_id) VALUES (1, NULL)",
+            "UPDATE q SET $from_id = NULL FROM (SELECT km FROM dbo.obs_road) AS q",
+            "UPDATE dbo.obs_other_road SET $from_id = NULL",
+            "INSERT INTO dbo.obs_other_road ($node_id, km) VALUES (NULL, 1)",
+            "INSERT INTO dbo.obs_other_roads ($from_id, km) VALUES (NULL, 1)",
+            "INSERT INTO dbo.obs_other_road ($from_id, $to_id, km) VALUES (NULL, NULL, 1)",
+            "INSERT INTO dbo.obs_ends ($from_id, $to_id, km) VALUES (NULL, NULL, 1)",
+            "INSERT INTO dbo.obs_all ($from_id, $to_id, km) VALUES (NULL, NULL, 1)",
         ];
 
         Assert.Equal(
             [" ! 271", " ! 271", " ! 271", " ! 271", " ! 207", " ! 207", " ! 207", " ! 207", "", "", " ! 264", "", "", "", "", " ! 264", " ! 264",
-             " ! 271", " ! 207", " ! 207", " ! 207", " ! 207", " ! 207", "", "", " ! 207", "", "", "", " ! 264", " ! 271"],
+             " ! 271", " ! 207", " ! 207", " ! 207", " ! 207", " ! 207", "", "", " ! 207", "", "", "", " ! 264", " ! 271",
+             " ! 207", " ! 207", " ! 207", " ! 207", " ! 271", " ! 207", " ! 207", "", "", ""],
             await AtBothLevels(setup, [.. writes.Select((w, i) => $"CREATE OR ALTER PROCEDURE dbo.obs_pseudo_{i} AS {w};")]));
     }
 }

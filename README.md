@@ -628,7 +628,7 @@ to check it where a query can.
   Nothing tells haruspex that the table is missing where the server is too old for a type or clause in it, where a DDL trigger rolls its
   `CREATE TABLE` back, where a script drops, renames or creates something by SQL built at run time or by a procedure it runs, or where a
   script's one `USE` names another database than the project's.
-- **A view or function the server refuses for an error haruspex doesn't check**, such as two columns of `FOR XML RAW` with one name (6810),
+- **A view or function the server refuses for an error haruspex doesn't check**, such as a binary column of `FOR XML AUTO` over a table without a key (6831),
   counts as created. A procedure that reads it and has an error of its own can then be said to be refused, though the server creates it, and
   it fails only when it runs.
 

@@ -5,7 +5,8 @@ namespace Haruspex.SqlServer.Semantics;
 /// is gone on with, and its last step is an attribute or content of the innermost. The server writes an element's attributes before its content, so it refuses an attribute that
 /// comes after any; names are compared exactly (observed: <c>A_document_s_attributes_come_before_its_content_and_once_each</c>).
 /// </summary>
-public sealed class XmlPathElements
+/// <param name="names">How the names in the document are read.</param>
+public sealed class XmlPathElements(XmlNames names)
 {
     private const string Instruction = "processing-instruction(";
 
@@ -13,13 +14,17 @@ public sealed class XmlPathElements
 
     private readonly Element row = new("");
 
-    /// <summary>Whether a column's name makes it an attribute of the row's own element.</summary>
+    /// <summary>Whether a column's name makes it an attribute of the row's own element, whatever follows its <c>@</c>.</summary>
     /// <param name="name">The column's name, null for a column without one.</param>
-    public static bool IsOfRow(string? name) => name is not null && Path(name) is [['@', ..]];
+    public static bool IsOfRow(string? name) => name?.StartsWith('@') == true && !name.Contains('/', StringComparison.Ordinal);
 
     /// <summary>Whether a column's name makes it an attribute.</summary>
     /// <param name="name">The column's name, null for a column without one.</param>
-    public static bool IsAttribute(string? name) => name is not null && Path(name) is [.., ['@', ..]];
+    public bool IsAttribute(string? name) => name is not null && name.Split('/') is [.., ['@', ..]] && Reading(name) == XmlPathName.Fits;
+
+    /// <summary>Whether a column's name writes it where an element's text, a comment or an instruction is, none of which holds an <c>xml</c> (6853). <c>*</c> and <c>node()</c> do.</summary>
+    /// <param name="name">The column's name, null for a column without one.</param>
+    public bool IsText(string? name) => name?.Split('/') is [.., var last] && last is not ("*" or "node()") && IsContent(last) && Reading(name) == XmlPathName.Fits;
 
     /// <summary>Takes the next column's name, and says whether it fits those before it. Once one doesn't, the rest mean nothing.</summary>
     /// <param name="name">The column's name, null for a column without one, which is content of the row.</param>
@@ -31,8 +36,10 @@ public sealed class XmlPathElements
             return XmlPathName.Fits;
         }
 
-        if (Path(name) is not { } path)
-            return XmlPathName.NotRead;
+        var reading = Reading(name);
+        if (reading != XmlPathName.Fits)
+            return reading;
+        var path = name.Split('/');
         var element = path[..^1].Aggregate(row, (around, step) => around.Open(step));
         var last = path[^1];
         if (last[0] == '@')
@@ -49,31 +56,46 @@ public sealed class XmlPathElements
         return XmlPathName.Fits;
     }
 
-    /// <summary>The steps of a name, or null where one is none the server surely takes.</summary>
-    private static string[]? Path(string name)
+    /// <summary>What a column's name is refused for by itself: a slash that starts or ends it, and then its steps from the first (observed: <c>A_path_is_refused_for_the_first_of_its_steps_that_is_none</c>).</summary>
+    private XmlPathName Reading(string name)
     {
+        if (name.StartsWith('/') || name.EndsWith('/'))
+            return XmlPathName.EmptyStep;
         var steps = name.Split('/');
-        var last = steps[^1];
-        return steps[..^1].All(IsName) && (IsContent(last) || IsName(last.StartsWith('@') ? last[1..] : last)) ? steps : null;
+        for (var i = 0; i < steps.Length; i++)
+        {
+            var step = Step(steps[i], last: i == steps.Length - 1);
+            if (step != XmlPathName.Fits)
+                return step;
+        }
+
+        return XmlPathName.Fits;
     }
 
-    private static bool IsContent(string step) =>
-        Contents.Contains(step, StringComparer.Ordinal)
-        || (step.StartsWith(Instruction, StringComparison.Ordinal) && step.EndsWith(')') && IsName(step[Instruction.Length..^1]));
-
-    /// <summary>
-    /// Whether <paramref name="step"/> is an XML name the server takes as it is: without a prefix, which needs a declaration (6846), and not <c>xmlns</c>,
-    /// which it refuses (6867). A name with a letter beyond Latin-1 isn't taken for one, as which of those XML allows isn't looked up here.
-    /// </summary>
-    /// <param name="step">A step of a column's name, or the name of the row's or the root's element.</param>
-    public static bool IsName(string step)
+    private XmlPathName Step(string step, bool last)
     {
-        ArgumentNullException.ThrowIfNull(step);
-        return step.Length > 0 && step != "xmlns" && (IsLetter(step[0]) || step[0] == '_') && step.All(c => IsLetter(c) || char.IsAsciiDigit(c) || c is '_' or '-' or '.');
+        if (step.Length == 0)
+            return XmlPathName.EmptyStep;
+        if (last && IsContent(step))
+            return XmlPathName.Fits;
 
-        // The letters of Latin-1, whose × and ÷ are none.
-        static bool IsLetter(char c) => char.IsAsciiLetter(c) || c is >= 'À' and <= 'ÿ' and not ('×' or '÷');
+        // An instruction's own name has more it can't be, such as xml (6879), and a prefix may be looked for before what else is wrong with a step.
+        if (step.StartsWith(Instruction, StringComparison.Ordinal) || (step[0] == '@' && !last && step.Contains(':', StringComparison.Ordinal)))
+            return XmlPathName.NotRead;
+        return names.Read(last && step[0] == '@' ? step[1..] : step) switch
+        {
+            XmlNameKind.Taken => XmlPathName.Fits,
+            XmlNameKind.None => XmlPathName.NoName,
+            XmlNameKind.Undeclared => XmlPathName.Undeclared,
+            XmlNameKind.IsXmlns => XmlPathName.IsXmlns,
+            _ => XmlPathName.NotRead,
+        };
     }
+
+    private bool IsContent(string step) =>
+        Contents.Contains(step, StringComparer.Ordinal)
+        || (step.StartsWith(Instruction, StringComparison.Ordinal) && step.EndsWith(')') && step[Instruction.Length..^1] is var target
+            && !target.Equals("xml", StringComparison.OrdinalIgnoreCase) && !target.Contains(':', StringComparison.Ordinal) && names.Read(target) == XmlNameKind.Taken);
 
     private sealed class Element(string name)
     {

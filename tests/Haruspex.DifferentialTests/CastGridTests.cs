@@ -9,14 +9,11 @@ namespace Haruspex.DifferentialTests;
 /// </summary>
 public class CastGridTests(SqlServerFixture server)
 {
-    /// <summary>The types haruspex gives no expression, so that it says nothing of them.</summary>
-    private static readonly string[] Clr = ["geography", "geometry", "hierarchyid"];
-
     private static readonly string[] Types =
     [
         "bit", "tinyint", "smallint", "int", "bigint", "decimal(9,2)", "numeric(9,2)", "money", "smallmoney", "float", "real", "char(5)", "varchar(20)", "varchar(max)", "nchar(5)", "nvarchar(20)", "nvarchar(max)",
         "binary(8)", "varbinary(8)", "varbinary(max)", "date", "time(3)", "datetime", "smalldatetime", "datetime2(3)", "datetimeoffset(3)", "uniqueidentifier", "text", "ntext", "image", "xml", "json",
-        "sql_variant", "timestamp", "vector(3)", .. Clr,
+        "sql_variant", "timestamp", "vector(3)", "geography", "geometry", "hierarchyid",
     ];
 
     private static readonly string[] Forms = ["CAST({0} AS {1})", "CONVERT({1}, {0})", "CONVERT({1}, {0}, 1)", "TRY_CAST({0} AS {1})", "TRY_CONVERT({1}, {0})"];
@@ -56,7 +53,7 @@ public class CastGridTests(SqlServerFixture server)
         {
             var error = errors[i];
             var said = warned.GetValueOrDefault($"dbo.p{i}");
-            if (said != error && !(said is null && (Clr.Contains(casts[i].From) || Clr.Contains(casts[i].To))))
+            if (said != error)
                 differences.Add($"{casts[i].From} to {casts[i].To}, {casts[i].Text}: haruspex {said ?? "says nothing"}, SQL Server {error ?? "takes it"}");
         }
 

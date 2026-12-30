@@ -75,9 +75,14 @@ public static class ForQueries
     {
         private readonly HashSet<QueryExpression> ofStatements = [];
 
+        private readonly HashSet<QueryExpression> sent = [];
+
         private readonly HashSet<SelectStatement> ofCursors = [];
 
         private readonly Dictionary<QueryExpression, string> relations = [];
+
+        /// <summary>Where the last statement with a <c>WITH XMLNAMESPACES</c> ends; none stands inside another.</summary>
+        private int namespacesUntil;
 
         public List<ForQuery> Found { get; } = [];
 
@@ -88,6 +93,12 @@ public static class ForQueries
                 ofCursors.Add(node.Select);
         }
 
+        public override void Visit(StatementWithCtesAndXmlNamespaces node)
+        {
+            if (node.WithCtesAndXmlNamespaces?.XmlNamespaces is not null)
+                namespacesUntil = node.StartOffset + node.FragmentLength;
+        }
+
         public override void Visit(SelectStatement node)
         {
             if (!statements || node.QueryExpression is null)
@@ -96,6 +107,8 @@ public static class ForQueries
                 && (own || (node.QueryExpression.ForClause is XmlForClause xml && xml.Options.Any(o => o.OptionKind == XmlForClauseOptions.Type)));
             if (!checkedAtCreate)
                 ofStatements.Add(node.QueryExpression);
+            else if (node.QueryExpression.ForClause is not XmlForClause { Options: var options } || options.All(o => o.OptionKind != XmlForClauseOptions.Type))
+                sent.Add(node.QueryExpression);
         }
 
         public override void Visit(QueryDerivedTable node) => relations[ForClauses.Unwrapped(node.QueryExpression)] = $"derived table {ModuleRefusal.Shown(node.Alias?.Value ?? "")}";
@@ -115,7 +128,7 @@ public static class ForQueries
             }
 
             if (query is QuerySpecification specification)
-                Found.Add(new ForQuery(node, specification, relations.GetValueOrDefault(node), combined));
+                Found.Add(new ForQuery(node, specification, relations.GetValueOrDefault(node), combined, node.StartOffset < namespacesUntil, sent.Contains(node)));
         }
     }
 }

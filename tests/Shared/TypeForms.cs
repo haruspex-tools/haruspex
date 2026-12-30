@@ -78,6 +78,7 @@ public static class TypeForms
         new(2785, "CREATE TYPE dbo.t AS TABLE (h geometry CHECK (h IS NOT NULL))"),
         new(2785, "CREATE TYPE dbo.t AS TABLE (h hierarchyid DEFAULT NULL)"),
         new(2785, "CREATE TYPE dbo.t AS TABLE (h hierarchyid DEFAULT 0x58)"),
+        new(2785, "CREATE TYPE dbo.t AS TABLE (h geography DEFAULT 'POINT(1 2)')"),
         new(2785, "CREATE TYPE dbo.t AS TABLE (k int, c AS CAST(NULL AS hierarchyid))"),
         new(null, "CREATE TYPE dbo.t AS TABLE (h hierarchyid, x xml, c AS x)"),
         new(11719, "CREATE TYPE dbo.t AS TABLE (k int DEFAULT (NEXT VALUE FOR dbo.s))", "CREATE SEQUENCE dbo.s"),

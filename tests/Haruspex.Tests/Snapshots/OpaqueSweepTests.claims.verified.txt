@@ -1367,8 +1367,6 @@ CASE {0} WHEN {0} THEN 1 ELSE 2 END
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
     h -> int number/int32 {[-2147483648 2147483647]}, never null
     sv -> int number/int32 {[-2147483648 2147483647]}, never null
-    g -> int number/int32 {[-2147483648 2147483647]}, never null
-    gm -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(sv AS nvarchar(400)) -> int number/int32 {[-2147483648 2147483647]}, never null
 IIF(id = 1, {0}, 'zz')
     j -> json text, never null
@@ -1504,8 +1502,6 @@ NULLIF('zz', {0})
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> varchar(2) string {length<=2}
     h -> varchar(2) string {length<=2}
     sv -> varchar(2) string {length<=2}
-    g -> varchar(2) string {length<=2}
-    gm -> varchar(2) string {length<=2}
     CAST(sv AS nvarchar(400)) -> varchar(2) string {length<=2}
 (SELECT {0})
     j -> json text, never null
@@ -1798,9 +1794,6 @@ DECLARE @t TABLE (e nvarchar(max) NOT NULL); INSERT @t SELECT {0} FROM dbo.g; SE
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> json text of known content, never null
     tx -> nvarchar(max) string, never null
     ntx -> nvarchar(max) string, never null
-    h -> nvarchar(max) string, never null
-    g -> nvarchar(max) string, never null
-    gm -> nvarchar(max) string, never null
     CAST(sv AS nvarchar(400)) -> nvarchar(max) string, never null
 DECLARE @t TABLE (e nvarchar(3) NULL); INSERT @t SELECT {0} FROM dbo.g; SELECT e FROM @t
     CAST(j AS nvarchar(max)) -> nvarchar(3) string {length<=3}, never null
@@ -1813,9 +1806,6 @@ DECLARE @t TABLE (e nvarchar(3) NULL); INSERT @t SELECT {0} FROM dbo.g; SELECT e
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> nvarchar(3) string {length<=3}
     tx -> nvarchar(3) string {length<=3}
     ntx -> nvarchar(3) string {length<=3}
-    h -> nvarchar(3) string {length<=3}
-    g -> nvarchar(3) string {length<=3}
-    gm -> nvarchar(3) string {length<=3}
     CAST(sv AS nvarchar(400)) -> nvarchar(3) string {length<=3}
 DECLARE @v nvarchar(max) = (SELECT TOP (1) {0} FROM dbo.g ORDER BY id); SELECT @v AS e
     CAST(j AS nvarchar(max)) -> json text
@@ -1828,9 +1818,6 @@ DECLARE @v nvarchar(max) = (SELECT TOP (1) {0} FROM dbo.g ORDER BY id); SELECT @
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> json text of known content
     tx -> nvarchar(max) string
     ntx -> nvarchar(max) string
-    h -> nvarchar(max) string
-    g -> nvarchar(max) string
-    gm -> nvarchar(max) string
     CAST(sv AS nvarchar(400)) -> nvarchar(max) string
 DECLARE @v nvarchar(3); SELECT @v = {0} FROM dbo.g; SELECT @v AS e
     CAST(j AS nvarchar(max)) -> nvarchar(3) string {length<=3}
@@ -1843,9 +1830,6 @@ DECLARE @v nvarchar(3); SELECT @v = {0} FROM dbo.g; SELECT @v AS e
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> nvarchar(3) string {length<=3}
     tx -> nvarchar(3) string {length<=3}
     ntx -> nvarchar(3) string {length<=3}
-    h -> nvarchar(3) string {length<=3}
-    g -> nvarchar(3) string {length<=3}
-    gm -> nvarchar(3) string {length<=3}
     CAST(sv AS nvarchar(400)) -> nvarchar(3) string {length<=3}
 DECLARE @v json = (SELECT TOP (1) {0} FROM dbo.g ORDER BY id); SELECT @v AS e
     j -> json text
@@ -1858,9 +1842,6 @@ DECLARE @v json = (SELECT TOP (1) {0} FROM dbo.g ORDER BY id); SELECT @v AS e
     CAST(jn AS nvarchar(max)) -> json text
     JSON_OBJECT('k': 1) -> json text
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> json text
-    h -> json text
-    g -> json text
-    gm -> json text
     CAST(sv AS nvarchar(400)) -> json text
 SELECT {0} AS e FROM dbo.g GROUP BY {0}
     CAST(j AS nvarchar(max)) -> json text, never null
@@ -1871,8 +1852,6 @@ SELECT {0} AS e FROM dbo.g GROUP BY {0}
     CAST(jn AS nvarchar(max)) -> json text
     h -> unknown, never null
     sv -> unknown, never null
-    g -> unknown, never null
-    gm -> unknown, never null
 SELECT u.e FROM (SELECT id, {0} AS a, {0} AS b FROM dbo.g) AS s UNPIVOT (e FOR n IN (a, b)) AS u
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null

@@ -367,11 +367,13 @@ column has tempdb's collation or its query's, which the project doesn't give, so
 forms when it is compiled (10723). A SET list that sets one column twice is refused the same way (264), whichever form sets it,
 a property of the column (`g.STSrid`) and its `.WRITE` or `.modify` included (`SetColumns`, `Walker.SetTwice`; [decision
 0227](../../docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)), and so is a column
-list that names one twice (`Walker.NamedTwice`; [decision
+list that names one twice (`Walker.NamedTwice`), or a write that stores two values in it by the two names a view or a CTE gives it
+(`StoredColumn.Twice`, `WrittenColumns.MergedTwice`; [decision
 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). For a table a write surely names, one of the project's or a table variable, a graph pseudo column of the
 table's own kind (a node table's `$node_id`, an edge table's `$edge_id`, `$from_id` and `$to_id`) is refused where it is set (271) and
 taken where it is listed, and any other is refused either way (207): the module is unknown, without a warning (`Walker.PseudoColumn`,
-`GraphTableObservationTests.Writes.cs`). A write to a table that may not be there, a temporary table, a view or a CTE says nothing.
+`GraphTableObservationTests.Writes.cs`). So it is through a synonym, and any is refused through a view, a CTE or a derived table of plain
+columns (207). A write to a table that may not be there or a temporary table says nothing, nor does one through a source with a column of another kind.
 `$rowguid` and `$identity` name a column of the table, so the server sets and lists them; no check that compares names claims anything
 of them, or of any other column without a name of its own.
 
@@ -938,7 +940,9 @@ observed at compatibility 160 and 170 (`RefusedDerivedTableObservationTests.cs`)
 relation, or a view's or inline function's own, is refused for its names (13605, 13603, 13601) or for reading no table (13600, 6800),
 after what its query holds and before its relation's columns; a statement's own is checked only when it runs, but for
 `FOR XML …, TYPE` (`ForQueries`, `RefusedDocumentObservationTests.cs`). In the same places `DocumentRefusals` checks the columns a `FOR XML`
-writes its document from (6801, 6809, 6810, 6829, 6851, 6852, 6864; `XmlPathElements` for `PATH`, `RefusedXmlDocumentObservationTests`). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
+writes its document from (6801, 6809, 6810, 6829, 6851, 6852, 6853, 6864, 6865; `XmlPathElements` for `PATH`, `RefusedXmlDocumentObservationTests`), the names it writes
+(6846, 6849, 6850, 6861, 6867; `XmlNames`) and what `EXPLICIT` asks of its columns (6802, 6803, 6804, 6812, 6820, 6824, 6825, 6868; `ExplicitNames`;
+[decision 0272](../../docs/decisions/0272-a-document-s-names-are-read-as-sql-server-reads-them.md)). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
 `FOR JSON` on a query of a set operation (1086, `SetOperationFor`), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`), a minus before a string, binary or ODBC literal
 (403, `SignedLiteral`), `FOR XML` or `FOR JSON` on a cursor's query or a `SELECT INTO` (6819 and 13602, `DocumentForRows`) and a
 `FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`) and a call by a name in brackets or

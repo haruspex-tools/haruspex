@@ -14,7 +14,7 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
     private static readonly string[] Types =
     [
         "bit", "tinyint", "smallint", "int", "bigint", "decimal(9,2)", "numeric(9,2)", "money", "smallmoney", "float", "real", "char(5)", "varchar(10)", "varchar(max)", "nchar(5)", "nvarchar(10)", "nvarchar(max)",
-        "date", "time(3)", "datetime", "smalldatetime", "datetime2(3)", "datetimeoffset(3)", "uniqueidentifier", "binary(4)", "varbinary(10)", "varbinary(max)", "xml", "sql_variant", "json", "vector(3)", "text", "ntext", "image", "rowversion",
+        "date", "time(3)", "datetime", "smalldatetime", "datetime2(3)", "datetimeoffset(3)", "uniqueidentifier", "binary(4)", "varbinary(10)", "varbinary(max)", "xml", "sql_variant", "json", "vector(3)", "text", "ntext", "image", "rowversion", "geography", "geometry", "hierarchyid",
     ];
 
     /// <summary>Each place values are compared in, and beside it the neighbours that compare nothing; {0} is a column.</summary>
@@ -28,7 +28,7 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
 
     private static readonly string Table = $"CREATE TABLE dbo.g (id int NULL, {string.Join(", ", Types.Select((t, i) => $"c{i} {t} NULL"))});";
 
-    private const string Schema = "CREATE TABLE dbo.g (i int NULL, d date NULL, f float NULL, x xml NULL, v varchar(10) NULL, tx text NULL); CREATE TABLE dbo.one (x xml NULL); CREATE SEQUENCE dbo.s AS int;";
+    private const string Schema = "CREATE TABLE dbo.g (i int NULL, d date NULL, f float NULL, x xml NULL, v varchar(10) NULL, tx text NULL, o geography NULL, h hierarchyid NULL); CREATE TABLE dbo.one (x xml NULL); CREATE SEQUENCE dbo.s AS int;";
 
     /// <summary>Statements whose first error shows the server's order, or that a name is of the column it is; f is dbo.g AS g.</summary>
     private static readonly string[] Statements =
@@ -52,6 +52,13 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
         "SELECT g.x FROM f UNION SELECT ABS(g.d) FROM f", "SELECT ABS(g.d) FROM f UNION SELECT g.x FROM f", "SELECT g.x FROM f UNION SELECT g.i FROM f", "SELECT g.i, g.x FROM f UNION SELECT g.d, g.x FROM f", "SELECT g.x FROM f UNION SELECT g.x FROM f ORDER BY x",
         "SELECT DISTINCT g.x FROM f UNION SELECT g.x FROM f", "SELECT g.x FROM f UNION SELECT DISTINCT g.x FROM f", "SELECT g.x FROM f UNION ALL SELECT g.x FROM f UNION SELECT g.x FROM f", "SELECT g.x FROM f UNION SELECT g.x FROM f UNION ALL SELECT ABS(g.d) FROM f",
         "SELECT g.v FROM f UNION SELECT g.v FROM f UNION ALL SELECT g.x FROM f", "SELECT g.d FROM f UNION SELECT g.i FROM f UNION SELECT g.x FROM f", "SELECT g.x FROM f UNION SELECT NULL", "SELECT NULL UNION SELECT g.x FROM f", "SELECT 1 AS a, g.x FROM f UNION ALL (SELECT 1, g.x FROM f UNION SELECT 1, g.x FROM f)",
+
+        // A UNION is compared as the type its values take, before they are converted, and an EXCEPT and an INTERSECT after; nothing converts to a hierarchyid but a string or bytes.
+        "SELECT g.o FROM f UNION SELECT g.i FROM f", "SELECT g.i FROM f UNION SELECT g.o FROM f", "SELECT g.o FROM f EXCEPT SELECT g.i FROM f", "SELECT g.o FROM f INTERSECT SELECT g.o FROM f", "SELECT g.i, g.o FROM f UNION SELECT g.d, NULL FROM f",
+        "SELECT g.o FROM f UNION SELECT g.h FROM f", "SELECT g.h FROM f UNION SELECT g.o FROM f", "SELECT g.h FROM f UNION SELECT g.h FROM f UNION SELECT g.o FROM f", "SELECT g.o FROM f UNION SELECT g.o FROM f UNION SELECT g.h FROM f",
+        "SELECT g.h FROM f UNION SELECT g.x FROM f", "SELECT g.x FROM f UNION SELECT g.h FROM f", "SELECT g.h FROM f UNION SELECT g.tx FROM f UNION SELECT g.x FROM f", "SELECT g.h FROM f UNION SELECT CAST(NULL AS json) FROM f",
+        "SELECT CAST(NULL AS json) FROM f UNION SELECT g.h FROM f", "SELECT g.h FROM f UNION SELECT g.tx FROM f", "SELECT g.tx FROM f UNION SELECT g.h FROM f", "SELECT g.tx FROM f UNION SELECT g.tx FROM f UNION SELECT g.h FROM f", "SELECT g.h, g.tx FROM f UNION SELECT g.tx, g.tx FROM f",
+        "SELECT g.i FROM f UNION ALL SELECT g.o FROM f UNION SELECT g.o FROM f", "SELECT g.h FROM f UNION SELECT g.h FROM f", "SELECT g.h FROM f EXCEPT SELECT g.v FROM f", "SELECT DISTINCT g.h FROM f ORDER BY g.h", "SELECT DISTINCT g.o, ABS(g.d) AS y FROM f",
         "SELECT g.x FROM f UNION SELECT g.x, 1 FROM f", "SELECT 5 AS z FROM (SELECT g.x, 1 FROM f UNION SELECT g.x, 1 FROM f) AS q", "SELECT g.x FROM f UNION SELECT g.x FROM f UNION ALL SELECT g.x, 1 FROM f",
 
         // A name or a position in ORDER BY is the select list's column.
@@ -126,7 +133,7 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
         string[] types =
         [
             "bit", "int", "decimal(9,2)", "money", "float", "char(5)", "varchar(10)", "varchar(max)", "nchar(5)", "nvarchar(10)", "nvarchar(max)", "sysname", "date", "time(3)", "datetime", "datetimeoffset(3)",
-            "uniqueidentifier", "binary(4)", "varbinary(max)", "xml", "sql_variant", "json", "vector(3)", "text", "ntext", "image", "rowversion", "geography", "hierarchyid",
+            "uniqueidentifier", "binary(4)", "varbinary(max)", "xml", "sql_variant", "json", "vector(3)", "text", "ntext", "image", "rowversion", "geography", "geometry", "hierarchyid",
         ];
         var table = $"CREATE TABLE dbo.w ({string.Join(", ", types.Select((t, i) => $"c{i} {t}{(t == "rowversion" ? "" : " NULL")}"))});";
         string[] pairs =
@@ -176,6 +183,9 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
     [Theory]
     [InlineData("SELECT CAST(NULL AS vector(3)) AS z FROM dbo.g AS g UNION SELECT g.i FROM dbo.g AS g", "206", "5335")]
     [InlineData("SELECT g.x FROM dbo.g AS g UNION SELECT g.i FROM dbo.g AS g", "5335", "5335")]
+    [InlineData("SELECT g.o FROM dbo.g AS g EXCEPT SELECT g.o FROM dbo.g AS g EXCEPT SELECT g.i FROM dbo.g AS g", "403", "206")]
+    [InlineData("SELECT g.o FROM dbo.g AS g INTERSECT SELECT g.o FROM dbo.g AS g EXCEPT SELECT g.v FROM dbo.g AS g", "403", "5335")]
+    [InlineData("SELECT g.tx FROM dbo.g AS g EXCEPT SELECT g.tx FROM dbo.g AS g EXCEPT SELECT g.x FROM dbo.g AS g", "402", "5335")]
     [InlineData("SELECT SUM((SELECT g.d)) AS z FROM dbo.g AS g", "130", "8117")]
     [InlineData("SELECT SUM(MAX(g.d)) AS z FROM dbo.g AS g", "130", "8117")]
     [InlineData("SELECT SUM(MAX(g.d) OVER ()) AS z FROM dbo.g AS g", "4109", "8117")]

@@ -15,6 +15,10 @@ public partial class RefusedObjectTests
         GO
         CREATE VIEW dbo.kj AS SELECT k.a, k.b, o.z FROM dbo.k AS k JOIN dbo.o AS o ON o.id = k.id;
         GO
+        CREATE VIEW dbo.k2n_instead AS SELECT a AS p, a AS q FROM dbo.k;
+        GO
+        CREATE TRIGGER dbo.k2n_t ON dbo.k2n_instead INSTEAD OF INSERT AS RETURN;
+        GO
         CREATE VIEW dbo.kd AS SELECT DISTINCT k.a FROM dbo.k AS k;
         GO
         CREATE VIEW dbo.kd_first AS SELECT o.id, o.z FROM dbo.kd AS d JOIN dbo.o AS o ON o.id = d.a;
@@ -65,6 +69,15 @@ public partial class RefusedObjectTests
     [InlineData($"UPDATE dbo.top_over_kc SET a = {Date}", $"a = {ShownDate} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
     [InlineData($"UPDATE dbo.kj SET z = {Date}", $"z = {ShownDate} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
     [InlineData("MERGE dbo.o AS w USING dbo.k AS s ON s.id = w.id WHEN NOT MATCHED THEN INSERT (z, z) DEFAULT VALUES;", "the MERGE's INSERT names the column z twice, which SQL Server refuses (error 264), so the procedure cannot be created; name each column once.")]
+    // One column, by its name twice or by two that a view gives it.
+    [InlineData("INSERT dbo.kv (key_id, amount, amount) VALUES (1, 2, 3)", "the INSERT names the column amount twice, which SQL Server refuses (error 264), so the procedure cannot be created; name each column once.")]
+    [InlineData("INSERT dbo.k2n (p, q) VALUES (1, 2)", "the INSERT stores values in p and q, which are both the column a of one table, which SQL Server refuses (error 264), so the procedure cannot be created; store one value in it.")]
+    [InlineData("INSERT dbo.k2n VALUES (1, 2)", "the INSERT stores values in p and q, which are both the column a of one table, which SQL Server refuses (error 264), so the procedure cannot be created; store one value in it.")]
+    [InlineData("UPDATE dbo.k2n SET p = 1, q = 2", "p = 1 and q = 2 both set the column a of one table, which SQL Server refuses (error 264), so the procedure cannot be created; set the column once.")]
+    [InlineData("MERGE dbo.k2n AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET q = 1 WHEN NOT MATCHED THEN INSERT (p) VALUES (2);", "the MERGE stores values in q and p, which are both the column a of one table, which SQL Server refuses (error 264, unless it finds another error first), so the procedure cannot be created; store one value in it.")]
+    [InlineData($"MERGE dbo.kv AS w USING dbo.o AS s ON s.id = w.key_id WHEN MATCHED THEN UPDATE SET amount = {Date} WHEN NOT MATCHED THEN INSERT (amount, amount) VALUES (1, 2);", "the MERGE's INSERT names the column amount twice, which SQL Server refuses (error 264), so the procedure cannot be created; name each column once.")]
+    [InlineData("UPDATE dbo.kf(1) SET a = 1, a = 2", "a = 1 and a = 2 both set the column a of one table, which SQL Server refuses (error 264), so the procedure cannot be created; set the column once.")]
+    [InlineData("WITH q AS (SELECT 1 AS x) INSERT dbo.o (z, z) VALUES (1, 2)", "the INSERT names the column z twice, which SQL Server refuses (error 264), so the procedure cannot be created; name each column once.")]
     // An identity column takes no value of a write that names no columns.
     [InlineData($"DECLARE @i TABLE (id int IDENTITY, a int); WITH q AS (SELECT * FROM @i) INSERT q VALUES ({Date})", $"the INSERT's value for a converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
     [InlineData($"UPDATE q SET a = {Date} FROM (SELECT v.a FROM dbo.kt AS v) AS q", $"a = {ShownDate} converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
@@ -107,9 +120,10 @@ public partial class RefusedObjectTests
     [InlineData($"UPDATE dbo.kj SET a = {Date}, z = 1")]
     [InlineData($"DELETE dbo.o OUTPUT {Date} INTO dbo.kv (amount)")]
     [InlineData($"UPDATE dbo.kv SET a = {Date}")]
-    [InlineData($"MERGE dbo.kv AS w USING dbo.o AS s ON s.id = w.key_id WHEN MATCHED THEN UPDATE SET amount = {Date} WHEN NOT MATCHED THEN INSERT (amount, amount) VALUES (1, 2);")]
-    // Refused for a column of the table that a view gives under two names (264), and for a MERGE that writes two tables (4405).
-    [InlineData($"MERGE dbo.k2n AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET q = 1 WHEN NOT MATCHED THEN INSERT (p) VALUES ({Date});")]
+    // Two names of one column are taken where a trigger runs instead, and one MERGE may store it in two actions by one name.
+    [InlineData("INSERT dbo.k2n_instead (p, q) VALUES (1, 2)")]
+    [InlineData("MERGE dbo.k2n AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET p = 1 WHEN NOT MATCHED THEN INSERT (p) VALUES (2);")]
+    // Refused for a MERGE that writes two tables (4405).
     [InlineData($"MERGE dbo.kj AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET z = 1 WHEN NOT MATCHED THEN INSERT (a) VALUES ({Date});")]
     // What a synonym stands for can change on its own, so it counts as an object that may not be there.
     [InlineData($"INSERT dbo.ks (id, a) SELECT 1, {Date}")]

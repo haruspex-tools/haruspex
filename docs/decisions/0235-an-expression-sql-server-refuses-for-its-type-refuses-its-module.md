@@ -56,12 +56,12 @@ type or the collation changes the answer:
 | `TEXTPTR` | the only one | the `NULL` literal |
 | `UNISTR` | the first | `char`, `varchar`, which it takes in a UTF-8 collation |
 
-**Values compared without an operator.** `xml`, `json`, `vector`, `text`, `ntext` and `image` can't be compared, and `ComparedRefusals` finds them where
+**Values compared without an operator.** `xml`, `json`, `vector`, `text`, `ntext`, `image`, `geography` and `geometry` can't be compared, and `ComparedRefusals` finds them where
 the server compares values (observed: `ComparedTypeObservationTests`, each type in each place at each of the eight levels):
 
 | Where | Error | When it is found |
 |---|---|---|
-| `ORDER BY`, `GROUP BY` | 305 (`xml`), 306 (`text`, `ntext`, `image`), 13636 (`json`), 42213 (`vector`) | at each item, left to right |
+| `ORDER BY`, `GROUP BY` | 305 (`xml`), 306 (`text`, `ntext`, `image`), 13636 (`json`), 42213 (`vector`), 249 (`geography`, `geometry`) | at each item, left to right |
 | the `PARTITION BY` and `ORDER BY` of a window, and `WITHIN GROUP` | the same | after the function's arguments and their types |
 | `DISTINCT` | 421 | after the rest of its query, its `ORDER BY` included |
 | `UNION`, `INTERSECT`, `EXCEPT` | 5335 | after both queries; a `UNION`'s before the columns of the whole chain are converted to one type (206), and an `INTERSECT`'s or an `EXCEPT`'s after, so that one with a column of a type haruspex doesn't know is said to have either |
@@ -72,6 +72,7 @@ the server compares values (observed: `ComparedTypeObservationTests`, each type 
 - `EXISTS (SELECT DISTINCT * FROM t)` is created whatever `t` holds, but with `t.*` or a column named it is refused, and so is a `DISTINCT` in one query
   of a set operation there.
 - `DISTINCT` and a set operation have one error for every type, so one column known to be of such a type is enough, whatever the others are.
+- A `hierarchyid` can be compared. Beside one that a column takes its type from, `text` isn't compared but converted, which is refused first (206). An `xml` or a `json` beside one is refused as it is compared (5335).
 
 **Where it is looked for.** Wherever [decision 0233](0233-an-operator-the-server-refuses-refuses-its-module.md) looks for an operator:
 `CastRefusals`, `ArgumentRefusals` and `ComparedRefusals` are three more `ICreateCheck`s. They take their place in the same order, where the expression ends, so what is inside it comes first
@@ -81,8 +82,8 @@ the server compares values (observed: `ComparedTypeObservationTests`, each type 
 
 - a value whose type haruspex doesn't know exactly, which is not only a column of a type it doesn't model: an ODBC literal such as
   `{d '2020-01-01'}`, `CHOOSE`, `GREATEST`, a method of `xml`, `CURRENT_DATE`, and a subquery with `FOR XML` or `FOR JSON`;
-- a `geography`, `geometry` or `hierarchyid`, converted or converted to: types haruspex doesn't model
-  ([HAR2007](../diagnostics/HAR2007.md)). The style of a `NULL` converted to one is checked, since no project can have another type of these names (219);
+- a `geography`, `geometry` or `hierarchyid` as an argument of a built-in function (8116, 8117, 6210), but as the index of a `CHOOSE` (206): `ArgumentTypes` has no cells for them. So a
+  `MAX` or a `LEN` of a `geography` is typed. One converted, or converted to, is checked: no project can have another type of these names (219);
 - a kind `ISJSON` doesn't have (155): only `VALUE`, `ARRAY`, `OBJECT` and `SCALAR` are its keywords, whatever columns there are;
 - a `vector` converted to one of another number of dimensions (42204);
 - a value converted to `sysname`, which haruspex doesn't read as `nvarchar(128)` there;
@@ -100,6 +101,7 @@ refused either way (observed: `A_module_refused_for_more_than_a_type_is_warned_o
 
 - a set operation of a type that can't be compared and one that doesn't convert to it or from it (206): for `UNION` with some
   pairs, such as a `vector` and an `int`, but not an `xml` and an `int`;
+- an `EXCEPT` after an `INTERSECT` or an `EXCEPT` of a `geography` or a `geometry` (403), whatever the last query has, or of a `text` where the last has an `xml` or a type of the CLR (402);
 - an aggregate over a subquery or another aggregate (130) or over a window function (4109), and a window function outside a select list and an `ORDER BY` (4108).
 
 **Alternatives.**

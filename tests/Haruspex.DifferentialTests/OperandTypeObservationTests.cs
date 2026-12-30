@@ -18,7 +18,7 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
         GO
         CREATE TABLE dbo.g (id int NOT NULL, bt bit, ti tinyint, i int, bi bigint, d decimal(9,2), m money, f float, r real, c char(5), v varchar(20), vm varchar(max), nc nchar(5), nv nvarchar(20), nvm nvarchar(max),
             b varbinary(8), bm varbinary(max), dd date, t time(3), dt datetime, sdt smalldatetime, dt2 datetime2(3), dto datetimeoffset(3), g uniqueidentifier, x xml, j json, sv sql_variant, rv timestamp,
-            code dbo.code, twice AS i * 2, joined AS v + nv);
+            code dbo.code, twice AS i * 2, joined AS v + nv, geo geography, geom geometry, h hierarchyid);
         GO
         CREATE TABLE dbo.probe (vm varchar(max), rv timestamp, dd date, x xml, sv sql_variant, v varchar(20), dt datetime);
         GO
@@ -45,6 +45,10 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
     private static readonly string[] Operands =
     [
         "g.i", "(g.d)", "g.code", "g.twice", "g.joined", "g.x",
+
+        // Types of the CLR, each as it is declared.
+        "g.geo", "g.geom", "g.h", "CAST(NULL AS geography)", "CAST('/' AS hierarchyid)", "CONVERT(geometry, g.vm)", "TRY_CAST(g.b AS hierarchyid)", "ISNULL(g.h, NULL)", "COALESCE(NULL, g.geo)", "IIF(g.i = 1, g.h, g.h)",
+        "(SELECT MAX(k.h) FROM dbo.g AS k)", "(SELECT e.a FROM (SELECT k.geom AS a FROM dbo.g AS k) AS e)", "(SELECT e.a FROM (SELECT k.h AS a FROM dbo.g AS k UNION ALL SELECT k.h FROM dbo.g AS k) AS e)",
 
         // Literals.
         "1", "2147483648", "1.5", "1e0", "$1", "'a'", "N'a'", "''", "0x01",

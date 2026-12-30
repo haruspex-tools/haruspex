@@ -20,6 +20,8 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="returns">What a <c>RETURN</c> gives: a scalar function's type, a procedure's int; null where it gives nothing.</param>
 internal sealed class ConversionRefusals(OperandTypes types, Binder binder, int? level, OperandType? returns) : ICreateCheck
 {
+    private static readonly OperandType Whole = new(ScalarType.Of(BuiltInType.Int), true);
+
     private static readonly OperandType Percent = new(ScalarType.Of(BuiltInType.Float), true);
 
     private readonly bool observed = ModuleRefusal.ObservedAt(level);
@@ -58,8 +60,8 @@ internal sealed class ConversionRefusals(OperandTypes types, Binder binder, int?
             case FunctionCall call when Typer.TypingOf(call)?.Function is { } function:
                 if (function == ScalarFunctions.IsNull && call.Parameters is [var first, var second])
                     Taken(call, Text(call), scope.TypeOf(second), scope.TypeOf(first), found);
-                else if (function == ScalarFunctions.Choose)
-                    Meeting(call, call.Parameters.Skip(1));
+                else if (function == ScalarFunctions.Choose && call.Parameters.Count > 1)
+                    Chosen(call, scope, found);
                 break;
             case FunctionCall call when types.Called(call) is { } function:
                 Arguments(call, function, call.Parameters, scope, found);
@@ -68,6 +70,16 @@ internal sealed class ConversionRefusals(OperandTypes types, Binder binder, int?
 
         void Meeting(ScalarExpression whole, IEnumerable<ScalarExpression?> values) =>
             Meet(whole, End(whole), Text(whole), [.. values.OfType<ScalarExpression>().Select(scope.TypeOf)], found);
+    }
+
+    /// <summary>
+    /// Adds what a <c>CHOOSE</c> is refused for: an index of a CLR type, or values that can't take one type. An index of any other type is an argument, which
+    /// <see cref="ArgumentRefusals"/> checks.
+    /// </summary>
+    private void Chosen(FunctionCall call, CreateScope scope, List<PlacedRefusal> found)
+    {
+        if (scope.TypeOf(call.Parameters[0]) is not { Type.Family: TypeFamily.Clr } given || !Taken(call, $"the index of {Text(call)}", given, Whole, found))
+            Meet(call, End(call), Text(call), [.. call.Parameters.Skip(1).Select(scope.TypeOf)], found);
     }
 
     /// <summary>What an assignment stores: the value, or what a compound operator makes of it with what it assigns.</summary>
@@ -134,7 +146,7 @@ internal sealed class ConversionRefusals(OperandTypes types, Binder binder, int?
     {
         if (given is null || written is null || written.Count != given.Count)
             return;
-        var stored = Storable(written).TakeWhile(c => !c.Column.IsIdentity || c.Table is not DeclaredTable).Zip(given).ToList();
+        var stored = Storable(written, DmlEvents.Insert).TakeWhile(c => !c.Column.IsIdentity || c.Table is not DeclaredTable).Zip(given).ToList();
         for (var i = 0; i < stored.Count; i++)
         {
             // Placed where the list names the column, so that one named again later (264, Walker.RefusalsAtCreate) comes after it.
@@ -155,7 +167,7 @@ internal sealed class ConversionRefusals(OperandTypes types, Binder binder, int?
         ArgumentNullException.ThrowIfNull(scope);
         if (written is null)
             return;
-        foreach (var (column, clause) in Storable(written).TakeWhile(c => !c.Column.IsIdentity).Zip(Setting(clauses)))
+        foreach (var (column, clause) in Storable(written, DmlEvents.Update).TakeWhile(c => !c.Column.IsIdentity).Zip(Setting(clauses)))
         {
             var target = types.Of(column.Table, column.Column);
             if (Taken(clause, Text(clause), Assigned(clause.AssignmentKind, target, scope.TypeOf(clause.NewValue), clause.Column, clause.NewValue, clause), target, found, storedBy))
@@ -233,10 +245,10 @@ internal sealed class ConversionRefusals(OperandTypes types, Binder binder, int?
         new($"{what} converts {refused.From.Text} to {refused.To.Text} implicitly, which SQL Server refuses (error {refused.Error})", remedy);
 
     /// <summary>The columns up to the first the server refuses to write, or that it writes again.</summary>
-    private IEnumerable<StoredColumn> Storable(IEnumerable<StoredColumn> columns)
+    private IEnumerable<StoredColumn> Storable(IReadOnlyList<StoredColumn> columns, DmlEvents write)
     {
-        var before = new HashSet<Column>(ReferenceEqualityComparer.Instance);
-        return columns.TakeWhile(c => !c.Column.IsComputed && types.Of(c.Column.Type)?.Type?.Type != BuiltInType.Timestamp && before.Add(c.Column));
+        var again = StoredColumn.Twice(columns, write)?.Second ?? columns.Count;
+        return columns.Take(again).TakeWhile(c => !c.Column.IsComputed && types.Of(c.Column.Type)?.Type?.Type != BuiltInType.Timestamp);
     }
 
     private static int End(TSqlFragment fragment) => fragment.StartOffset + fragment.FragmentLength;
