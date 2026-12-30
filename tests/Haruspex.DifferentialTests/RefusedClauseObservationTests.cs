@@ -11,6 +11,31 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
 {
     private const string Schema = "CREATE TABLE dbo.g (id int NOT NULL PRIMARY KEY, a int NULL, n nvarchar(20) NULL, d date NULL, x xml NULL); CREATE TABLE dbo.h (k int NULL, v int NULL); CREATE SEQUENCE dbo.s AS int;";
 
+    private const string Jar = "CREATE TABLE dbo.jar (id int NOT NULL PRIMARY KEY, label varchar(5) NULL, kind varchar(5) NOT NULL, sort AS ISNULL(label, 'none'), sort2 AS ISNULL(label, 'none'), same AS (kind));\nGO\nCREATE VIEW dbo.jars AS SELECT j.label, j.kind, ISNULL(j.label, 'none') AS sort FROM dbo.jar AS j;";
+    private const string Jars = "dbo.jar AS j";
+    private const string Label = "ISNULL(j.label, 'none')";
+
+    /// <summary>Columns that are another item of their query under their own name.</summary>
+    private static readonly (string Column, string Item, string From)[] OtherNames =
+    [
+        ("j.sort", Label, Jars),
+        ("j.same", "j.kind", Jars),
+        ("a.k", Label, $"{Jars} CROSS APPLY (SELECT {Label} AS k) AS a"),
+        ("a.k", Label, $"{Jars} CROSS APPLY (VALUES ({Label})) AS a(k)"),
+        ("a.k", Label, $"{Jars} CROSS APPLY (SELECT TOP (1) {Label} AS k FROM dbo.jar AS i) AS a"),
+        ("a.k", "j.kind", $"{Jars} CROSS APPLY (SELECT j.kind AS k) AS a"),
+        ("a.k", "j.kind", $"{Jars} CROSS APPLY (VALUES (j.kind)) AS a(k)"),
+        ("a.o", "j.kind", $"{Jars} CROSS APPLY (SELECT b.*, {Label} AS k FROM (SELECT j.id AS i, j.kind AS o) AS b) AS a"),
+    ];
+
+    /// <summary>Columns that are none, though what gives them is written the same.</summary>
+    private static readonly (string Column, string Item, string From)[] NoOtherNames =
+    [
+        (Label, "j.sort", Jars), ("j.sort", "j.label", Jars), ("j.sort2", "j.sort", Jars), ("j.kind", "j.same", Jars), ("j.kind", "a.k", $"{Jars} CROSS APPLY (SELECT j.kind AS k) AS a"),
+        ("a.k", "j.label", $"{Jars} CROSS APPLY (SELECT {Label} AS k) AS a"), ("a.k", "j.label", $"{Jars} CROSS APPLY (VALUES ({Label})) AS a(k)"),
+        ("j.sort", Label, "dbo.jars AS j"), ("j.sort", Label, "(SELECT i.label, ISNULL(i.label, 'none') AS sort FROM dbo.jar AS i) AS j"),
+    ];
+
     /// <summary>Every place a number of rows is given; {0} is the number. The writes have no column in it: that is 207.</summary>
     private static readonly string[] Counted =
     [
@@ -274,6 +299,31 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
 
         // A set operation is sorted by a name of its first query, and any other is no column there (207).
         await RefusedModules.Compared(server, Schema, statements, level, 60, "207");
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(110)]
+    [InlineData(120)]
+    [InlineData(130)]
+    [InlineData(140)]
+    [InlineData(150)]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_column_that_may_be_another_item_under_its_own_name_is_not_said_to_be_refused(int level)
+    {
+        await RefusedModules.Compared(server, Jar, [.. OtherNames.SelectMany(n => Readings(n.Column, n.Item, n.From))], level, OtherNames.Length * 5);
+        await RefusedModules.Compared(server, Jar, [.. NoOtherNames.SelectMany(n => Readings(n.Column, n.Item, n.From))], level, 0);
+
+        // Beside an expression nothing is said of such a column, whatever the expression is.
+        var unsaid = await RefusedModules.Compared(server, Jar, [.. Readings("j.sort", "ISNULL(j.label, 'other')", Jars), .. Readings("j.sort", "UPPER(j.kind)", Jars), .. Readings("q.other", "q.id + 1", "(SELECT 1 AS id, 2 AS other) AS q")], level, 0, "8120", "8121", "8127", "145");
+        Assert.DoesNotContain(null, unsaid);
+
+        static IEnumerable<string> Readings(string column, string item, string from) =>
+        [
+            $"SELECT {column} AS z FROM {from} GROUP BY {item}", $"SELECT {column} AS z FROM {from} GROUP BY ROLLUP ({item})", $"SELECT 5 AS z FROM {from} GROUP BY {item} HAVING {column} > ''",
+            $"SELECT 5 AS z FROM {from} GROUP BY {item} ORDER BY {column}", $"SELECT DISTINCT {item} AS z FROM {from} ORDER BY {column}",
+        ];
     }
 
     [Theory]

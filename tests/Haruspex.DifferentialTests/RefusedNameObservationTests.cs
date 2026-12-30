@@ -41,7 +41,7 @@ public partial class RefusedNameObservationTests(SqlServerFixture server)
         { "8120", "CREATE PROCEDURE dbo.p AS SELECT x.{b}, COUNT(*) AS n FROM (SELECT 1 AS {a}, 2 AS other) AS x GROUP BY x.{a};" },
         { "8120", "CREATE PROCEDURE dbo.p AS SELECT {b}, MAX(j) AS n FROM (SELECT 1 AS {a}, 2 AS j, 3 AS other) AS x;" },
         { "8120", "CREATE PROCEDURE dbo.p AS DECLARE @t TABLE ({a} int, j int, other int); SELECT {b}, COUNT(*) AS n FROM @t GROUP BY {a};" },
-        { "8120", "CREATE PROCEDURE dbo.p AS SELECT {b} + 1 AS v, COUNT(*) AS n FROM (SELECT 1 AS {a}, 2 AS other) AS x GROUP BY {a} + 1;" },
+        { "8120", "CREATE PROCEDURE dbo.p AS SELECT {b} + 1 AS v, COUNT(*) AS n FROM (SELECT j.i AS {a}, j.i AS other FROM (SELECT 1 AS i) AS j) AS x GROUP BY {a} + 1 ORDER BY {b} + 1;" },
         { "8121", "CREATE PROCEDURE dbo.p AS SELECT COUNT(*) AS n FROM (SELECT 1 AS {a}, 2 AS other) AS x GROUP BY x.{a} HAVING x.{b} > 0;" },
         { "8127", "CREATE PROCEDURE dbo.p AS SELECT MAX(x.j) AS {a} FROM (SELECT 1 AS j, 2 AS {b}) AS x GROUP BY x.j ORDER BY {b};" },
         { "8127", "CREATE PROCEDURE dbo.p AS SELECT COUNT(*) AS n FROM (SELECT 1 AS {a}, 2 AS other) AS x GROUP BY x.{a} ORDER BY x.{b};" },

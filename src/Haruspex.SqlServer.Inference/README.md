@@ -978,7 +978,7 @@ observed: `RefusedCollationObservationTests`).
 constant, a variable or a position that isn't there (408, 1008, 108), a `SELECT … INTO` with a column without a name (1038), and a table variable or a function's table with a
 name twice (2705), which is sure over a missing table too (`ModuleRefusal.OverMissingNames`). `ComparedRefusals` finds a window sorted by a constant (5308, 5309). `SortConstant` says what counts as one, and `ColumnReads` notes what each
 column and aggregate binds to where it stands, for `GroupRefusals`: a `GROUP BY` item without a column (164, 144), a column in no group (8120, 8121, 8127), a `DISTINCT` or a set operation sorted by what it
-doesn't give (145, 104), and set operations of different widths (205). `CallRefusals` finds `NULL` literals where a type is needed (4127, 8133, 4151), what `NTILE` and `STRING_AGG`'s separator may not be (4116, 4195, 8733, 8734) a negative length (536) and
+doesn't give (145, 104; nothing is said of a column that `ColumnReads.IsReadThrough` and may be another item under its own name), and set operations of different widths (205). `CallRefusals` finds `NULL` literals where a type is needed (4127, 8133, 4151), what `NTILE` and `STRING_AGG`'s separator may not be (4116, 4195, 8733, 8734) a negative length (536) and
 a literal that isn't JSON (13609) ([decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md), `RefusedClauseObservationTests`).
 
 ## Calls
@@ -2445,6 +2445,8 @@ compared by reference, since one table read twice is two sources.
 - `ROLLUP`, `CUBE` and `GROUPING SETS` (and `WITH ROLLUP`, `WITH CUBE`) add super-aggregate rows in which the rolled-up
   columns are NULL (`Rollup_cube_and_grouping_sets_add_rows_whose_grouped_columns_are_null`). Every column of such a query's
   own sources read outside its aggregates gets `subtotal-row`, which no filter removes, and the query returns many rows.
+  A grouped expression is NULL there as a whole, so one that has a column neither grouped alone nor inside a smaller grouped
+  expression gets it too (`GroupedExpressions`, [decision 0269](../../docs/decisions/0269-a-grouped-expression-is-null-in-a-subtotal-row.md)).
   This also corrects a claim older than refinement: a `NOT NULL` grouped column was non-null there.
 
 `HAVING` also proves aggregates non-null: one compared there (`MAX(c) > 0`) is non-null in every group kept, matched in the

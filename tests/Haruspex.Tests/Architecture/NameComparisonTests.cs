@@ -88,6 +88,7 @@ public class NameComparisonTests
         ["Haruspex.SqlServer.Inference/ExpressionsAtCreate.cs"] = (1, System),
         ["Haruspex.SqlServer.Inference/FiredTriggers.cs"] = (1, Guarded),
         ["Haruspex.SqlServer.Inference/FlowState.cs"] = (1, Guarded),
+        ["Haruspex.SqlServer.Inference/GroupedExpressions.cs"] = (1, System),
         ["Haruspex.SqlServer.Inference/IrInference.cs"] = (2, Guarded),
         ["Haruspex.SqlServer.Inference/KnownTable.cs"] = (4, Guarded),
         ["Haruspex.SqlServer.Inference/NotFoundColumns.cs"] = (2, Guarded),

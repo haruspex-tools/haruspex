@@ -605,6 +605,9 @@ internal sealed partial class Typer(
     internal Value Selected(ScalarExpression expression, ReadScope scope)
     {
         FindNullColumns(expression, scope);
+
+        // Asked before what is inside it is read, since a grouped expression that no row totals over answers for that too.
+        var rolled = scope.Facts.Rolled(expression, scope.Bound, scope.Aggregating).ToArray();
         var before = masked.Count;
         masked.Open(expression);
         graphIds.Open();
@@ -630,7 +633,7 @@ internal sealed partial class Typer(
 
         if (value.MaskedBy is null && masked.Count == before && UnreadMask(expression, read, scope) is { } by)
             masked.Add(by);
-        value = MarkedByForm(MaskedIfFrom(GraphGuarded(value, ids, expression), before, expression), expression, scope);
+        value = TotalledOver(MarkedByForm(MaskedIfFrom(GraphGuarded(value, ids, expression), before, expression), expression, scope), rolled);
         if (value.IsGraphId)
             graphIds.Add();
         return value;

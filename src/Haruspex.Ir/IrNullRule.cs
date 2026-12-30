@@ -91,7 +91,7 @@ public enum IrNullRule
     FailedConversion,
 
     /// <summary>
-    /// It is a grouped column, and the query adds subtotal rows, which total over it and hold NULL in it (super-aggregate rows:
+    /// It is a grouped column or expression, and the query adds subtotal rows, which total over it and hold NULL in it (super-aggregate rows:
     /// <c>ROLLUP</c>, <c>CUBE</c>, <c>GROUPING SETS</c>), whatever the filters proved of it.
     /// </summary>
     SubtotalRow,
