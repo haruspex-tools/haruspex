@@ -325,7 +325,9 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     private void Assignments(IList<SetClause> clauses, QueryScope bound, TableReference target, FromClause? from, DataModificationSpecification write, bool followed = true)
     {
         var known = DmlTarget.KnownAs(write, collation);
-        var scope = new CreateScope(bound, binder, types, binder.WrittenTable(target, from, bound.Names), known, collation);
+
+        // Each column by itself: a SET of columns that together can't be written (4405) is read all the same in a MERGE.
+        var scope = new CreateScope(bound, binder, types, column => stored.Of(target, from, [column], bound.Names, binder, known) is [var into] ? into : null);
         var visitor = new Nodes(this, scope);
         foreach (var clause in clauses)
         {
@@ -584,7 +586,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         collations.Check(node, scope.Bound, found);
     }
 
-    private CreateScope At(QueryScope bound) => new(bound, binder, types, null, null, collation);
+    private CreateScope At(QueryScope bound) => new(bound, binder, types, _ => null);
 
     /// <summary>Gives the checks each node in one scope; a subquery is bound in a scope of its own, inside this one.</summary>
     private sealed class Nodes(ExpressionsAtCreate pass, CreateScope scope) : TSqlFragmentVisitor
