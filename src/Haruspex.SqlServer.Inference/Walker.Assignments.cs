@@ -32,7 +32,7 @@ internal sealed partial class Walker
             return state;
 
         var at = At(statement);
-        var iteration = FixedPoint.Iterate(
+        var iteration = summaries.Warnings.Settle(
             state,
             head =>
             {

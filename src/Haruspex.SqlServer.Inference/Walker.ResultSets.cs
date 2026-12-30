@@ -150,7 +150,7 @@ internal sealed partial class Walker
         {
             if (returned.Counts.Min <= count)
                 return false;
-            summaries.Warn(InferenceCodes.DeclaredSetsNeverMatch.At(
+            summaries.WarnOfNone(InferenceCodes.DeclaredSetsNeverMatch.At(
                 at,
                 $"{call} WITH RESULT SETS declares {Sets(count)}, but {callee} returns at least {returned.Counts.Min}, so every call fails (11535). Declare the sets it returns."));
             return true;
@@ -158,7 +158,7 @@ internal sealed partial class Walker
 
         if (!returned.Counts.Contains(count))
         {
-            summaries.Warn(InferenceCodes.DeclaredSetsNeverMatch.At(
+            summaries.WarnOfNone(InferenceCodes.DeclaredSetsNeverMatch.At(
                 at,
                 $"{call} WITH RESULT SETS declares {Sets(count)}, but {callee} returns {string.Join(" or ", returned.Counts)}, so every call fails ({(returned.Counts.Max > count ? 11535 : 11536)}). Declare the sets it returns."));
             return true;
@@ -172,7 +172,7 @@ internal sealed partial class Walker
             var widths = returned.Positions[i].Select(p => Fields(p.Result.Shape)?.Count ?? (p.Result.Encoding == IrEncoding.Json ? 1 : null)).ToList();
             if (widths.Count > 0 && widths.All(w => w is { } n && n != columns.Count))
             {
-                summaries.Warn(InferenceCodes.DeclaredSetsNeverMatch.At(
+                summaries.WarnOfNone(InferenceCodes.DeclaredSetsNeverMatch.At(
                     at,
                     $"{call} WITH RESULT SETS declares result set {i + 1} of {Columns(columns.Count)}, but {callee} returns it of {string.Join(" or ", widths.Distinct().Order())}, so every call fails (11537). Declare the columns it returns."));
                 return true;

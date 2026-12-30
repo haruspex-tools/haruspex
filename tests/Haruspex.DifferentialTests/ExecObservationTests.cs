@@ -298,6 +298,27 @@ public partial class ExecObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task A_recursive_call_sends_as_many_sets_as_it_declares()
+    {
+        string[] setup = ["""
+            CREATE PROCEDURE dbo.obs_levels @n int AS
+            IF @n = 0 BEGIN SELECT 'a' AS v; RETURN; END;
+            IF @n = 1 BEGIN EXEC dbo.obs_levels 0 WITH RESULT SETS ((v varchar(10) NULL)); SELECT 'b' AS v, 'c' AS w; RETURN; END;
+            EXEC dbo.obs_levels 1 WITH RESULT SETS ((v varchar(10) NULL), (v varchar(10) NULL, w varchar(10) NULL));
+            """];
+
+        Assert.Null((await Run(setup, "EXEC dbo.obs_levels 2;")).Error);
+        Assert.Equal("n: 2", (await Run(
+            ["""
+            CREATE PROCEDURE dbo.obs_levels @n int AS
+            IF @n = 0 BEGIN SELECT 'a' AS v; RETURN; END;
+            IF @n = 1 BEGIN EXEC dbo.obs_levels 0; SELECT 'b' AS v; RETURN; END;
+            EXEC dbo.obs_levels 1 WITH RESULT SETS ((v varchar(10) NULL), (v varchar(10) NULL));
+            """],
+            "CREATE TABLE #obs_t (v varchar(10) NULL); INSERT #obs_t EXEC dbo.obs_levels 2; SELECT COUNT(*) AS n FROM #obs_t AS t;")).ToString());
+    }
+
+    [Fact]
     public async Task Calls_nest_at_most_32_deep()
     {
         // Error 217 at the 33rd level. A recursion that has not ended by then fails the call, so it returns nothing the IR

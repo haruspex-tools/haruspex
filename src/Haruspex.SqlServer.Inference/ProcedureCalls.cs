@@ -77,9 +77,9 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
 
     /// <summary>
     /// Each walk that depends on nothing but its procedure and context (<see cref="Frame.Dependent"/>): a walk of the same
-    /// procedure from an equal context, its temporary tables compared by value, is the same walk.
+    /// procedure from an equal context, its temporary tables compared by value, is the same walk, with the same warnings.
     /// </summary>
-    private readonly Dictionary<(ObjectName Procedure, CallContext Context), Walked> cache = [];
+    private readonly Dictionary<(ObjectName Procedure, CallContext Context), (Walked Walked, IReadOnlyList<WarningLog.Held> Warnings)> cache = [];
     private readonly Dictionary<ObjectName, TempChanges> changes = [];
     private readonly Dictionary<ObjectName, bool> callsRest = [];
 
@@ -223,8 +223,20 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
     private Walked Run(Procedure procedure, CallContext context, Summaries summaries)
     {
         if (cache.TryGetValue((procedure.Name, context), out var cached))
-            return cached;
+        {
+            summaries.Warnings.Again(cached.Warnings);
+            return cached.Walked;
+        }
 
+        var (solved, warnings) = summaries.Warnings.Recording(() => Solve(procedure, context, summaries));
+        if (solved.IsKept)
+            cache[(procedure.Name, context)] = (solved.Walked, warnings);
+        return solved.Walked;
+    }
+
+    /// <summary>Walks a procedure, again while it rests on what its calls of itself are assumed to do; with whether the walk rests on nothing else, so that it may be kept.</summary>
+    private (Walked Walked, bool IsKept) Solve(Procedure procedure, CallContext context, Summaries summaries)
+    {
         // Only a procedure Unwalkable passes is run.
         var statements = procedure.Body is SqlBody body ? body.Statements : throw new ArgumentException($"{procedure.Name} has no T-SQL body to walk.", nameof(procedure));
 
@@ -237,7 +249,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
             // from. A walk that meets no call of itself, or can't be listed, is the answer at once.
             // Never null: as read, since FixedPoint.Iterate takes at least one pass, and each sets it first.
             Walked walked = null!;
-            var iteration = FixedPoint.Iterate(
+            var iteration = summaries.Warnings.Settle(
                 new Assumption(null, ResultTrack.None, null, context),
                 assumption =>
                 {
@@ -255,22 +267,20 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
                     return Pass<Assumption>.To(frame.Widened
                         ? new Assumption(null, ResultTrack.None, null, frame.Context)
                         : new Assumption(walked.End?.Results, walked.Escapes.Aggregate(ResultTrack.None, (sent, e) => sent.Join(e.Results)), walked.Unread, frame.Context));
-                });
+                },
+                settles: () => !frame.Recursive);
 
             if (walked.Blocker is not null || iteration.End == IterationEnd.Unsettled)
                 summaries.Failing.Stopped(procedure);
             if (iteration.End != IterationEnd.Unsettled)
             {
-                walked = NotCreated(procedure, statements, walked, summaries);
-                if (!frame.Dependent)
-                    cache[(procedure.Name, context)] = walked;
-                return walked;
+                return (NotCreated(procedure, statements, walked, summaries), !frame.Dependent);
             }
 
-            return new Walked(null, [], new UnknownShape(
+            return (new Walked(null, [], new UnknownShape(
                 IrUnknownReason.UnresolvedRecursion,
                 $"{procedure.Name} calls itself, directly or through other procedures, and the result sets it returns reached no fixed point in {FixedPoint.MostPasses} walks: it may return more at each depth.",
-                procedure.Span.Start), []);
+                procedure.Span.Start), []), false);
         }
         finally
         {

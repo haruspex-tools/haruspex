@@ -71,6 +71,23 @@ public partial class StatementFlowObservationTests
             """)).ToString());
     }
 
+    [Theory]
+    [InlineData("WHILE @i < 3 BEGIN SET @x = JSON_VALUE(@j, '$.b'); SET @j = @b; SET @i += 1; END;")]
+    [InlineData("WHILE @i < 3 BEGIN SET @x = (SELECT r.v FROM dbo.obs_reads_b(@j) AS r); SET @j = @b; SET @i += 1; END;")]
+    [InlineData("SELECT @x = JSON_VALUE(@j, '$.b'), @j = @b FROM (VALUES (1), (2)) AS q(n);")]
+    [InlineData("""
+        WITH c AS (SELECT 1 AS n, @j AS j, CAST(NULL AS nvarchar(4000)) AS x
+            UNION ALL SELECT c.n + 1, @b, CAST(JSON_VALUE(c.j, '$.b') AS nvarchar(4000)) FROM c WHERE c.n < 3)
+        SELECT @x = MAX(c.x) FROM c;
+        """)]
+    public async Task A_path_that_only_a_later_pass_finds_has_a_value(string body) => Assert.Equal("x: found", (await Run(
+        ["CREATE FUNCTION dbo.obs_reads_b (@j nvarchar(max)) RETURNS TABLE AS RETURN SELECT JSON_VALUE(@j, '$.b') AS v;"],
+        $"""
+        DECLARE @j nvarchar(max) = (SELECT 1 AS a FOR JSON PATH, WITHOUT_ARRAY_WRAPPER), @b nvarchar(max) = (SELECT 'found' AS b FOR JSON PATH, WITHOUT_ARRAY_WRAPPER), @i int = 0, @x nvarchar(4000);
+        {body}
+        SELECT @x AS x;
+        """)).ToString());
+
     [Fact]
     public async Task An_update_assigns_its_variables_left_to_right_and_carries_them_from_row_to_row()
     {

@@ -376,7 +376,7 @@ and repeat until a pass gives back what it started from. When each step is monot
 first one that repeats is the **least fixed point**, the most precise sound answer
 ([chapter 7](07-summaries-and-recursion.md), "Solving recursion: the least fixed point", gives the argument).
 
-There is one implementation of it, `FixedPoint.Iterate`, and each solver gives it a start and a step:
+There is one implementation of it, `FixedPoint.Iterate`, which `WarningLog.Settle` calls for every solver, and each solver gives it a start and a step:
 
 | Solver | Its state | Its start | Its step |
 |---|---|---|---|
@@ -406,6 +406,9 @@ keeps its precision. The loop's widening turns only the JSON that is still chang
 loop then settles with everything else it knows. What it settles on is then a fixed point above the least one: it allows
 more than the least would, so it is still sound, but it is no longer the most precise answer the descriptions can give.
 Without a widening, the iteration's answer is the least fixed point.
+
+**What an early pass says.** A pass before the last reads from too little, so what it doesn't find may be there. Its warnings are left out, and only those of the pass that settled are
+given (`WarningLog.Settle`, [decision 0282](../decisions/0282-a-warning-comes-only-from-the-reading-that-settled.md)).
 
 ### Alternatives
 

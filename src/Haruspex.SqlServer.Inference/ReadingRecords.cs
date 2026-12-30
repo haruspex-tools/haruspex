@@ -1,4 +1,3 @@
-using Haruspex.Diagnostics;
 using Haruspex.Ir;
 
 namespace Haruspex.SqlServer.Inference;
@@ -10,17 +9,17 @@ namespace Haruspex.SqlServer.Inference;
 /// <remarks>A reading inside another adds to the other's, a kept one too, so a call that finds the outer one kept is given all of it.</remarks>
 internal sealed class ReadingRecords
 {
-    private readonly HashSet<Diagnostic> warned = [];
+    private readonly HashSet<WarningLog.Held> warned = [];
     private readonly HashSet<(string Place, IrUnknownReason Reason, string Detail)> assigned = [];
 
-    /// <summary>The warnings, each once, in the order they were given.</summary>
-    public List<Diagnostic> Warnings { get; } = [];
+    /// <summary>The warnings of its reading that settled (<see cref="WarningLog"/>), each once, in the order they were given.</summary>
+    public List<WarningLog.Held> Warnings { get; } = [];
 
     /// <summary>The unknowns assigned, each once, in the order they were.</summary>
     public List<(string Place, IrUnknownReason Reason, string Detail)> Assigned { get; } = [];
 
     /// <summary>Keeps a warning.</summary>
-    public void Add(Diagnostic warning)
+    public void Add(WarningLog.Held warning)
     {
         if (warned.Add(warning))
             Warnings.Add(warning);

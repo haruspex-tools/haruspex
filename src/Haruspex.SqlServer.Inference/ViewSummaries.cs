@@ -95,7 +95,7 @@ internal sealed class ViewSummaries(DatabaseModel model, bool shares = true)
 
         try
         {
-            found = new Typer(model, view.Span, SchemaSearch.Within(view), summaries, ansiNullsOff: view.AnsiNullsOff, read: read).ReadView(view);
+            found = summaries.Warnings.Apart(() => new Typer(model, view.Span, SchemaSearch.Within(view), summaries, ansiNullsOff: view.AnsiNullsOff, read: read).ReadView(view));
         }
         finally
         {

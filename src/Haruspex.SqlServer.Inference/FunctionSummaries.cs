@@ -121,8 +121,11 @@ internal sealed class FunctionSummaries
         if (done.TryGetValue(function.Name, out var result))
             return result;
 
-        Solve(component[function.Name], summaries);
-        return done[function.Name];
+        return summaries.Warnings.Apart(() =>
+        {
+            Solve(component[function.Name], summaries);
+            return done[function.Name];
+        });
     }
 
     // ---- the fixed point ------------------------------------------------------------------------------------
@@ -150,7 +153,7 @@ internal sealed class FunctionSummaries
         Iteration<EquatableArray<FunctionReturn>> iteration;
         try
         {
-            iteration = FixedPoint.Iterate<EquatableArray<FunctionReturn>>(
+            iteration = summaries.Warnings.Settle<EquatableArray<FunctionReturn>>(
                 [.. functions.Select(f => Start(f, summaries))],
                 results =>
                 {

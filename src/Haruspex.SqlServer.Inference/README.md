@@ -1246,7 +1246,8 @@ is a call the IR does not describe; the IR does not express the bound.
 
 A callee is walked at each call, and a call inside a loop at each of the loop's passes. The walk of a procedure from the
 same temporary tables, with the same flags, is cached, unless it rested on an assumption about a recursive procedure below
-it on the stack of calls.
+it on the stack of calls. Its warnings are cached with it and given at each call, since only the last of a solver's passes gives any
+([decision 0282](../../docs/decisions/0282-a-warning-comes-only-from-the-reading-that-settled.md)).
 
 ## DML
 

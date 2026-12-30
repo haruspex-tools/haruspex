@@ -638,7 +638,7 @@ internal sealed partial class Walker
         var at = At(loop);
         var before = appended;
         var body = Outcome.Ends;
-        var iteration = FixedPoint.Iterate(
+        var iteration = summaries.Warnings.Settle(
             state,
             head =>
             {

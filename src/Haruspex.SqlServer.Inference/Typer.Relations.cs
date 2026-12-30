@@ -299,7 +299,7 @@ internal sealed partial class Typer
 
         // The server refuses a member's string of another collation than the anchor's, as it does one of another type, so the
         // widths are the anchor's.
-        var iteration = FixedPoint.Iterate(
+        var iteration = summaries.Warnings.Settle(
             anchor,
             values =>
             {

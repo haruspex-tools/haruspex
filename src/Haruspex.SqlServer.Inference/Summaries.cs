@@ -188,19 +188,17 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// </summary>
     public HashSet<SourceLocation> Several { get; } = [];
 
-    private readonly HashSet<Diagnostic> warned = [];
+    /// <summary>The warnings of what inference finds wrong in a body, once each, however often the body is read.</summary>
+    public WarningLog Warnings => field ??= new(warnings);
+
+    /// <summary>Warns of something a value or a path of a body may do (a declared column that cuts a value, <see cref="InferenceCodes.NarrowerDeclaredColumn"/>).</summary>
+    public void Warn(Diagnostic warning) => Warnings.Give(warning, ofNone: false);
 
     /// <summary>
-    /// Adds a warning of what inference found wrong in a body, once, however often the body is walked (a JSON path that never
-    /// finds anything, <see cref="InferenceCodes.PathFindsNothing"/>).
+    /// Warns of something no value or no path of a body does (a JSON path that never finds anything, <see cref="InferenceCodes.PathFindsNothing"/>), which
+    /// only the reading a solver settles at can say.
     /// </summary>
-    public void Warn(Diagnostic warning)
-    {
-        if (Assigned.Reading is { } reading)
-            reading.Add(warning);
-        else if (warned.Add(warning))
-            warnings.Add(warning);
-    }
+    public void WarnOfNone(Diagnostic warning) => Warnings.Give(warning, ofNone: true);
 
     /// <summary>What <paramref name="read"/> reads, and what it says beside that, kept from the document until it is given (<see cref="Give"/>).</summary>
     public (LocalRelationValues Rows, ReadingRecords Records) Recorded(Func<LocalRelationValues> read)
@@ -209,7 +207,10 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
         Assigned.Reading = own;
         try
         {
-            return (read(), own);
+            var (rows, warnings) = Warnings.Holding(read);
+            foreach (var warning in warnings)
+                own.Add(warning);
+            return (rows, own);
         }
         finally
         {
@@ -221,7 +222,7 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public void Give(ReadingRecords records, Places places)
     {
         foreach (var warning in records.Warnings)
-            Warn(places.Of(warning));
+            Warnings.Give(places.Of(warning.Warning), warning.OfNone);
         foreach (var unknown in records.Assigned)
             Assigned.Record(places.Of(unknown));
     }
