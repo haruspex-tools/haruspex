@@ -55,7 +55,7 @@ Console.WriteLine(GraphJsonWriter.Write(graph));
 | `certainty` | a site | `sure`, or `possible` where it may be another object |
 | `in` | a site, an entry | In a site, what the two share where it isn't the object's name (`temporary-table`, `temporary-procedure` or `cursor`), or what sets it off where no statement does it: `trigger`, `ddl-trigger`, `foreign-key`, `edge-constraint`, `history`, `indexed-view` or `security-policy`. In an entry, the id of the object that has the doubt |
 | `on` | a site | The operations on the object it is `from` that set it off, of those `operations` has |
-| `through` | a site | The id of the synonym, view, function or table that the statement names, where it reaches this object through that |
+| `through` | a site | The id of the synonym, view, function or table that the statement names, or of any object of another database, where it reaches this object through that |
 | `insteadOf` | a site of `fires` | For a table's or a view's trigger, whether it runs in place of the write |
 | `fires` | a site of `writes` | `false` where the write is known to set off none of the object's triggers; left out otherwise |
 | `operations` | a site of `writes` | Any of `create`, `define`, `delete`, `insert`, `truncate` and `update` |

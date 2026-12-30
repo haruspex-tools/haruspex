@@ -89,6 +89,25 @@ public sealed class ModelNames(DatabaseModel model)
     /// <param name="name">The name, of this database.</param>
     public NameMeaning Named(ObjectName name) => resolver.Object(new NameParts(null, null, name.Schema, name.Name), SchemaSearch.Caller);
 
+    /// <summary>
+    /// What a name that another database's code gives of a database or a server may mean here. A database that the code names by a variable may be this one, whatever this project calls
+    /// by that variable.
+    /// </summary>
+    /// <param name="parts">The name.</param>
+    public NameMeaning FromElsewhere(NameParts parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        return resolver.Elsewhere(parts, declares: parts.Database is { } database && !IsVariable(database));
+    }
+
+    /// <summary>Whether a part of a name holds a SQLCMD variable, which the deployment gives.</summary>
+    /// <param name="part">The part.</param>
+    public static bool IsVariable(string part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        return NameResolver.IsOpen(part);
+    }
+
     /// <summary>What an assembly's name means.</summary>
     /// <param name="name">The name.</param>
     public NameMeaning Assembly(string name) => resolver.Assembly(name);

@@ -102,6 +102,24 @@ public class KeptStatementTests
         Assert.Empty(DacpacReader.Read(Package, statements: true).Model.Kept!.References);
     }
 
+    // A graph follows a call into another database, whichever way the source refers to it.
+    [Fact]
+    public void Another_database_keeps_its_statements_too()
+    {
+        var harbour = Path.Combine(RepositoryPaths.Root, "tests", "dacpacs", "harbour", "harbour.dacpac");
+        using var dir = new TempDirectory();
+        dir.File("own/own.sqlproj", "<Project Sdk=\"Microsoft.Build.Sql/2.3.0\"><ItemGroup><ProjectReference Include=\"../ledger/ledger.sqlproj\" DatabaseVariableLiteralValue=\"ledger\" /><ArtifactReference Include=\"../lib/apiary.dacpac\" DatabaseVariableLiteralValue=\"bees\" /></ItemGroup></Project>");
+        dir.File("ledger/ledger.sqlproj", "<Project Sdk=\"Microsoft.Build.Sql/2.3.0\" />");
+        dir.File("ledger/entry.sql", "CREATE TABLE dbo.entry (id int NOT NULL);");
+        Directory.CreateDirectory(Path.Combine(dir.Path, "lib"));
+        File.Copy(Package, Path.Combine(dir.Path, "lib", "apiary.dacpac"));
+        var project = Path.Combine(dir.Path, "own", "own.sqlproj");
+
+        Assert.NotEmpty(DacpacReader.Read(harbour, statements: true).Model.Databases["$(Tally)"].Kept!.Statements);
+        Assert.Equal(["bees", "ledger"], SqlProjectReader.Read(project, statements: true).Model.Databases.Where(d => d.Value.Kept is { Statements.Count: > 0 }).Select(d => d.Key).Order(StringComparer.Ordinal));
+        Assert.All(SqlProjectReader.Read(project).Model.Databases.Values, d => Assert.Null(d.Kept));
+    }
+
     [Theory]
     [InlineData("SELECT 1 AS n;", true)]
     [InlineData(":setvar DatabaseName other\nSELECT 1 AS n;", false)]

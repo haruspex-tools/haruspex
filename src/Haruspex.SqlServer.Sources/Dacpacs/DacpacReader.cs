@@ -57,7 +57,7 @@ public static class DacpacReader
 
         // Each other database the package refers to, read with the packages of its own database; its references to a third
         // database are recorded, not followed (decision 0040).
-        var databases = others.ToDictionary(o => o.Key, o => OtherDatabase(o.Key, o.Value, packages, diagnostics), StringComparer.OrdinalIgnoreCase);
+        var databases = others.ToDictionary(o => o.Key, o => OtherDatabase(o.Key, o.Value, packages, diagnostics, statements), StringComparer.OrdinalIgnoreCase);
         var model = own.ToModel(settings, unread, databases).WithLevel(root.CompatibilityMode);
         diagnostics.AddRange(CaseVariants.In(model));
         return new DacpacReadResult(model, new LoadedPackage(root.Name, root.Path, root.Sha256), [.. packages.References], [.. diagnostics])
@@ -81,10 +81,11 @@ public static class DacpacReader
     /// <param name="root">Its package.</param>
     /// <param name="packages">The packages of the read.</param>
     /// <param name="diagnostics">Where what is found reading it is reported.</param>
-    internal static DatabaseModel OtherDatabase(string name, DacPackage root, PackageSet packages, List<Diagnostic> diagnostics)
+    /// <param name="statements">Whether to keep the statements as they were parsed (<see cref="DatabaseModel.Kept"/>).</param>
+    internal static DatabaseModel OtherDatabase(string name, DacPackage root, PackageSet packages, List<Diagnostic> diagnostics, bool statements = false)
     {
         var settings = PackageReader.Settings(root);
-        var declarations = new SchemaDeclarations { Names = NameComparison.Of(settings?.Collation, settings?.CatalogCollation) };
+        var declarations = new SchemaDeclarations { Names = NameComparison.Of(settings?.Collation, settings?.CatalogCollation), Keeper = statements ? new StatementKeeper(root.Name) : null };
         var unread = packages.ReadInto(declarations, [root], null, quiet: name.Equals(Master, StringComparison.OrdinalIgnoreCase));
         declarations.SettleSynonyms();
         diagnostics.AddRange(declarations.Diagnostics);

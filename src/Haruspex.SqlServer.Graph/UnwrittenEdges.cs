@@ -95,6 +95,27 @@ internal sealed class UnwrittenEdges(DatabaseModel model, ModelNames names, Edge
         }
     }
 
+    /// <summary>The triggers on the server, of those that other databases define, that a module's statements fire.</summary>
+    /// <param name="body">The module's body.</param>
+    /// <param name="statements">Its statements.</param>
+    /// <param name="source">Where the module is.</param>
+    /// <param name="onServer">Those triggers, with the database each is in.</param>
+    public static IEnumerable<FiredElsewhere> Fired(ReadBody body, StatementList statements, SourceSpan source, IReadOnlyList<(string? Database, DdlTrigger Trigger)> onServer)
+    {
+        if (onServer.Count == 0)
+            return [];
+        var finder = new Statements();
+        statements.Accept(finder);
+        return
+        [
+            .. from statement in finder.Found
+               let raised = DdlStatements.Raised(statement)
+               from one in onServer
+               where raised is null || (one.Trigger.Events & raised.Value.Events) != 0
+               select new FiredElsewhere(body, one.Database, one.Trigger, source.At(statement.StartLine, statement.StartColumn)),
+        ];
+    }
+
     /// <summary>What a query over a table's history reads beside the table: the history of each temporal table that the name is or is made of.</summary>
     /// <param name="body">The body the query is in.</param>
     /// <param name="name">The name.</param>

@@ -27,7 +27,7 @@ internal sealed class NameResolver(DatabaseModel model)
     public NameMeaning Object(NameParts parts, SchemaSearch search, bool mayBeOfAnotherKind = false)
     {
         var meaning = parts.Server is not null || parts.Database is not null
-            ? Elsewhere(parts)
+            ? Elsewhere(parts, declares: true)
             : parts.Schema is { } schema && SystemViews.IsSystemSchema(schema, model.Names) ? new NameMeaning(MeaningKind.System) { IsSure = true }
             : Of(WantedSet.Objects, parts.Schema, parts.Name, search);
         return mayBeOfAnotherKind && meaning.Kind == MeaningKind.Missing ? meaning with { Kind = MeaningKind.KindNotHeld } : meaning;
@@ -84,10 +84,12 @@ internal sealed class NameResolver(DatabaseModel model)
     /// A name with a database or a server. The source doesn't say what its own database is called, so one it doesn't declare may be this one (observed: the server
     /// takes a three-part name of the current database for a name of it), and a linked server may lead back here.
     /// </summary>
-    private NameMeaning Elsewhere(NameParts parts)
+    /// <param name="parts">The name.</param>
+    /// <param name="declares">Whether the project says what the database is, where it holds one of the name.</param>
+    public NameMeaning Elsewhere(NameParts parts, bool declares)
     {
         var meaning = new NameMeaning(MeaningKind.Elsewhere) { Database = parts.Database, Server = parts.Server };
-        if ((parts.Server is null && parts.Database is { } declared && model.Databases.ContainsKey(declared))
+        if ((declares && parts.Server is null && parts.Database is { } declared && model.Databases.ContainsKey(declared))
             || (parts.Database is { } system && SystemDatabases.Contains(system))
             || (parts.Schema is { } schema && SystemViews.IsSystemSchema(schema, model.Names)))
         {
@@ -189,7 +191,9 @@ internal sealed class NameResolver(DatabaseModel model)
         return new NameMeaning(may.Count > 0 ? MeaningKind.Defined : MeaningKind.Missing) { Objects = [.. may], Wanted = [.. wanted], MayBeAny = mayBeAny };
     }
 
-    private static bool IsOpen(string part) => part.Contains("$(", StringComparison.Ordinal);
+    /// <summary>Whether a part of a name holds a SQLCMD variable.</summary>
+    /// <param name="part">The part.</param>
+    public static bool IsOpen(string part) => part.Contains("$(", StringComparison.Ordinal);
 
     private static NameSet Space(WantedSet set) => set switch
     {

@@ -25,6 +25,9 @@ is one too, unless only a type of the system's can have it: the graph doesn't fo
 settled. So has a call of another number of a numbered procedure. A body that uses a temporary table or a cursor it doesn't surely make has a `possible` edge to each body that makes one of the
 name, whether or not a call between them is known, and an entry, since an application may make it too.
 
+**A call into another database is `any` unless its code can be read.** Where the project holds that database's schema, what the call leads to is followed there, and each name that may be of this
+database is a `possible` edge. The `any` goes only where nothing on the way has one of its own. The database's own graph is what is followed, so a trigger, a cascade or a synonym there leads on as it does here.
+
 **Alternatives.**
 
 - *An edge from the object to every other.* It would hide the real ones.

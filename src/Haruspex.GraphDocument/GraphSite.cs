@@ -26,7 +26,7 @@ public sealed record GraphSite(GraphPlace At, bool IsSure)
     /// <summary>Whether a write fires the triggers of what it writes: false for one that is observed not to.</summary>
     public bool Fires { get; init; } = true;
 
-    /// <summary>The id of the synonym, view, function or table that the statement names, where it reaches this object through that; null where it names this object.</summary>
+    /// <summary>The id of the synonym, view, function or table that the statement names, or of any object of another database, where it reaches this object through that; null where it names this object.</summary>
     public string? Through { get; init; }
 
     /// <summary>

@@ -22,6 +22,6 @@ public static class ObjectGraph
     public static DependencyGraph Of(DatabaseModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return new GraphBuilder(model).Build();
+        return new GraphBuilder(model, OtherModules.OnServer(model, model)).Build();
     }
 }

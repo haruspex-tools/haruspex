@@ -34,14 +34,15 @@ internal sealed class EdgeList
     /// <param name="kind">What is done, where it isn't the name's own use.</param>
     /// <param name="shared">What the two share, where the name isn't the node's.</param>
     /// <param name="through">The id of what the name means, where the node is only reached through that.</param>
-    public void Add(ReadBody body, WrittenName name, string to, bool isSure, GraphEdgeKind? kind = null, string? shared = null, string? through = null) =>
+    /// <param name="isWritten">Whether the code reached <paramref name="through"/> that writes the name itself.</param>
+    public void Add(ReadBody body, WrittenName name, string to, bool isSure, GraphEdgeKind? kind = null, string? shared = null, string? through = null, bool isWritten = false) =>
         Add(body.Id, kind ?? Kind(name.Use), to, name.Statement, new GraphSite(NodeList.Place(name.At), isSure && body.Stands)
         {
             In = shared,
             Through = through,
             Operations = shared is null && (kind ?? GraphEdgeKind.Writes) == GraphEdgeKind.Writes ? Operations(name.Operations) : [],
-            Searched = through is null ? name.Meaning.Searched : null,
-            AllColumns = through is null && name.AllColumns,
+            Searched = through is null || isWritten ? name.Meaning.Searched : null,
+            AllColumns = (through is null || isWritten) && name.AllColumns,
             How = name.How,
 
             // Observed: a truncate runs no trigger.

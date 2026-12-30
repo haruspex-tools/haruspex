@@ -63,7 +63,7 @@ internal sealed class ProjectReading
         var databases = new Dictionary<string, DatabaseModel>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, other) in others)
         {
-            if (OtherDatabase(name, other) is { } model)
+            if (OtherDatabase(name, other, statements) is { } model)
                 databases[name] = model;
         }
 
@@ -191,9 +191,9 @@ internal sealed class ProjectReading
     /// Another database's model: from its package, as a DACPAC's is, or from its project, one level down; null when its project
     /// isn't there or can't be read.
     /// </summary>
-    private DatabaseModel? OtherDatabase(string name, Other other) =>
-        other.Package is { } package ? DacpacReader.OtherDatabase(name, package, packages, diagnostics)
-        : other.Project is { } project && Database(project, other.Referrer, other.Reference, null) is { Rooted: true } read ? read.ToModel()
+    private DatabaseModel? OtherDatabase(string name, Other other, bool statements) =>
+        other.Package is { } package ? DacpacReader.OtherDatabase(name, package, packages, diagnostics, statements)
+        : other.Project is { } project && Database(project, other.Referrer, other.Reference, null, statements: statements) is { Rooted: true } read ? read.ToModel()
         : null;
 
     /// <summary>

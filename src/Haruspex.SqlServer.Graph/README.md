@@ -33,7 +33,7 @@ The builder needs the statements that the model doesn't hold (`DatabaseModel.Kep
 | one object of the project, for certain | a sure edge |
 | one of several objects, or one that a statement may rename, move or replace | a `possible` edge to each, and an entry where it may be none of them |
 | nothing in the project | an entry with the names that would satisfy it, and a `possible` edge to each object of the name that a body makes |
-| another database or server | an edge to a node of that name and an entry. The source doesn't say what its own database is called, so where the project doesn't declare that database, the object of the name here is `possible` too |
+| another database or server | an edge to a node of that name and an entry. What the code of a database that the project holds does here is there too (below). The source doesn't say what its own database is called, so where the project doesn't declare that database, the object of the name here is `possible` too |
 | a temporary table, temporary procedure or cursor that the body doesn't surely make | a `possible` edge to each body that makes one of the name, and an entry, since an application may make it too |
 | `inserted` or `deleted` in a trigger | nothing more: they are rows of the table the trigger is on, which it `references` |
 
@@ -56,6 +56,16 @@ What a module's body adds to an object, such as a key by `ALTER TABLE`, stays on
 | the type of a column, a parameter or a returned value | what declares it `references` the type |
 | a synonym | whoever uses it has an edge to it and one to its target, `through` the synonym |
 | a write to a view or an inline function | an edge to it and one to each table under it, `possible` where there are several or an `INSTEAD OF` trigger covers the event |
+
+## What another database's code does here
+
+Where the project refers to another database's project or package, that database's own graph is built and followed: from the procedure that a body calls, the view it reads or the table it writes, through what
+those call, read and set off. Every name there that may be of this database is a `possible` edge from the body, `through` the name that the body writes. It is never `sure`, since the other
+database's code doesn't say which database this one is. Where all that a call leads to can be read, the call has no `runs-elsewhere`; it keeps `other-database`, as every use of another database does.
+
+A trigger on the server runs for a statement in any database, so one that either defines is followed from the other's statements too.
+
+A call that goes on to a third database is followed where this project holds that one by the name the code writes. By a variable, it may be any.
 
 ## What can't be told
 
@@ -85,7 +95,7 @@ What a module's body adds to an object, such as a key by `ALTER TABLE`, stays on
 | `procedure-variable` | `any` | `EXEC @name` |
 | `system-procedure` | `any` | A procedure that may be the server's own, and act on what its arguments name. Where the project has one of the name, the edge to it is `possible` |
 | `function-takes-name` | `any` | A function that takes an object's name or SQL as a string |
-| `runs-elsewhere` | `any` | A call or a query that another database or server runs, whose code may name this database |
+| `runs-elsewhere` | `any` | A call or a query that another database or server runs, whose code may name this database, where the project doesn't hold that code or can't read all that it leads to |
 | `reads-elsewhere` | `outside` | Rows read from outside the database, by a source that runs nothing here. `OPENDATASOURCE` may name this server, and no edge says what it then reads |
 | `service-broker` | `any` | A Service Broker statement, which may start a queue's procedure |
 | `partition-function` | `any` | A change to a partition function or scheme, which changes each table on it |

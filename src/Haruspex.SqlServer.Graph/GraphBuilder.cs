@@ -11,7 +11,8 @@ namespace Haruspex.SqlServer.Graph;
 /// and the objects that only a statement in a body makes.
 /// </summary>
 /// <param name="model">The project's model.</param>
-internal sealed class GraphBuilder(DatabaseModel model)
+/// <param name="onServer">The triggers on the server that other databases define, with the database each is in (<see cref="OtherModules.OnServer"/>).</param>
+internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? Database, DdlTrigger Trigger)> onServer)
 {
     private readonly KeptSource kept = model.Kept ?? throw new ArgumentException("The model was read without its statements.", nameof(model));
     private bool? runsStrings;
@@ -28,8 +29,60 @@ internal sealed class GraphBuilder(DatabaseModel model)
     // What only a statement in a body makes. Its schema is null where the statement gives none, since the caller's isn't known.
     private readonly List<(WantedSet Set, string? Schema, string Name, string Id)> made = [];
 
-    /// <summary>The graph.</summary>
+    /// <summary>What the bodies name in other databases, once they are read.</summary>
+    public List<AwayUse> Away { get; } = [];
+
+    /// <summary>The triggers of <c>onServer</c> that the bodies' statements fire, once they are read.</summary>
+    public List<FiredElsewhere> Fired { get; } = [];
+
+    /// <summary>The graph, with what the code of the other databases that the project holds does here.</summary>
     public DependencyGraph Build()
+    {
+        Connect();
+        var others = new OtherModules(model);
+        foreach (var (body, database, trigger, at) in Fired)
+        {
+            if (database is null)
+                continue;
+            var id = NodeIds.Of(WantedSet.ServerTriggers, trigger.Name);
+            nodes.Name(new GraphNode(id, trigger.Name) { Kind = "ddl-trigger", Database = database });
+            edges.Add(body.Id, GraphEdgeKind.Fires, id, at, new GraphSite(NodeList.Place(at), false) { In = "ddl-trigger" });
+            edges.Unresolved(body.Id, at, at, UnresolvedReasons.OtherDatabase, GraphScope.Outside, []);
+            var followed = others.From(database, trigger);
+            Back(body, new WrittenName(new NameParts(null, database, null, trigger.Name), NameUse.Executes, WriteOperations.None, new NameMeaning(MeaningKind.Elsewhere), at, at), id, followed);
+            if (!followed.IsRead)
+                edges.Unresolved(body.Id, at, at, UnresolvedReasons.RunsElsewhere, GraphScope.Any, []);
+        }
+
+        // What comes back may name a synonym here for another object there, so the list grows as it is read.
+        var seen = new HashSet<(string Body, SourceLocation At, string Name, NameUse Use, WriteOperations Operations, string Through)>();
+        for (var i = 0; i < Away.Count; i++)
+        {
+            var (body, name, through) = Away[i];
+            if (!seen.Add((body.Id, name.At, Written(name.Parts), name.Use, name.Operations, through)))
+                continue;
+            var followed = others.From(name);
+            Back(body, name, through, followed);
+            if (name.Use == NameUse.Executes && !followed.IsRead)
+                edges.Unresolved(body.Id, name.At, name.Statement, UnresolvedReasons.RunsElsewhere, GraphScope.Any, []);
+        }
+
+        return Document();
+    }
+
+    /// <summary>The graph by itself, for a reader that follows <see cref="Away"/> and <see cref="Fired"/>, which no entry of it says.</summary>
+    public DependencyGraph Read()
+    {
+        Connect();
+        return Document();
+    }
+
+    private DependencyGraph Document() => new(ObjectGraph.Engine, [.. nodes.All], edges.Edges(nodes), edges.Entries(nodes), [.. Unread()])
+    {
+        NameCollation = model.CatalogCollation ?? model.DefaultCollation,
+    };
+
+    private void Connect()
     {
         Objects();
         List<ReadDeclaration> declared = [.. Declared()];
@@ -46,20 +99,47 @@ internal sealed class GraphBuilder(DatabaseModel model)
         foreach (var trigger in model.Triggers.Concat(model.TriggersThroughVariable))
             unwritten.Trigger(trigger, !model.TriggersThroughVariable.Contains(trigger));
         foreach (var (body, statements, span) in texts)
+        {
             unwritten.DdlTriggers(body, statements, span);
+            Fired.AddRange(UnwrittenEdges.Fired(body, statements, span, onServer));
+        }
 
         foreach (var body in bodies)
         {
             foreach (var name in body.Names.Names)
                 Use(body, name);
-            foreach (var use in body.Names.Unfollowed)
+            foreach (var use in body.Names.Unfollowed.Where(u => u.Reason != UnfollowedReason.RunsElsewhere || !body.Names.Names.Any(n => IsAwayCall(n) && n.At == u.At && n.Text == u.What)))
                 edges.Unresolved(body.Id, use.At, use.Statement, Reason(use.Reason), use.Reason == UnfollowedReason.ReadsElsewhere ? GraphScope.Outside : GraphScope.Any, []);
         }
+    }
 
-        return new DependencyGraph(ObjectGraph.Engine, [.. nodes.All], edges.Edges(nodes), edges.Entries(nodes), [.. Unread()])
+    // Whether anything that it runs can't be read is asked of the database it is in (Build).
+    private static bool IsAwayCall(WrittenName name) => name is { Use: NameUse.Executes, Meaning.Kind: MeaningKind.Elsewhere };
+
+    /// <summary>What the code of another database does here, by a name that a body gives it.</summary>
+    private void Back(ReadBody body, WrittenName by, string through, OtherModules.Followed followed)
+    {
+        foreach (var trigger in followed.Triggers)
         {
-            NameCollation = model.CatalogCollation ?? model.DefaultCollation,
-        };
+            edges.Add(body.Id, GraphEdgeKind.Fires, NodeIds.Of(WantedSet.ServerTriggers, trigger.Name), by.Statement, new GraphSite(NodeList.Place(by.At), false) { In = "ddl-trigger", Through = through });
+        }
+
+        foreach (var found in followed.Names)
+        {
+            var name = found with { At = by.At, Statement = by.Statement, Meaning = names.FromElsewhere(found.Parts) };
+            foreach (var one in name.Meaning.Objects)
+            {
+                edges.Add(body, name, NodeIds.Of(one), isSure: false, through: through, isWritten: true);
+                if (name.IsOverTime)
+                    unwritten?.OverTime(body, name, one, isSure: false);
+                Reached(body, name, one, isSure: false, [NodeIds.Of(one)]);
+            }
+
+            foreach (var one in made.Where(m => name.Meaning.Wanted.Any(w => MayBe(m, w))).Select(m => m.Id).Distinct(StringComparer.Ordinal))
+                edges.Add(body, name, one, isSure: false, through: through, isWritten: true);
+            if (name.Meaning.Wanted.Count > 0 || name.Meaning.MayBeAny)
+                edges.Unresolved(body.Id, name.At, name.Statement, Reason(name.Meaning.Kind), Scope(name), name.Meaning.Wanted.Select(w => new GraphName(NodeIds.Prefix(w.Set), w.Schema, w.Name)));
+        }
     }
 
     // ---- The objects, and the bodies of those that have one ----
@@ -449,6 +529,7 @@ internal sealed class GraphBuilder(DatabaseModel model)
             case MeaningKind.Elsewhere:
                 edges.Add(body, name, Written(name.Parts), isSure: meaning.IsSure);
                 edges.Unresolved(body.Id, name.At, name.Statement, UnresolvedReasons.OtherDatabase, GraphScope.Outside, []);
+                Away.Add(new AwayUse(body, name, Written(name.Parts)));
                 break;
         }
 
@@ -541,8 +622,7 @@ internal sealed class GraphBuilder(DatabaseModel model)
         if (meaning.Kind == MeaningKind.Elsewhere)
         {
             edges.Unresolved(body.Id, name.At, name.Statement, UnresolvedReasons.OtherDatabase, GraphScope.Outside, []);
-            if (name.Use == NameUse.Executes)
-                edges.Unresolved(body.Id, name.At, name.Statement, UnresolvedReasons.RunsElsewhere, GraphScope.Any, []);
+            Away.Add(new AwayUse(body, name with { Parts = target.Parts, Meaning = meaning }, through));
         }
 
         foreach (var one in made.Where(m => meaning.Wanted.Any(w => MayBe(m, w))).Select(m => m.Id).Distinct(StringComparer.Ordinal))
