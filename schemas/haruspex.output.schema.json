@@ -142,7 +142,7 @@
           }
         },
         "newUnknowns": { "type": "array", "items": { "$ref": "#/$defs/unknown" } },
-        "resolvedUnknowns": { "type": "array", "items": { "$ref": "#/$defs/unknown" } },
+        "resolvedUnknowns": { "description": "The unknowns the last run had that this one doesn't: known now, or of a field or an object that is no longer there.", "type": "array", "items": { "$ref": "#/$defs/unknown" } },
         "unchangedUnknowns": { "type": "integer", "minimum": 0 },
         "rewritten": {
           "description": "The emitted files whose text changed though no claim did, or that the last run didn't write.",

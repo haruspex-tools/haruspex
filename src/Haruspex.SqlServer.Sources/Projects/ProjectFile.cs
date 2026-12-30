@@ -46,7 +46,8 @@ internal sealed class ProjectFile(string Path, string Shown, XElement Root)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or XmlException)
         {
-            problem = e.Message;
+            // The parser's sentence, whose full stop the message it goes into has.
+            problem = e.Message.TrimEnd('.');
         }
 
         return null;

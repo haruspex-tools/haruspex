@@ -220,7 +220,7 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
 
     /// <summary>
     /// What changed since the last run: each change of claim, marked as added, removed or changed, then the unknowns that are new
-    /// or resolved, and a count of those that aren't.
+    /// or gone, and a count of those that are neither.
     /// </summary>
     private IEnumerable<string> Changes(SinceLastRun.Compared compared, string listed)
     {
@@ -232,7 +232,12 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
         }
         else if (compared.Rewritten.Count > 0)
         {
-            yield return $"No claim changed since the last run, but the text of {EnglishList.Of([.. compared.Rewritten])} did: a comment written from a reason, or the output of another version.";
+            // A file that wasn't there has no earlier text to differ from, so neither cause of a change of text is its.
+            var changed = compared.Rewritten.Except(compared.Absent).ToList();
+            var written = compared.Absent.Count == 0 ? "" : $"{EnglishList.Of([.. compared.Absent])} {(compared.Absent.Count == 1 ? "wasn't there and has" : "weren't there and have")} been written.";
+            yield return changed.Count == 0
+                ? $"No claim changed since the last run; {written}"
+                : $"No claim changed since the last run, but the text of {EnglishList.Of([.. changed])} did: a comment written from a reason, or the output of another version.{(written.Length == 0 ? "" : " " + written)}";
         }
         else if (compared.Recorded.Count == 0)
         {
@@ -247,20 +252,20 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
             yield return $"{(compared.Rewritten.Count > 0 ? "And the" : "No claim changed since the last run; the")} IR records the new text of {Counted(compared.Recorded.Count, "file")}: {EnglishList.Of([.. compared.Recorded.Select(Visible.Of)])}.";
         }
 
-        // An unknown's mark is coloured by what it means, not by + and -: a new unknown is the regression (yellow, a
-        // warning's colour), one resolved the gain (green).
-        if (compared.New.Count > 0 || compared.Resolved.Count > 0)
+        // An unknown's mark is coloured by what it means, not by + and -: a new unknown is the regression (yellow, a warning's
+        // colour). One gone has no colour: its field may be known now, or no longer be there.
+        if (compared.New.Count > 0 || compared.Gone.Count > 0)
         {
-            yield return outputStyle.Strong($"Unknowns: {compared.New.Count} new, {compared.Resolved.Count} resolved, {compared.Unchanged} as before{listed}.");
+            yield return outputStyle.Strong($"Unknowns: {compared.New.Count} new, {compared.Gone.Count} gone, {compared.Unchanged} as before{listed}.");
             foreach (var added in compared.New)
             {
                 var place = added.Note is { } note ? $" ({DiagnosticFormatter.Parts(DisplayPath.Of(workingDirectory, note)).Place})" : "";
                 yield return $"  {outputStyle.Changed("+")} {Visible.Of($"{added.Unknown.Object} {added.Unknown.Path}")}: {(added.OnlyInBaseline ? InBaselineOnly : Reason(added.Unknown.Reason))}{Visible.Of(place)}";
             }
 
-            foreach (var resolved in compared.Resolved)
-                yield return $"  {outputStyle.Added("-")} {Visible.Of($"{resolved.Object} {resolved.Path}")}: {Reason(resolved.Reason)}";
-            if (compared.New.Select(u => u.Unknown).Concat(compared.Resolved).Any(u => InferenceCodes.Of(u.Reason) is not null) && Pages() is { } pages)
+            foreach (var gone in compared.Gone)
+                yield return $"  - {Visible.Of($"{gone.Object} {gone.Path}")}: {Reason(gone.Reason)}";
+            if (compared.New.Select(u => u.Unknown).Concat(compared.Gone).Any(u => InferenceCodes.Of(u.Reason) is not null) && Pages() is { } pages)
                 yield return pages;
         }
         else if (compared.Unchanged > 0)
