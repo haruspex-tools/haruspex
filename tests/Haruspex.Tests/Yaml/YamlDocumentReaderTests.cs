@@ -184,6 +184,43 @@ public class YamlDocumentReaderTests
         Assert.Equal("its aliases write out to more than 1000000 nodes", Problem(yaml.ToString()));
     }
 
+    private static string Sequences(int deep) => new string('[', deep) + new string(']', deep);
+
+    private static string Mappings(int deep) => string.Concat(Enumerable.Range(0, deep).Select(i => new string(' ', i) + "a:\n"));
+
+    [Fact]
+    public void Arrays_and_objects_are_read_as_deep_as_json_s_are()
+    {
+        Assert.Equal(Sequences(YamlDocumentReader.MostDeep), Json(Sequences(YamlDocumentReader.MostDeep)));
+        using var parsed = JsonDocument.Parse(Json(Mappings(YamlDocumentReader.MostDeep)));
+        Assert.Equal(JsonValueKind.Object, parsed.RootElement.ValueKind);
+    }
+
+    [Theory]
+    [InlineData(65)]
+    [InlineData(1_001)]
+    [InlineData(200_000)]
+    public void Deeper_arrays_are_refused_where_they_pass_the_limit(int deep) =>
+        Assert.Equal("line 1, column 65: arrays and objects go more than 64 deep here, and haruspex reads no more", Problem(Sequences(deep)));
+
+    [Theory]
+    [InlineData(65)]
+    [InlineData(1_001)]
+    public void Deeper_objects_are_refused_where_they_pass_the_limit(int deep) =>
+        Assert.Equal("line 65, column 65: arrays and objects go more than 64 deep here, and haruspex reads no more", Problem(Mappings(deep)));
+
+    [Fact]
+    public void Aliases_that_write_out_deeper_are_refused()
+    {
+        // Each is shallow where it is written, and the last is 40 or 80 deep written out.
+        static string Chain(int count) => "a0: &a0 [1]\n" + string.Concat(Enumerable.Range(1, count).Select(i => $"a{i}: &a{i} [*a{i - 1}]\n"));
+        const string Refused = "its aliases write out to arrays and objects more than 64 deep, and haruspex reads no more";
+
+        Assert.Contains("\"a40\":[[[", Json(Chain(40)), StringComparison.Ordinal);
+        Assert.Equal(Refused, Problem(Chain(80)));
+        Assert.Equal(Refused, Problem($"a: &a {Sequences(40)}\nb: {new string('[', 40)}*a{new string(']', 40)}\n"));
+    }
+
     [Fact]
     public void Its_json_parses_as_json()
     {

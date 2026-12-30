@@ -155,6 +155,7 @@ public class NameComparisonTests
         ["Haruspex.SqlServer.Semantics/SystemProcedure.cs"] = (1, System),
         ["Haruspex.SqlServer.Semantics/SystemProcedures.cs"] = (1, System),
         ["Haruspex.SqlServer.Semantics/XmlSchemaText.cs"] = (1, Encoding),
+        ["Haruspex.SqlServer.Syntax/SqlDepth.cs"] = (1, System),
         ["Haruspex.SqlServer.Sources/BatchSeparators.cs"] = (1, Sqlcmd),
         ["Haruspex.SqlServer.Sources/CaseVariants.cs"] = (2, Guarded),
         ["Haruspex.SqlServer.Sources/ClrAssemblyImage.cs"] = (2, Library),

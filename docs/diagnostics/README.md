@@ -61,6 +61,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR1025](HAR1025.md) | warning | A numbered procedure that isn't read |
 | [HAR1026](HAR1026.md) | warning | A source built for a platform other than SQL Server |
 | [HAR1027](HAR1027.md) | error | A query file begins with a statement that must start a batch |
+| [HAR1028](HAR1028.md) | error | SQL too deep to read |
 
 ## Inference
 

@@ -1,3 +1,4 @@
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Sources;
@@ -48,7 +49,7 @@ internal static class JoinedBatches
 
         (SentSeparator At, string How)? Misread(string sent, bool quotedIdentifier)
         {
-            var script = new TSql170Parser(quotedIdentifier).Parse(new StringReader(sent), out var errors, start, 1, 1) as TSqlScript;
+            var script = new SqlParser(quotedIdentifier).Parse(new StringReader(sent), out var errors, start, 1, 1) as TSqlScript;
             if (errors.Count > 0 || script?.Batches is not [{ Statements: [var first, ..] statements }])
                 return null;
             var isModule = first is ProcedureStatementBodyBase or TriggerStatementBody or ViewStatementBody;

@@ -49,7 +49,7 @@ internal sealed partial class Walker
 
         // The callee's own columns say which NULLs the declaration lets through, on the paths that fail too, whose rows were sent before the error.
         var returned = walked.Escapes.Concat(end is null ? [] : [end]).Select(e => e.Results).ToList();
-        var given = declared.Changed((i, set) => LettingThrough(set, field => Reasons(returned.SelectMany(r => i < r.Positions.Count ? r.Positions[i] : []), field, set, call, at)));
+        var given = declared.Changed((i, set) => LettingThrough(set, field => Reasons(returned.SelectMany(r => i < r.Positions.Count ? r.Positions[i] : ProducedList.Empty), field, set, call, at)));
         if (needEscapes)
         {
             var sent = state.Results.Then(given.Prefixes());

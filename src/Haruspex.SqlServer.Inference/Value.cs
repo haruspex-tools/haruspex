@@ -112,6 +112,12 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         Pieces = null;
     }
 
+    /// <summary>The value with each part that may name a place given again, as <see cref="Places"/> changes it, and every other fact as it is.</summary>
+    public Value WithPlaces(
+        Shape shape, EquatableArray<IrNullReason> because, UnknownShape? jsonWhy, EquatableArray<TextPiece>? pieces, string? maskedBy, ComputedAgain? computedAgain, ComputedAgain? differs, IrNullReason? copied,
+        EquatableArray<IrNullReason> listConverted) =>
+        this with { Shape = shape, NullableBecause = because, JsonWhy = jsonWhy, MaskedBy = maskedBy, ComputedAgain = computedAgain, Differs = differs, Copied = copied, ListConverted = listConverted, Digits = Digits, Pieces = pieces };
+
     /// <summary>
     /// For an <c>int</c>, how many integer digits the server counts for it beside a decimal (<see cref="IntDigits"/>):
     /// <see cref="IntDigits.OfType"/> for a column, a variable, a parameter, a function's result or arithmetic; a literal its
@@ -285,8 +291,8 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// unknown is what <c>json_query</c> over it gives anyway. It is marked as never raw, or as surely JSON, only where both sides are.
     /// </para>
     /// <para>
-    /// <b>Laws</b> (held by <c>ValueLatticeTests</c>): idempotent and associative as records, and commutative up to the
-    /// order of witnesses (<see cref="Same"/>). Joining values the same up to witnesses gives the left one back as a
+    /// <b>Laws</b> (held by <c>LatticeLawTests</c>): idempotent as a record, and associative and commutative up to
+    /// witnesses (<see cref="Same"/>). Joining values the same up to witnesses gives the left one back as a
     /// record, so an iteration that keeps its state on the left stops when a pass adds nothing.
     /// </para>
     /// </remarks>
@@ -309,6 +315,27 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
 
         var joined = JoinUnmasked(a.Masked(by, at), b.Masked(by, at), at, what);
         return joined with { MaskedBy = by, ComputedAgain = again, ListConverted = converted, IsGraphId = id, Digits = joined.Digits, Pieces = joined.Pieces };
+    }
+
+    /// <summary>
+    /// <see cref="Join"/> of one or more values, one after another in their order.
+    /// </summary>
+    /// <remarks>
+    /// A set of values grows with each join, so a long list would take the square of its length. For scalars of one type with no mask,
+    /// their least lengths in one unit, joining each half first gives the same record. For others it needn't: which side's
+    /// unknown is kept, what a mask leaves, and the least length that two in different units both allow
+    /// (<see cref="ScalarFacets.Join"/>) may depend on which join comes first. So those are joined one at a time.
+    /// </remarks>
+    public static Value JoinAll(IReadOnlyList<Value> values, SourceLocation at, string what)
+    {
+        return values[0].Shape is ScalarShape first
+            && values.All(v => v is { MaskedBy: null, IsLiveJson: false, Shape: ScalarShape own } && first.SameType(own))
+            && values.Select(v => ((ScalarShape)v.Shape).Type.Facets?.MinLength?.Unit).OfType<IrLengthUnit>().Distinct().Count() < 2
+            ? Of(0, values.Count)
+            : values.Skip(1).Aggregate(values[0], (a, b) => Join(a, b, at, what));
+
+        Value Of(int start, int count) =>
+            count == 1 ? values[start] : Join(Of(start, count / 2), Of(start + (count / 2), count - (count / 2)), at, what);
     }
 
     /// <summary>The facets a mask of <paramref name="scalar"/> keeps: its type's (<see cref="ScalarFacets.Masked"/>).</summary>

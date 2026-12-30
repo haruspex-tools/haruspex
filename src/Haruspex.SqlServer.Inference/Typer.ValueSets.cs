@@ -147,16 +147,16 @@ internal sealed partial class Typer
         }
         else
         {
-            var numbers = new List<(ExactDecimal Number, IrValue Item)>();
+            // The first of those equal as numbers is kept.
+            var numbers = new SortedDictionary<ExactDecimal, IrValue>(Comparer<ExactDecimal>.Create((a, b) => a.CompareTo(b)));
             foreach (var item in items)
             {
                 if (!ExactDecimal.TryParse(item.Text, out var number))
                     return null;
-                if (!numbers.Any(n => n.Number.CompareTo(number) == 0))
-                    numbers.Add((number, item));
+                numbers.TryAdd(number, item);
             }
 
-            merged = [.. numbers.OrderBy(n => n.Number).Select(n => n.Item)];
+            merged = [.. numbers.Values];
         }
 
         return new IrValueSet([.. merged], sets[0].Match, [.. sets.SelectMany(s => s.From).Distinct()]);

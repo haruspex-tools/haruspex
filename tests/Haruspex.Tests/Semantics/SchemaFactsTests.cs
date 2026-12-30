@@ -16,7 +16,7 @@ public partial class SchemaFactsTests
     /// Whether it holds names that differ only in case, which reading reports (HAR1022) and the layer is given anyway, as a model
     /// built otherwise may hold them (decision 0107).
     /// </param>
-    private static DatabaseModel Model(string sql, bool caseVariants = false)
+    internal static DatabaseModel Model(string sql, bool caseVariants = false)
     {
         using var dir = new TempDirectory();
         dir.File("schema.sql", sql);

@@ -35,6 +35,7 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
 
     private readonly bool observed = ModuleRefusal.ObservedAt(level);
     private readonly Dictionary<QueryScope, QuerySpecification> queries = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<BoundQuery, SeenTypes[]?> seen = new(ReferenceEqualityComparer.Instance);
 
     /// <inheritdoc/>
     public void Check(TSqlFragment node, CreateScope scope, List<PlacedRefusal> found)
@@ -123,26 +124,38 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
         ArgumentNullException.ThrowIfNull(outermost);
         ArgumentNullException.ThrowIfNull(found);
         var operation = set.Operation;
-        if (operation.All || types.Given([.. BoundQueries.Of(set)], binder) is not { Count: > 0 } given)
+        if (operation.All || Seen(set) is not { } given)
             return;
 
         // A column is compared as the type the whole chain's values take. If one of them can't be compared, neither can that type, but for a vector's beside a string, and one beside
         // a hierarchyid, whose type the column takes where it comes first or the other isn't spatial, and to which nothing converts (206). An xml or a json among them stands.
-        var all = types.Given([.. BoundQueries.Of(chain)], binder);
+        var all = Seen(chain);
         OperandType? Compared(int column) =>
-            given.Select(q => q[column]).FirstOrDefault(t => Of(t) is not null) is { } type
-            && (all is null ? type.Type?.Type != BuiltInType.Vector : !ImplicitConversion.VectorBesideString([.. all.Select(q => q[column])]) && !TakesHierarchyId([.. all.Select(q => q[column])])) ? type : null;
+            given[column].Incomparable is { } type
+            && (all is null ? type.Type?.Type != BuiltInType.Vector : !all[column].VectorBesideString && !all[column].TakesHierarchyId) ? type : null;
 
         // An INTERSECT and an EXCEPT are refused for types that have none in common (206) before what they compare, and a column whose type isn't known may be one of those.
-        var known = operation.BinaryQueryExpressionType == BinaryQueryExpressionType.Union
-            || (types.Given([.. BoundQueries.Of(outermost)], binder) is { } together && together.All(q => q.All(t => t is not null)));
-        Compares(operation.BinaryQueryExpressionType.ToString().ToUpperInvariant(), [.. given[0].Select((_, i) => Compared(i))], known ? "5335" : "206 or 5335", outermost.Operation, ClauseRefusals.Combined(outermost), found);
+        var known = operation.BinaryQueryExpressionType == BinaryQueryExpressionType.Union || Seen(outermost)?.All(c => !c.HasUnknown) == true;
+        Compares(operation.BinaryQueryExpressionType.ToString().ToUpperInvariant(), [.. given.Select((_, i) => Compared(i))], known ? "5335" : "206 or 5335", outermost.Operation, ClauseRefusals.Combined(outermost), found);
     }
 
-    /// <summary>Whether values, all of them of known types, are taken together as a <c>hierarchyid</c>: not where one is an <c>xml</c> or a <c>json</c>, which is refused as it is (5335).</summary>
-    private static bool TakesHierarchyId(IReadOnlyList<OperandType?> values) =>
-        values.OfType<OperandType>().Where(v => v.Type is not null).ToList() is { Count: > 0 } typed
-        && !typed.Any(v => v.Type?.Type == BuiltInType.Xml || v.Type?.Type == BuiltInType.Json) && ImplicitConversion.Highest(typed).Type?.Type == BuiltInType.HierarchyId;
+    /// <summary>
+    /// What is seen in each column of the single queries <paramref name="query"/> is made of; null where one can't be listed or they differ in how many columns they have. An operation's is
+    /// made of its two queries', each looked at once, since every operation of a long chain asks for its own, the chain's and the outermost one's.
+    /// </summary>
+    private SeenTypes[]? Seen(BoundQuery query)
+    {
+        if (query is BoundParenthesis parenthesis)
+            return Seen(parenthesis.Inner);
+        if (!seen.TryGetValue(query, out var known))
+        {
+            seen[query] = known = query is not BoundSetOperation set ? types.Given(query, binder)?.Select(SeenTypes.Of).ToArray()
+                : Seen(set.First) is { } first && Seen(set.Second) is { } second && first.Length == second.Length ? [.. first.Zip(second, SeenTypes.And)]
+                : null;
+        }
+
+        return known;
+    }
 
     /// <summary>What the <c>ORDER BY</c> of a set operation compares, once the columns are combined.</summary>
     /// <param name="set">The operation.</param>
@@ -250,4 +263,32 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
 
     private static ModuleRefusal Why(string what, OperandType type, string where, string error, string compared) =>
         new($"{what} compares values of {type.Text}{where}, which SQL Server refuses (error {error})", $"convert them to `{compared}`");
+
+    /// <summary>What is known of the types one column has in the queries of a set operation.</summary>
+    /// <param name="Incomparable">The first that can't be compared, or null for none.</param>
+    /// <param name="HasVector">Whether one is a vector.</param>
+    /// <param name="HasString">Whether one is a string.</param>
+    /// <param name="HasUnknown">Whether one isn't known.</param>
+    /// <param name="HasXmlOrJson">Whether one is an <c>xml</c> or a <c>json</c>.</param>
+    /// <param name="Highest">The first of the highest rank (<see cref="ImplicitConversion.Highest"/>), of those whose type is known; null for none.</param>
+    private sealed record SeenTypes(OperandType? Incomparable, bool HasVector, bool HasString, bool HasUnknown, bool HasXmlOrJson, OperandType? Highest)
+    {
+        /// <summary>Whether a vector is beside a string, or beside what may be one (<see cref="ImplicitConversion.VectorBesideString"/>).</summary>
+        public bool VectorBesideString => HasVector && (HasString || HasUnknown);
+
+        /// <summary>Whether they are taken together as a <c>hierarchyid</c>: not where one is an <c>xml</c> or a <c>json</c>, which is refused as it is (5335).</summary>
+        public bool TakesHierarchyId => !HasXmlOrJson && Highest?.Type?.Type == BuiltInType.HierarchyId;
+
+        /// <summary>What one type is.</summary>
+        /// <param name="type">The type; null where it isn't known.</param>
+        public static SeenTypes Of(OperandType? type) =>
+            new(IsIncomparable(type) ? type : null, type?.Type?.Type == BuiltInType.Vector, type?.Type?.IsString == true, type is null, type?.Type?.Type == BuiltInType.Xml || type?.Type?.Type == BuiltInType.Json, type is { Type: not null } ? type : null);
+
+        /// <summary>What two lists of types have between them, the first list's first.</summary>
+        /// <param name="first">What the first has.</param>
+        /// <param name="second">What the second has.</param>
+        public static SeenTypes And(SeenTypes first, SeenTypes second) =>
+            new(first.Incomparable ?? second.Incomparable, first.HasVector || second.HasVector, first.HasString || second.HasString, first.HasUnknown || second.HasUnknown,
+                first.HasXmlOrJson || second.HasXmlOrJson, first.Highest is { } one && second.Highest is { } other ? ImplicitConversion.Highest([one, other]) : first.Highest ?? second.Highest);
+    }
 }

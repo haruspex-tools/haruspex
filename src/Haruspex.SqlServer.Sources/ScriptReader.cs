@@ -331,7 +331,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
 
         var type = call.Parameters is [_, StringLiteral named] ? named.Value : null;
 
-        var parsed = new TSql170Parser(initialQuotedIdentifiers: true).ParseSchemaObjectName(new StringReader(literal.Value), out var errors);
+        var parsed = new SqlParser(true).ParseSchemaObjectName(new StringReader(literal.Value), out var errors);
         return errors.Count == 0 && parsed is { DatabaseIdentifier: null, ServerIdentifier: null }
             ? (SyntaxReader.Name(parsed), parsed.SchemaIdentifier?.Value, type)
             : null;

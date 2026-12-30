@@ -120,6 +120,7 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types,
     private readonly DatabaseModel model = summaries.Model;
     private readonly Dictionary<SchemaObject, IReadOnlyList<StringCollation?>?> columnsOf = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<BoundQuery, IReadOnlyList<StringCollation?>?> queries = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<(ScalarExpression, QueryScope), StringCollation?> sums = [];
     private readonly HashSet<CommonTableExpression> reading = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Whether a computed column's expression is being read, which reads no other (<see cref="OperandTypes"/>).</summary>
@@ -248,6 +249,21 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types,
         : made.Strength != CollationStrength.NoString && Typer.TypingOf(expression)?.Function is { } function && GiveText.Contains(function) ? made
         : null;
 
+    /// <summary>
+    /// What a <c>+</c> gives, kept once worked out: a chain of them is asked about at each, and each asks about all before it. Not kept while a computed column or a common table expression is being read, when the
+    /// answer may be cut short.
+    /// </summary>
+    private StringCollation? Sum(BinaryExpression sum, QueryScope scope, Binder binder)
+    {
+        var whole = !inComputedColumn && reading.Count == 0;
+        if (whole && sums.TryGetValue((sum, scope), out var known))
+            return known;
+        var made = Combined(Together([Of(sum.FirstExpression, scope, binder), Of(sum.SecondExpression, scope, binder)]));
+        if (whole)
+            sums[(sum, scope)] = made;
+        return made;
+    }
+
     private StringCollation? Made(ScalarExpression expression, QueryScope scope, Binder binder)
     {
         return expression switch
@@ -260,7 +276,7 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types,
             ConvertCall convert => Converted(convert.Parameter, convert.DataType, scope, binder),
             TryCastCall cast => Converted(cast.Parameter, cast.DataType, scope, binder),
             TryConvertCall convert => Converted(convert.Parameter, convert.DataType, scope, binder),
-            BinaryExpression { BinaryExpressionType: BinaryExpressionType.Add } sum => Combined(Together([Of(sum.FirstExpression, scope, binder), Of(sum.SecondExpression, scope, binder)])),
+            BinaryExpression { BinaryExpressionType: BinaryExpressionType.Add } sum => Sum(sum, scope, binder),
             ScalarSubquery subquery => ForClauses.Of(subquery.QueryExpression) switch
             {
                 null => Columns(binder.Bind(subquery.QueryExpression, scope, scope.Names), binder) is [{ } only] ? only : null,

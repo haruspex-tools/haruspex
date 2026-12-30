@@ -987,7 +987,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
     /// <summary>The name in a string, read as the server reads one; null where it isn't a name.</summary>
     private static NameParts? InString(string text)
     {
-        var name = new TSql170Parser(initialQuotedIdentifiers: true).ParseSchemaObjectName(new StringReader(text), out var errors);
+        var name = new SqlParser(quotedIdentifier: true).ParseSchemaObjectName(new StringReader(text), out var errors);
         return errors.Count == 0 && name is not null ? Parts(name) : null;
     }
 

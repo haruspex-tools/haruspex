@@ -23,7 +23,7 @@ namespace Haruspex.Yaml;
 /// <para>Refused, each naming what and where: a key twice in one mapping; a key that isn't a scalar; a tag other than the core
 /// schema's (<c>!!str</c>, <c>!!int</c>, <c>!!float</c>, <c>!!bool</c>, <c>!!null</c>, <c>!!map</c>, <c>!!seq</c>); a stream of more
 /// than one document, or of none; an alias to a node it is inside (a recursive one), or to no anchor; <c>.inf</c> and <c>.nan</c>,
-/// which JSON can't write; and aliases that write out to more than <see cref="MostNodes"/> nodes.</para>
+/// which JSON can't write; a node inside more than <see cref="MostDeep"/> others; and aliases that write out to more than <see cref="MostNodes"/> nodes, or deeper than that.</para>
 /// <para>Only YamlDotNet's parser is used, event by event: never its object mapping, which reflects, so a Native AOT build stays free of
 /// warnings.</para>
 /// </remarks>
@@ -31,6 +31,12 @@ public static partial class YamlDocumentReader
 {
     /// <summary>How many nodes the JSON may hold, aliases written out, before the document is refused as too large.</summary>
     public const int MostNodes = 1_000_000;
+
+    /// <summary>
+    /// How deep the JSON's arrays and objects may go, aliases written out: what whoever reads a JSON document allows (<c>System.Text.Json</c>'s default), so that a document in YAML is refused where one in JSON is, and
+    /// here, where its line can be named. It also ends the reading of a document far deeper before the stack does.
+    /// </summary>
+    public const int MostDeep = 64;
 
     private const string CoreTag = "tag:yaml.org,2002:";
 
@@ -60,7 +66,7 @@ public static partial class YamlDocumentReader
             parser.Consume<StreamStart>();
             if (!parser.TryConsume<DocumentStart>(out _))
                 return new YamlReading(null, "it holds no document");
-            var root = new Composer(parser).Node();
+            var root = new Composer(parser).Node(1);
             parser.Consume<DocumentEnd>();
             if (parser.Accept<DocumentStart>(out var next))
                 return new YamlReading(null, $"it holds more than one document: another starts at line {next.Start.Line}, and an OpenAPI document is one");
@@ -71,8 +77,8 @@ public static partial class YamlDocumentReader
             {
                 var written = 0;
                 // Found once the text is parsed, at no one place, so the problem names none.
-                if (!Write(json, root, ref written))
-                    return new YamlReading(null, $"its aliases write out to more than {MostNodes.ToString(CultureInfo.InvariantCulture)} nodes");
+                if (Write(json, root, 1, ref written) is { } problem)
+                    return new YamlReading(null, problem);
             }
 
             return new YamlReading(Encoding.UTF8.GetString(buffer.ToArray()), null);
@@ -94,11 +100,13 @@ public static partial class YamlDocumentReader
 
     private static string Place(Mark at) => $"line {at.Line.ToString(CultureInfo.InvariantCulture)}, column {at.Column.ToString(CultureInfo.InvariantCulture)}";
 
-    /// <summary>Writes the node as JSON, or returns false, having stopped, once more than <see cref="MostNodes"/> are written.</summary>
-    private static bool Write(Utf8JsonWriter json, Node node, ref int written)
+    /// <summary>Writes the node as JSON; or stops, and says why, once more than <see cref="MostNodes"/> are written, or one deeper than <see cref="MostDeep"/>, as an alias inside an alias makes one.</summary>
+    private static string? Write(Utf8JsonWriter json, Node node, int depth, ref int written)
     {
         if (++written > MostNodes)
-            return false;
+            return $"its aliases write out to more than {MostNodes.ToString(CultureInfo.InvariantCulture)} nodes";
+        if (depth > MostDeep && node is not Scalar)
+            return $"its aliases write out to arrays and objects more than {MostDeep.ToString(CultureInfo.InvariantCulture)} deep, and haruspex reads no more";
         switch (node)
         {
             case Scalar { Kind: ScalarKind.Null }:
@@ -117,8 +125,8 @@ public static partial class YamlDocumentReader
                 json.WriteStartArray();
                 foreach (var item in sequence.Items)
                 {
-                    if (!Write(json, item, ref written))
-                        return false;
+                    if (Write(json, item, depth + 1, ref written) is { } problem)
+                        return problem;
                 }
 
                 json.WriteEndArray();
@@ -128,15 +136,15 @@ public static partial class YamlDocumentReader
                 foreach (var (key, value) in mapping.Entries)
                 {
                     json.WritePropertyName(key);
-                    if (!Write(json, value, ref written))
-                        return false;
+                    if (Write(json, value, depth + 1, ref written) is { } problem)
+                        return problem;
                 }
 
                 json.WriteEndObject();
                 break;
         }
 
-        return true;
+        return null;
     }
 
     /// <summary>A plain scalar's kind and its JSON (a number's text, a boolean's <c>true</c> or <c>false</c>), by the core schema.</summary>
@@ -217,7 +225,7 @@ public static partial class YamlDocumentReader
     {
         private readonly Dictionary<string, Node?> anchors = new(StringComparer.Ordinal);
 
-        public Node Node()
+        public Node Node(int depth)
         {
             if (parser.TryConsume<AnchorAlias>(out var alias))
             {
@@ -233,13 +241,16 @@ public static partial class YamlDocumentReader
                 return node;
             }
 
+            if (depth > MostDeep && parser.Current is { } inner)
+                throw new YamlException(inner.Start, inner.End, $"arrays and objects go more than {MostDeep.ToString(CultureInfo.InvariantCulture)} deep here, and haruspex reads no more");
+
             if (parser.TryConsume<SequenceStart>(out var sequenceStart))
             {
                 Tagged(sequenceStart.Tag, "seq", sequenceStart.Start);
                 Open(sequenceStart.Anchor);
                 var items = new List<Node>();
                 while (!parser.TryConsume<SequenceEnd>(out _))
-                    items.Add(Node());
+                    items.Add(Node(depth + 1));
                 var node = new Sequence(items);
                 Anchor(sequenceStart.Anchor, node);
                 return node;
@@ -253,11 +264,11 @@ public static partial class YamlDocumentReader
             while (!parser.TryConsume<MappingEnd>(out _))
             {
                 var at = parser.Current?.Start ?? mappingStart.Start;
-                if (Node() is not Scalar key)
+                if (Node(depth + 1) is not Scalar key)
                     throw new YamlException(at, at, $"a key is a mapping or a sequence, which JSON's keys can't be");
                 if (!keys.Add(key.Text))
                     throw new YamlException(at, at, $"the key \"{key.Text}\" is given twice in one mapping");
-                entries.Add((key.Text, Node()));
+                entries.Add((key.Text, Node(depth + 1)));
             }
 
             var mapping = new Mapping(entries);

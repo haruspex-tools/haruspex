@@ -2982,7 +2982,7 @@ bound like a derived table: its arguments read the enclosing queries' columns, a
 - **An inline function** is read from its query with those values, as a view is (`Typer.ReadInline`): in its own file and with its
   own `ANSI_NULLS`, its parameters read as constants, so a key compared with one is fixed, and an argument never null stays
   never null where the body passes it through. It is read once per function and set of argument values
-  (`ViewSummaries.Function`). Its keys pass through as a view's do, and its rows are its query's, for each call: an
+  (`ViewSummaries.Function`), whichever places in the calling body they name (`PlaceNames`). Its keys pass through as a view's do, and its rows are its query's, for each call: an
   ungrouped aggregate is one row for every outer row under either APPLY
   (`An_aggregate_function_applied_gives_one_row_for_every_outer_row`), so it keeps the outer bound and is never null-extended;
   `TOP (1)` is at most one.

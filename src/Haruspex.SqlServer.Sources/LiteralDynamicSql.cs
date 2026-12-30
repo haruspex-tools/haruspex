@@ -71,7 +71,7 @@ internal static partial class LiteralDynamicSql
     public static string WithoutComments(string text)
     {
         using var reader = new StringReader(text.Replace('\\', ' '));
-        var tokens = new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(reader, out var errors);
+        var tokens = new SqlParser(true).GetTokenStream(reader, out var errors);
         return errors.Count > 0 ? text : string.Concat(tokens.Select(t => t.TokenType is TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment ? " " : t.Text));
     }
 
@@ -85,7 +85,7 @@ internal static partial class LiteralDynamicSql
         using var reader = new StringReader(text);
         // Each as written: one in another case may be another name.
         var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var token in new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(reader, out _))
+        foreach (var token in new SqlParser(true).GetTokenStream(reader, out _))
         {
             if (token.TokenType is TSqlTokenType.Identifier or TSqlTokenType.Variable)
             {
@@ -177,7 +177,7 @@ internal static partial class LiteralDynamicSql
         TSqlScript? With(bool quotedIdentifiers, out IList<ParseError> found)
         {
             using var reader = new StringReader(sql);
-            return ServerReading.AsServer(new TSql170Parser(quotedIdentifiers).Parse(reader, out found, offset, line, column)) is TSqlScript script && found.Count == 0 ? script : null;
+            return ServerReading.AsServer(new SqlParser(quotedIdentifiers).Parse(reader, out found, offset, line, column)) is TSqlScript script && found.Count == 0 ? script : null;
         }
     }
 

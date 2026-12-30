@@ -84,6 +84,7 @@ internal sealed class OperandTypes(Summaries summaries)
     private readonly Dictionary<SchemaObject, IReadOnlyList<OperandType?>?> columnsOf = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<CommonTableExpression, BoundQuery> commonTables = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<BoundQuery, IReadOnlyList<OperandType?>?> queries = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<BoundSetOperation, IReadOnlyList<OperandType?>?> operations = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<(ScalarExpression, QueryScope), OperandType?> results = [];
     private readonly HashSet<CommonTableExpression> reading = new(ReferenceEqualityComparer.Instance);
 
@@ -138,9 +139,23 @@ internal sealed class OperandTypes(Summaries summaries)
         return query switch
         {
             BoundParenthesis parenthesis => Given(parenthesis.Inner, binder),
-            BoundSetOperation set => !QueryChain.Regrouped(set) && Given(QueryChain.Of(set), binder) is { } queries ? [.. queries[0].Select((_, i) => Together([.. queries.Select(q => q[i])]))] : null,
+            BoundSetOperation set => OfOperation(set, binder),
             BoundSpecification { Query: var written } specification => Document(written) ?? Elements(specification, binder),
         };
+    }
+
+    /// <summary>
+    /// What a set operation gives, kept once worked out, since each <c>EXCEPT</c> of a long list asks for what the one inside it gives. While a CTE or a computed column is being read it
+    /// isn't kept: what reads that again gets no type.
+    /// </summary>
+    private IReadOnlyList<OperandType?>? OfOperation(BoundSetOperation set, Binder binder)
+    {
+        if (operations.TryGetValue(set, out var known))
+            return known;
+        var given = !QueryChain.Regrouped(set) && Given(QueryChain.Of(set), binder) is { } queries ? queries[0].Select((_, i) => Together([.. queries.Select(q => q[i])])).ToList() : null;
+        if (reading.Count == 0 && !inComputedColumn)
+            operations[set] = given;
+        return given;
     }
 
     /// <summary>What each of <paramref name="queries"/> gives, or null where one isn't known or they differ in how many columns they have (205).</summary>

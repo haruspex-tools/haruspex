@@ -93,6 +93,45 @@ public class LatticeLawTests
 
     [Theory]
     [MemberData(nameof(Seeds))]
+    public void Joining_many_values_at_once_gives_what_joining_them_one_at_a_time_does(int seed)
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            var draw = new LatticeSample((seed * 100) + i);
+
+            AsOneAtATime(LatticeSample.Many(1 + (i % 9), draw.Value));
+
+            // Scalars of one type and no mask, which are joined by halves: of a sample of each, all those of the type drawn most often.
+            var plain = LatticeSample.Many(60, draw.Value).Where(v => v is { MaskedBy: null, IsLiveJson: false, Shape: ScalarShape }).ToList();
+            var alike = plain.Select(first => plain.Where(v => ((ScalarShape)first.Shape).SameType((ScalarShape)v.Shape)).ToList()).MaxBy(same => same.Count) ?? [];
+            Assert.True(alike.Count > 2, "The sample should draw several scalars of one type.");
+            AsOneAtATime(alike);
+        }
+
+        static void AsOneAtATime(List<Value> values) =>
+            Assert.Equal(values.Skip(1).Aggregate(values[0], (a, b) => Value.Join(a, b, At, "@v")), Value.JoinAll(values, At, "@v"));
+    }
+
+    [Fact]
+    public void Joining_many_least_lengths_in_two_units_at_once_gives_what_joining_them_one_at_a_time_does()
+    {
+        // Two minima in different units, neither implying the other, join to a third, so which pair goes first matters: 3 and 4
+        // code points and then 5 code units give 3 code points, and 3 code points joined to the last two's join give 3 code units.
+        var from = new IrFactSource(IrFactSourceKind.Check, "ck_t_a");
+        var values = Enumerable.Range(1, 12).SelectMany(n => new[] { IrLengthUnit.Utf16, IrLengthUnit.CodePoints }.Select(unit =>
+            new Value(ScalarShape.FromIr(new IrScalar(IrScalarKind.String, null, "nvarchar(50)", new IrFacets(MinLength: new IrMinLength(n, from) { Unit = unit }))), []))).ToList();
+        foreach (var a in values)
+        {
+            foreach (var b in values)
+            {
+                foreach (var c in values)
+                    Assert.Equal(Value.Join(Value.Join(a, b, At, "@v"), c, At, "@v"), Value.JoinAll([a, b, c], At, "@v"));
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
     public void The_join_is_an_upper_bound_of_both_sides(int seed) => Each(new Laws(seed).UpperBound);
 
     [Theory]

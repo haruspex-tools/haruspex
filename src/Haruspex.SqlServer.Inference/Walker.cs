@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
@@ -190,6 +191,8 @@ internal sealed partial class Walker
     /// </param>
     public Walked Walk(IReadOnlyList<Parameter> parameters, StatementList statements, DeclaredTable? returnTable = null, IReadOnlyDictionary<LocalName, UnknownShape>? undecided = null)
     {
+        // A body may be read inside another's: a call's inside its caller's (ViewSummaries says what else finds a chain that is too deep).
+        RuntimeHelpers.EnsureSufficientExecutionStack();
         // Declarations are compiled, not run, so binding reads them from the whole body first (BodyDeclarations).
         var declarations = binder.Declarations(parameters, statements, returnTable);
         var start = new List<KeyValuePair<LocalName, Value>>();

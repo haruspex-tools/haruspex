@@ -119,6 +119,8 @@ foreach (var column in orders.Columns)
   read their literals by the same rule. A column without
   `COLLATE` takes the database's default only when it is a table of the schema (`SchemaRules.EffectiveCollation`): a temporary
   table's columns take `tempdb`'s, which the model doesn't know.
+- **No chain of objects overflows the stack.** `ObjectChains` finds, from the names in every body, the deepest chain of objects that use each other, before anything reads one through another
+  ([decision 0274](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0274-sql-that-is-too-deep-is-an-error.md)).
 
 ## What it deliberately doesn't do
 

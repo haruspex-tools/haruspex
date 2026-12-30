@@ -491,21 +491,40 @@ internal sealed partial class Typer
     /// The direct operands of a condition's comparisons, LIKE, BETWEEN, IN and IS NULL, through AND, OR, NOT and
     /// parentheses, without parentheses: the only values <see cref="Possible(BooleanExpression, Assumption)"/> can find UNKNOWN or FALSE for.
     /// </summary>
-    private static IEnumerable<ScalarExpression> Operands(BooleanExpression condition)
+    private static List<ScalarExpression> Operands(BooleanExpression condition)
     {
-        var found = condition switch
+        // One list for the whole condition: an iterator for each AND would pass every operand through all those above it.
+        var found = new List<ScalarExpression>();
+        Add(condition);
+        return found;
+
+        void Add(BooleanExpression part)
         {
-            BooleanParenthesisExpression p => Operands(p.Expression),
-            BooleanNotExpression n => Operands(n.Expression),
-            BooleanBinaryExpression b => Operands(b.FirstExpression).Concat(Operands(b.SecondExpression)),
-            BooleanIsNullExpression n => [n.Expression],
-            BooleanComparisonExpression c => [c.FirstExpression, c.SecondExpression, .. Replacing(c.FirstExpression), .. Replacing(c.SecondExpression)],
-            LikePredicate l => [l.FirstExpression, l.SecondExpression],
-            BooleanTernaryExpression t => [t.FirstExpression, t.SecondExpression, t.ThirdExpression],
-            InPredicate i => [i.Expression, .. i.Values],
-            _ => [],
-        };
-        return found.OfType<ScalarExpression>().Select(Strip);
+            switch (part)
+            {
+                case BooleanParenthesisExpression p:
+                    Add(p.Expression);
+                    return;
+                case BooleanNotExpression n:
+                    Add(n.Expression);
+                    return;
+                case BooleanBinaryExpression b:
+                    Add(b.FirstExpression);
+                    Add(b.SecondExpression);
+                    return;
+            }
+
+            IEnumerable<ScalarExpression?> operands = part switch
+            {
+                BooleanIsNullExpression n => [n.Expression],
+                BooleanComparisonExpression c => [c.FirstExpression, c.SecondExpression, .. Replacing(c.FirstExpression), .. Replacing(c.SecondExpression)],
+                LikePredicate l => [l.FirstExpression, l.SecondExpression],
+                BooleanTernaryExpression t => [t.FirstExpression, t.SecondExpression, t.ThirdExpression],
+                InPredicate i => [i.Expression, .. i.Values],
+                _ => [],
+            };
+            found.AddRange(operands.OfType<ScalarExpression>().Select(Strip));
+        }
 
         // What ISNULL or COALESCE replaces when it is NULL, which a comparison of the call may prove (ComparedReplacement).
         static IEnumerable<ScalarExpression> Replacing(ScalarExpression side) => Strip(side) switch

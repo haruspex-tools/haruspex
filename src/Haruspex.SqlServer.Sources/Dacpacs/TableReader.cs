@@ -284,9 +284,9 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
     {
         var padded = new string('\n', at.Line - 1) + script;
         using var reader = new StringReader(padded);
-        var (fragment, errors) = parse(new TSql170Parser(initialQuotedIdentifiers: true), reader);
+        var (fragment, errors) = parse(new SqlParser(true), reader);
         foreach (var (error, message) in SyntaxErrors.Shown(errors, padded))
-            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, message, new SourceLocation(at.File, error.Line, error.Column)));
+            diagnostics.Add(new Diagnostic(SourceCodes.Of(error), message, new SourceLocation(at.File, error.Line, error.Column)));
         return errors.Count == 0 ? ServerReading.AsServer(fragment) : null;
     }
 

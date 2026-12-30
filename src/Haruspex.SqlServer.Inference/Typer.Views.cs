@@ -209,7 +209,7 @@ internal sealed partial class Typer
             var first = column[0];
             if (column.All(v => v.IsLiveJson == first.IsLiveJson && v.Shape == first.Shape) && (first.IsLiveJson || !IsJson(first)))
             {
-                values.Add(column.Count == 1 ? first : column.Skip(1).Aggregate(first, (a, b) => Value.Join(a, b, at, $"{name}.{names[i]}")) with { Digits = IntDigits.OfType });
+                values.Add(column.Count == 1 ? first : Value.JoinAll(column, at, $"{name}.{names[i]}") with { Digits = IntDigits.OfType });
                 continue;
             }
 

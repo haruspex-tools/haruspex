@@ -152,6 +152,23 @@ public partial class ConfigApplicationTests
     }
 
     [Fact]
+    public void Each_clash_of_a_schema_has_the_hint_it_would_have_alone()
+    {
+        // The three need different answers from the same rules: "#" parts the first two, and is numbered for both since a_hash_b is a
+        // name already; no rule parts the third, whose names differ in a third character too.
+        static string Procedure(string name) => $"CREATE PROCEDURE [dbo].[{name}] AS SELECT 1 AS a;\nGO\n";
+        var problems = Apply(string.Concat("a#b a$b a_hash_b c#d c$d e#f e$f e%f".Split(' ').Select(Procedure)), "{}").Problems;
+
+        Assert.Equal(3, problems.Count);
+        Assert.Contains("\"AB\" would name both", problems[0], StringComparison.Ordinal);
+        Assert.Contains("such as { \"pattern\": \"#\", \"with\": \"_hash2_\" }", problems[0], StringComparison.Ordinal);
+        Assert.Contains("\"CD\" would name both", problems[1], StringComparison.Ordinal);
+        Assert.Contains("such as { \"pattern\": \"#\", \"with\": \"_hash2_\" }", problems[1], StringComparison.Ordinal);
+        Assert.Contains("\"EF\" would name the procedure dbo.e#f, the procedure dbo.e$f and the procedure dbo.e%f.", problems[2], StringComparison.Ordinal);
+        Assert.Contains("(no single \"replace\" rule tells", problems[2], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_clash_s_hint_goes_to_the_schema_s_own_rules_when_it_has_some_and_resolves_it_there()
     {
         // A rule added after the schema's own runs on what they leave: here "order-lines" against "order#lines".

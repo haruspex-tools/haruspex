@@ -163,7 +163,7 @@ internal static class DeploymentScripts
     private static void Sent(string sent, string file, SchemaDeclarations into)
     {
         into.Spellings.Add(file, sent);
-        var parser = new TSql170Parser(initialQuotedIdentifiers: true);
+        var parser = new SqlParser(true);
         var refused = new List<Diagnostic>();
         IReadOnlyList<CountedBatch> counted = [];
         if (parser.GetTokenStream(new StringReader(sent), out var unsplit) is var tokens && unsplit.Count == 0

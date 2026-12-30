@@ -73,6 +73,9 @@ db/db.sqlproj:1:2: warning HAR1026: db.sqlproj is built for Microsoft.Data.Tools
 HAR1027
 sql/q.sql:1:1: error HAR1027: sql/q.sql begins with CREATE VIEW, which SQL Server runs only as the first statement of a batch (error 111), but a query file's function sends the file after SET ANSI_NULLS ON and SET QUOTED_IDENTIFIER ON, so every call would fail. Move the definition into the project, or run it some other way than as a query file.
 
+HAR1028
+db/p1.sql:1:100064: error HAR1028: The SQL is more than 25000 levels deep here, most of them a chain of operators, such as AND, OR or +. That is a limit of haruspex's own, so that it doesn't run out of stack; SQL Server may accept the SQL. Divide the statement, or leave the script out.
+
 HAR2001
 db/p1.sql:1:27: note HAR2001: lib.p results: SET is not modelled yet, so the procedure's result sets cannot be listed.
 

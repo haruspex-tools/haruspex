@@ -49,8 +49,8 @@ public static partial class QueryFileReader
         var separators = Separators(text, relative);
         var parsed = separators?.Text ?? text;
         using var reader = new StringReader(parsed);
-        if (ServerReading.AsServer(new TSql170Parser(initialQuotedIdentifiers: true).Parse(reader, out var errors)) is not TSqlScript script || errors.Count > 0)
-            return new Failed<QueryFile>([.. SyntaxErrors.Shown(errors, parsed).Select(e => new Diagnostic(SourceCodes.ParseError, e.Message, new SourceLocation(relative, e.Error.Line, e.Error.Column)))]);
+        if (ServerReading.AsServer(new SqlParser(true).Parse(reader, out var errors)) is not TSqlScript script || errors.Count > 0)
+            return new Failed<QueryFile>([.. SyntaxErrors.Shown(errors, parsed).Select(e => new Diagnostic(SourceCodes.Of(e.Error), e.Message, new SourceLocation(relative, e.Error.Line, e.Error.Column)))]);
 
         if (script.Batches is not [var batch])
         {
@@ -108,7 +108,7 @@ public static partial class QueryFileReader
     /// </summary>
     private static BatchSeparators? Separators(string text, string relative)
     {
-        var tokens = new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(new StringReader(text), out var errors);
+        var tokens = new SqlParser(true).GetTokenStream(new StringReader(text), out var errors);
         return errors.Count > 0 ? null : BatchSeparators.Read(text, tokens, relative, ScriptUse.Project, []);
     }
 
@@ -267,7 +267,7 @@ public static partial class QueryFileReader
         if (name.StartsWith("@@", StringComparison.Ordinal))
             return null;
         using var reader = new StringReader($"DECLARE {name} {type};");
-        var parsed = new TSql170Parser(initialQuotedIdentifiers: true).Parse(reader, out var errors) as TSqlScript;
+        var parsed = new SqlParser(true).Parse(reader, out var errors) as TSqlScript;
         return errors.Count == 0
             && parsed?.Batches is [{ Statements: [DeclareVariableStatement { Declarations: [{ Value: null, DataType: { } dataType } element] }] }]
             && string.Equals(element.VariableName.Value, name, StringComparison.Ordinal)

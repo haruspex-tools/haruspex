@@ -237,6 +237,7 @@ no record was deleted to make them.
 | [0269](0269-a-grouped-expression-is-null-in-a-subtotal-row.md) | 29 Dec 2026 | A grouped expression is null in a subtotal row |
 | [0272](0272-a-document-s-names-are-read-as-sql-server-reads-them.md) | 29 Dec 2026 | A document's names are read as SQL Server reads them |
 | [0273](0273-a-generated-check-holds-every-fact-the-ir-has.md) | 29 Dec 2026 | A generated check holds every fact the IR has, and a sent value's type holds what the check takes |
+| [0274](0274-sql-that-is-too-deep-is-an-error.md) | 29 Dec 2026 | SQL that is too deep is an error |
 | [0277](0277-ansi-nulls-off-is-read-by-each-form-s-own-rule.md) | 29 Dec 2026 | ANSI_NULLS off is read by each form's own rule |
 | [0279](0279-the-graph-is-a-document-and-a-builder.md) | 30 Dec 2026 | The graph is a document and a builder |
 | [0280](0280-the-graph-says-how-far-each-doubt-goes.md) | 30 Dec 2026 | The graph says how far each doubt goes |

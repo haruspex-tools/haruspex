@@ -261,7 +261,7 @@ Fixed, so scripts and CI can rely on them. A run over several modules exits with
 | Code | Meaning |
 |---|---|
 | 0 | Success, with or without warnings and notes; `init` wrote its file |
-| 1 | The input has errors (SQL that doesn't parse, an object defined twice, a file that isn't a DACPAC), the output couldn't be written, or a check failed (a baseline's included); or `init` wrote its file, but reading the source found errors |
+| 1 | The input has errors (SQL that doesn't parse, SQL or a chain of objects that is [too deep to read](diagnostics/HAR1028.md), an object defined twice, a file that isn't a DACPAC), the output couldn't be written, or a check failed (a baseline's included); or `init` wrote its file, but reading the source found errors |
 | 2 | The command line or the config file is wrong, or a file or URL the config file names, such as a schema or a service's OpenAPI document, can't be read; or `init` wrote nothing: a config file is already there, or it found no database or more than one |
 | 3 | A fault in haruspex itself: an internal error, or a file it would write that breaks its own schema ([HAR6045](diagnostics/HAR6045.md)), which it doesn't write |
 

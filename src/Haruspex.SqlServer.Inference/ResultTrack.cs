@@ -12,7 +12,7 @@ namespace Haruspex.SqlServer.Inference;
 /// </summary>
 internal sealed class ResultTrack : IEquatable<ResultTrack>
 {
-    private ResultTrack(ImmutableList<ImmutableList<Produced>> positions, ImmutableSortedSet<int> counts)
+    private ResultTrack(ImmutableList<ProducedList> positions, ImmutableSortedSet<int> counts)
     {
         Positions = positions;
         Counts = counts;
@@ -21,7 +21,7 @@ internal sealed class ResultTrack : IEquatable<ResultTrack>
     public static ResultTrack None { get; } = new([], [0]);
 
     /// <summary>For each position, what the paths returned there.</summary>
-    public ImmutableList<ImmutableList<Produced>> Positions { get; }
+    public ImmutableList<ProducedList> Positions { get; }
 
     /// <summary>How many result sets the paths have returned: one number per group of paths.</summary>
     public ImmutableSortedSet<int> Counts { get; }
@@ -33,9 +33,8 @@ internal sealed class ResultTrack : IEquatable<ResultTrack>
         foreach (var count in Counts)
         {
             while (positions.Count <= count)
-                positions = positions.Add([]);
-            if (!positions[count].Contains(produced))
-                positions = positions.SetItem(count, positions[count].Add(produced));
+                positions = positions.Add(ProducedList.Empty);
+            positions = positions.SetItem(count, positions[count].With(ProducedList.Of(produced)));
         }
 
         return new ResultTrack(positions, [.. Counts.Select(c => c + 1)]);
@@ -55,12 +54,8 @@ internal sealed class ResultTrack : IEquatable<ResultTrack>
             for (var i = 0; i < callee.Positions.Count; i++)
             {
                 while (positions.Count <= count + i)
-                    positions = positions.Add([]);
-                foreach (var produced in callee.Positions[i])
-                {
-                    if (!positions[count + i].Contains(produced))
-                        positions = positions.SetItem(count + i, positions[count + i].Add(produced));
-                }
+                    positions = positions.Add(ProducedList.Empty);
+                positions = positions.SetItem(count + i, positions[count + i].With(callee.Positions[i]));
             }
         }
 
@@ -72,7 +67,7 @@ internal sealed class ResultTrack : IEquatable<ResultTrack>
 
     /// <summary>The same results with each changed by <paramref name="change"/>, which is given its position.</summary>
     public ResultTrack Changed(Func<int, ResultShape, ResultShape> change) =>
-        new([.. Positions.Select((p, i) => p.ConvertAll(r => r with { Result = change(i, r.Result) }))], Counts);
+        new([.. Positions.Select((p, i) => p.Each(r => r with { Result = change(i, r.Result) }))], Counts);
 
     /// <summary>Every result some path returns, at any position.</summary>
     public IEnumerable<Produced> All => Positions.SelectMany(p => p);
@@ -83,12 +78,8 @@ internal sealed class ResultTrack : IEquatable<ResultTrack>
         for (var i = 0; i < other.Positions.Count; i++)
         {
             if (positions.Count <= i)
-                positions = positions.Add([]);
-            foreach (var produced in other.Positions[i])
-            {
-                if (!positions[i].Contains(produced))
-                    positions = positions.SetItem(i, positions[i].Add(produced));
-            }
+                positions = positions.Add(ProducedList.Empty);
+            positions = positions.SetItem(i, positions[i].With(other.Positions[i]));
         }
 
         return new ResultTrack(positions, Counts.Union(other.Counts));
