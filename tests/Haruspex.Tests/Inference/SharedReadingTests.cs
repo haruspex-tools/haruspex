@@ -123,6 +123,28 @@ public class SharedReadingTests
     }
 
     [Fact]
+    public void A_null_a_set_operation_made_of_an_argument_is_told_of_at_each_calls_own_place()
+    {
+        // A declared NOT NULL lets through only what a set operation's conversion made NULL, told by its place.
+        var (document, _, calls) = Read("""
+            CREATE TABLE dbo.meter (id int NOT NULL PRIMARY KEY, fine decimal(20,10) NOT NULL, coarse decimal(38,5) NOT NULL);
+            GO
+            CREATE FUNCTION dbo.f(@v decimal(38,5)) RETURNS TABLE AS RETURN SELECT @v AS v FROM dbo.meter AS m WHERE m.id = 1;
+            GO
+            CREATE PROCEDURE dbo.q AS
+            SELECT f.v AS a, g.v AS b
+            FROM dbo.meter AS m CROSS APPLY (VALUES (m.fine), (m.coarse)) AS x(v) CROSS APPLY (VALUES (m.fine), (m.coarse)) AS y(v) CROSS APPLY dbo.f(x.v) AS f CROSS APPLY dbo.f(y.v) AS g;
+            GO
+            CREATE PROCEDURE dbo.p AS EXEC dbo.q WITH RESULT SETS ((a decimal(38,5) NOT NULL, b decimal(38,5) NOT NULL));
+            """, "dbo.p");
+
+        Assert.True(calls > 1);
+        var fields = Assert.Single(document.Types).Value.Fields;
+        Assert.All(fields, f => Assert.Contains(f.NullableBecause, r => r.Rule == IrNullRule.PrecisionLoss));
+        Assert.NotEqual(fields[0].NullableBecause, fields[1].NullableBecause);
+    }
+
+    [Fact]
     public void Ten_arguments_or_more_keep_their_own_places()
     {
         var names = Enumerable.Range(1, 12).Select(i => $"a{i}").ToList();
@@ -208,10 +230,76 @@ public class SharedReadingTests
         ["Value.MaskedBy"] = true,
     };
 
+    /// <summary>Every member that holds a type a place may be in, each of which <see cref="Places"/> changes.</summary>
+    private static readonly string[] Holders =
+    [
+        "ArrayShape.Items",
+        "ArrayShape.ItemsNullableBecause",
+        "CutPiece.Pieces",
+        "EitherPiece.Alternatives",
+        "ElementShape.NullableBecause",
+        "ElementShape.Type",
+        "FieldShape.From",
+        "FieldShape.LetThrough",
+        "FieldShape.NullableBecause",
+        "FieldShape.Reads",
+        "FieldShape.Type",
+        "IrBound.From",
+        "IrDigits.From",
+        "IrFacets.Digits",
+        "IrFacets.Length",
+        "IrFacets.Max",
+        "IrFacets.Min",
+        "IrFacets.MinLength",
+        "IrFacets.Step",
+        "IrFacets.Values",
+        "IrFacets.Whole",
+        "IrKeyRead.Type",
+        "IrLength.From",
+        "IrMinLength.From",
+        "IrScalar.Facets",
+        "IrStep.From",
+        "IrValueSet.From",
+        "IrWhole.From",
+        "Item.AbsentBecause",
+        "Item.Pieces",
+        "JoinedPiece.Items",
+        "JoinedPiece.Separator",
+        "JsonPiece.Content",
+        "JsonTextShape.Content",
+        "JsonTextShape.Text",
+        "ListPiece.Item",
+        "ListPiece.Separator",
+        "LocalRelationValues.AsPlain",
+        "LocalRelationValues.From",
+        "LocalRelationValues.Values",
+        "LocalRelationValues.Why",
+        "NumberPiece.Number",
+        "NumberPiece.Text",
+        "ObjectShape.Fields",
+        "OpaqueShape.Why",
+        "RecordShape.Values",
+        "RecordShape.ValuesNullableBecause",
+        "SafeTextPiece.String",
+        "ScalarShape.Type",
+        "TableRowShape.Row",
+        "TupleShape.Items",
+        "UnionShape.Variants",
+        "Value.ComputedAgain",
+        "Value.Copied",
+        "Value.Differs",
+        "Value.JsonWhy",
+        "Value.ListConverted",
+        "Value.NullableBecause",
+        "Value.Pieces",
+        "Value.Shape",
+    ];
+
     [Fact]
     public void Every_place_or_text_a_relation_holds_is_known_to_name_places_or_not()
     {
         var found = new SortedSet<string>(StringComparer.Ordinal);
+        var members = new List<(string Name, Type In, Type Of)>();
         var seen = new HashSet<Type>();
         var pending = new Stack<Type>([typeof(LocalRelationValues), typeof(Diagnostic)]);
         while (pending.TryPop(out var type))
@@ -233,17 +321,40 @@ public class SharedReadingTests
             }
 
             foreach (var derived in type.Assembly.GetTypes().Concat(typeof(LocalRelationValues).Assembly.GetTypes()).Where(t => t.BaseType == type))
+            {
+                members.Add(("", type, derived));
                 pending.Push(derived);
+            }
+
             foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Where(p => p.Name != "EqualityContract" && p.CanWrite))
             {
                 if (property.PropertyType == typeof(string) || property.PropertyType == typeof(SourceLocation) || property.PropertyType == typeof(DiagnosticLocation))
+                {
                     found.Add($"{type.Name}.{property.Name}");
+                }
                 else
+                {
+                    members.Add(($"{type.Name}.{property.Name}", type, property.PropertyType));
                     pending.Push(property.PropertyType);
+                }
             }
         }
 
         var unknown = found.Except(Members.Keys, StringComparer.Ordinal).Concat(Members.Keys.Except(found, StringComparer.Ordinal)).ToList();
         Assert.True(unknown.Count == 0, "Say in Places, and here, whether each names a place, or remove it:\n" + string.Join("\n", unknown));
+
+        // A member of a type known above is new all the same, as another list of reasons is.
+        var placed = seen.Where(t => Members.Any(m => m.Value && m.Key.StartsWith(t.Name + ".", StringComparison.Ordinal))).ToHashSet();
+        for (var before = -1; before != placed.Count;)
+        {
+            before = placed.Count;
+            placed.UnionWith(members.Where(m => Parts(m.Of).Any(placed.Contains)).Select(m => m.In));
+        }
+
+        var holders = members.Where(m => m.Name.Length > 0 && Parts(m.Of).Any(placed.Contains)).Select(m => m.Name).ToHashSet(StringComparer.Ordinal);
+        var undecided = holders.Except(Holders, StringComparer.Ordinal).Concat(Holders.Except(holders, StringComparer.Ordinal)).Order(StringComparer.Ordinal).ToList();
+        Assert.True(undecided.Count == 0, "Have Places change what each holds, and list it here, or remove it:\n" + string.Join("\n", undecided));
+
+        static IEnumerable<Type> Parts(Type type) => type.IsGenericType ? type.GetGenericArguments().SelectMany(Parts).Append(type) : [type];
     }
 }

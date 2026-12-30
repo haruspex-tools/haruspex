@@ -8,7 +8,9 @@ namespace Haruspex.SqlServer.Inference;
 /// <summary>
 /// Changes the places that what a relation or a value holds names, and nothing else of it: reasons, unknowns, pieces of text, facts' sources and the text of messages. What names none is given back as it is.
 /// </summary>
-/// <remarks><c>PlacesTests</c> lists every member of these types that is a place or a string, and says which may name a place, so that a new one is decided here.</remarks>
+/// <remarks>
+/// <c>SharedReadingTests</c> lists every member of these types that is a place or a string, says which may name a place, and lists every member that holds one of those types, so that a new one is decided here.
+/// </remarks>
 /// <param name="place">The place for a place.</param>
 /// <param name="written">The same for a place written as text, <c>file:line:column</c>, which may be another name instead.</param>
 /// <param name="text">The text for a message, which may name places among its words.</param>
@@ -39,7 +41,8 @@ internal sealed class Places(Func<SourceLocation, SourceLocation> place, Func<st
         value.MaskedBy is { } masked ? text(masked) : null,
         Of(value.ComputedAgain),
         Of(value.Differs),
-        value.Copied is { } copied ? Of(copied) : null);
+        value.Copied is { } copied ? Of(copied) : null,
+        Reasons(value.ListConverted));
 
     /// <summary>A warning a reading gave.</summary>
     public Diagnostic Of(Diagnostic warning) => warning with { At = warning.At is SourceLocation at ? place(at) : warning.At, Message = text(warning.Message) };
@@ -84,11 +87,15 @@ internal sealed class Places(Func<SourceLocation, SourceLocation> place, Func<st
             Type = Of(field.Type),
             NullableBecause = Reasons(field.NullableBecause),
             From = Each(field.From, Of),
+            LetThrough = Reasons(field.LetThrough),
+            Reads = Each(field.Reads, r => r with { Type = r.Type is { } type ? Of(type) : null }),
             LeftOutBecause = field.LeftOutBecause is { } because ? text(because) : null,
         };
         met?.Invoke(changed);
         return changed;
     }
+
+    private IrScalar Of(IrScalar type) => type.Facets is { } facets ? type with { Facets = Of(facets) } : type;
 
     private IrFacets Of(IrFacets facets) => facets with
     {
