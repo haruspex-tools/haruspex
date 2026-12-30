@@ -153,7 +153,7 @@ An error stops the run. A warning, such as a call whose results only a declarati
 note, one for each unknown in the output with where it is and why, don't. A run that succeeds first prints its summary to
 standard output: how many procedures it typed (and query files, when there are any), how many unknowns there are, and where it
 wrote. `generate` reads the IR it is about to write over, and says what changed since the last run, as `check` compares claims:
-each change, then the unknowns that are new or resolved. When nothing changed, that is the one line it prints. A first run, or
+each change, then the unknowns that are new or gone. When nothing changed, that is the one line it prints. A first run, or
 an earlier IR of another version or one that doesn't read, says why it can't compare and counts the unknowns by reason instead.
 Errors and warnings follow in full. Notes are counted, not listed: `--verbose` lists
 each, grouped by the procedure or query file it is in, and `--quiet` prints errors only. Paths below the working directory are
