@@ -92,7 +92,7 @@ public partial class FunctionObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 130, 160, 170 })
+        foreach (var level in server.Levels(100, 130, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             outcomes.Add($"{level}: {await Outcome(scratch, "DECLARE @j json = N'[1]'; SELECT JSON_CONTAINS(@j, 1, '$[*]') AS a;", token)}");
@@ -206,7 +206,7 @@ public partial class FunctionObservationTests
         await using var scratch = await server.ScratchAsync();
         const string Calls = "JSON_PATH_EXISTS(N'{}', '$') AS a, JSON_MODIFY(N'{}', '$.a', 1) AS b, UNISTR(N'\\0041') AS c";
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 130, 160, 170 })
+        foreach (var level in server.Levels(100, 130, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync($"CREATE OR ALTER PROCEDURE dbo.obs_level AS SELECT {Calls};", token);

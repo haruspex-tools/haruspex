@@ -185,7 +185,7 @@ public partial class StatementFlowObservationTests
         await using var scratch = await server.ScratchAsync();
         foreach (var batch in setup)
             await scratch.ExecuteAsync(batch, token);
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
             foreach (var batch in setup.Where(b => b.StartsWith("CREATE OR ALTER", StringComparison.Ordinal)))

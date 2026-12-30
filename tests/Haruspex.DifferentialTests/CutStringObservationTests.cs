@@ -57,7 +57,7 @@ public class CutStringObservationTests(SqlServerFixture server)
         await using var scratch = await Database(server, collation, token);
         var claims = CutStrings.Forms.Keys.ToDictionary(f => f, f => (Known: CutStrings.Claimed(f, collation), Without: CutStrings.Claimed(f, null), Inside: CutStrings.ClaimedInside(f, collation), InsideWithout: CutStrings.ClaimedInside(f, null)));
         var wrong = new List<string>();
-        foreach (var level in new[] { 130, 140, 150, 160, 170 })
+        foreach (var level in server.Levels(130, 140, 150, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await using var session = await scratch.SessionAsync(token);
@@ -187,7 +187,7 @@ public class CutStringObservationTests(SqlServerFixture server)
         async Task Describe(string collation)
         {
             await using var scratch = await Database(server, collation, token);
-            foreach (var level in new[] { 130, 170 })
+            foreach (var level in server.Levels(130, 170))
             {
                 await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
                 await using var session = await scratch.SessionAsync(token);

@@ -115,7 +115,7 @@ public class RefusedDerivedTableObservationTests(SqlServerFixture server) : NewD
     [MemberData(nameof(Kinds))]
     public async Task Each_derived_table_cte_or_values_list_whose_columns_are_not_each_named_once_is_refused_at_create(string kind)
     {
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in Server.Levels(160, 170))
         {
             var outcomes = await EachCreated(level, kind, DerivedForms.Select(f => (f.With, f.Query)));
             Assert.Equal(DerivedForms.Select(f => $"{f.With} {f.Query}: {f.Outcome}"), outcomes);

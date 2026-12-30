@@ -26,7 +26,7 @@ public partial class GraphTableObservationTests
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CS_AS_SC_UTF8");
         await scratch.ExecuteAsync(Graph, token);
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 160, 170 })
+        foreach (var level in server.Levels(100, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             outcomes.Add($"{level}: {await Read(scratch, """

@@ -72,7 +72,7 @@ public partial class RefusedDocumentObservationTests(SqlServerFixture server) : 
     {
         await DocumentsRefused(kind, d => !d.Contains("FOR JSON PATH", StringComparison.Ordinal) && !d.Contains("item FOR JSON AUTO", StringComparison.Ordinal));
 
-        foreach (var level in new[] { 130, 160, 170 })
+        foreach (var level in Server.Levels(130, 160, 170))
         {
             var found = RowsetDocuments.Where(d => d.Needs <= level).ToList();
             Assert.Equal(found.Select(d => $" {AsValue(d.Query)}: {d.Outcome}"), await EachCreated(level, kind, found.Select(d => ("", AsValue(d.Query)))));
@@ -169,7 +169,7 @@ public partial class RefusedDocumentObservationTests(SqlServerFixture server) : 
     [InlineData("procedure", "run ! 208")]
     public async Task A_document_is_refused_alike_at_every_level(string kind, string missing)
     {
-        foreach (var level in EveryLevel)
+        foreach (var level in Server.Levels(EveryLevel))
         {
             (string Query, string Outcome)[] forms =
             [

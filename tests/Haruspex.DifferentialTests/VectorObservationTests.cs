@@ -175,7 +175,7 @@ public class VectorObservationTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync("ALTER DATABASE SCOPED CONFIGURATION SET PREVIEW_FEATURES = OFF;", token);
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 130, 160, 170 })
+        foreach (var level in server.Levels(100, 130, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync("CREATE OR ALTER PROCEDURE dbo.obs_level AS DECLARE @v vector(3, float32) = '[1,2,3]'; DECLARE @w vector(3) = @v; SELECT @w AS w;", token);
@@ -311,7 +311,7 @@ public class VectorObservationTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync("ALTER DATABASE SCOPED CONFIGURATION SET PREVIEW_FEATURES = OFF;", token);
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        foreach (var level in server.Levels(100, 110, 120, 130, 140, 150, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync("""
@@ -393,7 +393,7 @@ public class VectorObservationTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync("ALTER DATABASE SCOPED CONFIGURATION SET PREVIEW_FEATURES = OFF;", token);
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 130, 160, 170 })
+        foreach (var level in server.Levels(100, 130, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             outcomes.Add($"{level}: {await Outcome(scratch, "CREATE OR ALTER PROCEDURE dbo.obs_chunks AS SELECT c.chunk FROM AI_GENERATE_CHUNKS(SOURCE = N'abc', CHUNK_TYPE = FIXED, CHUNK_SIZE = 2) AS c;", token)}");
@@ -429,7 +429,7 @@ public class VectorObservationTests(SqlServerFixture server)
         await scratch.ExecuteAsync("SELECT TOP (0) AI_GENERATE_EMBEDDINGS(N'x' USE MODEL obs_toy_model) AS e INTO dbo.obs_embedding;", token);
         Assert.Equal("json", await Text(scratch, "SELECT TYPE_NAME(c.user_type_id) FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'dbo.obs_embedding');", token));
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 130, 160, 170 })
+        foreach (var level in server.Levels(100, 130, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             outcomes.Add($"{level}: {await Outcome(scratch, "CREATE OR ALTER PROCEDURE dbo.obs_embed AS SELECT TOP (0) AI_GENERATE_EMBEDDINGS(N'x' USE MODEL obs_toy_model) AS e;", token)}");

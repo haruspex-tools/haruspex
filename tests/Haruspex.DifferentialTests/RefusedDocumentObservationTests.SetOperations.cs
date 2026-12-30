@@ -19,7 +19,7 @@ public partial class RefusedDocumentObservationTests
                 ($"WITH c (doc) AS ({f.Query})", "SELECT 5 AS z FROM c", f.Refused),
                 ("", $"SELECT 5 AS z WHERE EXISTS ({f.Query})", f.Refused),
             }).ToList();
-        foreach (var level in LowAndHighLevels)
+        foreach (var level in Server.Levels(LowAndHighLevels))
             Assert.Equal(forms.Select(f => $"{f.With} {f.Query}: {(f.Refused ? "! 1086" : "")}"), await EachCreated(level, kind, forms.Select(f => (f.With, f.Query))));
     }
 
@@ -41,7 +41,7 @@ public partial class RefusedDocumentObservationTests
             ("SELECT N'a' AS a EXCEPT SELECT N'b' {0}", refused),
             ("SELECT N'a' AS a INTERSECT SELECT N'b' AS b {0}", false),
         ];
-        foreach (var level in LowAndHighLevels)
+        foreach (var level in Server.Levels(LowAndHighLevels))
         {
             foreach (var clause in new[] { "FOR XML RAW", "FOR JSON PATH" })
             {
@@ -72,7 +72,7 @@ public partial class RefusedDocumentObservationTests
     public async Task A_document_beside_an_intersect_is_compared_as_the_nvarchar_max_it_is()
     {
         string[] types = ["int", "sql_variant", "xml", "date", "text", "ntext", "uniqueidentifier", "varbinary(9)", "money", "varchar(9)", "rowversion", "hierarchyid"];
-        foreach (var level in LowAndHighLevels)
+        foreach (var level in Server.Levels(LowAndHighLevels))
         {
             foreach (var clause in new[] { "FOR JSON PATH", "FOR XML PATH" })
             {
@@ -92,7 +92,7 @@ public partial class RefusedDocumentObservationTests
     public async Task A_derived_table_over_a_document_beside_an_intersect_is_read_as_the_nvarchar_max_it_is()
     {
         const string Relation = "(SELECT label AS a FROM dbo.item INTERSECT SELECT id FROM dbo.item FOR JSON PATH) AS d";
-        foreach (var level in LowAndHighLevels)
+        foreach (var level in Server.Levels(LowAndHighLevels))
         {
             foreach (var (type, equal, together) in new[] { ("date", "", ""), ("uniqueidentifier", "", ""), ("text", "! 402", ""), ("sql_variant", "! 206", "! 206"), ("rowversion", "! 260", "! 257") })
             {
@@ -109,7 +109,7 @@ public partial class RefusedDocumentObservationTests
     {
         const string AsXml = "SELECT 5 AS z WHERE EXISTS (SELECT CAST(NULL AS rowversion) AS a INTERSECT SELECT id FROM dbo.item FOR XML PATH, TYPE)";
         const string AsText = "SELECT 5 AS z WHERE EXISTS (SELECT CAST(NULL AS rowversion) AS a INTERSECT SELECT id FROM dbo.item FOR XML PATH)";
-        foreach (var level in LowAndHighLevels)
+        foreach (var level in Server.Levels(LowAndHighLevels))
             Assert.Equal([$" {AsXml}: ! 206", $" {AsText}: ! 257"], await EachCreated(level, "view", [("", AsXml), ("", AsText)]));
     }
 }

@@ -333,7 +333,7 @@ public partial class GraphTableObservationTests
         foreach (var batch in setup)
             await scratch.ExecuteAsync(batch, token);
         var levels = new List<string[]>();
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in server.Levels(160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             var outcomes = new List<string>();
@@ -354,7 +354,7 @@ public partial class GraphTableObservationTests
         foreach (var batch in setup)
             await scratch.ExecuteAsync(batch, token);
         var levels = new List<string[]>();
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in server.Levels(160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await using var session = await scratch.SessionAsync(token);

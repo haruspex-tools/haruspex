@@ -35,7 +35,7 @@ public class ColumnCompoundAssignmentObservationTests(SqlServerFixture server)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await using var connection = await scratch.OpenAsync(token);

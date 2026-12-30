@@ -67,7 +67,7 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
             .. Whole,
         ];
         var differences = new List<string>();
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             var types = await DescribedAsync(queries, level);
             var inferred = Inferred(queries, level, out var refused);
@@ -99,7 +99,7 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
                from value in (string[])["NULL", "d.n"]
                select $"SELECT {Of(call, value)} {clause} OVER (ORDER BY d.i) AS x FROM (SELECT NULL AS n, 1 AS i) AS d",
         ];
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             var types = await DescribedAsync(queries, level);
             var inferred = Inferred(queries, level, out var refused);
@@ -149,7 +149,7 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
         foreach (var module in Modules)
             await scratch.ExecuteAsync(module, token);
         await using var session = await scratch.SessionAsync(token);
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
             List<string> definitions = [.. queries.Select((q, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.g{i} AS {q};"))];
@@ -245,7 +245,7 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
         string[] expressions = [.. Symbols.SelectMany(o => Beside.SelectMany(b => new[] { $"N {o} {b}", $"{b} {o} N" })), .. Beside.Where(IsNumber).SelectMany(b => new[] { $"ROUND({b}, N)", $"POWER(N, {b})", $"POWER({b}, N)" }), .. Functions];
         List<string> queries = [.. expressions.SelectMany(e => new[] { $"{EachType} SELECT {Of(e, "NULL")} AS x FROM {Sources[0]}", $"{EachType} SELECT {Of(e, "d.n")} AS x FROM {Sources[0]}" })];
         var differences = new List<string>();
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             var types = await DescribedAsync(queries, level);
             var inferred = Inferred(queries, level, out var refused);

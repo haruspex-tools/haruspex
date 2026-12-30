@@ -47,14 +47,24 @@ public sealed class ScratchDatabase : IAsyncDisposable
     /// <summary>A new session in the database, for running a procedure there (<see cref="ProcedureRunner"/>).</summary>
     public async Task<ScratchSession> SessionAsync(CancellationToken token) => new(await OpenAsync(token).ConfigureAwait(false));
 
-    /// <summary>Runs <paramref name="batch"/> in a session of its own, committed.</summary>
+    /// <summary>
+    /// Runs <paramref name="batch"/> in a session of its own, committed. On SQL Server 2022, one that sets level 170 skips the test, or the case of a theory, that
+    /// is about that level; a test that goes through several asks for those the server has (<see cref="SqlServerFixture.Levels"/>).
+    /// </summary>
     public async Task ExecuteAsync(string batch, CancellationToken token)
     {
         await using var connection = await OpenAsync(token).ConfigureAwait(false);
 #pragma warning disable CA2100 // Observation tests' own batches.
         await using var command = new SqlCommand(batch, connection);
 #pragma warning restore CA2100
-        await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+        try
+        {
+            await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+        }
+        catch (SqlException e) when (e.Number == ServerFeature.Level170.Error && batch.Contains("COMPATIBILITY_LEVEL = 170", StringComparison.Ordinal))
+        {
+            Assert.Skip($"SQL Server {ServerVersion.V2022} lacks {ServerFeature.Level170}.");
+        }
     }
 
     /// <summary>A new session in the database, opened as a login that the test made.</summary>

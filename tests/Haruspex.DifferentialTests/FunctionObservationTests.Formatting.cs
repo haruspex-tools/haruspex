@@ -158,7 +158,7 @@ public partial class FunctionObservationTests
         await using var scratch = await server.ScratchAsync();
         const string Calls = "FORMAT(1, 'N') AS a, RAND() AS b, CHECKSUM(1) AS c, BINARY_CHECKSUM(1) AS d, ISNUMERIC('1') AS e";
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 130, 160, 170 })
+        foreach (var level in server.Levels(100, 130, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync($"CREATE OR ALTER PROCEDURE dbo.obs_level AS SELECT {Calls};", token);

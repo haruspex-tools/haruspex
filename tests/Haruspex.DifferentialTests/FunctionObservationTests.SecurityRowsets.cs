@@ -21,7 +21,7 @@ public partial class FunctionObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Cyrillic_General_CI_AS");
         var described = new List<string>();
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in server.Levels(160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await using var connection = await scratch.OpenAsync(token);
@@ -161,7 +161,7 @@ public partial class FunctionObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        foreach (var level in server.Levels(100, 110, 120, 130, 140, 150, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync(
@@ -203,7 +203,7 @@ public partial class FunctionObservationTests
         try
         {
             var described = new List<string>();
-            foreach (var level in new[] { 160, 170 })
+            foreach (var level in server.Levels(160, 170))
             {
                 await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
                 await using var connection = await scratch.OpenAsync(token);

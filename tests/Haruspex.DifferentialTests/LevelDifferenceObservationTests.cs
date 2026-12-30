@@ -23,7 +23,7 @@ public partial class LevelDifferenceObservationTests(SqlServerFixture server)
 
         // Every answer that isn't the listed one, so that one run says all there is to correct.
         var wrong = new List<string>();
-        foreach (var level in HaruspexConfig.CompatibilityLevels)
+        foreach (var level in server.Levels([.. HaruspexConfig.CompatibilityLevels]))
         {
             await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
             foreach (var difference in LevelDifferences.Lacking.Concat(LevelDifferences.Answering))
@@ -45,10 +45,10 @@ public partial class LevelDifferenceObservationTests(SqlServerFixture server)
         await scratch.ExecuteAsync(LevelDifferences.Table, token);
         await scratch.ExecuteAsync(LevelDifferences.Row, token);
         var wrong = new List<string>();
-        foreach (var level in HaruspexConfig.CompatibilityLevels)
+        foreach (var level in server.Levels([.. HaruspexConfig.CompatibilityLevels]))
         {
             await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
-            foreach (var hinted in new[] { 100, 170 })
+            foreach (var hinted in server.Levels(100, 170))
             {
                 foreach (var difference in LevelDifferences.Lacking.Concat(LevelDifferences.Answering))
                 {

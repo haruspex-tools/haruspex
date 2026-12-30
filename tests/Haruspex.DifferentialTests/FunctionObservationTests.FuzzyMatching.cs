@@ -174,7 +174,7 @@ public partial class FunctionObservationTests
         await scratch.ExecuteAsync("ALTER DATABASE SCOPED CONFIGURATION SET PREVIEW_FEATURES = OFF;", token);
         const string Calls = "EDIT_DISTANCE('ab', 'ba', 2) AS a, EDIT_DISTANCE_SIMILARITY('ab', 'ba') AS b, JARO_WINKLER_DISTANCE(N'ab', N'ba') AS c, JARO_WINKLER_SIMILARITY('ab', 'ba') AS d";
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 130, 160, 170 })
+        foreach (var level in server.Levels(100, 130, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync($"CREATE OR ALTER PROCEDURE dbo.obs_level AS SELECT {Calls};", token);

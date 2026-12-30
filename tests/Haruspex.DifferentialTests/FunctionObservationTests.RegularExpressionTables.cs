@@ -105,7 +105,7 @@ public partial class FunctionObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 130, 160, 170 })
+        foreach (var level in server.Levels(100, 130, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync("CREATE OR ALTER PROCEDURE dbo.obs_tables AS SELECT m.match_id, v.ordinal FROM REGEXP_MATCHES('a,b', 'a') AS m CROSS JOIN REGEXP_SPLIT_TO_TABLE('a,b', ',') AS v;", token);

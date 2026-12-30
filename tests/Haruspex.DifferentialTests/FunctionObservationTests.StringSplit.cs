@@ -52,7 +52,7 @@ public partial class FunctionObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 120, 130, 160, 170 })
+        foreach (var level in server.Levels(100, 120, 130, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync("CREATE OR ALTER PROCEDURE dbo.obs_split AS SELECT value FROM STRING_SPLIT(N'a,b', N',');", token);
@@ -60,6 +60,6 @@ public partial class FunctionObservationTests
                 + $"{await Outcome(scratch, "SELECT value, ordinal FROM STRING_SPLIT(N'a,b', N',', 1);", token)} {await Outcome(scratch, "EXEC dbo.obs_split;", token)}");
         }
 
-        Assert.Equal(["100: 208 208 208", "120: 208 208 208", "130: ok ok ok", "160: ok ok ok", "170: ok ok ok"], outcomes);
+        Assert.Equal(server.Levels(100, 120, 130, 160, 170).Select(level => level < 130 ? $"{level}: 208 208 208" : $"{level}: ok ok ok"), outcomes);
     }
 }

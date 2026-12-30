@@ -75,7 +75,7 @@ public partial class FunctionObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var accepted = new List<string>();
-        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        foreach (var level in server.Levels(100, 110, 120, 130, 140, 150, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync(
@@ -99,7 +99,7 @@ public partial class FunctionObservationTests
             accepted.Add(level.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
-        Assert.Equal("100 110 120 130 140 150 160 170", string.Join(' ', accepted));
+        Assert.Equal(string.Join(' ', server.Levels(100, 110, 120, 130, 140, 150, 160, 170)), string.Join(' ', accepted));
     }
 
     [Fact]

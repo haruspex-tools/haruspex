@@ -137,11 +137,11 @@ public partial class FoldingObservationTests
             ("", "RETURN COALESCE(NULL, dbo.two(@x));", "dbo.f(@n, 2)"), ("", "RETURN CASE WHEN dbo.two(@x) = 2 THEN 2 ELSE 3 END;", "dbo.f(@n, 2)"),
             ("", "DECLARE @z int; RETURN COALESCE(@z, dbo.two(@x));", "dbo.f(@n, 2)"),
         ];
-        Assert.All(await InlinedWidths(folded), w => Assert.Equal("20 @ 130, 140; 2 @ 150, 160, 170", w));
+        Assert.All(await InlinedWidths(folded), w => Assert.Equal(Here("20 @ 130, 140; 2 @ 150, 160, 170")[0], w));
         Assert.All(await InlinedWidths(never), w => Assert.Equal("20", w));
 
         // A variable never set is NULL, which LEFT takes as one character.
-        Assert.Equal(["20 @ 130, 140; 1 @ 150, 160, 170", "20 @ 130, 140; 1 @ 150, 160, 170"], await InlinedWidths([("", "DECLARE @z int; RETURN @z;", "dbo.f(@n, 2)"), ("", "DECLARE @z int; RETURN @z + 1;", "dbo.f(@n, 2)")]));
+        Assert.Equal(Here("20 @ 130, 140; 1 @ 150, 160, 170", "20 @ 130, 140; 1 @ 150, 160, 170"), await InlinedWidths([("", "DECLARE @z int; RETURN @z;", "dbo.f(@n, 2)"), ("", "DECLARE @z int; RETURN @z + 1;", "dbo.f(@n, 2)")]));
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public partial class FoldingObservationTests
         // Unless a constant decides past it.
         Assert.All(
             await InlinedWidths([("", "RETURN CASE WHEN DATEADD(day, @x, 0) < GETDATE() OR 1 = 1 THEN 2 ELSE 3 END;", "dbo.f(@n, 2)"), ("", "RETURN IIF(1 = 1, 2, CASE WHEN DATEADD(day, @x, 0) < GETDATE() THEN 1 ELSE 0 END);", "dbo.f(@n, 2)")]),
-            w => Assert.Equal("20 @ 130, 140; 2 @ 150, 160, 170", w));
+            w => Assert.Equal(Here("20 @ 130, 140; 2 @ 150, 160, 170")[0], w));
     }
 
     [Fact]

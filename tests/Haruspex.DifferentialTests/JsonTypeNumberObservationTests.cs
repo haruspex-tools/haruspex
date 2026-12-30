@@ -125,7 +125,7 @@ public class JsonTypeNumberObservationTests(SqlServerFixture server)
         foreach (var batch in Procedures.Split("\nGO\n"))
             await scratch.ExecuteAsync(batch, token);
         var wrong = new List<string>();
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in server.Levels(160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
             foreach (var session in Sessions)

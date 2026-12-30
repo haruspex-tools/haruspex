@@ -942,7 +942,7 @@ public partial class ParameterReadObservationTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync();
         foreach (var batch in setup)
             await scratch.ExecuteAsync(batch, token);
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in server.Levels(160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             var found = new List<string>();

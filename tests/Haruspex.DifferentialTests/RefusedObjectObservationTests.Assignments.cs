@@ -37,7 +37,7 @@ public partial class RefusedObjectObservationTests
     [MemberData(nameof(WritingKinds))]
     public async Task A_variable_set_beside_a_table_variable_s_column_it_can_not_hold_or_a_column_set_twice_is_refused_at_create(string kind)
     {
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in Server.Levels(160, 170))
             Assert.Equal([.. TableVariableBodies.Select(b => $"{b.Body}: {b.Outcome}")], await EachBodyCreated(level, kind, TableVariableBodies.Select(b => b.Body)));
     }
 
@@ -104,7 +104,7 @@ public partial class RefusedObjectObservationTests
     public async Task A_refused_assignment_is_refused_whether_or_not_a_function_another_statement_calls_is_there(string kind)
     {
         var cases = BesideAFunction.SelectMany(b => new[] { $"SET @r = dbo.gone(1); {b.Write}", $"{b.Write}; SET @r = dbo.gone(1)", $"IF dbo.gone(1) = 1 {b.Write}" }.Select(body => (Body: WrittenTo + body, b.Error))).ToList();
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in Server.Levels(160, 170))
             Assert.Equal([.. cases.Select(c => $"{c.Body}: ! {c.Error}")], await EachBodyCreated(level, kind, cases.Select(c => c.Body)));
     }
 

@@ -50,7 +50,7 @@ public partial class FunctionObservationTests
         {
             var type = Typer.NcharType(collation)?.Text ?? "unknown";
             await using var scratch = await server.ScratchAsync(collation);
-            foreach (var level in new[] { 160, 170 })
+            foreach (var level in server.Levels(160, 170))
             {
                 await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
                 var types = (await InScratch(scratch, NcharTypes, token))["c: ".Length..].Replace(";", ", ", StringComparison.Ordinal);

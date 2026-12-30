@@ -44,15 +44,15 @@ public partial class FoldingObservationTests
             "CONVERT(nvarchar(max), CONVERT(nvarchar(max), JSON_ARRAY(p.id)), 0)",
         ];
         foreach (var wrap in new[] { InForJson, InJsonObject })
-            Assert.Equal(Enumerable.Repeat(Below130, conversions.Length), await StyledNesting(wrap, EveryLevel, conversions));
+            Assert.Equal(Here([.. Enumerable.Repeat(Below130, conversions.Length)]), await StyledNesting(wrap, EveryLevel, conversions));
 
         // TRY_CONVERT alike, from 110, the first level with it (195 below).
         Assert.Equal(
-            [Below130.Replace("100, 100 recompile, ", "", StringComparison.Ordinal)],
+            Here(Below130.Replace("100, 100 recompile, ", "", StringComparison.Ordinal)),
             await StyledNesting(InForJson, [.. EveryLevel.Skip(1)], ["TRY_CONVERT(nvarchar(max), JSON_ARRAY(p.id), 1)"]));
 
         // A style that is NULL is ignored below 130 too, and makes the conversion NULL from there, so the key is left out.
-        Assert.Equal([Below130.Replace("text", "{}", StringComparison.Ordinal)], await StyledNesting(InForJson, EveryLevel, ["CONVERT(nvarchar(max), JSON_ARRAY(p.id), NULL)"]));
+        Assert.Equal(Here(Below130.Replace("text", "{}", StringComparison.Ordinal)), await StyledNesting(InForJson, EveryLevel, ["CONVERT(nvarchar(max), JSON_ARRAY(p.id), NULL)"]));
     }
 
     [Fact]

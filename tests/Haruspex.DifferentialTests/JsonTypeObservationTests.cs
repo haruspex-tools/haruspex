@@ -40,10 +40,10 @@ public class JsonTypeObservationTests(SqlServerFixture server)
     }
 
     /// <summary>What <paramref name="query"/> returns in its one row and column at every level, which must be the same at each.</summary>
-    private static async Task<string?> AtEveryLevel(ScratchSession session, string query)
+    private async Task<string?> AtEveryLevel(ScratchSession session, string query)
     {
         var answers = new List<string?>();
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await Answer(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
             answers.Add(await Answer(session, query));
@@ -205,7 +205,7 @@ public class JsonTypeObservationTests(SqlServerFixture server)
         foreach (var (type, i) in types.Select((t, i) => (t, i)))
             await Answer(session, $"CREATE TABLE dbo.o{i} (v {type} NULL); INSERT dbo.o{i} VALUES ('[1,2]');");
 
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await Answer(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
             foreach (var (type, i) in types.Select((t, i) => (t, i)))
@@ -234,7 +234,7 @@ public class JsonTypeObservationTests(SqlServerFixture server)
             await Answer(session, $"CREATE TABLE dbo.o{i} (v nvarchar(max) NULL); INSERT dbo.o{i} VALUES ({text});");
 
         string[] reads = ["{0}", "json_object('x': {0})", "(SELECT {0} AS x FOR JSON PATH)", "TRY_CAST({0} AS json)", "TRY_CAST({0} AS nvarchar(max))", "json_query({0})", "DATALENGTH({0})"];
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await Answer(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
             foreach (var options in (string[])["ON", "OFF"])
@@ -327,12 +327,12 @@ public class JsonTypeObservationTests(SqlServerFixture server)
     private static string FromW(string expression) => $"SELECT CAST({expression} AS nvarchar(max)) FROM dbo.w AS w;";
 
     /// <summary>Asserts that each expression is an overflow by default, and gives what is beside it with the caller's options off.</summary>
-    private static async Task AssertOutOfRange(ScratchSession session, (string Expression, string Off)[] given)
+    private async Task AssertOutOfRange(ScratchSession session, (string Expression, string Off)[] given)
     {
         foreach (var (expression, _) in given)
             Assert.Equal((expression, 8115), (expression, (await Assert.ThrowsAsync<SqlException>(() => Answer(session, FromW(expression)))).Number));
         await Answer(session, OptionsOff);
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await Answer(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
             foreach (var (expression, off) in given)

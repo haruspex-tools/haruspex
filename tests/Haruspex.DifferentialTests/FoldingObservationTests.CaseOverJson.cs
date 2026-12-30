@@ -73,6 +73,7 @@ public partial class FoldingObservationTests
             (Product, "CASE WHEN p.ref IS NOT NULL THEN JSON_OBJECT('id': p.id) END"),
             ($"{Product} WHERE p.ref IS NULL", "CASE WHEN p.ref IS NULL THEN JSON_OBJECT('id': p.id) END"));
         Assert.Equal(
+            Here(
             [
                 "FOR JSON PATH: text text",
                 "FOR JSON AUTO: text text",
@@ -116,7 +117,7 @@ public partial class FoldingObservationTests
                 "json_modify: text",
                 "json_arrayagg: text",
                 "json_objectagg: text",
-            ],
+            ]),
             nesting);
     }
 
@@ -125,8 +126,8 @@ public partial class FoldingObservationTests
     {
         // The same from level 100, read without OPENJSON, which needs 130: declared NOT NULL, kept from NULL by a CHECK, and by a
         // WHERE. FOR JSON decides before the plan, so it nests text at every level.
-        string[] json = [.. EveryLevel.Where(l => l < 160).Select(l => $"{l} recompile")];
-        string[] text = [.. EveryLevel.SelectMany(l => l < 160 ? new[] { $"{l}" } : [$"{l}", $"{l} recompile"])];
+        string[] json = [.. server.Levels(EveryLevel).Where(l => l < 160).Select(l => $"{l} recompile")];
+        string[] text = [.. server.Levels(EveryLevel).SelectMany(l => l < 160 ? new[] { $"{l}" } : [$"{l}", $"{l} recompile"])];
         var folded = $"text @ {string.Join(", ", text)} | json @ {string.Join(", ", json)}";
         const string Case = "CASE WHEN p.id IS NOT NULL THEN JSON_OBJECT('id': p.id) END";
         Assert.Equal(
@@ -158,6 +159,7 @@ public partial class FoldingObservationTests
             (Product, "CASE WHEN @r = NULL THEN JSON_ARRAY(p.id) ELSE JSON_OBJECT('id': p.id) END"),
             (Product, "CASE WHEN 1 = 1 THEN JSON_OBJECT('id': p.id) END"));
         Assert.Equal(
+            Here(
             [
                 "FOR JSON PATH: text text",
                 "FOR JSON AUTO: text text",
@@ -186,7 +188,7 @@ public partial class FoldingObservationTests
                 "FOR JSON PATH: json json",
                 "FOR JSON AUTO: json json",
                 "json_object: json json",
-            ],
+            ]),
             nesting);
     }
 
@@ -236,6 +238,7 @@ public partial class FoldingObservationTests
             (Product, "CASE WHEN @r = 7 THEN N'[1]' ELSE JSON_ARRAY(p.id) END"),
             (Product, "CHOOSE(p.id, JSON_OBJECT('id': p.id), JSON_ARRAY(p.id))"));
         Assert.Equal(
+            Here(
             [
                 "FOR JSON PATH: text text",
                 "json_object: json json",
@@ -277,7 +280,7 @@ public partial class FoldingObservationTests
                 "json_array: text text",
                 "json_modify: text text",
                 "json_arrayagg: text text",
-            ],
+            ]),
             nesting);
     }
 
@@ -391,6 +394,7 @@ public partial class FoldingObservationTests
             ("FROM k2.product_card(1) AS p", "p.x"),
             ("FROM k2.tag_choice() AS p", "p.x"));
         Assert.Equal(
+            Here(
             [
                 "FOR JSON PATH: text text",
                 "json_object: text text @ 130, 140, 150, 160, 170 | json json @ 130 recompile, 140 recompile, 150 recompile, 160 recompile, 170 recompile",
@@ -412,7 +416,7 @@ public partial class FoldingObservationTests
                 "json_array: json null",
                 "json_modify: json null",
                 "json_arrayagg: json",
-            ],
+            ]),
             nesting);
     }
 

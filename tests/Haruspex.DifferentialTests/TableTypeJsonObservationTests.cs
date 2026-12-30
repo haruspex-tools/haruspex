@@ -95,7 +95,7 @@ public class TableTypeJsonObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_json_column_takes_the_text_of_an_object_or_array_and_refuses_the_rest_with_a_json_parameter_s_error_then_8061()
     {
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             var (responses, _) = await AtLevel(level, [.. JsonTexts.SelectMany(t => new MssqlDriver.Call[]
             {
@@ -128,7 +128,7 @@ public class TableTypeJsonObservationTests(SqlServerFixture server)
             ("[1e39,1,1]", "42241 then 8061"), ("[3.4028235677973366e+38,1,1]", "42241 then 8061"),
         ];
 
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             var (responses, _) = await AtLevel(level, [.. texts.Select(t => Send(t.Text, Table([[1, null, t.Text]])))]);
 
@@ -141,7 +141,7 @@ public class TableTypeJsonObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_json_or_vector_column_takes_null_only_where_it_is_nullable_and_never_the_json_text_null()
     {
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             var (responses, _) = await AtLevel(level,
             [
@@ -172,7 +172,7 @@ public class TableTypeJsonObservationTests(SqlServerFixture server)
         // The database's code page (1252 here) holds ü, ï and €, not the emoji, which varchar's conversion makes "??" and the
         // json column takes as it is. Sent as nvarchar, as the generated function sends it, the text arrives whole.
         const string Text = "{\"a\":\"ünï€😀\"}";
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             var (responses, _) = await AtLevel(level, [Send("varchar", Table([[1, Text, null]], type: "VarChar")), Send("nvarchar", Table([[1, Text, null]]))]);
 
@@ -203,7 +203,7 @@ public class TableTypeJsonObservationTests(SqlServerFixture server)
             ("float", "Float", [], "EREQUEST", "EREQUEST | EREQUEST"),
         ];
 
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             var (responses, _) = await AtLevel(level, [.. declared.SelectMany(d => new[]
             {
@@ -223,7 +223,7 @@ public class TableTypeJsonObservationTests(SqlServerFixture server)
     public async Task A_javascript_array_in_a_vector_column_is_refused_by_the_driver_and_nothing_is_sent()
     {
         // So the generated function sends the array's JSON text, which its schema makes, never the array.
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             var (responses, _) = await AtLevel(level, [Send("array", Table([[1, null, OneTwoThree]]))]);
 
@@ -236,7 +236,7 @@ public class TableTypeJsonObservationTests(SqlServerFixture server)
     [Fact]
     public async Task One_refused_row_fails_the_whole_call_before_the_procedure_s_body_runs()
     {
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             var (responses, sunk) = await AtLevel(level,
             [
@@ -273,7 +273,7 @@ public class TableTypeJsonObservationTests(SqlServerFixture server)
     {
         // Through SqlClient, which says what the session holds after the call. An int column's NULL (515) is the control: any
         // refused row ends the transaction, not only JSON text.
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
             Assert.Equal(InTransaction.Select(c => $"{level} {c.Name}: {c.Outcome}"), await InTransactionAt(level));
 
         // Through the mssql driver, in a transaction: after the refused call, the next request on it fails, since the server ended it.
@@ -365,7 +365,7 @@ public class TableTypeJsonObservationTests(SqlServerFixture server)
             ("json default", "CREATE TYPE dbo.obs_jr_default AS TABLE (j json NOT NULL DEFAULT '{}');", "made"),
         ];
 
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             var (responses, _) = await AtLevel(level, [.. definitions.Select(d => new MssqlDriver.Call(d.Name, false, Batch: d.Batch))]);
 
@@ -421,7 +421,7 @@ public class TableTypeJsonObservationTests(SqlServerFixture server)
             },
             Accepts: type == "nullable" ? "ObsJrReadParamsSchema" : "ObsJrRequiredReadParamsSchema");
 
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             var (responses, _) = await AtLevel(level, [.. values.SelectMany(v => new[] { Call("nullable", v), Call("required", v) })], module: module);
 

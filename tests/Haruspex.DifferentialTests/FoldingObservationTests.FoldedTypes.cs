@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Haruspex.DifferentialTests.Server;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
@@ -224,6 +225,8 @@ public partial class FoldingObservationTests
     [Fact]
     public async Task Regexp_like_over_a_column_or_a_variable_never_folds()
     {
+        await server.NeedsAsync(ServerFeature.Level170);
+
         // At 170 only: REGEXP_LIKE raises 195 below it (docs/built-in-functions.md, "Regular expressions"). With
         // a column or a variable as any operand, NULL beside it or not, it never folds; a constant beside it still decides OR;
         // over literals alone it folds.

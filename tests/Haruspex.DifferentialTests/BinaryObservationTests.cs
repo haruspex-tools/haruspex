@@ -188,7 +188,7 @@ public class BinaryObservationTests(SqlServerFixture server)
         // Each algorithm's length at every compatibility level the server offers, and over an input past 8000 bytes.
         await using var scratch = await server.ScratchAsync();
         var token = TestContext.Current.CancellationToken;
-        foreach (var level in (int[])[100, 110, 120, 130, 140, 150, 160, 170])
+        foreach (var level in server.Levels(100, 110, 120, 130, 140, 150, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
             await using var connection = await scratch.OpenAsync(token);

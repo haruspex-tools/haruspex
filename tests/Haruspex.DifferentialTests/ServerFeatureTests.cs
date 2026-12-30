@@ -32,9 +32,13 @@ public class ServerFeatureTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync();
         try
         {
-            if (server.Has(feature) && feature.Setting is { } setting)
-                await scratch.ExecuteAsync(setting, token);
-            await scratch.ExecuteAsync(feature.Sample, token);
+            await using var session = await scratch.SessionAsync(token);
+            foreach (var batch in server.Has(feature) && feature.Setting is { } setting ? [setting, feature.Sample] : new[] { feature.Sample })
+            {
+                await using var command = session.Command(batch);
+                await command.ExecuteNonQueryAsync(token);
+            }
+
             return 0;
         }
         catch (SqlException e)

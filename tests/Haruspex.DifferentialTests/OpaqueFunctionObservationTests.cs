@@ -82,7 +82,7 @@ public class OpaqueFunctionObservationTests(SqlServerFixture server)
         foreach (var (type, error) in ((string, int)[])[("json", 13657), ("vector(2)", 42212), ("xml", 15226), ("hierarchyid", 222), ("geography", 222), ("geometry", 222)])
             Assert.Equal((type, $"error {error}"), (type, await Rows(session, $"CREATE TYPE dbo.refused FROM {type};")));
         await AliasAsync(session);
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await Rows(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
             foreach (var column in Aliased)
@@ -100,7 +100,7 @@ public class OpaqueFunctionObservationTests(SqlServerFixture server)
         var (database, session) = await OpenAsync();
         await using var both = database;
         await using var open = session;
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await Rows(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
             foreach (var (column, _, _, _) in Types)
@@ -128,7 +128,7 @@ public class OpaqueFunctionObservationTests(SqlServerFixture server)
         await using var both = database;
         await using var open = session;
         await AliasAsync(session);
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await Rows(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
             foreach (var column in Aliased)
@@ -149,7 +149,7 @@ public class OpaqueFunctionObservationTests(SqlServerFixture server)
         var (database, session) = await OpenAsync();
         await using var both = database;
         await using var open = session;
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await Rows(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
             foreach (var (column, _, _, _) in Types)
@@ -195,7 +195,7 @@ public class OpaqueFunctionObservationTests(SqlServerFixture server)
             ($"LAG(JSON_OBJECT('a': t.j)) {Over}", "n,o,o"),
             ($"LEAD(JSON_ARRAY(t.j), 1, JSON_OBJECT('a': t.j)) {Over}", "a,a,o"),
         ];
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await Rows(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
             foreach (var (call, values) in calls)
@@ -224,7 +224,7 @@ public class OpaqueFunctionObservationTests(SqlServerFixture server)
         var (database, session) = await OpenAsync();
         await using var both = database;
         await using var open = session;
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await Rows(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
             foreach (var options in (string[])["", "SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; "])

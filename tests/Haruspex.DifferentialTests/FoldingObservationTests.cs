@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Haruspex.DifferentialTests.Server;
 using Microsoft.Data.SqlClient;
 
@@ -74,7 +75,7 @@ public partial class FoldingObservationTests(SqlServerFixture server)
             await scratch.ExecuteAsync(batch, token);
 
         var seen = queries.Select(_ => new List<(string Where, string Answer)>()).ToArray();
-        foreach (var level in levels ?? Levels)
+        foreach (var level in server.Levels([.. levels ?? Levels]))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
             await using var connection = await scratch.OpenAsync(token);
@@ -92,9 +93,29 @@ public partial class FoldingObservationTests(SqlServerFixture server)
     }
 
     /// <summary>
+    /// <paramref name="answers"/> as <see cref="Everywhere"/> gives them on this server: without what each says of a level the server lacks, which on SQL Server 2025
+    /// is nothing.
+    /// </summary>
+    private string[] Here(params string[] answers) =>
+        server.Has(ServerFeature.Level170) ? answers : [.. answers.Select(WithoutLevel170)];
+
+    private static string WithoutLevel170(string answer) => OfLevel170().Replace(answer, "");
+
+    [Theory]
+    [InlineData("text @ 130, 160, 160 recompile, 170, 170 recompile | json @ 130 recompile", "text @ 130, 160, 160 recompile | json @ 130 recompile")]
+    [InlineData("text @ 130, 160, 170 | json @ 130 recompile, 160 recompile, 170 recompile", "text @ 130, 160 | json @ 130 recompile, 160 recompile")]
+    [InlineData("20 @ 130, 140; 2 @ 150, 160, 170", "20 @ 130, 140; 2 @ 150, 160")]
+    [InlineData("""[{"id":160, "x":170}]""", """[{"id":160, "x":170}]""")]
+    [InlineData("text", "text")]
+    public void What_an_answer_says_of_level_170_is_left_out_and_nothing_else_is(string answer, string without) => Assert.Equal(without, WithoutLevel170(answer));
+
+    [GeneratedRegex("(?<=\\d(?: recompile)?), 170(?: recompile)?(?=,| \\||$)")]
+    private static partial Regex OfLevel170();
+
+    /// <summary>
     /// The level the connection's statements are compiled at, as the database gives it and as the server shows it in compiling:
     /// <c>REGEXP_LIKE</c> is there only from 170, and raises 195 below it (docs/built-in-functions.md, "Regular
-    /// expressions"). Both are read on the connection that describes, so each level is known to be in force.
+    /// expressions"). Both are read on the connection that describes, so each level is known to be in force. SQL Server 2022 raises 195 at every level it has.
     /// </summary>
     private static async Task<string> LevelInForce(DbConnection connection)
     {
@@ -759,6 +780,7 @@ public partial class FoldingObservationTests(SqlServerFixture server)
             "CASE WHEN p.ref IS NOT NULL OR 1 = 1 THEN JSON_OBJECT('id': p.id) END",
             "CASE WHEN p.ref = 42 THEN (SELECT t.name FROM k2.tag AS t WHERE t.product_id = p.id ORDER BY t.id FOR JSON PATH) ELSE N'[]' END");
         Assert.Equal(
+            Here(
             [
                 """[{"id":1,"x":"{\"system\":\"x\",\"id\":42}"},{"id":2}] | [{"o":{"x":"{\"system\":\"x\",\"id\":42}"}},{"o":{"x":null}}]""",
                 """[{"id":1,"x":"{\"id\":42}"},{"id":2}] | [{"o":{"x":"{\"id\":42}"}},{"o":{"x":null}}]""",
@@ -772,7 +794,7 @@ public partial class FoldingObservationTests(SqlServerFixture server)
                     + """ | [{"id":1,"x":"{\"id\":7}"},{"id":2,"x":"{\"id\":7}"}] | [{"o":{"x":{"id":7}}},{"o":{"x":{"id":7}}}] @ 130 recompile, 140 recompile, 150 recompile, 160 recompile, 170 recompile""",
                 """[{"id":1,"x":{"id":1}},{"id":2,"x":{"id":2}}] | [{"o":{"x":{"id":1}}},{"o":{"x":{"id":2}}}]""",
                 """[{"id":1,"x":"[{\"name\":\"steel\"},{\"name\":\"blue\"}]"},{"id":2,"x":"[]"}] | [{"o":{"x":"[{\"name\":\"steel\"},{\"name\":\"blue\"}]"}},{"o":{"x":"[]"}}]""",
-            ],
+            ]),
             nesting);
     }
 

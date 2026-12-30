@@ -240,7 +240,7 @@ public class RefusedXmlDocumentObservationTests(SqlServerFixture server)
         // What a method gives isn't one.
         statements.AddRange(from mode in modes.Where(m => m is "RAW" or "AUTO" or "PATH") from type in types select AsValue($"SELECT s.id, s.{type.Name}.ToString() AS q FROM dbo.s AS s FOR XML {mode}"));
 
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
             await RefusedModules.Compared(server, Places, statements, level, least: 60, "6855", "6860");
     }
 
@@ -344,7 +344,7 @@ public class RefusedXmlDocumentObservationTests(SqlServerFixture server)
             "SELECT g.n AS [1a] FROM dbo.g AS g FOR XML PATH", "SELECT g.n FROM dbo.g AS g FOR XML PATH, ROOT('a b')", "SELECT 1 AS Tag, NULL AS Parent, g.id AS b FROM dbo.g AS g FOR XML EXPLICIT",
             "SELECT d.a FROM (SELECT g.id, g.n FROM dbo.g AS g FOR XML RAW) AS d (a)",
         ];
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
             await At(level);
 
         async Task At(int level)
@@ -391,7 +391,7 @@ public class RefusedXmlDocumentObservationTests(SqlServerFixture server)
     [InlineData("FOR JSON AUTO")]
     public async Task A_select_that_sets_a_variable_with_a_for_clause_fails_each_call_but_of_an_inlined_function(string clause)
     {
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
             await At(level);
 
         async Task At(int level)
@@ -426,7 +426,7 @@ public class RefusedXmlDocumentObservationTests(SqlServerFixture server)
 
     private async Task Compared(IReadOnlyList<string> statements, int least, params string[] @unchecked)
     {
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
             await RefusedModules.Compared(server, Schema, statements, level, least, @unchecked);
     }
 }

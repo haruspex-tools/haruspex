@@ -29,7 +29,7 @@ public partial class FunctionObservationTests
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync(NullRows, token);
         var seen = new List<string>();
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in server.Levels(160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await using var session = await scratch.SessionAsync(token);
@@ -60,7 +60,7 @@ public partial class FunctionObservationTests
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync(NullRows, token);
         var accepted = new List<string>();
-        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        foreach (var level in server.Levels(100, 110, 120, 130, 140, 150, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync(
@@ -77,7 +77,7 @@ public partial class FunctionObservationTests
             accepted.Add(level.ToString(CultureInfo.InvariantCulture));
         }
 
-        Assert.Equal("100 110 120 130 140 150 160 170", string.Join(' ', accepted));
+        Assert.Equal(string.Join(' ', server.Levels(100, 110, 120, 130, 140, 150, 160, 170)), string.Join(' ', accepted));
 
         // On any other function the clause is refused when the procedure is created (16208); inside the parentheses, or both
         // clauses at once, it doesn't parse (102).

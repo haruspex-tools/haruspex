@@ -129,7 +129,7 @@ public partial class DeclaredRoundingObservationTests(SqlServerFixture server)
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var seen = new Dictionary<int, List<string>>();
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in server.Levels(160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
             await using var connection = await scratch.OpenAsync(token);
@@ -147,8 +147,8 @@ public partial class DeclaredRoundingObservationTests(SqlServerFixture server)
             }
         }
 
-        Assert.Equal(seen[160], seen[170]);
-        Assert.DoesNotContain(seen[170], s => s.EndsWith(": v: held", StringComparison.Ordinal));
+        Assert.All(seen.Values, s => Assert.Equal(seen[160], s));
+        Assert.DoesNotContain(seen[160], s => s.EndsWith(": v: held", StringComparison.Ordinal));
     }
 
     /// <summary>

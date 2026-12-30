@@ -19,12 +19,15 @@ public class CompatibilityLevelObservationTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync();
         var taken = new List<int>();
 
-        // Every multiple of ten a level has been or might be, and the numbers beside one that is.
+        // Every multiple of ten a level has been or might be, and the numbers beside one that is. In a session of the test's own, since
+        // the scratch database's own batches skip the test at a level the server lacks.
+        await using var session = await scratch.SessionAsync(token);
         foreach (var level in Enumerable.Range(6, 20).Select(tens => tens * 10).Concat([99, 101, 165]))
         {
             try
             {
-                await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+                await using var command = session.Command(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"));
+                await command.ExecuteNonQueryAsync(token);
                 taken.Add(level);
             }
             catch (SqlException e)
@@ -33,7 +36,7 @@ public class CompatibilityLevelObservationTests(SqlServerFixture server)
             }
         }
 
-        Assert.Equal(HaruspexConfig.CompatibilityLevels, taken);
+        Assert.Equal(server.Levels([.. HaruspexConfig.CompatibilityLevels]), taken);
     }
 
     /// <summary>The tables the samples read: a kiln, and glazes in a graph.</summary>
@@ -88,7 +91,7 @@ public class CompatibilityLevelObservationTests(SqlServerFixture server)
         await scratch.ExecuteAsync(Kilns, token);
         var expected = new List<string>();
         var observed = new List<string>();
-        foreach (var level in HaruspexConfig.CompatibilityLevels)
+        foreach (var level in server.Levels([.. HaruspexConfig.CompatibilityLevels]))
         {
             await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
             foreach (var (construct, needs) in Typer.LevelTable)
@@ -133,7 +136,7 @@ public class CompatibilityLevelObservationTests(SqlServerFixture server)
         await scratch.ExecuteAsync(Kilns, token);
         var expected = new List<string>();
         var observed = new List<string>();
-        foreach (var level in HaruspexConfig.CompatibilityLevels)
+        foreach (var level in server.Levels([.. HaruspexConfig.CompatibilityLevels]))
         {
             await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
             foreach (var (construct, first, query) in cases)
