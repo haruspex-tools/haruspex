@@ -108,11 +108,12 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
         }
 
         /// <summary>Which schemas apply to a value, read from the documents the translation read.</summary>
-        private AppliedSchemas<SchemaPlace> Applied => field ??= SchemaPlace.Applied((_, file) => check.Documents.GetValueOrDefault(file), Addresses);
+        private AppliedSchemas<SchemaPlace> Applied => field ??= SchemaPlace.Applied((_, file) => check.Documents.GetValueOrDefault(file), book);
 
         private readonly List<(JsonValue Target, JsonValue Value)> following = [];
 
-        private readonly Dictionary<JsonValue, SchemaAddresses> addresses = new(ReferenceEqualityComparer.Instance);
+        /// <summary>The addresses of the documents' schemas.</summary>
+        private readonly SchemaAddressBook book = new();
 
         /// <summary>The verdict of the schema <paramref name="pointer"/> names from <paramref name="from"/> in <paramref name="document"/>.</summary>
         public bool? At(JsonValue schema, SchemaDocument document, SchemaHome from, string pointer, JsonValue value) => At(schema, document, from, pointer, value, KeyMarks.None, []);
@@ -142,13 +143,6 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
                 Draft = draft,
                 Home = ReferenceEquals(schema, scope.Document.Root) || !SchemaDialects.IsJsonSchema(scope.Document.Root) ? scope.Home : scope.Home.In(schema, "", draft, known: true),
             };
-
-        private SchemaAddresses Addresses(SchemaDocument document)
-        {
-            if (!addresses.TryGetValue(document.Root, out var known))
-                addresses[document.Root] = known = new SchemaAddresses(document.Root, document.File);
-            return known;
-        }
 
         private bool? Check(JsonValue schema, Scope scope, JsonValue value) => schema switch
         {
@@ -236,7 +230,7 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
 
         private bool? Reference(JsonMember reference, Scope scope, JsonValue value)
         {
-            if (reference.Value is not JsonStringValue { Value: var target })
+            if (reference.Value is not JsonStringValue { Value: var target } written)
                 return null;
             var (location, fragment) = SchemaAddresses.Split(target);
             if (DeclaredSchema.IsRemote(location))
@@ -248,13 +242,13 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
                 if (from.Inside || (into.Root is JsonObjectValue root && SchemaAddresses.Keyword(root, SchemaDialects.Of(root, scope.Draft, root) ?? scope.Draft) is not null))
                     return null;
                 var file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(into.File) ?? "", Uri.UnescapeDataString(location)));
-                if ((!SchemaDialects.IsOpenApi(scope.Draft) && Addresses(into).Holds(location, file == into.File)) || check.Documents.GetValueOrDefault(file) is not { } loaded)
+                if ((!SchemaDialects.IsOpenApi(scope.Draft) && from.Way.Holds(written, location, file, from.Addresses, book) is not null) || check.Documents.GetValueOrDefault(file) is not { } loaded)
                     return null;
-                (into, from) = (loaded, SchemaHome.Of(loaded, scope.Draft));
+                (into, from) = (loaded, from.On(loaded, location, scope.Draft));
             }
 
             // A fragment that isn't a pointer names an anchor ($anchor), which isn't followed.
-            if (from.Doubt is not null || (!SchemaDialects.IsOpenApi(from.Draft) && Addresses(into).Shared(from.Address)) || JsonPointer.Resolve(from.Value, "", fragment) is not var (schema, _))
+            if (from.Doubt is not null || (!SchemaDialects.IsOpenApi(from.Draft) && book.Shares(from)) || JsonPointer.Resolve(from.Value, "", fragment) is not var (schema, _))
                 return null;
             if (following.Any(f => ReferenceEquals(f.Target, schema) && ReferenceEquals(f.Value, value)))
                 return null;

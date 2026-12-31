@@ -65,8 +65,8 @@ internal sealed class DeclaredSchema
     /// <summary>The references being followed, innermost on top, each with the document its target is in.</summary>
     private readonly Stack<(JsonValue Target, SchemaDocument Document)> refs = new();
 
-    /// <summary>The addresses of each file's schemas, by the file's root.</summary>
-    private readonly Dictionary<JsonValue, SchemaAddresses> addresses = new(ReferenceEqualityComparer.Instance);
+    /// <summary>The addresses of the files' schemas.</summary>
+    private readonly SchemaAddressBook book = new();
 
     /// <summary>
     /// The schemas that allow null only by OpenAPI 3.0's <c>nullable</c>: the warning that it is ignored, and whether its text surely allows null there
@@ -175,7 +175,7 @@ internal sealed class DeclaredSchema
                 read.Add(document.File);
             return files.Loaded(file);
         },
-        Addresses);
+        book);
 
     /// <summary>The place of the schema being read.</summary>
     private SchemaPlace Here => new(Current, draft, home);
@@ -499,14 +499,6 @@ internal sealed class DeclaredSchema
         var problem = ConfigCodes.UnreadDialect.At(location, message);
         if (!problems.Contains(problem))
             problems.Add(problem);
-    }
-
-    /// <summary>The addresses of the schemas in <paramref name="document"/>.</summary>
-    private SchemaAddresses Addresses(SchemaDocument document)
-    {
-        if (!addresses.TryGetValue(document.Root, out var known))
-            addresses[document.Root] = known = new SchemaAddresses(document.Root, document.File);
-        return known;
     }
 
     /// <summary><see cref="Node"/>'s schema, read by <see cref="draft"/>.</summary>
@@ -1110,14 +1102,19 @@ internal sealed class DeclaredSchema
             var name = Uri.UnescapeDataString(location);
             if (from.Inside)
                 return Doubtful(at, target, $" from a schema with an address of its own (\"{SchemaAddresses.Name(from.Draft)}\"), which a file is found from", "Remove that address, or write the schema where the reference is.");
-            if (!SharePath.Is(name) && !SchemaDialects.IsOpenApi(draft) && Addresses(document).Holds(location, Path.GetFullPath(Path.Combine(folder, name)) == Path.GetFullPath(document.File)))
-                return Doubtful(at, target, ", which is the address of a schema in the same file too", "Refer to that schema by a pointer, such as #/$defs/person, or give the file another name.");
+            if (!SharePath.Is(name) && !SchemaDialects.IsOpenApi(draft)
+                && from.Way.Holds(reference.Value, location, Path.GetFullPath(Path.Combine(folder, name)), from.Addresses, book) is { } holder)
+            {
+                return ReferenceEquals(holder, from.Way)
+                    ? Doubtful(at, target, ", which is the address of a schema in the same file too", "Refer to that schema by a pointer, such as #/$defs/person, or give the file another name.")
+                    : Doubtful(at, target, $", which is the address of a schema in {files.Relative(holder.File)} too", "Refer to that schema by its file and a pointer, such as plan.json#/$defs/person, or give the file another name.");
+            }
 
             // Relative to the folder of the document it is written in: a schema file's, or the config file's.
             if (files.Load(folder, name, at, location, byUser: false) is not { } loaded)
                 return null;
             read.Add(loaded.File);
-            (document, from) = (loaded, SchemaHome.Of(loaded, draft));
+            (document, from) = (loaded, from.On(loaded, location, draft));
         }
 
         if (from.Doubt is { } doubt)
@@ -1130,7 +1127,7 @@ internal sealed class DeclaredSchema
             return null;
         }
 
-        if (!SchemaDialects.IsOpenApi(from.Draft) && Addresses(document).Shared(from.Address))
+        if (!SchemaDialects.IsOpenApi(from.Draft) && book.Shares(from))
             return Doubtful(at, target, " from an address two schemas of the file have, so where the pointer starts isn't sure", "Give each schema an address of its own, or none.");
         if (refs.Any(r => ReferenceEquals(r.Target, value)))
         {

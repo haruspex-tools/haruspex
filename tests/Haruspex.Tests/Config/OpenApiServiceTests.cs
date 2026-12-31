@@ -194,6 +194,12 @@ public class OpenApiServiceTests
         Assert.Equal(presence, Code(declared).Presence);
     }
 
+    [Theory]
+    [InlineData("""{ "$defs": { "x": { "$id": "g.json" } }, "$ref": "h.json" }""", "{ \"$ref\": \"g.json\" }", "gateway.json")]
+    [InlineData("""{ "$id": "https://plans.example/gateway.json", "$ref": "h.json" }""", """{ "$defs": { "x": { "$id": "https://plans.example/g.json" } }, "$ref": "g.json" }""", "the same file")]
+    public void An_unlisted_schema_that_reaches_a_file_named_by_the_address_of_one_on_the_way_is_unknown(string schema, string h, string where) =>
+        Assert.Contains($"{where} too, and haruspex doesn't choose", Unlisted(schema, ("h.json", h), ("g.json", """{ "type": "string" }""")).Unknown, StringComparison.Ordinal);
+
     /// <summary>
     /// A reference haruspex doesn't follow may apply a schema that says a key is only written: here 2019-09's <c>$recursiveRef</c> applies the root to
     /// <c>code</c>, and the root says so, so that a reply leaves the key out.

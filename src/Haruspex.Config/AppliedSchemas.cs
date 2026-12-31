@@ -6,10 +6,17 @@ namespace Haruspex.Config;
 /// </summary>
 /// <param name="into">The place of a schema, given the place of the one that holds it and the steps from that to it.</param>
 /// <param name="refer">What a <c>$ref</c>, or a keyword like it, applies; null for nothing.</param>
+/// <param name="way">How a schema's file was reached, as text: a reference in the same schema may mean another schema by another way (<see cref="SchemaWay"/>).</param>
 /// <param name="check">Refuses a schema that can't be asked, by throwing.</param>
 internal sealed class AppliedSchemas<TPlace>(
-    Func<TPlace, string[], JsonObjectValue, TPlace> into, Func<Applied<TPlace>, JsonMember, Applied<TPlace>?> refer, Action<Applied<TPlace>>? check = null)
+    Func<TPlace, string[], JsonObjectValue, TPlace> into, Func<Applied<TPlace>, JsonMember, Applied<TPlace>?> refer, Func<TPlace, string> way, Action<Applied<TPlace>>? check = null)
 {
+    /// <summary>
+    /// How many ways to one schema are followed. A file that gives itself a relative address and is reached again from itself has another each time, without
+    /// end, so past this the schema counts as <see cref="Unknown"/>.
+    /// </summary>
+    private const int MostWays = 8;
+
     /// <summary>A schema that can't be read, which may say anything: that the value, or any key or item in it, is only read or only written.</summary>
     public static readonly JsonObjectValue Unknown = new(
         [new JsonMember("readOnly", new JsonOtherValue(System.Text.Json.JsonTokenType.True, "true", 0, 0), 0, 0), new JsonMember("writeOnly", new JsonOtherValue(System.Text.Json.JsonTokenType.True, "true", 0, 0), 0, 0)], 0, 0);
@@ -34,12 +41,20 @@ internal sealed class AppliedSchemas<TPlace>(
     public List<Applied<TPlace>> Applying(IEnumerable<Applied<TPlace>> schemas)
     {
         var all = new List<Applied<TPlace>>();
-        var seen = new HashSet<JsonObjectValue>(ReferenceEqualityComparer.Instance);
+        var seen = new Dictionary<JsonObjectValue, HashSet<string>>(ReferenceEqualityComparer.Instance);
         var next = new Stack<Applied<TPlace>>(schemas.Reverse());
         while (next.TryPop(out var applied))
         {
-            if (!seen.Add(applied.Schema))
+            if (!seen.TryGetValue(applied.Schema, out var ways))
+                seen[applied.Schema] = ways = new HashSet<string>(StringComparer.Ordinal);
+            if (!ways.Add(way(applied.Place)))
                 continue;
+            if (ways.Count > MostWays)
+            {
+                all.Add(applied with { Schema = Unknown });
+                continue;
+            }
+
             all.Add(applied);
             check?.Invoke(applied);
             foreach (var member in applied.Schema.Members)

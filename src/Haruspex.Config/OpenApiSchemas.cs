@@ -59,8 +59,8 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
     /// <summary>The references being followed, innermost on top: a reference to one of them is a recursive schema.</summary>
     private readonly Stack<string> refs = new();
 
-    /// <summary>The addresses of each document's schemas, by the document's root.</summary>
-    private readonly Dictionary<JsonValue, SchemaAddresses> addresses = new(ReferenceEqualityComparer.Instance);
+    /// <summary>The addresses of the documents' schemas.</summary>
+    private readonly SchemaAddressBook book = new();
 
     private int written;
 
@@ -69,7 +69,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
 
     /// <summary>Which schemas apply to a value.</summary>
     private AppliedSchemas<OpenApiPlace> Applying => field ??= new(
-        (place, steps, _) => place with { Pointer = steps.Aggregate(place.Pointer, Child) }, Refer, applied => Check(applied.Schema, applied.Place.Document, applied.Place.Pointer));
+        (place, steps, _) => place with { Pointer = steps.Aggregate(place.Pointer, Child) }, Refer, place => place.Document.Way.Key(), applied => Check(applied.Schema, applied.Place.Document, applied.Place.Pointer));
 
     /// <summary>The documents a rewritten schema read, by key, the one it starts in included.</summary>
     public SortedSet<string> Files { get; } = new(StringComparer.Ordinal);
@@ -377,8 +377,9 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             if (!OpenApiDocuments.IsUrl(document.Key) && SharePath.Is(Uri.UnescapeDataString(location)))
                 throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} names a share or a device, where haruspex looks only for what the config file or the command line names");
             var key = Locate(location, document);
-            if (!document.Is30 && Addresses(document).Holds(SchemaAddresses.Split(reference.Value).Location, key == document.Key))
-                throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} is the address of a schema in the same file too, and haruspex doesn't choose");
+            var addresses = document.Way.OfRoot();
+            if (!document.Is30 && document.Way.Holds(reference, location, key, addresses, book) is { } holder)
+                throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} is the address of a schema in {(ReferenceEquals(holder.Root, document.Root) ? "the same file" : documents.Shown(holder.File))} too, and haruspex doesn't choose");
             var at = new JsonLocation(document.Key, pointer, reference.Line, reference.Column);
 
             // http is fetched only from this machine, and only where the config file names it or a document already on this machine
@@ -386,6 +387,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             if (OpenApiDocuments.IsUrl(key) && new Uri(key).Scheme == Uri.UriSchemeHttp && !(OpenApiDocuments.IsUrl(document.Key) && new Uri(document.Key) is { Scheme: "http", IsLoopback: true }))
                 throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} names {key}, over http, which haruspex fetches only where the config file names it");
             target = open(key, at, document) ?? throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} names a document that can't be read");
+            target = target with { Reached = document.Way.On(target.Key, target.Root, location, addresses) };
         }
 
         var passed = new List<(JsonValue Value, string Pointer)>();
@@ -458,13 +460,6 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
     /// <summary>The keyword that gives a schema an address of its own: <c>$id</c>, or in a schema file the one its draft has.</summary>
     private static JsonMember? Address(JsonObjectValue schema, OpenApiDocument document, string pointer) =>
         document.IsSchemaFile ? SchemaAddresses.Keyword(schema, SchemaDialects.At(document.Root, pointer).Draft) : schema.Members.LastOrDefault(m => m.Name == "$id");
-
-    private SchemaAddresses Addresses(OpenApiDocument document)
-    {
-        if (!addresses.TryGetValue(document.Root, out var known))
-            addresses[document.Root] = known = new SchemaAddresses(document.Root, document.Key);
-        return known;
-    }
 
     /// <summary>A location a reference writes, as a key: a URL resolved against a document fetched, or a full path against a file's folder.</summary>
     public static string Locate(string location, OpenApiDocument document)
