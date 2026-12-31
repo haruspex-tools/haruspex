@@ -198,16 +198,27 @@ public class XmlTests
 
     [Theory]
     [InlineData("p.spec.Value('(/a)[1]', 'int')")]
-    [InlineData("(p.spec).VALUE('(/a)[1]', 'int')")]
-    [InlineData("@draft.Exist('/a')")]
-    [InlineData("CAST(N'<a/>' AS xml).Query('/a')")]
     [InlineData("spec.Value('(/a)[1]', 'int')")]
-    public void A_method_named_in_another_case_is_unknown(string call)
+    public void A_method_of_a_column_named_in_another_case_is_unknown(string call)
     {
-        // The server refuses it (227).
-        var doc = Procedure("@draft xml", $"SELECT {call} AS a FROM shop.product AS p;");
+        // The server refuses it (227), unless a function of that name is there.
+        var doc = Procedure($"SELECT {call} AS a FROM shop.product AS p;");
 
         Assert.StartsWith("unknown: ", Typed(doc, "a"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("(p.spec).VALUE('(/a)[1]', 'int')", "(p.spec).VALUE('…', '…') calls VALUE(), no method of xml, which SQL Server refuses (error 227)")]
+    [InlineData("@draft.Exist('/a')", "@draft.Exist('…') calls Exist(), no method of xml, which SQL Server refuses (error 227)")]
+    [InlineData("CAST(N'<a/>' AS xml).Query('/a')", "CAST(N'…' AS xml).Query('…') calls Query(), no method of xml, which SQL Server refuses (error 227)")]
+    [InlineData("p.spec.value('(/a)[1]', @draft)", "p.spec.value('…', @draft) gives value() @draft, no string literal, which SQL Server refuses (error 8172, unless it finds another error first)")]
+    [InlineData("CAST(p.name AS nvarchar(40)).value('(/a)[1]', 'int')", "CAST(p.name AS nvarchar(40)).value('…', '…') calls a method of nvarchar(40), a type with none, which SQL Server refuses (error 258)")]
+    public void A_method_the_server_refuses_refuses_its_procedure(string call, string why)
+    {
+        // Each error, and the order they come in: RefusedXmlMethodObservationTests.
+        var doc = Procedure("@draft xml", $"SELECT {call} AS a FROM shop.product AS p;");
+
+        Assert.Contains(doc.Unknowns, u => u.Detail.StartsWith($"shop.p: {why}, so the procedure cannot be created;", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -251,15 +262,6 @@ public class XmlTests
         Assert.Equal(type, Typer.XmlValueType(written)?.Text);
 
     [Fact]
-    public void Value_with_an_argument_that_is_no_literal_is_unknown()
-    {
-        // Xml_methods_take_only_literal_arguments: the server refuses the procedure.
-        var doc = Procedure("DECLARE @t nvarchar(10) = N'int'; SELECT p.spec.value('(/a)[1]', @t) AS a FROM shop.product AS p;");
-
-        Assert.StartsWith("unknown: ", Typed(doc, "a"), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void Exist_is_a_bit_null_only_where_the_xml_may_be()
     {
         // Xml_exist_is_a_bit_null_exactly_when_the_xml_is.
@@ -268,14 +270,6 @@ public class XmlTests
         Assert.Equal("boolean bit", Typed(doc, "a"));
         Assert.Empty(Field(doc, "a").NullableBecause);
         Assert.Equal([IrNullRule.NullableColumn], Rules(doc, "b"));
-    }
-
-    [Fact]
-    public void A_method_of_a_value_that_is_not_xml_is_unknown()
-    {
-        var doc = Procedure("SELECT CAST(p.name AS nvarchar(40)).value('(/a)[1]', 'int') AS a FROM shop.product AS p;");
-
-        Assert.StartsWith("unknown: ", Typed(doc, "a"), StringComparison.Ordinal);
     }
 
     // ---- schema collections ----------------------------------------------------------------------------------------------

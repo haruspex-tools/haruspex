@@ -10,7 +10,7 @@ namespace Haruspex.DifferentialTests;
 /// </summary>
 public class XmlMethodCallObservationTests(SqlServerFixture server)
 {
-    private const string Schema =
+    internal const string Schema =
         """
         CREATE TABLE dbo.g (id int NOT NULL PRIMARY KEY, x xml NULL, n nvarchar(50) NULL, d date NULL);
         GO
@@ -49,8 +49,8 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         "SELECT {A}.n.value('(/a)[1]', 'int') AS z, ABS({A}.d) AS y FROM dbo.g AS {A};", "SELECT {A}.x.VALUE('(/a)[1]', 'int') AS z, ABS({A}.d) AS y FROM dbo.g AS {A};",
         "SELECT (SELECT MAX({A}.x.value('(/a)[1]', 'int')) FROM dbo.h AS {A}) AS z, ABS({A}.d) AS y FROM dbo.g AS {A};",
         "SELECT ABS({A}.d) AS y FROM dbo.g AS {A} CROSS APPLY (SELECT {A}.x.value('(/a)[1]', 'int') AS z FROM dbo.h AS {A}) AS r;", "SELECT x.value('(/a)[1]', 'int') AS z, ABS(d) AS y FROM dbo.g;",
-        "SELECT {A}.x.value('/a', 'int') AS z, ABS({A}.d) AS y FROM dbo.g AS {A};", "SELECT {A}.x.value('(/a)[1]', 'varchar(9000)') AS z, ABS({A}.d) AS y FROM dbo.g AS {A};", "SELECT {A}.x.exist('/a[') AS z, ABS({A}.d) AS y FROM dbo.g AS {A};",
-        "SELECT {A}.x.query('(/a/@k)[1]') AS z, ABS({A}.d) AS y FROM dbo.g AS {A};", "CREATE TABLE #t (x xml NULL, d date NULL); SELECT {A}.x.value('(/a)[1]', 'int') AS z, ABS({A}.d) AS y FROM #t AS {A};",
+        "SELECT {A}.x.exist('/a[') AS z, ABS({A}.d) AS y FROM dbo.g AS {A};",
+        "CREATE TABLE #t (x xml NULL, d date NULL); SELECT {A}.x.value('(/a)[1]', 'int') AS z, ABS({A}.d) AS y FROM #t AS {A};",
         "SELECT {A}.x.value('/a/@k', 'int') AS z, ABS({A}.d) AS y FROM dbo.g AS {A};", "CREATE TABLE #t (id int NULL); SELECT {A}.x.value('(/a)[1]', 'int') AS z, ABS({A}.d) AS y FROM dbo.g AS {A};",
         "ALTER TABLE dbo.g ADD e int NULL; SELECT {A}.x.value('(/a)[1]', 'int') AS z, ABS({A}.d) AS y FROM dbo.g AS {A};",
     ];
@@ -192,7 +192,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         Assert.Equal(1, await Read($"SELECT t.c.value('.', 'int') FROM dbo.g AS {alias} CROSS APPLY {alias}.x.nodes('/a') AS t(c);"));
     }
 
-    /// <summary>What the server refuses for how a method, its path or a node's column is written, beside another fault, with the error it gives first.</summary>
+    /// <summary>What the server refuses for how a path or a node's column is written, beside another fault, with the error it gives first.</summary>
     private static readonly (string Statement, string Error)[] Refused =
     [
         // A node's column, which only a method reads.
@@ -205,13 +205,9 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         ("SELECT ABS(g.d) AS y FROM dbo.g AS g CROSS APPLY g.x.nodes('/a') AS t(c) WHERE EXISTS (SELECT 1 FROM dbo.h AS k WHERE EXISTS (SELECT t.*));", "493"), ("SELECT ABS(g.d) AS y FROM dbo.g AS g CROSS APPLY g.x.nodes('/a') AS t(c) CROSS APPLY (SELECT t.*) AS q;", "493"),
         ("SELECT ABS(g.d) AS y FROM dbo.g AS g CROSS APPLY g.x.nodes('/a') AS t(c) WHERE 1 IN (SELECT t.*);", "493"),
 
-        // Where the server takes no method.
-        ("SELECT 1 AS z FROM dbo.g AS g GROUP BY (g.x).value('(/a)[1]', 'int') ORDER BY 1 + 1;", "4148"), ("SELECT ABS(MAX(g.d)) AS z FROM dbo.g AS g GROUP BY GROUPING SETS (((g.x).exist('/a')), ());", "4148"),
-        ("SELECT ABS(MAX(g.d)) AS z FROM dbo.g AS g GROUP BY ISNULL((g.x).value('(/a)[1]', 'int'), 1);", "4148"), ("DECLARE @x xml, @d date; PRINT @x.value('(/a)[1]', 'int'); PRINT ABS(@d);", "2722"),
-
-        // A path of another space, or too long a number, and a type value() doesn't take.
+        // A path of another space, or too long a number.
         ("SELECT (g.x).exist(N'/a\u00A0') AS z, ABS(g.d) AS y FROM dbo.g AS g;", "2333"), ("SELECT (g.x).exist(N'/a\u3000') AS z, ABS(g.d) AS y FROM dbo.g AS g;", "2222"),
-        ("SELECT (g.x).exist('/a[10000000000000000000000000000]') AS z, ABS(g.d) AS y FROM dbo.g AS g;", "2342"), ("SELECT (g.x).value('(/a)[1]', 'image') AS z, ABS(g.d) AS y FROM dbo.g AS g;", "9500"),
+        ("SELECT (g.x).exist('/a[10000000000000000000000000000]') AS z, ABS(g.d) AS y FROM dbo.g AS g;", "2342"),
     ];
 
     /// <summary>What the server refuses for the type a method gives, beside another fault, and what it takes of a path.</summary>
@@ -230,7 +226,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
     [Theory]
     [InlineData(100)]
     [InlineData(170)]
-    public async Task A_method_refused_where_or_as_it_is_written_leaves_its_module_unsaid_and_any_other_has_its_type(int level)
+    public async Task A_path_or_a_node_s_column_the_server_refuses_leaves_its_module_unsaid_and_any_method_has_its_type(int level)
     {
         await using var scratch = await server.ScratchAsync();
         await using var session = await Created(scratch, level);
@@ -243,7 +239,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
     }
 
     [Fact]
-    public async Task Nodes_without_one_column_in_its_list_leaves_its_statement_unsaid()
+    public async Task Nodes_without_a_column_list_leaves_its_statement_unsaid()
     {
         await using var scratch = await server.ScratchAsync();
         await using var session = await Created(scratch, 170);
@@ -254,7 +250,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
 
         var errors = await First(session, statements);
         Assert.True(errors is ["8159", null, "206"], string.Join(' ', errors));
-        Assert.True(Said(statements, 170) is [null, null, { Error: "206", Hedged: false }]);
+        Assert.True(Said(statements, 170) is [{ Error: "8159", Hedged: false }, null, { Error: "206", Hedged: false }]);
     }
 
     [Fact]
@@ -295,15 +291,20 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
     }
 
     /// <summary>What haruspex says a module is refused with, and whether it allows for another error first.</summary>
-    private sealed record Claim(string Error, bool Hedged);
+    internal sealed record Claim(string Error, bool Hedged);
 
-    private static bool Holds(Claim claim, string? error) => claim.Hedged ? error is not null : claim.Error == error;
+    internal static bool Holds(Claim claim, string? error) => claim.Hedged ? error is not null : claim.Error == error;
 
-    private static List<Claim?> Said(IReadOnlyList<string> statements, int level)
+    /// <summary>What haruspex says of each statement in a procedure of its own.</summary>
+    /// <param name="statements">The statements.</param>
+    /// <param name="level">The compatibility level.</param>
+    /// <param name="more">A batch the project has beside its tables, or null.</param>
+    internal static List<Claim?> Said(IReadOnlyList<string> statements, int level, string? more = null)
     {
         var definitions = statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")).ToList();
-        var messages = RefusedModules.Messages(Schema, definitions, level).ToDictionary(m => m[..m.IndexOf(':', StringComparison.Ordinal)]);
-        var errors = RefusedModules.Warned(Schema, definitions, level);
+        var schema = more is null ? Schema : $"{Schema}\nGO\n{more}";
+        var messages = RefusedModules.Messages(schema, definitions, level).ToDictionary(m => m[..m.IndexOf(':', StringComparison.Ordinal)]);
+        var errors = RefusedModules.Warned(schema, definitions, level);
         return
         [
             .. statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")).Select(name =>
@@ -311,7 +312,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         ];
     }
 
-    private static async Task<DatabaseSession> Created(ScratchDatabase scratch, int level)
+    internal static async Task<DatabaseSession> Created(ScratchDatabase scratch, int level)
     {
         var token = TestContext.Current.CancellationToken;
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
@@ -320,7 +321,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         return await scratch.SessionAsync(token);
     }
 
-    private static async Task<List<string?>> First(DatabaseSession session, IReadOnlyList<string> statements)
+    internal static async Task<List<string?>> First(DatabaseSession session, IReadOnlyList<string> statements)
     {
         var errors = new List<string?>();
         foreach (var statement in statements)

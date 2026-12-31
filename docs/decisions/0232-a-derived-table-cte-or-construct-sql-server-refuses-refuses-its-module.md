@@ -102,10 +102,11 @@ observed: `XmlMethodCallObservationTests`). Counted as a name that may be missin
 - *What stays unsure, because a function there is what the server calls:* a method of a column that isn't `xml`, a name in another case, such as `VALUE`, and a source whose name a
   nearer one without the column hides. So neither 258 nor 227 is said of `g.x`.
 - *What else stays unsure:* a column written alone, `x.value(…)`, which may be a function in the schema `x`; `xml` with a schema collection, where a path as simple as `/a[2]` is refused
-  (9314); `query()` of an attribute (2396); a column of a view, derived table, CTE, table variable or temporary table, whose 327 comes only when it runs; any body that makes, alters or drops a table;
+  (9314); a column of a view, derived table, CTE, table variable or temporary table, whose 327 comes only when it runs; any body that makes, alters or drops a table;
   and a method of any other type.
-- *What the server refuses for where it stands stays unsure too:* a method in `GROUP BY` (4148), however deep, or in `PRINT` (2722); a node's column that anything but a method
-  reads (493, or 525 in a conversion), one that a star selects among them; and a `value()` of `text`, `ntext` or `image` (9500).
+- *What the server surely refuses the call itself for* names nothing that may be missing either, and is warned of by its own error
+  ([decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). A node's column that anything but a method reads stays unsure (493, or 525 in a conversion), one that a
+  star selects among them.
 - *What the call gives has its type:* what `value()` names, a `bit` for `exist()` and `xml` for `query()`. So what the server refuses for that type is said as it is of a column: 8117 for
   `MAX` of an `exist()`, or 206 for an `int` beside a date (`OperandTypes`; observed: `OperandTypeObservationTests`).
 - `QUOTED_IDENTIFIER` and `ANSI_NULLS` change nothing at CREATE: a module made with either off is created, and its call fails when it runs (1934).

@@ -24,6 +24,7 @@ internal sealed class XmlMethodReads(DatabaseModel model, Binder binder)
 {
     private readonly HashSet<TSqlFragment> there = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<TSqlFragment> refused = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<TSqlFragment> known = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<ScalarExpression> instances = new(ReferenceEqualityComparer.Instance);
     private readonly bool observed = ModuleRefusal.ObservedAt(model.CompatibilityLevel);
 
@@ -45,16 +46,17 @@ internal sealed class XmlMethodReads(DatabaseModel model, Binder binder)
         return !refused.Contains(call) && IsTaken(call, scope) && there.Add(call) && call.CallTarget is MultiPartIdentifierCallTarget;
     }
 
-    /// <summary>
-    /// Leaves out every call in <paramref name="clause"/>, a <c>GROUP BY</c> or a <c>PRINT</c>, in which the server takes none (4148 and 2722, observed: <c>XmlMethodCallObservationTests</c>).
-    /// </summary>
-    /// <param name="clause">The clause, before it is gone through, or null for none.</param>
-    public void Refuse(TSqlFragment? clause)
+    /// <summary>Takes a call the server surely refuses, by its own error, for one that names nothing that may be missing.</summary>
+    /// <param name="call">A <see cref="FunctionCall"/>, or a <c>nodes()</c> in <c>FROM</c>.</param>
+    public void Know(TSqlFragment call)
     {
-        var calls = new Calls();
-        clause?.Accept(calls);
-        refused.UnionWith(calls.Found);
+        known.Add(call);
+        there.Add(call);
     }
+
+    /// <summary>Leaves a call out, since the server may refuse it for what isn't worked out.</summary>
+    /// <param name="call">A call.</param>
+    public void Leave(FunctionCall call) => refused.Add(call);
 
     /// <summary>
     /// Leaves out a <c>nodes()</c> whose column is read by anything but a method: the server refuses that (493, or 525 in a conversion), but for <c>IS NULL</c>.
@@ -89,14 +91,14 @@ internal sealed class XmlMethodReads(DatabaseModel model, Binder binder)
         }
     }
 
-    /// <summary>The type of a call the server surely takes, as an operand: what <c>value()</c> names, a <c>bit</c> or an <c>xml</c>. Null for any other.</summary>
+    /// <summary>The type of a call the server surely takes, or refuses only for its path, as an operand: what <c>value()</c> names, a <c>bit</c> or an <c>xml</c>. Null for any other.</summary>
     /// <param name="call">A call.</param>
     /// <param name="scope">The scope it stands in.</param>
     public ScalarType? TypeOf(FunctionCall call, QueryScope scope)
     {
         ArgumentNullException.ThrowIfNull(call);
         ArgumentNullException.ThrowIfNull(scope);
-        return !IsTaken(call, scope) ? null : (XmlMethods.Named(call.FunctionName.Value), call.Parameters) switch
+        return !IsTaken(call, scope, refusedPath: true) ? null : (XmlMethods.Named(call.FunctionName.Value), call.Parameters) switch
         {
             (XmlMethod.Value, [_, StringLiteral type]) => Typer.XmlValueType(type.Value),
             (XmlMethod.Exist, _) => ScalarType.Of(BuiltInType.Bit),
@@ -116,6 +118,8 @@ internal sealed class XmlMethodReads(DatabaseModel model, Binder binder)
 
     private void Leave(XmlNodesCall nodes)
     {
+        if (known.Contains(nodes.Syntax))
+            return;
         refused.Add(nodes.Syntax);
         there.Remove(nodes.Syntax);
     }
@@ -125,18 +129,32 @@ internal sealed class XmlMethodReads(DatabaseModel model, Binder binder)
     private bool IsTaken(XmlNodesCall call) =>
         observed && call is { Columns.Count: 1, Path: [StringLiteral path] } && Nodes(path) != XmlPathNodes.Unread && IsUntyped(call.Target, call.Arguments);
 
-    private bool IsTaken(FunctionCall call, QueryScope scope)
+    /// <summary>Whether the server surely takes <paramref name="call"/>, but for where it stands.</summary>
+    /// <param name="call">A call.</param>
+    /// <param name="scope">The scope it stands in.</param>
+    /// <param name="refusedPath">Whether one that is refused for its path counts too (2389, 2396).</param>
+    public bool IsTaken(FunctionCall call, QueryScope scope, bool refusedPath = false)
     {
         if (!observed || CallClauses.Of(call) != Clause.None)
             return false;
         var takes = (XmlMethods.Named(call.FunctionName.Value), call.Parameters) switch
         {
-            (XmlMethod.Value, [StringLiteral path, StringLiteral type]) => Nodes(path) == XmlPathNodes.One && Typer.XmlValueType(type.Value) is { } given && !given.Type.IsAnyOf(BuiltInType.Text, BuiltInType.NText, BuiltInType.Image) && SurelyCreatedTable.HasValidArguments(given),
+            (XmlMethod.Value, [StringLiteral path, StringLiteral type]) => (Nodes(path) == XmlPathNodes.One || (refusedPath && Nodes(path) == XmlPathNodes.Several)) && Typer.XmlValueType(type.Value) is { } given && !given.Type.IsAnyOf(BuiltInType.Text, BuiltInType.NText, BuiltInType.Image) && SurelyCreatedTable.HasValidArguments(given),
             (XmlMethod.Exist, [StringLiteral path]) => Nodes(path) != XmlPathNodes.Unread,
-            (XmlMethod.Query, [StringLiteral path]) => Nodes(path) != XmlPathNodes.Unread && !UntypedXmlPath.HasAttribute(path.Value),
+            (XmlMethod.Query, [StringLiteral path]) => Nodes(path) != XmlPathNodes.Unread && (refusedPath || !UntypedXmlPath.HasAttribute(path.Value)),
             _ => false,
         };
-        return takes && call.CallTarget switch
+        return takes && IsOnUntyped(call, scope);
+    }
+
+    /// <summary>Whether <paramref name="call"/> is of an instance that is surely <c>xml</c> without a schema collection.</summary>
+    /// <param name="call">A call.</param>
+    /// <param name="scope">The scope it stands in.</param>
+    public bool IsOnUntyped(FunctionCall call, QueryScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        ArgumentNullException.ThrowIfNull(scope);
+        return call.CallTarget switch
         {
             ExpressionCallTarget { Expression: var instance } => IsUntyped(instance, scope),
             MultiPartIdentifierCallTarget { MultiPartIdentifier: { Count: 2 } parts } => Typer.AsColumn(parts) is { } column && IsUntyped(column, scope),
@@ -145,7 +163,9 @@ internal sealed class XmlMethodReads(DatabaseModel model, Binder binder)
     }
 
     /// <summary>Whether an instance is surely <c>xml</c> without a schema collection.</summary>
-    private bool IsUntyped(ScalarExpression instance, QueryScope scope) => instance switch
+    /// <param name="instance">What a method is called on.</param>
+    /// <param name="scope">The scope it stands in.</param>
+    public bool IsUntyped(ScalarExpression instance, QueryScope scope) => instance switch
     {
         ParenthesisExpression { Expression: var inner } => IsUntyped(inner, scope),
         VariableReference variable => Binder.Resolve(variable, scope.Names) switch
@@ -160,7 +180,7 @@ internal sealed class XmlMethodReads(DatabaseModel model, Binder binder)
         ColumnReferenceExpression column => binder.Resolve(column, scope) switch
         {
             TableColumn { Column: { Type: var type, ComputedExpression: null } } => IsUntyped(type),
-            RelationColumn { Relation: XmlNodesCall nodes } => IsTaken(nodes),
+            RelationColumn { Relation: XmlNodesCall nodes } => known.Contains(nodes.Syntax) || IsTaken(nodes),
             _ => false,
         },
         _ => false,
@@ -169,13 +189,7 @@ internal sealed class XmlMethodReads(DatabaseModel model, Binder binder)
     private static bool IsUntyped(SqlType? type) => type is { Kind: SqlTypeKind.Xml, Collection: null };
 
     /// <summary>What a path finds, where the server reads it as it is written: in the database's code page, and without a namespace that a <c>WITH XMLNAMESPACES</c> gives it.</summary>
-    private XmlPathNodes Nodes(StringLiteral path) =>
+    /// <param name="path">A method's path.</param>
+    public XmlPathNodes Nodes(StringLiteral path) =>
         path.Collation is null && Typer.OtherText(model, path) is null && !Typer.UsesXmlNamespaces(path) ? UntypedXmlPath.Nodes(path.Value) : XmlPathNodes.Unread;
-
-    private sealed class Calls : TSqlFragmentVisitor
-    {
-        public List<FunctionCall> Found { get; } = [];
-
-        public override void Visit(FunctionCall node) => Found.Add(node);
-    }
 }

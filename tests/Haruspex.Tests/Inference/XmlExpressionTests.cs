@@ -16,6 +16,10 @@ public class XmlExpressionTests
         GO
         CREATE TABLE shop.shape (sku varchar(5) NOT NULL, size varchar(3) NULL);
         GO
+        CREATE XML SCHEMA COLLECTION shop.sheets AS N'<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"><xsd:element name="spec" type="xsd:string"/></xsd:schema>';
+        GO
+        CREATE TABLE shop.stall (stall_id int NOT NULL PRIMARY KEY, sheet xml(shop.sheets) NOT NULL);
+        GO
         """;
 
     private static IrDocument Procedure(string body) =>
@@ -111,12 +115,24 @@ public class XmlExpressionTests
     }
 
     [Theory]
-    [InlineData("CROSS APPLY p.spec.nodes('/spec') AS n(c, d)", "(8159)")]
-    [InlineData("CROSS APPLY p.spec.nodes(N'/spec' + N'') AS n(c)", "(8172)")]
-    [InlineData("CROSS APPLY p.name.nodes('/spec') AS n(c)", "(9506)")]
-    public void Nodes_the_server_refuses_is_unknown_with_its_reason(string apply, string error)
+    [InlineData("CROSS APPLY p.spec.nodes('/spec') AS n(c, d)", "p.spec.nodes('…') AS n(c, d) names 2 columns, and nodes() gives one, which SQL Server refuses (error 8159)")]
+    [InlineData("CROSS APPLY p.spec.nodes(N'/spec' + N'') AS n(c)", "p.spec.nodes(N'…' + N'…') AS n(c) gives nodes() N'…' + N'…', no string literal, which SQL Server refuses (error 8172)")]
+    [InlineData("CROSS APPLY p.name.nodes('/spec') AS n(c)", "p.name.nodes('…') AS n(c) calls nodes() on nvarchar(40), which SQL Server refuses (error 9506)")]
+    public void Nodes_the_server_refuses_refuses_its_procedure(string apply, string why)
     {
+        // Each error, and the order they come in: RefusedXmlMethodObservationTests.
         var doc = Procedure($"SELECT n.c.exist('.') AS a FROM shop.product AS p {apply};");
+
+        Assert.Contains(doc.Unknowns, u => u.Detail.StartsWith($"shop.p: {why}, ", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("CROSS APPLY s.sheet.nodes('/spec') AS n(c, d)", "(8159)")]
+    [InlineData("CROSS APPLY s.sheet.nodes(N'/spec' + N'') AS n(c)", "(8172)")]
+    public void Nodes_of_typed_xml_that_the_server_refuses_is_unknown_with_its_reason(string apply, string error)
+    {
+        // What the server finds first in one of typed xml isn't known, so the procedure isn't said to be refused.
+        var doc = Procedure($"SELECT n.c.exist('.') AS a FROM shop.stall AS s {apply};");
 
         Assert.Contains(error, Typed(doc, "a"), StringComparison.Ordinal);
         Assert.Equal(IrUnknownReason.UnsupportedSource, Assert.IsType<IrUnknownType>(Field(doc, "a").Type).Reason);
@@ -141,9 +157,18 @@ public class XmlExpressionTests
     }
 
     [Fact]
-    public void Query_with_a_path_that_is_no_literal_is_unknown()
+    public void Query_with_a_path_that_is_no_literal_refuses_its_procedure()
     {
+        // Another error may come first: a function called query, in a schema spec of a database p.
         var doc = Procedure("DECLARE @path nvarchar(20) = N'/spec'; SELECT p.spec.query(@path) AS a FROM shop.product AS p;");
+
+        Assert.Contains(doc.Unknowns, u => u.Detail.StartsWith("shop.p: p.spec.query(@path) gives query() @path, no string literal, which SQL Server refuses (error 8172, unless it finds another error first)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Query_of_typed_xml_with_a_path_that_is_no_literal_is_unknown()
+    {
+        var doc = Procedure("DECLARE @path nvarchar(20) = N'/spec'; SELECT s.sheet.query(@path) AS a FROM shop.stall AS s;");
 
         Assert.Contains("literal path", Typed(doc, "a"), StringComparison.Ordinal);
     }

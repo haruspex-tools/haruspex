@@ -420,6 +420,104 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
         static bool Rows(string name) => name.StartsWith("TOP", StringComparison.Ordinal) || name.StartsWith("OFFSET", StringComparison.Ordinal) || name.StartsWith("FETCH", StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Without a <c>GROUP BY</c> the first aggregate has the error for a column before it in its own item (8120, 8127), after what the aggregate is refused for itself and before what stands after it. A
+    /// column after it has its error at the item's end.
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(170)]
+    public async Task What_stands_before_the_first_aggregate_is_refused_at_it(int level)
+    {
+        string[] items =
+        [
+            "g.a + MAX(g.a) + ABS(@d)", "MAX(g.a) + g.a + ABS(@d)", "CONCAT(g.a, SUM(g.d), ABS(@d))", "CONCAT(g.a, MAX(ABS(g.d)), ABS(@d))", "CONCAT(ABS(@d), g.a, MAX(g.a))", "CASE WHEN g.a = 1 THEN MAX(g.a) ELSE ABS(@d) END", "CASE WHEN MAX(g.a) = 1 THEN g.a ELSE ABS(@d) END",
+            "CONCAT(g.a, (SELECT MAX(g.a)), ABS(@d))", "CONCAT(g.a, (SELECT MAX(h.k) FROM dbo.h AS h), ABS(@d))", "CONCAT((SELECT COUNT(*) FROM dbo.h AS h WHERE h.k = g.a), MAX(g.a), ABS(@d))", "CONCAT(g.a, MAX(g.a) OVER (), MAX(g.a), ABS(@d))", "CONCAT(g.a, MAX(g.a) OVER (), ABS(@d))",
+            "CONCAT(ROW_NUMBER() OVER (ORDER BY g.a), MAX(g.a), ABS(@d))", "CONCAT(g.a, COUNT(*), ABS(@d))", "g.a + MAX(g.a)",
+            "CONCAT(g.a, MAX(g.a), @d + @d)", "CONCAT(@d + @d, g.a, MAX(g.a))", "CONCAT(MAX(g.a), g.a, @d + @d)", "CONCAT(g.a, MAX(g.a), CAST(@d AS int))", "CONCAT(CAST(@d AS int), g.a, MAX(g.a))", "CONCAT(MAX(g.a), g.a, CAST(@d AS int))",
+        ];
+        string[] places = ["SELECT {0} AS z FROM dbo.g AS g", "SELECT {0} AS z, ABS(@d) AS y FROM dbo.g AS g", "SELECT 5 AS z FROM dbo.g AS g ORDER BY {0}", "SELECT {0} AS z FROM dbo.g AS g GROUP BY g.id"];
+
+        await RefusedModules.Compared(server, Schema, [.. places.SelectMany(p => items.Select(i => "DECLARE @d date; " + string.Format(CultureInfo.InvariantCulture, p, i)))], level, 0);
+    }
+
+    /// <summary>Once a query is known to be grouped, a column that a subquery in it reads is refused at the end of its own item in the innermost query with it, before what that query looks at next.</summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(170)]
+    public async Task A_column_in_a_subquery_of_a_grouped_query_is_refused_at_the_end_of_its_item_there(int level)
+    {
+        string[] subqueries =
+        [
+            "(SELECT g.a)", "(SELECT MAX(h.k) FROM dbo.h AS h WHERE h.k = g.a)", "(SELECT (SELECT g.a) + ABS(@d))", "(SELECT g.a + ABS(@d))", "(SELECT MAX(g.a))", "(SELECT q.a FROM (SELECT g.a AS a) AS q)", "(SELECT ROW_NUMBER() OVER (ORDER BY g.a) FROM dbo.h AS h)",
+            "(SELECT CASE WHEN 1 = 0 THEN g.a END)", "(SELECT h.k FROM dbo.h AS h WHERE h.k = 1 UNION SELECT g.a)", "(SELECT 1)",
+            "(SELECT ABS(@d) FROM dbo.h AS h WHERE h.k = g.a)", "(SELECT ABS(@d) FROM dbo.h AS h HAVING MAX(h.k) = g.a)", "(SELECT ABS(@d) FROM dbo.h AS h JOIN dbo.h AS r ON r.k = g.a)", "(SELECT g.a FROM dbo.h AS h WHERE h.k = ABS(@d))",
+            "(SELECT 1 FROM dbo.h AS h WHERE h.k = g.a AND @d + @d = 1)", "(SELECT 1 FROM dbo.h AS h JOIN dbo.h AS r ON r.k = g.a JOIN dbo.h AS s ON @d + @d = 1)", "(SELECT 1 FROM dbo.h AS h JOIN dbo.h AS r ON @d + @d = 1 WHERE h.k = g.a)",
+            "(SELECT TOP (1) g.a FROM dbo.h AS h ORDER BY @d + @d)", "(SELECT TOP (1) @d + @d FROM dbo.h AS h ORDER BY g.a)", "(SELECT COUNT(*) FROM (SELECT g.a AS a, @d + @d AS b) AS q)", "(SELECT COUNT(*) FROM (SELECT @d + @d AS a, g.a AS b) AS q)",
+            "(SELECT COUNT(*) FROM (VALUES (g.a, @d + @d)) AS q (a, b))", "(SELECT @d + @d FROM dbo.h AS h WHERE h.k = g.a UNION SELECT 1)", "(SELECT (SELECT ABS(@d) FROM dbo.h AS h WHERE h.k = g.a) + (@d + @d))",
+        ];
+        string[] items = ["CONCAT({0}, ABS(@d))", "CONCAT(ABS(@d), {0})", "CONCAT(g.a, {0}, ABS(@d))", "CASE WHEN EXISTS {0} THEN ABS(@d) END", "CONCAT(MAX(g.a), {0}, ABS(@d))", "SUM(g.a) OVER (ORDER BY {0}) + ABS(@d)"];
+        string[] places = ["SELECT {0} AS z FROM dbo.g AS g GROUP BY g.id", "SELECT 5 AS z FROM dbo.g AS g GROUP BY g.id HAVING {0} IS NULL", "SELECT 5 AS z FROM dbo.g AS g GROUP BY g.id ORDER BY {0}", "SELECT MAX(g.a) AS y, {0} AS z FROM dbo.g AS g", "SELECT {0} AS z FROM dbo.g AS g"];
+
+        // Which of a window's errors comes first isn't told where a subquery in it has another (What_stands_after_an_error_that_goes_unsaid_is_not_surely_refused_first).
+        var statements = from place in places
+                         from item in items
+                         where !(item.Contains(" OVER ", StringComparison.Ordinal) && place.Contains("HAVING", StringComparison.Ordinal))
+                         from subquery in subqueries
+                         where !(item.Contains(" OVER ", StringComparison.Ordinal) && subquery.Contains("@d", StringComparison.Ordinal))
+                         select "DECLARE @d date; " + place.Replace("{0}", item.Replace("{0}", subquery, StringComparison.Ordinal), StringComparison.Ordinal);
+
+        await RefusedModules.Compared(server, Schema, [.. statements], level, 0);
+    }
+
+    /// <summary>
+    /// An aggregate is refused for a subquery in it as the subquery starts, and for an aggregate in it as that one ends (130). That goes unsaid, so what follows isn't called the first.
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(170)]
+    public async Task What_stands_after_a_subquery_or_an_aggregate_in_an_aggregate_is_not_surely_refused_first(int level)
+    {
+        (string Item, string First, bool Hedged)[] items =
+        [
+            ("MAX((SELECT ABS(@d)))", "130", true), ("COUNT((SELECT ABS(@d)))", "130", true), ("MAX(MAX(g.id) + ABS(@d))", "130", true), ("MAX(ISNULL((SELECT 1), ABS(@d)))", "130", true), ("ISNULL(MAX((SELECT 1)), ABS(@d))", "130", true),
+            ("MAX(ABS(@d) + MAX(g.id))", "206", false), ("SUM(MAX(ABS(@d)))", "206", false), ("MAX(ISNULL(ABS(@d), (SELECT 1)))", "206", false), ("MAX((SELECT ABS(@d))) OVER ()", "206", false), ("MAX(MAX(ABS(@d))) OVER ()", "206", false), ("MAX(ABS(@d))", "206", false),
+        ];
+        List<string> statements = [.. items.Select(i => $"DECLARE @d date; SELECT {i.Item} AS z FROM dbo.g AS g;")];
+        await using var scratch = await server.ScratchAsync();
+        await using var session = await XmlMethodCallObservationTests.Created(scratch, level);
+
+        Assert.Equal(items.Select(i => i.First), await XmlMethodCallObservationTests.First(session, statements));
+        Assert.Equal(items.Select(i => (bool?)i.Hedged), XmlMethodCallObservationTests.Said(statements, level).Select(c => c?.Hedged));
+    }
+
+    /// <summary>
+    /// The errors that haruspex doesn't say keep their place, so what follows one isn't called the first: a window function in a <c>WHERE</c> or a <c>HAVING</c> (4108, 8121), an aggregate in a
+    /// <c>WHERE</c> (147), one over the columns of two queries (8124), and a column that the server works away only once it knows that the query is grouped (8120).
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(170)]
+    public async Task What_stands_after_an_error_that_goes_unsaid_is_not_surely_refused_first(int level)
+    {
+        (string Query, string First, bool Hedged)[] queries =
+        [
+            ("SELECT g.id FROM dbo.g AS g WHERE CONCAT(ROW_NUMBER() OVER (ORDER BY g.id), ABS(@d)) = 'a';", "4108", true), ("SELECT g.id FROM dbo.g AS g WHERE CONCAT(ABS(@d), ROW_NUMBER() OVER (ORDER BY g.id)) = 'a';", "206", false),
+            ("SELECT g.id FROM dbo.g AS g GROUP BY g.id HAVING CONCAT(SUM(g.id) OVER (), ABS(@d)) = 'a';", "4108", true), ("SELECT g.id FROM dbo.g AS g GROUP BY g.id HAVING CONCAT(COUNT(g.d) OVER (), ABS(@d)) = 'a';", "8121", true),
+            ("SELECT g.id FROM dbo.g AS g WHERE CONCAT((SELECT MAX(g.id) FROM dbo.h AS h), ABS(@d)) = 'a';", "147", true), ("SELECT g.id FROM dbo.g AS g WHERE CONCAT(ABS(@d), (SELECT MAX(g.id) FROM dbo.h AS h)) = 'a';", "206", false),
+            ("SELECT CONCAT((SELECT MAX(h.id + g.id) FROM dbo.h AS h), ABS(@d)) AS z FROM dbo.g AS g;", "8124", true), ("SELECT CONCAT(ABS(@d), (SELECT MAX(h.id + g.id) FROM dbo.h AS h)) AS z FROM dbo.g AS g;", "206", false),
+            ("SELECT CONCAT(CASE WHEN 1 = 0 THEN g.id END, MAX(g.id), ABS(@d)) AS z FROM dbo.g AS g;", "8120", true), ("SELECT CONCAT(MAX(g.id), CASE WHEN 1 = 0 THEN g.id END, ABS(@d)) AS z FROM dbo.g AS g;", "206", false),
+            ("SELECT SUM(g.id) OVER (ORDER BY (SELECT (SELECT g.d) + ABS(@d))) AS z FROM dbo.g AS g GROUP BY g.id;", "8120", true),
+            ("SELECT SUM(g.id) OVER (ORDER BY (SELECT ABS(@d) FROM dbo.h AS h WHERE h.id = g.id)) AS z FROM dbo.g AS g GROUP BY g.d;", "8120", true),
+        ];
+        List<string> statements = [.. queries.Select(q => $"DECLARE @d date; {q.Query}")];
+        await using var scratch = await server.ScratchAsync();
+        await using var session = await XmlMethodCallObservationTests.Created(scratch, level);
+
+        Assert.Equal(queries.Select(q => q.First), await XmlMethodCallObservationTests.First(session, statements));
+        Assert.Equal(queries.Select(q => (bool?)q.Hedged), XmlMethodCallObservationTests.Said(statements, level).Select(c => c?.Hedged));
+    }
+
     [Theory]
     [InlineData("CREATE FUNCTION dbo.m() RETURNS @r TABLE (a int, a int) AS BEGIN RETURN END;", "2705")]
     [InlineData("CREATE FUNCTION dbo.m() RETURNS @r TABLE (a int, [a ] int) AS BEGIN INSERT @r SELECT m.a, 1 FROM dbo.missing AS m; RETURN END;", "2705")]

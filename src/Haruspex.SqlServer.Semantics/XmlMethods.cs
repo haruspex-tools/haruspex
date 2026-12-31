@@ -24,4 +24,8 @@ public static class XmlMethods
             _ => null,
         };
     }
+
+    /// <summary>Whether this is the name of <c>modify()</c>, matched as the others are.</summary>
+    /// <param name="name">A method's name, as written.</param>
+    public static bool IsModify(string name) => name == "modify";
 }

@@ -34,8 +34,9 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="tables">What refuses a table for more than its expressions.</param>
 /// <param name="rowsets">What refuses a rowset function for its arguments.</param>
 /// <param name="methods">What finds the calls of XML's methods that the server surely takes.</param>
+/// <param name="faults">What refuses a call of one of XML's methods, for how it is written and where it stands.</param>
 /// <param name="checks">The other checks.</param>
-internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, CollationRefusals collations, ColumnReads reads, NameComparison collation, DefinitionRefusals tables, RowsetRefusals rowsets, XmlMethodReads methods, IReadOnlyList<ICreateCheck> checks)
+internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, CollationRefusals collations, ColumnReads reads, NameComparison collation, DefinitionRefusals tables, RowsetRefusals rowsets, XmlMethodReads methods, XmlMethodRefusals faults, IReadOnlyList<ICreateCheck> checks)
 {
     private readonly List<PlacedRefusal> found = [];
     private readonly HashSet<TSqlFragment> unread = new(ReferenceEqualityComparer.Instance);
@@ -154,8 +155,9 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                     Definition(declared, declare, declare.StartOffset);
                 break;
             case PrintStatement or ReturnStatement:
-                methods.Refuse(statement as PrintStatement);
                 Expressions(names, statement);
+                if (statement is PrintStatement print)
+                    faults.Printed(print, At(QueryScope.Empty(null, names)), found);
                 break;
             case SelectStatement { QueryExpression: { } query } select:
                 var whole = binder.Bind(query, null, With(select.WithCtesAndXmlNamespaces, names));
@@ -437,7 +439,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 collations.Enter(whole);
                 compared.Query(whole, exists, found);
                 From(specification.FromClause, bound);
-                methods.Refuse(specification.GroupByClause);
+                faults.Grouped(specification.GroupByClause);
                 foreach (var star in specification.SelectElements.OfType<SelectStarExpression>())
                     methods.Read(star, bound);
                 Expressions(
@@ -449,7 +451,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                         // A name of the select list is that column, before any source's.
                         .. (specification.OrderByClause?.OrderByElements ?? []).Where(e => !StatementNames.NamesSelectListColumn(specification, e.Expression, collation)),
                     ]);
-                groups.Query(whole, exists, found);
+                groups.Query(whole, exists, faults.Paths, found);
                 collations.Distinct(whole, found);
                 var around = QueryScope.Empty(bound.Parent, bound.Names);
                 Top(specification.TopRowFilter, around, bound);
@@ -521,7 +523,12 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         {
             var relation = (source.Target as RelationTarget)?.Relation;
             if (relation is XmlNodesCall nodes)
+            {
                 methods.Read(nodes);
+                if (faults.Check(nodes, At(nodes.Arguments), found))
+                    Expressions(nodes.Arguments, [.. nodes.Path]);
+            }
+
             if (relation is DerivedTable derived)
             {
                 Query(derived.Query);
@@ -587,9 +594,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     private void Check(TSqlFragment node, CreateScope scope)
     {
         reads.Check(node, scope, found);
-        // One that may be a function's is refused in its place where there is such a function, before any other refusal there (327).
-        if (node is FunctionCall call && methods.Read(call, scope.Bound))
-            found.Add(PlacedRefusal.MayBe(call, call.StartOffset));
+        if (node is FunctionCall call)
+            faults.Check(call, scope, found);
         if (node is ColumnReferenceExpression column)
             methods.Read(column, scope.Bound);
 
