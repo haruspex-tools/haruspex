@@ -24,4 +24,16 @@ Every form was run on SQL Server 2022 and 2025. They are among `ModuleForms`, an
 
 *Alternative: list only the refused forms, as `CollationRefusals` does.* A form it doesn't know would then give an untrue warning.
 
-**In the code:** `AcceptedQueries.Alone` in `Haruspex.SqlServer.Inference`. Tested by `RefusedObjectTests` and observed in `RefusedQueryObservationTests`.
+## A path that one call's JSON lacks
+
+A table function is read for each call with that call's arguments, and so is a procedure with its caller's temporary tables. [HAR2102](../diagnostics/HAR2102.md) said of `JSON_VALUE(@j, '$.b')` in such a body that it "is always NULL", though
+only one call sent JSON without the key, and another gets its value.
+
+The warning stays, at the same place, and speaks of "at least one call", which is true of one call and of all. It says "always" where the body gives the same warning with nothing known of its caller: a function is read once more so, only where it
+has such a warning, and a procedure is walked by itself in any case. A procedure that isn't selected isn't walked by itself, so a path over its own JSON is said to fail for "at least one call" where a caller with a temporary table reaches it, which is
+true and says less.
+
+*Alternatives: count the calls.* The number would say nothing more of what to correct, and a call through another function has none that is plain. *Give the warning at the call.* The path is in the function, and a function that passes its argument on has several calls to choose from.
+
+**In the code:** `AcceptedQueries.Alone` and `WarningLog.OfOneCaller` in `Haruspex.SqlServer.Inference`. Tested by `RefusedObjectTests` and `SettledWarningTests`, and observed in `RefusedQueryObservationTests` and
+`TableFunctionObservationTests`.

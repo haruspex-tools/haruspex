@@ -68,9 +68,10 @@ internal sealed partial class Typer
 
         if (found.NeverThere && !masksOnly)
         {
-            summaries.WarnOfNone(InferenceCodes.PathFindsNothing.At(
-                At(call),
-                $"{Text(call)} reads `{path.Prefix(path.Steps.Count)}`, which the JSON there never has ({string.Join("; ", found.Notes)}), so it is always NULL under a lax path and an error under a strict one. Check the path against the JSON's shape or schema."));
+            var (read, why) = ($"{Text(call)} reads `{path.Prefix(path.Steps.Count)}`", string.Join("; ", found.Notes));
+            summaries.WarnOfNone(
+                InferenceCodes.PathFindsNothing.At(At(call), $"{read}, which the JSON there never has ({why}), so it is always NULL under a lax path and an error under a strict one. Check the path against the JSON's shape or schema."),
+                InferenceCodes.PathFindsNothing.At(At(call), $"{read}, which the JSON of at least one call never has ({why}), so for that call it is NULL under a lax path and an error under a strict one. Check the path against the JSON's shape or schema."));
         }
 
         return (path, found);
