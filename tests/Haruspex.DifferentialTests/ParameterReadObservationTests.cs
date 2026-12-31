@@ -12,7 +12,11 @@ namespace Haruspex.DifferentialTests;
 public partial class ParameterReadObservationTests(SqlServerFixture server)
 {
     /// <summary>The outcome of <paramref name="call"/> after <paramref name="setup"/>, as <see cref="CallOutcome.ToString"/> writes it.</summary>
-    private async Task<string> Run(string call, params string[] setup) => (await ObservedCall.Run(server, setup, call)).ToString();
+    private async Task<string> Run(string call, params string[] setup)
+    {
+        await server.NeedsAnyInAsync($"{string.Join('\n', setup)}\n{call}");
+        return (await ObservedCall.Run(server, setup, call)).ToString();
+    }
 
     /// <summary>
     /// <c>OPENJSON … WITH</c> converts a value from its JSON text, as a string is converted: so an integer column takes <c>"3"</c>
@@ -946,6 +950,7 @@ public partial class ParameterReadObservationTests(SqlServerFixture server)
     private async Task AtEachLevel(IEnumerable<string> calls, string outcomes, params string[] setup)
     {
         var token = TestContext.Current.CancellationToken;
+        await server.NeedsAnyInAsync(string.Join('\n', [.. setup, .. calls]));
         await using var scratch = await server.ScratchAsync();
         foreach (var batch in setup)
             await scratch.ExecuteAsync(batch, token);

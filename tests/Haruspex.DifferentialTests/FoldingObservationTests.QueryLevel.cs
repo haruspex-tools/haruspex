@@ -99,11 +99,12 @@ public partial class FoldingObservationTests
             }
         }
 
-        // One stops every query it is given to, and one isn't for this kind of server.
+        // One stops every query it is given to, and one isn't for this kind of server. SQL Server 2022 has neither, and takes the hint for level 170, which it lacks.
+        string[] refused = server.Version == ServerVersion.V2022 ? [] : ["USE HINT('ABORT_QUERY_EXECUTION') error 8778 error 8778", "USE HINT('DISABLE_RESULT_SET_CACHE') error 10715 error 10715"];
         Assert.Equal(
             [
-                "USE HINT('ABORT_QUERY_EXECUTION') error 8778 error 8778", "USE HINT('DISABLE_RESULT_SET_CACHE') error 10715 error 10715", "USE HINT('DISABLE_TSQL_SCALAR_UDF_INLINING')",
-                .. server.Levels(EveryLevel).Select(LevelHint),
+                .. refused, "USE HINT('DISABLE_TSQL_SCALAR_UDF_INLINING')",
+                .. EveryLevel.Select(LevelHint),
             ],
             changed);
     }

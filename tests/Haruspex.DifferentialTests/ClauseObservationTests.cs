@@ -87,6 +87,7 @@ public class ClauseObservationTests(SqlServerFixture server)
     public async Task A_json_constructor_returning_json_is_the_constructor()
     {
         // Each nests as JSON and writes what it writes without the clause; json_objectagg takes no ORDER BY (156).
+        await server.NeedsAsync(ServerFeature.JsonType);
         Assert.Equal(
             """a: {"v":[1,2],"w":{"a":1},"x":[2,1],"y":{"a":1}}""",
             await Select("""

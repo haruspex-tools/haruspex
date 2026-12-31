@@ -217,7 +217,7 @@ public partial class FoldingObservationTests
         {
             await scratch.ExecuteAsync($"CREATE OR ALTER FUNCTION dbo.f(@x int, @y int = 2) RETURNS int {options} AS BEGIN {body} END", token);
             var seen = new List<(int Level, int? Width)>();
-            foreach (var level in Levels)
+            foreach (var level in server.Levels(Levels))
             {
                 await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
                 await using var connection = await scratch.OpenAsync(token);

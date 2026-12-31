@@ -53,15 +53,17 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_column_that_is_only_null_is_typed_as_the_null_literal_is()
     {
+        await server.RequireAsync();
+        var expressions = Expressions.Where(server.HasAllIn).ToArray();
         List<string> queries =
         [
-            .. from expression in Expressions
+            .. from expression in expressions
                from source in Sources
                select $"{Variables}SELECT {Of(expression, "d.n")} AS x FROM {source}",
-            .. from expression in Expressions
+            .. from expression in expressions
                from around in Around
                select $"{Variables}SELECT {string.Format(CultureInfo.InvariantCulture, around, Of(expression, "d.n"))} AS x FROM {Sources[0]}",
-            .. from expression in Expressions
+            .. from expression in expressions
                from around in Around
                select $"{Variables}SELECT {string.Format(CultureInfo.InvariantCulture, around, Of(expression, "NULL"))} AS x",
             .. Whole,
@@ -77,12 +79,12 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
                 .Select(c => $"{level.ToString(CultureInfo.InvariantCulture)} {c.Query.Replace(Variables, "", StringComparison.Ordinal)}: haruspex {c.Haruspex}, SQL Server {c.Server}"));
 
             // What the literal gives, the column does, folded or not. CONCAT counts a character for the column alone, and a minus makes an int of it alone.
-            var column = Expressions.Length * Sources.Length;
-            var literal = column + (Expressions.Length * Around.Length);
-            differences.AddRange(Enumerable.Range(0, Expressions.Length * Around.Length)
+            var column = expressions.Length * Sources.Length;
+            var literal = column + (expressions.Length * Around.Length);
+            differences.AddRange(Enumerable.Range(0, expressions.Length * Around.Length)
                 .Where(i => !queries[literal + i].Contains("CONCAT", StringComparison.Ordinal) && !queries[literal + i].Contains("-(NULL)", StringComparison.Ordinal) && (inferred[column + i] != inferred[literal + i] || types[column + i] != types[literal + i]) && !types[literal + i].StartsWith('!'))
                 .Select(i => $"{level.ToString(CultureInfo.InvariantCulture)} {queries[literal + i].Replace(Variables, "", StringComparison.Ordinal)}: {inferred[literal + i]}, {types[literal + i]}, and of a column {inferred[column + i]}, {types[column + i]}"));
-            var unknown = Expressions.Where((_, i) => inferred[i * Sources.Length] is null && !types[i * Sources.Length].StartsWith('!'));
+            var unknown = expressions.Where((_, i) => inferred[i * Sources.Length] is null && !types[i * Sources.Length].StartsWith('!'));
             differences.AddRange(unknown.Select(e => $"{level.ToString(CultureInfo.InvariantCulture)} haruspex leaves unknown: {e}"));
         }
 
@@ -174,7 +176,8 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
     [Fact]
     public async Task What_is_never_null_over_a_column_that_is_only_null_has_a_value()
     {
-        List<string> queries = [.. Expressions.Select(e => $"{Variables}SELECT {Of(e, "d.n")} AS x FROM {Sources[0]}")];
+        await server.RequireAsync();
+        List<string> queries = [.. Expressions.Where(server.HasAllIn).Select(e => $"{Variables}SELECT {Of(e, "d.n")} AS x FROM {Sources[0]}")];
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
@@ -204,6 +207,9 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
         "@t", "@dt", "@sdt", "@dt2", "@dto", "@u", "@x", "@sv", "@js", "1", "300", "40000", "3000000000", "1.5", "1e0", "'abc'", "N'abc'", "''", "0x01", "$1",
         "(1)", "-1", "1 + 1", "UPPER('ab')",
     ];
+
+    /// <summary>The variables above, without the one whose type 2022 lacks.</summary>
+    private string EachVariable => server.Has(ServerFeature.JsonType) ? EachType : EachType.Replace(", @js json", "", StringComparison.Ordinal);
 
     /// <summary>Functions of the value N.</summary>
     private static readonly string[] Functions =
@@ -242,15 +248,17 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
     [Fact]
     public async Task An_operator_and_a_function_of_null_have_the_types_the_server_gives()
     {
+        await server.RequireAsync();
         string[] expressions = [.. Symbols.SelectMany(o => Beside.SelectMany(b => new[] { $"N {o} {b}", $"{b} {o} N" })), .. Beside.Where(IsNumber).SelectMany(b => new[] { $"ROUND({b}, N)", $"POWER(N, {b})", $"POWER({b}, N)" }), .. Functions];
-        List<string> queries = [.. expressions.SelectMany(e => new[] { $"{EachType} SELECT {Of(e, "NULL")} AS x FROM {Sources[0]}", $"{EachType} SELECT {Of(e, "d.n")} AS x FROM {Sources[0]}" })];
+        expressions = [.. expressions.Where(e => server.HasAllIn(e) && (server.Has(ServerFeature.JsonType) || !e.Contains("@js", StringComparison.Ordinal)))];
+        List<string> queries = [.. expressions.SelectMany(e => new[] { $"{EachVariable} SELECT {Of(e, "NULL")} AS x FROM {Sources[0]}", $"{EachVariable} SELECT {Of(e, "d.n")} AS x FROM {Sources[0]}" })];
         var differences = new List<string>();
         foreach (var level in server.Levels([.. Levels]))
         {
             var types = await DescribedAsync(queries, level);
             var inferred = Inferred(queries, level, out var refused);
             differences.AddRange(Untrue(queries, refused, types));
-            differences.AddRange(queries.Select((q, i) => (Query: q.Replace(EachType, "", StringComparison.Ordinal), Haruspex: inferred[i]?.Sql, Server: types[i]))
+            differences.AddRange(queries.Select((q, i) => (Query: q.Replace(EachVariable, "", StringComparison.Ordinal), Haruspex: inferred[i]?.Sql, Server: types[i]))
                 .Where((c, i) => c.Haruspex is null ? !c.Server.StartsWith('!') && !Untyped.Contains(expressions[i / 2]) : !string.Equals(c.Haruspex, c.Server, StringComparison.OrdinalIgnoreCase))
                 .Select(c => $"{level.ToString(CultureInfo.InvariantCulture)}{c.Query}: haruspex {c.Haruspex ?? "says nothing"}, SQL Server {c.Server}"));
         }

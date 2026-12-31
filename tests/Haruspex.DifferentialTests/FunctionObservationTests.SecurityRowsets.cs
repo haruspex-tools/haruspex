@@ -38,7 +38,7 @@ public partial class FunctionObservationTests
         const string Builtin = "class_desc nvarchar(60) Latin1_General_CI_AS_KS_WS null;permission_name nvarchar(60) Latin1_General_CI_AS_KS_WS null;"
             + "type varchar(4) Latin1_General_CI_AS_KS_WS null;covering_permission_name nvarchar(60) Latin1_General_CI_AS_KS_WS null;"
             + "parent_class_desc nvarchar(60) Latin1_General_CI_AS_KS_WS null;parent_covering_permission_name nvarchar(60) Latin1_General_CI_AS_KS_WS null";
-        Assert.Equal([$"160: {Mine}", $"160: {Builtin}", $"170: {Mine}", $"170: {Builtin}"], described);
+        Assert.Equal(server.Levels(160, 170).SelectMany(level => new[] { $"{level}: {Mine}", $"{level}: {Builtin}" }), described);
     }
 
     /// <summary>A table with two columns and a user granted nothing, for the permission rowsets to look at.</summary>
@@ -181,7 +181,7 @@ public partial class FunctionObservationTests
                 + $"{await Outcome(scratch, "CREATE OR ALTER PROCEDURE dbo.obs_colons AS SELECT COUNT(*) AS n FROM ::fn_builtin_permissions(DEFAULT);", token)}");
         }
 
-        Assert.Equal(["100: ok 195 195", "110: ok 195 195", "120: ok 195 195", "130: ok 195 195", "140: ok 195 195", "150: ok 195 195", "160: ok 195 195", "170: ok 195 195"], outcomes);
+        Assert.Equal(server.Levels(100, 110, 120, 130, 140, 150, 160, 170).Select(level => $"{level}: ok 195 195"), outcomes);
     }
 
     [Fact]

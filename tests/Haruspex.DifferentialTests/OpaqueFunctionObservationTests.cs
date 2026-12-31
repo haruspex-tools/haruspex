@@ -14,7 +14,7 @@ public class OpaqueFunctionObservationTests(SqlServerFixture server)
     private static readonly int[] Levels = [130, 140, 150, 160, 170];
 
     /// <summary>Each type, by the name of its column, with a value of it and an empty one.</summary>
-    private static readonly (string Column, string Type, string Value, string Empty)[] Types =
+    private static readonly (string Column, string Type, string Value, string Empty)[] AllTypes =
     [
         ("j", "json", "N'{\"a\":1}'", "N'[]'"),
         ("tx", "text", "'zz'", "''"),
@@ -27,6 +27,9 @@ public class OpaqueFunctionObservationTests(SqlServerFixture server)
         ("gm", "geometry", "'POINT(1 2)'", "'POINT EMPTY'"),
         ("v", "vector(2)", "'[1,2]'", "'[0,0]'"),
     ];
+
+    /// <summary>Those of the types above that the server has: 2022 has neither <c>json</c> nor <c>vector</c>.</summary>
+    private (string Column, string Type, string Value, string Empty)[] Types => [.. AllTypes.Where(t => server.HasAllIn(t.Type))];
 
     /// <summary>A session in a new database whose table holds a value of each type, an empty one, and NULL, in that order.</summary>
     private async Task<(ScratchDatabase Database, ScratchSession Session)> OpenAsync()
@@ -68,7 +71,7 @@ public class OpaqueFunctionObservationTests(SqlServerFixture server)
     private static async Task AliasAsync(ScratchSession session)
     {
         foreach (var column in Aliased)
-            Assert.Equal("", await Rows(session, $"CREATE TYPE dbo.{column}_alias FROM {Types.Single(t => t.Column == column).Type};"));
+            Assert.Equal("", await Rows(session, $"CREATE TYPE dbo.{column}_alias FROM {AllTypes.Single(t => t.Column == column).Type};"));
         Assert.Equal("", await Rows(session, $"CREATE TABLE dbo.a (id int NOT NULL PRIMARY KEY, {string.Join(", ", Aliased.Select(c => $"{c} dbo.{c}_alias NULL"))});"));
         Assert.Equal("", await Rows(session, $"INSERT dbo.a SELECT t.id, {string.Join(", ", Aliased.Select(c => $"t.{c}"))} FROM dbo.t AS t;"));
     }
@@ -80,7 +83,8 @@ public class OpaqueFunctionObservationTests(SqlServerFixture server)
         await using var both = database;
         await using var open = session;
         foreach (var (type, error) in ((string, int)[])[("json", 13657), ("vector(2)", 42212), ("xml", 15226), ("hierarchyid", 222), ("geography", 222), ("geometry", 222)])
-            Assert.Equal((type, $"error {error}"), (type, await Rows(session, $"CREATE TYPE dbo.refused FROM {type};")));
+            // 2022 has neither json nor vector, and says of them what it says of a type of .NET.
+            Assert.Equal((type, $"error {(server.HasAllIn(type) ? error : 222)}"), (type, await Rows(session, $"CREATE TYPE dbo.refused FROM {type};")));
         await AliasAsync(session);
         foreach (var level in server.Levels([.. Levels]))
         {
@@ -174,6 +178,7 @@ public class OpaqueFunctionObservationTests(SqlServerFixture server)
     [Fact]
     public async Task The_window_functions_that_give_a_value_back_give_json_that_nests_as_json()
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         var (database, session) = await OpenAsync();
         await using var both = database;
         await using var open = session;
@@ -221,6 +226,7 @@ public class OpaqueFunctionObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_text_default_of_lag_and_lead_over_json_is_parsed_or_is_an_error_and_any_other_is_refused()
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         var (database, session) = await OpenAsync();
         await using var both = database;
         await using var open = session;

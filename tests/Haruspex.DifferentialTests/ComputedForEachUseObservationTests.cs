@@ -240,6 +240,7 @@ public class ComputedForEachUseObservationTests(SqlServerFixture server)
     [InlineData("SUSER_SNAME()", "NULLIF(LEN({0}) % 2, 0)")]
     public async Task A_function_that_gives_one_value_throughout_a_statement_held_in_a_list_that_reads_no_table(string call, string value)
     {
+        await server.NeedsAnyInAsync($"SELECT {call}");
         await using var clr = await Database();
         var tested = string.Format(CultureInfo.InvariantCulture, value, call);
 

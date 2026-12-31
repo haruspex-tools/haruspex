@@ -27,6 +27,15 @@ public partial class FunctionObservationTests
                        JSON_PATH_EXISTS(N'[1]', '$[3]') AS g;
                 """)).ToString());
 
+        // An index of an object finds nothing, on the way too, under either mode.
+        Assert.Equal(
+            "a,b,c,d,e: 0,0,0,0,0",
+            (await Run([], """
+                DECLARE @d nvarchar(40) = N'{"h":{"i":1}}';
+                SELECT JSON_PATH_EXISTS(@d, '$[0]') AS a, JSON_PATH_EXISTS(@d, '$.h[0]') AS b, JSON_PATH_EXISTS(@d, '$.h[0].i') AS c,
+                       JSON_PATH_EXISTS(@d, 'strict $[0]') AS d, JSON_PATH_EXISTS(@d, 'strict $.h[0]') AS e;
+                """)).ToString());
+
         // A NULL path is an error when it runs (8116), the literal too; a path it can't read is one (13607).
         Assert.Equal(8116, (await Run([], "DECLARE @p nvarchar(20) = NULL; SELECT JSON_PATH_EXISTS(N'{}', @p) AS a;")).Error);
         Assert.Equal(8116, (await Run([], "SELECT JSON_PATH_EXISTS(N'{}', NULL) AS a;")).Error);

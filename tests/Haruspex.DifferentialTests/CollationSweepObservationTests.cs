@@ -30,6 +30,12 @@ public partial class CollationSweepObservationTests(SqlServerFixture server)
         CREATE VIEW dbo.nothing AS SELECT NULL AS n;
         """;
 
+    /// <summary>
+    /// The tables above as the server can make them: on 2022 <c>dbo.j</c> has neither of its columns, so whatever reads one is refused, and says nothing
+    /// against what haruspex says of it.
+    /// </summary>
+    private string Tables => server.Has(ServerFeature.JsonType) ? Schema : Schema.Replace("js json NULL, ve vector(3) NULL", "none int NULL", StringComparison.Ordinal);
+
     private const string From = " FROM dbo.t AS t CROSS JOIN dbo.o AS o CROSS JOIN dbo.j AS j CROSS JOIN dbo.nothing AS w CROSS JOIN (SELECT NULL AS n) AS d";
 
     /// <summary>The fewest kinds of value a function takes, of those in <see cref="Values"/>, for what it gives to be known whatever it is given.</summary>
@@ -156,9 +162,10 @@ public partial class CollationSweepObservationTests(SqlServerFixture server)
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
 
-        // EDIT_DISTANCE is there only with this on.
-        await scratch.ExecuteAsync("ALTER DATABASE SCOPED CONFIGURATION SET PREVIEW_FEATURES = ON;", token);
-        foreach (var batch in Schema.Split("\nGO\n"))
+        // EDIT_DISTANCE is there only with this on, and on 2022 not at all.
+        if (server.Has(ServerFeature.PreviewFeatures))
+            await scratch.ExecuteAsync("ALTER DATABASE SCOPED CONFIGURATION SET PREVIEW_FEATURES = ON;", token);
+        foreach (var batch in Tables.Split("\nGO\n"))
             await scratch.ExecuteAsync(batch, token);
         await using var session = await scratch.SessionAsync(token);
 
@@ -195,7 +202,7 @@ public partial class CollationSweepObservationTests(SqlServerFixture server)
             .ToList();
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
-        foreach (var batch in Schema.Split("\nGO\n"))
+        foreach (var batch in Tables.Split("\nGO\n"))
             await scratch.ExecuteAsync(batch, token);
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
         foreach (var some in calls.Select((c, i) => (c.Call, At: i)).Chunk(200))
@@ -216,7 +223,7 @@ public partial class CollationSweepObservationTests(SqlServerFixture server)
         var taken = calls.Select((c, i) => (c.Function, c.Form, c.Value, c.Call, Type: given.GetValueOrDefault(i))).Where(c => c.Type is not null).ToList();
         Assert.DoesNotContain(taken, c => c.Type is not ("char" or "varchar" or "nchar" or "nvarchar"));
 
-        Assert.Equal(OperandCollations.GiveText.Select(f => f.Code).Order(StringComparer.Ordinal), taken.Select(c => c.Function.Code).Distinct().Order(StringComparer.Ordinal));
+        Assert.Equal(OperandCollations.GiveText.Where(server.Has).Select(f => f.Code).Order(StringComparer.Ordinal), taken.Select(c => c.Function.Code).Distinct().Order(StringComparer.Ordinal));
         Assert.All(taken.GroupBy(c => c.Function), function =>
         {
             var values = function.Select(c => c.Value).OfType<string>().ToHashSet();

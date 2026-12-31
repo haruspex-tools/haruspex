@@ -125,8 +125,11 @@ public partial class ForJsonObservationTests
     [InlineData("CROSS APPLY GENERATE_SERIES(7, 7) AS x", "x.value", """[{"id":2,"value":7}]""")]
     [InlineData("CROSS APPLY REGEXP_MATCHES(N'a', N'(a)') AS x", "x.match_value, x.substring_matches", """[{"id":2,"match_value":"a","substring_matches":[{"value":"a","start":1,"length":1}]}]""")]
     [InlineData("CROSS APPLY REGEXP_SPLIT_TO_TABLE(N'a', N',') AS x", "x.value", """[{"id":2,"value":"a"}]""")]
-    public async Task Derived_tables_and_values_are_tables_to_for_json_auto_and_built_in_rowset_functions_are_not(string source, string column, string expected) =>
+    public async Task Derived_tables_and_values_are_tables_to_for_json_auto_and_built_in_rowset_functions_are_not(string source, string column, string expected)
+    {
+        await server.NeedsAnyInAsync(source);
         Assert.Equal(expected, await Auto($"SELECT o.id, {column} FROM #o AS o {source} WHERE o.id = 2 FOR JSON AUTO;"));
+    }
 
     [Fact]
     public async Task A_cte_and_a_table_variable_are_tables_to_for_json_auto() =>
@@ -173,6 +176,7 @@ public partial class ForJsonObservationTests
     [InlineData("SELECT x.value FROM REGEXP_SPLIT_TO_TABLE(N'a', N',') AS x FOR JSON AUTO;")]
     public async Task For_json_auto_refuses_a_query_whose_from_has_no_table(string sql)
     {
+        await server.NeedsAnyInAsync(sql);
         var e = await Assert.ThrowsAsync<SqlException>(() => Json(sql));
         Assert.Equal(13600, e.Number);
     }

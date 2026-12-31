@@ -44,7 +44,10 @@ public partial class FoldingObservationTests
             "CONVERT(nvarchar(max), CONVERT(nvarchar(max), JSON_ARRAY(p.id)), 0)",
         ];
         foreach (var wrap in new[] { InForJson, InJsonObject })
-            Assert.Equal(Here([.. Enumerable.Repeat(Below130, conversions.Length)]), await StyledNesting(wrap, EveryLevel, conversions));
+        {
+            var nesting = await StyledNesting(wrap, EveryLevel, conversions);
+            Assert.Equal(OfThoseRun(Here([.. Enumerable.Repeat(Below130, conversions.Length)]), nesting), nesting);
+        }
 
         // TRY_CONVERT alike, from 110, the first level with it (195 below).
         Assert.Equal(
@@ -67,8 +70,9 @@ public partial class FoldingObservationTests
         string[] json = ["CONVERT(nvarchar(max), JSON_ARRAY(p.id))", "CONVERT(json, JSON_ARRAY(p.id), 0)", "CONVERT(nvarchar(4000), JSON_QUERY(N'[1]'))"];
         foreach (var wrap in new[] { InForJson, InJsonObject })
         {
-            Assert.Equal(Enumerable.Repeat("text", text.Length), await StyledNesting(wrap, EveryLevel, text));
-            Assert.Equal(Enumerable.Repeat("json", json.Length), await StyledNesting(wrap, EveryLevel, json));
+            var (asText, asJson) = (await StyledNesting(wrap, EveryLevel, text), await StyledNesting(wrap, EveryLevel, json));
+            Assert.Equal(OfThoseRun([.. Enumerable.Repeat("text", text.Length)], asText), asText);
+            Assert.Equal(OfThoseRun([.. Enumerable.Repeat("json", json.Length)], asJson), asJson);
         }
     }
 

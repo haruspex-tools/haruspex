@@ -261,7 +261,8 @@ names another. CI doesn't set it.
 The tests were written on 2025, and many use what 2022 lacks: the type `json`, level 170, `REGEXP_COUNT`. `ServerFeature` lists each such
 construct with a statement that uses it and the error 2022 gives, and `ServerFeatureTests` runs them all on the server at hand, so the list says
 what the server does. A test that is about one of them says so with `SqlServerFixture.NeedsAsync`, which skips it on 2022 by name.
-**The suite doesn't pass on 2022 yet**: many tests still use such a construct without saying so.
+`SkippedTests` lists every test so skipped, whole or in part, and one that isn't there fails on both versions. The deployed fixtures' files that 2022
+refuses are listed in `OlderFixtures`, each with its error. **The whole suite hasn't been run on 2022 since**, so a class may still fail there.
 
 ### A server with full-text search
 

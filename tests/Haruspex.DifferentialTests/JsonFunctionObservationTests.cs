@@ -67,7 +67,7 @@ public class JsonFunctionObservationTests(SqlServerFixture server)
         await using var session = await server.WriteAsync(TestContext.Current.CancellationToken);
 
         // CREATE FUNCTION must be alone in its batch, so each is a command of its own.
-        foreach (var batch in Functions.Prepend(Table))
+        foreach (var batch in Functions.Prepend(Table).Where(server.HasAllIn))
         {
             await using var create = session.Command(batch);
             await create.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
@@ -92,8 +92,12 @@ public class JsonFunctionObservationTests(SqlServerFixture server)
     [InlineData("SELECT json_query(dbo.obs_json_card(1)) AS x FOR JSON PATH;", """[{"x":{"id":1}}]""")]
     // A variable assigned and returned gives the same text.
     [InlineData("SELECT json_query(dbo.obs_variable(1)) AS x FOR JSON PATH;", """[{"x":[{"id":2},{"id":3}]}]""")]
-    public async Task A_call_is_text_unless_json_query_or_a_json_return_type_makes_it_json(string query, string expected) =>
+    public async Task A_call_is_text_unless_json_query_or_a_json_return_type_makes_it_json(string query, string expected)
+    {
+        if (query.Contains("obs_json_card", StringComparison.Ordinal))
+            await server.NeedsAsync(ServerFeature.JsonType);
         Assert.Equal(expected, await Query(query));
+    }
 
     [Theory]
     // FOR JSON over no rows returns NULL from the function, not [] ...

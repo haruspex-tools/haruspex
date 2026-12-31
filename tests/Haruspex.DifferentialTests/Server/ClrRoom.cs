@@ -67,20 +67,22 @@ internal sealed class ClrRoom : IAsyncDisposable
     ];
 
     /// <summary>The database's options and its catalogue, one line to a view.</summary>
-    private static readonly string AsMade = string.Join(
+    private static string AsMade(SqlServerFixture server) => string.Join(
         "\nUNION ALL ",
         [
             // Why its log can't be cut short yet is no option, and changes by itself.
             "SELECT CONCAT('sys.databases: ', JSON_MODIFY(JSON_MODIFY((SELECT * FROM sys.databases WHERE database_id = DB_ID() FOR JSON PATH, WITHOUT_ARRAY_WRAPPER), '$.log_reuse_wait', NULL), '$.log_reuse_wait_desc', NULL)) AS c",
             "SELECT CONCAT('sys.extended_properties: ', (SELECT class, major_id, minor_id, name, CAST(value AS nvarchar(4000)) AS value FROM sys.extended_properties ORDER BY class, major_id, minor_id, name FOR JSON PATH))",
-            .. Catalogue.Select(view => $"SELECT CONCAT('{view.Split(' ')[0]}: ', (SELECT * FROM {view} FOR JSON PATH))"),
+            .. Catalogue.Where(view => view != "sys.external_models" || server.Has(ServerFeature.ExternalModels)).Select(view => $"SELECT CONCAT('{view.Split(' ')[0]}: ', (SELECT * FROM {view} FOR JSON PATH))"),
         ]) + ";";
 
     private readonly ScratchDatabase database;
+    private readonly string asMade;
     private string? made;
 
-    private ClrRoom(ScratchDatabase database, ClrAssembly assembly)
+    private ClrRoom(ScratchDatabase database, ClrAssembly assembly, string asMade)
     {
+        this.asMade = asMade;
         this.database = database;
         Assembly = assembly;
     }
@@ -101,13 +103,13 @@ internal sealed class ClrRoom : IAsyncDisposable
         var database = await server.ScratchAsync(collation);
         try
         {
-            var room = new ClrRoom(database, assembly);
+            var room = new ClrRoom(database, assembly, AsMade(server));
 #pragma warning restore CA2000
             await using var session = await database.SessionAsync(CancellationToken.None);
             await EnableAsync(session, ownServer: server.Given is null);
             await ExecuteAsync(session, $"EXEC sys.sp_add_trusted_assembly {assembly.Hash}, N'{database.Name}';");
             await ExecuteAsync(session, $"CREATE ASSEMBLY Shelf FROM {assembly.Literal} WITH PERMISSION_SET = SAFE;");
-            room.made = await ReadAsync(session, AsMade);
+            room.made = await ReadAsync(session, room.asMade);
             return room;
         }
         catch
@@ -138,7 +140,7 @@ internal sealed class ClrRoom : IAsyncDisposable
         {
             await using var session = await database.SessionAsync(CancellationToken.None);
             await ExecuteAsync(session, Empty);
-            var now = await ReadAsync(session, AsMade);
+            var now = await ReadAsync(session, asMade);
             return now == made ? null : string.Join("\n", now.Split('\n').Except(made!.Split('\n'), StringComparer.Ordinal));
         }
         catch (SqlException e)

@@ -121,6 +121,11 @@ public partial class RefusedParseObservationTests(SqlServerFixture server) : New
     public async Task An_unread_cte_or_for_browse_is_refused_in_every_kind_that_holds_the_statement(string kind)
     {
         var forms = kind is "procedure" or "trigger" ? [.. BodiesWithAnUnreadCte, .. BrowseStatements] : BodiesWithAnUnreadCte;
+        await Server.RequireAsync();
+
+        // Of a cursor's set operation 2022 says what it says of a statement's, where 2025 says what it says of a cursor's query. haruspex names the second alone.
+        if (Server.Version == ServerVersion.V2022)
+            forms = [.. forms.Select(f => f is { Outcome: "! 16907" } && f.Body.Contains("UNION", StringComparison.Ordinal) ? f with { Outcome = "! 198" } : f)];
         foreach (var level in Server.Levels(LowAndHighLevels))
             Assert.Equal(forms.Select(f => $"{f.Body}: {f.Outcome}"), await BodiesCreated(level, kind, forms.Select(f => (f.Body, f.Body))));
     }

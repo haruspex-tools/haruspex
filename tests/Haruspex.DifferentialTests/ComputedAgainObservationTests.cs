@@ -482,9 +482,9 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
             """
             DECLARE @password nvarchar(60) = CONVERT(nvarchar(36), NEWID()) + N'Aa1!';
             EXECUTE (N'CREATE LOGIN obs_far WITH PASSWORD = N''' + @password + N''', CHECK_POLICY = OFF; ALTER SERVER ROLE sysadmin ADD MEMBER obs_far;');
-            EXECUTE sp_addlinkedserver N'elsewhere', N'', N'MSOLEDBSQL', N'localhost', NULL, N'Encrypt=Optional;TrustServerCertificate=Yes';
+            EXECUTE sp_addlinkedserver N'elsewhere', N'', N'MSOLEDBSQL', N'localhost', NULL, N'Encrypt=No;TrustServerCertificate=Yes';
             EXECUTE sp_addlinkedsrvlogin N'elsewhere', N'false', NULL, N'obs_far', @password;
-            DECLARE @link nvarchar(300) = N'''MSOLEDBSQL'', ''Server=localhost;UID=obs_far;PWD=' + @password + N';Encrypt=Optional;TrustServerCertificate=yes''';
+            DECLARE @link nvarchar(300) = N'''MSOLEDBSQL'', ''Server=localhost;UID=obs_far;PWD=' + @password + N';Encrypt=No;TrustServerCertificate=yes''';
             EXECUTE (N'CREATE VIEW dbo.by_name AS SELECT o.g FROM OPENROWSET(' + @link + N', master.dbo.v) AS o;');
             EXECUTE (N'CREATE VIEW dbo.by_text AS SELECT o.g FROM OPENROWSET(' + @link + N', ''SELECT v.g FROM master.dbo.v AS v'') AS o;');
             """.Replace("\'", "'", StringComparison.Ordinal),
@@ -642,7 +642,8 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
             "SELECT LEN(CAST(JSON_OBJECTAGG(CAST(i.id AS varchar(9)) : dbo.marked(i.id)) AS nvarchar(max))) AS v FROM dbo.item AS i GROUP BY i.id",
         })
         {
-            Assert.Equal((query, "nulls: 0"), (query, await AnyNull(clr, query)));
+            if (server.HasAllIn(query))
+                Assert.Equal((query, "nulls: 0"), (query, await AnyNull(clr, query)));
         }
 
         Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT NULLIF(COUNT(dbo.marked(i.id)), 0) AS v FROM dbo.item AS i GROUP BY i.id HAVING COUNT(dbo.marked(i.id)) > 0"));

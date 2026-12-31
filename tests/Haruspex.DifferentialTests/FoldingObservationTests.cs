@@ -82,15 +82,22 @@ public partial class FoldingObservationTests(SqlServerFixture server)
             Assert.Equal($"{level} {(level < 170 ? "195" : "ok")}", await LevelInForce(connection));
             for (var i = 0; i < queries.Length; i++)
             {
-                foreach (var (plan, option) in Plans)
+                foreach (var (plan, option) in server.HasAllIn(queries[i]) ? Plans : [])
                     seen[i].Add(($"{level}{plan}", await answer(connection, queries[i].Replace("{0}", option, StringComparison.Ordinal))));
             }
         }
 
-        return [.. seen.Select(s => s.Select(x => x.Answer).Distinct(StringComparer.Ordinal).Count() == 1
+        return [.. seen.Select((s, i) => !server.HasAllIn(queries[i]) ? Lacking : s.Select(x => x.Answer).Distinct(StringComparer.Ordinal).Count() == 1
             ? s[0].Answer
             : string.Join(" | ", s.GroupBy(x => x.Answer, StringComparer.Ordinal).Select(g => $"{g.Key} @ {string.Join(", ", g.Select(x => x.Where))}")))];
     }
+
+    /// <summary>What <see cref="Everywhere"/> gives for a query with something in it that SQL Server 2022 lacks, which it doesn't run there.</summary>
+    private const string Lacking = "2022 lacks it";
+
+    /// <summary><paramref name="expected"/>, with each of <paramref name="given"/> that wasn't run left as it is: none on SQL Server 2025.</summary>
+    private static string[] OfThoseRun(string[] expected, string[] given) =>
+        [.. expected.Select((e, i) => given.ElementAtOrDefault(i) is { } answer && answer.EndsWith(Lacking, StringComparison.Ordinal) ? answer : e)];
 
     /// <summary>
     /// <paramref name="answers"/> as <see cref="Everywhere"/> gives them on this server: without what each says of a level the server lacks, which on SQL Server 2025
@@ -740,23 +747,25 @@ public partial class FoldingObservationTests(SqlServerFixture server)
             "COALESCE((SELECT t.name FROM k2.tag AS t WHERE t.product_id = p.id ORDER BY t.id FOR JSON PATH), (SELECT 1 AS n FOR JSON PATH))",
             "COALESCE((SELECT JSON_ARRAYAGG(t.name ORDER BY t.id) FROM k2.tag AS t WHERE t.product_id = p.id), JSON_OBJECT('k': p.id))");
         Assert.Equal(
-            [
-                """[{"id":1,"x":"[\"blue\",\"steel\"]"},{"id":2,"x":"[]"}] | [{"o":{"x":"[\"blue\",\"steel\"]"}},{"o":{"x":"[]"}}]""",
-                """[{"id":1,"x":"[\"blue\",\"steel\"]"},{"id":2,"x":"[]"}] | [{"o":{"x":"[\"blue\",\"steel\"]"}},{"o":{"x":"[]"}}]""",
-                """[{"id":1,"x":"[\"blue\",\"steel\"]"},{"id":2,"x":"[]"}] | [{"o":{"x":"[\"blue\",\"steel\"]"}},{"o":{"x":"[]"}}]""",
-                """[{"id":1,"x":"{\"steel\":1,\"blue\":2}"},{"id":2,"x":"{}"}] | [{"o":{"x":"{\"steel\":1,\"blue\":2}"}},{"o":{"x":"{}"}}]""",
-                """[{"id":1,"x":"[1]"},{"id":2,"x":"[1]"}] | [{"o":{"x":"[1]"}},{"o":{"x":"[1]"}}]""",
-                """[{"id":1,"x":"[{\"name\":\"steel\"},{\"name\":\"blue\"}]"},{"id":2,"x":"[]"}] | [{"o":{"x":"[{\"name\":\"steel\"},{\"name\":\"blue\"}]"}},{"o":{"x":"[]"}}]""",
-                """[{"id":1,"x":"[1,2]"},{"id":2,"x":"[]"}] | [{"o":{"x":"[1,2]"}},{"o":{"x":"[]"}}]""",
-                """[{"id":1,"x":"{\"a\":42}"},{"id":2,"x":"{\"a\":null}"}] | [{"o":{"x":"{\"a\":42}"}},{"o":{"x":"{\"a\":null}"}}]""",
-                """[{"id":1,"x":[1]},{"id":2,"x":[1]}] | [{"o":{"x":[1]}},{"o":{"x":[1]}}]""",
-                """[{"id":1,"x":[1]},{"id":2,"x":[1]}] | [{"o":{"x":[1]}},{"o":{"x":[1]}}]""",
-                """[{"id":1,"x":[1]},{"id":2,"x":[1]}] | [{"o":{"x":[1]}},{"o":{"x":[1]}}]""",
-                """[{"id":1,"x":"[9]"},{"id":2,"x":"[9]"}] | [{"o":{"x":"[9]"}},{"o":{"x":"[9]"}}]""",
-                """[{"id":1,"x":"[\"steel\",\"blue\"]"},{"id":2,"x":"[]"}] | [{"o":{"x":["steel","blue"]}},{"o":{"x":[]}}]""",
-                """[{"id":1,"x":"[{\"name\":\"steel\"},{\"name\":\"blue\"}]"},{"id":2,"x":"[{\"n\":1}]"}] | [{"o":{"x":[{"name":"steel"},{"name":"blue"}]}},{"o":{"x":[{"n":1}]}}]""",
-                """[{"id":1,"x":"[\"steel\",\"blue\"]"},{"id":2,"x":"{\"k\":2}"}] | [{"o":{"x":["steel","blue"]}},{"o":{"x":{"k":2}}}]""",
-            ],
+            OfThoseRun(
+                [
+                    """[{"id":1,"x":"[\"blue\",\"steel\"]"},{"id":2,"x":"[]"}] | [{"o":{"x":"[\"blue\",\"steel\"]"}},{"o":{"x":"[]"}}]""",
+                    """[{"id":1,"x":"[\"blue\",\"steel\"]"},{"id":2,"x":"[]"}] | [{"o":{"x":"[\"blue\",\"steel\"]"}},{"o":{"x":"[]"}}]""",
+                    """[{"id":1,"x":"[\"blue\",\"steel\"]"},{"id":2,"x":"[]"}] | [{"o":{"x":"[\"blue\",\"steel\"]"}},{"o":{"x":"[]"}}]""",
+                    """[{"id":1,"x":"{\"steel\":1,\"blue\":2}"},{"id":2,"x":"{}"}] | [{"o":{"x":"{\"steel\":1,\"blue\":2}"}},{"o":{"x":"{}"}}]""",
+                    """[{"id":1,"x":"[1]"},{"id":2,"x":"[1]"}] | [{"o":{"x":"[1]"}},{"o":{"x":"[1]"}}]""",
+                    """[{"id":1,"x":"[{\"name\":\"steel\"},{\"name\":\"blue\"}]"},{"id":2,"x":"[]"}] | [{"o":{"x":"[{\"name\":\"steel\"},{\"name\":\"blue\"}]"}},{"o":{"x":"[]"}}]""",
+                    """[{"id":1,"x":"[1,2]"},{"id":2,"x":"[]"}] | [{"o":{"x":"[1,2]"}},{"o":{"x":"[]"}}]""",
+                    """[{"id":1,"x":"{\"a\":42}"},{"id":2,"x":"{\"a\":null}"}] | [{"o":{"x":"{\"a\":42}"}},{"o":{"x":"{\"a\":null}"}}]""",
+                    """[{"id":1,"x":[1]},{"id":2,"x":[1]}] | [{"o":{"x":[1]}},{"o":{"x":[1]}}]""",
+                    """[{"id":1,"x":[1]},{"id":2,"x":[1]}] | [{"o":{"x":[1]}},{"o":{"x":[1]}}]""",
+                    """[{"id":1,"x":[1]},{"id":2,"x":[1]}] | [{"o":{"x":[1]}},{"o":{"x":[1]}}]""",
+                    """[{"id":1,"x":"[9]"},{"id":2,"x":"[9]"}] | [{"o":{"x":"[9]"}},{"o":{"x":"[9]"}}]""",
+                    """[{"id":1,"x":"[\"steel\",\"blue\"]"},{"id":2,"x":"[]"}] | [{"o":{"x":["steel","blue"]}},{"o":{"x":[]}}]""",
+                    """[{"id":1,"x":"[{\"name\":\"steel\"},{\"name\":\"blue\"}]"},{"id":2,"x":"[{\"n\":1}]"}] | [{"o":{"x":[{"name":"steel"},{"name":"blue"}]}},{"o":{"x":[{"n":1}]}}]""",
+                    """[{"id":1,"x":"[\"steel\",\"blue\"]"},{"id":2,"x":"{\"k\":2}"}] | [{"o":{"x":["steel","blue"]}},{"o":{"x":{"k":2}}}]""",
+                ],
+                nesting),
             nesting);
     }
 
@@ -857,16 +866,18 @@ public partial class FoldingObservationTests(SqlServerFixture server)
             Union("SELECT p.id AS k, JSON_QUERY(p.doc) AS x FROM k2.product AS p WHERE p.doc IS NOT NULL EXCEPT SELECT 0, JSON_QUERY(N'[]')"),
         ]);
         Assert.Equal(
-            [
-                """[{"k":1,"x":"{\"a\":1}"},{"k":2,"x":"{\"a\":2}"},{"k":9,"x":"{\"b\":2}"}] | [{"o":{"x":"{\"a\":1}"}},{"o":{"x":"{\"a\":2}"}},{"o":{"x":"{\"b\":2}"}}]""",
-                """[{"k":0,"x":"[]"},{"k":1,"x":"[1,2]"}] | [{"o":{"x":"[]"}},{"o":{"x":"[1,2]"}}]""",
-                """[{"k":0,"x":"[]"},{"k":9,"x":"[{\"a\":1}]"}] | [{"o":{"x":"[]"}},{"o":{"x":"[{\"a\":1}]"}}]""",
-                """[{"k":1,"x":"[{\"name\":\"steel\"},{\"name\":\"blue\"}]"},{"k":2},{"k":9,"x":"[{\"a\":1}]"}] | [{"o":{"x":"[{\"name\":\"steel\"},{\"name\":\"blue\"}]"}},{"o":{"x":null}},{"o":{"x":"[{\"a\":1}]"}}]""",
-                """[{"k":0,"x":"[]"},{"k":9,"x":"[\"steel\",\"blue\"]"}] | [{"o":{"x":"[]"}},{"o":{"x":"[\"steel\",\"blue\"]"}}]""",
-                """[{"k":0,"x":"[]"},{"k":9,"x":"{\"b\":2}"}] | [{"o":{"x":"[]"}},{"o":{"x":"{\"b\":2}"}}]""",
-                """[{"k":1,"x":[1]},{"k":9,"x":plain}] | [{"o":{"x":[1]}},{"o":{"x":plain}}]""",
-                """[{"k":1,"x":[1,2]}] | [{"o":{"x":[1,2]}}]""",
-            ],
+            OfThoseRun(
+                [
+                    """[{"k":1,"x":"{\"a\":1}"},{"k":2,"x":"{\"a\":2}"},{"k":9,"x":"{\"b\":2}"}] | [{"o":{"x":"{\"a\":1}"}},{"o":{"x":"{\"a\":2}"}},{"o":{"x":"{\"b\":2}"}}]""",
+                    """[{"k":0,"x":"[]"},{"k":1,"x":"[1,2]"}] | [{"o":{"x":"[]"}},{"o":{"x":"[1,2]"}}]""",
+                    """[{"k":0,"x":"[]"},{"k":9,"x":"[{\"a\":1}]"}] | [{"o":{"x":"[]"}},{"o":{"x":"[{\"a\":1}]"}}]""",
+                    """[{"k":1,"x":"[{\"name\":\"steel\"},{\"name\":\"blue\"}]"},{"k":2},{"k":9,"x":"[{\"a\":1}]"}] | [{"o":{"x":"[{\"name\":\"steel\"},{\"name\":\"blue\"}]"}},{"o":{"x":null}},{"o":{"x":"[{\"a\":1}]"}}]""",
+                    """[{"k":0,"x":"[]"},{"k":9,"x":"[\"steel\",\"blue\"]"}] | [{"o":{"x":"[]"}},{"o":{"x":"[\"steel\",\"blue\"]"}}]""",
+                    """[{"k":0,"x":"[]"},{"k":9,"x":"{\"b\":2}"}] | [{"o":{"x":"[]"}},{"o":{"x":"{\"b\":2}"}}]""",
+                    """[{"k":1,"x":[1]},{"k":9,"x":plain}] | [{"o":{"x":[1]}},{"o":{"x":plain}}]""",
+                    """[{"k":1,"x":[1,2]}] | [{"o":{"x":[1,2]}}]""",
+                ],
+                nesting),
             nesting);
     }
 }

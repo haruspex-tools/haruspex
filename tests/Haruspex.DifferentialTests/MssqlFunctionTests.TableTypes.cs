@@ -19,6 +19,7 @@ public partial class MssqlFunctionTests
     private async Task<IReadOnlyList<GeneratedFunctions.Response>> RunWithTypes(bool valibot, string[] types, string[] procedures, params GeneratedFunctions.Call[] calls)
     {
         var token = TestContext.Current.CancellationToken;
+        await server.NeedsAnyInAsync(string.Join("\n", types.Concat(procedures)));
         await using var database = await server.ScratchAsync();
         await database.ExecuteAsync("CREATE SCHEMA outlet;", token);
         foreach (var type in types)
@@ -181,10 +182,12 @@ public partial class MssqlFunctionTests
             ],
             TestContext.Current.CancellationToken);
 
-        Assert.All(responses, r => Assert.True(r.Error is null, $"{r.Name}: {r.Error}"));
+        // add_lines holds a variable of the type json, so 2022 doesn't have it (OlderFixtures).
+        var lacks = !server.Has(ServerFeature.JsonType);
+        Assert.Equal(lacks ? ["add_lines"] : [], responses.Where(r => r.Error is not null).Select(r => r.Name));
         Assert.Equal(
             [
-                """[{"product_id":1,"quantity":2,"note":"loose","price":4.5},{"product_id":3,"quantity":1,"note":null,"price":6}]""",
+                lacks ? "null" : """[{"product_id":1,"quantity":2,"note":"loose","price":4.5},{"product_id":3,"quantity":1,"note":null,"price":6}]""",
                 """[{"grade":2}]""",
                 "[]",
             ],

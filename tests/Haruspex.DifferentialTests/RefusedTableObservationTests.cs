@@ -28,7 +28,7 @@ public class RefusedTableObservationTests(SqlServerFixture server)
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
         await using var session = await scratch.SessionAsync(token);
         var wrong = new List<string>();
-        foreach (var form in TableForms.All)
+        foreach (var form in TableForms.All.Where(f => f.Before.All(server.HasAllIn)))
         {
             // Rolled back, so that each form finds an empty database. A memory-optimised table is refused in a transaction for that (12331).
             if (!form.Sql.Contains("MEMORY_OPTIMIZED", StringComparison.Ordinal))
@@ -36,7 +36,17 @@ public class RefusedTableObservationTests(SqlServerFixture server)
             foreach (var before in form.Before)
                 Assert.Null(await RunAsync(session, before, token));
             var refused = await RunAsync(session, form.Sql, token);
-            if (refused != form.Refused?.ToString(CultureInfo.InvariantCulture))
+            if (!server.HasAllIn(form.Sql))
+            {
+                // Refused for what 2022 lacks, or for what is wrong with it.
+                if (refused is null)
+                    wrong.Add($"{form}: created");
+                await RunAsync(session, "IF @@TRANCOUNT > 0 ROLLBACK;", token);
+                continue;
+            }
+
+            // NOT ENFORCED is refused as such on 2025, and on 2022 as a fault of syntax.
+            if (refused != form.Refused?.ToString(CultureInfo.InvariantCulture) && !(form.Refused == 40514 && server.Version == ServerVersion.V2022 && refused is "102" or "156"))
                 wrong.Add($"{form}: {refused ?? "created"}, not {form.Refused?.ToString(CultureInfo.InvariantCulture) ?? "created"}");
 
             await RunAsync(session, "IF @@TRANCOUNT = 0 BEGIN TRANSACTION;", token);
@@ -57,7 +67,7 @@ public class RefusedTableObservationTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
         await using var session = await scratch.SessionAsync(token);
-        foreach (var before in TableFaults.Before)
+        foreach (var before in TableFaults.Before.Where(server.HasAllIn))
             Assert.Null(await RunAsync(session, before, token));
         List<(int? Error, string Sql)> cases =
         [
@@ -69,7 +79,8 @@ public class RefusedTableObservationTests(SqlServerFixture server)
         foreach (var (error, sql) in cases)
         {
             var given = await RunAsync(session, sql, token);
-            if (given != error?.ToString(CultureInfo.InvariantCulture))
+            // The columns of a temporary table a procedure makes are looked at when it runs, a type 2022 lacks among them.
+            if (server.HasAllIn(sql) ? given != error?.ToString(CultureInfo.InvariantCulture) : given is null && !sql.Contains('#', StringComparison.Ordinal))
                 wrong.Add($"{sql}: {given ?? "created"}, not {error}");
             if (given is null)
                 await RunAsync(session, $"DROP {sql.Split(' ')[1]} dbo.t;", token);
@@ -94,18 +105,26 @@ public class RefusedTableObservationTests(SqlServerFixture server)
         var token = TestContext.Current.CancellationToken;
         var (count, seed) = (Setting("HARUSPEX_TABLES_COUNT", 300), Setting("HARUSPEX_TABLES_SEED", 236));
         var next = maker(new Random(seed));
-        List<string> tables = [.. Enumerable.Range(0, count).Select(_ => next())];
-        var (sure, warned) = Said(definitions, tables);
+        await server.RequireAsync();
+        List<string> tables = [.. Enumerable.Range(0, count).Select(_ => server.WithTypesItHas(next()))];
+        var (sure, warned) = Said([.. definitions.Select(server.WithTypesItHas)], tables);
 
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
-        foreach (var before in definitions)
+        foreach (var before in definitions.Select(server.WithTypesItHas))
             Assert.Null(await RunAsync(session, before, token));
         var holes = new List<string>();
         var (created, both) = (0, 0);
         for (var i = 0; i < tables.Count; i++)
         {
             var refused = await RunAsync(session, tables[i], token);
+            if (!server.CanRead(tables[i], RandomExpressions.NewerColumns))
+            {
+                if (refused is null)
+                    holes.Add($"created: {tables[i]}");
+                continue;
+            }
+
             created += refused is null ? 1 : 0;
             both += refused is null && sure.ContainsKey(i) ? 1 : 0;
             if (refused is not null && sure.ContainsKey(i))

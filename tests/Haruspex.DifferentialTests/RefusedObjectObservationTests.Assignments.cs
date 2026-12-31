@@ -1,4 +1,5 @@
 using System.Globalization;
+using Haruspex.DifferentialTests.Server;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
@@ -37,8 +38,9 @@ public partial class RefusedObjectObservationTests
     [MemberData(nameof(WritingKinds))]
     public async Task A_variable_set_beside_a_table_variable_s_column_it_can_not_hold_or_a_column_set_twice_is_refused_at_create(string kind)
     {
+        await Server.RequireAsync();
         foreach (var level in Server.Levels(160, 170))
-            Assert.Equal([.. TableVariableBodies.Select(b => $"{b.Body}: {b.Outcome}")], await EachBodyCreated(level, kind, TableVariableBodies.Select(b => b.Body)));
+            Assert.Equal([.. TableVariableBodies.Select(b => $"{b.Body}: {Server.OrRefused(b.Body, b.Outcome, "! ")}")], await EachBodyCreated(level, kind, TableVariableBodies.Select(b => b.Body)));
     }
 
     [Theory]
@@ -49,7 +51,7 @@ public partial class RefusedObjectObservationTests
     public async Task A_variable_set_beside_a_permanent_table_s_column_it_can_not_hold_is_refused_at_create(string body, string outcome)
     {
         foreach (var kind in new[] { "procedure", "trigger", "batch" })
-            Assert.Equal([$"{body}: {outcome}"], await EachBodyCreated(170, kind, [body]));
+            Assert.Equal([$"{body}: {outcome}"], await EachBodyCreated(await Server.TopLevelAsync(), kind, [body]));
     }
 
     [Theory]
@@ -69,7 +71,7 @@ public partial class RefusedObjectObservationTests
     [InlineData("DECLARE @v decimal(5,2); UPDATE dbo.item SET @v = qty += 1, qty = 2", "! 425")]
     [InlineData("DECLARE @v decimal(5,2); UPDATE dbo.item SET qty = 2, @v = qty += 1", "! 425")]
     public async Task Where_an_assignment_and_a_derived_table_are_refused_the_server_reports_one_first(string body, string outcome) =>
-        Assert.Equal([$"{body}: {outcome}"], await EachBodyCreated(170, "procedure", [body]));
+        Assert.Equal([$"{body}: {outcome}"], await EachBodyCreated(await Server.TopLevelAsync(), "procedure", [body]));
 
     [Theory]
     // A missing table the UPDATE reads first defers the statement: created, and the call fails there. One elsewhere doesn't.
@@ -78,7 +80,7 @@ public partial class RefusedObjectObservationTests
     [InlineData("DECLARE @v decimal(5,2); UPDATE dbo.item SET @v = qty += 1 WHERE EXISTS (SELECT 1 FROM dbo.nowhere)", "run ! 208")]
     [InlineData("DECLARE @v decimal(5,2); UPDATE dbo.item SET @v = qty += 1; SELECT a FROM dbo.nowhere", "! 425")]
     public async Task An_assignment_after_a_missing_table_is_refused_for_that_or_fails_when_it_runs(string body, string outcome) =>
-        Assert.Equal([$"{body}: {outcome}"], await EachBodyCreated(170, "procedure", [body]));
+        Assert.Equal([$"{body}: {outcome}"], await EachBodyCreated(await Server.TopLevelAsync(), "procedure", [body]));
 
     /// <summary>Each refused write that calls no function, over what <see cref="WrittenTo"/> declares, and its error.</summary>
     private static readonly (string Write, string Error)[] BesideAFunction =
@@ -103,7 +105,8 @@ public partial class RefusedObjectObservationTests
     [InlineData("batch")]
     public async Task A_refused_assignment_is_refused_whether_or_not_a_function_another_statement_calls_is_there(string kind)
     {
-        var cases = BesideAFunction.SelectMany(b => new[] { $"SET @r = dbo.gone(1); {b.Write}", $"{b.Write}; SET @r = dbo.gone(1)", $"IF dbo.gone(1) = 1 {b.Write}" }.Select(body => (Body: WrittenTo + body, b.Error))).ToList();
+        await Server.RequireAsync();
+        var cases = BesideAFunction.Where(b => Server.Has(ServerFeature.VectorType) || b.Error != "42204").SelectMany(b => new[] { $"SET @r = dbo.gone(1); {b.Write}", $"{b.Write}; SET @r = dbo.gone(1)", $"IF dbo.gone(1) = 1 {b.Write}" }.Select(body => (Body: Server.WithTypesItHas(WrittenTo) + body, b.Error))).ToList();
         foreach (var level in Server.Levels(160, 170))
             Assert.Equal([.. cases.Select(c => $"{c.Body}: ! {c.Error}")], await EachBodyCreated(level, kind, cases.Select(c => c.Body)));
     }
@@ -113,8 +116,12 @@ public partial class RefusedObjectObservationTests
     [InlineData("UPDATE @t SET a = dbo.gone(1), a = 2", "run ! 4121")]
     [InlineData("UPDATE @t SET a = 1, a = 2 WHERE a = dbo.gone(1)", "run ! 4121")]
     [InlineData("DECLARE @u TABLE (a int DEFAULT dbo.gone(1)); UPDATE @u SET a = 1, a = 2", "! 4105")]
-    public async Task A_missing_function_a_refused_assignment_or_its_table_calls_comes_first(string body, string outcome) =>
-        Assert.Equal([$"{WrittenTo}{body}: {outcome}"], await EachBodyCreated(170, "procedure", [WrittenTo + body]));
+    public async Task A_missing_function_a_refused_assignment_or_its_table_calls_comes_first(string body, string outcome)
+    {
+        await Server.RequireAsync();
+        var whole = Server.WithTypesItHas(WrittenTo) + body;
+        Assert.Equal([$"{whole}: {outcome}"], await EachBodyCreated(await Server.TopLevelAsync(), "procedure", [whole]));
+    }
 
     /// <summary>Calls of <c>dbo.takes</c>, which takes one <c>int</c>, that the server refuses, and the error.</summary>
     private static readonly (string Call, string Error)[] WrongCalls = [("dbo.takes(1, 2)", "8144"), ("dbo.takes()", "313"), ("dbo.takes(@x)", "206")];

@@ -31,7 +31,7 @@ public class CatalogueSweepGridTests(SqlServerFixture server)
     {
         await server.RequireAsync();
         var outcomes = CatalogueSweep.Infer(form);
-        var typed = outcomes.Select((o, n) => (o.Expression, o.Sql, Position: n)).Where(o => o.Sql is not null).ToList();
+        var typed = outcomes.Select((o, n) => (o.Expression, o.Sql, Position: n)).Where(o => o.Sql is not null && server.CanRead(o.Expression, CatalogueSweep.Columns)).ToList();
         var (described, collation) = await Describe([.. typed.Select(o => CatalogueSweep.Query(o.Expression))]);
         var declared = CatalogueSweep.Infer(form, collation);
 
@@ -57,7 +57,7 @@ public class CatalogueSweepGridTests(SqlServerFixture server)
         // is checked. A claim is left unchecked only when every row errors: those are the snapshot below.
         await server.RequireAsync();
         var claims = CatalogueSweep.Infer(form)
-            .Where(o => o.Field is { Type: IrScalar scalar } field && (field.NullableBecause.Count == 0 || scalar.Facets is { Min: not null } or { Max: not null } or { Length: not null }))
+            .Where(o => server.CanRead(o.Expression, CatalogueSweep.Columns) && o.Field is { Type: IrScalar scalar } field && (field.NullableBecause.Count == 0 || scalar.Facets is { Min: not null } or { Max: not null } or { Length: not null }))
             .ToList();
 
         // The canary, a claim known to be false: never null, over an expression that fails on edge row 0 and so over the whole
@@ -138,7 +138,7 @@ public class CatalogueSweepGridTests(SqlServerFixture server)
     private async Task<EdgeRun> RunInSession(List<CatalogueSweep.Outcome> claims, IReadOnlyList<(int Claim, int? Row)> runs, CancellationToken cancel)
     {
         await using var session = await server.ReadAsync(cancel);
-        await using (var setup = session.Command(Temporary(CatalogueSweep.Table + "\n" + string.Join("\n", CatalogueSweep.EdgeRows()))))
+        await using (var setup = session.Command(Temporary(CatalogueSweep.TableOf(server.HasAllIn) + "\n" + string.Join("\n", CatalogueSweep.EdgeRowsOf(server.HasAllIn)))))
             await setup.ExecuteNonQueryAsync(cancel);
         var batch = new StringBuilder("""
             SET NOCOUNT ON; SET ANSI_WARNINGS OFF; SET ARITHABORT OFF;
@@ -204,19 +204,21 @@ public class CatalogueSweepGridTests(SqlServerFixture server)
 
     /// <summary>
     /// Checks the claims of a form that no edge row runs against their committed list, in
-    /// <c>tests/Haruspex.DifferentialTests/Snapshots</c>; <c>HARUSPEX_ACCEPT=1</c> rewrites it.
+    /// <c>tests/Haruspex.DifferentialTests/Snapshots</c>; <c>HARUSPEX_ACCEPT=1</c> rewrites it on
+    /// 2025. An older server is held to the lines of it whose expression it can run.
     /// </summary>
-    private static void MatchesSnapshot(string form, string actual)
+    private void MatchesSnapshot(string form, string actual)
     {
         var path = Path.Combine(RepositoryPaths.Root, "tests", "Haruspex.DifferentialTests", "Snapshots", $"CatalogueSweepGridTests.{form}.unchecked.txt");
-        if (Environment.GetEnvironmentVariable("HARUSPEX_ACCEPT") == "1")
+        if (Environment.GetEnvironmentVariable("HARUSPEX_ACCEPT") == "1" && server.Has(ServerFeature.JsonType))
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, actual);
         }
 
         Assert.True(File.Exists(path), $"{path} is missing; rerun with HARUSPEX_ACCEPT=1 to write it, and read it.");
-        Assert.True(actual == File.ReadAllText(path), $"{path} is not what the server does; rerun with HARUSPEX_ACCEPT=1 and read the diff.\n{actual}");
+        var kept = string.Concat(File.ReadLines(path).Where(l => server.CanRead(l[..l.LastIndexOf(": ", StringComparison.Ordinal)], CatalogueSweep.Columns)).Select(l => l + "\n"));
+        Assert.True(actual == kept, $"{path} is not what the server does; rerun with HARUSPEX_ACCEPT=1 and read the diff.\n{actual}");
     }
 
     /// <summary>
@@ -243,7 +245,7 @@ public class CatalogueSweepGridTests(SqlServerFixture server)
     {
         var token = TestContext.Current.CancellationToken;
         await using var session = await server.WriteAsync(token);
-        await using (var table = session.Command(CatalogueSweep.Table))
+        await using (var table = session.Command(CatalogueSweep.TableOf(server.HasAllIn)))
             await table.ExecuteNonQueryAsync(token);
         return (await DescribedQueries.DescribeAsync(session, queries), await UndeclaredWidths.CollationAsync(session, token));
     }

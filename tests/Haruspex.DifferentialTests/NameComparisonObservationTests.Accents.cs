@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Haruspex.DifferentialTests.Server;
 using Haruspex.SqlServer.Model;
 using Microsoft.Data.SqlClient;
 
@@ -60,7 +61,7 @@ public partial class NameComparisonObservationTests
     /// character of the Basic Multilingual Plane whose canonical decomposition is one character and marks, neither of them a joining
     /// character (<c>NameComparison.MayCombineWithAscii</c>), which <c>Compare</c> settles only against itself. The file is written
     /// from this test's observations, so a run against the server either finds it exact or fails; <c>HARUSPEX_ACCEPT=1</c>
-    /// rewrites it.
+    /// rewrites it on 2025.
     /// </summary>
     [Fact]
     public async Task The_letters_each_collation_that_ignores_accents_takes_for_their_base_are_the_table_s()
@@ -96,21 +97,21 @@ public partial class NameComparisonObservationTests
 #pragma warning disable CA2100 // The test's own batch.
         await using var command = new SqlCommand(batch.ToString(), connection) { CommandTimeout = 600 };
 #pragma warning restore CA2100
-        var plain = new HashSet<string>(StringComparer.Ordinal);
+        var plain = new Dictionary<string, NameComparison>(StringComparer.Ordinal);
         var folds = new SortedDictionary<string, SortedSet<char>>(StringComparer.Ordinal);
         await using (var reader = await command.ExecuteReaderAsync(token))
         {
             while (await reader.ReadAsync(token))
             {
-                if (NameComparison.For(reader.GetString(1)).SettlesAsciiNames)
-                    plain.Add(reader.GetString(0));
+                if (NameComparison.For(reader.GetString(1)) is { SettlesAsciiNames: true } comparison)
+                    plain.Add(reader.GetString(0), comparison);
             }
 
             Assert.True(await reader.NextResultAsync(token));
             while (await reader.ReadAsync(token))
             {
                 var designator = reader.GetString(0);
-                if (!plain.Contains(designator))
+                if (!plain.ContainsKey(designator))
                     continue;
                 if (!folds.TryGetValue(designator, out var letters))
                     folds[designator] = letters = [];
@@ -119,6 +120,14 @@ public partial class NameComparisonObservationTests
         }
 
         Assert.Contains("Latin1_General_100", folds.Keys);
+
+        // An older server has fewer designators than the table, which is held to what it does for those, and never written from it.
+        if (Server.Version == ServerVersion.V2022)
+        {
+            Assert.Empty(folds.SelectMany(f => candidates.Where(c => plain[f.Key].Unaccented(c.Letter) == c.Letter == f.Value.Contains(c.Letter)).Select(c => $"{f.Key}: U+{(int)c.Letter:X4}")));
+            return;
+        }
+
         var source = AccentTableSource(folds, candidates.ToDictionary(c => c.Letter, c => c.Base));
         var path = Path.Combine(RepositoryPaths.Root, "src", "Haruspex.SqlServer.Model", "NameComparison.Accents.g.cs");
         if (Environment.GetEnvironmentVariable("HARUSPEX_ACCEPT") == "1")

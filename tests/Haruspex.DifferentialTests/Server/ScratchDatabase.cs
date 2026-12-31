@@ -63,6 +63,7 @@ public sealed class ScratchDatabase : IAsyncDisposable
         }
         catch (SqlException e) when (e.Number == ServerFeature.Level170.Error && batch.Contains("COMPATIBILITY_LEVEL = 170", StringComparison.Ordinal))
         {
+            SkippedTests.Listed(ServerFeature.Level170);
             Assert.Skip($"SQL Server {ServerVersion.V2022} lacks {ServerFeature.Level170}.");
         }
     }

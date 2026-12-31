@@ -11,14 +11,14 @@ namespace Haruspex.DifferentialTests;
 /// </summary>
 /// <remarks>
 /// <c>json_object</c> and <c>json_array</c> exist from SQL Server 2022, the aggregates from SQL Server 2025 (and Azure
-/// SQL). The test server is 2025, so every test here runs there.
+/// SQL). What needs the aggregates or the type runs there alone.
 /// </remarks>
 public class JsonConstructorObservationTests(SqlServerFixture server)
 {
     /// <summary>Runs one query and returns the first column of each row of its only result set.</summary>
     private async Task<IReadOnlyList<string?>> Rows(string sql)
     {
-        await server.RequireAsync();
+        await server.NeedsAnyInAsync(sql);
         await using var session = await server.ReadAsync(TestContext.Current.CancellationToken);
         await using var command = session.Command(sql);
         await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
@@ -214,13 +214,16 @@ public class JsonConstructorObservationTests(SqlServerFixture server)
             await One("SELECT json_object('a': 1) AS o, json_array(1, 2) AS arr, json_query(json_object('a': 1)) AS q, json_object('b': 2) AS [p.x] FOR JSON PATH;"));
 
     [Fact]
-    public async Task An_aggregate_subquery_in_for_json_path_nests_as_json_and_is_left_out_when_null() =>
+    public async Task An_aggregate_subquery_in_for_json_path_nests_as_json_and_is_left_out_when_null()
+    {
+        await server.NeedsAsync(ServerFeature.JsonArrayAgg);
         Assert.Equal(
             """[{"id":1,"lines":[10]},{"id":2}]""",
             await One("""
                 SELECT o.id, (SELECT json_arrayagg(l.x) FROM (VALUES (1, 10)) AS l (o, x) WHERE l.o = o.id) AS lines
                 FROM (VALUES (1), (2)) AS o (id) ORDER BY o.id FOR JSON PATH;
                 """));
+    }
 
     [Fact]
     public async Task Constructors_nest_several_levels_deep() =>
@@ -231,17 +234,20 @@ public class JsonConstructorObservationTests(SqlServerFixture server)
     // ---- what the constructors return ----------------------------------------------------------------
 
     [Fact]
-    public async Task Constructors_return_nvarchar_max_unless_returning_json() =>
+    public async Task Constructors_return_nvarchar_max_unless_returning_json()
+    {
+        const string Made = """
+            SELECT c.name + N' ' + ty.name + N' ' + CAST(c.max_length AS nvarchar(10))
+            FROM tempdb.sys.columns AS c JOIN tempdb.sys.types AS ty ON ty.user_type_id = c.user_type_id
+            WHERE c.object_id = object_id(N'tempdb..#r') ORDER BY c.name;
+            """;
+        Assert.Equal(["array nvarchar -1", "object nvarchar -1"], await Rows($"SELECT json_object('a': 1) AS [object], json_array(1) AS [array] INTO #r; {Made}"));
+
+        await server.NeedsAsync(ServerFeature.JsonType);
         Assert.Equal(
-            ["array nvarchar -1", "arrayagg nvarchar -1", "object nvarchar -1", "objectagg nvarchar -1", "returning json -1"],
-            await Rows("""
-                SELECT json_object('a': 1) AS [object], json_array(1) AS [array], json_arrayagg(1) AS [arrayagg],
-                       json_objectagg('k': 1) AS [objectagg], json_object('a': 1 RETURNING json) AS [returning]
-                INTO #r;
-                SELECT c.name + N' ' + ty.name + N' ' + CAST(c.max_length AS nvarchar(10))
-                FROM tempdb.sys.columns AS c JOIN tempdb.sys.types AS ty ON ty.user_type_id = c.user_type_id
-                WHERE c.object_id = object_id(N'tempdb..#r') ORDER BY c.name;
-                """));
+            ["arrayagg nvarchar -1", "objectagg nvarchar -1", "returning json -1"],
+            await Rows($"SELECT json_arrayagg(1) AS [arrayagg], json_objectagg('k': 1) AS [objectagg], json_object('a': 1 RETURNING json) AS [returning] INTO #r; {Made}"));
+    }
 
     // ---- scalars inside the constructors -------------------------------------------------------------
 
@@ -297,6 +303,7 @@ public class JsonConstructorObservationTests(SqlServerFixture server)
     [Fact]
     public async Task The_aggregates_format_each_scalar_as_for_json_does()
     {
+        await server.NeedsAsync(ServerFeature.JsonArrayAgg);
         var names = ScalarList.Split(", ").Select(n => n[1..]).ToList();
         var values = Expected.Split(',');
         for (var i = 0; i < names.Count; i++)

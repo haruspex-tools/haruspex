@@ -115,7 +115,7 @@ public class OperatorGroupingObservationTests(SqlServerFixture server)
     public async Task An_expression_s_type_is_the_server_s_however_its_operators_are_grouped()
     {
         await server.RequireAsync();
-        var chains = Chains();
+        var chains = Chains().Where(server.HasAllIn).ToList();
         await using var session = await server.WriteAsync(TestContext.Current.CancellationToken);
         const string row = "(SELECT CAST(1 AS int) AS i, CAST(1 AS tinyint) AS ti, CAST(1 AS smallint) AS si, CAST(1 AS bigint) AS bi, CAST('1' AS varchar(4)) AS v, CAST(1 AS decimal(9,2)) AS d) AS g";
         var described = await DescribedQueries.DescribeAsync(session, [.. chains.Select(c => $"SELECT {c} AS x FROM {row}")]);

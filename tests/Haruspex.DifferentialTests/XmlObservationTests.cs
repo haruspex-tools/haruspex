@@ -146,6 +146,7 @@ public class XmlObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Xml_value_of_json_or_vector_is_typed_by_what_the_client_supports_and_other_types_are_refused()
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         // json and vector(n) are taken, and given to a client that supports them, as SqlClient does, as those types; to one that
         // doesn't, as sqlcmd's ODBC driver didn't when tried by hand, as varchar(max). The others below are refused when the query
         // is compiled.

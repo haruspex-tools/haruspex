@@ -25,11 +25,18 @@ internal static class OpaqueSweep
             h hierarchyid NOT NULL, sv sql_variant NOT NULL, g geography NOT NULL, gm geometry NOT NULL);
         """;
 
+    /// <summary>Its columns of a type SQL Server 2022 lacks.</summary>
+    public static readonly (string Name, string Type)[] JsonColumns = [("j", "json"), ("jn", "json")];
+
     /// <summary>
     /// The rows of <see cref="Table"/>, one statement each: JSON, one longer than the short string it is cast to,
     /// and text, variants and CLR values that are not JSON.
     /// </summary>
-    public static IReadOnlyList<string> Rows { get; } =
+    public static IReadOnlyList<string> Rows { get; } = RowsOf(withJson: true);
+
+    /// <summary><see cref="Rows"/>, or what they are of the table without its columns of the type <c>json</c>, for a server that lacks it.</summary>
+    /// <param name="withJson">Whether the table has them.</param>
+    public static IReadOnlyList<string> RowsOf(bool withJson) =>
     [
         .. new[]
         {
@@ -40,7 +47,7 @@ internal static class OpaqueSweep
             ("N'{\"a\":\"' + REPLICATE(N'y', 500) + N'\"}'", "REPLICATE('t', 500)", "'/4/'", "N''", "'POINT(5 6)'"),
         }.Select((r, n) =>
             $"INSERT INTO dbo.g VALUES ({n.ToString(CultureInfo.InvariantCulture)}, 1, '2020-01-02', '2020-01-02', '2020-01-02', 'ab', N'ab', 0x01020304, "
-            + $"{r.Item1}, {r.Item1}, {(n % 2 == 0 ? r.Item1 : "NULL")}, {(n % 2 == 0 ? r.Item1 : "NULL")}, {r.Item2}, {r.Item2}, 0x0102, {r.Item3}, {r.Item4}, {r.Item5}, {r.Item5});"),
+            + $"{(withJson ? r.Item1 + ", " : "")}{r.Item1}, {(withJson ? (n % 2 == 0 ? r.Item1 : "NULL") + ", " : "")}{(n % 2 == 0 ? r.Item1 : "NULL")}, {r.Item2}, {r.Item2}, 0x0102, {r.Item3}, {r.Item4}, {r.Item5}, {r.Item5});"),
     ];
 
     /// <summary>

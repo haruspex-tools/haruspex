@@ -1,3 +1,4 @@
+using Haruspex.DifferentialTests.Server;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
@@ -34,8 +35,12 @@ public partial class DeclaredColumnObservationTests
     // An index is digits, leading zeros allowed, blanks inside the brackets allowed.
     [InlineData("$.k[01]", "20")]
     [InlineData("$.k[ 1 ]", "20")]
-    public async Task A_path_is_read_as_the_server_reads_it(string path, string expected) =>
+    public async Task A_path_is_read_as_the_server_reads_it(string path, string expected)
+    {
+        if (path.Trim().Contains(' ', StringComparison.Ordinal))
+            await server.NeedsAsync(ServerFeature.JsonPathBlank);
         Assert.Equal(expected, await ValueAt(path));
+    }
 
     [Theory]
     [InlineData("LAX $.a")]
@@ -60,6 +65,7 @@ public partial class DeclaredColumnObservationTests
     [InlineData("$.k[1 to 1]", "20")]
     public async Task A_wildcard_or_a_range_is_read_by_the_server_and_finds_several_values(string path, string? expected)
     {
+        await server.NeedsAsync(ServerFeature.JsonPathWildcard);
         Assert.Equal(expected, await ValueAt(path));
         Assert.Equal("10,20,30", await Stored(Shelf, "SELECT json_query(s.v, '$.k[*]') FROM dbo.obs_stored AS s;"));
     }
@@ -70,7 +76,7 @@ public partial class DeclaredColumnObservationTests
     public async Task Last_and_a_list_of_indexes_are_refused(string path)
     {
         var e = await Assert.ThrowsAsync<SqlException>(() => ValueAt(path));
-        Assert.Equal(13660, e.Number);
+        Assert.Equal(server.Refusal(ServerFeature.JsonPathWildcard, 13660), e.Number);
     }
 
     [Theory]
@@ -125,10 +131,13 @@ public partial class DeclaredColumnObservationTests
     [InlineData("nvarchar(max)")]
     [InlineData("varchar(100)")]
     [InlineData("json")]
-    public async Task Json_value_is_nvarchar_4000_over_every_type_of_document(string type) =>
+    public async Task Json_value_is_nvarchar_4000_over_every_type_of_document(string type)
+    {
+        await server.NeedsAnyInAsync($"CREATE TABLE t (v {type} NULL)");
         Assert.Equal("nvarchar(4000)", await Stored("{}", $"""
             SELECT system_type_name FROM sys.dm_exec_describe_first_result_set(N'SELECT JSON_VALUE(s.v, ''$.a'') FROM dbo.obs_stored AS s', NULL, 0);
             """, type));
+    }
 
     [Theory]
     // An object or an array is given as it is there; JSON null is NULL under either mode.
@@ -140,6 +149,10 @@ public partial class DeclaredColumnObservationTests
     [InlineData("$.a", null, 13624)]
     [InlineData("$.k[0]", null, 13624)]
     [InlineData("$.a.b", null, 13608)]
+    // An index of an object finds nothing.
+    [InlineData("$.h[0]", null, 13608)]
+    [InlineData("$[0]", null, 13608)]
+    [InlineData("$.h[0].i", null, 13608)]
     public async Task Json_query_with_a_path_gives_the_object_or_array_there_and_null_under_lax_for_anything_else(string path, string? lax, int? strictError)
     {
         Assert.Equal(lax, await Stored(Shelf, $"SELECT json_query(s.v, '{path}') FROM dbo.obs_stored AS s;"));
@@ -159,6 +172,8 @@ public partial class DeclaredColumnObservationTests
     [InlineData("$.zz", "0", 13608)]
     [InlineData("$.n", "0", 13611)]
     [InlineData("$.a", "0", 13611)]
+    [InlineData("$.h[0]", "0", 13608)]
+    [InlineData("$[0]", "0", 13608)]
     public async Task Openjson_opens_only_an_object_or_array_at_its_path(string path, string laxRows, int? strictError)
     {
         Assert.Equal(laxRows, await Stored(Shelf, $"SELECT count(*) FROM dbo.obs_stored AS s CROSS APPLY OPENJSON(s.v, '{path}') AS j;"));
@@ -180,6 +195,11 @@ public partial class DeclaredColumnObservationTests
     [InlineData("""{"n":null}""", "n nvarchar(max) 'strict $.n' AS JSON", null, null)]
     [InlineData("""{"n":1}""", "n nvarchar(max) 'strict $.n' AS JSON", null, 13624)]
     [InlineData("""{"n":1}""", "n nvarchar(max) '$.n' AS JSON", null, null)]
+    // An index of an object is nothing there.
+    [InlineData("""{"n":{"i":1}}""", "n int '$.n[0].i'", null, null)]
+    [InlineData("""{"n":{"i":1}}""", "n int 'strict $.n[0].i'", null, 13608)]
+    [InlineData("""{"n":{"i":1}}""", "n nvarchar(max) '$.n[0]' AS JSON", null, null)]
+    [InlineData("""{"n":{"i":1}}""", "n nvarchar(max) 'strict $.n[0]' AS JSON", null, 13608)]
     public async Task Openjson_with_under_a_strict_path_errs_where_nothing_is_there_but_gives_null_for_null(string text, string column, string? expected, int? error)
     {
         var query = $"SELECT j.n FROM dbo.obs_stored AS s CROSS APPLY OPENJSON(s.v) WITH ({column}) AS j;";

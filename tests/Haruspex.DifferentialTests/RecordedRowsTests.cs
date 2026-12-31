@@ -39,13 +39,13 @@ public class RecordedRowsTests(SqlServerFixture server)
     [MemberData(nameof(Fixtures))]
     public async Task The_recorded_rows_are_what_the_server_returns(string fixture)
     {
-        await server.RequireAsync();
+        var can = await server.RunsAsync(fixture);
         var expected = Fixture.Named(fixture).Expected;
         var store = SnapshotStore.FromEnvironment(expected);
 
         var wrong = new List<string>();
         await using var session = await server.ReadAsync(TestContext.Current.CancellationToken);
-        foreach (var runs in Recorded(fixture))
+        foreach (var runs in Recorded(fixture).Where(r => can.Any(c => c.Procedure == r.Key)))
         {
             var text = await Written(session, runs.Key, [.. runs]);
             _ = Strict.GetByteCount(text);

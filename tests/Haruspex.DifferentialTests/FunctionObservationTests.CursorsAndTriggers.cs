@@ -37,7 +37,7 @@ public partial class FunctionObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync(Toys, token);
-        foreach (var level in RecentLevels)
+        foreach (var level in server.Levels(RecentLevels))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             Assert.Equal("a int not null, b int not null", await DescribeIn(scratch, "SELECT @@FETCH_STATUS AS a, @@CURSOR_ROWS AS b", token));
@@ -90,7 +90,7 @@ public partial class FunctionObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync(Toys, token);
-        foreach (var level in RecentLevels)
+        foreach (var level in server.Levels(RecentLevels))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             Assert.Equal(
@@ -197,7 +197,8 @@ public partial class FunctionObservationTests
     /// </summary>
     private async Task WithFiredTriggersAsync(Func<Server.ScratchDatabase, CancellationToken, Task> check)
     {
-        foreach (var level in RecentLevels)
+        await server.RequireAsync();
+        foreach (var level in server.Levels(RecentLevels))
             await WithFiredTriggersAsync(level, check);
     }
 
@@ -315,7 +316,7 @@ public partial class FunctionObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync(Toys, token);
-        foreach (var level in RecentLevels)
+        foreach (var level in server.Levels(RecentLevels))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             Assert.Equal(
@@ -344,7 +345,7 @@ public partial class FunctionObservationTests
             CREATE USER obs_nobody WITHOUT LOGIN;
             """, token);
         await scratch.ExecuteAsync("CREATE VIEW dbo.obs_view AS SELECT id FROM dbo.obs_big;", token);
-        foreach (var level in RecentLevels)
+        foreach (var level in server.Levels(RecentLevels))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             Assert.Equal(
@@ -382,7 +383,7 @@ public partial class FunctionObservationTests
         // session's (The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation).
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        foreach (var level in RecentLevels)
+        foreach (var level in server.Levels(RecentLevels))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             Assert.Equal("a tinyint null", await DescribeIn(scratch, "SELECT @@DATEFIRST AS a", token));

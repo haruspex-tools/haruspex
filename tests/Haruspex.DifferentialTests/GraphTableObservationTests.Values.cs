@@ -37,7 +37,7 @@ public partial class GraphTableObservationTests
         }
 
         const string Described = "c: n nvarchar(1000) Latin1_General_100_CS_AS_SC_UTF8;e nvarchar(1000) Latin1_General_100_CS_AS_SC_UTF8;f nvarchar(1000) Latin1_General_100_CS_AS_SC_UTF8;t nvarchar(1000) Latin1_General_100_CS_AS_SC_UTF8";
-        Assert.Equal([$"100: {Described}", $"160: {Described}", $"170: {Described}"], outcomes);
+        Assert.Equal(server.Levels(100, 160, 170).Select(level => $"{level}: {Described}"), outcomes);
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public partial class GraphTableObservationTests
         // conversion to json. As escaped text: a conversion to a string, + N'', STRING_AGG, MAX, an nvarchar variable, a table variable.
         Assert.Equal(
             """
-            a: {"p":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"s":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"d":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"c":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"u":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"k":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"i":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"co":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"is":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"j":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"t":"{\"type\":\"node\",\"schema\":\"dbo\",\"table\":\"obs_depot\",\"id\":0}","pl":"{\"type\":\"node\",\"schema\":\"dbo\",\"table\":\"obs_depot\",\"id\":0}","sa":"{\"type\":\"node\",\"schema\":\"dbo\",\"table\":\"obs_depot\",\"id\":0}","mx":"{\"type\":\"node\",\"schema\":\"dbo\",\"table\":\"obs_depot\",\"id\":0}","v":"{\"type\":\"node\",\"schema\":\"dbo\",\"table\":\"obs_depot\",\"id\":0}","tv":"{\"type\":\"node\",\"schema\":\"dbo\",\"table\":\"obs_depot\",\"id\":0}"}
+            a: {"p":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"s":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"d":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"c":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"u":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"k":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"i":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"co":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"is":{"type":"node","schema":"dbo","table":"obs_depot","id":0},"t":"{\"type\":\"node\",\"schema\":\"dbo\",\"table\":\"obs_depot\",\"id\":0}","pl":"{\"type\":\"node\",\"schema\":\"dbo\",\"table\":\"obs_depot\",\"id\":0}","sa":"{\"type\":\"node\",\"schema\":\"dbo\",\"table\":\"obs_depot\",\"id\":0}","mx":"{\"type\":\"node\",\"schema\":\"dbo\",\"table\":\"obs_depot\",\"id\":0}","v":"{\"type\":\"node\",\"schema\":\"dbo\",\"table\":\"obs_depot\",\"id\":0}","tv":"{\"type\":\"node\",\"schema\":\"dbo\",\"table\":\"obs_depot\",\"id\":0}"}
             """,
             (await Run([Graph], """
                 DECLARE @v nvarchar(1000) = (SELECT $node_id FROM dbo.obs_depot WHERE id = 1);
@@ -171,7 +171,7 @@ public partial class GraphTableObservationTests
                 SELECT (SELECT d.$node_id AS p, (SELECT d.$node_id) AS s, x.x AS d, (SELECT c.x FROM c) AS c,
                                (SELECT y FROM (SELECT $node_id FROM dbo.obs_depot WHERE id = 1 UNION ALL SELECT $node_id FROM dbo.obs_depot WHERE id = 1) AS u (y) WHERE y IS NULL OR 1 = 1 ORDER BY y OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY) AS u,
                                CASE WHEN d.id = 1 THEN d.$node_id ELSE x.x END AS k, IIF(d.id = 1, d.$node_id, x.x) AS i,
-                               COALESCE(d.$node_id, x.x) AS co, ISNULL(d.$node_id, x.x) AS [is], CAST(d.$node_id AS json) AS j,
+                               COALESCE(d.$node_id, x.x) AS co, ISNULL(d.$node_id, x.x) AS [is],
                                CAST(d.$node_id AS nvarchar(1000)) AS t, d.$node_id + N'' AS pl,
                                (SELECT STRING_AGG($node_id, N',') FROM dbo.obs_depot WHERE id = 1) AS sa, (SELECT MAX($node_id) FROM dbo.obs_depot WHERE id = 1) AS mx,
                                @v AS v, (SELECT x FROM @t) AS tv
@@ -179,6 +179,9 @@ public partial class GraphTableObservationTests
                         WHERE d.id = 1
                         FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS a;
                 """)).ToString());
+
+        const string AsJson = "SELECT (SELECT CAST(d.$node_id AS json) AS j FROM dbo.obs_depot AS d WHERE d.id = 1 FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS a;";
+        Assert.Equal(server.Has(ServerFeature.JsonType) ? """a: {"j":{"type":"node","schema":"dbo","table":"obs_depot","id":0}}""" : " ! 243", (await Run([Graph], AsJson)).ToString());
     }
 
     [Fact]

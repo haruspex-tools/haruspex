@@ -180,6 +180,6 @@ public partial class FunctionObservationTests
             outcomes.Add($"{level}: {await Outcome(scratch, $"SELECT {Calls};", token)} {await Outcome(scratch, "EXEC dbo.obs_level;", token)}");
         }
 
-        Assert.Equal(["100: ok ok", "130: ok ok", "160: ok ok", "170: ok ok"], outcomes);
+        Assert.Equal(server.Levels(100, 130, 160, 170).Select(level => $"{level}: ok ok"), outcomes);
     }
 }

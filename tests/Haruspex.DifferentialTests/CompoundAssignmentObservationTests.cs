@@ -80,28 +80,32 @@ public class CompoundAssignmentObservationTests(SqlServerFixture server)
             """));
 
         // As + is: the other string kept. || is NULL under either setting.
-        Assert.Equal("s,t,u: a,x,null", await Outcome("""
+        Assert.Equal("s,t: a,x", await Outcome("""
             SET CONCAT_NULL_YIELDS_NULL OFF;
-            DECLARE @s varchar(10), @t varchar(10) = 'x', @u varchar(5) = 'ab';
-            SET @s += 'a'; SET @t += NULL; SET @u ||= NULL;
+            DECLARE @s varchar(10), @t varchar(10) = 'x';
+            SET @s += 'a'; SET @t += NULL;
             SET CONCAT_NULL_YIELDS_NULL ON;
-            SELECT @s AS s, @t AS t, @u AS u;
+            SELECT @s AS s, @t AS t;
             """));
+        const string Bars = "SET CONCAT_NULL_YIELDS_NULL OFF; DECLARE @u varchar(5) = 'ab'; SET @u ||= NULL; SET CONCAT_NULL_YIELDS_NULL ON; SELECT @u AS u;";
+        Assert.Equal(server.OrRefused(Bars, "u: null", ""), await Outcome(Bars));
     }
 
     [Fact]
     public async Task A_string_is_cut_to_the_declared_length_in_the_variable_s_collation()
     {
-        Assert.Equal("a,b,c,d,e: bread,ab   |,fiancé,aO,cakes", await Outcome("""
-            DECLARE @a varchar(5) = 'bread', @b char(5) = 'ab', @c nvarchar(6) = N'fiancé', @d varchar(10) = 'a', @e varchar(5) = 'cake';
-            SET @a += 's'; SET @b += 'c'; SET @c += N'e'; SET @d += N'Ω'; SET @e ||= 'shop';
-            SELECT @a AS a, @b + '|' AS b, @c AS c, @d AS d, @e AS e;
+        Assert.Equal("a,b,c,d: bread,ab   |,fiancé,aO", await Outcome("""
+            DECLARE @a varchar(5) = 'bread', @b char(5) = 'ab', @c nvarchar(6) = N'fiancé', @d varchar(10) = 'a';
+            SET @a += 's'; SET @b += 'c'; SET @c += N'e'; SET @d += N'Ω';
+            SELECT @a AS a, @b + '|' AS b, @c AS c, @d AS d;
             """));
-        Assert.Equal("a,b: 9001,9001", await Outcome("""
-            DECLARE @a varchar(max) = 'a', @b varchar(max) = 'a';
-            SET @a += REPLICATE(CONVERT(varchar(max), 'b'), 9000); SET @b ||= REPLICATE(CONVERT(varchar(max), 'b'), 9000);
-            SELECT DATALENGTH(@a) AS a, DATALENGTH(@b) AS b;
-            """));
+        Assert.Equal("a: 9001", await Outcome("DECLARE @a varchar(max) = 'a'; SET @a += REPLICATE(CONVERT(varchar(max), 'b'), 9000); SELECT DATALENGTH(@a) AS a;"));
+        const string Bars = """
+            DECLARE @a varchar(5) = 'cake', @b varchar(max) = 'a';
+            SET @a ||= 'shop'; SET @b ||= REPLICATE(CONVERT(varchar(max), 'b'), 9000);
+            SELECT @a AS a, DATALENGTH(@b) AS b;
+            """;
+        Assert.Equal(server.OrRefused(Bars, "a,b: cakes,9001", ""), await Outcome(Bars));
 
         // The value takes the variable's collation, not the operand's.
         Assert.Equal("c: same", await Outcome($"""
@@ -113,7 +117,8 @@ public class CompoundAssignmentObservationTests(SqlServerFixture server)
         // A number converts the string, as + does; an int too long for the declared length is '*'.
         Assert.Equal("a,b: 0,*", await Outcome("DECLARE @a varchar(10) = '1', @b varchar(2) = '99'; SET @a -= 1; SET @b += 1; SELECT @a AS a, @b AS b;"));
         Assert.Equal("245", await Outcome("DECLARE @s varchar(10) = 'a'; SET @s += 1; SELECT @s AS s;"));
-        Assert.Equal("402", await Outcome("DECLARE @i int = 1; SET @i ||= 2; SELECT @i AS i;"));
+        const string Number = "DECLARE @i int = 1; SET @i ||= 2; SELECT @i AS i;";
+        Assert.Equal(server.OrRefused(Number, "402", ""), await Outcome(Number));
     }
 
     [Fact]

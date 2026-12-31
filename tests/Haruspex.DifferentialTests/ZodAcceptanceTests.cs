@@ -98,7 +98,7 @@ public class ZodAcceptanceTests(SqlServerFixture server)
                 json.WriteString("module", $"{fixture}.{library}.ts");
                 json.WriteString("strictModule", $"{fixture}.strict.{library}.ts");
                 json.WriteStartArray("cases");
-                foreach (var run in Runs.All.Where(r => r.Fixture == fixture))
+                foreach (var run in await server.RunsAsync(fixture))
                 {
                     var procedure = document.Objects.Single(o => o.Id == run.Procedure);
                     if (procedure.Results is not { } results)

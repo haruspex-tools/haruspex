@@ -114,7 +114,9 @@ public class CalleeReadObservationTests(SqlServerFixture server)
     [InlineData("nvarchar(max)", "json", "{\"Ω\":1}", "seen: {\"Ω\":1}")]
     [InlineData("json", "nvarchar(max)", "{\"a\":1}", " ! 257")]
     [InlineData("nvarchar(max)", "nvarchar(8)", "{\"a\":\"xyz\"}", "seen: {\"a\":\"xy")]
-    public async Task A_callee_s_parameter_type_decides_what_text_it_sees(string caller, string callee, string order, string outcome) =>
+    public async Task A_callee_s_parameter_type_decides_what_text_it_sees(string caller, string callee, string order, string outcome)
+    {
+        await server.NeedsAnyInAsync($"@order {caller}, @lines {callee}");
         Assert.Equal(outcome, (await ObservedCall.Run(
             server,
             [
@@ -122,6 +124,7 @@ public class CalleeReadObservationTests(SqlServerFixture server)
                 $"CREATE PROCEDURE dbo.obs_typed @order {caller} AS EXEC dbo.obs_echo @lines = @order;",
             ],
             $"DECLARE @o {caller} = N'{order}'; EXEC dbo.obs_typed @order = @o;")).ToString());
+    }
 
     /// <summary>A cut text isn't JSON, so a read of it fails (13609): a shorter callee only moves a failure, never a key.</summary>
     [Fact]

@@ -37,6 +37,7 @@ public class KeyReadValueObservationTests(SqlServerFixture server)
     [InlineData("json", "")]
     public async Task A_read_does_with_a_value_what_it_is_said_to(string parameter, string options)
     {
+        await server.NeedsAnyInAsync($"DECLARE @p {parameter};");
         var scalars = Types.Select(KeyReadTypeObservationTests.ReadAs).ToArray();
         string[] values = [IrReadWitnesses.Nothing, .. IrReadWitnesses.For(scalars).Concat(ByTypes).Distinct()];
         await using var database = await server.ScratchAsync();

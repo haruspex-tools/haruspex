@@ -71,7 +71,7 @@ public class CheckConstraintObservationTests(SqlServerFixture server)
     public async Task The_collations_haruspex_lists_are_exactly_the_servers_with_their_code_pages()
     {
         // Collations is a closed list, so that a name off it is unknown and never read as single-byte: every name the server has
-        // must be on it with the server's code page, and nothing else.
+        // must be on it with the server's code page, and nothing else. 2022 lacks those of version 160, and no others.
         await server.RequireAsync();
         await using var session = await server.ReadAsync(TestContext.Current.CancellationToken);
         await using var command = session.Command("SELECT name, CAST(COLLATIONPROPERTY(name, 'CodePage') AS int) FROM sys.fn_helpcollations();");
@@ -82,7 +82,7 @@ public class CheckConstraintObservationTests(SqlServerFixture server)
 
         Assert.Equal(
             observed.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{c.Key} {c.Value}"),
-            CollationCatalogue.Names.Order(StringComparer.Ordinal).Select(n => $"{n} {CollationCatalogue.CodePage(n)}"));
+            CollationCatalogue.Names.Where(server.HasCollation).Order(StringComparer.Ordinal).Select(n => $"{n} {CollationCatalogue.CodePage(n)}"));
     }
 
     [Fact]

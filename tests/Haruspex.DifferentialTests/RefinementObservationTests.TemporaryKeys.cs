@@ -67,7 +67,8 @@ public partial class RefinementObservationTests
         // distribution (156 without one); an identity it copies or makes takes a value twice by IDENTITY_INSERT.
         string[] keyed = ["CREATE TABLE dbo.obs_source (id int PRIMARY KEY, n int); INSERT INTO dbo.obs_source VALUES (1, 1);"];
         Assert.Equal("n: 2", (await Run(keyed, "SELECT id, n INTO #t FROM dbo.obs_source; INSERT INTO #t SELECT id, n FROM dbo.obs_source; SELECT COUNT(*) AS n FROM #t;")).ToString());
-        Assert.Equal("n: 2", (await Run(keyed, "CREATE TABLE #t WITH (DISTRIBUTION = ROUND_ROBIN) AS SELECT id, n FROM dbo.obs_source; INSERT INTO #t SELECT id, n FROM dbo.obs_source; SELECT COUNT(*) AS n FROM #t;")).ToString());
+        // 2022 lacks it, and takes its WITH for a fault (102).
+        Assert.Equal(server.Has(ServerFeature.TableAsSelect) ? "n: 2" : " ! 102", (await Run(keyed, "CREATE TABLE #t WITH (DISTRIBUTION = ROUND_ROBIN) AS SELECT id, n FROM dbo.obs_source; INSERT INTO #t SELECT id, n FROM dbo.obs_source; SELECT COUNT(*) AS n FROM #t;")).ToString());
         Assert.Equal(156, (await Run(keyed, "CREATE TABLE #t AS SELECT id, n FROM dbo.obs_source;")).Error);
         Assert.Equal(
             "n: 2",

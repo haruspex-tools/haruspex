@@ -11,14 +11,13 @@ public partial class ParameterObservationTests
     [Fact]
     public async Task The_keyword_default_as_a_procedure_s_default_is_null_for_every_type()
     {
-        string[] types =
-        [
+        await server.RequireAsync();
+        var types = server.Those(
             "bit", "tinyint", "smallint", "int", "bigint", "decimal(9,2)", "numeric(5,0)", "money", "smallmoney", "float", "real",
             "char(3)", "varchar(10)", "varchar(max)", "nchar(3)", "nvarchar(20)", "nvarchar(max)", "text", "ntext", "image",
             "binary(4)", "varbinary(8)", "varbinary(max)", "date", "time", "datetime", "datetime2", "datetimeoffset", "smalldatetime",
             "uniqueidentifier", "xml", "sql_variant", "json", "vector(3)", "hierarchyid", "geography", "geometry", "rowversion", "sysname",
-            "dbo.obs_hue", "dbo.obs_hue_required",
-        ];
+            "dbo.obs_hue", "dbo.obs_hue_required");
         string[] setup =
         [
             "CREATE TYPE dbo.obs_hue FROM nvarchar(20) NULL;",

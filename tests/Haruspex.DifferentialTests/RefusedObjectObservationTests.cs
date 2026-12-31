@@ -49,7 +49,7 @@ public partial class RefusedObjectObservationTests(SqlServerFixture server) : Ne
     [InlineData("CREATE VIEW dbo.v (x, x, y) AS SELECT id, qty FROM dbo.item;", 8159)]
     [InlineData("CREATE VIEW dbo.v (x) AS SELECT id, qty + 1 FROM dbo.item;", 8158)]
     [InlineData("CREATE FUNCTION dbo.f() RETURNS TABLE AS RETURN WITH a AS (SELECT 1 AS v), a AS (SELECT 2 AS v) SELECT v, v FROM a;", 239)]
-    public async Task Where_several_refusals_apply_the_server_reports_one_first(string definition, int error) => Assert.Equal($"! {error}", await OnCollation("Latin1_General_100_CI_AS", definition, AtLevel(170), Item));
+    public async Task Where_several_refusals_apply_the_server_reports_one_first(string definition, int error) => Assert.Equal($"! {error}", await OnCollation("Latin1_General_100_CI_AS", definition, AtLevel(await Server.TopLevelAsync()), Item));
 
     [Theory]
     [InlineData(160, "Latin1_General_100_CI_AS", "CREATE VIEW dbo.r AS WITH a AS (SELECT id FROM dbo.item), b AS (SELECT qty FROM dbo.item) SELECT * FROM b;", "9")]
@@ -122,7 +122,7 @@ public partial class RefusedObjectObservationTests(SqlServerFixture server) : Ne
     [InlineData("CREATE PROCEDURE dbo.q AS DECLARE @t TABLE (v int); WITH a AS (SELECT v FROM @t), a AS (SELECT 2 AS v) SELECT v FROM a;", "! 239")]
     [InlineData("CREATE TRIGGER dbo.t ON dbo.item AFTER INSERT AS WITH a AS (SELECT id AS v FROM inserted), a AS (SELECT 2 AS v) SELECT v FROM a;", "! 239")]
     public async Task A_module_over_a_missing_object_is_refused_for_that_or_created(string definition, string outcome) =>
-        Assert.Equal(outcome, await OnCollation("Latin1_General_100_CI_AS", definition, AtLevel(170), Item));
+        Assert.Equal(outcome, await OnCollation("Latin1_General_100_CI_AS", definition, AtLevel(await Server.TopLevelAsync()), Item));
 
     [Fact]
     public async Task A_procedure_created_over_a_missing_table_fails_when_it_runs()

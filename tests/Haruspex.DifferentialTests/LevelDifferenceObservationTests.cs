@@ -29,8 +29,9 @@ public partial class LevelDifferenceObservationTests(SqlServerFixture server)
             foreach (var difference in LevelDifferences.Lacking.Concat(LevelDifferences.Answering))
             {
                 var answer = await Answer(scratch, difference, token);
-                if (answer != difference.At(level).Value)
-                    wrong.Add($"{level} {difference.Construct}: listed {difference.At(level).Value}, observed {answer}");
+                var listed = server.OrRefused(difference.Body, difference.At(level).Value, "");
+                if (answer != listed)
+                    wrong.Add($"{level} {difference.Construct}: listed {listed}, observed {answer}");
             }
         }
 
@@ -58,7 +59,7 @@ public partial class LevelDifferenceObservationTests(SqlServerFixture server)
                     var folds = difference.Body.EndsWith(Recompile, StringComparison.Ordinal);
                     var body = folds ? $"{difference.Body[..^2]}, {hint});" : $"{difference.Body[..^1]} OPTION ({hint});";
                     var answer = await Answer(scratch, difference with { Body = body }, token);
-                    var expected = difference.At(folds ? hinted : level).Value;
+                    var expected = server.OrRefused(difference.Body, difference.At(folds ? hinted : level).Value, "");
                     if (answer != expected)
                         wrong.Add($"{level} hinted {hinted} {difference.Construct}: expected {expected}, observed {answer}");
                 }

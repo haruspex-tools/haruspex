@@ -25,12 +25,21 @@ public class RefusedTypeObservationTests(SqlServerFixture server)
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
         await using var session = await scratch.SessionAsync(token);
         var wrong = new List<string>();
-        foreach (var form in TypeForms.All)
+        foreach (var form in TypeForms.All.Where(f => f.Before.All(server.HasAllIn)))
         {
             await RunAsync(session, "BEGIN TRANSACTION;", token);
             foreach (var before in form.Before)
                 Assert.Null(await RunAsync(session, before, token));
             var refused = await RunAsync(session, form.Sql, token);
+            if (!server.HasAllIn(form.Sql))
+            {
+                // Refused for what 2022 lacks, or for what is wrong with it.
+                if (refused is null)
+                    wrong.Add($"{form}: created");
+                await RunAsync(session, "IF @@TRANCOUNT > 0 ROLLBACK;", token);
+                continue;
+            }
+
             if (refused != form.Refused?.ToString(CultureInfo.InvariantCulture))
                 wrong.Add($"{form}: {refused ?? "created"}, not {form.Refused?.ToString(CultureInfo.InvariantCulture) ?? "created"}");
 
@@ -90,7 +99,10 @@ public class RefusedTypeObservationTests(SqlServerFixture server)
             if (isThere)
                 Assert.Null(await RunAsync(session, "CREATE SCHEMA gone", token));
             foreach (var (sql, own, isBefore) in SchemaFaults.All)
-                Assert.Equal($"{sql}: {(isThere || isBefore ? own : 2760)}", $"{sql}: {await RunAsync(session, sql, token)}");
+            {
+                var given = await RunAsync(session, sql, token);
+                Assert.Equal($"{sql}: {(!server.HasAllIn(sql) && given is not null ? given : isThere || isBefore ? own : 2760)}", $"{sql}: {given}");
+            }
         }
     }
 
@@ -116,6 +128,13 @@ public class RefusedTypeObservationTests(SqlServerFixture server)
         for (var i = 0; i < made.Count; i++)
         {
             var refused = await RunAsync(session, made[i], token);
+            if (!server.HasAllIn(made[i]))
+            {
+                if (refused is null)
+                    holes.Add($"created: {made[i]}");
+                continue;
+            }
+
             created += refused is null ? 1 : 0;
             both += refused is null && sure.ContainsKey(i) ? 1 : 0;
             if (refused is not null && sure.ContainsKey(i))

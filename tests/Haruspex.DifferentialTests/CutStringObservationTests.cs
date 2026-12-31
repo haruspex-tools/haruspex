@@ -61,7 +61,7 @@ public class CutStringObservationTests(SqlServerFixture server)
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await using var session = await scratch.SessionAsync(token);
-            foreach (var (name, form) in CutStrings.Forms)
+            foreach (var (name, form) in CutStrings.Forms.Where(f => server.HasAllIn(f.Value.Body())))
             {
                 var type = await TypeOf(session, form);
                 var (known, without, inside, insideWithout) = claims[name];
@@ -281,7 +281,7 @@ public class CutStringObservationTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
         var wrong = new List<string>();
-        foreach (var names in CollationCatalogue.Names.Order(StringComparer.Ordinal).Chunk(200))
+        foreach (var names in CollationCatalogue.Names.Where(server.HasCollation).Order(StringComparer.Ordinal).Chunk(200))
         {
             var national = string.Join(", ", names.Select((n, i) => $"LEFT(CAST('' AS nvarchar(100)) COLLATE {n}, 1) AS n{i}"));
             var bytes = string.Join(", ", names.Select((n, i) => CharacterWidths.Of(n).InVarChar is null ? $"'' AS v{i}" : $"LEFT(CAST('' AS varchar(100)) COLLATE {n}, 1) AS v{i}"));

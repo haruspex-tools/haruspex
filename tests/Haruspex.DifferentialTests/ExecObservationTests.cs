@@ -359,6 +359,10 @@ public partial class ExecObservationTests(SqlServerFixture server)
     [MemberData(nameof(SystemProcedureNames))]
     public async Task Each_system_procedure_of_the_catalogue_has_the_parameters_it_lists(string name)
     {
+        // 2022 has the procedure for a REST call without @retry_count, and answers a call with 2813: it isn't for that edition.
+        await server.RequireAsync();
+        Assert.SkipWhen(server.Version == ServerVersion.V2022 && name == "sp_invoke_external_rest_endpoint", "SQL Server 2022's has a parameter fewer.");
+
         // Each parameter's name, its type as T-SQL writes it, and whether it is OUTPUT, from sys.all_parameters.
         var entry = Assert.Single(SystemProcedures.All, p => p.Name.Name == name);
         var expected = string.Join(";", entry.Parameters.Select(p => $"{p.Name},{p.Type},{(p.IsOutput ? 1 : 0)}"));
@@ -389,11 +393,14 @@ public partial class ExecObservationTests(SqlServerFixture server)
     }
 
     [Fact]
-    public async Task Sp_invoke_external_rest_endpoint_is_disabled_by_default() =>
+    public async Task Sp_invoke_external_rest_endpoint_is_disabled_by_default()
+    {
+        await server.RequireAsync();
         // 'external rest endpoint enabled' is 0, its default on SQL Server 2025, so a call fails (31643) before it sends anything.
         // What a call does where it is on is observed on a server of its own (RestEndpointObservationTests).
-        Assert.Equal(" ! 31643", (await Run([], """
+        Assert.Equal(server.Version == ServerVersion.V2022 ? " ! 2813" : " ! 31643", (await Run([], """
             DECLARE @response nvarchar(max);
             EXEC sys.sp_invoke_external_rest_endpoint @url = N'https://example.invalid/shop', @method = N'GET', @response = @response OUTPUT;
             """)).ToString());
+    }
 }

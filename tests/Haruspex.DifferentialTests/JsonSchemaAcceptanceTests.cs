@@ -51,7 +51,7 @@ public class JsonSchemaAcceptanceTests(SqlServerFixture server)
                 json.WriteString("document", $"{fixture}.jsonschema.json");
                 json.WriteStartArray("cases");
                 await using var session = await server.ReadAsync(TestContext.Current.CancellationToken);
-                foreach (var run in Runs.All.Where(r => r.Fixture == fixture))
+                foreach (var run in await server.RunsAsync(fixture))
                 {
                     var procedure = document.Objects.Single(o => o.Id == run.Procedure);
                     if (procedure.Results is not { } results)

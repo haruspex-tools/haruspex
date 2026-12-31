@@ -162,6 +162,7 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
     [InlineData("SqlDecimal", "money")]
     public async Task A_clr_function_takes_only_the_declared_type_its_net_type_maps_to(string net, string declared)
     {
+        await server.NeedsAnyInAsync(declared);
         await using var clr = await server.ClrAsync();
 
         Assert.Equal(6551, await clr.ErrorAsync($"CREATE FUNCTION dbo.s(@t nvarchar(60)) RETURNS {declared} AS EXTERNAL NAME Shelf.[Values].S_{net};"));

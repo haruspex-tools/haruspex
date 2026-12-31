@@ -99,7 +99,7 @@ public partial class ResultSetGridTests(SqlServerFixture server)
         await using var session = await scratch.SessionAsync(token);
 
         var differences = new List<string>();
-        foreach (var (type, values) in Sent)
+        foreach (var (type, values) in Sent.Where(s => server.HasAllIn(s.Type)))
         {
             // No rows, a row of NULL, then each value. A value of the type itself is what a cut one is compared with. The NULL is a
             // column's, since a constant one converts to any type.
@@ -200,14 +200,15 @@ public partial class ResultSetGridTests(SqlServerFixture server)
     [InlineData("SELECT JSON_MODIFY(g.doc, '$.k', 1) AS x FROM dbo.g AS g", false)]
     public async Task A_constant_null_and_a_path_not_taken_fail_no_call_and_any_other_null_does(string query, bool converts)
     {
+        await server.NeedsAnyInAsync(query.Contains("g.doc", StringComparison.Ordinal) ? "DECLARE @doc json" : query);
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync(Collation);
         await using var session = await scratch.SessionAsync(token);
         string[] objects = ["CREATE TABLE dbo.g (id int NULL, doc json NULL);", "CREATE VIEW dbo.v AS SELECT NULL AS x;", "CREATE FUNCTION dbo.f (@p int) RETURNS TABLE AS RETURN SELECT @p AS x;"];
         foreach (var made in objects)
-            await Execute(session, made, token);
-        await Execute(session, "INSERT INTO dbo.g VALUES (NULL, NULL);", token);
-        foreach (var level in (string[])["100", "170"])
+            await Execute(session, server.WithTypesItHas(made), token);
+        await Execute(session, "INSERT INTO dbo.g (id) VALUES (NULL);", token);
+        foreach (var level in server.Levels(100, 170).Select(l => l.ToString(CultureInfo.InvariantCulture)))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await Execute(session, $"CREATE OR ALTER PROCEDURE dbo.sent AS {query};", token);
@@ -239,7 +240,7 @@ public partial class ResultSetGridTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync(Collation);
         await using var session = await scratch.SessionAsync(token);
         var query = $"SELECT {expression} AS x FROM (SELECT NULL AS n) AS d";
-        foreach (var level in (string[])["100", "130", "170"])
+        foreach (var level in server.Levels(100, 130, 170).Select(l => l.ToString(CultureInfo.InvariantCulture)))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await Execute(session, $"CREATE OR ALTER PROCEDURE dbo.sent AS {query};", token);
@@ -311,7 +312,7 @@ public partial class ResultSetGridTests(SqlServerFixture server)
         const string table = "CREATE TABLE dbo.g (name varchar(9) NULL);";
         var query = $"SELECT {expression} AS x FROM dbo.g AS g CROSS JOIN (SELECT 'q' AS q) AS d";
         await Execute(session, table + " INSERT INTO dbo.g VALUES (NULL);", token);
-        foreach (var level in (string[])["110", "170"])
+        foreach (var level in server.Levels(110, 170).Select(l => l.ToString(CultureInfo.InvariantCulture)))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await Execute(session, $"CREATE OR ALTER PROCEDURE dbo.sent AS {query};", token);
@@ -339,10 +340,11 @@ public partial class ResultSetGridTests(SqlServerFixture server)
     public async Task Json_is_sent_as_the_type_its_expression_has(string expression, string type)
     {
         // As the server describes it. The clause converts json to no string, whatever its length (11538).
+        await server.NeedsAnyInAsync(type == "json" ? "DECLARE @doc json" : expression);
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync(Collation);
         await using var session = await scratch.SessionAsync(token);
-        await Execute(session, "CREATE TABLE dbo.g (id int NOT NULL, short varchar(100) NOT NULL, long nvarchar(max) NOT NULL, doc json NOT NULL);", token);
+        await Execute(session, server.WithTypesItHas("CREATE TABLE dbo.g (id int NOT NULL, short varchar(100) NOT NULL, long nvarchar(max) NOT NULL, doc json NOT NULL);"), token);
         await Execute(session, $"CREATE PROCEDURE dbo.sent AS SELECT {expression} AS x FROM dbo.g AS g;", token);
 
         var described = (await Read(session, "SELECT d.system_type_name FROM sys.dm_exec_describe_first_result_set(N'EXEC dbo.sent', NULL, 0) AS d;", token)).Value;
