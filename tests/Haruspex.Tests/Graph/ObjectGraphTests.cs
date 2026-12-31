@@ -68,6 +68,29 @@ public class ObjectGraphTests
             CREATE PROCEDURE apiary.move AS SELECT s.n FROM generate_series(1, 2) AS s;
             """).WithDeclaredLevel(level)), "apiary.move"));
 
+    /// <summary>SQL Server 2022 means the project's type by <c>json</c>, where 2025 has its own (seen on 2022 CU28), so the edge is only possible.</summary>
+    [Theory]
+    [InlineData("CREATE TABLE apiary.hive (label json NULL);", "apiary.hive")]
+    [InlineData("CREATE PROCEDURE apiary.move @label json AS RETURN;", "apiary.move")]
+    [InlineData("CREATE PROCEDURE apiary.move AS DECLARE @label JSON;", "apiary.move")]
+    [InlineData("CREATE PROCEDURE apiary.move AS CREATE TABLE #t (label [json] NULL);", "apiary.move")]
+    [InlineData("CREATE FUNCTION apiary.move () RETURNS json AS BEGIN RETURN NULL; END;", "apiary.move")]
+    public void What_is_written_json_may_mean_the_project_s_type_of_that_name(string sql, string from)
+    {
+        IReadOnlyList<string> With(string type) => GraphText.From(GraphText.Of($"{type}\nGO\n{sql}"), from);
+
+        Assert.Equal([$"{from} references type:dbo.json?"], With("CREATE TYPE dbo.json FROM nvarchar(40);"));
+        Assert.Equal([$"{from} references type:dbo.JSON?"], With("CREATE TYPE dbo.JSON FROM nvarchar(40);"));
+        Assert.Equal([$"! {from} missing-object any: type:any.json"], With("EXEC sp_addtype 'json', 'nvarchar(40)';"));
+        Assert.Empty(With("CREATE TYPE dbo.label FROM nvarchar(40);"));
+    }
+
+    /// <summary>A variable's type is looked for in the default schema of whoever calls the module, so a type of any schema may be meant.</summary>
+    [Fact]
+    public void A_type_called_json_of_another_schema_may_be_what_a_variable_means() => Assert.Equal(
+        ["apiary.move references type:meadow.json?"],
+        GraphText.From(GraphText.Of("CREATE TYPE meadow.json FROM nvarchar(40);\nGO\nCREATE PROCEDURE apiary.move AS DECLARE @label json;"), "apiary.move"));
+
     /// <summary>Below the level the server runs whatever has the name, so one made outside the project may run, as for any other call.</summary>
     [Theory]
     [InlineData("string_split", "N'a', N','", 130)]

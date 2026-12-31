@@ -7,6 +7,7 @@
 addextendedproperty
 addlinkedserver
 addlinkedsrvlogin
+addtype
 applock
 arithabort
 arithignore
@@ -130,6 +131,7 @@ norminf
 nowait
 ntext
 ntile
+nulltype
 nvarchar
 objectagg
 objectproperty
@@ -148,6 +150,7 @@ parentid
 parsename
 parseonly
 patindex
+phystype
 postcommand
 precommand
 preparedocument

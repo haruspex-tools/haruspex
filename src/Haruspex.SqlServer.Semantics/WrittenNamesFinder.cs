@@ -662,9 +662,18 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
     {
         // The name of a type that has its own keyword is there too, as xml's is.
         if (node is UserDataTypeReference)
+        {
             Type(node.Name, NameUse.References, mayRun: true);
+        }
         else if (node.Name is { } name)
+        {
             Claim(name);
+            if (node is SqlDataTypeReference { SqlDataTypeOption: SqlDataTypeOption.Json })
+            {
+                foreach (var (own, meaning) in resolver.OwnJson())
+                    Add(own, name, NameUse.References, WriteOperations.None, meaning, mayRun: true);
+            }
+        }
     }
 
     public override void Visit(XmlDataTypeReference node) => XmlSchemaCollection(node.XmlSchemaCollection, NameUse.References);

@@ -21,7 +21,8 @@ may give NULL, or else an unknown whose reason says that the versions differ. Th
    function such as `GENERATE_SERIES` at the database's level, it runs the project's function of that name, seen on 2022 and 2025. Then haruspex reads the project's function
    at a level known to be lower, and claims nothing of the call where the level isn't known
    ([decision 0294](0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md)). That holds for `REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE` too, which 2022
-   lacks at every level it has: they need 170.
+   lacks at every level it has: they need 170. So is it with a type: what is written `json` is unknown where the project has a type called that
+   ([decision 0297](0297-a-project-s-own-type-called-json-leaves-the-name-unknown.md)).
 
 This doesn't say that haruspex supports 2022. [The versions page](../sql-server-versions.md) says what was observed there.
 

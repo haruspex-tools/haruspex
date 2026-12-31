@@ -57,6 +57,8 @@ public static class SchemaRules
         ArgumentNullException.ThrowIfNull(model);
         switch (type)
         {
+            case { Kind: SqlTypeKind.BuiltIn } when OwnJson(model, type) is not null:
+                return null;
             case { Kind: SqlTypeKind.BuiltIn }:
                 return new ResolvedType(type, null, DeclaredNullability.NotDeclared);
             case { Kind: SqlTypeKind.Xml }:
@@ -75,12 +77,25 @@ public static class SchemaRules
                 // then in dbo, or, in a table's column, the creator's default schema and then dbo, whose the source doesn't
                 // say; with exactly one type of that name in the project, a script that deployed used that one. CLR types
                 // count, so that one can't be mistaken for an alias of the same name.
-                if (FindUserType(model, type) is not AliasType { BaseType: { Kind: SqlTypeKind.BuiltIn } builtIn } alias)
+                if (FindUserType(model, type) is not AliasType { BaseType: { Kind: SqlTypeKind.BuiltIn } builtIn } alias || OwnJson(model, builtIn) is not null)
                     return null;
                 return new ResolvedType(builtIn, alias.Name.ToString(), alias.Nullability);
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// The project's own type that a declaration written <c>json</c> may mean, so that what it is isn't known: null for any other type, and in a project without
+    /// one. The name is looked for in a module's schema and <c>dbo</c>, or in the default schema of whoever creates the table or calls the module, which the source
+    /// doesn't say, so a type of any schema counts. A <c>vector</c> needs none of this: with a length it is never a project's type, which takes none (2716), and
+    /// without one it is unknown already.
+    /// Why: docs/decisions/0297-a-project-s-own-type-called-json-leaves-the-name-unknown.md.
+    /// </summary>
+    public static string? OwnJson(DatabaseModel model, SqlType? type)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        return type is { Kind: SqlTypeKind.BuiltIn } && BuiltInType.Of(type) == BuiltInType.Json ? model.OwnJsonType : null;
     }
 
     /// <summary>

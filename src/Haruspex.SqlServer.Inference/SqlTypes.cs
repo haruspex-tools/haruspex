@@ -62,7 +62,7 @@ internal static class SqlTypes
     public static Shape ToConvertedShape(DatabaseModel model, SqlType? type, SourceLocation at) =>
         SchemaRules.ResolveType(model, type) is { } resolved
             ? Converted(ToShape(SchemaRules.TypeFacts(resolved, collation: null), resolved, at, withFacets: true))
-            : Unsupported(type, at);
+            : Unsupported(model, type, at);
 
     /// <summary>
     /// A procedure's parameter: its declared type, with that type's facts, in the database's default collation, which a parameter
@@ -79,14 +79,14 @@ internal static class SqlTypes
     public static Shape ToParameterShape(DatabaseModel model, SqlType? type, SourceLocation at, string? collation = null) =>
         SchemaRules.ResolveType(model, type) is { } resolved
             ? Typer.VectorParameterShape(resolved.Scalar, model.CompatibilityLevel, at) ?? ToShape(SchemaRules.TypeFacts(resolved, collation ?? model.DefaultCollation), resolved, at, withFacets: true)
-            : Unsupported(type, at);
+            : Unsupported(model, type, at);
 
     /// <summary>
     /// A column's type, with every fact Semantics proved about its values as the column holds them: a set under a binary collation is
     /// exact where the column is of a fixed length (<see cref="AsStored"/>).
     /// </summary>
-    public static Shape ToShape(ColumnFacts facts, SqlType? declared, SourceLocation at) =>
-        facts.Type is { } resolved ? ToShape(facts, resolved, at, withFacets: true) : Unsupported(declared, at);
+    public static Shape ToShape(DatabaseModel model, ColumnFacts facts, SqlType? declared, SourceLocation at) =>
+        facts.Type is { } resolved ? ToShape(facts, resolved, at, withFacets: true) : Unsupported(model, declared, at);
 
     /// <summary>A value of a type the server's rules computed: the type's facts, with no collation known.</summary>
     public static Shape ToConvertedShape(ScalarType type, SourceLocation at)
@@ -103,7 +103,7 @@ internal static class SqlTypes
     /// is that one): XML's <c>value()</c> of a node whose schema gives facets that survive the conversion.
     /// </summary>
     public static Shape ToConvertedShape(ColumnFacts facts, SourceLocation at) =>
-        facts.Type is { } resolved ? Converted(ToShape(facts, resolved, at, withFacets: true)) : Unsupported(null, at);
+        facts.Type is { } resolved ? Converted(ToShape(facts, resolved, at, withFacets: true)) : Unsupported(null, null, at);
 
     /// <summary>
     /// A value converted to <c>nchar(n)</c> rather than stored as one: at most n UTF-16 code units and at least n - 1, not exactly n.
@@ -210,9 +210,9 @@ internal static class SqlTypes
     /// A column's type for a value a caller sends rather than one the column holds: a string shorter than a fixed length is sent as it
     /// is, and the server pads it, so a set under a binary collation stays padded.
     /// </summary>
-    public static Shape ToSentShape(ColumnFacts facts, SqlType? declared, SourceLocation at) =>
-        ToShape(facts, declared, at) is not ScalarShape { Type.Facets: { } facets } scalar || facts.Values is not { } values
-            ? ToShape(facts, declared, at)
+    public static Shape ToSentShape(DatabaseModel model, ColumnFacts facts, SqlType? declared, SourceLocation at) =>
+        ToShape(model, facts, declared, at) is not ScalarShape { Type.Facets: { } facets } scalar || facts.Values is not { } values
+            ? ToShape(model, facts, declared, at)
             : scalar.WithFacets(facets with { Values = ValueSet(values) });
 
     /// <param name="facts">What is known of the values.</param>
@@ -235,13 +235,18 @@ internal static class SqlTypes
         return new ScalarShape(new IrScalar(scalar.Kind, scalar.Format, text, withFacets && scalar.Kind != IrScalarKind.Xml ? Facets(facts) : null), resolved.Scalar);
     }
 
+    /// <summary>Why what is written <c>json</c> isn't known in a project with a type of its own of that name (<see cref="SchemaRules.OwnJson"/>); null for any other type.</summary>
+    public static string? OwnJson(DatabaseModel model, SqlType? type) => SchemaRules.OwnJson(model, type) is { } own
+        ? $"The project has a type of its own called {own}, so json may mean that type, as on SQL Server 2022, or SQL Server's own, which came with 2025. Give the project's type another name, or write it with its schema."
+        : null;
+
     /// <remarks>
     /// A user's type is named with the schema it was written with, so that a table type given a built-in type's name reads apart
     /// from it: <c>IrFit</c> takes an unknown built-in type named alike in two documents as the same type.
     /// </remarks>
-    private static UnknownShape Unsupported(SqlType? type, SourceLocation at) =>
+    private static UnknownShape Unsupported(DatabaseModel? model, SqlType? type, SourceLocation at) =>
         // CLR types, and alias types that cannot be resolved for certain.
-        new(IrUnknownReason.UnsupportedSqlType, $"The type {(type is { Schema: { } schema } ? $"{schema}.{type}" : type?.ToString() ?? "(none)")} is not modelled yet.", at);
+        new(IrUnknownReason.UnsupportedSqlType, model is not null && OwnJson(model, type) is { } own ? own : $"The type {(type is { Schema: { } schema } ? $"{schema}.{type}" : type?.ToString() ?? "(none)")} is not modelled yet.", at);
 
     private static IrFacets? Facets(ColumnFacts facts)
     {

@@ -16,7 +16,7 @@ namespace Haruspex.SqlServer.Sources;
 /// takes its name away. <c>CREATE TABLE</c>, <c>SELECT … INTO</c>, <c>CREATE SYNONYM</c>, <c>CREATE SEQUENCE</c>, <c>CREATE TYPE</c> and
 /// <c>CREATE XML SCHEMA COLLECTION</c> make one, and so, in a deployment script, does a <c>CREATE</c> of a view, function or procedure,
 /// which a body can't hold. <c>ALTER SCHEMA … TRANSFER</c> and <c>sp_changeobjectowner</c> take the name from one schema and make it in
-/// another, and <c>sp_rename</c> takes one name and makes another. A temporary table is no object of the database.
+/// another, and <c>sp_rename</c> takes one name and makes another. <c>sp_addtype</c> makes a type. A temporary table is no object of the database.
 /// </para>
 /// <para>
 /// <b>A name without a schema</b> in a body is the executing user's default schema's, which the project can't say, so it is recorded
@@ -31,6 +31,8 @@ namespace Haruspex.SqlServer.Sources;
 /// </remarks>
 internal static class NameChanges
 {
+    private static readonly string[] AddTypeParameters = ["@typename", "@phystype", "@nulltype", "@owner"];
+
     /// <summary>Records what <paramref name="statement"/> may do to a name, if anything.</summary>
     /// <param name="statement">A statement that may run after the definitions.</param>
     /// <param name="at">Where it is.</param>
@@ -132,6 +134,13 @@ internal static class NameChanges
                 changes.Add(new NameChange(set, schema, old, Appears: false, what, at) { Move = renaming.Statement });
                 changes.Add(new NameChange(set, isOwner ? renaming.New : schema, isOwner ? old : renaming.New, Appears: true, what, at, from, FromAnySchema: schema is null) { Move = renaming.Statement });
             }
+        }
+
+        // The type is dbo's, whoever runs it, and the name is taken whole: 'dbo.code' makes [dbo.code] (observed: Sp_addtype_makes_a_type_of_dbos_and_takes_its_name_whole). One that isn't a literal is as an old name is.
+        if (Renaming.Called(statement) is var (called, parameters) && SystemNames.May(called.BaseIdentifier.Value, "sp_addtype")
+            && Renaming.Arguments(parameters, AddTypeParameters) is [{ IsNull: false } added, ..] && (added.Text is not null || timing != RedefinitionTiming.AnyTime))
+        {
+            changes.Add(new NameChange(NameSet.Types, "dbo", added.Text, Appears: true, "sp_addtype", at));
         }
 
         return [.. changes.Select(change => change with { Timing = timing })];

@@ -59,6 +59,23 @@ internal sealed class NameResolver(DatabaseModel model)
     /// <param name="search">Where it is looked for without a schema.</param>
     public NameMeaning Type(NameParts parts, SchemaSearch search) => Of(WantedSet.Types, parts.Schema, parts.Name, search);
 
+    /// <summary>
+    /// What a type written <c>json</c> may mean of the project's, never surely, since SQL Server 2025 has a type of that name: one for each spelling the project
+    /// has (<see cref="DatabaseModel.OwnJsonType"/>). A type of any schema counts, since a column's or a variable's is looked for in the schema of whoever runs the
+    /// statement, in a module too (docs/decisions/0297-a-project-s-own-type-called-json-leaves-the-name-unknown.md).
+    /// </summary>
+    public IEnumerable<(NameParts Parts, NameMeaning Meaning)> OwnJson()
+    {
+        if (model.OwnJsonType is null)
+            return [];
+        var made = model.NameChangesIn(NameSet.Types).Where(c => c.Appears).Select(c => c.Name).OfType<string>().Where(IsJson).ToList();
+        return Held(WantedSet.Types).Select(t => t.Name.Name).Where(IsJson).Concat(made).Distinct(StringComparer.Ordinal)
+            .Select(name => (Parts: new NameParts(null, null, null, name), Meaning: Type(new NameParts(null, null, null, name), SchemaSearch.Caller)))
+            .Select(m => (m.Parts, m.Meaning with { IsSure = false }));
+
+        bool IsJson(string name) => NameComparison.Folds(name, BuiltInType.Json.Name) || model.Names.Compare(name, BuiltInType.Json.Name) != NameMatch.Different;
+    }
+
     /// <summary>What an XML schema collection's name means.</summary>
     /// <param name="parts">The name.</param>
     /// <param name="search">Where it is looked for without a schema.</param>

@@ -38,7 +38,7 @@ internal sealed class DeclaredParameters
         public Shape? Read { get; set; }
     }
 
-    /// <param name="model">The model the parameters are looked up in: a declaration of a parameter it doesn't have is never read.</param>
+    /// <param name="model">The model the parameters are looked up in: a declaration of a parameter it doesn't have, or whose type isn't known (<see cref="SchemaRules.OwnJson"/>), is never read.</param>
     /// <param name="parameters">The declarations.</param>
     /// <param name="reads">Where each body that takes one is recorded.</param>
     public DeclaredParameters(DatabaseModel model, IReadOnlyList<DeclaredParameter> parameters, DeclarationReads reads)
@@ -47,7 +47,7 @@ internal sealed class DeclaredParameters
         foreach (var declared in parameters)
         {
             var taken = model.FindProcedure(declared.Owner)?.Parameters ?? model.FindFunction(declared.Owner)?.Parameters ?? [];
-            if (taken.FirstOrDefault(p => NameComparison.Folds(p.Name, declared.Parameter)) is { } parameter)
+            if (taken.FirstOrDefault(p => NameComparison.Folds(p.Name, declared.Parameter)) is { } parameter && SchemaRules.OwnJson(model, parameter.Type) is null)
                 byParameter.TryAdd(parameter, new Entry(declared, SchemaRules.ResolveType(model, parameter.Type)?.Type is { } type && type.IsAnyOf(BuiltInType.VarChar, BuiltInType.Char), model.DefaultCollation));
         }
     }

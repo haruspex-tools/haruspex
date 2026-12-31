@@ -967,7 +967,7 @@ internal sealed partial class Typer(
         // What the column's type says, and what the table's CHECK constraints prove where they have judged the row.
         Shape Stored() => proposed is null && isJudged
             ? ColumnShape(table, table.Name.ToString(), column)
-            : SqlTypes.ToShape(SchemaRules.ProposedFacts(model, table, column), column.Type, column.At);
+            : SqlTypes.ToShape(model, SchemaRules.ProposedFacts(model, table, column), column.Type, column.At);
     }
 
     /// <summary>
@@ -1015,7 +1015,7 @@ internal sealed partial class Typer(
     /// <param name="column">The column.</param>
     private Shape ColumnShape(ITable table, string named, Column column) => column.IsComputed
         ? new UnknownShape(IrUnknownReason.UnsupportedSqlType, $"{named}.{column.Name} is a computed column, which is not modelled yet.", column.At)
-        : SqlTypes.ToShape(SchemaRules.ColumnFacts(model, table, column), column.Type, column.At) switch
+        : SqlTypes.ToShape(model, SchemaRules.ColumnFacts(model, table, column), column.Type, column.At) switch
         {
             UnknownShape why when TypeMethods.Of(column.Type) is { } type => why with { ClrType = type },
             var shape => shape,
@@ -1329,6 +1329,8 @@ internal sealed partial class Typer(
         // RETURNING json changes the value's SQL type, not what it writes or how it nests (observed).
         if (call.ReturnType is { Count: > 0 } returns && returns is not [SqlDataTypeReference { SqlDataTypeOption: SqlDataTypeOption.Json }])
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{name} returning anything but json is not modelled: {Text(call)}", at));
+        if (call.ReturnType is { Count: > 0 } and [var json, ..] && SqlTypes.OwnJson(model, SyntaxReader.Type(json)) is { } own)
+            return NotModelled(call, own);
 
         bool? nullOnNull = call.AbsentOrNullOnNull switch
         {

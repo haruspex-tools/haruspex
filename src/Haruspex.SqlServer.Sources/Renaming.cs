@@ -64,13 +64,7 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
     /// <param name="statement">The statement.</param>
     public static Renaming? Of(TSqlStatement statement)
     {
-        var call = statement switch
-        {
-            ExecuteStatement execute => execute.ExecuteSpecification,
-            InsertStatement { InsertSpecification.InsertSource: ExecuteInsertSource source } => source.Execute,
-            _ => null,
-        };
-        if (call?.ExecutableEntity is not ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called, Parameters: var parameters })
+        if (Called(statement) is not (var called, var parameters))
             return null;
         if (SystemNames.May(called.BaseIdentifier.Value, "sp_rename"))
         {
@@ -85,6 +79,19 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
             && Read(RedefiningStatement.ChangeOwner, moved, owner, RenamedKinds.Object) is { Parts: null or { Count: <= 2 } } move
                 ? move
                 : null;
+    }
+
+    /// <summary>The procedure an <c>EXEC</c> or an <c>INSERT … EXEC</c> calls, with its arguments; null for any other statement, and where a variable names it.</summary>
+    /// <param name="statement">The statement.</param>
+    internal static (SchemaObjectName Name, IList<ExecuteParameter> Parameters)? Called(TSqlStatement statement)
+    {
+        var call = statement switch
+        {
+            ExecuteStatement execute => execute.ExecuteSpecification,
+            InsertStatement { InsertSpecification.InsertSource: ExecuteInsertSource source } => source.Execute,
+            _ => null,
+        };
+        return call?.ExecutableEntity is ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called, Parameters: var parameters } ? (called, parameters) : null;
     }
 
     private static Renaming? Read(RedefiningStatement statement, Argument old, Argument renamed, RenamedKinds kinds)
@@ -114,7 +121,7 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
         };
 
     /// <summary>Each parameter's argument, given in their order or by name, one not given as null; none when one is given that the procedure hasn't got, and none known when one's name may be several's.</summary>
-    private static Argument[] Arguments(IList<ExecuteParameter> given, string[] names)
+    internal static Argument[] Arguments(IList<ExecuteParameter> given, string[] names)
     {
         var arguments = Enumerable.Repeat(new Argument(null, true), names.Length).ToArray();
         for (var i = 0; i < given.Count; i++)
@@ -145,5 +152,5 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
 
     /// <param name="Text">What it is, when it is written as a literal.</param>
     /// <param name="IsNull">Whether it is null, or left to its default, which is null.</param>
-    private readonly record struct Argument(string? Text, bool IsNull);
+    internal readonly record struct Argument(string? Text, bool IsNull);
 }

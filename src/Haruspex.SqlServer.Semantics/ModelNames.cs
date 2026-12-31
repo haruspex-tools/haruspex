@@ -104,6 +104,11 @@ public sealed class ModelNames(DatabaseModel model)
         var parts = new NameParts(null, null, type.Schema, type.Name);
         if (type.Kind == SqlTypeKind.Named && !WrittenNamesFinder.IsSystemType(parts, model.Names))
             yield return new WrittenName(parts, NameUse.References, WriteOperations.None, resolver.Type(parts, search), at, at) { MayRun = true };
+        if (type.Kind == SqlTypeKind.BuiltIn && BuiltInType.Of(type) == BuiltInType.Json)
+        {
+            foreach (var (own, meaning) in resolver.OwnJson())
+                yield return new WrittenName(own, NameUse.References, WriteOperations.None, meaning, at, at) { MayRun = true };
+        }
     }
 
     /// <summary>What an object's full name means.</summary>
