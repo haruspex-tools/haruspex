@@ -59,15 +59,33 @@ public sealed class ModelNames(DatabaseModel model)
 
     /// <summary>
     /// What a synonym stands for, and the name it writes: without a schema, it is looked for in the synonym's and then in <c>dbo</c>. A name the server keeps is its own there too, as where a
-    /// statement writes it (observed).
+    /// statement writes it (observed), and one of its views is under <c>sys</c> (<see cref="OfServer"/>).
     /// </summary>
     /// <param name="synonym">The synonym.</param>
     public WrittenName Target(Synonym synonym)
     {
         ArgumentNullException.ThrowIfNull(synonym);
         var parts = resolver.Here(new NameParts(Blank(synonym.For.Server), Blank(synonym.For.Database), Blank(synonym.For.Schema), synonym.For.Name));
-        return new WrittenName(parts, NameUse.References, WriteOperations.None, WrittenNamesFinder.Used(parts, resolver.Object(parts, SchemaSearch.Within(synonym)), model.ServerNames), synonym.Span.Start, synonym.Span.Start);
+        return UnderSys(new WrittenName(parts, NameUse.References, WriteOperations.None, WrittenNamesFinder.Used(parts, resolver.Object(parts, SchemaSearch.Within(synonym)), model.ServerNames), synonym.Span.Start, synonym.Span.Start));
     }
+
+    /// <summary>
+    /// A name that a statement reads, writes the rows of or runs, under <c>sys</c> where it surely is one of the server's compatibility views, which SQL Server lists there too: as written,
+    /// <c>dbo.sysobjects</c> is also what a project's table of that name is called. Any other statement means the project's own, as a <c>TRUNCATE</c> does, and keeps the name.
+    /// </summary>
+    /// <param name="name">The name, with what it means.</param>
+    public WrittenName OfServer(WrittenName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        const WriteOperations Rows = WriteOperations.Insert | WriteOperations.Update | WriteOperations.Delete;
+        return name.Use is NameUse.Reads or NameUse.Executes || (name.Use == NameUse.Writes && (name.Operations & Rows) != 0) ? UnderSys(name) : name;
+    }
+
+    private WrittenName UnderSys(WrittenName name) =>
+        name.Meaning.Kind is MeaningKind.System or MeaningKind.Elsewhere && name.Parts.Server is null
+            && model.ServerNames.Taking(name.Parts.Schema, name.Parts.Name) is { IsSure: true, Kind: ServerNameKind.View }
+            ? name with { Parts = name.Parts with { Schema = "sys" } }
+            : name;
 
     /// <summary>The type and the XML schema collection that a declared type names; none for one of the server's own.</summary>
     /// <param name="type">The type, of a column, a parameter or a returned value.</param>

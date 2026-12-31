@@ -479,7 +479,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
 
     private void Named(ReadBody body, WrittenName name)
     {
-        name = OfServer(name);
+        name = names.OfServer(name);
         var (meaning, parts) = (name.Meaning, name.Parts);
         switch (meaning.Kind)
         {
@@ -502,16 +502,6 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     }
 
     private static string Written(NameParts parts) => NodeIds.Of(WantedSet.Objects, NodeIds.Written(parts));
-
-    /// <summary>
-    /// A name under <c>sys</c> where it surely is one of the server's compatibility views, which SQL Server lists there too: as written, <c>dbo.sysobjects</c> would be the node of a
-    /// project's table of that name. A <c>TRUNCATE</c> and what changes a definition mean the project's own.
-    /// </summary>
-    private WrittenName OfServer(WrittenName name) =>
-        name.Meaning.Kind is MeaningKind.System or MeaningKind.Elsewhere && (name.Use != NameUse.Writes || (name.Operations & (WriteOperations.Insert | WriteOperations.Update | WriteOperations.Delete)) != 0)
-            && name.Parts.Server is null && model.ServerNames.Taking(name.Parts.Schema, name.Parts.Name) is { IsSure: true, Kind: ServerNameKind.View }
-            ? name with { Parts = name.Parts with { Schema = "sys" } }
-            : name;
 
     private static bool IsOnePart(WantedSet set) => set is WantedSet.Assemblies or WantedSet.DatabaseTriggers or WantedSet.ServerTriggers;
 
@@ -536,7 +526,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
 
     private void Use(ReadBody body, WrittenName name)
     {
-        name = OfServer(name);
+        name = names.OfServer(name);
         var meaning = name.Meaning;
         switch (meaning.Kind)
         {
@@ -656,7 +646,6 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     /// <summary>What a use of a synonym or a view does where what it stands for, or is made of, isn't an object of the project.</summary>
     private void Outside(ReadBody body, WrittenName name, WrittenName target, string through, bool isSure)
     {
-        target = OfServer(target);
         var meaning = target.Meaning;
         if (meaning.Kind is MeaningKind.System or MeaningKind.Elsewhere)
             edges.Add(body, name, Written(target.Parts), isSure && meaning.IsSure, through: through);

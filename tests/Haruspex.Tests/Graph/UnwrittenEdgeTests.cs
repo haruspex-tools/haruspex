@@ -309,16 +309,22 @@ public sealed class UnwrittenEdgeTests
     }
 
     [Theory]
-    [InlineData("dbo.sysobjects", "apiary.tidy writes (truncate) dbo.sysobjects")]
-    [InlineData("ledger.dbo.sysobjects", "apiary.tidy writes (truncate) ledger.dbo.sysobjects?")]
-    public void A_truncate_means_the_project_s_table_whatever_its_name(string target, string expected)
+    [InlineData("TRUNCATE TABLE {0}", "dbo.sysobjects", "apiary.tidy writes (truncate) dbo.sysobjects")]
+    [InlineData("TRUNCATE TABLE {0}", "ledger.dbo.sysobjects", "apiary.tidy writes (truncate) ledger.dbo.sysobjects?")]
+    [InlineData("CREATE STATISTICS s ON {0} (id)", "dbo.sysobjects", "apiary.tidy references dbo.sysobjects")]
+    [InlineData("CREATE STATISTICS s ON {0} (id)", "ledger.dbo.sysobjects", "apiary.tidy references ledger.dbo.sysobjects?")]
+    [InlineData("UPDATE STATISTICS {0}", "dbo.sysobjects", "apiary.tidy references dbo.sysobjects")]
+    [InlineData("UPDATE STATISTICS {0}", "ledger.dbo.sysobjects", "apiary.tidy references ledger.dbo.sysobjects?")]
+    [InlineData("SET IDENTITY_INSERT {0} ON", "dbo.sysobjects", "apiary.tidy references dbo.sysobjects")]
+    [InlineData("SET IDENTITY_INSERT {0} ON", "ledger.dbo.sysobjects", "apiary.tidy references ledger.dbo.sysobjects?")]
+    public void A_statement_that_neither_reads_nor_changes_rows_means_the_project_s_table_whatever_its_name(string statement, string target, string expected)
     {
         var lines = GraphText.From(GraphText.Of($"""
             CREATE SCHEMA apiary;
             GO
             CREATE TABLE dbo.sysobjects (id int NOT NULL);
             GO
-            CREATE PROCEDURE apiary.tidy AS TRUNCATE TABLE {target};
+            CREATE PROCEDURE apiary.tidy AS {string.Format(CultureInfo.InvariantCulture, statement, target)};
             """), "apiary.tidy");
 
         Assert.Contains(lines, l => l.StartsWith(expected, StringComparison.Ordinal));
