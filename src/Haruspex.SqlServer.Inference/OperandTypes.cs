@@ -116,6 +116,10 @@ internal sealed class OperandTypes(Summaries summaries)
             && model.FindCalled(new ObjectName(schema.Value, call.FunctionName.Value)) is ScalarFunction { Redefinition: null } function ? function : null;
     }
 
+    /// <summary>Whether a type is a CLR type of the project's own.</summary>
+    /// <param name="type">The type as declared; null where there is none.</param>
+    public bool IsOwnClr(SqlType? type) => SchemaRules.ResolveClrType(model, type) is not null;
+
     /// <summary>What finds the calls of the CLR types' methods.</summary>
     /// <param name="binder">The binder of the module.</param>
     /// <param name="read">What gives the type of a temporary table's column, where that is known.</param>

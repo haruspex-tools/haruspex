@@ -197,7 +197,7 @@ many as its values (120, 213), the columns from one that can't be written on (27
 | the `ORDER BY` of a window, of `WITHIN GROUP` and of `JSON_ARRAYAGG` | a whole number from 1; any other constant | 5308, 5309 |
 | `GROUP BY` | an item without a column of its own query; one with a subquery or an aggregate | 164, 144 |
 | the select list, `HAVING` and `ORDER BY` of a grouped query | a column of that query that no item has, outside every aggregate, but for one that may be an item under its own name (decision 0269) | 8120, 8121, 8127 |
-| `SELECT DISTINCT … ORDER BY` | a column or an expression that isn't selected, with the same exception | 145 |
+| `SELECT DISTINCT … ORDER BY` | a column or an expression that isn't selected, with the same exception. Where that isn't sure, or a column is sorted by twice (169), what the `DISTINCT` compares (421) is said with "unless it finds another error first" | 145 |
 | the `ORDER BY` of a statement's own set operation | an expression | 104 |
 | a set operation | queries of different numbers of columns | 205 |
 | `SELECT … INTO` | a column without a name | 1038 |
@@ -374,8 +374,8 @@ arguments hold, then in this order at:
 twice in `AUTO` over two tables whose columns stand in one element (6810), and `FOR XML AUTO` for a set operation over no table (6800) are refused too, and aren't
 checked: a value or a view's own query with one is typed.
 
-So are these, whose module is typed: a `DEFAULT`, whatever it is, on a `geography`, `geometry` or `hierarchyid` column of a table variable or of the table a function returns (1750, 2785), where a refusal of an `INSERT` in the
-same function is named instead; a constant the server works out that isn't on decision 0271's list, such as `LEN('a')` (408, 5308, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
+So are these, whose module is typed: in a table variable, a table type or the table a function returns, a `DEFAULT`, whatever it is, on a `geography`, `geometry` or `hierarchyid` column, and any expression with such a value in it
+(1750, 2785), after which another refusal is said with "unless it finds another error first"; a constant the server works out that isn't on decision 0271's list, such as `LEN('a')` (408, 5308, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
 10744); an aggregate or a window function in a `TOP` (162, 4108); a column twice in an `ORDER BY` (169); a separator worked out from literals alone, or by a call that isn't typed, such as `UPPER(',')` and
   `REPLACE(@s, 'a', 'b')` (8733); a percentile below level 110 (10762), which comes before a column beside its group;
   JSON worked out from literals, such as `'a' + 'b'` (13609), a path that isn't one (13607) and a `strict` path that finds nothing (13608), beside JSON in a literal; an aggregate over the columns of two queries (8124); a `GROUPING` of a column that isn't grouped by (8161); a number with a `COLLATE` in a `GROUP BY` (447); and a temporary table made in a

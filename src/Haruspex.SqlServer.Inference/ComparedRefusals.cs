@@ -220,7 +220,7 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
     {
         var by = Bare(expression);
         if (by is IntegerLiteral position)
-            return types.Given(query, binder) is { } given && Position(position) is { } i && i >= 0 && i < given.Count ? given[i] : null;
+            return types.Selected(query, binder) is { } given && Position(position) is { } i && i >= 0 && i < given.Count ? given[i] : null;
         return StatementNames.SelectListColumn(query.Query, by, model.Names) is (true, var column)
             ? column is null ? null : types.Of(column.Expression, query.Scope, binder)
             : types.Of(by, query.Scope, binder);
