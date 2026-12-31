@@ -14,7 +14,7 @@ internal static partial class Written
         "AssignmentSetClause", "AtTimeZoneCall", "BinaryExpression", "BinaryLiteral", "BinaryQueryExpression", "BooleanBinaryExpression",
         "BooleanComparisonExpression", "BooleanIsNullExpression", "BooleanNotExpression", "BooleanParenthesisExpression",
         "BooleanTernaryExpression", "BrowseForClause", "CastCall", "CheckConstraintDefinition", "CoalesceExpression", "ColumnDefinition",
-        "ColumnDefinitionBase", "ColumnReferenceExpression", "ColumnWithSortOrder", "CommonTableExpression",
+        "ColumnDefinitionBase", "ColumnReferenceExpression", "ColumnWithSortOrder", "CommonTableExpression", "CompositeGroupingSpecification",
         "ConvertCall", "CubeGroupingSpecification", "DeclareTableVariableBody", "DeclareVariableElement", "DefaultConstraintDefinition",
         "DeleteMergeAction", "DeleteSpecification", "DistinctPredicate", "ExecutableProcedureReference", "ExecutableStringList",
         "ExecuteInsertSource", "ExecuteParameter", "ExecuteSpecification", "ExistsPredicate", "ExpressionGroupingSpecification",
@@ -26,7 +26,7 @@ internal static partial class Written
         "MergeSpecification", "MoneyLiteral", "MultiPartIdentifier", "NamedTableReference", "NullIfExpression", "NullLiteral",
         "NullableConstraintDefinition", "NumericLiteral", "OffsetClause", "OpenJsonTableReference", "OrderByClause", "OutputClause", "OverClause",
         "ParameterlessCall", "ParenthesisExpression", "ParseCall", "PivotedTableReference", "ProcedureParameter", "ProcedureReference",
-        "ProcedureReferenceName", "QualifiedJoin", "QueryDerivedTable", "QuerySpecification", "RealLiteral",
+        "ProcedureReferenceName", "QualifiedJoin", "QueryDerivedTable", "QueryParenthesisExpression", "QuerySpecification", "RealLiteral",
         "RegexpLikePredicate", "ResultColumnDefinition", "ResultSetsExecuteOption", "RightFunctionCall", "RollupGroupingSpecification",
         "RowValue", "ScalarSubquery", "SchemaDeclarationItemOpenjson", "SchemaObjectName", "SearchedCaseExpression", "SearchedWhenClause",
         "SelectInsertSource", "SelectScalarExpression", "SelectStarExpression", "SimpleCaseExpression", "SimpleWhenClause",
@@ -66,7 +66,7 @@ internal static partial class Written
         "DIFFERENCE", "ENCRYPTBYASYMKEY", "ENCRYPTBYCERT", "ENCRYPTBYKEY", "ENCRYPTBYPASSPHRASE", "EOMONTH", "ERROR_LINE", "ERROR_MESSAGE",
         "ERROR_NUMBER", "ERROR_PROCEDURE", "ERROR_SEVERITY", "ERROR_STATE", "EXP", "FILEGROUPPROPERTY", "FILEGROUP_ID", "FILEGROUP_NAME",
         "FILEPROPERTY", "FILE_ID", "FILE_IDEX", "FILE_NAME", "FIRST_VALUE", "FLOOR", "FORMAT", "FORMATMESSAGE", "FULLTEXTCATALOGPROPERTY",
-        "FULLTEXTSERVICEPROPERTY", "GETANSINULL", "GETDATE", "GETUTCDATE", "GET_BIT", "GREATEST", "HASHBYTES",
+        "FULLTEXTSERVICEPROPERTY", "GETANSINULL", "GETDATE", "GETUTCDATE", "GET_BIT", "GREATEST", "GROUPING", "GROUPING_ID", "HASHBYTES",
         "HAS_DBACCESS", "HAS_PERMS_BY_NAME", "IDENT_CURRENT", "IDENT_INCR", "IDENT_SEED", "INDEXKEY_PROPERTY", "INDEXPROPERTY", "INDEX_COL",
         "ISDATE", "ISJSON", "ISNULL", "ISNUMERIC", "IS_MEMBER", "IS_OBJECTSIGNED", "IS_ROLEMEMBER", "IS_SRVROLEMEMBER", "JSON_ARRAY",
         "JSON_ARRAYAGG", "JSON_OBJECT", "JSON_OBJECTAGG", "JSON_PATH_EXISTS", "JSON_QUERY", "JSON_VALUE", "KEY_GUID", "KEY_ID", "KEY_NAME", "LAG",
@@ -123,7 +123,7 @@ internal static partial class Written
     // The types of WITH RESULT SETS, NULL and NOT NULL: a number or a date may be either.
     private static readonly HashSet<string> OfResultNull = new(StringComparer.OrdinalIgnoreCase)
     {
-        "bigint", "bit", "date", "datetime2", "datetimeoffset", "decimal", "float", "money", "nvarchar", "time", "uniqueidentifier",
+        "bigint", "bit", "date", "datetime2", "datetimeoffset", "decimal", "float", "json", "money", "nvarchar", "time", "uniqueidentifier",
         "varbinary",
     };
 

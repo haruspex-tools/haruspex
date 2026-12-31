@@ -161,6 +161,8 @@ internal sealed partial class Generator
             Family.DateTimeOffset => "datetimeoffset(7)",
             Family.Time => "time(7)",
             Family.Binary => "varbinary(max)",
+            // Text converts to it by itself, and it to text only when asked (257, 11538).
+            Family.Json => "json",
             _ => family.NullType(),
         };
     }

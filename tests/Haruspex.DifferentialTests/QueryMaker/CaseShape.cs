@@ -15,7 +15,7 @@ internal static partial class CaseShape
         // The generator writes keywords and functions in capitals, and types and names in small letters.
         script = script.ReplaceLineEndings("\n");
         var types = ColumnLine().Matches(script).GroupBy(m => m.Groups[1].Value, m => m.Groups[2].Value, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => string.Join('/', g.Distinct(StringComparer.Ordinal)), StringComparer.Ordinal);
+            .ToDictionary(g => g.Key, g => string.Join('/', g.Distinct(StringComparer.Ordinal)), StringComparer.OrdinalIgnoreCase);
         var end = script.LastIndexOf("\nGO", StringComparison.Ordinal);
         var created = CreateProcedure().Matches(script).Select(m => m.Index).ToList();
         if (created.Count == 0)
@@ -29,7 +29,7 @@ internal static partial class CaseShape
     /// <summary>The body alone, with the type of each parameter it reads.</summary>
     private static string Body(string procedure, IReadOnlyDictionary<string, string> columns)
     {
-        var types = columns.ToDictionary(StringComparer.Ordinal);
+        var types = columns.ToDictionary(StringComparer.OrdinalIgnoreCase);
         if (Header().Match(procedure) is { Success: true } header)
         {
             foreach (Match parameter in ParameterLine().Matches(header.Value))
@@ -81,8 +81,8 @@ internal static partial class CaseShape
     [GeneratedRegex(@"^\s+(@\w+)\s+([a-z][a-z0-9]*(?:\([^)]*\))?)", RegexOptions.Multiline)]
     private static partial Regex ParameterLine();
 
-    // A column through its alias, a table through its schema, a parameter, or a name alone.
-    [GeneratedRegex(@"@?\b([a-z_][a-z0-9_]*)(?:\.([a-z_][a-z0-9_]*))?\b")]
+    // A column through its alias, a table through its schema, a parameter, or a name alone. The first three may be in capitals.
+    [GeneratedRegex(@"@?\b([a-z_][a-z0-9_]*|[A-Z][0-9]+)(?:\.([A-Za-z_][A-Za-z0-9_]*))?\b")]
     private static partial Regex Name();
 
     [GeneratedRegex(@"\s+")]

@@ -76,7 +76,9 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
 - **What it generates.** `SELECT` with joins of each kind, joins inside parentheses on the side of an outer join or an `APPLY`,
   `APPLY`, derived tables, CTEs (some recursive), `VALUES`, `PIVOT`, `UNPIVOT`, `CASE`, `IIF`,
   `COALESCE`, `NULLIF`, `IS DISTINCT FROM`, `ANY` and `ALL`, aggregates, `GROUP BY` with `ROLLUP`, `CUBE` and `GROUPING SETS`,
-  `HAVING`, windows with frames, `TOP` with `WITH TIES`, `OFFSET`, set operations, subqueries, and the rowset functions
+  one inside another or beside a key, over columns and expressions, with `GROUPING` and `GROUPING_ID`,
+  `HAVING`, windows with frames, `TOP` with `WITH TIES`, `OFFSET`, set operations of two queries or three, with parentheses or
+  without, whose sides may differ in type, subqueries, and the rowset functions
   `STRING_SPLIT`, `GENERATE_SERIES`, `REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE`; and JSON:
   `FOR JSON` (`PATH` with nested names, `AUTO`, `ROOT`, `WITHOUT_ARRAY_WRAPPER`, `INCLUDE_NULL_VALUES`) as the result or a
   subquery, `JSON_VALUE`, `JSON_QUERY`, `ISJSON`, `JSON_PATH_EXISTS`, `OPENJSON` with and without `WITH`, the
@@ -93,6 +95,10 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   which result sets arrive differs between data sets. And calls ([`Generator.Calls.cs`](Generator.Calls.cs)), in a seventh of statements: of one of the
   schema's own procedures, of which each schema has one or two ([`Callee`](Callee.cs)), of `EXEC (N'…')` and of `sp_executesql`; each alone, with
   `WITH RESULT SETS`, or written by `INSERT … EXEC` into a table variable or a temporary table that a query then reads.
+- **Values drawn by chance.** A derived table or a `VALUES` list may have a column that is NULL by chance (`CASE WHEN CHECKSUM(NEWID()) % 2 = 0`),
+  which the query around it tests: the server may compute the value again after the test ([`Generator.Shapes.cs`](Generator.Shapes.cs)).
+  A claim such a value breaks may hold in the next call, so the shrinker calls a candidate that draws one up to ten times, and a kept case is replayed up to forty.
+- **Names in another case.** Half the procedures write some columns, tables and parameters in capitals, which the database's collation ignores.
 - **What it writes is listed.** [`Written`](Written.cs) lists the kinds of statement, clause and expression, the functions, and the types a column or
   value may have where it stands. Each procedure and its schema are held to the list before a server is sent them. One that holds anything else, or that the
   parser can't read whole, fails the run with its seed; so add a new form to the list with the code that writes it. A smaller procedure the shrinker makes is held to the list too,
@@ -101,8 +107,8 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   `WITH XMLNAMESPACES`, `CHECKSUM_AGG` over a window, `SQL_VARIANT_PROPERTY`, `DATABASE_PRINCIPAL_ID()`, `CHECKSUM_AGG`), so the count of unknowns the server describes
   means something.
 - **Some procedures the server refuses.** A sixth hold a statement whose creation is in question
-  ([`Generator.Refusals.cs`](Generator.Refusals.cs)): half a form the server refuses, a quarter the nearest one it takes, and a
-  quarter two types from any family met by an operator, a conversion, a function or a `UNION`. The generator says only which it wrote.
+  ([`Generator.Refusals.cs`](Generator.Refusals.cs)): two fifths a form the server refuses, a fifth the nearest one it takes, and two
+  fifths two types from any family met by an operator, a conversion, a function or a `UNION`. The generator says only which it wrote.
   Whether a procedure is refused is the server's answer.
 - **The checks share no code with inference.** They name only haruspex's IR (`The_checks_name_no_part_of_haruspex_but_its_ir`), so a
   wrong rule can't agree with itself.

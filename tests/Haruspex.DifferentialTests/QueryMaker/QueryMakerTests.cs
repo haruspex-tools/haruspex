@@ -96,6 +96,23 @@ public class QueryMakerTests
     [InlineData(@"\bEXEC sp_executesql N'")]
     [InlineData(@"\bINSERT INTO [@#]t\d+ \([^)]*\) EXEC \(N'")]
     [InlineData(@"\bINSERT INTO [@#]t\d+ \([^)]*\) EXEC sp_executesql N'")]
+    [InlineData(@"\b(ROLLUP|CUBE|GROUPING SETS) \(\([^)]+,")]
+    [InlineData(@"\bGROUP BY [^\n]+, (ROLLUP|CUBE) \(")]
+    [InlineData(@"\bGROUPING SETS \((ROLLUP|CUBE) \(")]
+    [InlineData(@"\bGROUPING\(")]
+    [InlineData(@"\bGROUPING_ID\(")]
+    [InlineData(@"\bHAVING GROUPING")]
+    [InlineData(@"\bGROUP BY [^\n]*(ISNULL|CASE|LEFT)\b")]
+    [InlineData(@"\)\n(UNION ALL|UNION|EXCEPT|INTERSECT)\n")]
+    [InlineData(@"\n(UNION ALL|UNION|EXCEPT|INTERSECT)\n\(")]
+    [InlineData(@"\bCAST\(NULL AS [^)]+\)?\) AS u\d")]
+    [InlineData(@"UNPIVOT \(v FOR w IN \([^)]*\)\) AS p\d+")]
+    [InlineData(@"\bCHECKSUM\(NEWID\(\)\)")]
+    [InlineData(@"\bWHERE [a-z]\d+\.by_chance\b")]
+    [InlineData(@"\b[A-Z]\d+\.[A-Z]")]
+    [InlineData(@"\bqm\.[A-Z]")]
+    [InlineData(@"@A\d\b")]
+    [InlineData(@" RETURNING json\b")]
     public void Every_aggregate_and_window_function_is_written_often_enough_for_a_batch_to_meet_it(string form)
     {
         var written = Enumerable.Range(1, 1000).Select(new Generator(31).Procedure).Count(p => System.Text.RegularExpressions.Regex.IsMatch(p.Text, form));

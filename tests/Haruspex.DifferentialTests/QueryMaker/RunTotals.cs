@@ -13,7 +13,10 @@ internal sealed class RunTotals
     /// <summary>The fewest procedures the shares are held for; fewer is a run to try a change to the generator.</summary>
     public const int ProceduresForShares = 200;
 
-    /// <summary>The fewest the kinds of claim are held for: the rarest is checked about once in forty procedures.</summary>
+    /// <summary>
+    /// The fewest the kinds of claim are held for, the rarest of which is checked about once in forty procedures, and the share the server
+    /// refuses, which one batch of 200 may miss by chance.
+    /// </summary>
     public const int ProceduresForKinds = 1000;
 
     public const double LeastCreated = 0.95;
@@ -59,12 +62,15 @@ internal sealed class RunTotals
         {
             Hold("The server created", meant - faults, meant, "procedures meant to be created", LeastCreated, 1);
             Hold("Haruspex listed the results and typed every column of", typed, generated, "procedures", LeastTyped, 1);
-            Hold("The server refused", refused, generated, "procedures", LeastRefused, MostRefused);
             Hold("The run validated", validated, calls, "calls", LeastValidated, 1);
         }
 
         if (generated >= ProceduresForKinds)
+        {
+            Hold("The server refused", refused, generated, "procedures", LeastRefused, MostRefused);
             found.AddRange(Kinds.Where(k => !kinds.Contains(k)).Select(k => $"No claim of this kind was checked: {k}."));
+        }
+
         return found;
 
         void Hold(string what, int part, int of, string whole, double least, double most)

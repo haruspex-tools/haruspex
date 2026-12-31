@@ -49,5 +49,6 @@ public class RunTotalsTests
     {
         Assert.Empty(Shortfalls(Report(generated: 150, faults: 100, typed: 0, refused: 0)));
         Assert.Empty(Shortfalls(Report(generated: 200, typed: 134, refused: 22, without: "json tuple")));
+        Assert.Empty(Shortfalls(Report(generated: 200, typed: 134, refused: 7)));
     }
 }

@@ -40,9 +40,13 @@ internal static class CaseReplay
             {
                 var described = await Batch.DescribeAsync(session, known.Procedure, CancellationToken.None).ConfigureAwait(false);
                 broken.AddRange(Batch.TypeDifferences(ir, target, described, known.Declared, known.Schema, known.Create).Select(d => d.Signature));
-                var results = await ProcedureRunner.RunBatchAsync(session, known.Call).ConfigureAwait(false);
-                broken.AddRange(IrValidator.Validate(ir, known.Procedure, results).Violations.Select(Batch.Signature));
-                broken.AddRange(ReturnedTypes.Differences(ir, target, results, known.Declared, known.Schema, known.Create).Select(d => d.Signature));
+                // A value drawn by chance may break the claim in one call and not in the next.
+                for (var left = known.Create.Contains(Generator.Drawn, StringComparison.Ordinal) ? 40 : 1; left > 0 && !broken.Any(b => Batch.SameClaim(b, known.Claim)); left--)
+                {
+                    var results = await ProcedureRunner.RunBatchAsync(session, known.Call).ConfigureAwait(false);
+                    broken.AddRange(IrValidator.Validate(ir, known.Procedure, results).Violations.Select(Batch.Signature));
+                    broken.AddRange(ReturnedTypes.Differences(ir, target, results, known.Declared, known.Schema, known.Create).Select(d => d.Signature));
+                }
             }
             else if (!known.Claim.StartsWith("creation", StringComparison.Ordinal))
             {

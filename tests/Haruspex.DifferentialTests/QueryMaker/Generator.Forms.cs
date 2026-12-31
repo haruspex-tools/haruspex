@@ -131,6 +131,9 @@ internal sealed partial class Generator
                     [.. names.Select(n => new Scoped(alias, n, family)), .. keep == value ? Array.Empty<Scoped>() : [new Scoped(alias, "k", keep.Family)]]);
             }
 
+            if (Roll() < 0.6 && Unpivot(table, alias) is { } own)
+                return own;
+
             Use("unpivot");
             var turned = table.Columns.Where(c => c.Family != Family.Json).Take(3).Select((c, i) => $"CAST(s.{c.Name} AS nvarchar(400)) AS u{(i + 1).ToString(CultureInfo.InvariantCulture)}").ToList();
             return (Node.Of(Role.Source, null, $"(SELECT {string.Join(", ", turned)} FROM {table.Name} AS s) AS s{alias} UNPIVOT (v FOR w IN ({string.Join(", ", turned.Select((_, i) => $"u{(i + 1).ToString(CultureInfo.InvariantCulture)}"))})) AS {alias}"),

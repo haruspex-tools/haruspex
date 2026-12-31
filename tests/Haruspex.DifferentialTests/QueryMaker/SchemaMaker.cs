@@ -141,7 +141,7 @@ internal static class SchemaMaker
                 12 => ($"datetimeoffset({digits})", Family.DateTimeOffset),
                 13 => ($"time({digits})", Family.Time),
                 14 => Pick([("uniqueidentifier", Family.Guid), ($"binary({length})", Family.Binary), ($"varbinary({length})", Family.Binary)]),
-                _ => (Pick(["json", "nvarchar(max)"]), Family.Json),
+                _ => (Pick(["json", "json", "json", "nvarchar(max)"]), Family.Json),
             };
         }
 
