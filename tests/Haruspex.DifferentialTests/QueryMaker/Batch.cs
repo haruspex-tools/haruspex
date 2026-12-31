@@ -548,6 +548,7 @@ internal static partial class Batch
             loaded = null;
             try
             {
+                await database.ExecuteAsync(string.Join(" ", finding.Data.Schema.Callees.Select(c => $"DROP PROCEDURE IF EXISTS {c.Name};")), CancellationToken.None).ConfigureAwait(false);
                 await database.ExecuteAsync(string.Join(" ", finding.Data.Schema.Tables.Reverse().Select(t => $"DROP TABLE IF EXISTS {t.Name};")), CancellationToken.None).ConfigureAwait(false);
                 // The first batch makes the SQL schema, which stays.
                 foreach (var batch in Deployer.Batches(schema.Script).Where(b => !b.Contains("CREATE SCHEMA", StringComparison.Ordinal)))
@@ -568,6 +569,8 @@ internal static partial class Batch
         public async Task<bool> FailsAsync(Node body, DataSet data)
         {
             var text = finding.Procedure.Create(body);
+            if (Written.Outside(data.Schema.Script, text) is not null)
+                return false;
             var inferred = Inference.Infer(text, Path.Combine(scratch, (++attempt).ToString(CultureInfo.InvariantCulture)), data.Schema.Script, finding.Declared);
             if (finding.Signature.StartsWith("crash", StringComparison.Ordinal))
             {

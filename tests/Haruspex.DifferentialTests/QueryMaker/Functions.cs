@@ -102,6 +102,7 @@ internal static class Functions
         ["JARO_WINKLER_DISTANCE"] = "a preview feature, off in a new database",
         ["JARO_WINKLER_SIMILARITY"] = "a preview feature, off in a new database",
         ["JSON_CONTAINS"] = "a preview feature",
+        ["JSON_MODIFY"] = "not written by the maker",
         ["VECTOR_DISTANCE"] = "the vector type has no family here",
         ["VECTOR_NORM"] = "the vector type has no family here",
         ["VECTOR_NORMALIZE"] = "the vector type has no family here",

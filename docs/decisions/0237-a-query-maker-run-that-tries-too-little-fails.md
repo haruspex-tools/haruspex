@@ -37,8 +37,9 @@ checked too rarely to require: 5 of the 15 batches held one.
 - **The functions it calls are listed by hand** from Microsoft's reference, and not taken from haruspex's catalogue, which would then be
   tested against itself. A test holds the list to [what haruspex models](../coverage.md).
 
-**What it doesn't try.** Temporary tables, table variables and variables given a value in the body; isolation levels, locking hints and
-existence guards; `FOR SYSTEM_TIME` and `TABLESAMPLE`; views, functions, triggers and calls from one procedure to another; dynamic SQL; the types
+**What it doesn't try.** Temporary tables and table variables but for one that `INSERT … EXEC` fills; variables given a value in the body; isolation levels, locking hints and
+existence guards; `FOR SYSTEM_TIME` and `TABLESAMPLE`; views, functions and triggers; a call inside a called
+procedure or a string; dynamic SQL built from a value; the types
 with no family (`xml`, `sql_variant`, `vector`, the CLR types); and compatibility levels below the newest. A clean run says nothing of those.
 
 **What it tries too seldom.** Wrong claims were put into haruspex on purpose, to see which a run finds. These forms can be written, but so
