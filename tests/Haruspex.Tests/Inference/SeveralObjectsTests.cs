@@ -304,6 +304,12 @@ public class SeveralObjectsTests
     [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, 'ab') AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, '') AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, NULL) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(NULL, ',') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT((NULL), ',') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_MATCHES(NULL, 'a') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_SPLIT_TO_TABLE((NULL), 'a') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_MATCHES(t.doc, (NULL)) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'\ta') AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, (N',,'), 1) AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_MATCHES(t.doc, 'a', 'z') AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_MATCHES(t.doc, NULL) AS j")]
@@ -336,6 +342,23 @@ public class SeveralObjectsTests
     [InlineData("SELECT {0} FROM {1} CROSS APPLY (SELECT MAX(o.value) AS m FROM OPENJSON(t.doc, 1) AS o) AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, '$') AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, ' lax $.a') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'\t$') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'$\n.a') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'lax\t$') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'$.a\t') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'$\r\n.a') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'$. a') AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY STRING_SPLIT(NULL, ',') AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY STRING_SPLIT((NULL), ',') AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY REGEXP_MATCHES(NULL, 'a') AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY REGEXP_SPLIT_TO_TABLE((NULL), 'a') AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY REGEXP_MATCHES(t.doc, (NULL)) AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY REGEXP_MATCHES(t.doc, 'a', (NULL)) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', - -1) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', -(-1)) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', -0) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY (SELECT COUNT(*) AS n FROM STRING_SPLIT(t.doc, NULL) AS o) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY (SELECT COUNT(*) AS n FROM STRING_SPLIT(NULL, ',') AS o) AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, '$(Path)') AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, @s) AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, 0x24) AS j")]
@@ -373,6 +396,8 @@ public class SeveralObjectsTests
     [InlineData("SELECT {0} FROM {1} OUTER APPLY GENERATE_SERIES(1, 3, 0) AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1.0, 3.0, (0.0)) AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', -1) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', - - -1) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', -(+1)) AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(t.id, 'x') AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1, @s) AS j")]
     [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1, CAST(3 AS bigint)) AS j")]
@@ -386,6 +411,31 @@ public class SeveralObjectsTests
     [InlineData("SELECT {0} FROM {1} WHERE EXISTS (SELECT 1 FROM GENERATE_SERIES(1, 'x') AS j)")]
     [InlineData("SELECT {0} FROM {1} WHERE t.id IN (SELECT s.value FROM GENERATE_SERIES(1, 'x') AS s)")]
     public void One_that_is_refused_for_its_types_leaves_no_statement_to_warn_of(string query) => NeverWarned(query);
+
+    /// <summary>A caller's temporary table refuses the call for that caller alone (observed: A_caller_s_table_refuses_a_call_for_that_caller_alone); the procedure's own refuses it for all.</summary>
+    /// <param name="first">What the first caller's table holds.</param>
+    /// <param name="second">What the second's does.</param>
+    /// <param name="call">The call over it.</param>
+    [Theory]
+    [InlineData("int", "bigint", "GENERATE_SERIES(1, n.n)")]
+    [InlineData("bigint", "int", "GENERATE_SERIES(1, n.n)")]
+    [InlineData("nvarchar(9)", "int", "STRING_SPLIT(n.n, ',')")]
+    [InlineData("int", "varchar(9)", "REGEXP_MATCHES(n.n, 'a')")]
+    [InlineData("xml", "int", "n.n.nodes('/a') AS j(x)")]
+    [InlineData("int", "xml", "n.n.nodes('/a') AS j(x)")]
+    public void A_caller_s_table_refuses_a_call_for_that_caller_alone(string first, string second, string call)
+    {
+        var read = $"SELECT t.id FROM shop.item AS t CROSS JOIN #c AS n CROSS APPLY {call}{(call.Contains(" AS j", StringComparison.Ordinal) ? "" : " AS j")} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;";
+        var run = InferProcedure.Inferred("*.*", [
+            ("tables.sql", Tables),
+            ("reads.sql", $"CREATE PROCEDURE shop.reads AS {read}"),
+            ("one.sql", $"CREATE PROCEDURE shop.one AS CREATE TABLE #c (n {first} NOT NULL); EXEC shop.reads;"),
+            ("two.sql", $"CREATE PROCEDURE shop.two AS CREATE TABLE #c (n {second} NOT NULL); EXEC shop.reads;")]);
+
+        Assert.Single(run.Diagnostics, d => d.Code.ToString() == "HAR2111");
+        string[] types = [first, second];
+        Assert.Single(types, t => Warnings($"CREATE TABLE #c (n {t} NOT NULL); {read}").Count == 0);
+    }
 
     /// <summary>A level without the function doesn't find it, so the statement fails whenever it runs (HAR2113), and one before it is as it was.</summary>
     [Theory]

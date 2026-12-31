@@ -105,7 +105,7 @@ internal sealed partial class Typer
         var at = At(symbol.Syntax);
         LocalRelationValues Fails(string detail)
         {
-            RefusedCall(at);
+            Refuses(at, true);
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(symbol.Syntax)}: {detail}", at));
         }
 
@@ -115,9 +115,14 @@ internal sealed partial class Typer
             return Fails("XML's nodes() takes a literal path, which the server requires (8172).");
         var receiver = XmlReceiver(symbol.Target, scope);
         if (receiver.Shape is UnknownShape unknown)
+        {
+            Refuses(at, false);
             return LocalRelationValues.Unknown(unknown);
+        }
+
         if (TypeOf(receiver) is not { Type: var type } || type != BuiltInType.Xml)
             return Fails("XML's nodes() is called on a value that is not xml (9506).");
+        Refuses(at, false);
 
         // The instance's schema collection may bound how many nodes the path finds: at least one only where the instance is never
         // NULL, since a NULL instance gives no row (observed: Nodes_gives_as_many_rows_as_the_schema_allows).

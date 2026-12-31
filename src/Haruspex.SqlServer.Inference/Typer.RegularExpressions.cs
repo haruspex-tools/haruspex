@@ -190,25 +190,19 @@ internal sealed partial class Typer
 
         var givesNoRow = RowsetCalls.HasNoMatch(reference.Parameters);
         var (values, unknown) = Arguments(reference.Parameters, scope);
+        var layout = Layout(symbol.Function);
+        // A letter that isn't a flag fails only when the call runs, over a string that isn't NULL.
+        Refuses(at, unknown is null && values.Select((v, i) => (Type: TypeOf(v), Index: i)).Any(a => a.Type is { } type && !RowsetCalls.IsNull(reference.Parameters[a.Index])
+            && (!type.IsString || (a.Index > 0 && (type.IsMax || (layout[a.Index] == RegexpArgument.Flags && type.IsNational))))));
         if (unknown is not null)
             return LocalRelationValues.Unknown((UnknownShape)unknown.Shape) with { GivesNoRow = givesNoRow };
         if (StringOf(values[0]) is not { } text)
-        {
-            if (TypeOf(values[0]) is { IsString: false })
-                RefusedCall(at);
-            return Fails($"{name} of a value that is not a string is not modelled, and SQL Server refuses one.");
-        }
+            return Fails($"{name} of a value that is not a string is not modelled, and SQL Server refuses one.") with { GivesNoRow = givesNoRow };
 
-        var layout = Layout(symbol.Function);
         for (var i = 0; i < values.Count; i++)
         {
             if (Refused(layout[i], values[i], reference.Parameters[i]) is { } why)
-            {
-                // A letter that isn't a flag fails only when the call runs, over a string that isn't NULL.
-                if (reference.Parameters[i] is not NullLiteral && TypeOf(values[i]) is { } type && (type is { IsString: false } or { IsMax: true } || (layout[i] == RegexpArgument.Flags && type.IsNational)))
-                    RefusedCall(at);
                 return Fails(why) with { GivesNoRow = givesNoRow };
-            }
         }
 
         var matched = text.IsVarying || text.IsMax

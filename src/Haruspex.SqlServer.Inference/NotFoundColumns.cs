@@ -471,7 +471,7 @@ internal sealed partial class NotFoundColumns(
     /// </summary>
     /// <param name="at">A place in a statement, a view or an inline function.</param>
     /// <param name="queries">The query files walked.</param>
-    /// <param name="calls">The calls refused for the types they are given (<see cref="Summaries.RefusedCalls"/>).</param>
+    /// <param name="calls">The calls refused for the types they are given, whoever calls (<see cref="Summaries.RefusedCalls"/>).</param>
     public bool Refuses(SourceLocation at, IReadOnlyList<QueryFile> queries, IReadOnlySet<SourceLocation> calls)
     {
         if (Of(at, queries) is not { } owner)

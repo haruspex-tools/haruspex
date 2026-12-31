@@ -158,6 +158,24 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     [InlineData("SELECT t.id FROM #text AS t CROSS APPLY (SELECT MAX(o.value) AS m FROM OPENJSON(t.s, 1) AS o) AS j", """{"id":1},{"id":2}""", null)]
     [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, NULL) AS j", null, 8116)]
     [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT(t.s, NULL) AS j", null, 214)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY STRING_SPLIT(t.s, NULL) AS j", null, 214)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT(NULL, ',') AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY STRING_SPLIT(NULL, ',') AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT((NULL), ',') AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY STRING_SPLIT((NULL), ',') AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY REGEXP_MATCHES(NULL, '1') AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY REGEXP_MATCHES(NULL, '1') AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY REGEXP_SPLIT_TO_TABLE((NULL), '1') AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY REGEXP_SPLIT_TO_TABLE((NULL), '1') AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY REGEXP_MATCHES(t.s, (NULL)) AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY REGEXP_MATCHES(t.s, (NULL)) AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY REGEXP_MATCHES(t.s, '1', (NULL)) AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY REGEXP_MATCHES(t.s, '1', (NULL)) AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY (SELECT COUNT(*) AS n FROM STRING_SPLIT(t.s, NULL) AS o) AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY (SELECT COUNT(*) AS n FROM STRING_SPLIT(NULL, ',') AS o) AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT(t.s, ',', - -1) AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT(t.s, ',', -(-1)) AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, N'\ta') AS j", "", 13607)]
     public async Task A_call_with_a_path_or_a_separator_it_can_t_take_never_gives_a_row(string query, string? overNulls, int? error)
     {
         const string Create = "CREATE TABLE #text (id int NOT NULL PRIMARY KEY, s nvarchar(99) NULL); INSERT #text VALUES (1, NULL), (2, NULL);";
@@ -171,6 +189,38 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
 
         var filled = await ObservedCall.Run(server, [], $"{Create} UPDATE #text SET s = N'[1,2]'; {query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", errorsAsMessages: false);
         Assert.Equal(error, filled.Error);
+    }
+
+    /// <summary>The server takes a tab or the end of a line in a path wherever it takes a blank, and a blank after the dot too.</summary>
+    [Theory]
+    [InlineData("\t$")]
+    [InlineData("lax\t$")]
+    [InlineData("$\n.a")]
+    [InlineData("$\r\n.a")]
+    [InlineData("$.a\t")]
+    [InlineData("$. a")]
+    public async Task White_space_in_a_path_is_no_error(string path)
+    {
+        var observed = await ObservedCall.Run(server, [], $"SELECT i.id FROM (VALUES (1), (2)) AS i (id) CROSS APPLY OPENJSON(N'{{\"a\":{{\"b\":1}}}}', N'{path}') AS j ORDER BY i.id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", errorsAsMessages: false);
+
+        Assert.EndsWith(""": {"id":1},{"id":2}""", observed.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A caller's temporary table refuses the call for that caller alone, by the type it has there.</summary>
+    [Theory]
+    [InlineData("int", null)]
+    [InlineData("bigint", 5373)]
+    public async Task A_caller_s_table_refuses_a_call_for_that_caller_alone(string type, int? error)
+    {
+        var observed = await ObservedCall.Run(
+            server,
+            ["CREATE PROCEDURE dbo.reads AS SELECT i.id FROM (VALUES (1), (2)) AS i (id) CROSS JOIN #c AS n CROSS APPLY GENERATE_SERIES(1, n.n) AS j ORDER BY i.id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;"],
+            $"CREATE TABLE #c (n {type} NOT NULL); INSERT #c VALUES (1); EXEC dbo.reads;",
+            errorsAsMessages: false);
+
+        Assert.Equal(error, observed.Error);
+        if (error is null)
+            Assert.EndsWith(""": {"id":1},{"id":2}""", observed.ToString(), StringComparison.Ordinal);
     }
 
     /// <summary>A pattern or flags that are NULL match nothing.</summary>

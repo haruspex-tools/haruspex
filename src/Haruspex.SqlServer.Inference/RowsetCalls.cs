@@ -12,22 +12,23 @@ internal static class RowsetCalls
 {
     /// <summary>
     /// Whether <c>OPENJSON</c> fails with <paramref name="path"/>: a number, <c>NULL</c>, or a literal that isn't a path (13607, 8116). It does so at the first
-    /// document that isn't <c>NULL</c>, and gives no row for one that is. A path in brackets or with a quoted key that haruspex can't read may be one the server takes.
+    /// document that isn't <c>NULL</c>, and gives no row for one that is. A path in brackets or with a quoted key that haruspex can't read may be one the server takes, and so may
+    /// one that can be read once its white space is gone: the server takes a tab or the end of a line wherever it takes a blank, and a blank after the dot too.
     /// </summary>
     /// <param name="path">The second argument; null where there is none.</param>
     public static bool HasNoPath(ScalarExpression? path) => Bare(path) switch
     {
         NullLiteral or IntegerLiteral or NumericLiteral => true,
-        StringLiteral text => !SqlcmdVariableReference.IsIn(text) && JsonPath.Parse(text.Value, out _) is null && text.Value.AsSpan().IndexOfAny('[', '"') < 0,
+        StringLiteral text => !SqlcmdVariableReference.IsIn(text) && JsonPath.Parse(string.Concat(text.Value.Where(c => !char.IsWhiteSpace(c) && !char.IsControl(c))), out _) is null && text.Value.AsSpan().IndexOfAny('[', '"') < 0,
         _ => false,
     };
 
     /// <summary>
-    /// Whether <c>STRING_SPLIT</c> fails with <paramref name="separator"/>: <c>NULL</c>, or a literal of any length but one character (214). It does so at the first
-    /// string that isn't <c>NULL</c>, and gives no row for one that is. A character of two code units is one or two by the database's collation, so it says nothing.
+    /// Whether <c>STRING_SPLIT</c> never gives a row: a string that is <c>NULL</c>, which gives none, or a separator that is <c>NULL</c> or a literal of any length but one
+    /// character (214), which fails at the first string that isn't <c>NULL</c>. A character of two code units is one or two by the database's collation, so it says nothing.
     /// </summary>
-    /// <param name="separator">The second argument.</param>
-    public static bool HasNoSeparator(ScalarExpression separator) => Bare(separator) switch
+    /// <param name="arguments">The string, the separator and the ordinal, if any.</param>
+    public static bool HasNoPiece(IList<ScalarExpression> arguments) => IsNull(arguments[0]) || Bare(arguments[1]) switch
     {
         NullLiteral => true,
         StringLiteral text => !SqlcmdVariableReference.IsIn(text) && text.Value.EnumerateRunes().Count() != 1,
@@ -35,18 +36,22 @@ internal static class RowsetCalls
     };
 
     /// <summary>
-    /// Whether a regular expression's rowset function never gives a row: a pattern or flags that are <c>NULL</c>, which match nothing, or flags with a letter other than
+    /// Whether a regular expression's rowset function never gives a row: a string, a pattern or flags that are <c>NULL</c>, which match nothing, or flags with a letter other than
     /// <c>i</c>, <c>m</c>, <c>s</c> and <c>c</c>, in small letters, which fail at the first string that isn't <c>NULL</c> (19303).
     /// </summary>
     /// <param name="arguments">The string, the pattern and the flags, if any.</param>
-    public static bool HasNoMatch(IList<ScalarExpression> arguments) => arguments.Skip(1).Any(a => Bare(a) is NullLiteral)
+    public static bool HasNoMatch(IList<ScalarExpression> arguments) => arguments.Any(IsNull)
         || (arguments.Count > 2 && Bare(arguments[2]) is StringLiteral flags && !SqlcmdVariableReference.IsIn(flags) && flags.Value.Any(c => c is not ('c' or 'i' or 's' or 'm')));
+
+    /// <summary>Whether a value is the <c>NULL</c> literal, in parentheses or not, which a function takes for a string though its own type is <c>int</c>.</summary>
+    /// <param name="value">The value, as written.</param>
+    public static bool IsNull(ScalarExpression value) => Bare(value) is NullLiteral;
 
     /// <summary>Whether <c>STRING_SPLIT</c> is refused for its third argument, a literal that is neither 0, 1 nor <c>NULL</c> (4199, 8116).</summary>
     private static bool HasNoOrdinal(GlobalFunctionTableReference call) => call.Parameters.Count > 2 && Bare(call.Parameters[2]) switch
     {
         NullLiteral => false,
-        IntegerLiteral { Value: var digits } => digits.TrimStart('0') is not ("" or "1") || (digits.EndsWith('1') && call.Parameters[2] is UnaryExpression { UnaryExpressionType: UnaryExpressionType.Negative }),
+        IntegerLiteral { Value: var digits } => digits.TrimStart('0') is not ("" or "1") || (digits.EndsWith('1') && IsNegated(call.Parameters[2])),
         Literal => true,
         _ => false,
     };
@@ -63,7 +68,7 @@ internal static class RowsetCalls
     /// <param name="types">The type of each; null where it isn't known.</param>
     public static bool HasNoType(IEnumerable<ScalarExpression> arguments, IEnumerable<ScalarType?> types)
     {
-        var known = arguments.Zip(types).Where(a => Bare(a.First) is not NullLiteral).Select(a => a.Second).OfType<ScalarType>().ToList();
+        var known = arguments.Zip(types).Where(a => !IsNull(a.First)).Select(a => a.Second).OfType<ScalarType>().ToList();
         return known.Exists(t => t is { IsInteger: false, IsDecimal: false }) || known.Select(t => t.IsDecimal ? BuiltInType.Decimal : t.Type).Distinct().Count() > 1;
     }
 
@@ -84,6 +89,15 @@ internal static class RowsetCalls
         ParenthesisExpression { Expression: var inner } => Bare(inner),
         UnaryExpression { UnaryExpressionType: UnaryExpressionType.Negative or UnaryExpressionType.Positive, Expression: var inner } => Bare(inner),
         _ => value,
+    };
+
+    /// <summary>Whether the signs before a value turn it negative: <c>-(-1)</c> is 1.</summary>
+    private static bool IsNegated(ScalarExpression value) => value switch
+    {
+        ParenthesisExpression { Expression: var inner } => IsNegated(inner),
+        UnaryExpression { UnaryExpressionType: UnaryExpressionType.Negative, Expression: var inner } => !IsNegated(inner),
+        UnaryExpression { UnaryExpressionType: UnaryExpressionType.Positive, Expression: var inner } => IsNegated(inner),
+        _ => false,
     };
 
     private sealed class Finder : TSqlFragmentVisitor

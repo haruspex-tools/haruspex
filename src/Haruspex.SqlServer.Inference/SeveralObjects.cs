@@ -37,7 +37,8 @@ internal static class SeveralObjects
             return [];
 
         List<SourceSpan> refused = [.. RefusedObjects.Spans(model, summaries), .. RefusedFiles.Spans(summaries, queries)];
-        var several = summaries.Several.Where(at => !refused.Exists(r => r.Holds(at)) && !summaries.NotFound.Refuses(at, queries, summaries.RefusedCalls));
+        var calls = summaries.RefusedCalls.Except(summaries.TakenCalls).ToHashSet();
+        var several = summaries.Several.Where(at => !refused.Exists(r => r.Holds(at)) && !summaries.NotFound.Refuses(at, queries, calls));
 
         var read = new Dictionary<SourceLocation, string?>();
         foreach (var (span, body) in JsonTextNotes.Bodies(model, queries))

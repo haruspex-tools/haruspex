@@ -339,8 +339,7 @@ internal sealed partial class Typer
 
         var (values, unknown) = Arguments(arguments, scope);
         var types = values.Select((v, i) => v.IsLiveJson ? null : TypeOf(v)).ToList();
-        if (RowsetCalls.HasNoType(arguments, types))
-            RefusedCall(at);
+        Refuses(at, RowsetCalls.HasNoType(arguments, types));
         if (unknown is not null)
             return LocalRelationValues.Unknown((UnknownShape)unknown.Shape);
         ScalarType? type = null;
@@ -378,13 +377,12 @@ internal sealed partial class Typer
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: STRING_SPLIT is read with two arguments, or three whose last is the literal 0, 1 or NULL.", at));
 
         var (values, unknown) = Arguments(reference.Parameters.Take(2), scope);
-        if (values.Any(v => TypeOf(v) is { IsString: false }))
-            RefusedCall(at);
-        var givesNoRow = RowsetCalls.HasNoSeparator(reference.Parameters[1]);
+        Refuses(at, values.Zip(reference.Parameters).Any(v => TypeOf(v.First) is { IsString: false } && !RowsetCalls.IsNull(v.Second)));
+        var givesNoRow = RowsetCalls.HasNoPiece(reference.Parameters);
         if (unknown is not null)
             return LocalRelationValues.Unknown((UnknownShape)unknown.Shape) with { GivesNoRow = givesNoRow };
         if (StringOf(values[0]) is not { } text || StringOf(values[1]) is not { } separator)
-            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: STRING_SPLIT of a value that is not a string is not modelled.", at));
+            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: STRING_SPLIT of a value that is not a string is not modelled.", at)) with { GivesNoRow = givesNoRow };
 
         var value = Typed(ScalarType.CharacterString(text.IsNational || separator.IsNational, varying: true, text.IsMax ? -1 : text.Length), [], reference);
         var widths = WidthsOf(reference.Parameters[0], scope).Meet(WidthsOf(reference.Parameters[1], scope));
@@ -393,11 +391,15 @@ internal sealed partial class Typer
             : new LocalRelationValues(columns, [value, Within(Typed(ScalarType.Of(BuiltInType.BigInt), [], reference), 1, long.MaxValue, "STRING_SPLIT")], null) { Widths = [widths, CharacterWidths.Unknown], GivesNoRow = givesNoRow };
     }
 
-    /// <summary>Records a call in FROM that SQL Server refuses for what it is given, whose statement never runs (<see cref="Summaries.RefusedCalls"/>).</summary>
+    /// <summary>
+    /// Records whether SQL Server refuses a call in FROM for what it is given, so that its statement never runs (<see cref="Summaries.RefusedCalls"/>, <see cref="Summaries.TakenCalls"/>). Each walk says so, since
+    /// a caller's temporary table may give the call other types than another caller's.
+    /// </summary>
     /// <param name="at">Where the call is.</param>
-    private void RefusedCall(SourceLocation at)
+    /// <param name="refused">Whether it is refused, by the types this walk has.</param>
+    private void Refuses(SourceLocation at, bool refused)
     {
         if (!masksOnly)
-            summaries.RefusedCalls.Add(at);
+            _ = (refused ? summaries.RefusedCalls : summaries.TakenCalls).Add(at);
     }
 }
