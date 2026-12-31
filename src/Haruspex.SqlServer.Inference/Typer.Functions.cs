@@ -1,4 +1,5 @@
 using Haruspex.Collections;
+using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Inference.Typing;
@@ -337,9 +338,11 @@ internal sealed partial class Typer
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, "GENERATE_SERIES takes two or three arguments.", at));
 
         var (values, unknown) = Arguments(arguments, scope);
+        var types = values.Select((v, i) => v.IsLiveJson ? null : TypeOf(v)).ToList();
+        if (RowsetCalls.HasNoType(arguments, types))
+            RefusedCall(at);
         if (unknown is not null)
             return LocalRelationValues.Unknown((UnknownShape)unknown.Shape);
-        var types = values.Select((v, i) => v.IsLiveJson ? null : TypeOf(v)).ToList();
         ScalarType? type = null;
         if (types.Count > 0 && types.All(t => t is { IsInteger: true }) && types.OfType<ScalarType>().Select(t => t.Type).Distinct().Count() == 1)
             type = types[0];
@@ -375,15 +378,26 @@ internal sealed partial class Typer
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: STRING_SPLIT is read with two arguments, or three whose last is the literal 0, 1 or NULL.", at));
 
         var (values, unknown) = Arguments(reference.Parameters.Take(2), scope);
+        if (values.Any(v => TypeOf(v) is { IsString: false }))
+            RefusedCall(at);
+        var givesNoRow = RowsetCalls.HasNoSeparator(reference.Parameters[1]);
         if (unknown is not null)
-            return LocalRelationValues.Unknown((UnknownShape)unknown.Shape);
+            return LocalRelationValues.Unknown((UnknownShape)unknown.Shape) with { GivesNoRow = givesNoRow };
         if (StringOf(values[0]) is not { } text || StringOf(values[1]) is not { } separator)
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: STRING_SPLIT of a value that is not a string is not modelled.", at));
 
         var value = Typed(ScalarType.CharacterString(text.IsNational || separator.IsNational, varying: true, text.IsMax ? -1 : text.Length), [], reference);
         var widths = WidthsOf(reference.Parameters[0], scope).Meet(WidthsOf(reference.Parameters[1], scope));
         return columns.Count == 1
-            ? new LocalRelationValues(columns, [value], null) { Widths = [widths] }
-            : new LocalRelationValues(columns, [value, Within(Typed(ScalarType.Of(BuiltInType.BigInt), [], reference), 1, long.MaxValue, "STRING_SPLIT")], null) { Widths = [widths, CharacterWidths.Unknown] };
+            ? new LocalRelationValues(columns, [value], null) { Widths = [widths], GivesNoRow = givesNoRow }
+            : new LocalRelationValues(columns, [value, Within(Typed(ScalarType.Of(BuiltInType.BigInt), [], reference), 1, long.MaxValue, "STRING_SPLIT")], null) { Widths = [widths, CharacterWidths.Unknown], GivesNoRow = givesNoRow };
+    }
+
+    /// <summary>Records a call in FROM that SQL Server refuses for what it is given, whose statement never runs (<see cref="Summaries.RefusedCalls"/>).</summary>
+    /// <param name="at">Where the call is.</param>
+    private void RefusedCall(SourceLocation at)
+    {
+        if (!masksOnly)
+            summaries.RefusedCalls.Add(at);
     }
 }

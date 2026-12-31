@@ -38,6 +38,12 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     /// </summary>
     public IrCardinality CommittedRows { get; init; } = IrCardinality.Many;
 
+    /// <summary>
+    /// Whether it never gives a row, for the same warning alone: a call that fails before its first one (<see cref="RowsetCalls"/>), or a query that reads one
+    /// (<see cref="Row.GivesNoRow"/>).
+    /// </summary>
+    public bool GivesNoRow { get; init; }
+
     /// <summary>How many rows it would have if the server sought every key (<see cref="Row.SoughtRows"/>), for the note HAR2112 alone.</summary>
     public IrCardinality SoughtRows { get; init; } = IrCardinality.Many;
 

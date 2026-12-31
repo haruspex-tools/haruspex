@@ -188,6 +188,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// </summary>
     public HashSet<SourceLocation> Several { get; } = [];
 
+    /// <summary>Each call of a rowset function in <c>FROM</c> that SQL Server refuses for the types it is given, wherever a walk types it: no warning HAR2111 is given in its statement.</summary>
+    public HashSet<SourceLocation> RefusedCalls { get; } = [];
+
     private readonly HashSet<Diagnostic> warned = [];
 
     /// <summary>

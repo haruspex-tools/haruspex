@@ -188,16 +188,27 @@ internal sealed partial class Typer
         if (reference.Parameters.Count is not (2 or 3))
             return Fails($"{name} takes two or three arguments.");
 
+        var givesNoRow = RowsetCalls.HasNoMatch(reference.Parameters);
         var (values, unknown) = Arguments(reference.Parameters, scope);
         if (unknown is not null)
-            return LocalRelationValues.Unknown((UnknownShape)unknown.Shape);
+            return LocalRelationValues.Unknown((UnknownShape)unknown.Shape) with { GivesNoRow = givesNoRow };
         if (StringOf(values[0]) is not { } text)
+        {
+            if (TypeOf(values[0]) is { IsString: false })
+                RefusedCall(at);
             return Fails($"{name} of a value that is not a string is not modelled, and SQL Server refuses one.");
+        }
+
         var layout = Layout(symbol.Function);
         for (var i = 0; i < values.Count; i++)
         {
             if (Refused(layout[i], values[i], reference.Parameters[i]) is { } why)
-                return Fails(why);
+            {
+                // A letter that isn't a flag fails only when the call runs, over a string that isn't NULL.
+                if (reference.Parameters[i] is not NullLiteral && TypeOf(values[i]) is { } type && (type is { IsString: false } or { IsMax: true } || (layout[i] == RegexpArgument.Flags && type.IsNational)))
+                    RefusedCall(at);
+                return Fails(why) with { GivesNoRow = givesNoRow };
+            }
         }
 
         var matched = text.IsVarying || text.IsMax
@@ -205,11 +216,11 @@ internal sealed partial class Typer
             : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: over a fixed-length string the server describes it as {text.Text}, a length its values don't have.", at));
         var counted = Within(Typed(ScalarType.Of(BuiltInType.BigInt), [], reference), 1, long.MaxValue, name);
         if (symbol.Function == RowsetFunctions.RegexpSplitToTable)
-            return new LocalRelationValues(symbol.Columns, [matched, counted], null);
+            return new LocalRelationValues(symbol.Columns, [matched, counted], null) { GivesNoRow = givesNoRow };
 
         var position = Typed(ScalarType.Of(BuiltInType.Int), [], reference);
         var groups = new Value(SubstringMatches(reference.Parameters[1], at), [], IsLiveJson: true) { IsTypeJson = true };
-        return new LocalRelationValues(symbol.Columns, [counted, position, position, matched, groups], null);
+        return new LocalRelationValues(symbol.Columns, [counted, position, position, matched, groups], null) { GivesNoRow = givesNoRow };
     }
 
     /// <summary>

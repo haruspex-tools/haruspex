@@ -202,6 +202,7 @@ internal sealed partial class Typer
                     {
                         Rows = r.Rows,
                         CommittedRows = r.CommittedRows,
+                        GivesNoRow = r.GivesNoRow,
                         CommittedKeys = r.CommittedKeys,
                         SoughtRows = r.SoughtRows,
                         KeylessRows = r.KeylessRows,
