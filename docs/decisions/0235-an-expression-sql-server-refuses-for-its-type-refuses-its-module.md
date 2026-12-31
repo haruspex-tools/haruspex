@@ -81,7 +81,7 @@ the server compares values (observed: `ComparedTypeObservationTests`, each type 
 **Left out, and still typed.** Each of these is refused by the server and not checked, so the rest of its module is typed though it can't be created:
 
 - a value whose type haruspex doesn't know exactly, which is not only a column of a type it doesn't model: an ODBC literal such as
-  `{d '2020-01-01'}`, `CHOOSE`, `GREATEST`, a method of `xml`, `CURRENT_DATE`, and a subquery with `FOR XML` or `FOR JSON`;
+  `{d '2020-01-01'}`, a `CHOOSE` but of a CLR type ([decision 0301](0301-a-value-of-a-clr-type-keeps-its-type.md)), `GREATEST`, a method of `xml`, `CURRENT_DATE`, and a subquery with `FOR XML` or `FOR JSON`;
 - a `geography`, `geometry` or `hierarchyid` as an argument of a built-in function (8116, 8117, 6210), but as the index of a `CHOOSE` (206): `ArgumentTypes` has no cells for them. So a
   `MAX` or a `LEN` of a `geography` is typed. One converted, or converted to, is checked: no project can have another type of these names (219);
 - a kind `ISJSON` doesn't have (155): only `VALUE`, `ARRAY`, `OBJECT` and `SCALAR` are its keywords, whatever columns there are;

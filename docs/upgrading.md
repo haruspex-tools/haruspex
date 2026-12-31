@@ -681,6 +681,9 @@ examples of what 0.1.0 does, not all of it:
   refused for a fault after it, though SQL Server refuses to create the module for the write (4417). Now what reads it is unknown, with a warning ([HAR2109](diagnostics/HAR2109.md)). Write to the table itself.
 - **A binary that stores what it and a `datetime` or `smalldatetime` give**, such as `DECLARE @b varbinary(8), @when datetime; SET @b += @when`, was given a type, though SQL Server refuses to create the module (257). Now what
   reads it is unknown, with a warning ([HAR2109](diagnostics/HAR2109.md)). Convert the value with `CAST` or `CONVERT`.
+- **A module that uses a `geography`, `geometry` or `hierarchyid` beside a string as no such value can be used**, such as `SELECT DISTINCT COALESCE(place, 'POINT(1 1)')`, was given a type, though SQL Server refuses to create
+  it (421). Now what reads it is unknown, with a warning ([HAR2109](diagnostics/HAR2109.md)). Convert the value to a string first, with `place.STAsText()`
+  ([decision 0301](decisions/0301-a-value-of-a-clr-type-keeps-its-type.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).
