@@ -36,6 +36,33 @@ public partial class FunctionObservationTests
     }
 
     [Fact]
+    public async Task Date_bucket_takes_a_width_that_always_fits_an_int_and_is_null_for_a_wider_one_under_the_callers_ansi_warnings_off()
+    {
+        // With the options off, the greatest smallmoney and decimals of 9 integer digits, and literals within int's range, whose fraction
+        // is dropped, give a date; a decimal, a money, a float or a literal past the range gives NULL.
+        const string Widths = """
+            SET ANSI_WARNINGS OFF; SET ARITHABORT OFF;
+            DECLARE @t TABLE (sm smallmoney NOT NULL, d90 decimal(9,0) NOT NULL, d112 decimal(11,2) NOT NULL, d100 decimal(10,0) NOT NULL, m money NOT NULL, f float NOT NULL, da date NOT NULL);
+            INSERT INTO @t VALUES (214748.3647, 999999999, 999999999.99, 9999999999, 922337203685477.5807, 1.79E+308, '2026-01-05');
+            """;
+        Assert.Equal(
+            "a,b,c,d,e,f: 01/01/1900 00:00:00,01/01/1900 00:00:00,01/01/1900 00:00:00,01/01/1900 00:00:00,01/05/2026 00:00:00,01/05/2026 00:00:00",
+            (await Run([], $"""
+                {Widths}
+                SELECT DATE_BUCKET(day, sm, da) AS a, DATE_BUCKET(day, d90, da) AS b, DATE_BUCKET(day, d112, da) AS c, DATE_BUCKET(day, 2147483647, da) AS d,
+                       DATE_BUCKET(day, 1.5, da) AS e, DATE_BUCKET(day, 1e0, da) AS f
+                FROM @t;
+                """)).ToString());
+        Assert.Equal(
+            "a,b,c,d: null,null,null,null",
+            (await Run([], $"{Widths} SELECT DATE_BUCKET(day, d100, da) AS a, DATE_BUCKET(day, m, da) AS b, DATE_BUCKET(day, f, da) AS c, DATE_BUCKET(day, 2147483648, da) AS d FROM @t;")).ToString());
+
+        // A width of the same types that isn't positive is an error, never NULL.
+        foreach (var width in new[] { "-sm", "-d90", "-d112", "0 * d90" })
+            Assert.NotEqual(0, (await Run([], $"{Widths} SELECT DATE_BUCKET(day, {width}, da) AS a FROM @t;")).Error);
+    }
+
+    [Fact]
     public async Task Switchoffset_and_todatetimeoffset_are_datetimeoffset_of_the_dates_fractional_digits()
     {
         // A date has none and gives 7; datetime gives 3 and smalldatetime 0. The offset is a string or a number of minutes.

@@ -104,17 +104,20 @@ and a `WINDOW` clause no `OVER` names among them, refuses the module for itself,
 - **A date past its range is an error, not NULL**, under any session options: `DATEADD` (517), `DATEDIFF` (535), `EOMONTH`
   (517), a part out of range (289) (`A_date_overflow_is_an_error_even_under_the_callers_ansi_warnings_and_arithabort_off`).
   So none has `arithmetic-overflow` for that, unlike `+` on a `datetime`.
-- **`DATEADD` converts its number to `bigint` first**, and that conversion is arithmetic: past `bigint`'s range it is 8115,
-  or NULL under a caller's `ANSI_WARNINGS` and `ARITHABORT` off. So `DATEADD` has `arithmetic-overflow` unless the number
-  always converts: an integer, `money` or `smallmoney`, a `decimal` or `numeric` of at most 18 integer digits, or a literal
-  within `bigint`'s range. A `decimal(19,0)`, a `float` and a `real` may not
-  (`Dateadd_converts_its_number_to_bigint_which_past_its_range_is_null_under_the_callers_ansi_warnings_off`).
+- **`DATEADD` converts its number first**, and that conversion is arithmetic: past its range it is an error, or NULL under a
+  caller's `ANSI_WARNINGS` and `ARITHABORT` off. SQL Server 2025 converts to `bigint`
+  (`Dateadd_converts_its_number_to_bigint_which_past_its_range_is_null_under_the_callers_ansi_warnings_off`), and 2022 gave NULL
+  past `int`'s range too. So `DATEADD` has `arithmetic-overflow` unless the number always fits an `int`: an `int`, `smallint` or
+  `tinyint`, `smallmoney`, a `decimal` or `numeric` of at most 9 integer digits, or a literal within `int`'s range. A `bigint`, which
+  `COUNT_BIG`, `DATEDIFF_BIG` and `ROW_NUMBER` give, may not, nor may `money`, a wider `decimal`, a `float` or a `real`
+  ([decision 0293](decisions/0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md)).
 - **`SYSDATETIME`**, `SYSUTCDATETIME` (`datetime2(7)`), **`GETDATE`**, `GETUTCDATE`, `CURRENT_TIMESTAMP` (`datetime`),
   `SYSDATETIMEOFFSET` (`datetimeoffset(7)`) and **`CURRENT_DATE`** (`date`, written without parentheses) are never null (`The_current_date_and_time_functions_are_never_null`).
 - **`DATETRUNC(part, d)`** and **`DATE_BUCKET(part, width, d [, origin])`** of a date or time type: `d`'s type; NULL when `d` or
-  the width is, while a NULL origin is the default origin. The width is converted to `int`, so a wider number may overflow
-  (`arithmetic-overflow`); a part the type lacks is an error (9810)
-  (`Datetrunc_and_date_bucket_keep_the_dates_type_and_are_null_only_for_a_null_date_or_width`).
+  the width is, while a NULL origin is the default origin. The width is converted to `int`, so a number that doesn't always fit one, as for
+  `DATEADD`, may overflow (`arithmetic-overflow`); a part the type lacks is an error (9810)
+  (`Datetrunc_and_date_bucket_keep_the_dates_type_and_are_null_only_for_a_null_date_or_width`,
+  `Date_bucket_takes_a_width_that_always_fits_an_int_and_is_null_for_a_wider_one_under_the_callers_ansi_warnings_off`).
 - **`SWITCHOFFSET(d, offset)`** and **`TODATETIMEOFFSET(d, offset)`** of a date or time type: `datetimeoffset` of `d`'s
   fractional digits, 7 for a `date`, 3 for a `datetime`, 0 for a `smalldatetime`; NULL when either is. A number of minutes
   is converted to `smallint`, so a wider one may overflow; an offset it can't read, or one past the range, is an error
@@ -607,7 +610,8 @@ the server refuses (8116), and those are not modelled; so is a literal path it c
   | a key the object has, or may have | the value replaces it in its place; a value that may be NULL makes the key left out when null, and the NULL literal removes it | the value replaces it, `null` for NULL; where the key isn't there, an error (13608) |
   | a key the object doesn't have | added at the object's end, spelled as the path spells it, the same way | an error: no value |
   | an index of an array | the item replaced, `null` for NULL; past the end, nothing changes | the same; past the end, an error |
-  | no place on the way (a missing key, a scalar, `null`, a key of an array, an index of an object) | nothing changes | an error |
+  | no place on the way (a missing key, a scalar, `null`, a key of an array) | nothing changes | an error |
+  | an index of an object, the last step or one on the way, with `append` too | not known: SQL Server 2025 changes nothing, and 2022 wrote a key called `$` ([decision 0293](decisions/0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md)) | not known |
   | with `append`, an array | the value added as its last item, `null` for NULL | the same |
   | with `append`, a missing key whose object is there | an array of the value | an error |
   | with `append`, anything else | nothing changes | an error (13621) |
