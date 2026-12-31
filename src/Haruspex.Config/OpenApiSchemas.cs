@@ -64,8 +64,12 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
 
     private int written;
 
-    /// <summary>A schema that applies to a value, and where it is.</summary>
-    private readonly record struct Applied(JsonObjectValue Schema, OpenApiDocument Document, string Pointer);
+    /// <summary>Where a schema is.</summary>
+    private readonly record struct OpenApiPlace(OpenApiDocument Document, string Pointer);
+
+    /// <summary>Which schemas apply to a value.</summary>
+    private AppliedSchemas<OpenApiPlace> Applying => field ??= new(
+        (place, steps, _) => place with { Pointer = steps.Aggregate(place.Pointer, Child) }, Refer, applied => Check(applied.Schema, applied.Place.Document, applied.Place.Pointer));
 
     /// <summary>The documents a rewritten schema read, by key, the one it starts in included.</summary>
     public SortedSet<string> Files { get; } = new(StringComparer.Ordinal);
@@ -85,7 +89,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
     /// <param name="document">The document it is in.</param>
     /// <param name="pointer">Where in the document.</param>
     /// <param name="beside">The other schemas that apply to the same value, any of which may say a key of it is only written (<see cref="Applying"/>).</param>
-    private JsonValue Schema(JsonValue value, OpenApiDocument document, string pointer, IReadOnlyList<Applied> beside)
+    private JsonValue Schema(JsonValue value, OpenApiDocument document, string pointer, IReadOnlyList<Applied<OpenApiPlace>> beside)
     {
         if (++written > Most)
             throw new UntranslatableSchemaException($"the schema at {Place(document, pointer)}, its references written out, holds more than {Most} schemas");
@@ -99,7 +103,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
         };
     }
 
-    private JsonValue Object(JsonObjectValue schema, OpenApiDocument document, string pointer, IReadOnlyList<Applied> beside)
+    private JsonValue Object(JsonObjectValue schema, OpenApiDocument document, string pointer, IReadOnlyList<Applied<OpenApiPlace>> beside)
     {
         Check(schema, document, pointer);
         var members = schema.Members.ToDictionary(m => m.Name, StringComparer.Ordinal);
@@ -128,7 +132,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             // writeOnly beside one, which counts in every draft: it only lets a key be left out.
             rewritten = draft <= SchemaDraft.Draft7 || others.Count == 0
                 ? target
-                : AllOf([target, Object(schema with { Members = [.. others] }, document, pointer, [.. beside, new Applied(schema with { Members = [reference] }, document, pointer)])], document, pointer, schema);
+                : AllOf([target, Object(schema with { Members = [.. others] }, document, pointer, [.. beside, At(schema with { Members = [reference] }, document, pointer)])], document, pointer, schema);
         }
         else if (members.ContainsKey("allOf"))
         {
@@ -143,10 +147,10 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
     }
 
     /// <summary>A schema with neither <c>$ref</c> nor <c>allOf</c>: each keyword read, its schemas rewritten.</summary>
-    private JsonObjectValue Plain(JsonObjectValue schema, OpenApiDocument document, string pointer, IReadOnlyList<Applied> beside)
+    private JsonObjectValue Plain(JsonObjectValue schema, OpenApiDocument document, string pointer, IReadOnlyList<Applied<OpenApiPlace>> beside)
     {
         var kept = new List<JsonMember>();
-        var applying = Applying([.. beside, new Applied(schema, document, pointer)]);
+        var applying = Applying.Applying([.. beside, At(schema, document, pointer)]);
         foreach (var member in schema.Members)
         {
             var at = Child(pointer, member.Name);
@@ -178,7 +182,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
                     foreach (var property in properties.Members)
                     {
                         var propertyAt = Child(at, property.Name);
-                        rewritten.Add(property with { Value = Schema(property.Value, document, propertyAt, Others(OfKey(applying, property.Name), property.Value)) });
+                        rewritten.Add(property with { Value = Schema(property.Value, document, propertyAt, Others(Applying.OfKey(applying, property.Name), property.Value)) });
                     }
 
                     kept.Add(member with { Value = properties with { Members = [.. rewritten] } });
@@ -189,10 +193,10 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
                     kept.Add(member);
                     break;
                 case "items":
-                    kept.Add(member with { Value = Schema(member.Value, document, at, Others(OfItems(applying), member.Value)) });
+                    kept.Add(member with { Value = Schema(member.Value, document, at, Others(Applying.OfItems(applying), member.Value)) });
                     break;
                 case "additionalProperties":
-                    kept.Add(member with { Value = Schema(member.Value, document, at, Others(OfAnyKey(applying, schema), member.Value)) });
+                    kept.Add(member with { Value = Schema(member.Value, document, at, Others(Applying.OfAnyKey(applying, schema), member.Value)) });
                     break;
                 case "anyOf" or "oneOf" when member.Value is JsonArrayValue branches:
                     kept.Add(member with { Value = branches with { Items = [.. branches.Items.Select((b, i) => Schema(b, document, Child(at, Index(i)), [.. beside, Without(schema, member.Name, document, pointer)]))] } });
@@ -206,155 +210,38 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
         // A key that is only written (writeOnly) is sent in a request and not in a reply, so a reply leaves it out, whatever
         // required says: 3.0 applies required to it only in a request.
         if (kept.FindIndex(m => m.Name == "required") is var index and >= 0 && kept[index].Value is JsonArrayValue required)
-            kept[index] = kept[index] with { Value = required with { Items = [.. required.Items.Where(i => i is not JsonStringValue name || !WriteOnly(OfKey(applying, name.Value)))] } };
+            kept[index] = kept[index] with { Value = required with { Items = [.. required.Items.Where(i => i is not JsonStringValue name || !Applying.Marked(Applying.OfKey(applying, name.Value), KeyMarks.WriteOnly))] } };
         return schema with { Members = [.. kept] };
     }
 
-    /// <summary>Whether any schema that applies to a value, <paramref name="schemas"/> or one they apply in turn, says it is only written.</summary>
-    private bool WriteOnly(IEnumerable<Applied> schemas) =>
-        Applying(schemas).Any(a => a.Schema.Members.Any(m => m.Name == "writeOnly" && m.Value is JsonOtherValue { Kind: JsonTokenType.True }));
-
-    /// <summary>
-    /// <paramref name="schemas"/> and every schema they apply, or may apply, to the same value: what a <c>$ref</c> names, each
-    /// branch, and each schema that applies where a condition holds, whichever holds. <c>not</c> applies none, since what it holds is what the value isn't.
-    /// </summary>
-    private List<Applied> Applying(IEnumerable<Applied> schemas)
+    /// <summary>What a <c>$ref</c> applies, as <see cref="Applying"/> asks; null for one that names no object, or in 3.0 is no string.</summary>
+    private Applied<OpenApiPlace>? Refer(Applied<OpenApiPlace> applied, JsonMember member)
     {
-        var all = new List<Applied>();
-        var seen = new HashSet<JsonObjectValue>(ReferenceEqualityComparer.Instance);
-        var next = new Stack<Applied>(schemas.Reverse());
-        while (next.TryPop(out var applied))
+        var (document, pointer) = applied.Place;
+        if (member is { Name: "$ref", Value: JsonStringValue reference })
         {
-            var (schema, document, pointer) = applied;
-            if (!seen.Add(schema))
-                continue;
-            all.Add(applied);
-            Check(schema, document, pointer);
-            foreach (var member in schema.Members)
-            {
-                var at = Child(pointer, member.Name);
-                switch (member)
-                {
-                    case { Name: "$ref", Value: JsonStringValue reference }:
-                        var (target, targetDocument, targetPointer) = Resolve(reference, document, pointer);
-                        if (target is JsonObjectValue named)
-                            next.Push(new Applied(named, targetDocument, targetPointer));
-                        break;
-                    case { Name: "$ref" or "$dynamicRef" } when !document.Is30:
-                        throw new UntranslatableSchemaException($"\"{member.Name}\" at {Place(document, pointer)} names a schema haruspex can't find, which may say a key is only written");
-                    case { Name: "allOf" or "anyOf" or "oneOf", Value: JsonArrayValue branches }:
-                        foreach (var branch in Listed(branches, document, at))
-                            next.Push(branch);
-                        break;
-                    case { Name: "if" or "then" or "else", Value: JsonObjectValue conditional }:
-                        next.Push(new Applied(conditional, document, at));
-                        break;
-                    case { Name: "dependentSchemas", Value: JsonObjectValue dependent }:
-                        foreach (var each in Named(dependent, document, at))
-                            next.Push(each);
-                        break;
-                }
-            }
+            var (target, targetDocument, targetPointer) = Resolve(reference, document, pointer);
+            return target is JsonObjectValue named ? At(named, targetDocument, targetPointer) : null;
         }
 
-        return all;
+        return member.Name is "$ref" or "$dynamicRef" && !document.Is30
+            ? throw new UntranslatableSchemaException($"\"{member.Name}\" at {Place(document, pointer)} names a schema haruspex can't find, which may say a key is only written")
+            : null;
     }
 
-    /// <summary>
-    /// The schemas <paramref name="applying"/> gives the key <paramref name="name"/>. A pattern isn't matched with the name, since haruspex doesn't read
-    /// ECMA-262's patterns, so each may be of any key.
-    /// </summary>
-    private static List<Applied> OfKey(List<Applied> applying, string name)
-    {
-        var found = new List<Applied>();
-        foreach (var (schema, document, pointer) in applying)
-        {
-            var listed = false;
-            foreach (var member in schema.Members)
-            {
-                if (member is not { Name: "properties", Value: JsonObjectValue properties })
-                    continue;
-                listed |= properties.Members.Any(p => p.Name == name);
-                if (properties.Members.FirstOrDefault(p => p.Name == name)?.Value is JsonObjectValue property)
-                    found.Add(new Applied(property, document, Child(Child(pointer, member.Name), name)));
-            }
+    private static Applied<OpenApiPlace> At(JsonObjectValue schema, OpenApiDocument document, string pointer) => new(schema, new OpenApiPlace(document, pointer));
 
-            found.AddRange(Patterned(schema, document, pointer, unlisted: !listed));
-        }
+    private static Applied<OpenApiPlace> Without(JsonObjectValue schema, string keyword, OpenApiDocument document, string pointer) =>
+        AppliedSchemas<OpenApiPlace>.Without(schema, keyword, new OpenApiPlace(document, pointer));
 
-        return found;
-    }
+    private static List<Applied<OpenApiPlace>> Others(List<Applied<OpenApiPlace>> schemas, JsonValue value) => AppliedSchemas<OpenApiPlace>.Others(schemas, value);
 
-    /// <summary>The schemas <paramref name="applying"/> may give a key that <paramref name="of"/>, one of them, doesn't list.</summary>
-    private static List<Applied> OfAnyKey(List<Applied> applying, JsonObjectValue of)
-    {
-        var found = new List<Applied>();
-        foreach (var (schema, document, pointer) in applying)
-        {
-            if (!ReferenceEquals(schema, of) && schema.Members.FirstOrDefault(m => m.Name == "properties")?.Value is JsonObjectValue properties)
-                found.AddRange(Named(properties, document, Child(pointer, "properties")));
-            found.AddRange(Patterned(schema, document, pointer, unlisted: true));
-        }
-
-        return found;
-    }
-
-    /// <summary>The schemas an object schema may give a key by a pattern and, where it doesn't list the key, those for the rest.</summary>
-    private static IEnumerable<Applied> Patterned(JsonObjectValue schema, OpenApiDocument document, string pointer, bool unlisted)
-    {
-        foreach (var member in schema.Members)
-        {
-            var at = Child(pointer, member.Name);
-            if (member is { Name: "patternProperties", Value: JsonObjectValue patterns })
-            {
-                foreach (var pattern in Named(patterns, document, at))
-                    yield return pattern;
-            }
-            else if (unlisted && member is { Name: "additionalProperties" or "unevaluatedProperties", Value: JsonObjectValue rest })
-            {
-                yield return new Applied(rest, document, at);
-            }
-        }
-    }
-
-    /// <summary>The schemas <paramref name="applying"/> may give an item of an array, whichever it is.</summary>
-    private static List<Applied> OfItems(List<Applied> applying)
-    {
-        var found = new List<Applied>();
-        foreach (var (schema, document, pointer) in applying)
-        {
-            foreach (var member in schema.Members)
-            {
-                var at = Child(pointer, member.Name);
-                if (member is { Name: "items" or "contains" or "unevaluatedItems", Value: JsonObjectValue items })
-                    found.Add(new Applied(items, document, at));
-                else if (member is { Name: "prefixItems", Value: JsonArrayValue first })
-                    found.AddRange(Listed(first, document, at));
-            }
-        }
-
-        return found;
-    }
-
-    private static IEnumerable<Applied> Listed(JsonArrayValue schemas, OpenApiDocument document, string pointer) =>
-        schemas.Items.SelectMany((s, i) => s is JsonObjectValue schema ? new[] { new Applied(schema, document, Child(pointer, Index(i))) } : []);
-
-    private static IEnumerable<Applied> Named(JsonObjectValue schemas, OpenApiDocument document, string pointer) =>
-        schemas.Members.Where(m => m.Value is JsonObjectValue).Select(m => new Applied((JsonObjectValue)m.Value, document, Child(pointer, m.Name)));
-
-    /// <summary><paramref name="schemas"/> without <paramref name="value"/>, the one they are beside.</summary>
-    private static List<Applied> Others(List<Applied> schemas, JsonValue value) => [.. schemas.Where(s => !ReferenceEquals(s.Schema, value))];
-
-    /// <summary>What a schema says beside its keyword <paramref name="keyword"/>, which applies to what that keyword's schemas do.</summary>
-    private static Applied Without(JsonObjectValue schema, string keyword, OpenApiDocument document, string pointer) =>
-        new(schema with { Members = [.. schema.Members.Where(m => m.Name != keyword)] }, document, pointer);
-
-    private JsonObjectValue AllOfMember(JsonObjectValue schema, Dictionary<string, JsonMember> members, OpenApiDocument document, string pointer, IReadOnlyList<Applied> beside)
+    private JsonObjectValue AllOfMember(JsonObjectValue schema, Dictionary<string, JsonMember> members, OpenApiDocument document, string pointer, IReadOnlyList<Applied<OpenApiPlace>> beside)
     {
         var at = Child(pointer, "allOf");
         if (members["allOf"].Value is not JsonArrayValue { Items.Count: > 0 } list)
             throw new UntranslatableSchemaException($"\"allOf\" at {Place(document, pointer)} is not a list of schemas");
-        var applied = Listed(list, document, at).ToList();
+        var applied = Applying.Listed(list, new OpenApiPlace(document, pointer), "allOf").ToList();
         List<JsonValue> branches = [.. list.Items.Select((b, i) => Schema(b, document, Child(at, Index(i)), [.. beside, Without(schema, "allOf", document, pointer), .. Others(applied, b)]))];
         var others = schema.Members.Where(m => m.Name is not ("allOf" or "nullable") && !Annotations.Contains(m.Name) && !m.Name.StartsWith("x-", StringComparison.Ordinal)).ToList();
         if (others.Count > 0)
@@ -457,7 +344,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             at.Column);
 
     /// <summary>The schema a <c>$ref</c> names, rewritten; a reference inside itself is a recursive schema, which is unknown.</summary>
-    private JsonValue Follow(JsonMember reference, OpenApiDocument document, string pointer, IReadOnlyList<Applied> beside)
+    private JsonValue Follow(JsonMember reference, OpenApiDocument document, string pointer, IReadOnlyList<Applied<OpenApiPlace>> beside)
     {
         if (reference.Value is not JsonStringValue text)
             throw new UntranslatableSchemaException($"\"$ref\" at {Place(document, pointer)} is not a reference");
@@ -536,7 +423,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
         var (draft, unread) = SchemaDialects.At(document.Root, pointer);
         return unread is null
             ? draft
-            : throw new UntranslatableSchemaException($"\"$schema\" at {Place(document, unread.Pointer)} names {unread.Dialect}, a dialect of JSON Schema haruspex doesn't read: it reads {SchemaDialects.All}");
+            : throw new UntranslatableSchemaException($"\"{unread.Keyword.Name}\" at {Place(document, unread.Pointer)} names {unread.Dialect}, {unread.What}: it reads {SchemaDialects.All}");
     }
 
     /// <summary>Refuses a schema inside a document that gives itself an address, or, in an OpenAPI document, a dialect haruspex doesn't read.</summary>

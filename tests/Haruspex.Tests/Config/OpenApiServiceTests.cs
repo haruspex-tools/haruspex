@@ -177,6 +177,23 @@ public class OpenApiServiceTests
         Assert.Equal(IrPresence.Optional, Code(declared).Presence);
     }
 
+    /// <summary>The keywords draft 7 has and later drafts don't may apply a schema that says a key is only written.</summary>
+    [Theory]
+    [InlineData("""{ "type": "object", "required": ["code"], "properties": { "code": { "type": "string" } }, "then": { "dependencies": { "code": SAYS } } }""", IrPresence.Optional)]
+    [InlineData("""{ "type": "object", "required": ["code"], "properties": { "code": { "type": "string" } }, "then": { "dependencies": { "code": ["name"] } } }""", IrPresence.Always)]
+    [InlineData("""{ "type": "object", "properties": { "in": { "type": "array", "items": INNER } }, "then": { "properties": { "in": { "items": [SAYS] } } } }""", IrPresence.Optional)]
+    [InlineData("""{ "type": "object", "properties": { "in": { "type": "array", "items": INNER } }, "then": { "properties": { "in": { "items": [{}], "additionalItems": SAYS } } } }""", IrPresence.Optional)]
+    public void A_schema_an_older_draft_s_keyword_applies_in_unlisted_may_say_a_key_is_only_written(string schema, IrPresence presence)
+    {
+        var declared = Unlisted(schema
+            .Replace("INNER", """{ "type": "object", "required": ["code"], "properties": { "code": { "type": "string" } } }""", StringComparison.Ordinal)
+            .Replace("SAYS", """{ "properties": { "code": { "writeOnly": true } } }""", StringComparison.Ordinal)
+            .Replace("{ \"type\": \"object\"", $"{{ \"$schema\": \"{Draft7}\", \"type\": \"object\"", StringComparison.Ordinal));
+
+        Assert.Null(declared.Unknown);
+        Assert.Equal(presence, Code(declared).Presence);
+    }
+
     [Theory]
     [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "type": "object", "properties": { "code": { "const": "x" } } }""", "\"const\" at schemas/gateway.json#/properties/code is no keyword of draft 4")]
     [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "type": "object", "properties": { "code": true } }""", "schemas/gateway.json#/properties/code is true, which draft 4 has")]

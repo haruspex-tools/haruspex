@@ -12,13 +12,17 @@ internal sealed class SchemaAddresses
 
     private readonly string root;
 
-    /// <summary>The addresses in the file <paramref name="file"/>, a full path or a URL, whose root is <paramref name="value"/>.</summary>
-    public SchemaAddresses(JsonValue value, string file)
+    /// <summary>The file's root.</summary>
+    private readonly JsonValue file;
+
+    /// <summary>The addresses in the file at <paramref name="place"/>, a full path or a URL, whose root is <paramref name="value"/>.</summary>
+    public SchemaAddresses(JsonValue value, string place)
     {
-        root = OfRoot(value, file);
+        file = value;
+        root = OfRoot(value, place);
         Add(root);
-        if (SchemaDialects.HasAddresses(value))
-            Inside(value, SchemaDialects.HeldAtRoot(value), SchemaDraft.Draft202012, root, top: true);
+        if (SchemaDialects.IsJsonSchema(value))
+            Inside(value, SchemaDialects.HeldAtRoot(value), SchemaDialects.AtRoot(value, SchemaDraft.Draft202012).Draft, root, top: true);
     }
 
     /// <summary>Whether two or more schemas have the address <paramref name="address"/>, so that which one it names isn't defined.</summary>
@@ -38,7 +42,7 @@ internal sealed class SchemaAddresses
     {
         var place = new Uri(OpenApiDocuments.IsUrl(file) ? file : Path.GetFullPath(file)).AbsoluteUri;
         return value is JsonObjectValue schema && SchemaDialects.HeldAtRoot(value) == SchemaDialects.Held.Schema
-            && Keyword(schema, SchemaDialects.Of(schema, SchemaDraft.Draft202012) ?? SchemaDraft.Draft202012) is { Value: JsonStringValue { Value: var written } }
+            && Keyword(schema, SchemaDialects.Of(schema, SchemaDraft.Draft202012, value) ?? SchemaDraft.Draft202012) is { Value: JsonStringValue { Value: var written } }
             ? Resolve(place, Split(written).Location) ?? place
             : place;
     }
@@ -49,6 +53,8 @@ internal sealed class SchemaAddresses
     /// </summary>
     public static JsonMember? Keyword(JsonObjectValue schema, SchemaDraft draft)
     {
+        if (SchemaDialects.IsOpenApi(draft))
+            return null;
         var name = Name(draft);
         return draft <= SchemaDraft.Draft7 && schema.Members.Any(m => m.Name == "$ref") ? null : schema.Members.LastOrDefault(m => m.Name == name);
     }
@@ -88,7 +94,7 @@ internal sealed class SchemaAddresses
             return;
         if (place != SchemaDialects.Held.Schemas)
         {
-            draft = SchemaDialects.Of(schema, draft) ?? draft;
+            draft = SchemaDialects.Of(schema, draft, file) ?? draft;
             if (!top && Keyword(schema, draft) is { Value: JsonStringValue { Value: var written } })
             {
                 var (location, fragment) = Split(written);

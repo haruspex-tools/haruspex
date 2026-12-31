@@ -43,6 +43,7 @@ public class SourceReadsTests
         ["DacPackage.DeploymentScripts"] = "The bytes of a package's part, which SourceText decodes.",
         ["ConfigReader.ReadFile"] = Json,
         ["SchemaFiles.Load"] = Json,
+        ["SchemaFiles.Peek"] = Json,
         ["OpenApiDocuments.ReadFile"] = Json,
         ["EarlierOutput.Read"] = Own,
         ["EarlierOutput.ReadIr"] = Own,

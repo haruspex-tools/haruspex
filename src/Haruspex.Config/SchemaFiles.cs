@@ -54,6 +54,31 @@ internal sealed class SchemaFiles(string directory, List<Diagnostic> problems)
     }
 
     /// <summary>
+    /// The file at <paramref name="fullPath"/> as <see cref="Load"/> gives it, for a question whose answer needs no report: null, with nothing
+    /// said and nothing kept, when it can't be read, has a problem, or is on a share.
+    /// </summary>
+    public SchemaDocument? Peek(string fullPath)
+    {
+        if (SharePath.Is(fullPath))
+            return null;
+        if (read.TryGetValue(fullPath, out var known))
+            return known.Document;
+        try
+        {
+            var bytes = File.ReadAllBytes(fullPath);
+            if (ConfigJson.Parse(bytes, fullPath) is not Succeeded<JsonValue> { Value: var root, Diagnostics.Count: 0 })
+                return null;
+            var document = new SchemaDocument(fullPath, root, "");
+            read[fullPath] = (document, Convert.ToHexStringLower(SHA256.HashData(Text(bytes))));
+            return document;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Why a path to a share or a device (<see cref="SharePath"/>) is refused where a file or the SQL names it: whoever wrote that may be
     /// anyone, and looking there contacts the server. One the config file names is the user's own, and is read.
     /// </summary>
