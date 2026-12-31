@@ -54,6 +54,7 @@ the document doesn't give for every status, or gives in a form haruspex can't re
     `allOf`, `anyOf` and `oneOf`, and what is under `if`, `then`, `else` and `dependentSchemas`, whether or not its condition holds. What is under `not` says nothing. One branch of a
     union says nothing of another's keys, since each is a type of its own. A schema under `patternProperties` speaks for every key, since a pattern isn't matched with a name: haruspex
     doesn't read ECMA-262's regular expressions, and .NET's differ from them. That is wider than the document, never narrower.
+    A `$dynamicRef`, or 2019-09's `$recursiveRef`, isn't followed: where the schema it names may speak for a key, the response is unknown.
     A `discriminator` is not followed: where a reply declared as a base type may be a subtype, a key that only the subtype marks `writeOnly` is still required, though the reply leaves it out.
   - `readOnly`, `discriminator`, `example`, `xml`, `externalDocs`, `deprecated` and `x-` extensions are annotations: they change
     no value's validity.

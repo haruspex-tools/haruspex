@@ -216,6 +216,7 @@ examples of what 0.1.0 does, not all of it:
 - **Text converted to a `char` or `nchar` it doesn't fill** is no longer read as known text, in a URL or in JSON put together as text. `'{"tier":"' + CAST('x' AS char(3)) + '"}'` was typed as `"x"`, and holds `x` and two spaces.
 - **A key of a REST response that its document says is `writeOnly`** is optional wherever the document says so: in a branch of an `anyOf`, under `then` or in `patternProperties`, for example. Before, only the key's own schema,
   what its `$ref` names and an `allOf` were read, so such a key was always there, and a reply without it failed the generated validator.
+- **A REST response whose `unlisted` schema has a `$recursiveRef`** in a place where it may say that a key is `writeOnly`, such as `patternProperties` or `then`, is unknown. Before, the key was typed as always there, and a reply may leave it out.
 - **A REST response whose schema is in another dialect of JSON Schema** than 2020-12 or OpenAPI 3.1's own is unknown, wherever the dialect is named: in the `jsonSchemaDialect` of any document read, or in a `$schema`. Before,
   only the service's document was looked at. One that names OpenAPI 3.1's own dialect was unknown and now has its type.
 - **A JSON Schema you declare is read by the draft its `$schema` names** ([decision 0289](decisions/0289-a-schema-is-read-by-the-draft-it-names.md)). Before, every file was read as 2020-12.

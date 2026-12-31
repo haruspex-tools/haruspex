@@ -224,7 +224,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             return target is JsonObjectValue named ? At(named, targetDocument, targetPointer) : null;
         }
 
-        return member.Name is "$ref" or "$dynamicRef" && !document.Is30
+        return member.Name is "$ref" or "$dynamicRef" or "$recursiveRef" && !document.Is30
             ? throw new UntranslatableSchemaException($"\"{member.Name}\" at {Place(document, pointer)} names a schema haruspex can't find, which may say a key is only written")
             : null;
     }

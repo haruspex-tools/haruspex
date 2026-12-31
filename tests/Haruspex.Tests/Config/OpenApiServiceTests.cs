@@ -194,6 +194,27 @@ public class OpenApiServiceTests
         Assert.Equal(presence, Code(declared).Presence);
     }
 
+    /// <summary>
+    /// A reference haruspex doesn't follow may apply a schema that says a key is only written: here 2019-09's <c>$recursiveRef</c> applies the root to
+    /// <c>code</c>, and the root says so, so that a reply leaves the key out.
+    /// </summary>
+    [Theory]
+    [InlineData("\"patternProperties\": { \"^c\": { \"KEYWORD\": \"#\" } }")]
+    [InlineData("\"if\": true, \"then\": { \"properties\": { \"code\": { \"KEYWORD\": \"#\" } } }")]
+    [InlineData("\"allOf\": [{ \"if\": { \"properties\": { \"code\": { \"KEYWORD\": \"#\" } } } }]")]
+    public void A_reference_not_followed_in_unlisted_that_may_say_a_key_is_only_written_leaves_it_unknown(string applies)
+    {
+        string Schema(string keyword) => $$"""
+            { "$schema": "{{Draft201909}}", "writeOnly": true, "anyOf": [{ "type": "string" }, { "type": "object", "required": ["in"], "properties": {
+                "in": { "type": "object", "required": ["code"], "properties": { "code": { "type": "string" } }, {{applies.Replace("KEYWORD", keyword, StringComparison.Ordinal)}} } } }] }
+            """;
+
+        Assert.Contains("\"$recursiveRef\"", Unlisted(Schema("$recursiveRef")).Unknown, StringComparison.Ordinal);
+        Assert.Contains("\"$dynamicRef\"", Unlisted(Schema("$dynamicRef")).Unknown, StringComparison.Ordinal);
+        if (!applies.StartsWith("\"allOf\"", StringComparison.Ordinal))
+            Assert.Equal(IrPresence.Optional, Code(Unlisted(Schema("$ref"))).Presence);
+    }
+
     [Theory]
     [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "type": "object", "properties": { "code": { "const": "x" } } }""", "\"const\" at schemas/gateway.json#/properties/code is no keyword of draft 4")]
     [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "type": "object", "properties": { "code": true } }""", "schemas/gateway.json#/properties/code is true, which draft 4 has")]
