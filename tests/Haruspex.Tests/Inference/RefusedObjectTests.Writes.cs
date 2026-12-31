@@ -11,6 +11,10 @@ public partial class RefusedObjectTests
         GO
         CREATE TABLE dbo.o (id int NOT NULL PRIMARY KEY, z int NULL);
         GO
+        CREATE TABLE dbo.summed (id int NOT NULL PRIMARY KEY, a int NULL, c AS a + 1);
+        GO
+        CREATE VIEW dbo.summed_v AS SELECT id, a, c FROM dbo.summed;
+        GO
         CREATE VIEW dbo.kv (key_id, amount, half, bytes) AS SELECT k.id, k.a, k.a / 2, k.b FROM dbo.k AS k;
         GO
         CREATE VIEW dbo.kj AS SELECT k.a, k.b, o.z FROM dbo.k AS k JOIN dbo.o AS o ON o.id = k.id;
@@ -192,6 +196,97 @@ public partial class RefusedObjectTests
     [InlineData("MERGE dbo.kd AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET a = CAST(1 AS date);", 529)]
     public void What_the_server_reads_of_a_write_through_another_source_refuses_the_module(string body, int error) =>
         Assert.Contains($"(error {error})", Assert.Single(Refusals(InKind("procedure", "", $"{body}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome)).Message, StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("UPDATE dbo.kv SET @v = amount = 1", "@v = amount = 1 sets @v (bigint) with the column amount (int)")]
+    [InlineData("UPDATE dbo.kf(1) SET @v = a += 1", "@v = a += 1 sets @v (bigint) with the column a (int)")]
+    [InlineData("WITH q (x) AS (SELECT a FROM dbo.k) UPDATE q SET @v = x = 1", "@v = x = 1 sets @v (bigint) with the column x (int)")]
+    [InlineData("UPDATE q SET @v = a = 1 FROM (SELECT * FROM dbo.k) AS q", "@v = a = 1 sets @v (bigint) with the column a (int)")]
+    // By the target's own name.
+    [InlineData("UPDATE dbo.kv SET @v = kv.amount = 1", "@v = kv.amount = 1 sets @v (bigint) with the column amount (int)")]
+    [InlineData("UPDATE dbo.k SET @v = dbo.k.a = 1", "@v = dbo.k.a = 1 sets @v (bigint) with the column a (int)")]
+    [InlineData("UPDATE q SET @v = q.a = 1 FROM dbo.k AS q", "@v = q.a = 1 sets @v (bigint) with the column a (int)")]
+    [InlineData("DECLARE @t TABLE (a int); UPDATE @t SET @v = [@t].a = 1", "@v = [@t].a = 1 sets @v (bigint) with the column a (int)")]
+    // Before what else is wrong in the SET, on the table too, and where two tables are written.
+    [InlineData($"UPDATE dbo.k SET a = {Date}, @v = a = 1", "@v = a = 1 sets @v (bigint) with the column a (int)")]
+    [InlineData($"UPDATE dbo.kv SET amount += {Date}, @v = amount = 1", "@v = amount = 1 sets @v (bigint) with the column amount (int)")]
+    [InlineData("UPDATE dbo.kj SET z = 1, @v = a = 1", "@v = a = 1 sets @v (bigint) with the column a (int)")]
+    public void A_variable_that_can_not_hold_the_column_underneath_refuses_the_module_first_of_the_set(string update, string why)
+    {
+        var refusal = Assert.Single(Refusals(InKind("procedure", "", $"DECLARE @v bigint; {update}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome)).Message;
+
+        Assert.Contains(why, refusal, StringComparison.Ordinal);
+        Assert.Contains("SQL Server refuses (error 425)", refusal, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    // Held, an expression's column, behind a DISTINCT and through a synonym.
+    [InlineData("UPDATE dbo.kv SET @i = amount = 1")]
+    [InlineData("UPDATE dbo.kv SET @v = half = 1")]
+    [InlineData("UPDATE dbo.kd SET @v = a = 1")]
+    [InlineData("UPDATE dbo.ks SET @v = a = 1")]
+    // By a name that isn't the target's, which the server refuses for that (107), on the table too.
+    [InlineData("UPDATE dbo.kv SET @v = k.amount = 1")]
+    [InlineData("UPDATE dbo.k SET @v = kv.a = 1")]
+    [InlineData("UPDATE dbo.k SET @v = other.k.a = 1")]
+    [InlineData("UPDATE q SET @v = k.a = 1 FROM dbo.k AS q")]
+    [InlineData("UPDATE q SET @v = dbo.q.a = 1 FROM dbo.k AS q")]
+    [InlineData("UPDATE q SET @v = o.a = 1 FROM (SELECT * FROM dbo.k) AS q JOIN dbo.o AS o ON o.id = q.id")]
+    // Of the history of a table that has none (13544).
+    [InlineData("UPDATE q SET @v = a = 1 FROM dbo.k FOR SYSTEM_TIME ALL AS q")]
+    public void A_variable_beside_a_column_through_another_source_refuses_nothing_where_the_server_takes_it_or_it_is_not_known(string update) =>
+        Assert.Empty(Refusals(InKind("procedure", "", $"DECLARE @i int, @v bigint; {update}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome));
+
+    [Theory]
+    // After a variable beside an expression's column or another name's.
+    [InlineData("UPDATE dbo.kv SET @v = half = 1, @v = amount = 1", 425)]
+    [InlineData($"UPDATE dbo.k SET @i = x.a = 1, a += {Date}", 206)]
+    // After one beside a computed column, on the table and through a view and a CTE.
+    [InlineData("UPDATE dbo.summed SET @i = c = 1, @v = a = 1", 425)]
+    [InlineData("UPDATE dbo.summed_v SET @i = c = 1, @v = a = 1", 425)]
+    [InlineData("WITH q AS (SELECT * FROM dbo.summed) UPDATE q SET @i = c = 1, @v = a = 1", 425)]
+    [InlineData($"UPDATE dbo.summed SET @i = c = 1, a += {Date}", 206)]
+    public void What_comes_after_a_clause_of_a_set_the_server_may_refuse_is_said_with_a_doubt(string update, int error) =>
+        Assert.Contains($"(error {error}, unless it finds another error first)", Assert.Single(Refusals(InKind("procedure", "", $"DECLARE @i int, @v bigint; {update}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome)).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public void A_variable_beside_a_column_before_one_that_may_be_refused_is_said_firmly() =>
+        Assert.Contains("SQL Server refuses (error 425)", Assert.Single(Refusals(InKind("procedure", "", "DECLARE @v bigint; UPDATE dbo.kv SET @v = amount = 1, @v = half = 1", "Latin1_General_100_CI_AS", 170, Written).Outcome)).Message, StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("MERGE dbo.kd AS w USING dbo.o AS s ON s.id = 1 WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", true)]
+    [InlineData("MERGE dbo.kv AS w USING dbo.o AS s ON s.id = 1 WHEN NOT MATCHED THEN INSERT (half, half) VALUES (1, 2);", true)]
+    [InlineData("WITH q AS (SELECT 1 AS id, 2 AS a) MERGE q USING dbo.o AS s ON s.id = q.id WHEN NOT MATCHED THEN INSERT (a, [a]) VALUES (1, 2);", true)]
+    // A write of something else, a wrong number of values and a name that isn't there.
+    [InlineData("INSERT dbo.kd (a, a) VALUES (1, 2)", false)]
+    [InlineData("MERGE dbo.kd AS w USING dbo.o AS s ON s.id = 1 WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1);", false)]
+    [InlineData("MERGE dbo.kd AS w USING dbo.o AS s ON s.id = 1 WHEN NOT MATCHED THEN INSERT (a, a, nope) VALUES (1, 2, 3);", false)]
+    // An identity column, which a table variable refuses first (1077).
+    [InlineData("DECLARE @t TABLE (id int IDENTITY, v int); WITH q AS (SELECT id, v + 0 AS v FROM @t) MERGE q USING dbo.o AS s ON s.id = q.id WHEN NOT MATCHED THEN INSERT (v, v, id) VALUES (1, 1, 1);", false)]
+    // Its table may not be there, so that the server creates the module.
+    [InlineData("CREATE TABLE #t (a int); WITH q AS (SELECT DISTINCT a FROM #t) MERGE q USING dbo.o AS s ON s.id = q.a WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", false)]
+    [InlineData("WITH q AS (SELECT DISTINCT n.a FROM dbo.nowhere AS n) MERGE q USING dbo.o AS s ON s.id = q.a WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", false)]
+    [InlineData("WITH q AS (SELECT DISTINCT n.a FROM other.dbo.k AS n) MERGE q USING dbo.o AS s ON s.id = q.a WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", false)]
+    [InlineData("WITH q AS (SELECT DISTINCT a FROM dbo.ks) MERGE q USING dbo.o AS s ON s.id = q.a WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", false)]
+    public void A_merge_s_insert_that_names_one_column_twice_refuses_the_module_whatever_the_column_is(string body, bool refused)
+    {
+        var refusals = Refusals(InKind("procedure", "", $"{body} SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome);
+
+        if (refused)
+            Assert.Contains("the MERGE's INSERT names the column", Assert.Single(refusals).Message, StringComparison.Ordinal);
+        else
+            Assert.Empty(refusals);
+    }
+
+    [Theory]
+    [InlineData(100, false)]
+    [InlineData(170, true)]
+    public void A_merge_over_a_function_the_level_lacks_is_not_said_to_be_refused(int level, bool refused)
+    {
+        const string Body = "WITH q AS (SELECT DISTINCT value FROM STRING_SPLIT('a', ',')) MERGE q USING dbo.o AS s ON s.id = 1 WHEN NOT MATCHED THEN INSERT (value, value) VALUES (1, 2);";
+
+        Assert.Equal(refused ? 1 : 0, Refusals(InKind("procedure", "", Body, "Latin1_General_100_CI_AS", level, Written).Outcome).Count);
+    }
 
     /// <summary>What refuses a derived table, a <c>VALUES</c> list or a document wherever the server reads it, and the error.</summary>
     public static TheoryData<string, int> Faults { get; } = new()

@@ -43,7 +43,8 @@ public partial class RestEndpointTests
         CREATE SCHEMA billing;
         GO
         CREATE PROCEDURE billing.p @plan_id int, @path nvarchar(100), @tier varchar(5) AS
-        DECLARE @response nvarchar(max), @id int = ISNULL(@plan_id, 0){declare};
+        DECLARE @response nvarchar(max), @id int = ISNULL(@plan_id, 0);
+        {declare}
         EXEC sys.sp_invoke_external_rest_endpoint {arguments}, @response = @response OUTPUT;
         SELECT JSON_VALUE(@response, '$.result.name') AS name, JSON_QUERY(@response, '$.result') AS plan_body;
         """).Expected();
@@ -60,9 +61,9 @@ public partial class RestEndpointTests
     [Theory]
     [InlineData("@url = N'https://billing.example/plans/7', @method = N'GET'")]
     [InlineData("@url = N'HTTPS://Billing.Example/plans/7', @method = N'get'")]
-    [InlineData("@url = @url, @method = N'GET'", ", @url nvarchar(200) = N'https://billing.example/plans/' + CAST(@id AS nvarchar(11))")]
-    [InlineData("@url = @url, @method = N'GET'", ", @url nvarchar(200) = CONCAT(N'https://billing.example/plans/', @id)")]
-    [InlineData("@url = @url, @method = N'GET'", ", @url nvarchar(max) = N'https://billing.example/plans/' + CAST(@id AS varchar(11))")]
+    [InlineData("@url = @url, @method = N'GET'", "DECLARE @url nvarchar(200) = N'https://billing.example/plans/' + CAST(@id AS nvarchar(11));")]
+    [InlineData("@url = @url, @method = N'GET'", "DECLARE @url nvarchar(200) = CONCAT(N'https://billing.example/plans/', @id);")]
+    [InlineData("@url = @url, @method = N'GET'", "DECLARE @url nvarchar(max) = N'https://billing.example/plans/' + CAST(@id AS varchar(11));")]
     public void A_url_every_text_of_which_matches_one_declaration_takes_its_response(string arguments, string declare = "")
     {
         var doc = Named(arguments, declare);
@@ -82,11 +83,11 @@ public partial class RestEndpointTests
     }
 
     [Theory]
-    [InlineData("@url = @url, @method = N'GET'", ", @url nvarchar(200) = N'https://billing.example/plans/' + @path", "@url")]
-    [InlineData("@url = @url, @method = N'GET'", ", @url nvarchar(30) = N'https://billing.example/plans/' + CAST(@id AS nvarchar(11))", "@url")]
-    [InlineData("@url = @url, @method = N'GET'", ", @url nvarchar(200) = N'https://billing.example/plans/' + CAST(@plan_id AS nvarchar(11))", "it may send a request that no endpoint declared in the config file matches")]
-    [InlineData("@url = @url, @method = N'GET'", ", @url nvarchar(200) = CONCAT(N'https://billing.example/plans/', @plan_id)", "it may send a request that no endpoint declared in the config file matches")]
-    [InlineData("@url = N'https://billing.example/plans/7', @method = @method", ", @method nvarchar(6) = UPPER(@path)", "@method")]
+    [InlineData("@url = @url, @method = N'GET'", "DECLARE @url nvarchar(200) = N'https://billing.example/plans/' + @path;", "@url")]
+    [InlineData("@url = @url, @method = N'GET'", "DECLARE @url nvarchar(30) = N'https://billing.example/plans/' + CAST(@id AS nvarchar(11));", "@url")]
+    [InlineData("@url = @url, @method = N'GET'", "DECLARE @url nvarchar(200) = N'https://billing.example/plans/' + CAST(@plan_id AS nvarchar(11));", "it may send a request that no endpoint declared in the config file matches")]
+    [InlineData("@url = @url, @method = N'GET'", "DECLARE @url nvarchar(200) = CONCAT(N'https://billing.example/plans/', @plan_id);", "it may send a request that no endpoint declared in the config file matches")]
+    [InlineData("@url = N'https://billing.example/plans/7', @method = @method", "DECLARE @method nvarchar(6) = UPPER(@path);", "@method")]
     [InlineData("@url = N'https://billing.example/plans/7'", "", "no endpoint declared in the config file matches")]
     [InlineData("@url = N'https://billing.example/plans/7/lines', @method = N'GET'", "", "no endpoint declared in the config file matches")]
     [InlineData("@url = N'https://billing.example/plans/', @method = N'GET'", "", "no endpoint declared in the config file matches")]
@@ -95,7 +96,7 @@ public partial class RestEndpointTests
     [InlineData("@url = N'https://billing.example/Plans/7', @method = N'GET'", "", "no endpoint declared in the config file matches")]
     [InlineData("@url = N'https://billing.example/plans/.', @method = N'GET'", "", "no endpoint declared in the config file matches")]
     [InlineData("@url = N'https://billing.example/plans/..', @method = N'GET'", "", "no endpoint declared in the config file matches")]
-    [InlineData("@url = @url, @method = N'GET'", ", @url varchar(200) = N'https://billing.example/plans/ア'", "@url")]
+    [InlineData("@url = @url, @method = N'GET'", "DECLARE @url varchar(200) = N'https://billing.example/plans/ア';", "@url")]
     public void A_url_or_method_built_at_run_time_or_matching_no_declaration_leaves_result_unknown(string arguments, string declare, string why)
     {
         // A {name} never stands for . or .., which the server removes from a path before sending it; a varchar URL is converted to
@@ -129,7 +130,7 @@ public partial class RestEndpointTests
     [Fact]
     public void A_url_that_may_reach_two_declarations_leaves_result_unknown()
     {
-        var doc = Named("@url = @url, @method = N'GET'", ", @url nvarchar(200) = IIF(@plan_id = 1, N'https://billing.example/plans/' + CAST(@id AS nvarchar(11)), N'https://billing.example/plans')");
+        var doc = Named("@url = @url, @method = N'GET'", "DECLARE @url nvarchar(200) = IIF(@plan_id = 1, N'https://billing.example/plans/' + CAST(@id AS nvarchar(11)), N'https://billing.example/plans');");
 
         Assert.Contains("two endpoints declared in the config file", Unknown(doc), StringComparison.Ordinal);
     }
@@ -137,7 +138,7 @@ public partial class RestEndpointTests
     [Fact]
     public void A_query_value_is_a_template_s_name_and_literal_alternatives_each_match()
     {
-        var doc = Named("@url = @url, @method = N'GET'", ", @url nvarchar(200) = N'https://billing.example/plans?tier=' + IIF(@plan_id = 1, N'basic', N'plus')");
+        var doc = Named("@url = @url, @method = N'GET'", "DECLARE @url nvarchar(200) = N'https://billing.example/plans?tier=' + IIF(@plan_id = 1, N'basic', N'plus');");
 
         AssertDeclared(doc, "GET https://billing.example/plans?tier={tier}");
     }

@@ -29,6 +29,51 @@ public partial class RefusedObjectTests
     }
 
     [Theory]
+    [InlineData("UPDATE dbo.v SET d += 1", "d += 1 has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; write it without `+=`.")]
+    [InlineData("UPDATE dbo.f(1) SET fl %= 2", "fl %= 2 has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; write it without `%=`.")]
+    [InlineData("WITH q AS (SELECT d AS e FROM dbo.v) UPDATE q SET e += 1", "e += 1 has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; write it without `+=`.")]
+    [InlineData("UPDATE q SET n &= 1.5 FROM (SELECT * FROM dbo.v) AS q", "n &= 1.5 has operands of int and numeric, which SQL Server refuses (error 402), so the procedure cannot be created; convert the value to a type `&` takes beside int.")]
+    [InlineData("MERGE dbo.v AS q USING (SELECT 1 AS id) AS s ON s.id = q.id WHEN MATCHED THEN UPDATE SET d += 1;", "d += 1 has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; write it without `+=`.")]
+    public void A_refused_compound_assignment_through_another_source_is_named_with_the_table_s_type(string body, string message)
+    {
+        var (outcome, reader) = InKind("procedure", "", $"{body} SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Through);
+
+        Assert.Equal($"{reader}: {message}", Assert.Single(Refusals(outcome)).Message);
+        Assert.Null(outcome.Expected().Objects[0].Results);
+    }
+
+    [Theory]
+    // Taken, an expression's column, a column beside one of another table, and a synonym (docs/decisions/0225).
+    [InlineData("UPDATE dbo.v SET n += 1")]
+    [InlineData("UPDATE dbo.v SET e += CAST(1 AS date)")]
+    [InlineData("UPDATE dbo.once SET d += 1")]
+    [InlineData("UPDATE dbo.j SET d += 1, z = 1")]
+    [InlineData("UPDATE dbo.other SET d += 1")]
+    public void Nothing_is_said_of_a_compound_assignment_the_server_takes_or_does_not_read(string body)
+    {
+        var (outcome, _) = InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Through);
+
+        Assert.Empty(Refusals(outcome));
+    }
+
+    private const string Through = """
+        CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, n int NULL, d date NULL, fl float NULL);
+        CREATE TABLE dbo.o (id int NOT NULL PRIMARY KEY, z int NULL);
+        GO
+        CREATE VIEW dbo.v AS SELECT id, n, d, fl, n + 1 AS e FROM dbo.t;
+        GO
+        CREATE VIEW dbo.once AS SELECT DISTINCT id, d FROM dbo.t;
+        GO
+        CREATE VIEW dbo.j AS SELECT t.id, t.d, o.z FROM dbo.t AS t JOIN dbo.o AS o ON o.id = t.id;
+        GO
+        CREATE FUNCTION dbo.f (@n int) RETURNS TABLE AS RETURN (SELECT d, fl FROM dbo.t WHERE n = @n);
+        GO
+        CREATE SYNONYM dbo.other FOR dbo.v;
+        GO
+
+        """;
+
+    [Theory]
     [InlineData("~-2147483648", null)]
     [InlineData("-(2147483648) & 1", null)]
     [InlineData("~-(+2147483648)", null)]

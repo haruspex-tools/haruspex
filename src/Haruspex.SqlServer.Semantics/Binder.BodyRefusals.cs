@@ -35,7 +35,7 @@ public sealed partial class Binder
     /// <param name="more">Refusals of the body found elsewhere, each in its place in the order.</param>
     /// <param name="unread">
     /// The clauses of the body the server doesn't read, what an <c>UPDATE</c> sets through a target that can't take the write among them (observed:
-    /// <c>UnreadAssignmentObservationTests</c>): nothing inside one is checked.
+    /// <c>UnreadAssignmentObservationTests</c>): nothing inside one is checked, but for <see cref="PlacedRefusal.OfAnUnreadClause"/>.
     /// </param>
     /// <param name="own">Whether a statement's own document is checked too, as in a query file (<see cref="ForQueries.Of"/>).</param>
     private ModuleRefusal? FirstRefusal(TSqlFragment definition, BodyDeclarations? declarations, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null, bool own = false)
@@ -87,7 +87,7 @@ public sealed partial class Binder
             checks.Add((Key(json.Syntax, End(json.Syntax), found), () => Placed(JsonNames(json, NamesAt(StatementOf(json.Syntax))), json.Syntax)));
 
         var unsaid = more?.Any(p => p.Anywhere) == true;
-        foreach (var placed in (more ?? []).Where(p => IsRead(p.At)))
+        foreach (var placed in (more ?? []).Where(p => p.OfAnUnreadClause || IsRead(p.At)))
             checks.Add((Key(placed.At, placed.Offset, found, placed.StoredBy), () => placed.Unsaid ? Pass() : Placed(Alone(placed), placed.At)));
 
         // A place where the server may refuse the module, which is one of the checks: a refusal after it isn't surely the first, and is said so.

@@ -31,6 +31,60 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
     /// <summary>The name the write's columns are qualified by (<see cref="KnownAs(TableReference, FromClause?, NameComparison)"/>), but for a <c>MERGE</c>'s alias.</summary>
     public string? Known { get; init; }
 
+    /// <summary>The schema the write's columns may be qualified by before that name: the one its target is written with, where it has no alias; null where there is none.</summary>
+    public string? Schema { get; init; }
+
+    /// <summary>Whether the target has an alias, which no schema stands before.</summary>
+    public bool HasAlias { get; init; }
+
+    /// <summary>The name of the inline function the write is through, where that is what is written and has no alias; null for any other target.</summary>
+    public string? FunctionName { get; init; }
+
+    /// <summary>
+    /// Whether a column a <c>SET</c> names is surely looked for in the target: one by its name alone, or by the name the target is known by, with its schema's or without. The server refuses a
+    /// variable set beside a column of any other name (107; observed: <c>RefusedVariableBesideColumnObservationTests</c>).
+    /// </summary>
+    /// <param name="column">The column as written.</param>
+    /// <param name="names">How the database compares names.</param>
+    public bool Holds(ColumnReferenceExpression column, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        ArgumentNullException.ThrowIfNull(names);
+        var known = Known ?? (Direct is { IsVariable: true } variable ? variable.Text : null);
+        return column.MultiPartIdentifier?.Identifiers switch
+        {
+            [_] => true,
+            [var source, _] => IsKnownAs(source),
+            [var schema, var source, _] => IsKnownAs(source) && Schema is { } its && names.Compare(its, schema.Value) == NameMatch.Same,
+            _ => false,
+        };
+
+        bool IsKnownAs(Identifier source) => known is not null && names.Compare(known, source.Value) == NameMatch.Same;
+    }
+
+    /// <summary>
+    /// Whether a column a <c>SET</c> names is surely of another source than the target, or of none, which the server refuses (4104; observed: <c>SetOfAnotherSourceObservationTests</c>). False where
+    /// the first of its names may be a column's, whose property the last then is (227, 6592), and for a name of four parts, whose first may be the database's own.
+    /// </summary>
+    /// <param name="column">The column as written.</param>
+    /// <param name="columns">The names of the target's columns.</param>
+    /// <param name="names">How the database compares names.</param>
+    public bool SurelyLacks(ColumnReferenceExpression column, IEnumerable<string> columns, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        ArgumentNullException.ThrowIfNull(columns);
+        ArgumentNullException.ThrowIfNull(names);
+        var isVariable = Direct is { IsVariable: true } && Known is null;
+        if ((Known ?? Direct?.Text ?? FunctionName) is not { } known || column.MultiPartIdentifier?.Identifiers is not { Count: 2 or 3 } parts || columns.Any(c => names.May(c, parts[0].Value)))
+            return false;
+        if (!(isVariable ? NameComparison.Server : names).May(known, parts[^2].Value))
+            return true;
+
+        // A schema stands only before an object's own name: not before an alias or a CTE's. One the target isn't written with isn't known here, and an empty one is none.
+        var isCte = this is { Named: null, Direct: null, FunctionName: null, Unmodelled: null, MayBeAlias.Count: 0 };
+        return parts.Count == 3 && (HasAlias || isCte || (Schema is { } schema && parts[0].Value.Length > 0 && !names.May(schema, parts[0].Value)));
+    }
+
     /// <summary>
     /// The target of a write: <paramref name="target"/> as written, an alias of a source in <paramref name="from"/>
     /// (<c>UPDATE x … FROM t AS x</c>), or a CTE of <paramref name="with"/>.
@@ -58,7 +112,7 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
             unmodelled = $"A write whose WITH names the CTE {repeated.ExpressionName.Value} after one whose name it may share is not modelled.";
         var ctes = with?.CommonTableExpressions.ToList() ?? [];
         Resolve(target, aliases: true, []);
-        return new DmlTarget([.. objects], [.. temps], direct, unmodelled) { Named = objects.Count == 1 && temps.Count == 0 && direct is null ? namedObject : null, Known = KnownAs(target, from, names), MayBeAlias = [.. mayBeAlias] };
+        return new DmlTarget([.. objects], [.. temps], direct, unmodelled) { Named = objects.Count == 1 && temps.Count == 0 && direct is null ? namedObject : null, Known = KnownAs(target, from, names), Schema = SchemaOf(target, from, names), HasAlias = Source(target, from, names) is TableReferenceWithAlias { Alias: not null }, FunctionName = Source(target, from, names) is SchemaObjectFunctionTableReference { Alias: null, SchemaObject.BaseIdentifier.Value: var function } ? function : null, MayBeAlias = [.. mayBeAlias] };
 
         // The CTEs a name surely means, or else every one it may mean, and whether it may mean none of them.
         (List<CommonTableExpression> Ctes, bool OrNone) CtesNamed(string one)
@@ -235,6 +289,9 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
     public static string? KnownAs(TableReference target, FromClause? from, NameComparison names) =>
         Source(target, from, names) is TableReferenceWithAlias source ? Alias(source) : null;
 
+    private static string? SchemaOf(TableReference target, FromClause? from, NameComparison names) =>
+        Source(target, from, names) is NamedTableReference { Alias: null, SchemaObject.SchemaIdentifier.Value: var schema } ? schema : null;
+
     /// <summary>The name a write's target is known by in it, a <c>MERGE</c>'s alias included.</summary>
     /// <param name="write">The write.</param>
     /// <param name="names">How the database compares names.</param>
@@ -335,6 +392,21 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
         ArgumentNullException.ThrowIfNull(names);
         var own = query.WithCtesAndXmlNamespaces?.CommonTableExpressions.Select(c => c.ExpressionName.Value).ToList() ?? [];
         return [.. NamesRead(query).Where(n => n.SchemaIdentifier is not null || !own.Any(c => names.Compare(c, n.BaseIdentifier.Value) == NameMatch.Same))];
+    }
+
+    /// <summary>
+    /// The CTE a write's target surely is, where the CTE surely reads itself, or null. One read through another CTE isn't the target (observed: <c>RecursiveTargetObservationTests</c>).
+    /// </summary>
+    /// <param name="target">What the write writes.</param>
+    /// <param name="with">The write's <c>WITH</c>.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static CommonTableExpression? Recursive(TableReference target, WithCtesAndXmlNamespaces? with, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        if (with is null || target is not NamedTableReference { SchemaObject: { Count: 1, BaseIdentifier.Value: var name } })
+            return null;
+        return with.CommonTableExpressions.Where(c => names.May(c.ExpressionName.Value, name)).ToList() is [var cte] && names.Is(cte.ExpressionName.Value, name)
+            && NamesRead(cte.QueryExpression).Any(n => n.Count == 1 && names.Is(n.BaseIdentifier.Value, cte.ExpressionName.Value)) ? cte : null;
     }
 
     /// <summary>Every table name a fragment reads, at any depth, in the order they are written.</summary>

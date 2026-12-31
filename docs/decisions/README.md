@@ -256,8 +256,10 @@ no record was deleted to make them.
 | [0289](0289-a-schema-is-read-by-the-draft-it-names.md) | 30 Dec 2026 | A schema is read by the draft it names |
 | [0290](0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md) | 30 Dec 2026 | A name the server keeps for itself is never the project's |
 | [0291](0291-a-pointer-starts-at-the-nearest-schema-with-an-address.md) | 30 Dec 2026 | A pointer starts at the nearest schema with an address |
+| [0292](0292-a-write-through-another-source-is-refused-as-one-of-its-table.md) | 30 Dec 2026 | A write through another source is refused as one of its table |
 | [0293](0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md) | 30 Dec 2026 | A claim is made only if it holds on SQL Server 2022 and 2025 |
 | [0294](0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md) | 30 Dec 2026 | A built-in rowset function's name is the project's below its level |
+| [0296](0296-a-module-is-refused-for-the-error-sql-server-gives-first.md) | 31 Dec 2026 | A module is refused for the error SQL Server gives first |
 | [0297](0297-a-project-s-own-type-called-json-leaves-the-name-unknown.md) | 31 Dec 2026 | A project's own type called `json` leaves the name unknown |
 | [0299](0299-sp-droptype-takes-away-dbo-s-type-of-the-name.md) | 31 Dec 2026 | `sp_droptype` takes away `dbo`'s type of the name |
 | [0300](0300-a-string-literal-with-collate-keeps-its-type.md) | 31 Dec 2026 | A string literal with COLLATE keeps its type |

@@ -480,11 +480,20 @@ internal sealed partial class Walker
             {
                 case MergeStatement merge:
                     var actions = merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>().ToList();
-                    if (ActionTwice(merge.MergeSpecification) is { } again)
-                        Parsed(again);
                     if (actions.SelectMany(u => u.SetClauses).OfType<AssignmentSetClause>().FirstOrDefault(s => s is { Variable: not null, Column: not null }) is { } set)
                     {
-                        Parsed(new PlacedRefusal(set, set.StartOffset, new ModuleRefusal($"{Text(set)} sets a variable with a column in a MERGE, which SQL Server refuses (error 10723)", "set the variable in a statement of its own")));
+                        Parsed(new PlacedRefusal(set, set.StartOffset + set.FragmentLength, new ModuleRefusal($"{Text(set)} sets a variable with a column in a MERGE, which SQL Server refuses (error 10723)", "set the variable in a statement of its own")));
+                    }
+
+                    // Where both end, the SET is parsed first.
+                    if (ActionTwice(merge.MergeSpecification) is { } again)
+                        Parsed(again);
+
+                    // After what it reads and before its ON. The CTE may have a fault of its own that isn't looked for, such as columns of two types (240).
+                    if (ModuleRefusal.ObservedAt(model.CompatibilityLevel) && DmlTarget.Recursive(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces, model.Names) is { } itself)
+                    {
+                        var why = new ModuleRefusal($"the MERGE writes to the recursive CTE {itself.ExpressionName.Value}, which SQL Server refuses (error 4417)", "write to the table itself") { OverMissingFunctions = true };
+                        placed.Add(new PlacedRefusal(merge.MergeSpecification.SearchCondition, 0, why.AfterAnother()));
                     }
 
                     if (!Temporary(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces))
@@ -496,8 +505,22 @@ internal sealed partial class Walker
                                 placed.Add(new PlacedRefusal(action, 0, named.Why));
                         }
 
+                        var written = DmlTarget.Of(merge.MergeSpecification.Target, null, merge.WithCtesAndXmlNamespaces, collation);
+                        if (merge.MergeSpecification.TableAlias is { Value: var alias })
+                            written = written with { Known = alias, Schema = null, HasAlias = true, FunctionName = null };
+                        var columns = Storing.Named(merge.MergeSpecification.Target, null, Bound(merge.WithCtesAndXmlNamespaces), binder);
+
+                        // A column that isn't there is found by its place among those of another source, and an INSERT's before either (207).
+                        var isLater = !merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<InsertMergeAction>().SelectMany(i => i.Columns).All(c => IsThere(c, columns)) || HistoryFinder.IsIn(merge);
                         foreach (var action in actions)
                         {
+                            foreach (var clause in action.SetClauses.OfType<AssignmentSetClause>().Where(s => s is { Variable: null, Column: not null }))
+                            {
+                                if (OfAnother("MERGE", clause, written, columns, action, action.StartOffset, isLater) is { } another)
+                                    placed.Add(another);
+                                isLater |= !IsThere(clause.Column, columns);
+                            }
+
                             if (SetTwice(action.SetClauses, Setting(merge), Comparing(merge.MergeSpecification.Target, null, merge.WithCtesAndXmlNamespaces)) is { Match: NameMatch.Same } twice)
                                 placed.Add(new PlacedRefusal(action, action.StartOffset, Twice(twice)));
                         }
@@ -512,18 +535,42 @@ internal sealed partial class Walker
                     if (SetAs(update) is var (setting, repeated))
                         placed.Add(new PlacedRefusal(repeated, repeated.StartOffset + repeated.FragmentLength, setting) { StoredBy = spec });
                     var target = DmlTarget.Of(spec.Target, spec.FromClause, update.WithCtesAndXmlNamespaces, collation);
-                    if (target.Unmodelled is not null || target.Direct is { IsTemporary: true } || spec.SetClauses.Count == 0)
+                    if (target.Direct is { IsTemporary: true } || spec.SetClauses.Count == 0)
+                        continue;
+                    var isOlder = DmlTarget.Source(spec.Target, spec.FromClause, model.Names) is NamedTableReference { TemporalClause: not null };
+                    var writable = Storing.Named(spec.Target, spec.FromClause, Bound(update.WithCtesAndXmlNamespaces), binder);
+                    var isAfterAnother = false;
+                    foreach (var clause in spec.SetClauses.OfType<AssignmentSetClause>().Where(s => s.Column is not null))
+                    {
+                        // The server finds it before anything else of the SET but a name that isn't the target's (107, 207, 4104), wherever the clause is, and through a view that can't take the
+                        // rest of the SET too.
+                        var isKnown = Binder.IsNamed(clause.Column) && target.Holds(clause.Column, model.Names)
+                            && writable?.FirstOrDefault(c => model.Names.Is(c.Name, Binder.WrittenColumn(clause.Column))) is { Name: not null } column && (clause.Variable is null || column.Column is not null);
+                        var held = clause.Variable is not null && isKnown && !isOlder ? Receiving(clause, target, null, StoredBy(spec, clause.Column, update.WithCtesAndXmlNamespaces)).Held : null;
+                        if (held is Refused refused)
+                        {
+                            var remedy = refused.Error == 549 ? "set the variable in a statement of its own" : "declare the variable with the column's type";
+                            var why = new ModuleRefusal($"{Text(clause)} sets {refused.Why}, which SQL Server refuses (error {refused.Error})", remedy) { OverMissingFunctions = true };
+                            placed.Add(new PlacedRefusal(clause, spec.SetClauses[0].StartOffset, isAfterAnother ? why.AfterAnother() : why) { OfAnUnreadClause = true });
+                        }
+                        else if (clause.Variable is not null && held is not Accepted)
+                        {
+                            // Beside an expression's column, a computed one, one of a table's history or another name's, the server may refuse it for what isn't worked out here.
+                            placed.Add(PlacedRefusal.MayBe(clause, spec.SetClauses[0].StartOffset) with { OfAnUnreadClause = true });
+                            isAfterAnother = true;
+                        }
+                        else if (OfAnother("UPDATE", clause, target, writable, clause, spec.SetClauses[0].StartOffset, isAfterAnother || HistoryFinder.IsIn(update)) is { } another)
+                        {
+                            placed.Add(another with { OfAnUnreadClause = true });
+                        }
+
+                        isAfterAnother |= !isKnown;
+                    }
+
+                    if (target.Unmodelled is not null)
                         continue;
                     if (SetTwice(spec.SetClauses, Setting(update), Comparing(target)) is { Match: NameMatch.Same } doubled)
                         placed.Add(new PlacedRefusal(doubled.Second, doubled.Second.StartOffset + doubled.Second.FragmentLength, Twice(doubled)) { StoredBy = spec });
-                    foreach (var clause in spec.SetClauses.OfType<AssignmentSetClause>().Where(s => s is { Variable: not null, Column: not null }))
-                    {
-                        if (Receiving(clause, target, null).Held is Refused refused)
-                        {
-                            var remedy = refused.Error == 549 ? "set the variable in a statement of its own" : "declare the variable with the column's type";
-                            placed.Add(new PlacedRefusal(clause, clause.StartOffset + clause.FragmentLength, new ModuleRefusal($"{Text(clause)} sets {refused.Why}, which SQL Server refuses (error {refused.Error})", remedy) { OverMissingFunctions = true }));
-                        }
-                    }
 
                     break;
                 case InsertStatement { InsertSpecification: var insert } statement
@@ -539,6 +586,28 @@ internal sealed partial class Walker
 
         return (placed, parsed);
 
+        bool IsThere(ColumnReferenceExpression column, IReadOnlyList<(string Name, Column? Column)>? named) =>
+            Binder.IsNamed(column) && Binder.WrittenColumn(column) is var name && named?.Any(c => model.Names.Is(c.Name, name)) == true;
+
+        // A clause that sets a column of another source than what the write writes, or of none, whatever else it sets and whether or not the target takes it. Where it only may, as by a name
+        // of four parts, nothing is said of it, and what comes after isn't surely the first error.
+        PlacedRefusal? OfAnother(string what, AssignmentSetClause clause, DmlTarget target, IReadOnlyList<(string Name, Column? Column)>? named, TSqlFragment at, int offset, bool isLater)
+        {
+            if (!ModuleRefusal.ObservedAt(model.CompatibilityLevel) || named is null || !Binder.IsNamed(clause.Column) || target.Holds(clause.Column, model.Names))
+                return null;
+            if (!target.SurelyLacks(clause.Column, named.Select(c => c.Name), model.Names))
+                return named.Any(c => SetColumns.OfProperty(clause.Column, null, [c.Name], model.Names) is not null) ? null : PlacedRefusal.MayBe(at, offset);
+            var why = new ModuleRefusal($"{Text(clause)} sets {Text(clause.Column)}, not a column of the {what}'s target, which SQL Server refuses (error 4104)", "name a column of the target, alone or by the target's name") { OverMissingFunctions = true };
+            return new PlacedRefusal(at, offset, isLater ? why.AfterAnother() : why);
+        }
+
+        // The table's column a SET stores a value in through a view or the like, by itself, whatever else the SET stores.
+        Column? StoredBy(UpdateSpecification spec, ColumnReferenceExpression column, WithCtesAndXmlNamespaces? with) =>
+            Bound(with) is var bound && binder.WrittenTable(spec.Target, spec.FromClause, bound) is null
+            && Storing.Of(spec.Target, spec.FromClause, [column], bound, binder, DmlTarget.KnownAs(spec, model.Names)) is [var into]
+                ? into.Column
+                : null;
+
         // The columns a list surely names twice, and where it names the second; null where the server may give another error first.
         (ModuleRefusal Why, int End)? Repeated(string what, IList<ColumnReferenceExpression> columns, TableReference target, WithCtesAndXmlNamespaces? with, InsertSource? source, Blocking blocking)
         {
@@ -547,9 +616,16 @@ internal sealed partial class Walker
             var bound = Bound(with);
             var into = binder.WrittenTable(target, null, bound);
             if (into is null && blocking != Blocking.Output)
-                return Through(Storing.Of(target, null, columns, bound, binder), what, columns, source, blocking);
+                return Storing.Of(target, null, columns, bound, binder) is { } stored ? Through(stored, what, columns, source, blocking) : ByName();
             return into is not null && (source is null || Counts(source, columns.Count, blocking)) && NamedTwice(columns, Comparing(target, null, with)) is (_, var second, NameMatch.Same)
                 && Writable(into, columns, columns.IndexOf(second), blocking) ? (Named(what, second), End(second)) : null;
+
+            // A MERGE's INSERT is refused for a name written twice whatever its columns are, an expression's or behind a DISTINCT, once each name is known to be one.
+            (ModuleRefusal Why, int End)? ByName() =>
+                blocking == Blocking.Merge && source is not null && Counts(source, columns.Count, blocking) && Storing.HasNames(target, columns, bound, binder)
+                && NamedTwice(columns, Comparing(target, null, with)) is (_, var again, NameMatch.Same)
+                    ? (Named(what, again), End(again))
+                    : null;
         }
 
         // As above, of the columns a write stores its values in through a view, an inline function, a CTE or a synonym. A MERGE's by two names is found later (MergedTwice).
@@ -603,7 +679,7 @@ internal sealed partial class Walker
     }
 
     /// <summary>
-    /// The refusal of a MERGE that takes one action twice for rows of one kind (10714), which the server finds as it parses, at the MERGE's end,
+    /// The refusal of a MERGE that takes one action twice for rows of one kind (10714), which the server finds as it parses, at the second one's end,
     /// whatever it names (observed: <c>RefusedOperatorObservationTests</c>).
     /// </summary>
     private static PlacedRefusal? ActionTwice(MergeSpecification merge)
@@ -616,7 +692,7 @@ internal sealed partial class Walker
                 continue;
             var action = clause.Action switch { UpdateMergeAction => "UPDATE", DeleteMergeAction => "DELETE", _ => "INSERT" };
             var when = condition switch { MergeCondition.Matched => "WHEN MATCHED", MergeCondition.NotMatched => "WHEN NOT MATCHED", _ => "WHEN NOT MATCHED BY SOURCE" };
-            return new PlacedRefusal(merge, merge.StartOffset + merge.FragmentLength, new ModuleRefusal($"the MERGE has {action} in two {when} clauses, which SQL Server refuses (error 10714)", "write each action once for each WHEN, with a CASE where its values differ"));
+            return new PlacedRefusal(merge, clause.StartOffset + clause.FragmentLength, new ModuleRefusal($"the MERGE has {action} in two {when} clauses, which SQL Server refuses (error 10714)", "write each action once for each WHEN, with a CASE where its values differ"));
         }
 
         return null;
@@ -630,12 +706,16 @@ internal sealed partial class Walker
     /// The column's type, and whether the server accepts the variable beside it; with no type where the column's isn't known here
     /// (a temporary table when <paramref name="state"/> is null, a view, a table not of the project), and why.
     /// </summary>
-    private (ScalarType? Column, Held? Held, UnknownShape? Why) Receiving(AssignmentSetClause set, DmlTarget written, FlowState? state)
+    /// <param name="set">The clause that sets the variable beside the column.</param>
+    /// <param name="written">What is written.</param>
+    /// <param name="state">The state the write runs in, or null for the module as it is created.</param>
+    /// <param name="through">The table's column that is written through a view or the like, where that is known.</param>
+    private (ScalarType? Column, Held? Held, UnknownShape? Why) Receiving(AssignmentSetClause set, DmlTarget written, FlowState? state, Column? through = null)
     {
         var at = At(set);
         var variable = Resolved(set.Variable).Name;
         var name = Binder.WrittenColumn(set.Column);
-        var (column, collation) = ColumnReceiving(set.Column, name, written, state);
+        var (column, collation) = through is null ? ColumnReceiving(set.Column, name, written, state) : (TypeOf(through), Collated.Declared(through.Collation, Collated.Database));
         if (variableShapes.GetValueOrDefault(variable) is not ScalarShape { BuiltIn: { } type })
         {
             // A json, a vector or another whose shape is not a scalar's is refused as any is, but what it holds where the server accepts it is not followed here.
@@ -649,16 +729,18 @@ internal sealed partial class Walker
             : (column, Check(type, variable.Text, column, name, collation, model.DefaultCollation), null);
     }
 
-    /// <summary>The type and collation of the column <paramref name="name"/> of the table written, where they are known: not for a property of a column, beside which no variable is set (107).</summary>
+    /// <summary>The type and collation of the column <paramref name="name"/> of the table written, where they are known: not for one of another name than the target's, or a property of a column, beside which no variable is set (107).</summary>
     private (ScalarType? Type, Collated Collation) ColumnReceiving(ColumnReferenceExpression set, string name, DmlTarget written, FlowState? state)
     {
         var unknown = new Collated(false, null);
+        if (!written.Holds(set, model.Names))
+            return (null, unknown);
         switch (written)
         {
             // A temporary table's string column takes tempdb's collation, the server's, unless it is declared with another; one
             // SELECT … INTO made takes its query's, which is not followed (Inference README, "Collation").
             case { Direct: { IsTemporary: true } temporary } when state?.Temp(temporary) is KnownTable table:
-                var i = IsProperty(table.Columns.Select(c => c.Name)) ? -1 : table.IndexOf(name);
+                var i = table.IndexOf(name);
                 if (i < 0)
                     return (null, unknown);
                 var column = table.Columns[i];
@@ -672,11 +754,9 @@ internal sealed partial class Walker
                 return (null, unknown);
         }
 
-        bool IsProperty(IEnumerable<string> columns) => SetColumns.OfProperty(set, written.Known, [.. columns], model.Names) is not null;
-
         // A permanent table's or a table variable's column takes the database's collation unless it is declared with another.
         (ScalarType? Type, Collated Collation) Declared(IEnumerable<Column> columns, string name) =>
-            !IsProperty(columns.Select(c => c.Name)) && columns.FirstOrDefault(c => NameComparison.Folds(c.Name, name)) is { } column
+            columns.FirstOrDefault(c => NameComparison.Folds(c.Name, name)) is { } column
                 ? (TypeOf(column), Collated.Declared(column.Collation, Collated.Database))
                 : (null, unknown);
     }
@@ -684,6 +764,21 @@ internal sealed partial class Walker
     /// <summary>Whether a MERGE writes a temporary table, whose name is resolved only when the statement runs.</summary>
     private bool Temporary(TableReference target, WithCtesAndXmlNamespaces? with) =>
         DmlTarget.Of(target, null, with, collation).Direct is { IsTemporary: true };
+
+    /// <summary>Whether a statement reads a table <c>FOR SYSTEM_TIME</c>, which the server refuses before the names of a <c>SET</c> where the table has no history (13544).</summary>
+    private sealed class HistoryFinder : TSqlFragmentVisitor
+    {
+        private bool isFound;
+
+        public static bool IsIn(TSqlStatement statement)
+        {
+            var finder = new HistoryFinder();
+            statement.Accept(finder);
+            return finder.isFound;
+        }
+
+        public override void Visit(TemporalClause node) => isFound = true;
+    }
 
     /// <summary>Every write of a body, in the order they are written.</summary>
     private sealed class Writes : TSqlFragmentVisitor

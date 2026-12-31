@@ -52,6 +52,23 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         return binder.WrittenTable(target, from, names) is { } table ? [.. table.Columns.Select(c => (c.Name, (Column?)c))] : Exposed(target, from, names, binder)?.ConvertAll(c => (c.Name, c.Plain?.Column));
     }
 
+    /// <summary>
+    /// Whether each column a <c>MERGE</c>'s <c>INSERT</c> lists is surely one of what it writes through, by its name alone (observed: <c>RefusedWriteObservationTests</c>). It says so of no
+    /// recursive CTE, which the server refuses for itself (4417), and where an identity column is listed, for which it may refuse the module first (1077).
+    /// </summary>
+    /// <param name="target">What it writes.</param>
+    /// <param name="columns">The columns it lists.</param>
+    /// <param name="names">The names in force, its CTEs included.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public bool HasNames(TableReference target, IList<ColumnReferenceExpression> columns, NameEnvironment names, Binder binder)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        return DmlTarget.Source(target, null, model.Names) is { } source && Source(source, names, binder) is { Sources: [{ Target: not RelationTarget { Relation: CommonTable { IsRecursive: true } } }] }
+            && Exposed(target, null, names, binder) is { } exposed
+            && columns.All(c => Binder.IsNamed(c) && Binder.WrittenColumn(c) is var name
+                && exposed.Where(e => model.Names.Compare(e.Name, name) != NameMatch.Different).ToList() is [{ Plain: not { Column.IsIdentity: true } } only] && model.Names.Compare(only.Name, name) == NameMatch.Same);
+    }
+
     /// <summary>The columns an <c>OUTPUT INTO</c> names, as <see cref="Of"/> gives a write's, but only of a table: through a view it is refused for that (330).</summary>
     /// <param name="into">The clause.</param>
     /// <param name="names">The names in force.</param>

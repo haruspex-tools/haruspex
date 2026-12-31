@@ -198,6 +198,10 @@ internal sealed class OperandTypes(Summaries summaries)
             BinaryExpressionType.Concat => Bitwise.Concatenated(l, r),
             BinaryExpressionType.Add when l.IsString && r.IsString => Bitwise.Concatenated(l, r),
             BinaryExpressionType.Add when l.IsBinary && r.IsBinary => Bitwise.Joined(l, r),
+
+            // A binary is a number beside a datetime, which gives its own type (observed: BinaryAndDateTimeObservationTests).
+            BinaryExpressionType.Add or BinaryExpressionType.Subtract when l.IsBinary && r.Type.IsAnyOf(BuiltInType.DateTime, BuiltInType.SmallDateTime) => ScalarType.Of(r.Type),
+            BinaryExpressionType.Add or BinaryExpressionType.Subtract when r.IsBinary && l.Type.IsAnyOf(BuiltInType.DateTime, BuiltInType.SmallDateTime) => ScalarType.Of(l.Type),
             BinaryExpressionType.Add => Arithmetic.TypeOf('+', Operand.OfType(l), Operand.OfType(r)),
             BinaryExpressionType.Subtract => Arithmetic.TypeOf('-', Operand.OfType(l), Operand.OfType(r)),
             BinaryExpressionType.Multiply => Arithmetic.TypeOf('*', Operand.OfType(l), Operand.OfType(r)),
