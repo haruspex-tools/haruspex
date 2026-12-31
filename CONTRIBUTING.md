@@ -128,8 +128,8 @@ Server, found in this order:
 3. Otherwise these tests are skipped, saying why. CI sets `HARUSPEX_REQUIRE_SQLSERVER=1` on Linux, which turns the
    skip into a failure.
 
-A container is of SQL Server 2025 unless `HARUSPEX_TEST_SQLSERVER_VERSION` is `2022`, on which the suite doesn't pass yet (that `README.md`,
-"SQL Server 2022").
+A container is of SQL Server 2025 unless `HARUSPEX_TEST_SQLSERVER_VERSION` is `2022`. The whole suite was run on 2022 on 31 Dec 2026, leaving out
+the tests listed as skipped there. CI doesn't run it on 2022, so a test merged since may still fail there (that `README.md`, "SQL Server 2022").
 
 SQL Server's images are x64 only, so on an Apple Silicon Mac, or wherever Docker is on another machine, a
 long-running server of your own is the simplest route. On any x64 machine with Docker:
