@@ -20,7 +20,8 @@ internal sealed partial class Typer
     /// A string literal: varchar or nvarchar of its length, at least 1, or max past 8000 bytes, never null (observed:
     /// A_literals_type_is_its_own_digits_or_characters, A_string_literal_past_8000_bytes_is_of_max), and its own value, a one-item
     /// set (decision 0229). A varchar literal's length counts bytes of the database's code page, which the project does not show, so
-    /// one with a character beyond ASCII is not typed; nor one with COLLATE, which may change the code page.
+    /// one with a character beyond ASCII is not typed. An ASCII one is as long in every code page, so a COLLATE changes no type
+    /// (decision 0300), and what it leaves known of the value is for <see cref="Collated"/> to say.
     /// </summary>
     private Value FromString(StringLiteral literal) =>
         LiteralType(literal) is { } type
@@ -41,7 +42,7 @@ internal sealed partial class Typer
 
     private static ScalarType? LiteralType(StringLiteral literal)
     {
-        if (literal.Collation is not null || (!literal.IsNational && literal.Value.Any(c => c > '\u007f')))
+        if (!literal.IsNational && literal.Value.Any(c => c > '\u007f'))
             return null;
         var type = literal.IsNational ? BuiltInType.NVarChar : BuiltInType.VarChar;
         return new ScalarType(type, literal.Value.Length > type.MostLength ? -1 : Math.Max(1, literal.Value.Length));
@@ -171,9 +172,8 @@ internal sealed partial class Typer
             e = Strip(unary.Expression);
         }
 
-        // A literal under COLLATE may not hold the characters written (Collated), so it is not read as one. As for Strip, no
-        // wrong claim reaches this today (a literal that isn't ASCII and isn't N'' is unknown already); it costs only the set
-        // of an N'' literal under COLLATE.
+        // A literal under COLLATE is not read as one, whichever collation it names: what is known of its value is what Collated
+        // gives. As for Strip, no wrong claim would reach this today (one that isn't ASCII and isn't N'' is unknown).
         return e is Literal { Collation: null } literal && !SqlcmdVariableReference.IsIn(literal) ? (literal, negative) : null;
     }
 

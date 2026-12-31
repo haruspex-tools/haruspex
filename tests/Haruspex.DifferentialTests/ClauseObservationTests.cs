@@ -133,4 +133,71 @@ public class ClauseObservationTests(SqlServerFixture server)
         // COLLATE of anything but a string is refused when the batch is compiled (447).
         Assert.Equal(447, (await ObservedCall.Run(server, [], "SELECT 1 COLLATE Latin1_General_BIN AS a;")).Error);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Latin1_General_100_CI_AS_SC_UTF8")]
+    [InlineData("Japanese_CI_AS")]
+    [InlineData("Chinese_PRC_CI_AS")]
+    public async Task An_ascii_literal_keeps_its_characters_and_type_under_every_collation_that_takes_it(string? database)
+    {
+        // The literal is read in the database's code page and then converted to the collation's. Every ASCII character is one byte
+        // and itself in all of them. A collation without a code page takes no varchar literal, in brackets or not (459), but takes a
+        // national one, which keeps a character beyond ASCII too. NUL and the two line breaks aren't asked about.
+        await using var scratch = await server.ScratchAsync(database);
+        var token = TestContext.Current.CancellationToken;
+        await using var session = await scratch.SessionAsync(token);
+        await using var command = session.Command("""
+            SET NOCOUNT ON;
+            DECLARE @ascii nvarchar(200) = N'', @i int = 1, @name sysname, @sql nvarchar(max), @asked int = 0;
+            WHILE @i < 128 BEGIN IF @i NOT IN (10, 13) SET @ascii += NCHAR(@i); SET @i += 1; END;
+            DECLARE @written nvarchar(400) = N'''' + REPLACE(@ascii, N'''', N'''''') + N'''', @odd nvarchar(max) = N'';
+            DECLARE names CURSOR LOCAL FAST_FORWARD FOR SELECT name FROM sys.fn_helpcollations();
+            OPEN names;
+            FETCH NEXT FROM names INTO @name;
+            WHILE @@FETCH_STATUS = 0
+            BEGIN
+                DECLARE @national varbinary(400), @bytes varbinary(400), @bare int, @bracketed int;
+                SELECT @asked += 1, @national = NULL, @bytes = NULL, @bare = 0, @bracketed = 0;
+                SET @sql = N'SET @v = CAST(N' + STUFF(@written, 2, 0, N'é') + N' COLLATE ' + @name + N' AS varbinary(400));';
+                EXEC sys.sp_executesql @sql, N'@v varbinary(400) OUTPUT', @national OUTPUT;
+                BEGIN TRY
+                    SET @sql = N'SET @v = CAST(' + @written + N' COLLATE ' + @name + N' AS varbinary(400));';
+                    EXEC sys.sp_executesql @sql, N'@v varbinary(400) OUTPUT', @bytes OUTPUT;
+                END TRY
+                BEGIN CATCH SET @bare = ERROR_NUMBER(); END CATCH;
+                BEGIN TRY
+                    SET @sql = N'DECLARE @v varchar(5) = (''a'') COLLATE ' + @name + N';';
+                    EXEC sys.sp_executesql @sql;
+                END TRY
+                BEGIN CATCH SET @bracketed = ERROR_NUMBER(); END CATCH;
+                IF ISNULL(@national, 0x) <> CAST(N'é' + @ascii AS varbinary(400)) OR @bare <> @bracketed
+                    OR (COLLATIONPROPERTY(@name, 'CodePage') = 0 AND @bare <> 459)
+                    OR (COLLATIONPROPERTY(@name, 'CodePage') <> 0 AND ISNULL(@bytes, 0x) <> CAST(CAST(@ascii AS varchar(200)) AS varbinary(400)))
+                    SET @odd += N' ' + @name;
+                FETCH NEXT FROM names INTO @name;
+            END;
+            SELECT CONCAT(IIF(@asked > 5000, 'all', 'too few'), ' asked, odd:', @odd);
+            """);
+        command.CommandTimeout = 300;
+        Assert.Equal("all asked, odd:", await command.ExecuteScalarAsync(token));
+
+        await using var described = session.Command("""
+            SELECT STRING_AGG(CONCAT(name, ' ', system_type_name, IIF(is_nullable = 1, ' null', '')), ', ') WITHIN GROUP (ORDER BY column_ordinal)
+            FROM sys.dm_exec_describe_first_result_set(N'SELECT ''ab'' COLLATE Greek_CI_AS AS a, (''ab'') COLLATE Greek_CI_AS AS b, N''ab'' COLLATE Greek_CI_AS AS c,
+                '''' COLLATE Latin1_General_100_CI_AS_SC_UTF8 AS d, ''ab'' COLLATE Latin1_General_100_CI_AS_SC_UTF8 AS e, ''ab'' COLLATE Japanese_CI_AS AS f', NULL, 0);
+            """);
+        Assert.Equal("a varchar(2), b varchar(2), c nvarchar(2), d varchar(1), e varchar(2), f varchar(2)", await described.ExecuteScalarAsync(token));
+    }
+
+    [Theory]
+    [InlineData("SELECT {0} AS a UNION SELECT N'AB'", "a: ab")]
+    [InlineData("SELECT N'AB' AS a UNION SELECT {0}", "a: AB")]
+    [InlineData("SELECT {0} AS a INTERSECT SELECT N'AB'", "a: ab")]
+    [InlineData("SELECT t.a FROM (SELECT {0} AS a) AS t WHERE t.a IN (N'AB')", "a: ab")]
+    [InlineData("SELECT t.a FROM (VALUES ({0}), (N'AB')) AS t (a) GROUP BY t.a", "a: ab")]
+    [InlineData("SELECT NULLIF({0}, N'AB') AS a", "a: null")]
+    [InlineData("SELECT UPPER(N'i' COLLATE Turkish_CI_AS) AS a", "a: İ")]
+    public async Task A_literal_s_own_text_is_returned_whatever_its_collation_equals_it_with(string query, string rows) =>
+        Assert.Equal(rows, await Select(string.Format(System.Globalization.CultureInfo.InvariantCulture, query, "N'ab' COLLATE Latin1_General_CI_AS")));
 }

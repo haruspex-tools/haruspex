@@ -249,13 +249,14 @@ internal sealed partial class Typer
     /// A_values_column_of_string_literals_is_a_string_of_the_longest,
     /// A_values_column_of_long_string_literals_is_max_when_any_is_and_else_cut_beside_a_national_one). A varchar
     /// literal's length counts bytes of the database's code page, which the project does not show, so one with a character beyond
-    /// ASCII is left out, and so is one holding a SQLCMD variable, whose text is not its value. Its set is the literals as they are
+    /// ASCII is left out, and so is one holding a SQLCMD variable, whose text is not its value, and one with COLLATE, which
+    /// <see cref="Collated"/> reads (decision 0300). Its set is the literals as they are
     /// returned (decision 0229): each unchanged, except that beside an nvarchar one, where none is of max, a varchar one over 4000
     /// characters is cut to 4000, and a shorter one's trailing spaces may be cut (<see cref="ConversionCuts"/>). Null when the column is anything else.
     /// </summary>
     private static Value? Literals(List<ScalarExpression> column, Diagnostics.SourceLocation at)
     {
-        var literals = column.Select(Strip).OfType<StringLiteral>().ToList();
+        var literals = column.Select(Strip).OfType<StringLiteral>().Where(l => l.Collation is null).ToList();
         var types = literals.Select(LiteralType).OfType<ScalarType>().ToList();
         if (types.Count != column.Count || literals.Any(SqlcmdVariableReference.IsIn))
             return null;

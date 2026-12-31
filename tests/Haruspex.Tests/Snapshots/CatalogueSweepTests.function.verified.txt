@@ -9634,8 +9634,8 @@ UNISTR(j COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expres
 UNISTR(1 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: 1 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
 UNISTR(12345 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: 12345 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
 UNISTR(2.50 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: 2.50 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
-UNISTR('ab' COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: The literal '…' COLLATE Latin1_General_100_CI_AS_SC_UTF8 is not ASCII, so its length in bytes depends on the code page.
-UNISTR(N'ab' COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: The literal N'…' COLLATE Latin1_General_100_CI_AS_SC_UTF8 is not ASCII, so its length in bytes depends on the code page.
+UNISTR('ab' COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> varchar(2) string {length<=2}
+UNISTR(N'ab' COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> nvarchar(2) string {length<=2}
 UNISTR(1e0 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: 1e0 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
 UNISTR($1 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: $1 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE(bt COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: bt COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
@@ -9674,8 +9674,8 @@ EDIT_DISTANCE(j COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-e
 EDIT_DISTANCE(1 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 1 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE(12345 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 12345 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE(2.50 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 2.50 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
-EDIT_DISTANCE('ab' COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: The literal '…' COLLATE Latin1_General_100_CI_AS is not ASCII, so its length in bytes depends on the code page.
-EDIT_DISTANCE(N'ab' COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: The literal N'…' COLLATE Latin1_General_100_CI_AS is not ASCII, so its length in bytes depends on the code page.
+EDIT_DISTANCE('ab' COLLATE Latin1_General_100_CI_AS, 'ab') -> int number/int32 {[0 2]}
+EDIT_DISTANCE(N'ab' COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: EDIT_DISTANCE(N'…' COLLATE Latin1_General_100_CI_AS, '…'): SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.
 EDIT_DISTANCE(1e0 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 1e0 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE($1 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: $1 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', bt) -> unknown refused: dbo.p9680: EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, '…', bt) is given bit as argument 3, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `EDIT_DISTANCE` takes.
@@ -9755,7 +9755,7 @@ EDIT_DISTANCE_SIMILARITY(1 COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown u
 EDIT_DISTANCE_SIMILARITY(12345 COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown unsupported-expression: 12345 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE_SIMILARITY(2.50 COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown unsupported-expression: 2.50 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE_SIMILARITY('ab' COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown refused: dbo.p9756: EDIT_DISTANCE_SIMILARITY('…' COLLATE Latin1_General_100_CI_AS, N'…') is given nvarchar as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `EDIT_DISTANCE_SIMILARITY` takes.
-EDIT_DISTANCE_SIMILARITY(N'ab' COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown unsupported-expression: The literal N'…' COLLATE Latin1_General_100_CI_AS is not ASCII, so its length in bytes depends on the code page.
+EDIT_DISTANCE_SIMILARITY(N'ab' COLLATE Latin1_General_100_CI_AS, N'ab') -> int number/int32 {[0 100]}
 EDIT_DISTANCE_SIMILARITY(1e0 COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown unsupported-expression: 1e0 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE_SIMILARITY($1 COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown unsupported-expression: $1 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 JARO_WINKLER_DISTANCE(bt COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: bt COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
@@ -9794,8 +9794,8 @@ JARO_WINKLER_DISTANCE(j COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsup
 JARO_WINKLER_DISTANCE(1 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 1 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 JARO_WINKLER_DISTANCE(12345 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 12345 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 JARO_WINKLER_DISTANCE(2.50 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 2.50 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
-JARO_WINKLER_DISTANCE('ab' COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: The literal '…' COLLATE Latin1_General_100_CI_AS is not ASCII, so its length in bytes depends on the code page.
-JARO_WINKLER_DISTANCE(N'ab' COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: The literal N'…' COLLATE Latin1_General_100_CI_AS is not ASCII, so its length in bytes depends on the code page.
+JARO_WINKLER_DISTANCE('ab' COLLATE Latin1_General_100_CI_AS, 'ab') -> float number/float {[0 1]}
+JARO_WINKLER_DISTANCE(N'ab' COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: JARO_WINKLER_DISTANCE(N'…' COLLATE Latin1_General_100_CI_AS, '…'): SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.
 JARO_WINKLER_DISTANCE(1e0 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 1e0 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 JARO_WINKLER_DISTANCE($1 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: $1 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, bt) -> unknown unsupported-expression: JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, bt): SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.

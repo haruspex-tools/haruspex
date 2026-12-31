@@ -258,6 +258,7 @@ no record was deleted to make them.
 | [0291](0291-a-pointer-starts-at-the-nearest-schema-with-an-address.md) | 30 Dec 2026 | A pointer starts at the nearest schema with an address |
 | [0293](0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md) | 30 Dec 2026 | A claim is made only if it holds on SQL Server 2022 and 2025 |
 | [0294](0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md) | 30 Dec 2026 | A built-in rowset function's name is the project's below its level |
+| [0300](0300-a-string-literal-with-collate-keeps-its-type.md) | 31 Dec 2026 | A string literal with COLLATE keeps its type |
 
 ## Writing a record
 
