@@ -235,6 +235,26 @@ public partial class ClrValueObservationTests(SqlServerFixture server)
         await Said([.. from list in lists from order in orders from document in documents select $"PROCEDURE dbo.p{{0}} AS SELECT DISTINCT {list} FROM dbo.place AS p ORDER BY {order}{document};"], 360);
     }
 
+    /// <summary>A name the server doesn't find (4104, 209) is refused before what a CLR value is refused for in the same statement or a later one.</summary>
+    [Fact]
+    public async Task A_name_that_is_not_there_is_refused_before_what_a_clr_value_is_refused_for()
+    {
+        string[] queries =
+        [
+            "SELECT DISTINCT p.at AS g{0} FROM {1}{2} FOR JSON PATH", "SELECT DISTINCT p.at AS g{0} FROM {1}{2} FOR XML PATH", "SELECT DISTINCT COALESCE(p.at, 'x') AS g{0} FROM {1}{2}",
+            "SELECT p.at AS g{0} FROM {1}{2} ORDER BY 1 FOR JSON PATH", "SELECT (SELECT w.at FROM dbo.place AS w FOR JSON PATH) AS g{0} FROM {1}{2}",
+        ];
+        string[] names = ["z.id", "id"];
+        await Said([.. queries.SelectMany(q => names.SelectMany(n => Each(q, n))).Select(w => $"PROCEDURE dbo.p{{0}} AS {w};")], 40);
+
+        static string[] Each(string query, string name) =>
+            [In(query, $", {name} AS n", ""), In(query, "", $" WHERE {name} = 1"), $"SELECT {name} AS n FROM {Both}; {In(query, "", "")}", $"{In(query, "", "")}; SELECT {name} AS n FROM {Both}"];
+
+        static string In(string query, string listed, string where) => string.Format(CultureInfo.InvariantCulture, query, listed, Both, where);
+    }
+
+    private const string Both = "dbo.place AS p JOIN dbo.place AS q ON q.id = p.id";
+
     /// <summary>
     /// A table type, a table variable and the table a function returns take no CLR value in an expression, nor a <c>DEFAULT</c> of a CLR column (2785). That isn't said, and comes before what stands after it: a computed
     /// column before every default and check, and those in the order they are written.

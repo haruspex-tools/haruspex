@@ -101,6 +101,20 @@ public partial class RefusedObjectTests
     [InlineData("INSERT dbo.place (label) SELECT (SELECT p.at FROM dbo.place AS p FOR JSON PATH), 1")]
     public void A_document_that_waits_or_is_written_or_comes_after_a_count_refuses_nothing(string query) => Assert.Empty(Refusals(OverPlaces(query)));
 
+    /// <summary>A name the server doesn't find is refused before what a CLR value is refused for, unless it is in a later statement.</summary>
+    [Theory]
+    [InlineData("SELECT DISTINCT p.at, z.id AS z FROM dbo.place AS p FOR JSON PATH", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT p.at FROM dbo.place AS p WHERE z.id = 1 FOR XML PATH", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT COALESCE(p.at, 'x') AS g FROM dbo.place AS p JOIN dbo.place AS q ON q.id = z.id", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT p.at FROM dbo.place AS p JOIN dbo.place AS q ON q.id = p.id WHERE id = 1 FOR JSON PATH", "421, unless it finds another error first")]
+    [InlineData("SELECT z.id AS z FROM dbo.place AS p; SELECT DISTINCT p.at FROM dbo.place AS p FOR JSON PATH", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT p.at FROM dbo.place AS p FOR JSON PATH; SELECT z.id AS z FROM dbo.place AS p", "421")]
+    [InlineData("SELECT z.id AS z, (SELECT p.at FROM dbo.place AS p FOR JSON PATH) AS j FROM dbo.place AS q", "13604, unless it finds another error first")]
+    [InlineData("SELECT (SELECT p.at FROM dbo.place AS p FOR JSON PATH) AS j; SELECT z.id AS z FROM dbo.place AS p", "13604")]
+    [InlineData("SELECT p.at AS a, z.id AS z FROM dbo.place AS p ORDER BY 1 FOR JSON PATH", "249, unless it finds another error first")]
+    public void A_name_that_is_not_there_comes_before_what_a_clr_value_is_refused_for(string query, string error) =>
+        Assert.Contains($"(error {error})", Assert.Single(Refusals(OverPlaces(query))).Message, StringComparison.Ordinal);
+
     /// <summary>A computed column is the same as its own expression, and as the column it is made of alone, so a query sorted by both is refused for that first (169).</summary>
     [Theory]
     [InlineData("SELECT DISTINCT s.id + 1 AS a, s.* FROM dbo.site AS s ORDER BY s.next, s.id + 1 FOR JSON PATH", "421, unless it finds another error first")]
