@@ -51,7 +51,9 @@ public class ServerFeatureTests(SqlServerFixture server)
     [Fact]
     public void Each_test_listed_as_skipped_on_2022_is_there_and_names_a_feature()
     {
-        var tests = typeof(ServerFeatureTests).Assembly.GetTypes().SelectMany(t => t.GetMethods().Select(m => $"{t.Name}.{m.Name}")).ToHashSet(StringComparer.Ordinal);
+        // A class inside another is named with it, Outer+Inner, as xunit names it.
+        static string NameOf(Type type) => type.DeclaringType is { } outer ? $"{NameOf(outer)}+{type.Name}" : type.Name;
+        var tests = typeof(ServerFeatureTests).Assembly.GetTypes().SelectMany(t => t.GetMethods().Select(m => $"{NameOf(t)}.{m.Name}")).ToHashSet(StringComparer.Ordinal);
         Assert.NotEmpty(SkippedTests.All);
         Assert.All(SkippedTests.All, s => Assert.Contains(s.Test, tests));
         Assert.All(SkippedTests.All, s => Assert.Contains(ServerFeature.All, f => f.Name == s.Feature));

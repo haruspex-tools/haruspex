@@ -262,7 +262,8 @@ The tests were written on 2025, and many use what 2022 lacks: the type `json`, l
 construct with a statement that uses it and the error 2022 gives, and `ServerFeatureTests` runs them all on the server at hand, so the list says
 what the server does. A test that is about one of them says so with `SqlServerFixture.NeedsAsync`, which skips it on 2022 by name.
 `SkippedTests` lists every test so skipped, whole or in part, and one that isn't there fails on both versions. The deployed fixtures' files that 2022
-refuses are listed in `OlderFixtures`, each with its error. **The whole suite hasn't been run on 2022 since**, so a class may still fail there.
+refuses are listed in `OlderFixtures`, each with its error. The whole suite was run on 2022 on 31 Dec 2026. CI doesn't run it there, so **a test
+merged since may still fail on 2022**.
 
 ### A server with full-text search
 
