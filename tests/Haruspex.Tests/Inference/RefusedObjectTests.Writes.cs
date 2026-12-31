@@ -261,9 +261,8 @@ public partial class RefusedObjectTests
     [InlineData("INSERT dbo.kd (a, a) VALUES (1, 2)", false)]
     [InlineData("MERGE dbo.kd AS w USING dbo.o AS s ON s.id = 1 WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1);", false)]
     [InlineData("MERGE dbo.kd AS w USING dbo.o AS s ON s.id = 1 WHEN NOT MATCHED THEN INSERT (a, a, nope) VALUES (1, 2, 3);", false)]
-    // An identity column, which a table variable refuses first (1077), and a recursion, which can't be written (4417).
+    // An identity column, which a table variable refuses first (1077).
     [InlineData("DECLARE @t TABLE (id int IDENTITY, v int); WITH q AS (SELECT id, v + 0 AS v FROM @t) MERGE q USING dbo.o AS s ON s.id = q.id WHEN NOT MATCHED THEN INSERT (v, v, id) VALUES (1, 1, 1);", false)]
-    [InlineData("WITH q AS (SELECT a FROM dbo.k UNION ALL SELECT q.a FROM q WHERE q.a < 3) MERGE q USING dbo.o AS s ON s.id = q.a WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", false)]
     // Its table may not be there, so that the server creates the module.
     [InlineData("CREATE TABLE #t (a int); WITH q AS (SELECT DISTINCT a FROM #t) MERGE q USING dbo.o AS s ON s.id = q.a WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", false)]
     [InlineData("WITH q AS (SELECT DISTINCT n.a FROM dbo.nowhere AS n) MERGE q USING dbo.o AS s ON s.id = q.a WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", false)]

@@ -624,6 +624,8 @@ examples of what 0.1.0 does, not all of it:
   ([HAR2109](diagnostics/HAR2109.md)). Declare it as `varchar(max)`, `nvarchar(max)` or `varbinary(max)`. A query file that declares one gets the warning as well.
 - **An `UPDATE` or `MERGE` whose `SET` names a column of another source than what it writes**, such as `UPDATE i SET o.qty = 1 FROM dbo.item AS i JOIN dbo.stock AS o ON o.id = i.id`, was given a type, or said to be refused for the value
   (206), though SQL Server refuses to create the module for the name (4104). Now what reads it is unknown, with a warning ([HAR2109](diagnostics/HAR2109.md)). Name the target's own column.
+- **A `MERGE` into a recursive CTE**, such as `WITH tree AS (SELECT id, parent FROM dbo.node UNION ALL SELECT n.id, n.parent FROM dbo.node AS n JOIN tree ON tree.id = n.parent) MERGE tree USING …`, was given a type, or said to be
+  refused for a fault after it, though SQL Server refuses to create the module for the write (4417). Now what reads it is unknown, with a warning ([HAR2109](diagnostics/HAR2109.md)). Write to the table itself.
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

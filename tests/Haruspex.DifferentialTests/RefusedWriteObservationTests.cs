@@ -420,7 +420,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
             ],
             level,
             least: 10,
-            [.. BesideATwice, "4417"]);
+            BesideATwice);
     }
 
     /// <summary>

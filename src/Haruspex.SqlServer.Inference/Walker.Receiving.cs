@@ -489,6 +489,13 @@ internal sealed partial class Walker
                     if (ActionTwice(merge.MergeSpecification) is { } again)
                         Parsed(again);
 
+                    // After what it reads and before its ON. The CTE may have a fault of its own that isn't looked for, such as columns of two types (240).
+                    if (ModuleRefusal.ObservedAt(model.CompatibilityLevel) && DmlTarget.Recursive(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces, model.Names) is { } itself)
+                    {
+                        var why = new ModuleRefusal($"the MERGE writes to the recursive CTE {itself.ExpressionName.Value}, which SQL Server refuses (error 4417)", "write to the table itself") { OverMissingFunctions = true };
+                        placed.Add(new PlacedRefusal(merge.MergeSpecification.SearchCondition, 0, why.AfterAnother()));
+                    }
+
                     if (!Temporary(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces))
                     {
                         // An INSERT's column named twice is found before an UPDATE's set twice, whichever is written first.

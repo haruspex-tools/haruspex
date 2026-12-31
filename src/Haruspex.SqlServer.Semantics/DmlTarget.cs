@@ -394,6 +394,21 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
         return [.. NamesRead(query).Where(n => n.SchemaIdentifier is not null || !own.Any(c => names.Compare(c, n.BaseIdentifier.Value) == NameMatch.Same))];
     }
 
+    /// <summary>
+    /// The CTE a write's target surely is, where the CTE surely reads itself, or null. One read through another CTE isn't the target (observed: <c>RecursiveTargetObservationTests</c>).
+    /// </summary>
+    /// <param name="target">What the write writes.</param>
+    /// <param name="with">The write's <c>WITH</c>.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static CommonTableExpression? Recursive(TableReference target, WithCtesAndXmlNamespaces? with, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        if (with is null || target is not NamedTableReference { SchemaObject: { Count: 1, BaseIdentifier.Value: var name } })
+            return null;
+        return with.CommonTableExpressions.Where(c => names.May(c.ExpressionName.Value, name)).ToList() is [var cte] && names.Is(cte.ExpressionName.Value, name)
+            && NamesRead(cte.QueryExpression).Any(n => n.Count == 1 && names.Is(n.BaseIdentifier.Value, cte.ExpressionName.Value)) ? cte : null;
+    }
+
     /// <summary>Every table name a fragment reads, at any depth, in the order they are written.</summary>
     /// <param name="fragment">The fragment: a query, a view's definition, a statement.</param>
     public static IReadOnlyList<SchemaObjectName> NamesRead(TSqlFragment fragment)

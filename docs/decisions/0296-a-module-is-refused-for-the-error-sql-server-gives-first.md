@@ -3,7 +3,7 @@
 **Date:** 31 Dec 2026
 
 **Decision.** A module that uses a variable it doesn't declare is refused (137, or 1087 for a table variable), as SQL Server refuses it. So is one that declares a variable as
-`text`, `ntext` or `image` (2739), and one whose `SET` names a column of another source than what it writes (4104).
+`text`, `ntext` or `image` (2739), and one whose `SET` names a column of another source than what it writes (4104) or whose `MERGE` writes to a recursive CTE (4417).
 
 **Context.** Such a module was given a type by haruspex. Where it also found another fault, it named that one, though the server gives 137 first. A number the server doesn't give is an untrue claim, and it sends the reader to the wrong line.
 
@@ -33,5 +33,9 @@ come first. A write is known by its alias, or by its own name without one, so `U
 Nothing is said where the first name may be a column's of the target, whatever its type: `x.v` is refused for another error where `x` is `xml` (227) or a CLR type (6592), and `g.STSrid` is created. Nor is anything said of a
 name of four parts, whose first may be the database's own, or of one the collation may take for the target's. After one of these, or after a column that isn't there (207), an error is said with "unless it finds another error
 first". An `INSERT … VALUES` that reads a column of its target is refused with 4104 as well, which haruspex doesn't look for.
+
+**A `MERGE` into a recursive CTE** is refused after what it reads and before its `ON`, so before every fault of its actions and its `OUTPUT` (observed: `RecursiveTargetObservationTests`). Through a second CTE that reads the
+recursive one, it is created. A fault of the CTE itself comes first, and haruspex doesn't look for all of those: columns of two types (240) or no `UNION ALL` (252), for example. So 4417 is always said with "unless it finds
+another error first". An `UPDATE`, `DELETE` or `INSERT` into a recursive CTE is refused too, which haruspex doesn't look for.
 
 **Alternatives.** Saying another error with "unless it finds another error first" would be true, but the server's own error is known here.
