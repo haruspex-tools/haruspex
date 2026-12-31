@@ -223,6 +223,31 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
             Assert.EndsWith(""": {"id":1},{"id":2}""", observed.ToString(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// <c>GROUP BY ALL</c> has a group for each value in what <c>FROM</c> gives, those its <c>WHERE</c> rejects among them, so it has none over no rows. Neither has a <c>GROUP BY</c> with the grand total in it;
+    /// only a query without one has a row over none.
+    /// </summary>
+    /// <param name="query">The query, over two rows whose text is NULL and then over two that have one.</param>
+    /// <param name="overNulls">What it writes over the first two; empty for nothing.</param>
+    /// <param name="error">The error over the others, or null.</param>
+    [Theory]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, 1) AS j WHERE t.id > 0 GROUP BY ALL t.id", "", 13607)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, 1) AS j GROUP BY ALL t.id HAVING COUNT(*) >= 0", "", 13607)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS JOIN OPENJSON(NULL, 1) AS j CROSS JOIN #text AS u GROUP BY ALL t.id", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY (SELECT o.value FROM OPENJSON(t.s, 1) AS o) AS j GROUP BY ALL t.id", "", 13607)]
+    [InlineData("SELECT d.id FROM (SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, 1) AS j GROUP BY ALL t.id) AS d", "", 13607)]
+    [InlineData("SELECT t.id FROM #text AS t WHERE t.id > 9 GROUP BY ALL t.id", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t WHERE t.id > 9 GROUP BY ALL t.id HAVING COUNT(*) = 0", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY OPENJSON(t.s, 1) AS j GROUP BY ALL t.id", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY OPENJSON(t.s, 1) AS j WHERE t.id > 9 GROUP BY ALL t.id", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT u.id FROM #text AS u CROSS APPLY (SELECT COUNT(*) AS n FROM (SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, 1) AS j GROUP BY ALL t.id) AS e) AS d", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, 1) AS j GROUP BY t.id HAVING COUNT(*) >= 0", "", 13607)]
+    [InlineData("SELECT 1 AS one FROM #text AS t CROSS APPLY OPENJSON(t.s, 1) AS j HAVING 1 = 1", """{"one":1}""", null)]
+    [InlineData("SELECT COUNT(*) AS n FROM #text AS t CROSS APPLY OPENJSON(t.s, 1) AS j GROUP BY ()", "", 13607)]
+    [InlineData("SELECT COUNT(*) AS n FROM #text AS t CROSS APPLY OPENJSON(t.s, 1) AS j GROUP BY GROUPING SETS ((), (t.id))", "", 13607)]
+    public Task Group_by_all_of_no_rows_is_no_groups(string query, string overNulls, int? error) =>
+        A_call_with_a_path_or_a_separator_it_can_t_take_never_gives_a_row(query, overNulls, error);
+
     /// <summary>A pattern or flags that are NULL match nothing.</summary>
     [Theory]
     [InlineData("REGEXP_MATCHES(i.name, NULL)")]
