@@ -233,6 +233,14 @@ public sealed partial record ModuleRefusal(string Why, string Remedy)
         };
     }
 
+    /// <summary>What refuses a module, as SQL Server parses it, for a variable it doesn't declare (<see cref="Semantics.UndeclaredName"/>).</summary>
+    /// <param name="name">The variable as it is written.</param>
+    /// <param name="isTable">Whether it is read or written as a table, which has an error of its own.</param>
+    /// <param name="isLater">Whether the module declares it after that.</param>
+    public static ModuleRefusal UndeclaredName(string name, bool isTable, bool isLater) => new(
+        $"it uses the {(isTable ? "table variable" : "variable")} {name} {(isLater ? "before the end of its DECLARE" : "without declaring it")}, which SQL Server refuses (error {(isTable ? "1087" : "137")})",
+        isLater ? "declare it in a statement before that" : "declare it, or write the name of one it declares");
+
     /// <summary>What refuses a module, as SQL Server parses it, for a <c>FOR BROWSE</c> (<see cref="BrowseClause"/>).</summary>
     /// <param name="place">What is wrong with where it stands, such as <c>closes a cursor's query</c>.</param>
     /// <param name="error">The error the server gives there.</param>

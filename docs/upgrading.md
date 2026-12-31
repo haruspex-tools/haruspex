@@ -617,6 +617,9 @@ examples of what 0.1.0 does, not all of it:
   both versions of `sqlcmd` report one. Move what follows to the next line. `GO;` is a separator as before, but in a folder's script it is an error in the few places where `sqlcmd` would have the server read `GO` as a name and
   deploy something else, such as after `SELECT 1` at the end of a procedure. Delete the `;`. `GO 0` is an error too, since one version runs the batch and the other doesn't. `GO 2`, which stopped the run, is read
   ([HAR1001](diagnostics/HAR1001.md), [decision 0259](decisions/0259-go-with-a-count-runs-its-batch-that-often.md)).
+- **A procedure, function or trigger that uses a variable it doesn't declare**, such as `CREATE PROCEDURE dbo.p AS SELECT @total AS total`, was given a type, though SQL Server refuses to create it (137, or 1087 for a table
+  variable). Now what reads it is unknown, with a warning ([HAR2109](diagnostics/HAR2109.md)). A variable read in the `DECLARE` that declares it, such as `DECLARE @a int = 1, @b int = @a`, is refused too. Declare it in a statement before
+  ([decision 0296](decisions/0296-a-module-is-refused-for-the-error-sql-server-gives-first.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

@@ -61,8 +61,8 @@ error inside a CTE or a `MERGE`, and 109, 205 and 529. After a 264, and most oth
 `Some_refusals_hide_the_error_of_a_later_column`). The warning says "error 207, unless it finds another error first" wherever haruspex finds a refusal of the module
 at or before the column's statement (`ModuleRefusals`), or anywhere in it where that statement may wait until it runs, since the server then passes over it. It does so without telling the two kinds apart: which errors end the check is observed for some only, and the sentence is true of both.
 HAR2109 doesn't name the other refusal there, as it is given only where every name is there.
-A refusal haruspex doesn't look for isn't allowed for, so the 207 stands alone there though the server gives the other error: an `INSERT`'s count of values (109, 110, 120, 121), a variable not
-declared or declared twice (137, 134) and a function given the wrong number of arguments (174) are among them.
+A refusal haruspex doesn't look for isn't allowed for, so the 207 stands alone there though the server gives the other error: an `INSERT`'s count of values (109, 110, 120, 121), a variable
+declared twice (134) and a function given the wrong number of arguments (174) are among them.
 
 **What an `UPDATE` sets** (27 Dec 2026). The server reads the `SET` only where the target can take the write. Through a view, an inline function or a CTE that
 can't, a `DISTINCT` one for example, it creates the module and each call fails for the target (4403, 4406, 4426, 4427). Through a derived table

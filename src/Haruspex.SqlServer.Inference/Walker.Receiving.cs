@@ -480,12 +480,14 @@ internal sealed partial class Walker
             {
                 case MergeStatement merge:
                     var actions = merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>().ToList();
-                    if (ActionTwice(merge.MergeSpecification) is { } again)
-                        Parsed(again);
                     if (actions.SelectMany(u => u.SetClauses).OfType<AssignmentSetClause>().FirstOrDefault(s => s is { Variable: not null, Column: not null }) is { } set)
                     {
-                        Parsed(new PlacedRefusal(set, set.StartOffset, new ModuleRefusal($"{Text(set)} sets a variable with a column in a MERGE, which SQL Server refuses (error 10723)", "set the variable in a statement of its own")));
+                        Parsed(new PlacedRefusal(set, set.StartOffset + set.FragmentLength, new ModuleRefusal($"{Text(set)} sets a variable with a column in a MERGE, which SQL Server refuses (error 10723)", "set the variable in a statement of its own")));
                     }
+
+                    // Where both end, the SET is parsed first.
+                    if (ActionTwice(merge.MergeSpecification) is { } again)
+                        Parsed(again);
 
                     if (!Temporary(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces))
                     {
@@ -637,7 +639,7 @@ internal sealed partial class Walker
     }
 
     /// <summary>
-    /// The refusal of a MERGE that takes one action twice for rows of one kind (10714), which the server finds as it parses, at the MERGE's end,
+    /// The refusal of a MERGE that takes one action twice for rows of one kind (10714), which the server finds as it parses, at the second one's end,
     /// whatever it names (observed: <c>RefusedOperatorObservationTests</c>).
     /// </summary>
     private static PlacedRefusal? ActionTwice(MergeSpecification merge)
@@ -650,7 +652,7 @@ internal sealed partial class Walker
                 continue;
             var action = clause.Action switch { UpdateMergeAction => "UPDATE", DeleteMergeAction => "DELETE", _ => "INSERT" };
             var when = condition switch { MergeCondition.Matched => "WHEN MATCHED", MergeCondition.NotMatched => "WHEN NOT MATCHED", _ => "WHEN NOT MATCHED BY SOURCE" };
-            return new PlacedRefusal(merge, merge.StartOffset + merge.FragmentLength, new ModuleRefusal($"the MERGE has {action} in two {when} clauses, which SQL Server refuses (error 10714)", "write each action once for each WHEN, with a CASE where its values differ"));
+            return new PlacedRefusal(merge, clause.StartOffset + clause.FragmentLength, new ModuleRefusal($"the MERGE has {action} in two {when} clauses, which SQL Server refuses (error 10714)", "write each action once for each WHEN, with a CASE where its values differ"));
         }
 
         return null;

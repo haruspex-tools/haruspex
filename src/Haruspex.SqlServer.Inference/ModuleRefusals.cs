@@ -38,7 +38,7 @@ internal static class ModuleRefusals
         IReadOnlyList<PlacedRefusal> placed = [.. writes.Where(w => w.OfAnUnreadClause || !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(model, Definition(module), module.Span)];
         bool Created(SchemaObject named) => summaries.Created.Before(named, module);
         var text = Definition(module);
-        var found = Parsed(model, text, parsed, module is TableFunction { Returns: var returns } ? returns : module as ITable)
+        var found = Parsed(model, text, parsed, module is TableFunction { Returns: var returns } ? returns : module as ITable, module switch { Function function => [.. function.Parameters.Select(p => p.Name)], Procedure procedure => [.. procedure.Parameters.Select(p => p.Name)], _ => [] })
             ?? (text is null ? null : binder.RefusedForADeclaredType(module, text, type => IsRefused(summaries, type)));
         found ??= module switch
         {
@@ -85,7 +85,7 @@ internal static class ModuleRefusals
         var binder = summaries.Bindings.For(file.Span, SchemaSearch.Caller);
         var pass = Pass(summaries, binder, file.Span, summaries.Created.ForAFile, inFunction: false, returns: null);
         var expressions = pass.Of(file.Statements, NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters, file.Statements)), own);
-        return Parsed(summaries.Model, file.Statements, parsed, table: null)
+        return Parsed(summaries.Model, file.Statements, parsed, table: null, parameters: null)
             ?? binder.RefusedForADeclaredType(null, file.Statements, type => IsRefused(summaries, type))
             ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => w.OfAnUnreadClause || !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span, own)], pass.Skipped, own)
             ?? binder.RefusedForACastsType(null, file.Statements, summaries.Created.ForAFile, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs], expressions);
@@ -102,16 +102,15 @@ internal static class ModuleRefusals
     /// a SELECT of values alone (422, <see cref="ConstantSelect.First"/>), a minus before a string or binary literal (403, <see cref="SignedLiteral.First"/>), which
     /// a table, or the one a function returns, may hold too (<paramref name="table"/>), a FOR BROWSE out of place (<see cref="BrowseClause.First"/>), a call by a name in brackets (<see cref="BracketedCall.First"/>), FOR XML or FOR JSON
     /// where rows are taken (6819, 13602, <see cref="DocumentForRows.First"/>) and a subquery in a PRINT or an OUTPUT (<see cref="MisplacedSubquery.First"/>).
+    /// So is a variable the module doesn't declare (<see cref="UndeclaredName.First"/>), given its <paramref name="parameters"/>, null for a query file, whose undeclared names are parameters.
     /// Sure whatever the definition names, but for a call by a name in brackets that may be two statements.
     /// </summary>
-    private static FoundRefusal? Parsed(DatabaseModel model, TSqlFragment? definition, PlacedRefusal? merge, ITable? table)
+    private static FoundRefusal? Parsed(DatabaseModel model, TSqlFragment? definition, PlacedRefusal? merge, ITable? table, IReadOnlyList<string>? parameters)
     {
         var found = new List<(int Offset, ModuleRefusal Why)>();
         (FoundRefusal Found, int Offset)? bracketed = null;
         if (Level(model, definition) is { } level)
             found.Add(level);
-        if (merge is not null)
-            found.Add((merge.Offset, merge.Why));
         if (definition is not null && SetOperationFor.First(definition) is var (why, offset))
             found.Add((offset, why));
 
@@ -137,10 +136,17 @@ internal static class ModuleRefusals
                 found.Add((call.Offset, call.Found.Why));
             }
 
+            // A query file's undeclared names are its parameters.
+            if (definition is not null && parameters is not null && UndeclaredName.First(definition, parameters, table as DeclaredTable) is var (undeclared, used))
+                found.Add((used, undeclared));
+
             if (definition is not null && MisplacedSubquery.First(definition) is var (misplaced, start))
                 found.Add((start, misplaced));
         }
 
+        // After what stands in the clause it refuses, which ends where that does.
+        if (merge is not null)
+            found.Add((merge.Offset, merge.Why));
         if (found.Count == 0)
             return null;
         var first = found.MinBy(f => f.Offset).Why;

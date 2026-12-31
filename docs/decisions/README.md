@@ -253,6 +253,7 @@ no record was deleted to make them.
 | [0286](0286-a-number-in-a-url-may-be-a-fixed-path-s-digits.md) | 30 Dec 2026 | A number in a URL may be a fixed path's digits |
 | [0287](0287-declared-results-say-what-a-direct-call-returns.md) | 30 Dec 2026 | Declared results say what a direct call returns |
 | [0292](0292-a-write-through-another-source-is-refused-as-one-of-its-table.md) | 30 Dec 2026 | A write through another source is refused as one of its table |
+| [0296](0296-a-module-is-refused-for-the-error-sql-server-gives-first.md) | 31 Dec 2026 | A module is refused for the error SQL Server gives first |
 
 ## Writing a record
 
