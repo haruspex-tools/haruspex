@@ -3,7 +3,7 @@
 **Date:** 31 Dec 2026
 
 **Decision.** A module that uses a variable it doesn't declare is refused (137, or 1087 for a table variable), as SQL Server refuses it. So is one that declares a variable as
-`text`, `ntext` or `image` (2739).
+`text`, `ntext` or `image` (2739), and one whose `SET` names a column of another source than what it writes (4104).
 
 **Context.** Such a module was given a type by haruspex. Where it also found another fault, it named that one, though the server gives 137 first. A number the server doesn't give is an untrue claim, and it sends the reader to the wrong line.
 
@@ -25,5 +25,13 @@ A name is declared from the end of its `DECLARE` statement to the end of the tex
 **A variable of `text`, `ntext` or `image`,** or of an alias of one, is refused for its `DECLARE` alone, whether or not anything reads it (observed: `RefusedVariableTypeObservationTests`). The server looks at the types of a module's
 parameters and variables after it has parsed the text and before it binds anything, so over a missing table too. It takes them in their order, so a type that isn't there (2715) comes first where it is declared first, and
 a table variable's columns come after every variable. Where a type declared before may be refused, 2739 is said with "unless it finds another error first". A parameter, a column and a `CAST` may have such a type.
+
+**A `SET` that names a column of another source,** `UPDATE dbo.k SET o.v = 1`, is refused whatever it stores, whether `o` is a source of the `FROM` or none (observed: `SetOfAnotherSourceObservationTests`). The server looks for
+the names of a `SET` in their order, after the `FROM` and the `WHERE` and before it looks at any value, a column set twice (264) or whether the target takes the write. In a `MERGE` the conditions and the columns of the `INSERT`
+come first. A write is known by its alias, or by its own name without one, so `UPDATE dbo.k SET k.v = 1 FROM dbo.k AS q` is created.
+
+Nothing is said where the first name may be a column's of the target, whatever its type: `x.v` is refused for another error where `x` is `xml` (227) or a CLR type (6592), and `g.STSrid` is created. Nor is anything said of a
+name of four parts, whose first may be the database's own, or of one the collation may take for the target's. After one of these, or after a column that isn't there (207), an error is said with "unless it finds another error
+first". An `INSERT … VALUES` that reads a column of its target is refused with 4104 as well, which haruspex doesn't look for.
 
 **Alternatives.** Saying another error with "unless it finds another error first" would be true, but the server's own error is known here.

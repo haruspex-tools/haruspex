@@ -34,6 +34,12 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
     /// <summary>The schema the write's columns may be qualified by before that name: the one its target is written with, where it has no alias; null where there is none.</summary>
     public string? Schema { get; init; }
 
+    /// <summary>Whether the target has an alias, which no schema stands before.</summary>
+    public bool HasAlias { get; init; }
+
+    /// <summary>The name of the inline function the write is through, where that is what is written and has no alias; null for any other target.</summary>
+    public string? FunctionName { get; init; }
+
     /// <summary>
     /// Whether a column a <c>SET</c> names is surely looked for in the target: one by its name alone, or by the name the target is known by, with its schema's or without. The server refuses a
     /// variable set beside a column of any other name (107; observed: <c>RefusedVariableBesideColumnObservationTests</c>).
@@ -54,6 +60,29 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
         };
 
         bool IsKnownAs(Identifier source) => known is not null && names.Compare(known, source.Value) == NameMatch.Same;
+    }
+
+    /// <summary>
+    /// Whether a column a <c>SET</c> names is surely of another source than the target, or of none, which the server refuses (4104; observed: <c>SetOfAnotherSourceObservationTests</c>). False where
+    /// the first of its names may be a column's, whose property the last then is (227, 6592), and for a name of four parts, whose first may be the database's own.
+    /// </summary>
+    /// <param name="column">The column as written.</param>
+    /// <param name="columns">The names of the target's columns.</param>
+    /// <param name="names">How the database compares names.</param>
+    public bool SurelyLacks(ColumnReferenceExpression column, IEnumerable<string> columns, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        ArgumentNullException.ThrowIfNull(columns);
+        ArgumentNullException.ThrowIfNull(names);
+        var isVariable = Direct is { IsVariable: true } && Known is null;
+        if ((Known ?? Direct?.Text ?? FunctionName) is not { } known || column.MultiPartIdentifier?.Identifiers is not { Count: 2 or 3 } parts || columns.Any(c => names.May(c, parts[0].Value)))
+            return false;
+        if (!(isVariable ? NameComparison.Server : names).May(known, parts[^2].Value))
+            return true;
+
+        // A schema stands only before an object's own name: not before an alias or a CTE's. One the target isn't written with isn't known here.
+        var isCte = this is { Named: null, Direct: null, FunctionName: null, Unmodelled: null, MayBeAlias.Count: 0 };
+        return parts.Count == 3 && (HasAlias || isCte || (Schema is { } schema && !names.May(schema, parts[0].Value)));
     }
 
     /// <summary>
@@ -83,7 +112,7 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
             unmodelled = $"A write whose WITH names the CTE {repeated.ExpressionName.Value} after one whose name it may share is not modelled.";
         var ctes = with?.CommonTableExpressions.ToList() ?? [];
         Resolve(target, aliases: true, []);
-        return new DmlTarget([.. objects], [.. temps], direct, unmodelled) { Named = objects.Count == 1 && temps.Count == 0 && direct is null ? namedObject : null, Known = KnownAs(target, from, names), Schema = SchemaOf(target, from, names), MayBeAlias = [.. mayBeAlias] };
+        return new DmlTarget([.. objects], [.. temps], direct, unmodelled) { Named = objects.Count == 1 && temps.Count == 0 && direct is null ? namedObject : null, Known = KnownAs(target, from, names), Schema = SchemaOf(target, from, names), HasAlias = Source(target, from, names) is TableReferenceWithAlias { Alias: not null }, FunctionName = Source(target, from, names) is SchemaObjectFunctionTableReference { Alias: null, SchemaObject.BaseIdentifier.Value: var function } ? function : null, MayBeAlias = [.. mayBeAlias] };
 
         // The CTEs a name surely means, or else every one it may mean, and whether it may mean none of them.
         (List<CommonTableExpression> Ctes, bool OrNone) CtesNamed(string one)

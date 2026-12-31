@@ -238,10 +238,9 @@ public partial class RefusedObjectTests
         Assert.Empty(Refusals(InKind("procedure", "", $"DECLARE @i int, @v bigint; {update}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome));
 
     [Theory]
-    // After a variable beside an expression's column or another name's, and after one of another source.
+    // After a variable beside an expression's column or another name's.
     [InlineData("UPDATE dbo.kv SET @v = half = 1, @v = amount = 1", 425)]
     [InlineData($"UPDATE dbo.k SET @i = x.a = 1, a += {Date}", 206)]
-    [InlineData("UPDATE q SET o.z = 1, @v = q.a = 1 FROM dbo.k AS q JOIN dbo.o AS o ON o.id = q.id", 425)]
     // After one beside a computed column, on the table and through a view and a CTE.
     [InlineData("UPDATE dbo.summed SET @i = c = 1, @v = a = 1", 425)]
     [InlineData("UPDATE dbo.summed_v SET @i = c = 1, @v = a = 1", 425)]

@@ -498,8 +498,22 @@ internal sealed partial class Walker
                                 placed.Add(new PlacedRefusal(action, 0, named.Why));
                         }
 
+                        var written = DmlTarget.Of(merge.MergeSpecification.Target, null, merge.WithCtesAndXmlNamespaces, collation);
+                        if (merge.MergeSpecification.TableAlias is { Value: var alias })
+                            written = written with { Known = alias, Schema = null, HasAlias = true, FunctionName = null };
+                        var columns = Storing.Named(merge.MergeSpecification.Target, null, Bound(merge.WithCtesAndXmlNamespaces), binder);
+
+                        // A column that isn't there is found by its place among those of another source, and an INSERT's before either (207).
+                        var isLater = !merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<InsertMergeAction>().SelectMany(i => i.Columns).All(c => IsThere(c, columns));
                         foreach (var action in actions)
                         {
+                            foreach (var clause in action.SetClauses.OfType<AssignmentSetClause>().Where(s => s is { Variable: null, Column: not null }))
+                            {
+                                if (OfAnother("MERGE", clause, written, columns, action, action.StartOffset, isLater) is { } another)
+                                    placed.Add(another);
+                                isLater |= !IsThere(clause.Column, columns);
+                            }
+
                             if (SetTwice(action.SetClauses, Setting(merge), Comparing(merge.MergeSpecification.Target, null, merge.WithCtesAndXmlNamespaces)) is { Match: NameMatch.Same } twice)
                                 placed.Add(new PlacedRefusal(action, action.StartOffset, Twice(twice)));
                         }
@@ -538,6 +552,10 @@ internal sealed partial class Walker
                             placed.Add(PlacedRefusal.MayBe(clause, spec.SetClauses[0].StartOffset) with { OfAnUnreadClause = true });
                             isAfterAnother = true;
                         }
+                        else if (OfAnother("UPDATE", clause, target, writable, clause, spec.SetClauses[0].StartOffset, isAfterAnother || isOlder) is { } another)
+                        {
+                            placed.Add(another with { OfAnUnreadClause = true });
+                        }
 
                         isAfterAnother |= !isKnown;
                     }
@@ -560,6 +578,21 @@ internal sealed partial class Walker
         }
 
         return (placed, parsed);
+
+        bool IsThere(ColumnReferenceExpression column, IReadOnlyList<(string Name, Column? Column)>? named) =>
+            Binder.IsNamed(column) && Binder.WrittenColumn(column) is var name && named?.Any(c => model.Names.Is(c.Name, name)) == true;
+
+        // A clause that sets a column of another source than what the write writes, or of none, whatever else it sets and whether or not the target takes it. Where it only may, as by a name
+        // of four parts, nothing is said of it, and what comes after isn't surely the first error.
+        PlacedRefusal? OfAnother(string what, AssignmentSetClause clause, DmlTarget target, IReadOnlyList<(string Name, Column? Column)>? named, TSqlFragment at, int offset, bool isLater)
+        {
+            if (!ModuleRefusal.ObservedAt(model.CompatibilityLevel) || named is null || !Binder.IsNamed(clause.Column) || target.Holds(clause.Column, model.Names))
+                return null;
+            if (!target.SurelyLacks(clause.Column, named.Select(c => c.Name), model.Names))
+                return named.Any(c => SetColumns.OfProperty(clause.Column, null, [c.Name], model.Names) is not null) ? null : PlacedRefusal.MayBe(at, offset);
+            var why = new ModuleRefusal($"{Text(clause)} sets {Text(clause.Column)}, not a column of the {what}'s target, which SQL Server refuses (error 4104)", "name a column of the target, alone or by the target's name") { OverMissingFunctions = true };
+            return new PlacedRefusal(at, offset, isLater ? why.AfterAnother() : why);
+        }
 
         // The table's column a SET stores a value in through a view or the like, by itself, whatever else the SET stores.
         Column? StoredBy(UpdateSpecification spec, ColumnReferenceExpression column, WithCtesAndXmlNamespaces? with) =>

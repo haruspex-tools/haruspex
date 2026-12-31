@@ -622,6 +622,8 @@ examples of what 0.1.0 does, not all of it:
   ([decision 0296](decisions/0296-a-module-is-refused-for-the-error-sql-server-gives-first.md)).
 - **A module that declares a variable as `text`, `ntext` or `image`**, such as `DECLARE @note text`, was given a type too, though SQL Server refuses to create it (2739). Now what reads it is unknown, with a warning
   ([HAR2109](diagnostics/HAR2109.md)). Declare it as `varchar(max)`, `nvarchar(max)` or `varbinary(max)`. A query file that declares one gets the warning as well.
+- **An `UPDATE` or `MERGE` whose `SET` names a column of another source than what it writes**, such as `UPDATE i SET o.qty = 1 FROM dbo.item AS i JOIN dbo.stock AS o ON o.id = i.id`, was given a type, or said to be refused for the value
+  (206), though SQL Server refuses to create the module for the name (4104). Now what reads it is unknown, with a warning ([HAR2109](diagnostics/HAR2109.md)). Name the target's own column.
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).
