@@ -130,6 +130,7 @@ public partial class RefusedExpressionObservationTests(SqlServerFixture server)
         Assert.Equal(warned, RefusedModules.Warned(Schema, [definition], 170).GetValueOrDefault("dbo.p"));
     }
 
+    /// <summary>2025 refuses each. 2022 has no type of either name, and creates it (docs/decisions/0297).</summary>
     [Fact]
     public async Task No_type_called_json_or_vector_can_be_created()
     {
@@ -138,7 +139,10 @@ public partial class RefusedExpressionObservationTests(SqlServerFixture server)
         await scratch.ExecuteAsync("CREATE SCHEMA sales;", token);
         await using var session = await scratch.SessionAsync(token);
         foreach (var type in new[] { "dbo.json", "sales.json", "dbo.[json]", "dbo.JSON", "dbo.vector", "sales.vector" })
-            Assert.Equal((type, "219"), (type, await RefusedModules.FirstError(session, $"CREATE TYPE {type} FROM nvarchar(40);", token)));
+        {
+            Assert.Equal((type, server.Has(ServerFeature.JsonType) ? "219" : null), (type, await RefusedModules.FirstError(session, $"CREATE TYPE {type} FROM nvarchar(40);", token)));
+            await scratch.ExecuteAsync($"DROP TYPE IF EXISTS {type};", token);
+        }
     }
 
     /// <summary>

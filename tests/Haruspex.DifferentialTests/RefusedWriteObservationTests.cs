@@ -593,7 +593,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         await scratch.ExecuteAsync("INSERT dbo.k VALUES (1, 1, 'abc')", token);
         await using var session = await scratch.SessionAsync(token);
         string[] definitions = [.. writes.Select((w, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS DECLARE @i int; {w}; SELECT 5 AS z"))];
-        foreach (var level in new[] { 100, 160, 170 })
+        foreach (var level in server.Levels(100, 160, 170))
         {
             await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
             foreach (var (definition, i) in definitions.Select((d, i) => (d, i)))

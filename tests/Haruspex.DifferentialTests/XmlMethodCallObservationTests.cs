@@ -137,12 +137,13 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
             $"CREATE VIEW dbo.m10 AS SELECT ROW_NUMBER() OVER (ORDER BY {Call}, ABS(g.d)) AS z FROM dbo.g AS g;",
         ];
         await using var scratch = await server.ScratchAsync();
-        await using var session = await Created(scratch, 170);
+        var level = await server.TopLevelAsync();
+        await using var session = await Created(scratch, level);
         await using var name = session.Command("SELECT DB_NAME();");
         var alias = "[" + (string)await name.ExecuteScalarAsync(token) + "]";
         definitions = [.. definitions.Select(d => d.Replace("AS g", $"AS {alias}", StringComparison.Ordinal).Replace("g.x", $"{alias}.x", StringComparison.Ordinal).Replace("g.d", $"{alias}.d", StringComparison.Ordinal))];
-        var said = RefusedModules.Warned(Schema, definitions, 170);
-        var hedged = RefusedModules.Messages(Schema, definitions, 170).Where(m => m.Contains("unless it finds another error first", StringComparison.Ordinal)).Select(m => m[..m.IndexOf(':', StringComparison.Ordinal)]).ToHashSet();
+        var said = RefusedModules.Warned(Schema, definitions, level);
+        var hedged = RefusedModules.Messages(Schema, definitions, level).Where(m => m.Contains("unless it finds another error first", StringComparison.Ordinal)).Select(m => m[..m.IndexOf(':', StringComparison.Ordinal)]).ToHashSet();
         Assert.Equal(definitions.Length - 1, said.Count);
         Assert.Subset(hedged, new HashSet<string> { "dbo.m6", "dbo.m7", "dbo.m8", "dbo.m9", "dbo.m10" });
         await Compare(_ => false);
@@ -174,7 +175,8 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        await using var session = await Created(scratch, 170);
+        var level = await server.TopLevelAsync();
+        await using var session = await Created(scratch, level);
         await using var setup = session.Command("INSERT INTO dbo.g (id, x, n) VALUES (1, N'<a>1</a>', N'<a>1</a>'); INSERT INTO dbo.h (id) VALUES (1); EXEC (N'CREATE SCHEMA x;'); EXEC (N'CREATE SCHEMA n;');"
             + " EXEC (N'CREATE FUNCTION x.value (@p nvarchar(50), @t nvarchar(50)) RETURNS int AS BEGIN RETURN 42; END;'); EXEC (N'CREATE FUNCTION n.value (@p nvarchar(50), @t nvarchar(50)) RETURNS int AS BEGIN RETURN 43; END;'); SELECT DB_NAME();");
         var alias = "[" + (string)await setup.ExecuteScalarAsync(token) + "]";
@@ -242,7 +244,8 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
     public async Task Nodes_without_a_column_list_leaves_its_statement_unsaid()
     {
         await using var scratch = await server.ScratchAsync();
-        await using var session = await Created(scratch, 170);
+        var level = await server.TopLevelAsync();
+        await using var session = await Created(scratch, level);
 
         // Two columns are refused before what comes first in the text, and without a list the statement is taken.
         string[] lists = ["t(c, e)", "t", "t(c)"];
@@ -250,7 +253,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
 
         var errors = await First(session, statements);
         Assert.True(errors is ["8159", null, "206"], string.Join(' ', errors));
-        Assert.True(Said(statements, 170) is [{ Error: "8159", Hedged: false }, null, { Error: "206", Hedged: false }]);
+        Assert.True(Said(statements, level) is [{ Error: "8159", Hedged: false }, null, { Error: "206", Hedged: false }]);
     }
 
     [Fact]
@@ -258,7 +261,8 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        await using var session = await Created(scratch, 170);
+        var level = await server.TopLevelAsync();
+        await using var session = await Created(scratch, level);
         await using var setup = session.Command("EXEC (N'CREATE SCHEMA x;'); EXEC (N'CREATE FUNCTION x.value (@p nvarchar(50), @t nvarchar(50)) RETURNS int AS BEGIN RETURN 42; END;'); SELECT DB_NAME();");
         var alias = "[" + (string)await setup.ExecuteScalarAsync(token) + "]";
         string[] statements =
@@ -268,7 +272,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         ];
 
         Assert.Equal(["206", "206", "206", "206"], await First(session, statements));
-        Assert.Equal([new Claim("206", false), new Claim("206", false), new Claim("206", false), new Claim("206", false)], Said(statements, 170));
+        Assert.Equal([new Claim("206", false), new Claim("206", false), new Claim("206", false), new Claim("206", false)], Said(statements, level));
     }
 
     [Theory]
@@ -278,7 +282,8 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        await using var session = await Created(scratch, 170);
+        var level = await server.TopLevelAsync();
+        await using var session = await Created(scratch, level);
         // Each on its own: the server reads QUOTED_IDENTIFIER for a whole batch as it parses it.
         foreach (var batch in new[] { $"SET {setting} OFF;", "CREATE PROCEDURE dbo.under_a_setting AS SELECT g.x.value('(/a)[1]', 'int') AS z FROM dbo.g AS g;", $"SET {setting} ON;" })
         {
