@@ -5,7 +5,7 @@
 **Decision.** A module whose text SQL Server refuses for a `WITH` that defines a CTE for a `SELECT` of values alone (422), or for a
 `FOR BROWSE` anywhere but on a `SELECT` statement that returns its rows (176, 198, 171, 16907 and 114), never exists. Nor does one
 that holds, as a value or a relation, a `FOR XML AUTO` or `FOR JSON AUTO` over no table (6800, 13600) or a `FOR JSON` with a column
-without a name (13605), a name that is no path (13603) or a key two columns share (13601); nor one that has the server convert a value
+without a name (13605) or of a `geography` or `geometry` (13604), a name that is no path (13603) or a key two columns share (13601); nor one that has the server convert a value
 to a type it converts to only when asked (257) or not at all (206). What reads it is unknown and it gets
 [HAR2109](../diagnostics/HAR2109.md), as
 [decision 0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) gives its others. The server refuses the
@@ -84,8 +84,11 @@ at `CREATE`:
 - `FOR JSON` gives each column a key, so each needs a name (13605). `PATH` splits a name at its dots: an empty part is refused
   (13603), and so is a key that two columns share, or that nests beside columns of another object (13601), compared exactly
   whatever the collation. `AUTO` takes a name twice, and a dotted one as it is.
-- They come in that order, 13605 before the first of 13603 and 13601 in the columns' order, all after what the query holds and
-  before its relation's own columns.
+- A `geography` or `geometry` column is refused (13604), by `PATH` and `AUTO` alike
+  ([decision 0301](0301-a-value-of-a-clr-type-keeps-its-type.md) says what is known to be one).
+- They come in that order: the first column that has no name or is spatial, then the first of 13603 and 13601 in the columns' order, all after what the query holds and
+  before its relation's own columns. What the query compares is among what it holds, so a `DISTINCT` of a `geography` is refused for that (421). Before a name's error, a column whose type isn't known may be refused for its type, and the warning says so.
+- Where an `INSERT` lists its columns, how many values its `SELECT` gives is looked at first (120, 121). That isn't said, and then neither is 13604.
 
 A statement's own document is checked only when it runs: the server creates the procedure, and it fails there
 (`A_statement_s_own_document_is_checked_when_it_runs_and_a_view_s_at_create`). So nothing is warned of, and the result is unknown as

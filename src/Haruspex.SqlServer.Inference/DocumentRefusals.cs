@@ -6,8 +6,8 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
-/// What SQL Server refuses a module for because of the columns a <c>FOR XML</c> writes its document from, where it checks that at CREATE
-/// (<see cref="ForQueries"/>; observed: <c>RefusedXmlDocumentObservationTests</c>). <see cref="ExpressionsAtCreate"/> gives it each query once
+/// What SQL Server refuses a module for because of the columns a <c>FOR XML</c> writes its document from, or because of their types a <c>FOR JSON</c>, where it checks that at CREATE
+/// (<see cref="ForQueries"/>; observed: <c>RefusedXmlDocumentObservationTests</c>, <c>ClrValueObservationTests</c>). <see cref="ExpressionsAtCreate"/> gives it each query once
 /// all that it holds has been gone through.
 /// </summary>
 /// <remarks>
@@ -26,6 +26,7 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
     private const string Declared = "declare the prefix in a WITH XMLNAMESPACES before the statement, or leave it out";
 
     private readonly Dictionary<QueryExpression, ForQuery> documents = [];
+    private readonly Inserts inserts = new();
 
     /// <summary>Whether a document gone through so far wasn't read to its end, so that the server may refuse the module for that one first.</summary>
     private bool passed;
@@ -37,7 +38,8 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
     {
         if (!ModuleRefusal.ObservedAt(level))
             return;
-        foreach (var document in ForQueries.Of(definition, own).Where(d => d.Clause is XmlForClause))
+        definition.Accept(inserts);
+        foreach (var document in ForQueries.Of(definition, own))
             documents[document.Syntax] = document;
     }
 
@@ -50,6 +52,12 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
         ArgumentNullException.ThrowIfNull(found);
         if (!documents.TryGetValue(query.Syntax, out var document))
             return;
+        if (document.Clause is JsonForClause)
+        {
+            Json(query, document, found);
+            return;
+        }
+
         var before = passed;
         if (Binder.KnownNames(query) is not { } names || types.Selected(query, binder) is not { } given || given.Count != names.Count
             || names.Any(n => n is not null && SqlcmdVariableReference.FirstIn(n) is not null))
@@ -65,6 +73,70 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
                 $"{document.Shown(span.At(query.Syntax))} {what}, which SQL Server refuses (error {error}{(before ? ", unless it finds another error first" : "")})", remedy)));
         }
     }
+
+    /// <summary>
+    /// The first column of a <c>FOR JSON</c> that is a <c>geography</c> or a <c>geometry</c> (13604), unless one before it has no name (13605): the server goes through the columns for both, before it looks at the names
+    /// for what they are (13601, 13603), and after it has seen that <c>AUTO</c> has a table (13600). Those are the binder's (<see cref="ModuleRefusal.OfJson"/>), at the end of the query, so this one is placed before them.
+    /// </summary>
+    private void Json(BoundQuery query, ForQuery document, List<PlacedRefusal> found)
+    {
+        // What the whole query is refused for, a DISTINCT's comparison for example (421, 145), is found at its end too, and comes before anything of its document.
+        var at = query.Syntax.StartOffset + query.Syntax.FragmentLength - 1;
+        for (var i = 0; i < found.Count; i++)
+        {
+            if (ReferenceEquals(found[i].At, query.Syntax) && found[i].Offset > at)
+                found[i] = found[i] with { Offset = at };
+        }
+
+        var auto = ForQueries.IsAuto(document.Clause);
+        if (auto && !document.Combined && ForQueries.NoTables(document.Query) is not null)
+            return;
+
+        // What an INSERT with a list of columns selects is counted before its documents are looked at (120, 121), and so is whether a set operation's first query has a table for AUTO (13600).
+        if ((auto && document.Combined) || inserts.MayBeMiscounted(query.Syntax) || Binder.KnownNames(query) is not { } names || types.Selected(query, binder) is not { } given || given.Count != names.Count)
+        {
+            found.Add(PlacedRefusal.MayBe(query.Syntax, at));
+            return;
+        }
+
+        var written = document is { Combined: false, Query.SelectElements: var elements } && elements.All(e => e is SelectScalarExpression) ? elements.Cast<SelectScalarExpression>().Select(e => e.Expression).ToList() : null;
+        for (var i = 0; i < given.Count && !string.IsNullOrEmpty(names[i]); i++)
+        {
+            var column = new Column(names[i], given[i]);
+            if (column.IsSpatial)
+            {
+                found.Add(new PlacedRefusal(query.Syntax, at, new ModuleRefusal(
+                    $"{document.Shown(span.At(query.Syntax))} has the column {column.Shown}, which is {column.Kind} and SQL Server refuses (error 13604)", "select it as text, with its method STAsText()")));
+                return;
+            }
+
+            if (given[i] is null && (written is null || (MayBeSpatial(written[i]) && !IsOfNoSource(written[i]))))
+            {
+                found.Add(PlacedRefusal.MayBe(query.Syntax, at));
+                return;
+            }
+        }
+
+        // A column of what isn't there is refused for that, or the statement waits for it, whichever type it would be of.
+        bool IsOfNoSource(ScalarExpression value) =>
+            value is ColumnReferenceExpression column && query is BoundSpecification { Scope: var scope } && ColumnReads.SourceOf(binder.Resolve(column, scope)) is null;
+    }
+
+    /// <summary>Whether a value of no known type may be spatial: anything but what a built-in function makes, where it doesn't give one of its arguments as it is.</summary>
+    private static bool MayBeSpatial(ScalarExpression value) => value switch
+    {
+        ParenthesisExpression { Expression: var inner } => MayBeSpatial(inner),
+        FunctionCall { CallTarget: null } call => BuiltInFunctions.Named(call.FunctionName.Value) is not { } function || GivesItsArgument.Contains(function),
+        BinaryExpression or UnaryExpression or Literal or GlobalVariableExpression or ParameterlessCall or LeftFunctionCall or RightFunctionCall or AtTimeZoneCall => false,
+        ScalarSubquery { QueryExpression: var query } => ForClauses.Of(query) is null,
+        _ => true,
+    };
+
+    /// <summary>The built-in functions that give a value of an argument's own type, whatever type that is.</summary>
+    private static readonly HashSet<BuiltInFunction> GivesItsArgument =
+    [
+        ScalarFunctions.IsNull, ScalarFunctions.Choose, ScalarFunctions.Greatest, ScalarFunctions.Least, WindowFunctions.Lag, WindowFunctions.Lead, WindowFunctions.FirstValue, WindowFunctions.LastValue,
+    ];
 
     /// <summary>Gives no refusal for a document, which may have one that isn't read here.</summary>
     private (string What, int Error, string Remedy)? Unread()
@@ -273,6 +345,28 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
         return columns.Find(c => c is { Name: { } name, IsXml: false } && !seen.Add(name)) is { } twice
             ? ($"names {twice.Shown} twice", 6810, "give one of the two another name with AS, or add ELEMENTS")
             : null;
+    }
+
+    /// <summary>The queries of each <c>INSERT</c> with a list of columns that may give another number of values.</summary>
+    private sealed class Inserts : TSqlFragmentVisitor
+    {
+        private readonly List<QueryExpression> miscounted = [];
+
+        public bool MayBeMiscounted(QueryExpression query) => miscounted.Exists(m => m.StartOffset <= query.StartOffset && query.StartOffset < m.StartOffset + m.FragmentLength);
+
+        public override void Visit(InsertSpecification node)
+        {
+            if (node is { Columns.Count: > 0 and var columns, InsertSource: SelectInsertSource { Select: { } select } } && Width(select) != columns)
+                miscounted.Add(select);
+        }
+
+        private static int? Width(QueryExpression query) => query switch
+        {
+            QueryParenthesisExpression inner => Width(inner.QueryExpression),
+            BinaryQueryExpression set => Width(set.FirstQueryExpression),
+            QuerySpecification { SelectElements: var elements } => elements.All(e => e is SelectScalarExpression) ? elements.Count : null,
+            _ => null,
+        };
     }
 
     private sealed record Column(string? Name, OperandType? Type)

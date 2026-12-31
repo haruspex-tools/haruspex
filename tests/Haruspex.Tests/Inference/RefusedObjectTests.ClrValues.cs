@@ -25,6 +25,11 @@ public partial class RefusedObjectTests
     [InlineData("SELECT CAST((p.at).Lat AS date) AS z FROM dbo.place AS p", "529")]
     [InlineData("SELECT DISTINCT sys.geography::Parse(p.label) AS z FROM dbo.place AS p", "421")]
     [InlineData("SELECT DISTINCT geometry::[Null] AS z FROM dbo.place AS p", "421")]
+    // Under a FOR clause it compares its own columns, not the document's one.
+    [InlineData("SELECT DISTINCT p.at FROM dbo.place AS p FOR XML PATH", "421")]
+    [InlineData("SELECT DISTINCT p.at FROM dbo.place AS p FOR JSON PATH", "421")]
+    [InlineData("SELECT (SELECT DISTINCT p.at FROM dbo.place AS p FOR XML PATH) AS z", "421")]
+    [InlineData("SELECT (SELECT DISTINCT p.at FROM dbo.place AS p FOR JSON PATH) AS z", "421")]
     [InlineData("DECLARE @g geography; SELECT 1 AS z FROM dbo.place AS p GROUP BY @g.STBuffer(1)", "164")]
     [InlineData("SELECT 1 AS z FROM dbo.place AS p GROUP BY p.at.STBuffer(1)", "249, unless it finds another error first")]
     [InlineData("SELECT 1 AS z FROM dbo.place AS p GROUP BY (SELECT TOP (1) q.at FROM dbo.place AS q).STBuffer(1)", "144")]
@@ -49,6 +54,26 @@ public partial class RefusedObjectTests
     [InlineData("WITH r AS (SELECT p.id, p.label AS z FROM dbo.place AS p UNION ALL SELECT r.id + 1, p.at FROM r INNER JOIN dbo.place AS p ON p.id = r.id) SELECT CAST(r.z AS int) AS y FROM r")]
     [InlineData("WITH r AS (SELECT p.id, p.doc AS z FROM dbo.place AS p UNION ALL SELECT r.id + 1, p.label FROM r INNER JOIN dbo.place AS p ON p.id = r.id) SELECT DISTINCT r.z FROM r")]
     public void A_clr_value_that_can_be_used_so_or_may_be_of_another_type_refuses_nothing(string query) => Assert.Empty(Refusals(OverPlaces(query)));
+
+    [Theory]
+    [InlineData("SELECT (SELECT p.id, p.at FROM dbo.place AS p FOR JSON PATH) AS j", "13604")]
+    [InlineData("SELECT (SELECT p.id, p.at.STBuffer(1) AS b FROM dbo.place AS p FOR JSON AUTO) AS j", "13604, unless it finds another error first")]
+    [InlineData("SELECT (SELECT p.at, p.id + 1 FROM dbo.place AS p FOR JSON PATH) AS j", "13604")]
+    [InlineData("SELECT (SELECT p.id + 1, p.at FROM dbo.place AS p FOR JSON PATH) AS j", "13605")]
+    [InlineData("SELECT (SELECT p.id AS a, p.id AS a, p.at FROM dbo.place AS p FOR JSON PATH) AS j", "13604")]
+    [InlineData("SELECT (SELECT geography::Point(1, 1, 4326) AS g FOR JSON AUTO) AS j", "13600")]
+    // A column whose type isn't known may be refused before a name is, and a function's own string may not.
+    [InlineData("SELECT (SELECT CHOOSE(1, p.id, 2) AS v, p.id AS a, p.id AS a FROM dbo.place AS p FOR JSON PATH) AS j", "13601, unless it finds another error first")]
+    [InlineData("SELECT (SELECT PARSENAME(p.label, 1) AS v, p.id AS a, p.id AS a FROM dbo.place AS p FOR JSON PATH) AS j", "13601")]
+    public void A_document_with_a_spatial_column_is_refused_in_its_place(string query, string error) =>
+        Assert.Contains($"(error {error})", Assert.Single(Refusals(OverPlaces(query))).Message, StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("SELECT p.id, p.at FROM dbo.place AS p FOR JSON PATH")]
+    [InlineData("SELECT (SELECT p.id, p.at.STAsText() AS b, p.node FROM dbo.place AS p FOR JSON PATH) AS j")]
+    [InlineData("INSERT dbo.place (id, label) SELECT (SELECT p.at FROM dbo.place AS p FOR JSON PATH)")]
+    [InlineData("INSERT dbo.place (label) SELECT (SELECT p.at FROM dbo.place AS p FOR JSON PATH), 1")]
+    public void A_document_that_waits_or_is_written_or_comes_after_a_count_refuses_nothing(string query) => Assert.Empty(Refusals(OverPlaces(query)));
 
     /// <summary>A computed column or a <c>CHECK</c> may call a method, and a table with one is refused for another expression alone.</summary>
     [Theory]

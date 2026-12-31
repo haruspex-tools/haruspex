@@ -220,5 +220,67 @@ public class ClrValueObservationTests(SqlServerFixture server)
         Assert.Equal("529", await Error("day AS CAST(node AS date), level AS node.GetLevel()"));
     }
 
+    // ---- FOR JSON ------------------------------------------------------------------------------------------------------------
+
+    /// <summary>The columns of a document, a spatial one among what else it may be refused for.</summary>
+    private static readonly string[] Documents =
+    [
+        "t.geography AS g", "t.geometry AS g", "t.geography.STBuffer(1) AS g", "COALESCE(t.geography, 'x') AS g", "geography::Point(1, 1, 4326) AS g", "*", "t.i AS a, t.geography AS g",
+        "t.hierarchyid AS h", "t.geography.STAsText() AS g", "(t.geography).Lat AS g", "CAST(t.geography AS nvarchar(max)) AS g", "t.hierarchyid.GetAncestor(1) AS h",
+
+        // Beside a column with no name (13605), in the order of the columns, and before a name that can't be a key (13601, 13603).
+        "t.geography AS g, t.i + 1", "t.i + 1, t.geography AS g", "t.geography.STBuffer(1)", "t.geography AS g, t.i AS a, t.i AS a", "t.i AS a, t.i AS a, t.geography AS g", "t.i AS [a..b], t.geography AS g",
+        "t.geography AS [a..b]", "t.geography AS g, t.i AS g",
+
+        // After what the query holds.
+        "t.geography AS g, CAST(t.i AS xml) AS x", "t.i + t.geography AS b, t.geography AS g", "DISTINCT t.geography AS g",
+    ];
+
+    /// <summary>Where a document stands, <c>{0}</c> its query: where the server checks it as it creates the module, and as a procedure's own, which waits.</summary>
+    private static readonly string[] OfDocuments =
+    [
+        "SELECT ({0}) AS j;", "DECLARE @j nvarchar(max) = ({0}); SELECT @j AS j;", "DECLARE @j nvarchar(max); SET @j = ({0}); SELECT @j AS j;", "SELECT d.j FROM ({0}) AS d (j);", "WITH d (j) AS ({0}) SELECT d.j FROM d;",
+        "IF EXISTS (SELECT 1 FROM dbo.t AS u WHERE ({0}) IS NULL) SELECT 1 AS z;", "SELECT u.i AS a, ({0}) AS b FROM dbo.t AS u FOR JSON PATH;", "SELECT ({0}) AS j; SELECT u.i + u.geography AS z FROM dbo.t AS u;",
+        "SELECT u.i + u.geography AS z FROM dbo.t AS u; SELECT ({0}) AS j;", "INSERT dbo.k (j) SELECT ({0});", "INSERT dbo.k SELECT ({0}), 1;", "INSERT dbo.k (j) VALUES (({0}));", "UPDATE dbo.k SET j = ({0});",
+        "{0};",
+    ];
+
+    [Fact]
+    public async Task A_document_with_a_spatial_column_is_refused_in_its_place()
+    {
+        await server.RequireAsync();
+        const string Schema = Values + "\nGO\nCREATE TABLE dbo.k (j nvarchar(max) NULL, n int NULL);";
+        string[] clauses = ["SELECT {0} FROM dbo.t AS t FOR JSON PATH", "SELECT {0} FROM dbo.t AS t FOR JSON AUTO"];
+        List<string> statements = [.. from place in OfDocuments from clause in clauses from columns in Documents select Filled(place, Filled(clause, columns))];
+        statements.AddRange(
+        [
+            "SELECT (SELECT geography::Point(1, 1, 4326) AS g FOR JSON AUTO) AS j;", "SELECT (SELECT geography::Point(1, 1, 4326) AS g FOR JSON PATH) AS j;",
+            "SELECT (SELECT t.geography AS g FROM dbo.t AS t ORDER BY t.geometry FOR JSON PATH) AS j;", "SELECT (SELECT t.geography AS g FROM dbo.t AS t FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS j;",
+            "DECLARE @r TABLE (g geography); SELECT (SELECT r.g FROM @r AS r FOR JSON PATH) AS j;", "SELECT (SELECT d.g FROM (SELECT t.geography.STBuffer(1) AS g FROM dbo.t AS t) AS d FOR JSON PATH) AS j;",
+
+            // What a DISTINCT compares and is sorted by comes before the names.
+            "SELECT (SELECT DISTINCT t.geography AS a, t.i AS a FROM dbo.t AS t FOR JSON PATH) AS j;", "SELECT (SELECT DISTINCT t.i AS a, t.i AS a FROM dbo.t AS t ORDER BY t.i + 1 FOR JSON PATH) AS j;",
+            "SELECT (SELECT DISTINCT t.geography AS a, t.i AS a FROM dbo.t AS t FOR XML PATH) AS j;", "SELECT DISTINCT t.geography AS g FROM dbo.t AS t FOR XML RAW;",
+
+            // These wait until they run, over what may not be there.
+            "CREATE TABLE #t (g geography); SELECT (SELECT t.g FROM #t AS t FOR JSON PATH) AS j;", "SELECT (SELECT t.geography AS g FROM dbo.t AS t CROSS JOIN dbo.missing AS m FOR JSON PATH) AS j;",
+        ]);
+
+        foreach (var level in server.Levels(100, 160, 170))
+            await RefusedModules.Compared(server, Schema, statements, level, least: 100);
+    }
+
+    /// <summary>Where an <c>INSERT</c> lists its columns, how many values it is given comes first (120, 121), which isn't said, and neither is the document then.</summary>
+    [Fact]
+    public async Task A_document_in_an_insert_of_another_number_of_values_is_refused_for_that()
+    {
+        await server.RequireAsync();
+        const string Schema = Values + "\nGO\nCREATE TABLE dbo.k (j nvarchar(max) NULL, n int NULL);";
+        const string Document = "(SELECT t.geography AS g FROM dbo.t AS t FOR JSON PATH)";
+        string[] statements = [$"INSERT dbo.k (j, n) SELECT {Document};", $"INSERT dbo.k (j) SELECT {Document}, 1;", $"INSERT dbo.k (j, n) SELECT {Document}, 1;"];
+
+        Assert.Equal(["120", "121", "13604"], await RefusedModules.Compared(server, Schema, statements, await server.TopLevelAsync(), 0, "120", "121"));
+    }
+
     private static string Filled(string form, params string[] values) => string.Format(CultureInfo.InvariantCulture, form, [.. values]);
 }
