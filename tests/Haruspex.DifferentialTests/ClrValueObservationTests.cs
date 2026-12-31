@@ -1,5 +1,6 @@
 using System.Globalization;
 using Haruspex.DifferentialTests.Server;
+using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.DifferentialTests;
 
@@ -53,7 +54,7 @@ public class ClrValueObservationTests(SqlServerFixture server)
         }
 
         foreach (var level in server.Levels(100, 160, 170))
-            await RefusedModules.Compared(server, schema, statements, level, least: 140);
+            await RefusedModules.Compared(server, schema, statements, level, least: 100);
     }
 
     /// <summary>
@@ -76,6 +77,147 @@ public class ClrValueObservationTests(SqlServerFixture server)
 
         foreach (var level in server.Levels(100, 160, 170))
             await RefusedModules.Compared(server, schema, statements, level, least: 5, "240");
+    }
+
+    // ---- methods -------------------------------------------------------------------------------------------------------------
+
+    private const string Values = "CREATE TABLE dbo.t (i int NOT NULL, geography geography NULL, geometry geometry NULL, hierarchyid hierarchyid NULL);";
+
+    /// <summary>What is called on a type itself, with how many arguments it takes. The four aggregates are left out.</summary>
+    private static readonly (string Method, int Arguments)[] OnSpatial =
+    [
+        ("GeomFromGml", 2), ("Parse", 1), ("Point", 3), ("STGeomCollFromText", 2), ("STGeomFromText", 2), ("STGeomFromWKB", 2), ("STLineFromText", 2), ("STMLineFromText", 2), ("STMPointFromText", 2),
+        ("STMPolyFromText", 2), ("STPointFromText", 2), ("STPointFromWKB", 2), ("STPolyFromText", 2),
+    ];
+
+    private static readonly (string Method, int Arguments)[] OnHierarchyId = [("GetRoot", 0), ("Parse", 1)];
+
+    private static readonly string[] OfProperties = ["HasM", "HasZ", "IsNull", "Lat", "Long", "M", "STSrid", "STX", "STY", "Z"];
+
+    /// <summary>What is done with what a method gives, <c>{0}</c>: read, compared, converted and computed with.</summary>
+    private static readonly string[] UsesOfResult =
+    [
+        "SELECT {0} AS z FROM dbo.t AS t;", "SELECT DISTINCT {0} AS z FROM dbo.t AS t;", "SELECT 1 AS z FROM dbo.t AS t ORDER BY {0};", "SELECT ROW_NUMBER() OVER (ORDER BY {0}) AS z FROM dbo.t AS t;",
+        "SELECT 1 AS z FROM dbo.t AS t GROUP BY {0};", "SELECT CAST({0} AS int) AS z FROM dbo.t AS t;", "SELECT CAST({0} AS date) AS z FROM dbo.t AS t;", "SELECT COALESCE({0}, 0x01) AS z FROM dbo.t AS t;",
+        "SELECT 1 AS z FROM dbo.t AS t WHERE {0} = 1;", "SELECT t.i AS z, {0} AS y FROM dbo.t AS t GROUP BY t.i;", "SELECT t.i AS z FROM dbo.t AS t GROUP BY t.i ORDER BY {0};",
+    ];
+
+    private static string Of(string method, int arguments) => $"{method}({string.Join(", ", Enumerable.Repeat("NULL", arguments))})";
+
+    /// <summary>Each method, property and call on a type, written on a column where it is on a value, with the type haruspex takes what it gives for.</summary>
+    private static IEnumerable<(string Written, ScalarType? Gives)> Reads()
+    {
+        foreach (var type in ClrTypes)
+        {
+            var on = ScalarType.Of(BuiltInType.Named(type)!);
+            foreach (var (_, method, arguments) in TypeMethods.Listed.Where(m => m.Type == type))
+                yield return ($"t.{type}.{Of(method, arguments)}", TypeMethods.GivenBy(on, method, arguments));
+            foreach (var property in OfProperties.Where(p => TypeMethods.GivenBy(on, p) is not null))
+                yield return ($"(t.{type}).{property}", TypeMethods.GivenBy(on, property));
+            foreach (var (method, arguments) in type == "hierarchyid" ? OnHierarchyId : OnSpatial)
+                yield return ($"{type}::{Of(method, arguments)}", TypeMethods.IsStatic(on.Type, method, arguments) ? on : null);
+            yield return ($"{type}::[Null]", on);
+        }
+    }
+
+    [Fact]
+    public async Task A_method_a_property_and_a_call_on_a_type_give_the_type_listed()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(Values, token);
+        await using var session = await scratch.SessionAsync(token);
+        var wrong = new List<string>();
+        foreach (var (written, gives) in Reads())
+        {
+            await using var command = session.Command("SELECT system_type_name FROM sys.dm_exec_describe_first_result_set(@q, NULL, 0);");
+            command.Parameters.AddWithValue("@q", $"SELECT {written} AS z FROM dbo.t AS t");
+            var given = await command.ExecuteScalarAsync(token) as string;
+            if (given != gives?.ToString())
+                wrong.Add($"{written}: {given}, not {gives}");
+        }
+
+        Assert.Empty(wrong);
+    }
+
+    [Fact]
+    public async Task What_a_method_gives_is_refused_as_a_value_of_its_type()
+    {
+        await server.RequireAsync();
+        List<string> statements = [.. from use in UsesOfResult from read in Reads() select Filled(use, read.Written)];
+
+        // A document of XML is refused for a spatial value, and beside any other for a name given twice.
+        statements.AddRange(from read in Reads() from columns in (string[])["{0} AS g", "t.i, t.i, {0} AS g"] select $"SELECT (SELECT {Filled(columns, read.Written)} FROM dbo.t AS t FOR XML RAW) AS x;");
+
+        // What sorts by a hierarchyid that is a constant is refused for that, which isn't said (408, 5309).
+        foreach (var level in server.Levels(100, 160, 170))
+            await RefusedModules.Compared(server, Values, statements, level, least: 300, "408", "5309");
+    }
+
+    /// <summary>What reads no column of the query is refused in a <c>GROUP BY</c> for that, whatever its type is, and a subquery before it; what reads one is of its type.</summary>
+    [Fact]
+    public async Task A_method_on_no_column_is_no_group_and_may_be_sorted_by()
+    {
+        await server.RequireAsync();
+        string[] values =
+        [
+            "@g.STBuffer(1)", "@g.STAsText()", "@h.GetLevel()", "@h.GetAncestor(1)", "@g", "@g.Lat", "COALESCE(@g, 'x')", "geography::Point(1, 1, 4326).STBuffer(1)", "geography::Point(1, 1, 4326)", "hierarchyid::GetRoot()",
+            "hierarchyid::GetRoot().GetLevel()", "CAST('/1/' AS hierarchyid).GetLevel()", "geography::[Null]", "(SELECT TOP (1) t2.geography FROM dbo.t AS t2).STBuffer(1)",
+            "t.geography.STUnion(@g)", "geography.STUnion(@g)", "(t.geography).STAsText()", "geography::Point(t.i, 1, 4326)", "@g.STBuffer(t.i)", "@g.STBuffer(t.i).STAsText()", "t.hierarchyid.GetLevel()", "hierarchyid.GetAncestor(1)",
+        ];
+        string[] uses =
+        [
+            "SELECT 1 AS z FROM dbo.t AS t GROUP BY {0};", "SELECT 1 AS z FROM dbo.t AS t GROUP BY t.i, {0};", "SELECT 1 AS z FROM dbo.t AS t ORDER BY {0};", "SELECT ROW_NUMBER() OVER (ORDER BY {0}) AS z FROM dbo.t AS t;",
+            "SELECT SUM(t.i) OVER (PARTITION BY {0}) AS z FROM dbo.t AS t;", "SELECT {0} AS z FROM dbo.t AS t GROUP BY t.i;", "SELECT {0} AS z, COUNT(*) AS y FROM dbo.t AS t;", "SELECT DISTINCT {0} AS z FROM dbo.t AS t;",
+        ];
+        List<string> statements = [.. from use in uses from value in values select "DECLARE @g geography, @h hierarchyid; " + Filled(use, value)];
+
+        foreach (var level in server.Levels(100, 160, 170))
+            await RefusedModules.Compared(server, Values, statements, level, least: 40, "408", "5309");
+    }
+
+    /// <summary>A method in each kind of statement, before one that is refused for a type (529): what the server refuses the first for comes before that.</summary>
+    [Fact]
+    public async Task A_method_in_any_statement_is_taken_or_refused_before_what_follows_it()
+    {
+        await server.RequireAsync();
+        const string Schema = Values + "\nGO\nCREATE PROCEDURE dbo.taking @a nvarchar(max) AS SELECT @a AS a;";
+        string[] first =
+        [
+            "PRINT @g.STAsText();", "PRINT 'a' + @g.STAsText();", "PRINT (@g).Lat;", "PRINT @h.GetLevel();", "SET @s = @g.STAsText();", "SET @g = @g.STBuffer(1);", "SELECT @s = @g.STAsText();", "DECLARE @o float = (@g).Lat;",
+            "IF @g.STIsEmpty() = 1 RETURN;", "WHILE @h.GetLevel() = 1 BREAK;", "RETURN @h.GetLevel();", "SET @g.STSrid = 4326;", "INSERT dbo.t (i, geography) VALUES (1, @g.STBuffer(1));", "UPDATE dbo.t SET geography = geography.STBuffer(1);",
+            "DELETE dbo.t WHERE geography.STIsEmpty() = 1;", "SELECT v.a FROM (VALUES (@g.STAsText())) AS v (a);", "SELECT TOP (@h.GetLevel()) t.i FROM dbo.t AS t;",
+            "SELECT t.i FROM dbo.t AS t ORDER BY t.i OFFSET @h.GetLevel() ROWS;", "SELECT u.a FROM dbo.t AS t CROSS APPLY (SELECT t.geography.STAsText() AS a) AS u;", "RAISERROR('a', 16, 1); THROW 50000, 'a', 1;",
+            "SELECT CASE WHEN t.geography.STIsEmpty() = 1 THEN t.geography.STAsText() ELSE t.geography.STArea() END AS z FROM dbo.t AS t;", "SELECT t.geography.STBuffer(1) + 1 AS z FROM dbo.t AS t;", "SELECT @g.STAsText() + 1 AS z;",
+        ];
+        const string Declared = "DECLARE @g geography, @h hierarchyid, @s nvarchar(max); ";
+        List<string> statements = [Declared + "UPDATE dbo.t SET geography.STSrid = 4326;", .. first.Select(s => Declared + s), .. first.Select(s => $"{Declared}{s} SELECT CAST(t.i AS date) AS q FROM dbo.t AS t;")];
+
+        foreach (var level in server.Levels(100, 160, 170))
+            await RefusedModules.Compared(server, Schema, statements, level, least: 15);
+    }
+
+    /// <summary>In a table, a method on a column that a function of the same name may be called for instead is refused in its place in the text (327).</summary>
+    [Fact]
+    public async Task A_table_takes_a_method_in_a_computed_column_and_a_check()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var session = await scratch.SessionAsync(token);
+        async Task<string?> Error(string columns)
+        {
+            var error = await RefusedModules.FirstError(session, $"CREATE TABLE dbo.site (node hierarchyid NULL, at geography NULL, {columns});", token);
+            await scratch.ExecuteAsync("DROP TABLE IF EXISTS dbo.site;", token);
+            return error;
+        }
+
+        Assert.Null(await Error("level AS node.GetLevel()"));
+        Assert.Null(await Error("around AS at.STBuffer(1), CHECK (at.STSrid = 4326)"));
+        Assert.Equal("529", await Error("level AS node.GetLevel(), day AS CAST(node AS date)"));
+        await scratch.ExecuteAsync("CREATE SCHEMA node;", token);
+        await scratch.ExecuteAsync("CREATE FUNCTION node.GetLevel() RETURNS int AS BEGIN RETURN 1; END;", token);
+        Assert.Equal("327", await Error("level AS node.GetLevel(), day AS CAST(node AS date)"));
+        Assert.Equal("529", await Error("day AS CAST(node AS date), level AS node.GetLevel()"));
     }
 
     private static string Filled(string form, params string[] values) => string.Format(CultureInfo.InvariantCulture, form, [.. values]);

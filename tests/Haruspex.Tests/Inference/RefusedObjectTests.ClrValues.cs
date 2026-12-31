@@ -17,7 +17,19 @@ public partial class RefusedObjectTests
     [InlineData("SELECT DISTINCT d.z FROM (SELECT p.at AS z FROM dbo.place AS p UNION ALL SELECT p.label FROM dbo.place AS p) AS d", "421")]
     [InlineData("SELECT CAST(IIF(p.id = 1, p.node, '/') AS int) AS z FROM dbo.place AS p", "529")]
     [InlineData("WITH r AS (SELECT p.id, p.at FROM dbo.place AS p UNION ALL SELECT r.id + 1, r.at FROM r WHERE r.id < 9) SELECT DISTINCT r.at FROM r", "421")]
-    public void A_clr_value_beside_a_string_or_a_binary_is_refused_as_one_of_its_type(string query, string error) =>
+    // What a method, a property and a call on the type give is of the type listed for it. One written on a column's name may be refused first, for a function of that name (327).
+    [InlineData("SELECT p.id FROM dbo.place AS p ORDER BY p.at.STBuffer(1)", "249, unless it finds another error first")]
+    [InlineData("SELECT p.id FROM dbo.place AS p ORDER BY at.STBuffer(1)", "249, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT (p.at).STAsText() AS z, p.shape.STCentroid() AS y FROM dbo.place AS p", "421, unless it finds another error first")]
+    [InlineData("DECLARE @g geography; SELECT CAST(@g.STAsText() AS image) AS z", "529")]
+    [InlineData("SELECT CAST((p.at).Lat AS date) AS z FROM dbo.place AS p", "529")]
+    [InlineData("SELECT DISTINCT sys.geography::Parse(p.label) AS z FROM dbo.place AS p", "421")]
+    [InlineData("SELECT DISTINCT geometry::[Null] AS z FROM dbo.place AS p", "421")]
+    [InlineData("DECLARE @g geography; SELECT 1 AS z FROM dbo.place AS p GROUP BY @g.STBuffer(1)", "164")]
+    [InlineData("SELECT 1 AS z FROM dbo.place AS p GROUP BY p.at.STBuffer(1)", "249, unless it finds another error first")]
+    [InlineData("SELECT 1 AS z FROM dbo.place AS p GROUP BY (SELECT TOP (1) q.at FROM dbo.place AS q).STBuffer(1)", "144")]
+    [InlineData("SELECT p.at.STAsText() AS z FROM dbo.place AS p GROUP BY p.id", "8120, unless it finds another error first")]
+    public void A_clr_value_is_refused_as_one_of_its_type(string query, string error) =>
         Assert.Contains($"(error {error})", Assert.Single(Refusals(OverPlaces(query))).Message, StringComparison.Ordinal);
 
     [Theory]
@@ -25,11 +37,36 @@ public partial class RefusedObjectTests
     [InlineData("SELECT DISTINCT COALESCE(p.node, '/') AS z FROM dbo.place AS p")]
     [InlineData("SELECT COALESCE(p.at, p.label) AS z FROM dbo.place AS p")]
     [InlineData("SELECT DISTINCT COALESCE(dbo.missing(p.id), p.at) AS z FROM dbo.place AS p")]
+    // A method's name is read exactly, and with its number of arguments. A project's own function of the name isn't taken for one.
+    [InlineData("SELECT p.id FROM dbo.place AS p ORDER BY p.at.stBuffer(1)")]
+    [InlineData("SELECT p.id FROM dbo.place AS p ORDER BY p.at.STBuffer(1, 2)")]
+    [InlineData("SELECT p.id FROM dbo.place AS p ORDER BY p.node.GetLevel(), p.at.STAsText(), (p.at).Lat")]
+    [InlineData("SELECT p.at.STAsText() AS z FROM dbo.place AS p GROUP BY p.at.STAsText()")]
+    // Which columns an aggregate of theirs takes isn't followed.
+    [InlineData("SELECT geography::UnionAggregate(p.at) AS z, MAX(p.id) AS y FROM dbo.place AS p")]
     // The parts of a recursive query are of two types, which the server refuses for that (240).
     [InlineData("WITH r AS (SELECT p.id, p.at AS z FROM dbo.place AS p UNION ALL SELECT r.id + 1, p.label FROM r INNER JOIN dbo.place AS p ON p.id = r.id) SELECT DISTINCT r.z FROM r")]
     [InlineData("WITH r AS (SELECT p.id, p.label AS z FROM dbo.place AS p UNION ALL SELECT r.id + 1, p.at FROM r INNER JOIN dbo.place AS p ON p.id = r.id) SELECT CAST(r.z AS int) AS y FROM r")]
     [InlineData("WITH r AS (SELECT p.id, p.doc AS z FROM dbo.place AS p UNION ALL SELECT r.id + 1, p.label FROM r INNER JOIN dbo.place AS p ON p.id = r.id) SELECT DISTINCT r.z FROM r")]
     public void A_clr_value_that_can_be_used_so_or_may_be_of_another_type_refuses_nothing(string query) => Assert.Empty(Refusals(OverPlaces(query)));
+
+    /// <summary>A computed column or a <c>CHECK</c> may call a method, and a table with one is refused for another expression alone.</summary>
+    [Theory]
+    [InlineData("level AS node.GetLevel()", null)]
+    [InlineData("around AS at.STBuffer(1), CHECK (at.STSrid = 4326)", null)]
+    [InlineData("level AS (node).GetLevel(), day AS CAST(node AS date)", "529")]
+    [InlineData("level AS node.GetLevel(), day AS CAST(node AS date)", "529, unless it finds another error first")]
+    [InlineData("day AS CAST(node AS date), level AS node.GetLevel()", "529")]
+    [InlineData("day AS CAST((node).GetLevel() AS date)", "529")]
+    public void A_table_with_a_clr_method_is_refused_for_another_expression_alone(string columns, string? error)
+    {
+        var refused = Refusals(InferProcedure.Inferred(
+            "dbo.p",
+            ("t.sql", $"CREATE TABLE dbo.site (id int NOT NULL, node hierarchyid NULL, at geography NULL, {columns});"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT s.id FROM dbo.site AS s;")));
+
+        Assert.Equal(error is null ? [] : [$"(error {error})"], refused.Select(r => System.Text.RegularExpressions.Regex.Match(r.Message, @"\(error [^)]*\)").Value));
+    }
 
     private static Outcome<IrDocument> OverPlaces(string query) => InKind("procedure", "", query, "Latin1_General_100_CI_AS", 170, Places).Outcome;
 }

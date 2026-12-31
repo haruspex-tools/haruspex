@@ -116,6 +116,11 @@ internal sealed class OperandTypes(Summaries summaries)
             && model.FindCalled(new ObjectName(schema.Value, call.FunctionName.Value)) is ScalarFunction { Redefinition: null } function ? function : null;
     }
 
+    /// <summary>What finds the calls of the CLR types' methods.</summary>
+    /// <param name="binder">The binder of the module.</param>
+    /// <param name="read">What gives the type of a temporary table's column, where that is known.</param>
+    public ClrMethodReads Clr(Binder binder, Func<ColumnReferenceExpression, BuiltInType?>? read = null) => new(this, model, binder, read);
+
     /// <summary>A declared type, a parameter's or a function's; null where it isn't a built-in type or an alias of one.</summary>
     /// <param name="type">The type.</param>
     public OperandType? Of(SqlType? type) => Declared(type);
@@ -259,7 +264,7 @@ internal sealed class OperandTypes(Summaries summaries)
             ConvertCall convert => OfTarget(convert.DataType),
             TryCastCall cast => OfTarget(cast.DataType),
             TryConvertCall convert => OfTarget(convert.DataType),
-            UnaryExpression or BinaryExpression or CoalesceExpression or CaseExpression or IIfCall or NullIfExpression or FunctionCall => Result(expression, scope, binder),
+            UnaryExpression or BinaryExpression or CoalesceExpression or CaseExpression or IIfCall or NullIfExpression or FunctionCall or UserDefinedTypePropertyAccess => Result(expression, scope, binder),
             ScalarSubquery subquery => ForClauses.Of(subquery.QueryExpression) is null && Columns(binder.Bind(subquery.QueryExpression, scope, scope.Names), binder) is [{ } only] ? AsRead(only) : null,
             AtTimeZoneCall => new OperandType(new ScalarType(BuiltInType.DateTimeOffset, Precision: 7), false),
             _ => Called(expression, scope, binder),
@@ -298,6 +303,7 @@ internal sealed class OperandTypes(Summaries summaries)
             IIfCall iif => Chain([iif.ThenExpression, iif.ElseExpression], scope, binder),
             NullIfExpression nullIf => Typer.SmallestInteger(nullIf.FirstExpression) is { } smallest ? new OperandType(smallest, false) : First(nullIf.FirstExpression, scope, binder),
             FunctionCall call when Called(call) is { } function => Declared(function.Returns),
+            FunctionCall { CallTarget: not null } or UserDefinedTypePropertyAccess when Clr(binder).TypeOf((PrimaryExpression)expression, scope) is { } given => new OperandType(given, given is { IsString: false, IsBinary: false }),
             FunctionCall call when new XmlMethodReads(model, binder).TypeOf(call, scope) is { } given => new OperandType(given, given is { IsString: false, IsBinary: false }),
             _ => Called(expression, scope, binder),
         };

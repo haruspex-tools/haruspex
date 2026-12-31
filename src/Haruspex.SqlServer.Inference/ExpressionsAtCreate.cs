@@ -217,7 +217,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         var before = found.ToList();
         found.Clear();
         Expressions(row, [.. table.Columns.Select(c => c.ComputedExpression)]);
-        var ofComputed = found.Count > 0;
+        var ofComputed = found.Exists(f => !f.Unsaid);
         if (!ofComputed)
         {
             // A body's own table has its columns' defaults on them, and a table of the schema has them beside.
@@ -233,12 +233,20 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 conversions.Default(table.Column(name), table, value, At(row), found);
         }
 
+        // A place where the server may refuse the table is no refusal of it: one before what does refuse it hedges that, and one in a body hedges what comes after the table.
+        var unsaid = found.Where(f => f.Unsaid).ToList();
+        found.RemoveAll(f => f.Unsaid);
         var first = Ordered().FirstOrDefault();
         var refused = found.Select(f => f.At.StartOffset).ToList();
         found.Clear();
         found.AddRange(before);
+        if (unsaid.Count > 0 && table is DeclaredTable)
+            found.Add(PlacedRefusal.MayBe(at, offset));
         if (tables.First(table, at is DeclareTableVariableStatement, first, ofComputed, refused) is { } why)
-            found.Add(first is not null && why.Why == first.Why.Why ? first with { Why = why } : new PlacedRefusal(at, offset, why));
+        {
+            var said = unsaid.Exists(u => first is null || u.Offset < first.Offset) ? why.AfterAnother() : why;
+            found.Add(first is not null && why.Why == first.Why.Why ? first with { Why = said } : new PlacedRefusal(at, offset, said));
+        }
     }
 
     private void Insert(InsertSpecification insert, NameEnvironment names)

@@ -22,8 +22,8 @@ internal sealed class Parts : TSqlFragmentVisitor
     /// <summary>Whether a function has an <c>OVER</c>.</summary>
     public bool HasWindow { get; private set; }
 
-    /// <summary>Whether a method is called on a value, as <c>x.value(…)</c>, or a function that belongs to a type or a schema that isn't known here to be a function's.</summary>
-    public bool HasMethod { get; private set; }
+    /// <summary>The calls of a method on a value, as <c>x.value(…)</c>, and of a function that belongs to a type or a schema that isn't known here to be a function's.</summary>
+    public List<FunctionCall> Methods { get; } = [];
 
     /// <summary>Whether a column is named by a keyword, such as <c>IDENTITYCOL</c>, which isn't followed.</summary>
     public bool OtherColumns { get; private set; }
@@ -45,7 +45,8 @@ internal sealed class Parts : TSqlFragmentVisitor
     public override void Visit(FunctionCall node)
     {
         HasWindow |= node?.OverClause is not null;
-        HasMethod |= node?.CallTarget is ExpressionCallTarget or UserDefinedTypeCallTarget || (node?.CallTarget is MultiPartIdentifierCallTarget && XmlMethods.Named(node.FunctionName.Value) is not null);
+        if (node is not null && (node.CallTarget is ExpressionCallTarget or UserDefinedTypeCallTarget || (node.CallTarget is MultiPartIdentifierCallTarget && XmlMethods.Named(node.FunctionName.Value) is not null)))
+            Methods.Add(node);
         if (node is not null && Typer.IsAggregate(node))
             Aggregates.Add(node);
     }

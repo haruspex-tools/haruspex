@@ -37,6 +37,11 @@ public partial class RefusedConversionObservationTests
     /// <summary>Statements of a procedure and a trigger, after <see cref="Declared"/>.</summary>
     private static readonly string[] Statements =
     [
+        // What a method of a CLR type gives is stored as its type is.
+        "DECLARE @h hierarchyid; SET @n = @h.GetLevel(); SET @h = @h.GetAncestor(1); SET @n = @d",
+        "DECLARE @p geography; SELECT @p.STAsText() AS z, @p.STArea() + 1 AS y, @p.Lat AS x, @n AS w UNION ALL SELECT N'', 1, 1, @d",
+        "SELECT hierarchyid::GetRoot() AS z UNION ALL SELECT 1; SET @n = @d",
+
         "UPDATE dbo.vw SET id = @g",
         "INSERT INTO dbo.vw (id) VALUES (@g)",
         "UPDATE q SET i = @g FROM (SELECT i FROM @t) AS q",
@@ -387,11 +392,6 @@ public partial class RefusedConversionObservationTests
         "INSERT INTO @t (i, i) SELECT 1",
         "INSERT INTO @t (i, i) VALUES (1, 2, 3)",
         "MERGE @t AS t USING (SELECT 1 AS k) AS s ON t.k = s.k WHEN NOT MATCHED THEN INSERT (i, i) VALUES (1);",
-
-        // What a method of a CLR type gives has no type known, so it may be refused before the date.
-        "DECLARE @h hierarchyid; SET @n = @h.GetLevel(); SET @h = @h.GetAncestor(1); SET @n = @d",
-        "DECLARE @p geography; SELECT @p.STAsText() AS z, @p.STArea() + 1 AS y, @p.Lat AS x, @n AS w UNION ALL SELECT N'', 1, 1, @d",
-        "SELECT hierarchyid::GetRoot() AS z UNION ALL SELECT 1; SET @n = @d",
 
         "WITH c AS (SELECT 1 AS n UNION ALL SELECT GETDATE() FROM c) SELECT n FROM c",
         "WITH c AS (SELECT 1 AS n UNION ALL SELECT @d FROM c) SELECT n FROM c",

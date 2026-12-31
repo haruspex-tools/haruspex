@@ -78,8 +78,8 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         foreach (var call in reads.AggregatesIn(item, scope))
             found.Add(new PlacedRefusal(call, End(call), Why($"{shown} has an aggregate", "144", Remedy)));
 
-        // A window function and a method are refused for what they are (4108, 4148), and a number with a COLLATE for that (447).
-        if (parts.Subqueries.Count > 0 || parts.Aggregates.Count > 0 || parts.HasWindow || parts.HasMethod || item.Expression is PrimaryExpression { Collation: not null })
+        // A window function and a method of an xml are refused for what they are (4108, 4148), a method of a CLR value isn't, and a number with a COLLATE for that (447).
+        if (parts.Subqueries.Count > 0 || parts.Aggregates.Count > 0 || parts.HasWindow || parts.Methods.Exists(m => types.Clr(binder).TypeOf(m, scope) is null) || item.Expression is PrimaryExpression { Collation: not null })
             return;
         var columns = reads.In(item.Expression);
         if (columns.All(c => ColumnReads.SourceOf(c.To) is { } source && !scope.Sources.Contains(source)) && !parts.OtherColumns)

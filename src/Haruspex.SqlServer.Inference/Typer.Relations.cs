@@ -197,10 +197,11 @@ internal sealed partial class Typer
         EquatableArray<IrNullReason> because = SchemaRules.IsNeverNull(model, table, column) ? [] : [new IrNullReason(IrNullRule.NullableColumn, where)];
 
         // A #table is created in tempdb, which does not have the database's alias types (observed: 2715), so a name there
-        // does not mean this project's type. sysname is the system's own, which tempdb has. A table variable takes them from
+        // does not mean this project's type. sysname is the system's own, which tempdb has, and so are the CLR types whose methods are
+        // known (observed: What_a_method_on_a_temporary_table_s_column_gives_is_written_by_its_type). A table variable takes them from
         // the database (observed).
         if (temporary && column.Type is { Kind: SqlTypeKind.Named } named
-            && BuiltInType.SystemAlias(named) is null)
+            && BuiltInType.SystemAlias(named) is null && TypeMethods.Of(named) is null)
         {
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedSqlType, $"{where} is of the alias type {named}, which tempdb has only if it was created there.", column.At));
         }
@@ -211,7 +212,7 @@ internal sealed partial class Typer
             return new Value(vector, because, IsLiveJson: true) { IsTypeJson = false };
 
         var shape = ColumnShape(table, table.Name, column);
-        return shape is UnknownShape unknown ? Value.Unknown(unknown) : Value.Computed(shape, because);
+        return shape is UnknownShape { ClrType: null } unknown ? Value.Unknown(unknown) : Value.Computed(shape, because);
     }
 
     // ---- CTEs -----------------------------------------------------------------------------------------------------
