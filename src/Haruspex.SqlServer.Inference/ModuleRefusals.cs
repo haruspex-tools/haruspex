@@ -191,8 +191,8 @@ internal static class ModuleRefusals
         var defaults = Definition(module) is null ? [] : pass.Of(parameters);
         var held = module switch
         {
-            View { Redefinition: null, Query: { } query } => pass.Of(query, none),
-            InlineFunction { Redefinition: null } inline => pass.Of(inline.Query, none.WithDeclarations(binder.Declarations(inline.Parameters))),
+            View { Redefinition: null, Query: { } query } => pass.Of(query, none, NotFound(summaries.Model, query)),
+            InlineFunction { Redefinition: null } inline => pass.Of(inline.Query, none.WithDeclarations(binder.Declarations(inline.Parameters)), NotFound(summaries.Model, inline.Query)),
             TableFunction { Redefinition: null, Body: SqlBody { Statements: var body } } table => [.. pass.Of(table.Returns, table.Parameters), .. pass.Of(body, none.WithDeclarations(binder.Declarations(table.Parameters, body, table.Returns)))],
             ScalarFunction { Redefinition: null, Body: SqlBody { Statements: var body } } scalar => pass.Of(body, none.WithDeclarations(binder.Declarations(scalar.Parameters, body))),
             Procedure { Redefinition: null, Body: SqlBody { Statements: var body } } procedure => pass.Of(body, none.WithDeclarations(binder.Declarations(procedure.Parameters, body))),
@@ -213,6 +213,7 @@ internal static class ModuleRefusals
             new WrittenColumns(summaries, summaries.OperandTypes),
             new ConversionRefusals(summaries.OperandTypes, binder, summaries.Model.CompatibilityLevel, returns),
             new ComparedRefusals(summaries.OperandTypes, binder, summaries.Model, summaries.Model.CompatibilityLevel),
+            new SetOperationRefusals(summaries.OperandTypes, summaries.OperandCollations, binder, summaries.Model.CompatibilityLevel),
             new ClauseRefusals(summaries.OperandTypes, binder, reads, summaries.Model, inFunction),
             new GroupRefusals(summaries.OperandTypes, reads, binder, summaries.Model),
             new DocumentRefusals(summaries.OperandTypes, binder, span, summaries.Model.CompatibilityLevel),

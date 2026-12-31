@@ -101,18 +101,19 @@ internal sealed class CollationRefusals(OperandCollations collations, OperandTyp
     /// <summary>Adds what a chain of set operations is refused for, once its queries are bound: the first column whose values conflict.</summary>
     /// <param name="set">The outermost operation of the chain (<see cref="QueryChain"/>).</param>
     /// <param name="found">What is found so far.</param>
-    public void Operation(BoundSetOperation set, List<PlacedRefusal> found)
+    /// <returns>The number of that column, from 1, or null where none conflicts.</returns>
+    public int? Operation(BoundSetOperation set, List<PlacedRefusal> found)
     {
         ArgumentNullException.ThrowIfNull(set);
         ArgumentNullException.ThrowIfNull(found);
         if (!observed || collations.Met(set, binder) is not { } columns || QueryChain.Of(set).Any(q => q is BoundSpecification one && RefusesWindow(one.Scope)))
-            return;
+            return null;
         var operation = set.Operation;
         var name = operation.BinaryQueryExpressionType.ToString().ToUpperInvariant() + (operation.All ? " ALL" : "");
 
-        // A UNION compares column by column, so one before the conflict whose type can't be compared (5335) is what it is refused for (observed: RefusedCollationObservationTests).
+        // A UNION compares column by column, so one before the conflict that takes a type that can't be compared (5335) is what it is refused for (observed: RefusedCollationObservationTests).
         var compared = operation is { All: false, BinaryQueryExpressionType: BinaryQueryExpressionType.Union } ? types.Given(QueryChain.Of(set), binder) : null;
-        for (var i = 0; i < columns.Count && compared?.Any(q => ComparedRefusals.IsIncomparable(q[i])) != true; i++)
+        for (var i = 0; i < columns.Count && !(compared is not null && SetOperationRefusals.MayTakeIncomparable([.. compared.Select(q => q[i])])); i++)
         {
             var met = OperandCollations.Together(columns[i]);
             var none = columns[i].All(c => c is not null) ? columns[i].FirstOrDefault(OperandCollations.IsNone) : null;
@@ -120,14 +121,16 @@ internal sealed class CollationRefusals(OperandCollations collations, OperandTyp
             if (unread is var (read, unreadError))
             {
                 found.Add(new PlacedRefusal(operation, ClauseRefusals.Combined(set), Unread(string.Create(CultureInfo.InvariantCulture, $"{name}, in column {i + 1},"), read, unreadError)));
-                return;
+                return i + 1;
             }
 
             if (met.Conflict is not { } conflict || Error(met, operation.All ? CollationRule.Combines : CollationRule.Compares) is not { } error)
                 continue;
             found.Add(new PlacedRefusal(operation, ClauseRefusals.Combined(set), Why(name, operation.All ? "combines" : "compares", conflict, error, string.Create(CultureInfo.InvariantCulture, $" in column {i + 1}"))));
-            return;
+            return i + 1;
         }
+
+        return null;
     }
 
     /// <summary>Adds what a <c>VALUES</c> list's rows are refused for, read or not: the first column whose values conflict.</summary>

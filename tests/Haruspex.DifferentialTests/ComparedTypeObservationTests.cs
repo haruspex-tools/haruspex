@@ -186,11 +186,6 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
 
     /// <summary>What the server refuses for something haruspex doesn't check, so that the warning names another error; the module is refused either way.</summary>
     [Theory]
-    [InlineData("SELECT CAST(NULL AS vector(3)) AS z FROM dbo.g AS g UNION SELECT g.i FROM dbo.g AS g", "206", "5335")]
-    [InlineData("SELECT g.x FROM dbo.g AS g UNION SELECT g.i FROM dbo.g AS g", "5335", "5335")]
-    [InlineData("SELECT g.o FROM dbo.g AS g EXCEPT SELECT g.o FROM dbo.g AS g EXCEPT SELECT g.i FROM dbo.g AS g", "403", "206")]
-    [InlineData("SELECT g.o FROM dbo.g AS g INTERSECT SELECT g.o FROM dbo.g AS g EXCEPT SELECT g.v FROM dbo.g AS g", "403", "5335")]
-    [InlineData("SELECT g.tx FROM dbo.g AS g EXCEPT SELECT g.tx FROM dbo.g AS g EXCEPT SELECT g.x FROM dbo.g AS g", "402", "5335")]
     [InlineData("SELECT SUM((SELECT g.d)) AS z FROM dbo.g AS g", "130", "8117")]
     [InlineData("SELECT SUM(MAX(g.d)) AS z FROM dbo.g AS g", "130", "8117")]
     [InlineData("SELECT SUM(MAX(g.d) OVER ()) AS z FROM dbo.g AS g", "4109", "8117")]

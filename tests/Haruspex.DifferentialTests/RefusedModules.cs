@@ -147,7 +147,7 @@ internal static partial class RefusedModules
         Assert.DoesNotContain(statements.Zip(errors), c => c.Second is null && !IsRead(c.First));
         var differences = statements.Select((s, i) => (Statement: s, Said: warned.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")), Error: errors[i]))
             .Where(c => IsRead(c.Statement))
-            .Where(c => c.Said != (@unchecked.Contains(c.Error) ? null : c.Error) && !(c.Said == "206 or 5335" && c.Error is "206" or "5335") && !(c.Said == "257 or 260" && c.Error is "257" or "260"))
+            .Where(c => c.Said != (@unchecked.Contains(c.Error) ? null : c.Error) && !(c.Said == "257 or 260" && c.Error is "257" or "260"))
             .Select(c => $"{c.Statement} haruspex {c.Said ?? "says nothing"}, SQL Server {c.Error ?? "takes it"}").ToList();
         Assert.True(differences.Count == 0, $"{differences.Count} of {statements.Count} differ at {level}:\n" + string.Join("\n", differences));
         Assert.True(errors.Count(e => e is null) >= least, "The server refused more statements than it should.");

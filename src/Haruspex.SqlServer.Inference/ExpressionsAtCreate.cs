@@ -24,7 +24,8 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="binder">The binder of the module.</param>
 /// <param name="stored">The columns a write stores its values in.</param>
 /// <param name="conversions">The check that is also given what each write pairs with a column, and what rows and queries combine.</param>
-/// <param name="compared">The check that is also given each query and set operation, for what it compares.</param>
+/// <param name="compared">The check that is also given each query, and how a set operation is sorted, for what it compares.</param>
+/// <param name="operations">What a set operation is refused for, once its queries are bound.</param>
 /// <param name="clauses">The check that is given each clause of a statement as a whole.</param>
 /// <param name="groups">The check that is given each query and set operation, for which columns it reads.</param>
 /// <param name="documents">The check that is given each query, for the document a <c>FOR XML</c> writes from it.</param>
@@ -36,12 +37,27 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="methods">What finds the calls of XML's methods that the server surely takes.</param>
 /// <param name="faults">What refuses a call of one of XML's methods, for how it is written and where it stands.</param>
 /// <param name="checks">The other checks.</param>
-internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, CollationRefusals collations, ColumnReads reads, NameComparison collation, DefinitionRefusals tables, RowsetRefusals rowsets, XmlMethodReads methods, XmlMethodRefusals faults, IReadOnlyList<ICreateCheck> checks)
+internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, SetOperationRefusals operations, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, CollationRefusals collations, ColumnReads reads, NameComparison collation, DefinitionRefusals tables, RowsetRefusals rowsets, XmlMethodReads methods, XmlMethodRefusals faults, IReadOnlyList<ICreateCheck> checks)
 {
     private readonly List<PlacedRefusal> found = [];
     private readonly HashSet<TSqlFragment> unread = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<TSqlFragment> skipped = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<TSqlFragment> outputs = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>What is written as a column and isn't read as one: the kind <c>ISJSON</c> tests for, and what a <c>SET</c> writes.</summary>
+    private readonly HashSet<TSqlFragment> unreadNames = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The joins whose conditions are gone through, the innermost first: the scope of each one's FROM, and as the join reads it.</summary>
+    private readonly Stack<(QueryScope From, QueryScope Joined)> joining = [];
+
+    /// <summary>
+    /// What is there but can't be read where it is gone through, which is refused by a check of its own: the query whose <c>TOP</c> or <c>OFFSET</c> it is (4115, <see cref="ClauseRefusals"/>), or both tables of
+    /// the <c>MERGE</c> whose action it is (4104). Null elsewhere.
+    /// </summary>
+    private QueryScope? counted;
+
+    /// <summary>The rowset functions of a view's or an inline function's query that the level lacks (208).</summary>
+    private IReadOnlyList<PlacedRefusal> lacking = [];
 
     /// <summary>
     /// The clauses of the <c>SET</c>s and the <c>OUTPUT INTO</c>s gone through that the server may not read, since their write is through what may not take it
@@ -64,8 +80,10 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     /// <summary>What the checks find in a view's or inline function's query.</summary>
     /// <param name="select">The query.</param>
     /// <param name="names">Its parameters, or nothing.</param>
-    public IReadOnlyList<PlacedRefusal> Of(SelectStatement select, NameEnvironment names)
+    /// <param name="notFound">The rowset functions in it that the level lacks, each refused where it stands.</param>
+    public IReadOnlyList<PlacedRefusal> Of(SelectStatement select, NameEnvironment names, IReadOnlyList<PlacedRefusal> notFound)
     {
+        lacking = notFound;
         documents.Read(select);
         Statement(select, names);
         return Ordered();
@@ -218,6 +236,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         found.Clear();
         Expressions(row, [.. table.Columns.Select(c => c.ComputedExpression)]);
         var ofComputed = found.Exists(f => !f.Unsaid);
+        var isUnsure = !ofComputed && found.Count > 0;
         if (!ofComputed)
         {
             // A body's own table has its columns' defaults on them, and a table of the schema has them beside.
@@ -233,19 +252,21 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 conversions.Default(table.Column(name), table, value, At(row), found);
         }
 
-        // A place where the server may refuse the table is no refusal of it: one before what does refuse it hedges that, and one in a body hedges what comes after the table.
+        // A place where the server may refuse the table is no refusal of it: one before what does refuse it hedges that, a computed column being before every default and check, and one in a body hedges what comes after a table nothing here refuses.
         var unsaid = found.Where(f => f.Unsaid).ToList();
         found.RemoveAll(f => f.Unsaid);
         var first = Ordered().FirstOrDefault();
         var refused = found.Select(f => f.At.StartOffset).ToList();
         found.Clear();
         found.AddRange(before);
-        if (unsaid.Count > 0 && table is DeclaredTable)
-            found.Add(PlacedRefusal.MayBe(at, offset));
         if (tables.First(table, at is DeclareTableVariableStatement, first, ofComputed, refused) is { } why)
         {
-            var said = unsaid.Exists(u => first is null || u.Offset < first.Offset) ? why.AfterAnother() : why;
+            var said = isUnsure || unsaid.Exists(u => first is null || u.Offset < first.Offset) ? why.AfterAnother() : why;
             found.Add(first is not null && why.Why == first.Why.Why ? first with { Why = said } : new PlacedRefusal(at, offset, said));
+        }
+        else if (unsaid.Count > 0 && table is DeclaredTable)
+        {
+            found.Add(PlacedRefusal.MayBe(at, offset));
         }
     }
 
@@ -329,6 +350,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 found.Add(PlacedRefusal.MayBe(condition, condition.StartOffset));
             var seen = binder.MergeScope(merge, clause.Condition, names);
             var before = found.Count;
+            var outer = counted;
+            counted = bound;
             switch (clause.Action)
             {
                 case UpdateMergeAction { SetClauses: { Count: > 0 } sets }:
@@ -346,6 +369,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                     Keep(clause, values, [.. rows], before);
                     break;
             }
+
+            counted = outer;
         }
 
         Refused();
@@ -452,40 +477,42 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     /// <param name="uncombined">Whether nothing is said of what is combined: in a recursive CTE, whose queries must be of one type already (240), and where the server groups the operations otherwise (<see cref="QueryChain.Regrouped"/>).</param>
     /// <param name="exists">Whether it is all an <c>EXISTS</c> has.</param>
     /// <param name="own">Whether it is a statement's own query, whose set operation may be sorted only by a column, and whose <c>FOR</c> clause is the whole's.</param>
-    /// <param name="compares">The set operations whose values are compared with those of the one around the query; null where that is none.</param>
-    private void Query(BoundQuery query, BoundSetOperation? chain = null, bool uncombined = false, bool exists = false, bool own = false, List<(BoundSetOperation Set, BoundSetOperation Chain)>? compares = null)
+    /// <param name="inside">Whether it is an <c>INTERSECT</c> or an <c>EXCEPT</c> inside another (<see cref="QueryChain.IsInside"/>).</param>
+    private void Query(BoundQuery query, BoundSetOperation? chain = null, bool uncombined = false, bool exists = false, bool own = false, bool inside = false)
     {
-        var together = compares ?? [];
         switch (query)
         {
             case BoundSetOperation set:
                 uncombined |= QueryChain.Regrouped(set);
-                foreach (var one in new[] { set.First, set.Second })
-                    Query(one, QueryChain.Continues(set, one) is null ? null : chain ?? set, uncombined, compares: QueryChain.ComparedTogether(set, one) ? together : null);
-                together.Add((set, chain ?? set));
+                Combined(set, set.First, chain, uncombined);
+                var ofFirst = found.Count;
+                Combined(set, set.Second, chain, uncombined);
+                if (!uncombined && found.Count > ofFirst && operations.MayBeRefused(set, set.First) is { } first)
+                    found.Insert(ofFirst, PlacedRefusal.MayBe(first.Operation, ClauseRefusals.Combined(first)));
                 if (chain is null)
                     groups.Widths(set, own, found);
 
-                // The collations of a chain's columns come before both, whichever column each is in (observed: RefusedCollationObservationTests).
-                if (chain is null && !uncombined)
-                    collations.Operation(set, found);
-
-                // A UNION compares before it finds a type for each column, and an INTERSECT and an EXCEPT after (observed: RefusedClauseObservationTests).
-                var union = set.Operation.BinaryQueryExpressionType == BinaryQueryExpressionType.Union;
-                if (union)
-                    Compare();
+                // The collations of a chain's columns come before their types, but for some columns before them (observed: RefusedCollationObservationTests, SetOperationOrderObservationTests).
                 if (chain is null && !uncombined)
                 {
-                    var name = set.Operation.BinaryQueryExpressionType.ToString().ToUpperInvariant() + (set.Operation.All ? " ALL" : "");
-                    conversions.Meeting(set.Operation, ClauseRefusals.Combined(set), types.Given(QueryChain.Of(set), binder), name, found);
+                    List<PlacedRefusal> met = [];
+                    var before = found.Count;
+                    var isAfter = collations.Operation(set, met) is { } column ? operations.ComesBefore(set, column) : false;
+                    if (isAfter == true)
+                        operations.Operation(set, inside, found);
+                    if (isAfter is null)
+                        found.Add(PlacedRefusal.MayBe(set.Operation, ClauseRefusals.Combined(set)));
+                    found.AddRange(met);
+                    if (isAfter != true)
+                        operations.Operation(set, inside, found);
+                    if (found.Count > before && (operations.MayBeRefused(set, set.First) ?? operations.MayBeRefused(set, set.Second)) is not null)
+                        found.Insert(before, PlacedRefusal.MayBe(set.Operation, ClauseRefusals.Combined(set)));
                 }
 
-                if (!union)
-                    Compare();
                 Sorted(set, uncombined, own);
                 break;
             case BoundParenthesis parenthesis:
-                Query(parenthesis.Inner, chain, uncombined, exists, own, compares);
+                Query(parenthesis.Inner, chain, uncombined, exists, own, inside);
                 break;
             case BoundSpecification { Query: var specification, Scope: var bound } whole:
                 foreach (var item in specification.OrderByClause?.OrderByElements ?? [])
@@ -514,15 +541,11 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         }
 
         documents.Query(query, found);
-
-        void Compare()
-        {
-            if (compares is not null || uncombined || query is not BoundSetOperation outermost)
-                return;
-            foreach (var (set, whole) in together)
-                compared.Operation(set, whole, outermost, found);
-        }
     }
+
+    /// <summary>What one of the two queries of a set operation holds.</summary>
+    private void Combined(BoundSetOperation set, BoundQuery one, BoundSetOperation? chain, bool uncombined) =>
+        Query(one, QueryChain.Continues(set, one) is null ? null : chain ?? set, uncombined, inside: QueryChain.IsInside(set, one));
 
     /// <summary>What a set operation's own <c>ORDER BY</c> and <c>OFFSET</c> hold, once its columns are combined.</summary>
     private void Sorted(BoundSetOperation set, bool uncombined, bool own)
@@ -549,7 +572,10 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     {
         if (top is null)
             return;
+        var outer = counted;
+        counted = own;
         Expressions(around, top.Expression);
+        counted = outer;
         if (clauses.Top(top, around, own, found))
             conversions.Percentage(top, types.Of(top.Expression, around, binder), found);
     }
@@ -559,7 +585,10 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     {
         if (offset is null)
             return;
+        var outer = counted;
+        counted = own;
         Expressions(around, offset.OffsetExpression, offset.FetchExpression);
+        counted = outer;
         clauses.Offset(offset, around, own, found);
     }
 
@@ -620,7 +649,11 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 Joins(join.FirstTableReference, bound);
                 Joins(join.SecondTableReference, bound);
                 collations.Enter(bound, join.SearchCondition);
+
+                // Its condition reads no source but its own: one further on isn't joined yet (4104), and a name that one has too isn't of two (209).
+                joining.Push((bound, bound.Under(join)));
                 Expressions(bound, join.SearchCondition);
+                joining.Pop();
                 break;
             case UnqualifiedJoin join:
                 Joins(join.FirstTableReference, bound);
@@ -643,6 +676,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
             node?.Accept(visitor);
     }
 
+    private bool IsOfOneColumn(BoundQuery query) => types.Given(query, binder) is { Count: 1 };
+
     private BoundQuery Bind(QueryExpression query, QueryScope around) => binder.Bind(query, around, around.Names);
 
     private void Check(TSqlFragment node, CreateScope scope)
@@ -651,7 +686,15 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         if (node is FunctionCall call)
             faults.Check(call, scope, found);
         if (node is ColumnReferenceExpression column)
+        {
             methods.Read(column, scope.Bound);
+            NotFound(column, scope.Bound);
+        }
+
+        if (node is AssignmentSetClause { Column: { } written })
+            unreadNames.Add(written);
+        if (node is FunctionCall { Parameters: [_, ColumnReferenceExpression kind] } test && Typer.TypingOf(test)?.Function == ScalarFunctions.IsJson)
+            unreadNames.Add(kind);
 
         // The checks of a node's own types first: CHOOSE's index is refused before its values are (observed: RefusedExpressionObservationTests).
         foreach (var check in checks)
@@ -659,6 +702,21 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         conversions.Check(node, scope, found);
         compared.Check(node, scope, found);
         collations.Check(node, scope.Bound, found);
+    }
+
+    /// <summary>
+    /// Notes a column the server doesn't find where it is read: of no source, of more than one (209), or of one named before it is joined (4104). That goes unsaid here, and what follows it isn't surely
+    /// the first error (observed: <c>UnsaidErrorOrderObservationTests</c>).
+    /// </summary>
+    private void NotFound(ColumnReferenceExpression column, QueryScope bound)
+    {
+        if (column.ColumnType != ColumnType.Regular || unreadNames.Contains(column))
+            return;
+        var to = binder.Resolve(column, joining.Aggregate(bound, (scope, join) => scope.With(join.From, join.Joined)));
+        if (to is MissingColumn && counted is not null && binder.Resolve(column, counted) is not Unresolved)
+            return;
+        if (to is MissingColumn or AmbiguousColumn)
+            found.Add(PlacedRefusal.MayBe(column, column.StartOffset + column.FragmentLength));
     }
 
     private CreateScope At(QueryScope bound) => new(bound, binder, types, _ => null);
@@ -679,12 +737,16 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
 
             var before = pass.found.Count;
             over.Accept(this);
-            var held = InOrder(pass.found.Skip(before)).ToList();
+            var held = InOrder([.. pass.found.Skip(before), .. pass.lacking.Where(l => over.StartOffset <= l.At.StartOffset && l.Offset <= over.StartOffset + over.FragmentLength)]).ToList();
             pass.found.RemoveRange(before, pass.found.Count - before);
+
+            // A call with a wrong number of arguments is refused before anything else, wherever it stands.
+            pass.found.AddRange(held.Where(f => f.Anywhere));
             var first = held.Find(f => !f.Unsaid);
 
-            // A subquery's clauses aren't checked in the order they are written, so where one holds a refusal beside another, which comes first isn't told.
-            if (held.Exists(f => f.Unsaid) || (held.Count > 1 && held.Exists(f => HoldsAQuery(over, f.At))))
+            // A subquery's clauses aren't checked in the order they are written, so where the first refusal is in one beside another, which comes first isn't told. Its FROM is checked first.
+            var isLacking = first is not null && pass.lacking.Contains(first);
+            if (held is [{ Unsaid: true }, ..] || (first is not null && !isLacking && ShareAQuery(over, first, held)))
                 pass.found.Add(PlacedRefusal.MayBe(node, node.StartOffset));
             if (first is not null)
                 pass.found.Add(first with { At = node, Offset = node.StartOffset });
@@ -692,12 +754,14 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 base.ExplicitVisit(node);
         }
 
-        /// <summary>Whether <paramref name="at"/> is a subquery of <paramref name="over"/>, or in one.</summary>
-        private static bool HoldsAQuery(OverClause over, TSqlFragment at)
+        /// <summary>Whether a subquery of <paramref name="over"/> has <paramref name="first"/> in it and another of <paramref name="held"/>. What it is refused for itself comes after both.</summary>
+        private static bool ShareAQuery(OverClause over, PlacedRefusal first, List<PlacedRefusal> held)
         {
             var subqueries = new Subqueries();
             over.Accept(subqueries);
-            return subqueries.Found.Exists(q => q.StartOffset <= at.StartOffset && at.StartOffset < q.StartOffset + q.FragmentLength);
+            return subqueries.Found.Exists(q => IsIn(first.At, q) && held.Exists(f => !ReferenceEquals(f, first) && IsIn(f.At, q)));
+
+            static bool IsIn(TSqlFragment at, ScalarSubquery query) => !ReferenceEquals(at, query) && query.StartOffset <= at.StartOffset && at.StartOffset < query.StartOffset + query.FragmentLength;
         }
 
         public override void ExplicitVisit(ScalarSubquery node) => Subquery(node, exists: false);
@@ -706,8 +770,14 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
 
         private void Subquery(ScalarSubquery? subquery, bool exists)
         {
-            if (subquery?.QueryExpression is { } query)
-                pass.Query(pass.Bind(query, scope.Bound), exists: exists);
+            if (subquery?.QueryExpression is not { } query)
+                return;
+            var bound = pass.Bind(query, scope.Bound);
+            pass.Query(bound, exists: exists);
+
+            // One of several columns is refused where one value is wanted (116), which goes unsaid (observed: UnsaidErrorOrderObservationTests).
+            if (!exists && !pass.IsOfOneColumn(bound))
+                pass.found.Add(PlacedRefusal.MayBe(subquery, subquery.StartOffset + subquery.FragmentLength));
         }
     }
 

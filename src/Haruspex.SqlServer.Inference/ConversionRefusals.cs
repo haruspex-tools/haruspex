@@ -241,7 +241,11 @@ internal sealed class ConversionRefusals(OperandTypes types, Binder binder, int?
         return true;
     }
 
-    private static ModuleRefusal Why(string what, ImplicitConversion refused, string remedy) =>
+    /// <summary>Why a conversion is refused.</summary>
+    /// <param name="what">What converts it.</param>
+    /// <param name="refused">The conversion.</param>
+    /// <param name="remedy">What to write instead.</param>
+    internal static ModuleRefusal Why(string what, ImplicitConversion refused, string remedy) =>
         new($"{what} converts {refused.From.Text} to {refused.To.Text} implicitly, which SQL Server refuses (error {refused.Error})", remedy);
 
     /// <summary>The columns up to the first the server refuses to write, or that it writes again.</summary>

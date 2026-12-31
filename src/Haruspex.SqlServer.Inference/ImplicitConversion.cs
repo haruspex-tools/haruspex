@@ -8,9 +8,12 @@ namespace Haruspex.SqlServer.Inference;
 /// </summary>
 /// <param name="From">The value's type.</param>
 /// <param name="To">The type it is converted to.</param>
-/// <param name="Error">The error: 257 or 206.</param>
+/// <param name="Error">The error: 257 or 206, or 42204 for a vector of another length.</param>
 internal sealed record ImplicitConversion(OperandType From, OperandType To, int Error)
 {
+    /// <summary>The error of a vector beside one of another length.</summary>
+    public const int Dimensions = 42204;
+
     /// <summary>The conversion of <paramref name="value"/> to <paramref name="target"/> where the server refuses it; null where it doesn't, or either type isn't known.</summary>
     /// <param name="value">The value's type; a NULL literal converts to any.</param>
     /// <param name="target">What takes it.</param>
@@ -40,14 +43,22 @@ internal sealed record ImplicitConversion(OperandType From, OperandType To, int 
     /// beside a string (<see cref="VectorBesideString"/>).
     /// </summary>
     /// <param name="values">The values' types, in the order written.</param>
-    public static ImplicitConversion? Refused(IReadOnlyList<OperandType?> values)
+    public static ImplicitConversion? Refused(IReadOnlyList<OperandType?> values) => Refused(values, Highest);
+
+    /// <summary>
+    /// The first of <paramref name="values"/> that a set operation can't convert to the type its column takes (<see cref="HighestInSetOperation"/>), as <see cref="Refused(IReadOnlyList{OperandType?})"/>.
+    /// </summary>
+    /// <param name="values">The types of a column's values, in the order written.</param>
+    /// <param name="ofLengths">Whether a vector beside one of another length counts (42204).</param>
+    public static ImplicitConversion? RefusedInSetOperation(IReadOnlyList<OperandType?> values, bool ofLengths = true) => Refused(values, HighestInSetOperation, ofLengths);
+
+    private static ImplicitConversion? Refused(IReadOnlyList<OperandType?> values, Func<IEnumerable<OperandType>, OperandType> highestOf, bool ofLengths = false)
     {
-        ArgumentNullException.ThrowIfNull(values);
         var known = values.OfType<OperandType>().Where(v => v.Type is not null).ToList();
         if (known.Count == 0 || values.Any(v => v is null) || VectorBesideString(values))
             return null;
-        var highest = Highest(known);
-        return known.Select(v => Refused(v, highest)).FirstOrDefault(r => r is not null);
+        var highest = highestOf(known);
+        return known.Select(v => Refused(v, highest) ?? (ofLengths && DiffersInLength(v, highest) ? new ImplicitConversion(v, highest, Dimensions) : null)).FirstOrDefault(r => r is not null);
     }
 
     /// <summary>
@@ -65,4 +76,26 @@ internal sealed record ImplicitConversion(OperandType From, OperandType To, int 
     /// </summary>
     /// <param name="types">Types, at least one, none of them a NULL literal's.</param>
     public static OperandType Highest(IEnumerable<OperandType> types) => types.OrderBy(t => t.Type?.Type.Precedence ?? 0).ThenBy(t => t.Type?.Type == BuiltInType.Vector).First();
+
+    /// <summary>Whether both are vectors, of two lengths that are known.</summary>
+    private static bool DiffersInLength(OperandType one, OperandType other) =>
+        one is { Declared: true, Type: { } a } && other is { Declared: true, Type: { } b } && a.Type == BuiltInType.Vector && b.Type == BuiltInType.Vector && a.Precision != b.Precision;
+
+    /// <summary>
+    /// The first of the highest rank in a column of a set operation: <c>json</c>, <c>xml</c>, the types of the CLR, then by the published list, with <c>varbinary(max)</c> above <c>varbinary(n)</c> and a
+    /// vector beside the second (observed: <c>SetOperationOrderObservationTests</c>). The list has <c>sql_variant</c> above <c>xml</c>, which the server doesn't. Of vectors it is the longest.
+    /// </summary>
+    /// <param name="types">Types, at least one, none of them a NULL literal's.</param>
+    public static OperandType HighestInSetOperation(IEnumerable<OperandType> types)
+    {
+        var ranked = types.OrderBy(t => t.Type is { } type ? RankInSetOperation(type) : 0).ToList();
+        return ranked[0].Type?.Type == BuiltInType.Vector ? ranked.Where(t => t.Type?.Type == BuiltInType.Vector).MaxBy(t => t.Type?.Precision) ?? ranked[0] : ranked[0];
+    }
+
+    private static int RankInSetOperation(ScalarType type) =>
+        type.Type == BuiltInType.Json ? -3
+        : type.Type == BuiltInType.Xml ? -2
+        : type.Type == BuiltInType.Vector ? 2 * (BuiltInType.VarBinary.Precedence ?? 0)
+        : type.Type.Precedence is not { } published ? -1
+        : (2 * published) - (type.IsMax && type.Type == BuiltInType.VarBinary ? 1 : 0);
 }
