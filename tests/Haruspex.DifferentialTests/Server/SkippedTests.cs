@@ -2,7 +2,9 @@ namespace Haruspex.DifferentialTests.Server;
 
 /// <summary>
 /// The tests a run on SQL Server 2022 leaves out, whole or for some rows of a theory, each with what 2022 lacks. <see cref="SqlServerFixture.NeedsAsync"/> fails
-/// a test that isn't here, on 2025 too (level 170 is asked for on 2022 alone), so that a run on 2022 leaves out no more than a reader of this list knows of. To add one, write the line the failure gives.
+/// a test that isn't here, on 2025 too (level 170 is asked for on 2022 alone), so that a run on 2022 skips no test for want of a feature that a reader of this list doesn't know of. To add one, write the line the failure gives.
+/// <para>The list doesn't hold what a test leaves out as it runs, by <c>HasAllIn</c>, <c>CanRead</c> or <c>Those</c>: a statement or a row of it that 2022 lacks. Nor does it hold the parameters of
+/// <c>sp_invoke_external_rest_endpoint</c> (<c>ExecObservationTests</c>), or the fixtures' procedures, which <see cref="OlderFixtures"/> lists.</para>
 /// </summary>
 internal static class SkippedTests
 {
@@ -228,6 +230,6 @@ internal static class SkippedTests
         ("VectorParameterObservationTests.No_alias_type_is_made_of_a_vector_and_a_table_type_s_vector_column_takes_text_with_the_same_refusals", "the type vector"),
         ("VectorParameterObservationTests.The_driver_sends_a_vector_only_as_text_of_a_string_type_long_enough_to_hold_it", "the type vector"),
         ("VectorParameterObservationTests.The_generated_schema_refuses_exactly_what_the_server_refuses_of_the_text_json_stringify_writes", "the type vector"),
-        ("XmlObservationTests.Xml_value_of_json_or_vector_is_typed_by_what_the_client_supports_and_other_types_are_refused", "the type json"),
+        ("XmlObservationTests.Xml_value_of_json_or_vector_is_typed_by_what_the_client_supports", "the type json"),
     };
 }

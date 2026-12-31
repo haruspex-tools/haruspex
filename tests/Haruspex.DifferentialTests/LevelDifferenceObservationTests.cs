@@ -83,11 +83,13 @@ public partial class LevelDifferenceObservationTests(SqlServerFixture server)
 
         // The full-text package is built for the pinned image's server, and its Dockerfile says which build that is.
         var dockerfile = await File.ReadAllTextAsync(Path.Combine(RepositoryPaths.Root, "tests", "Haruspex.DifferentialTests", "Server", "FullText", "Dockerfile"), token);
-        var expected = $"{Build().Match(dockerfile).Groups["build"].Value} {Update().Match(SqlServerFixture.Image).Groups["update"].Value} Linux";
+        var expected = server.Version == ServerVersion.V2022
+            ? "16.0.4335.5 CU28 Linux"
+            : $"{Build().Match(dockerfile).Groups["build"].Value} {Update().Match(SqlServerFixture.Image).Groups["update"].Value} Linux";
         Assert.SkipWhen(
             server.Given is not null && !observed.StartsWith(expected, StringComparison.Ordinal),
             $"The server given is another ({observed}) than the one the tests pin ({expected}), so it says nothing of the page.");
-        Assert.Equal($"{expected} 170", observed);
+        Assert.Equal($"{expected} {server.Version.TopLevel}", observed);
     }
 
     private static async Task<string> Answer(ScratchDatabase scratch, LevelDifference difference, CancellationToken token)

@@ -247,7 +247,7 @@ public class XmlTests
     [InlineData("int)", null)]
     public void Value_s_type_argument_is_read_as_a_declaration_or_not_at_all(string written, string? type) =>
         // Xml_value_is_its_type_arguments_type_and_null_where_the_path_finds_no_node, and
-        // Xml_value_of_json_or_vector_is_typed_by_what_the_client_supports_and_other_types_are_refused.
+        // Xml_value_of_json_or_vector_is_typed_by_what_the_client_supports and Xml_value_refuses_a_type_it_cannot_give.
         Assert.Equal(type, Typer.XmlValueType(written)?.Text);
 
     [Fact]

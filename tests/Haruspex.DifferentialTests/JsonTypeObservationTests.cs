@@ -153,6 +153,14 @@ public class JsonTypeObservationTests(SqlServerFixture server)
             Assert.Equal((json, "json max"), (json, await AtEveryLevel(session, TypeOf(json))));
             Assert.Equal((json, "int"), (json, await AtEveryLevel(session, TypeOf($"DATALENGTH({json})"))));
         }
+    }
+
+    [Fact]
+    public async Task Datalength_of_a_case_of_a_constructor_without_a_json_value_is_a_bigint()
+    {
+        await using var database = await server.ScratchAsync();
+        await using var session = await database.SessionAsync(TestContext.Current.CancellationToken);
+        await Answer(session, "CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY);");
 
         Assert.Equal("bigint", await AtEveryLevel(session, TypeOf("DATALENGTH(CASE WHEN t.id < 2 THEN json_object('a': t.id) END)")));
     }
@@ -291,6 +299,29 @@ public class JsonTypeObservationTests(SqlServerFixture server)
         }
     }
 
+    private const string Text = "json_object('z': 1)";
+
+    [Fact]
+    public async Task Openjson_of_a_constructor_held_as_text_gives_an_array_s_element_and_no_object_it_opens()
+    {
+        await using var database = await server.ScratchAsync();
+        await using var session = await database.SessionAsync(TestContext.Current.CancellationToken);
+
+        foreach (var (document, found) in new[]
+        {
+            (Text, "NULL"),
+            ($"json_object('k': {Text}), '$.k'", "NULL"),
+            ($"json_array({Text}), '$[0]'", "NULL"),
+            ($"json_array({Text})", """{"z":1}"""),
+        })
+        {
+            Assert.Equal((document, found), (document, await AtEveryLevel(session, $"SELECT ISNULL(CAST(o.v AS nvarchar(max)), N'NULL') FROM OPENJSON({document}) WITH (v nvarchar(max) '$' AS JSON) AS o;")));
+        }
+
+        var refused = await Assert.ThrowsAsync<SqlException>(() => Answer(session, $"SELECT o.v FROM OPENJSON({Text}) WITH (v nvarchar(max) 'strict $' AS JSON) AS o;"));
+        Assert.Equal(13608, refused.Number);
+    }
+
     [Fact]
     public async Task Openjson_gives_the_object_it_opens_as_json_only_from_the_type_json()
     {
@@ -298,7 +329,6 @@ public class JsonTypeObservationTests(SqlServerFixture server)
         await using var both = database;
         await using var open = session;
 
-        const string Text = "json_object('z': 1)";
         foreach (var (document, found) in new[]
         {
             (Text, "NULL"),
@@ -312,9 +342,6 @@ public class JsonTypeObservationTests(SqlServerFixture server)
             foreach (var declared in new[] { "nvarchar(max)", "json" })
                 Assert.Equal((document, declared, found), (document, declared, await AtEveryLevel(session, $"SELECT ISNULL(CAST(o.v AS nvarchar(max)), N'NULL') FROM OPENJSON({document}) WITH (v {declared} '$' AS JSON) AS o;")));
         }
-
-        var refused = await Assert.ThrowsAsync<SqlException>(() => Answer(session, $"SELECT o.v FROM OPENJSON({Text}) WITH (v nvarchar(max) 'strict $' AS JSON) AS o;"));
-        Assert.Equal(13608, refused.Number);
     }
 
     private const string OutOfRange = """
