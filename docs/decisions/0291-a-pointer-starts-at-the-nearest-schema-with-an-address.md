@@ -28,11 +28,16 @@ which schema a `$ref` names, the declaration that reaches it isn't used, and a w
 - **A key of `properties` named `$id`**, and what `default`, `const`, `enum` and `examples` hold, give no address.
 - **A file's own address, at its root,** moves none of the files its `$ref`s name. A relative one is the file beside it, as [decision 0156](0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md) says.
 
+**Since [decision 0302](0302-a-file-may-hold-the-schema-an-address-names.md)**, a `$ref` that names a schema its own file holds is read as that schema where that is sure. The first two cases below are now only those where it isn't.
+
 **What isn't read.** Each of these leaves a declaration unused, as a dialect haruspex doesn't read does:
 
 - A `$ref` with a file name, under a schema with its own address.
 - A `$ref` with the name of another file, in a file that holds a schema with that address. Both are resolved against the addresses around them, the root's included, and the root is a schema held too. An address in a place
-  haruspex doesn't know to be a schema counts, so that none is missed.
+  haruspex doesn't know to be a schema counts, so that none is missed. In a dialect it doesn't read, `id` counts as well as `$id`: draft 3 writes `id`.
+- The same across files: where `plan.json` holds a schema with `"$id": "part.json"` and refers to `other.json`, a `$ref` to `part.json` there may name that schema. And a file without an address has the one it was reached by
+  ([RFC 3986, section 5.1.3](https://datatracker.ietf.org/doc/html/rfc3986#section-5.1.3)), so what its own schemas and its `$ref`s name is worked out from that too. A file may still refer back to one that refers to it.
+- Up to draft 7, a `$ref` that names an address written beside another `$ref`. The draft ignores it there, but tools that bundle files write one.
 - A pointer that names nothing from the schema with the address, but does from the root. If it names nothing from either, it is an error, as before (HAR3113).
 - A pointer under an address that two schemas of the file have. `"$id": ""` and `"$id": "#"` repeat the address around them.
 - A pointer under an `$id` that is no string or no URI, that has a fragment its draft gives no meaning, or that stands where haruspex doesn't know the value to be a schema.

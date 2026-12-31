@@ -1,5 +1,3 @@
-using Haruspex.Diagnostics;
-
 namespace Haruspex.Config;
 
 /// <summary>Where a declaration's schema is: what a reference in it, or in a schema it holds, is read from.</summary>
@@ -29,9 +27,9 @@ internal sealed record SchemaPlace(SchemaDocument Document, SchemaDraft Draft, S
     /// not read) may say anything.
     /// </summary>
     /// <param name="open">The file a path names from a document, or null when there is none to read.</param>
-    /// <param name="addresses">The addresses of a document's schemas.</param>
-    public static AppliedSchemas<SchemaPlace> Applied(Func<SchemaDocument, string, SchemaDocument?> open, Func<SchemaDocument, SchemaAddresses> addresses) =>
-        new((place, _, schema) => place.In(schema), (applied, reference) => Refer(applied, reference, open, addresses));
+    /// <param name="book">The addresses of the documents' schemas.</param>
+    public static AppliedSchemas<SchemaPlace> Applied(Func<SchemaDocument, string, SchemaDocument?> open, SchemaAddressBook book) =>
+        new((place, _, schema) => place.In(schema), (applied, reference) => Refer(applied, reference, open, book), place => place.Home.Way.Key());
 
     /// <summary>The place of <paramref name="schema"/>, held by one in this.</summary>
     private SchemaPlace In(JsonObjectValue schema)
@@ -45,27 +43,29 @@ internal sealed record SchemaPlace(SchemaDocument Document, SchemaDraft Draft, S
         };
     }
 
-    private static Applied<SchemaPlace>? Refer(Applied<SchemaPlace> applied, JsonMember reference, Func<SchemaDocument, string, SchemaDocument?> open, Func<SchemaDocument, SchemaAddresses> addresses)
+    private static Applied<SchemaPlace>? Refer(Applied<SchemaPlace> applied, JsonMember reference, Func<SchemaDocument, string, SchemaDocument?> open, SchemaAddressBook book)
     {
         var place = applied.Place;
         var unknown = new Applied<SchemaPlace>(AppliedSchemas<SchemaPlace>.Unknown, place);
-        if (reference is not { Name: "$ref", Value: JsonStringValue { Value: var target } })
+        if (reference is not { Name: "$ref", Value: JsonStringValue { Value: var target } written })
             return unknown;
         var (location, fragment) = SchemaAddresses.Split(target);
         var (document, from) = (place.Document, place.Home);
-        if (location.Length > 0)
+        if (book.Find(from, document, written, place.Draft, f => f) is { } match)
         {
-            var name = Uri.UnescapeDataString(location);
-            if (DeclaredSchema.IsRemote(location) || SharePath.Is(name) || from.Inside)
+            if (match.Held is not { } held)
                 return unknown;
-            var file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(document.File) ?? "", name));
-            if ((!SchemaDialects.IsOpenApi(place.Draft) && addresses(document).Holds(location, file == Path.GetFullPath(document.File))) || open(document, file) is not { } loaded)
+            from = held;
+        }
+        else if (location.Length > 0)
+        {
+            if (from.Inside || SchemaAddressBook.Beside(document, location) is not { } file || open(document, file) is not { } loaded)
                 return unknown;
-            (document, from) = (loaded, SchemaHome.Of(loaded, place.Draft));
+            (document, from) = (loaded, from.On(loaded, location, place.Draft));
         }
 
         if (from.Doubt is not null
-            || (!SchemaDialects.IsOpenApi(from.Draft) && addresses(document).Shared(from.Address))
+            || (!SchemaDialects.IsOpenApi(from.Draft) && book.Shares(from))
             || JsonPointer.Resolve(from.Value, "", fragment) is not var (value, _)
             || SchemaDialects.Around(document, from, Uri.UnescapeDataString(fragment)) is not (var draft, null, { } home))
         {

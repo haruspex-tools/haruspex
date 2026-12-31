@@ -20,6 +20,7 @@ public class NameComparisonTests
     private const string Documents = "a name in two documents, or in one, already settled by the run that wrote it";
     private const string Elsewhere = "a name of another database or the system's, whose spellings are gathered into one node of the graph: none is of an object that is defined";
     private const string Encoding = "an encoding's name, in an XML declaration";
+    private const string Escape = "the two digits of an escape in a URL, written one way";
     private const string Files = "a path, a package's or a file's name, or a name of MSBuild's";
     private const string Guarded = "a name in a namespace HAR1022 keeps free of pairs that differ only in case, or a list that is unknown or refused where two do";
     private const string Http = "a URL's scheme or host, a method or a media type";
@@ -61,6 +62,7 @@ public class NameComparisonTests
         ["Haruspex.Config/ParameterDeclarationCheck.cs"] = (1, Asked),
         ["Haruspex.Config/ProcedureSelection.cs"] = (1, Asked),
         ["Haruspex.Config/ResultsAnnotations.cs"] = (2, Asked),
+        ["Haruspex.Config/SchemaAddresses.cs"] = (1, Escape),
         ["Haruspex.Emit.Mssql/Planning/FunctionPlanner.cs"] = (2, System),
         ["Haruspex.Ir/IrClaimText.cs"] = (1, Documents),
         ["Haruspex.Ir/IrClrTypes.cs"] = (3, Documents),

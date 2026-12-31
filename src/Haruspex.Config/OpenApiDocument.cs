@@ -10,6 +10,12 @@ internal sealed record OpenApiDocument(string Key, JsonValue Root, bool Is30)
     /// </summary>
     private static readonly string[] Dialects = ["https://json-schema.org/draft/2020-12/schema", "https://spec.openapis.org/oas/3.1/dialect/base"];
 
+    /// <summary>How it was reached; null for one the config file names.</summary>
+    public SchemaWay? Reached { get; init; }
+
+    /// <summary>How it was reached.</summary>
+    public SchemaWay Way => Reached ?? SchemaWay.To(Key, Root);
+
     /// <summary>Why its schemas can't be read; null when they can. An OpenAPI 3.1 document names its dialect in <c>jsonSchemaDialect</c>, a schema file in <c>$schema</c>.</summary>
     public string? DialectProblem { get; init; }
 

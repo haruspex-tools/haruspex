@@ -166,6 +166,9 @@ public static class ConfigCodes
     /// <summary>A <c>$schema</c> that names a dialect of JSON Schema haruspex doesn't read, so the declaration that reaches it isn't used.</summary>
     public static DiagnosticCode UnreadDialect { get; } = new(3153, Warning, "A dialect or an address of JSON Schema haruspex doesn't read");
 
+    /// <summary>A <c>$ref</c> that names a schema its own file holds, where another schema is in the file of that name.</summary>
+    public static DiagnosticCode HeldBesideFile { get; } = new(3154, Warning, "A file that isn't read, since the schema that refers to it holds one with its address");
+
     /// <summary>A schema key that names no schema of the project.</summary>
     public static DiagnosticCode NoSuchSchema { get; } = new(4001, Error, "A schema the project doesn't have");
 

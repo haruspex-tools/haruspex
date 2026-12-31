@@ -216,6 +216,7 @@ examples of what 0.1.0 does, not all of it:
 - **Text converted to a `char` or `nchar` it doesn't fill** is no longer read as known text, in a URL or in JSON put together as text. `'{"tier":"' + CAST('x' AS char(3)) + '"}'` was typed as `"x"`, and holds `x` and two spaces.
 - **A key of a REST response that its document says is `writeOnly`** is optional wherever the document says so: in a branch of an `anyOf`, under `then` or in `patternProperties`, for example. Before, only the key's own schema,
   what its `$ref` names and an `allOf` were read, so such a key was always there, and a reply without it failed the generated validator.
+- **A REST response whose `unlisted` schema has a `$recursiveRef`** in a place where it may say that a key is `writeOnly`, such as `patternProperties` or `then`, is unknown. Before, the key was typed as always there, and a reply may leave it out.
 - **A REST response whose schema is in another dialect of JSON Schema** than 2020-12 or OpenAPI 3.1's own is unknown, wherever the dialect is named: in the `jsonSchemaDialect` of any document read, or in a `$schema`. Before,
   only the service's document was looked at. One that names OpenAPI 3.1's own dialect was unknown and now has its type.
 - **A JSON Schema you declare is read by the draft its `$schema` names** ([decision 0289](decisions/0289-a-schema-is-read-by-the-draft-it-names.md)). Before, every file was read as 2020-12.
@@ -228,6 +229,10 @@ examples of what 0.1.0 does, not all of it:
   - **Where a `$ref` may name either of two schemas**, the declaration isn't used ([HAR3153](diagnostics/HAR3153.md)). The case you are most likely to meet is a schema in an OpenAPI 3.1 document's `components` that has an `$id`,
     and `$ref`s that start at `#/components`. Remove the `$id`.
     Another is a draft 4 schema that a tool generated, where each property has an `id` such as `/properties/a`. A `$ref` to `#/definitions/s` under one names nothing by draft 4's rules. Remove each such `id`.
+  - **A `$ref` to the address of a schema in the same file** reads that schema ([decision 0302](decisions/0302-a-file-may-hold-the-schema-an-address-names.md)), so a bundled schema can be declared as it is. Before, a URL was an error (HAR3112), and a
+    file's name was read from the file beside. **So a type may change though none of your files did**, where the two differ. A warning says so then ([HAR3154](diagnostics/HAR3154.md)).
+    **And a run that passed may fail**: a declaration that was left unused with a warning is read now, and what is wrong in it is an error, such as schemas that refer to each other ([HAR3114](diagnostics/HAR3114.md)).
+  - **Where files refer to each other**, a `$ref` may name a schema that an earlier file holds. Before, the file of that name was read, with no warning. Now the declaration isn't used, and a service's response is unknown.
   - **In a service's document and its `unlisted`**, a `$ref` with the name of a file makes the response unknown where the same document holds a schema with that address.
 - **A schema you declare from an OpenAPI document is read by that document's version** ([decision 0291](decisions/0291-a-pointer-starts-at-the-nearest-schema-with-an-address.md)). Before, it was read as JSON Schema 2020-12.
   - **`nullable: true` in OpenAPI 3.0 now allows null**, so a type that was never null may be. **It can also stop a run that passed**, where haruspex can't type a null:

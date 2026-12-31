@@ -295,7 +295,7 @@ public class ConfigCliTests
 
         Assert.Equal(2, exitCode);
         Assert.Equal("", output);
-        Assert.Equal("schemas/name.schema.json:1:11: error HAR3112: $ref: refers to https://example.com/name.json, which is not a local file: haruspex never fetches a schema, so keep a copy beside this one and refer to it.\n", error);
+        Assert.Equal("schemas/name.schema.json:1:11: error HAR3112: $ref: refers to https://example.com/name.json, which is not a local file: haruspex never fetches a schema, so keep a copy beside this one and refer to it, or put it in this one with that \"$id\".\n", error);
     }
 
     [Fact]

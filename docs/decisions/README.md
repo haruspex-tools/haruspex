@@ -264,6 +264,7 @@ no record was deleted to make them.
 | [0298](0298-a-warning-names-the-error-of-each-version.md) | 31 Dec 2026 | A warning names the error of each version where 2022 and 2025 differ |
 | [0299](0299-sp-droptype-takes-away-dbo-s-type-of-the-name.md) | 31 Dec 2026 | `sp_droptype` takes away `dbo`'s type of the name |
 | [0300](0300-a-string-literal-with-collate-keeps-its-type.md) | 31 Dec 2026 | A string literal with COLLATE keeps its type |
+| [0302](0302-a-file-may-hold-the-schema-an-address-names.md) | 31 Dec 2026 | A file may hold the schema an address names |
 | [0304](0304-a-claim-covers-only-the-strings-calls-and-names-that-meet.md) | 31 Dec 2026 | A claim covers only the strings, calls and names that meet |
 
 ## Writing a record

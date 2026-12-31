@@ -160,6 +160,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR3151](HAR3151.md) | warning | A keyword haruspex doesn't check |
 | [HAR3152](HAR3152.md) | warning | A keyword ignored beside a reference |
 | [HAR3153](HAR3153.md) | warning | A dialect or an address of JSON Schema haruspex doesn't read |
+| [HAR3154](HAR3154.md) | warning | A file that isn't read, since the schema that refers to it holds one with its address |
 
 ## Applying the config file
 

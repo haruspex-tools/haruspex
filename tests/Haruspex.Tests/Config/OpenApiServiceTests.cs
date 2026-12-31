@@ -194,6 +194,41 @@ public class OpenApiServiceTests
         Assert.Equal(presence, Code(declared).Presence);
     }
 
+    /// <summary>A service's schema that names one its file holds by a URL stays unknown, and nothing is fetched to say so: no such host exists.</summary>
+    [Fact]
+    public void An_unlisted_schema_that_names_one_it_holds_by_a_url_is_unknown_and_nothing_is_fetched() =>
+        Assert.Contains(
+            "is the address of a schema in the same file too, and haruspex doesn't choose",
+            Unlisted("""{ "$defs": { "x": { "$id": "https://plans.invalid/x.json", "type": "string" } }, "$ref": "https://plans.invalid/x.json" }""").Unknown,
+            StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("""{ "$defs": { "x": { "$id": "g.json" } }, "$ref": "h.json" }""", "{ \"$ref\": \"g.json\" }", "gateway.json")]
+    [InlineData("""{ "$id": "https://plans.example/gateway.json", "$ref": "h.json" }""", """{ "$defs": { "x": { "$id": "https://plans.example/g.json" } }, "$ref": "g.json" }""", "the same file")]
+    public void An_unlisted_schema_that_reaches_a_file_named_by_the_address_of_one_on_the_way_is_unknown(string schema, string h, string where) =>
+        Assert.Contains($"{where} too, and haruspex doesn't choose", Unlisted(schema, ("h.json", h), ("g.json", """{ "type": "string" }""")).Unknown, StringComparison.Ordinal);
+
+    /// <summary>
+    /// A reference haruspex doesn't follow may apply a schema that says a key is only written: here 2019-09's <c>$recursiveRef</c> applies the root to
+    /// <c>code</c>, and the root says so, so that a reply leaves the key out.
+    /// </summary>
+    [Theory]
+    [InlineData("\"patternProperties\": { \"^c\": { \"KEYWORD\": \"#\" } }")]
+    [InlineData("\"if\": true, \"then\": { \"properties\": { \"code\": { \"KEYWORD\": \"#\" } } }")]
+    [InlineData("\"allOf\": [{ \"if\": { \"properties\": { \"code\": { \"KEYWORD\": \"#\" } } } }]")]
+    public void A_reference_not_followed_in_unlisted_that_may_say_a_key_is_only_written_leaves_it_unknown(string applies)
+    {
+        string Schema(string keyword) => $$"""
+            { "$schema": "{{Draft201909}}", "writeOnly": true, "anyOf": [{ "type": "string" }, { "type": "object", "required": ["in"], "properties": {
+                "in": { "type": "object", "required": ["code"], "properties": { "code": { "type": "string" } }, {{applies.Replace("KEYWORD", keyword, StringComparison.Ordinal)}} } } }] }
+            """;
+
+        Assert.Contains("\"$recursiveRef\"", Unlisted(Schema("$recursiveRef")).Unknown, StringComparison.Ordinal);
+        Assert.Contains("\"$dynamicRef\"", Unlisted(Schema("$dynamicRef")).Unknown, StringComparison.Ordinal);
+        if (!applies.StartsWith("\"allOf\"", StringComparison.Ordinal))
+            Assert.Equal(IrPresence.Optional, Code(Unlisted(Schema("$ref"))).Presence);
+    }
+
     [Theory]
     [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "type": "object", "properties": { "code": { "const": "x" } } }""", "\"const\" at schemas/gateway.json#/properties/code is no keyword of draft 4")]
     [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "type": "object", "properties": { "code": true } }""", "schemas/gateway.json#/properties/code is true, which draft 4 has")]
