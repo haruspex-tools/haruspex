@@ -620,6 +620,8 @@ examples of what 0.1.0 does, not all of it:
 - **A procedure, function or trigger that uses a variable it doesn't declare**, such as `CREATE PROCEDURE dbo.p AS SELECT @total AS total`, was given a type, though SQL Server refuses to create it (137, or 1087 for a table
   variable). Now what reads it is unknown, with a warning ([HAR2109](diagnostics/HAR2109.md)). A variable read in the `DECLARE` that declares it, such as `DECLARE @a int = 1, @b int = @a`, is refused too. Declare it in a statement before
   ([decision 0296](decisions/0296-a-module-is-refused-for-the-error-sql-server-gives-first.md)).
+- **A module that declares a variable as `text`, `ntext` or `image`**, such as `DECLARE @note text`, was given a type too, though SQL Server refuses to create it (2739). Now what reads it is unknown, with a warning
+  ([HAR2109](diagnostics/HAR2109.md)). Declare it as `varchar(max)`, `nvarchar(max)` or `varbinary(max)`. A query file that declares one gets the warning as well.
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

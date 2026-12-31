@@ -140,11 +140,19 @@ public sealed partial class Binder
     /// </summary>
     /// <param name="module">The module, or null for a query file.</param>
     /// <param name="text">Its body, a view's or inline function's query, or the file's statements.</param>
+    /// <param name="created">Whether SQL Server surely creates a type it names, before it.</param>
     /// <param name="refused">Whether SQL Server surely refuses to create a type of the project.</param>
-    public FoundRefusal? RefusedForADeclaredType(SchemaObject? module, TSqlFragment text, Func<UserType, bool> refused)
+    /// <remarks>
+    /// A variable declared as <c>text</c>, <c>ntext</c> or <c>image</c>, or as an alias of one, is refused there too (2739), by its place among the variables and before a table variable's
+    /// columns, whose place is the last (observed: <c>RefusedVariableTypeObservationTests</c>).
+    /// </remarks>
+    public FoundRefusal? RefusedForADeclaredType(SchemaObject? module, TSqlFragment text, Func<SchemaObject, bool> created, Func<UserType, bool> refused)
     {
         ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(created);
         ArgumentNullException.ThrowIfNull(refused);
+        if (LongVariable(module, text, created, refused) is { } variable)
+            return new FoundRefusal(variable, Sure: true);
         var written = new TypesWritten();
         text.Accept(written);
         return (module is null ? [] : TypesOf(module)).Where(t => t is { Kind: SqlTypeKind.Named }).OfType<SqlType>().Select(t => SchemaRules.FindUserType(Model, t))
@@ -177,6 +185,52 @@ public sealed partial class Binder
             && NamesOnlyTheProject(text, module as Trigger, named => (named is UserType other && refused(other)) || created(named), rowsetsFound: module is View or InlineFunction,
                 given: module is TableFunction { Returns: var returns } ? [.. returns.Columns.Select(c => c.Name)] : null)
             ? OfAType(type, 243, more) : null;
+    }
+
+    /// <summary>The first variable declared as a type no variable has (2739); null where there is none, or a type before it is refused.</summary>
+    private ModuleRefusal? LongVariable(SchemaObject? module, TSqlFragment text, Func<SchemaObject, bool> created, Func<UserType, bool> refused)
+    {
+        var declared = new VariablesDeclared();
+        text.Accept(declared);
+        if (declared.Elements.Count == 0)
+            return null;
+
+        // A function's returned table is looked at after its variables, and a scalar function can't return a long type (2733).
+        List<SqlType?> before = module is null ? [] : [.. TypesOf(module).Take(module is TableFunction { Parameters.Count: var parameters } ? parameters : int.MaxValue)];
+        if (before.Any(IsRefused))
+            return null;
+        var isAfterAnother = !before.All(IsTaken) || (module is ScalarFunction scalar && IsLong(scalar.Returns));
+        foreach (var element in declared.Elements)
+        {
+            var type = SyntaxReader.Type(element.DataType, search.Own);
+            if (IsRefused(type))
+                return null;
+            if (IsLong(type))
+            {
+                var why = ModuleRefusal.LongVariable(element.VariableName.Value, FragmentText.OneLine(element.DataType));
+                return isAfterAnother ? why.AfterAnother() : why;
+            }
+
+            isAfterAnother |= !IsTaken(type);
+        }
+
+        return null;
+
+        bool IsRefused(SqlType? type) => type is { Kind: SqlTypeKind.Named } && SchemaRules.FindUserType(Model, type) is { } found && refused(found);
+
+        bool IsLong(SqlType? type) => type is not null && ScalarType.Of(type is { Kind: SqlTypeKind.Named } && SchemaRules.FindUserType(Model, type) is AliasType alias ? alias.BaseType : type) is { Type: var one }
+            && one.IsAnyOf(BuiltInType.Text, BuiltInType.NText, BuiltInType.Image);
+
+        // One that isn't there, or whose length, precision or XML schema collection may be wrong, is refused where it stands.
+        bool IsTaken(SqlType? type) => TypesCreated([type], created) && type is not { Collection: not null } && (type is null || ScalarType.Of(type) is not { } known || SurelyCreatedTable.HasValidArguments(known));
+    }
+
+    /// <summary>Each variable a text declares, but for a table variable, in its order.</summary>
+    private sealed class VariablesDeclared : TSqlFragmentVisitor
+    {
+        public List<DeclareVariableElement> Elements { get; } = [];
+
+        public override void Visit(DeclareVariableElement node) => Elements.Add(node);
     }
 
     private static FoundRefusal OfAType(UserType type, int error, IReadOnlyList<PlacedRefusal>? more = null) => new(

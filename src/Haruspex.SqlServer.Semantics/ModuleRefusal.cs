@@ -241,6 +241,12 @@ public sealed partial record ModuleRefusal(string Why, string Remedy)
         $"it uses the {(isTable ? "table variable" : "variable")} {name} {(isLater ? "before the end of its DECLARE" : "without declaring it")}, which SQL Server refuses (error {(isTable ? "1087" : "137")})",
         isLater ? "declare it in a statement before that" : "declare it, or write the name of one it declares");
 
+    /// <summary>What refuses a module for a variable of a type no variable has.</summary>
+    /// <param name="name">The variable.</param>
+    /// <param name="type">Its type as it is written.</param>
+    public static ModuleRefusal LongVariable(string name, string type) =>
+        new($"it declares {name} as {type}, a type SQL Server refuses a variable of (error 2739)", "declare it as varchar(max), nvarchar(max) or varbinary(max)");
+
     /// <summary>What refuses a module, as SQL Server parses it, for a <c>FOR BROWSE</c> (<see cref="BrowseClause"/>).</summary>
     /// <param name="place">What is wrong with where it stands, such as <c>closes a cursor's query</c>.</param>
     /// <param name="error">The error the server gives there.</param>
