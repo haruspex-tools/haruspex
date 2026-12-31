@@ -94,6 +94,20 @@ public class OtherModulesTests
     public void A_call_whose_schema_is_not_written_may_be_of_the_caller_s() =>
         Assert.Contains(Any, GraphText.From(Graph("CREATE PROCEDURE apiary.move AS EXEC [$(Ledger)]..post;", "CREATE PROCEDURE dbo.post AS RETURN;\nGO\nCREATE PROCEDURE own.post AS RETURN;"), "apiary.move"));
 
+    // The other database's own table of the name, and its trigger, are not what the view reads (docs/decisions/0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md).
+    [Fact]
+    public void A_write_through_a_view_of_a_name_the_server_keeps_there_is_of_the_server_s_view()
+    {
+        var graph = Graph(
+            Hives + "\nGO\nCREATE VIEW apiary.far AS SELECT o.id FROM [$(Ledger)].dbo.sysobjects AS o;\nGO\nCREATE PROCEDURE apiary.tidy AS DELETE apiary.far;",
+            "CREATE TABLE dbo.sysobjects (id int NOT NULL);\nGO\nCREATE TRIGGER dbo.noted ON dbo.sysobjects AFTER DELETE AS DELETE apiary_db.apiary.hive;");
+
+        var lines = GraphText.From(graph, "apiary.tidy");
+
+        Assert.Contains("apiary.tidy writes (delete) [$(Ledger)].sys.sysobjects? through apiary.far", lines);
+        Assert.DoesNotContain(lines, l => l.Contains("apiary.hive", StringComparison.Ordinal) || l.Contains("dbo.sysobjects", StringComparison.Ordinal));
+    }
+
     // The write here goes on as one that the project's own statement makes does.
     [Fact]
     public void A_write_here_reaches_what_a_view_and_a_synonym_stand_for()

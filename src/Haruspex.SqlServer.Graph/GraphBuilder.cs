@@ -610,7 +610,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
 
         // What it is made of that the project doesn't define: another database's table, or one that only a statement makes.
         foreach (var source in sources.Where(s => s.Meaning.Kind != MeaningKind.System))
-            Outside(body, name, source, through, isSure: false);
+            Outside(body, name, names.OfServer(source), through, isSure: false);
 
         void Follow(SchemaObject under, bool isUnder)
         {
