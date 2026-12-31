@@ -74,6 +74,14 @@ public sealed partial record ModuleRefusal(string Why, string Remedy)
     [GeneratedRegex(@"\(error ([^()]*)\)")]
     private static partial Regex NamedError();
 
+    /// <summary>
+    /// What a warning says after <c>error</c> where SQL Server 2022 and 2025 refuse the same thing with different numbers, so that it is right on either: <c>198 on SQL Server 2022, 16907 on 2025</c>
+    /// (decision 0298).
+    /// </summary>
+    /// <param name="on2022">2022's error, or the few it may be, as in <c>102 or 222</c>.</param>
+    /// <param name="on2025">2025's error.</param>
+    public static string ByVersion(string on2022, int on2025) => string.Create(CultureInfo.InvariantCulture, $"{on2022} on SQL Server 2022, {on2025} on 2025");
+
     /// <summary>The reason, naming the object, as a warning and every reader of the object give it.</summary>
     /// <param name="name">The object's name, or a query file's path.</param>
     /// <param name="kind"><c>view</c>, <c>function</c>, <c>procedure</c>, <c>trigger</c>, or <c>file</c> for a query file.</param>
@@ -250,7 +258,7 @@ public sealed partial record ModuleRefusal(string Why, string Remedy)
     /// <summary>What refuses a module, as SQL Server parses it, for a <c>FOR BROWSE</c> (<see cref="BrowseClause"/>).</summary>
     /// <param name="place">What is wrong with where it stands, such as <c>closes a cursor's query</c>.</param>
     /// <param name="error">The error the server gives there.</param>
-    public static ModuleRefusal Browse(string place, int error) => new($"its FOR BROWSE {place}, which SQL Server refuses (error {error})", "remove FOR BROWSE");
+    public static ModuleRefusal Browse(string place, string error) => new($"its FOR BROWSE {place}, which SQL Server refuses (error {error})", "remove FOR BROWSE");
 
     /// <summary>What refuses a module, as SQL Server parses it, for a subquery where none may be (<see cref="MisplacedSubquery"/>).</summary>
     /// <param name="clause">What holds it, such as <c>PRINT</c>.</param>

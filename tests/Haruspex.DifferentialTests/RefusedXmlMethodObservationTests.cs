@@ -157,7 +157,8 @@ public class RefusedXmlMethodObservationTests(SqlServerFixture server)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        await using var session = await Created(scratch, 170);
+        var level = await server.TopLevelAsync();
+        await using var session = await Created(scratch, level);
         await using var name = session.Command("SELECT DB_NAME();");
         var alias = "[" + (string)await name.ExecuteScalarAsync(token) + "]";
         foreach (var batch in new[]
@@ -175,7 +176,7 @@ public class RefusedXmlMethodObservationTests(SqlServerFixture server)
         string[] calls = ["x.value('/a', 'int')", "x.value()", "x.value('/a', 'xml')", "x.value(1, 2)", "x.exist()", "x.exist(1)", "x.query()", "x.query('/a', 'b')", "x.modify('a')", "x.other()", "n.exist('/a')"];
         List<string> statements = [.. calls.Select(c => $"SELECT {alias}.{c} AS z FROM dbo.g AS {alias};")];
         var errors = await First(session, statements);
-        var said = Said(statements, 170);
+        var said = Said(statements, level);
 
         Assert.Equal([.. Enumerable.Repeat("327", 8), null, null, null], errors);
         Assert.All(said.Take(8), c => Assert.True(c is { Hedged: true }));
@@ -183,8 +184,12 @@ public class RefusedXmlMethodObservationTests(SqlServerFixture server)
 
         // One that needs no name but the column's own is the method's.
         List<string> bracketed = [.. calls.Take(8).Select(c => $"SELECT ({alias}.x){c[1..]} AS z FROM dbo.g AS {alias};")];
-        Assert.Equal(await First(session, bracketed), Said(bracketed, 170).Select(c => c is { Hedged: false } ? c.Error : null));
+        Assert.Equal(await First(session, bracketed), Said(bracketed, level).Select(c => c is { Hedged: false } ? c.Error : null));
     }
+
+    /// <summary>Whether the type a <c>value()</c> names is one that the server lacks, 2022 being asked, which refuses the name before the path (9500).</summary>
+    private bool IsOfNewerType(string statement) =>
+        (!server.Has(ServerFeature.JsonType) && statement.Contains("'json'", StringComparison.Ordinal)) || (!server.Has(ServerFeature.VectorType) && statement.Contains("'vector(", StringComparison.Ordinal));
 
     /// <summary>
     /// Compares each statement in a procedure of its own: a plain error is the first the server gives, a hedged one is of a module it refuses, and each of <paramref name="expected"/> is said
@@ -200,7 +205,7 @@ public class RefusedXmlMethodObservationTests(SqlServerFixture server)
         var errors = await First(session, statements);
         var said = Said(statements, level, Collection);
 
-        var wrong = statements.Select((s, i) => (Statement: s[Declared.Length..], Said: said[i], First: errors[i])).Where(c => c.Said is { } claim && !Holds(claim, c.First))
+        var wrong = statements.Select((s, i) => (Statement: s[Declared.Length..], Said: said[i], First: errors[i])).Where(c => c.Said is { } claim && !Holds(claim, c.First) && !(IsOfNewerType(c.Statement) && c.First == "9500"))
             .Select(c => $"{c.First} but said {c.Said!.Error}: {c.Statement}").ToList();
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));
         Assert.Empty(expected.Except(said.OfType<Claim>().Where(c => !c.Hedged).Select(c => c.Error)));

@@ -21,12 +21,17 @@ neither ([decision 0293](decisions/0293-a-claim-is-made-only-if-it-holds-on-sql-
 | `JSON_MODIFY` at an index of an object, `'$.o[0]'` | the document as it was | a key called `$` is written | unknown |
 | `DATEADD` with a number past `int`, with `ANSI_WARNINGS` and `ARITHABORT` off | an error (517) | NULL | may be NULL, unless the number always fits an `int` |
 
-Both versions refuse these, 2022 with another error. A warning of haruspex's names the error 2025 gives:
+Both versions refuse these, 2022 with another error. A message that names the error gives both
+([decision 0298](decisions/0298-a-warning-names-the-error-of-each-version.md)):
 
-| Construct | 2025 | 2022 |
-|---|---|---|
-| `FOR BROWSE` after the set operation of a cursor's query ([HAR2109](diagnostics/HAR2109.md)) | 16907 | 198 |
-| A key declared `NOT ENFORCED` | 40514 | 102 or 156 |
+| Construct | 2025 | 2022 | haruspex |
+|---|---|---|---|
+| `FOR BROWSE` after the set operation of a cursor's query | 16907 | 198 | names both ([HAR2109](diagnostics/HAR2109.md)) |
+| An alias type of `json` | 13657 | 222 | names both (HAR2109) |
+| An alias type of `vector` | 42212 | 222, or 102 for `vector(3, float32)` | names both (HAR2109) |
+| A key declared `NOT ENFORCED` | 40514 | 102 or 156 | names neither |
+| `DATEADD` with a `float` past its range | 8115 | 232 | names neither |
+| `last` or a list of indexes in a JSON path | 13660 | 13607 | names neither |
 
 2022 also lacks two things that haruspex lists. No collation there is of version 160. Its `sp_invoke_external_rest_endpoint` has no `@retry_count`, and a call of it
 gave 2813, no such procedure.

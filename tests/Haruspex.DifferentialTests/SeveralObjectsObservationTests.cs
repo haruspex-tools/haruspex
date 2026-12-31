@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Haruspex.DifferentialTests.Server;
 
 namespace Haruspex.DifferentialTests;
@@ -184,6 +185,7 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, N'\ta') AS j", "", 13607)]
     public async Task A_call_with_a_path_or_a_separator_it_can_t_take_never_gives_a_row(string query, string? overNulls, int? error)
     {
+        await server.NeedsAnyInAsync(query);
         const string Create = "CREATE TABLE #text (id int NOT NULL PRIMARY KEY, s nvarchar(99) NULL); INSERT #text VALUES (1, NULL), (2, NULL);";
         var nulls = await ObservedCall.Run(server, [], $"{Create} {query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", errorsAsMessages: false);
         if (overNulls is null)
@@ -207,6 +209,9 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     [InlineData("$. a")]
     public async Task White_space_in_a_path_is_no_error(string path)
     {
+        // 2022 takes white space about the path alone, not inside it.
+        if (Regex.IsMatch(path, @"\$\s+\.|\.\s"))
+            await server.NeedsAsync(ServerFeature.JsonPathBlank);
         var observed = await ObservedCall.Run(server, [], $"SELECT i.id FROM (VALUES (1), (2)) AS i (id) CROSS APPLY OPENJSON(N'{{\"a\":{{\"b\":1}}}}', N'{path}') AS j ORDER BY i.id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", errorsAsMessages: false);
 
         Assert.EndsWith(""": {"id":1},{"id":2}""", observed.ToString(), StringComparison.Ordinal);
@@ -262,6 +267,7 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     [InlineData("REGEXP_SPLIT_TO_TABLE(i.name, 'a', NULL)")]
     public async Task A_null_pattern_or_flags_give_no_row(string call)
     {
+        await server.NeedsAnyInAsync(call);
         var observed = await ObservedCall.Run(server, [], $"SELECT i.id FROM (VALUES (1, N'a'), (2, N'ba')) AS i (id, name) CROSS APPLY {call} AS j FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", errorsAsMessages: false);
 
         Assert.Null(observed.Error);

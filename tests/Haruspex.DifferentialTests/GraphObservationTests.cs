@@ -52,7 +52,8 @@ public class GraphObservationTests(SqlServerFixture server)
         {
             var from = GraphReach.Id((string)row[1]!, (string)row[2]!, (string)row[0]!);
             var (schema, name) = ((string?)row[4], (string)row[5]!);
-            if (IsNoObject(schema, name))
+            // A function that 2022 lacks is a name like any other there.
+            if (IsNoObject(schema, name) || (schema is null && ServerFeature.Functions.TryGetValue(name, out var newer) && !server.Has(newer)))
                 continue;
             if (Of(from) is not { } graph)
             {
@@ -227,7 +228,7 @@ public class GraphObservationTests(SqlServerFixture server)
         var token = TestContext.Current.CancellationToken;
         await using var database = await server.ScratchAsync();
         foreach (var fixture in Fixture.All.Where(f => f.IsDeployed))
-            await database.DeployAsync(fixture.Database);
+            await database.DeployAsync(fixture.Database, server.Refused(fixture.Name));
         await using var session = await database.SessionAsync(token);
         var objects = await Rows(session, "SELECT SCHEMA_NAME(o.schema_id), o.name, RTRIM(o.type) FROM sys.objects AS o WHERE o.type IN ('U', 'V', 'P', 'FN', 'IF', 'TF', 'SN') AND o.is_ms_shipped = 0 ORDER BY 1, 2;");
         var arguments = (await Rows(session, "SELECT OBJECT_SCHEMA_NAME(p.object_id), OBJECT_NAME(p.object_id), p.name FROM sys.parameters AS p JOIN sys.procedures AS o ON o.object_id = p.object_id WHERE p.is_readonly = 0 AND p.name <> '';"))

@@ -75,10 +75,16 @@ public partial class ParameterTests
         "its column hint, of the type vector(3,float64), whose base type SQL Server doesn't know (195), so no database holds it")]
     [InlineData(
         "CREATE TYPE shop.doc FROM json;\nGO\nCREATE TYPE shop.probe_list AS TABLE (probe_id int NOT NULL, d shop.doc NULL);",
-        "its column d, of the alias type shop.doc of json, which SQL Server refuses to create (13657), so no database holds it")]
+        "its column d, of the alias type shop.doc of json, which SQL Server refuses to create (error 222 on SQL Server 2022, 13657 on 2025), so no database holds it")]
     [InlineData(
         "CREATE TYPE shop.near FROM vector(3);\nGO\nCREATE TYPE shop.probe_list AS TABLE (probe_id int NOT NULL, v shop.near NULL);",
-        "its column v, of the alias type shop.near of vector(3), which SQL Server refuses to create (42212), so no database holds it")]
+        "its column v, of the alias type shop.near of vector(3), which SQL Server refuses to create (error 102 or 222 on SQL Server 2022, 42212 on 2025), so no database holds it")]
+    [InlineData(
+        "CREATE TYPE shop.near FROM vector(3, float16);\nGO\nCREATE TYPE shop.probe_list AS TABLE (probe_id int NOT NULL, v shop.near NULL);",
+        "its column v, of the alias type shop.near of vector(3,float16), which SQL Server refuses to create, so no database holds it")]
+    [InlineData(
+        "CREATE TYPE shop.near FROM vector(1999);\nGO\nCREATE TYPE shop.probe_list AS TABLE (probe_id int NOT NULL, v shop.near NULL);",
+        "its column v, of the alias type shop.near of vector(1999), which SQL Server refuses to create, so no database holds it")]
     [InlineData(
         "CREATE TYPE shop.probe_list AS TABLE (probe_id int NOT NULL, j json NULL, n AS (JSON_VALUE(j, '$.n')));",
         "a computed column, n, so no row can be sent in it (error 271, even for none)")]

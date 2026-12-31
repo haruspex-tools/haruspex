@@ -33,22 +33,20 @@ public static class BrowseClause
         public override void Visit(CursorDefinition node)
         {
             // Found before its SELECT is visited, whose own refusal is at the same place and so isn't taken.
+            // On a set operation 2022 gives what it gives of a statement's own (observed: An_unread_cte_or_for_browse_is_refused_in_every_kind_that_holds_the_statement).
             if (node.Select is not null)
-                Statement(node.Select, ModuleRefusal.Browse("closes a cursor's query", 16907));
+                Statement(node.Select, ModuleRefusal.Browse("closes a cursor's query", Unwrapped(node.Select) is BinaryQueryExpression ? ModuleRefusal.ByVersion("198", 16907) : "16907"));
         }
 
         public override void Visit(SelectStatement node)
         {
             if (!statements)
                 return;
-            var query = node.QueryExpression;
-            while (query is QueryParenthesisExpression parenthesis)
-                query = parenthesis.QueryExpression;
-            Statement(node, query switch
+            Statement(node, Unwrapped(node) switch
             {
-                BinaryQueryExpression => ModuleRefusal.Browse("closes a set operation", 198),
-                _ when node.Into is not null => ModuleRefusal.Browse("closes a SELECT INTO", 171),
-                QuerySpecification specification when specification.SelectElements.Any(e => e is SelectSetVariable) => ModuleRefusal.Browse("closes a SELECT that sets a variable", 114),
+                BinaryQueryExpression => ModuleRefusal.Browse("closes a set operation", "198"),
+                _ when node.Into is not null => ModuleRefusal.Browse("closes a SELECT INTO", "171"),
+                QuerySpecification specification when specification.SelectElements.Any(e => e is SelectSetVariable) => ModuleRefusal.Browse("closes a SELECT that sets a variable", "114"),
                 _ => null,
             });
         }
@@ -56,7 +54,16 @@ public static class BrowseClause
         public override void Visit(QueryExpression node)
         {
             if (!ofStatements.Contains(node))
-                Add(node, ModuleRefusal.Browse("isn't on a SELECT statement of its own", 176));
+                Add(node, ModuleRefusal.Browse("isn't on a SELECT statement of its own", "176"));
+        }
+
+        /// <summary>The query of a statement, without the parentheses around it.</summary>
+        private static QueryExpression Unwrapped(SelectStatement node)
+        {
+            var query = node.QueryExpression;
+            while (query is QueryParenthesisExpression parenthesis)
+                query = parenthesis.QueryExpression;
+            return query;
         }
 
         private void Statement(SelectStatement select, ModuleRefusal? refused)

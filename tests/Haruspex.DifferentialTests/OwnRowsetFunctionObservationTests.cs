@@ -78,7 +78,7 @@ public class OwnRowsetFunctionObservationTests(SqlServerFixture server) : NewDat
             $"CREATE FUNCTION dbo.{name}({parameters}) RETURNS TABLE AS RETURN SELECT id, mine FROM dbo.t;",
         ];
         var call = $"{name}({arguments})";
-        foreach (var level in new[] { from - 10, from })
+        foreach (var level in Server.Levels(from - 10, from))
         {
             async Task<string> After(string write) => await At(level, [.. setup, write], "SELECT TOP (1) mine FROM dbo.t ORDER BY id DESC;");
 
@@ -167,8 +167,9 @@ public class OwnRowsetFunctionObservationTests(SqlServerFixture server) : NewDat
     public async Task A_view_of_another_database_is_read_by_that_database_s_level(int level, string called, bool isLost)
     {
         var token = TestContext.Current.CancellationToken;
+        var top = await Server.TopLevelAsync();
         await using var other = await Server.ScratchAsync(Collation);
-        await other.ExecuteAsync(AtLevel(level), token);
+        await other.ExecuteAsync(AtLevel(Math.Min(level, top)), token);
         await using (var there = await other.SessionAsync(token))
         {
             // The one row the function reads is lost to UNPIVOT, since its value is NULL.
@@ -177,7 +178,7 @@ public class OwnRowsetFunctionObservationTests(SqlServerFixture server) : NewDat
         }
 
         var condition = $"CASE WHEN (SELECT TOP (1) v.value FROM [{other.Name}].dbo.crane AS v) IS NULL THEN 1 ELSE 2 END";
-        Assert.Equal(isLost ? "x " : "x 2", await At(170, [], $"DECLARE @x int; SET @x = {condition}; SELECT @x AS x;"));
-        Assert.Equal(isLost ? "" : "y 2", await At(170, [], $"SELECT {condition} AS y;"));
+        Assert.Equal(isLost ? "x " : "x 2", await At(top, [], $"DECLARE @x int; SET @x = {condition}; SELECT @x AS x;"));
+        Assert.Equal(isLost ? "" : "y 2", await At(top, [], $"SELECT {condition} AS y;"));
     }
 }

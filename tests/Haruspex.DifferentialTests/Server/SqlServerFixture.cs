@@ -329,6 +329,10 @@ public sealed class SqlServerFixture : IAsyncLifetime
         return Version.TopLevel;
     }
 
+    /// <summary>The scripts of a fixture's database that the server refuses, with the error of each, for a test that deploys the fixture itself. Asked once the server is set up.</summary>
+    internal IReadOnlyDictionary<string, int> Refused(string fixture) =>
+        OlderFixtures.RefusedBy(Version, fixture).Where(r => r.Key != OlderFixtures.Seed).ToDictionary(r => r.Key, r => r.Value);
+
     /// <summary>Whether the server has <paramref name="feature"/>, for a test that leaves out a line where it doesn't. Asked once the server is set up.</summary>
     public bool Has(ServerFeature feature)
     {

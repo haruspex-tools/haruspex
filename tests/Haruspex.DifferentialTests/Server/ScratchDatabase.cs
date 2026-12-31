@@ -42,7 +42,7 @@ public sealed class ScratchDatabase : IAsyncDisposable
     }
 
     /// <summary>Deploys a fixture's scripts into the database (<see cref="Deployer.DeployAsync"/>).</summary>
-    internal Task DeployAsync(string directory) => Deployer.DeployAsync(connectionString, directory);
+    internal Task DeployAsync(string directory, IReadOnlyDictionary<string, int>? refused = null) => Deployer.DeployAsync(connectionString, directory, refused);
 
     /// <summary>A new session in the database, for running a procedure there (<see cref="ProcedureRunner"/>).</summary>
     public async Task<ScratchSession> SessionAsync(CancellationToken token) => new(await OpenAsync(token).ConfigureAwait(false));

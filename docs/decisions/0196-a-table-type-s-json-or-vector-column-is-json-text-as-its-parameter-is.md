@@ -27,7 +27,7 @@ document in which a column is JSON text is labelled 0.49, as no release has carr
   `json` parameter that did so is.
 - **What stays unknown, each with its reason**: a type with an identity, computed or `rowversion` column, as before (no row can
   be sent); a `vector(n, float16)` column, which SQL Server refuses in a table type (195) unless the database's preview features
-  are on; and a column of an alias type of `json` or `vector`, which SQL Server refuses to create (13657, 42212), so no database
+  are on; and a column of an alias type of `json` or `vector`, which SQL Server refuses to create (13657, 42212; 222 or 102 on 2022), so no database
   holds one.
 
 **What the claim rests on.** Observed on SQL Server 2025 RTM-CU10 at compatibility levels 160 and 170, alike, through mssql

@@ -45,7 +45,8 @@ public partial class RefusedObjectTests
         "CREATE TABLE dbo.t (a varchar(9), b AS SUBSTRING(a, 1, ~1))",
     ];
 
-    [GeneratedRegex(@"\(error (\d+)\)")]
+    // Of an error whose number is another on 2022, 2025's, which is what the forms hold.
+    [GeneratedRegex(@"\(error (?:[^,()]+ on SQL Server 2022, )?(\d+)(?: on 2025)?\)")]
     private static partial Regex ErrorNamed { get; }
 
     [Fact]
