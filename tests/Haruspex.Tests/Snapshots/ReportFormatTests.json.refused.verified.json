@@ -1,0 +1,18 @@
+{
+  "$schema": "https://haruspex.tools/schemas/main/haruspex.output.schema.json",
+  "version": 1,
+  "command": "check",
+  "exitCode": 2,
+  "refused": [
+    {
+      "code": "HAR6019",
+      "severity": "error",
+      "message": "--verbose and --quiet can't go together: give one of them, or neither.",
+      "file": null,
+      "line": null,
+      "column": null,
+      "help": "https://haruspex.tools/diagnostics/HAR6019"
+    }
+  ],
+  "modules": []
+}

@@ -99,14 +99,14 @@ export const JobCardRowSchema = v.object({
   status: v.picklist(["Cancelled", "Done", "In work", "New"]),
   /**
    * A string holding JSON, checked against the schema inside.
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain desk.job_card lines_text
    */
   lines_text: v.optional(jsonText(() => v.array(JobCardLinesTextSchema))),
   lines: v.array(JobCardLineSchema),
   /**
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain desk.job_card line_ids
    */

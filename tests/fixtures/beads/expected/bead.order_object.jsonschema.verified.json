@@ -103,7 +103,7 @@
           "$ref": "#/$defs/OrderObjectCard"
         },
         "lineByGift": {
-          "description": "An object whose keys are data. Left out when null: read-twice (procedures/order_object.sql:22:35). May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. Why: haruspex explain bead.order_object lineByGift",
+          "description": "An object whose keys are data. Left out when null: read-twice (procedures/order_object.sql:22:35). May be null: it is read a second time after it was tested, and may then be null (read-twice). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. Why: haruspex explain bead.order_object lineByGift",
           "type": "object",
           "additionalProperties": {
             "description": "SQL type int.",

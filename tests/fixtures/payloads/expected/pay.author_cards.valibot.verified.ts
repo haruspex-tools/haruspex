@@ -37,7 +37,7 @@ export const AuthorCardsRowSchema = v.object({
    */
   about: v.optional(AuthorCardsAboutSchema),
   /**
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * May be null: it is, or may be, the NULL literal (null-literal).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain pay.author_cards books

@@ -167,8 +167,8 @@ internal sealed class JsonReport(string workingDirectory, string schema, OwnSche
                     Unknown(json, added.Unknown);
                 json.WriteEndArray();
                 json.WriteStartArray("resolvedUnknowns");
-                foreach (var resolved in compared.Resolved)
-                    Unknown(json, resolved);
+                foreach (var gone in compared.Gone)
+                    Unknown(json, gone);
                 json.WriteEndArray();
                 json.WriteNumber("unchangedUnknowns", compared.Unchanged);
                 json.WriteStartArray("rewritten");

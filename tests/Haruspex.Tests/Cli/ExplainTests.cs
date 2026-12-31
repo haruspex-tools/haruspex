@@ -276,7 +276,10 @@ public class ExplainTests
     }
 
     [Theory]
-    [InlineData("shop.nothing", null, "error HAR6038: shop.nothing is neither an object nor a type in generated/haruspex.ir.json.")]
+    [InlineData("shop.nothing", null, "error HAR6038: shop.nothing is neither an object nor a type in generated/haruspex.ir.json; the file's object is shop.order_summary. Name a procedure as schema.name,")]
+    [InlineData("order_summary", null, "generated/haruspex.ir.json; the nearest is shop.order_summary. ")]
+    [InlineData("[sales].[ORDER_SUMMARY]", null, "generated/haruspex.ir.json; the nearest is shop.order_summary. ")]
+    [InlineData("shop.older_summary", null, "generated/haruspex.ir.json; the nearest is shop.order_summary. ")]
     [InlineData("shop.order_summary", "last_shipping", "error HAR6038: shop.order_summary has no field last_shipping; its fields are line_count, total, last_shipped and placed_at.")]
     [InlineData("shop.order_summary", "@id", "error HAR6038: shop.order_summary has no parameter @id; its parameters are @order_id.")]
     public void What_isn_t_in_the_ir_is_a_usage_error_naming_what_is(string target, string? field, string expected)
@@ -287,6 +290,26 @@ public class ExplainTests
 
         Assert.Equal(HaruspexCli.ExitCodes.Usage, exitCode);
         Assert.Contains(expected, error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_object_that_isn_t_there_is_answered_with_the_nearest_or_with_how_many_there_are()
+    {
+        using var folder = Generated(string.Join("\nGO\n", Enumerable.Range(10, 11).Select(i => $"CREATE PROCEDURE shop.basket{i} AS SELECT 1 AS one;")));
+
+        Assert.Contains("; the nearest is shop.basket15. Name a procedure", Run(folder, "explain", "shop.casket15").Error, StringComparison.Ordinal);
+        Assert.Contains("; the file has 11 objects. Name a procedure", Run(folder, "explain", "shop.nothing").Error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("db")]
+    [InlineData("-")]
+    [InlineData(".")]
+    public void A_name_too_short_to_be_near_another_is_not_called_the_nearest(string target)
+    {
+        using var folder = Generated("CREATE PROCEDURE shop.p AS SELECT 1 AS one;");
+
+        Assert.Contains("; the file's object is shop.p. Name a procedure", Run(folder, "explain", target).Error, StringComparison.Ordinal);
     }
 
     [Fact]

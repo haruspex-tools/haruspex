@@ -75,7 +75,7 @@ internal static class CliCodes
     public static DiagnosticCode NoConfigFound { get; } = new(6018, DiagnosticSeverity.Error, "No config file below the folder");
 
     /// <summary>
-    /// Options that can't go together: <c>--all</c> and <c>--config</c>, or a source, <c>--include</c> or <c>--out</c>, which are for one
+    /// Options that can't go together: <c>--verbose</c> and <c>--quiet</c>; <c>--all</c> and <c>--config</c>; and a source, <c>--include</c> or <c>--out</c>, which are for one
     /// module, with several.
     /// </summary>
     public static DiagnosticCode OptionsApart { get; } = new(6019, DiagnosticSeverity.Error, "Options that can't go together");

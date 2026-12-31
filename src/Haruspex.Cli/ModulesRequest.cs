@@ -35,6 +35,12 @@ internal sealed record ModulesRequest(
     /// <summary>Whether <c>--fit-only</c> asks <c>check</c> for the fit with the baseline alone, without the output folder.</summary>
     public bool FitOnly { get; init; }
 
+    /// <summary>Whether <c>--verbose</c> asks for more detail, which <see cref="Quiet"/> contradicts.</summary>
+    public bool Verbose { get; init; }
+
+    /// <summary>Whether <c>--quiet</c> asks for the errors alone.</summary>
+    public bool Quiet { get; init; }
+
     /// <summary>The warnings about the command line and the environment, which the run's report carries (<see cref="RunReport.Warnings"/>).</summary>
     public EquatableArray<Diagnostic> Warnings { get; init; } = [];
 

@@ -784,6 +784,22 @@ public partial class SqlProjectReaderTests
         Assert.Empty(read.Model.Procedures);
     }
 
+    [Theory]
+    [InlineData("not XML")]
+    [InlineData("<Project><ItemGroup>")]
+    public void Why_a_file_isn_t_xml_ends_with_one_full_stop(string text)
+    {
+        using var folder = new TempDirectory();
+        folder.File("part.props", text);
+
+        var project = Assert.Single(SqlProjectReader.Read(folder.File("p.sqlproj", text)).Diagnostics);
+        var import = Assert.Single(SqlProjectReader.Read(folder.File("q.sqlproj", Sdk().Replace("</Project>", "<Import Project=\"part.props\" /></Project>", StringComparison.Ordinal))).Diagnostics, d => d.Code == SourceCodes.PartNotRead);
+
+        Assert.StartsWith("p.sqlproj can't be read as a project: ", project.Message, StringComparison.Ordinal);
+        Assert.Matches("[^.]\\.$", project.Message);
+        Assert.Matches("[^.]\\. What it defines is not seen\\.$", import.Message);
+    }
+
     [Fact]
     public void A_file_that_isn_t_a_project_isn_t_read()
     {

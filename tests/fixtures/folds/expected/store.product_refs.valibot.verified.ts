@@ -68,7 +68,7 @@ export const ProductRefsResult2SummarySchema = v.object({
   ref: v.unknown(),
   /**
    * A string holding JSON, checked against the schema inside.
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Why: haruspex explain store.product_refs '#2.summary<json>.tags'
    */
   tags: v.nullable(jsonText(() => v.array(v.pipe(v.string(), v.maxLength(20))))),

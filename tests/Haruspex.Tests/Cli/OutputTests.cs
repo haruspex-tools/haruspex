@@ -85,7 +85,9 @@ public class OutputTests
     {
         using var folder = Kennel();
 
-        Assert.StartsWith("exit code 2\n", Printed(folder, null, "generate", "--verbose", "--quiet"), StringComparison.Ordinal);
+        Assert.Equal(
+            "exit code 2\n--- standard output\n--- standard error\nharuspex: error HAR6019: --verbose and --quiet can't go together: give one of them, or neither.\n",
+            Printed(folder, null, "generate", "--verbose", "--quiet"));
     }
 
     [Fact]
@@ -130,7 +132,7 @@ public class OutputTests
         Printed(folder, null, "generate");
 
         // A database change: name may now be null, count_dogs goes, walk_dogs arrives with an unknown of its own, and get_dog
-        // reads a column that exists, so its unknown is resolved.
+        // reads a column that exists, so its unknown is gone.
         folder.File("db/tables.sql", Tables.Replace("name nvarchar(50) NOT NULL", "name nvarchar(50) NULL", StringComparison.Ordinal));
         folder.File("db/procedures.sql", Procedures
             .Replace("d.nickname", "d.notes", StringComparison.Ordinal)
@@ -148,6 +150,34 @@ public class OutputTests
 
         Assert.Contains(
             "\nNo claim changed since the last run, but the text of haruspex.zod.ts did: a comment written from a reason, or the output of another version.\n2 unknowns, as before (--verbose lists them).\n",
+            Printed(folder, null, "generate"),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_missing_file_is_said_to_have_been_written_and_not_to_have_changed()
+    {
+        using var folder = Kennel(Known);
+        Printed(folder, null, "generate");
+        var output = Path.Combine(folder.Path, "src", "db");
+        File.Delete(Path.Combine(output, HaruspexCli.ZodFileName));
+
+        Assert.Contains(
+            "\nNo claim changed since the last run; haruspex.zod.ts wasn't there and has been written.\n2 unknowns, as before (--verbose lists them).\n",
+            Printed(folder, null, "generate"),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_file_the_config_file_newly_asks_for_is_told_apart_from_one_whose_text_changed()
+    {
+        using var folder = Kennel(Known);
+        Printed(folder, null, "generate");
+        File.AppendAllText(Path.Combine(folder.Path, "src", "db", HaruspexCli.ZodFileName), "// edited by hand\n");
+        folder.File("haruspex.json", Config.Insert(1, " \"emit\": [\"zod\", \"mssql\"],"));
+
+        Assert.Contains(
+            "\nNo claim changed since the last run, but the text of haruspex.zod.ts did: a comment written from a reason, or the output of another version. haruspex.mssql.ts wasn't there and has been written.\n",
             Printed(folder, null, "generate"),
             StringComparison.Ordinal);
     }

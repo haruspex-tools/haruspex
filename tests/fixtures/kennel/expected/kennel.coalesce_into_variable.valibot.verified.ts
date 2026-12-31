@@ -22,7 +22,7 @@ const jsonText = (content: () => v.GenericSchema): v.GenericSchema<string> => {
 export const CoalesceIntoVariableRowSchema = v.object({
   /**
    * A string holding JSON, checked against the schema inside.
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Why: haruspex explain kennel.coalesce_into_variable dog_ids
    */
   dog_ids: v.nullable(jsonText(() => v.array(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))))),

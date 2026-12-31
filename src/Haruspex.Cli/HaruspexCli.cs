@@ -140,10 +140,11 @@ internal static class HaruspexCli
         CommandLineDeprecations.RemoveAliases(root, settled.Deprecations);
 
         // System.CommandLine exits with 1 on a parse error; usage errors are 2 here, and 1 is kept for failures.
-        var unknown = UnknownOptions.In(parsed);
+        var unknown = MistypedCommand.In(parsed) is { } mistyped ? [mistyped] : UnknownOptions.In(parsed);
         if (unknown.Count > 0 || parsed.Errors.Count > 0 || both.Count > 0)
         {
-            // An option haruspex doesn't know is named alone: what follows it is most likely its value, which the parser reports
+            // A command haruspex doesn't have is named alone: what follows it was written for the command that was meant.
+            // An option haruspex doesn't know is named alone too: what follows it is most likely its value, which the parser reports
             // as an argument too many, so naming that as well would point at the wrong token. So is an option under both its names:
             // the parser takes the two as one option given twice, and its error would point at the wrong fault.
             foreach (var message in unknown.Count > 0 ? unknown : both.Count > 0 ? [] : parsed.Errors.Select(e => e.Message))
@@ -252,7 +253,7 @@ internal static class HaruspexCli
         };
         var json = new Option<bool>("--json")
         {
-            Description = "Write one JSON document for tools (version 1, provisional until 1.0).",
+            Description = "Write one JSON document for tools (version 1).",
         };
         var explain = new Command("explain", "Say why a field is what it is: the columns it is read from and each rule that acted on it, from the committed IR.")
         {
@@ -466,11 +467,6 @@ internal static class HaruspexCli
         if (command == CommandName.Check)
             made.Options.Add(fitOnly);
 
-        made.Validators.Add(result =>
-        {
-            if (result.GetValue(verbose) && result.GetValue(quiet))
-                result.AddError("--verbose and --quiet can't go together.");
-        });
         made.SetAction(parsed =>
         {
             var request = new ModulesRequest(
@@ -486,6 +482,8 @@ internal static class HaruspexCli
                 Schemas = streams.Terminal.Schemas,
                 Deprecations = streams.Terminal.Deprecations,
                 FitOnly = command == CommandName.Check && parsed.GetValue(fitOnly),
+                Verbose = parsed.GetValue(verbose),
+                Quiet = parsed.GetValue(quiet),
                 Warnings = [.. streams.Warnings],
             };
             var detail = parsed.GetValue(quiet) ? OutputDetail.Quiet : parsed.GetValue(verbose) ? OutputDetail.Verbose : OutputDetail.Normal;

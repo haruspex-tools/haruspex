@@ -1,3 +1,4 @@
+using Haruspex.Cli.Output;
 using Haruspex.Collections;
 using Haruspex.Config;
 using Haruspex.Diagnostics;
@@ -41,12 +42,14 @@ internal static class ModuleSet
         };
 
     /// <summary>
-    /// A request for each module, or why there are none: options that apply to one module beside several, or <c>--all</c> with
+    /// A request for each module, or why there are none: options that can't go together, options that apply to one module beside several, or <c>--all</c> with
     /// nothing below its folder to find. A config file named with <c>--config</c> is passed on as given, so a message about it
     /// names it so; with neither option, the one module's config file is looked for by walking up, as a single run does.
     /// </summary>
     private static Outcome<EquatableArray<RunRequest>> Requests(ModulesRequest request)
     {
+        if (request.Verbose && request.Quiet)
+            return ModuleRun.Refused<EquatableArray<RunRequest>>(CliCodes.OptionsApart, "--verbose and --quiet can't go together: give one of them, or neither.");
         if (request.All is not null && request.Configs.Count > 0)
             return ModuleRun.Refused<EquatableArray<RunRequest>>(CliCodes.OptionsApart, "--all finds the config files itself: give --all or --config, not both.");
         if (request.Several && (request.Sources.Count > 0 || request.Include.Count > 0 || request.Out is not null || request.Baseline is not null))
@@ -80,7 +83,7 @@ internal static class ModuleSet
             if (first.TryGetValue(folder, out var earlier))
             {
                 shared.Add(CliCodes.SharedOut.At(null,
-                    $"{Name(earlier)} and {Name(module)} both write to {DiagnosticFormatter.PathAsShown(folder)}, so one module would overwrite the other's. Give each module its own \"out\"."));
+                    $"{Name(earlier)} and {Name(module)} both write to {DisplayPath.AtEnd(DisplayPath.From(module.WorkingDirectory, folder))}, so one module would overwrite the other's. Give each module its own \"out\"."));
             }
             else
             {

@@ -114,7 +114,7 @@ var run = emitted.Then(module =>
     // Read before it is written over: what the folder held is what this run is compared with.
     progress.Step($"writing {DisplayPath.From(request.WorkingDirectory, module.Out)}");
     var earlier = EarlierOutput.Read(module);
-    return Write(module, request.Schemas)
+    return Write(request, module)
         .Select(paths => Tidied(module, paths, earlier.List, narrowed: request.Include.Count > 0, request.Schemas))
         .Select(written => (Written: written, Since: SinceLastRun.Of(earlier, module, written.Unknowns)));
 });

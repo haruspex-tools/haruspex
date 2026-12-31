@@ -24,7 +24,7 @@ export interface SaleReceiptResult1Row {
 
 export interface SaleReceiptResult2Row {
   /**
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Why: haruspex explain flow.sale_receipt '#2.amount_after'
    */
   amount_after: number | null

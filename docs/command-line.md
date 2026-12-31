@@ -81,7 +81,7 @@ haruspex: nothing changed since the last run: 4 procedures, 3 unknowns (--verbos
 
 **A run after a change to the database** reads the IR it is about to write over and says what changed, as `check` would:
 each change of claim, marked `+` for what a reader now receives, `-` for what it no longer does and `~` for the rest; then
-the unknowns that are new or resolved, matched by their object, path and reason, so a procedure moved down its file keeps its
+the unknowns that are new or gone (known now, or of a field or an object that is no longer there), matched by their object, path and reason, so a procedure moved down its file keeps its
 unknowns:
 
 ```text
@@ -94,14 +94,14 @@ haruspex: 4 procedures, 3 unknowns. Wrote src/db/haruspex.ir.json and src/db/har
   ~ kennel.list_dogs results[0][].name: became nullable
   ~ kennel.list_dogs results[0][].name: presence changed from always to omitted-when-null
   + kennel.walk_dogs: added
-Unknowns: 1 new, 1 resolved, 2 as before (--verbose lists them).
+Unknowns: 1 new, 1 gone, 2 as before (--verbose lists them).
   + kennel.walk_dogs results[0][].walker: HAR2008 A table the project doesn't define (db/procedures.sql:12:8)
   - kennel.get_dog results[0][].nickname: HAR2009 A column that can't be found or is ambiguous
 What each code means: https://haruspex.tools/diagnostics/
 ```
 
 When no claim changed but an emitted file's text did (a comment written from a reason, or the output of another version), it
-names the file. An earlier IR of another version, or one that doesn't read, can't be compared: the run says why and gives the
+names the file, and one that wasn't in the folder is said to have been written. An earlier IR of another version, or one that doesn't read, can't be compared: the run says why and gives the
 first run's summary.
 
 **A run that fails** writes nothing, gives each error in full, and closes with a line saying so. Warnings that results can only be
@@ -320,6 +320,10 @@ options shape the text alone: the machine formats hold everything.
 | `sarif` | code scanning | A [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log on standard output. |
 | `github` | GitHub Actions | The text, then each error and warning as a workflow command, which GitHub shows as an annotation at its line. The default when `GITHUB_ACTIONS` is `true`. |
 
+A command line that doesn't parse ([HAR6001](diagnostics/HAR6001.md)), such as one with an option haruspex doesn't have, is the exception. It is reported as text on standard
+error in every format, with exit code 2 and nothing on standard output, since it can't always be read for its format. Options that can't go together
+([HAR6019](diagnostics/HAR6019.md)) are reported in the format asked for.
+
 **JSON.** The document is specified by [`schemas/haruspex.output.schema.json`](../schemas/haruspex.output.schema.json), which
 it names in `$schema`: a release at its own tag (`https://haruspex.tools/schemas/v<its version>/...`), any other build on `main`, as
 [the configuration](configuration.md) says of the config file's schema. Its `version` is 1: a field may be added without a new version, but one is removed, renamed or given
@@ -338,7 +342,7 @@ module has:
 | `written` | The files `generate` wrote, the IR first. |
 | `removed` | The files `generate` removed: those the last run's list of files named that this run didn't write ([the files generate removes](configuration.md#the-files-generate-removes)). Empty for `check`. |
 | `unknowns` | Their `count`, and `byReason`: each reason as the IR names it, the code of its note, and how many. |
-| `sinceLastRun` | For `generate`: `compared` false with `why`, or true with the `changes` (each with its `kind`, such as `became-nullable`, `object`, `path`, `before`, `after` and the `text` the report prints), `newUnknowns`, `resolvedUnknowns`, `unchangedUnknowns`, `rewritten` (the emitted files whose text changed though no claim did, or that the last run didn't write), `irRewritten` (whether the IR's text did) and `recorded` (the script files whose text the IR records anew). Null for `check`. |
+| `sinceLastRun` | For `generate`: `compared` false with `why`, or true with the `changes` (each with its `kind`, such as `became-nullable`, `object`, `path`, `before`, `after` and the `text` the report prints), `newUnknowns`, `resolvedUnknowns` (those gone), `unchangedUnknowns`, `rewritten` (the emitted files whose text changed though no claim did, or that the last run didn't write), `irRewritten` (whether the IR's text did) and `recorded` (the script files whose text the IR records anew). Null for `check`. |
 | `acknowledged` | The warnings the config file's `acknowledge` names, each as a diagnostic with its `subject` and `why`. |
 | `diagnostics` | Everything else the run found, notes included: each `code`, `severity`, `message`, `file`, `line`, `column` (null where there is none) and `help`, the code's page. |
 
@@ -414,7 +418,7 @@ may be. Where none of them holds, the cause is another of the baseline's types a
 candidate's side is always its own type's field, so the type that lacks it can only be the baseline's.
 A baseline given as an IR file that records no field's source columns (one a program
 wrote through the library may leave them out) says nothing of where its fields came from, and `explain` says so. The codes are the IR's own, each with a page in
-[the reasons](reasons/README.md). Asking about something the IR doesn't have is HAR6038, which lists what it has; no IR to read is
+[the reasons](reasons/README.md). Asking about something the IR doesn't have is HAR6038, which lists an object's fields or parameters, or suggests the nearest names for an object; no IR to read is
 HAR6037. It reads the config file only to find the IR and the SQL, and never reads or fetches a service's OpenAPI document. A config
 file with an error is reported as `check` reports it, with exit code 2; with `--ir` the answer is printed all the same, with no line
 of SQL and a warning that says why ([HAR6051](diagnostics/HAR6051.md)).

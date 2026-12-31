@@ -18,7 +18,7 @@ export type OrderCardParts = z.infer<typeof OrderCardPartsSchema>
 export const OrderCardRowSchema = z.object({
   id: z.int32(),
   /**
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain bead.order_card lineIds
    */
@@ -26,7 +26,7 @@ export const OrderCardRowSchema = z.object({
   prices: z.array(z.number().min(-99999.99).max(99999.99).multipleOf(1e-2)),
   gifts: z.array(z.literal([0, 1])),
   /**
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain bead.order_card tags
    */

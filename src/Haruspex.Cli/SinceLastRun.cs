@@ -29,7 +29,7 @@ internal abstract class SinceLastRun
     }
 
     /// <summary>The difference from the IR the output folder held.</summary>
-    internal sealed class Compared(EquatableArray<IrChange> claims, EquatableArray<NotedUnknown> added, EquatableArray<IrUnknown> resolved, int unchanged, EquatableArray<string> rewritten)
+    internal sealed class Compared(EquatableArray<IrChange> claims, EquatableArray<NotedUnknown> added, EquatableArray<IrUnknown> gone, int unchanged, EquatableArray<string> rewritten)
         : SinceLastRun
     {
         /// <summary>
@@ -51,8 +51,11 @@ internal abstract class SinceLastRun
         /// <summary>The unknowns this run has that the last didn't, with their notes.</summary>
         public EquatableArray<NotedUnknown> New { get; } = added;
 
-        /// <summary>The unknowns the last run had that this one doesn't.</summary>
-        public EquatableArray<IrUnknown> Resolved { get; } = resolved;
+        /// <summary>
+        /// The unknowns the last run had that this one doesn't: now known, or gone with the field or the object they were of, which
+        /// the module may no longer have or select.
+        /// </summary>
+        public EquatableArray<IrUnknown> Gone { get; } = gone;
 
         /// <summary>How many of this run's unknowns the last run had too.</summary>
         public int Unchanged { get; } = unchanged;
@@ -63,8 +66,11 @@ internal abstract class SinceLastRun
         /// </summary>
         public EquatableArray<string> Rewritten { get; } = rewritten;
 
+        /// <summary>Those of <see cref="Rewritten"/> that weren't in the output folder: deleted since the last run, or newly emitted.</summary>
+        public EquatableArray<string> Absent { get; init; } = [];
+
         /// <summary>Whether nothing changed: the same claims, the same unknowns and the same text in every emitted file.</summary>
-        public bool Nothing => Claims.Count == 0 && New.Count == 0 && Resolved.Count == 0 && Rewritten.Count == 0 && !IrRewritten;
+        public bool Nothing => Claims.Count == 0 && New.Count == 0 && Gone.Count == 0 && Rewritten.Count == 0 && !IrRewritten;
     }
 
     /// <summary>What changed from <paramref name="earlier"/>, the folder before this run, to <paramref name="module"/>, which it wrote.</summary>
@@ -109,22 +115,23 @@ internal abstract class SinceLastRun
         }
 
         var kept = unknowns.Select(u => Key(u.Unknown)).GroupBy(k => k).ToDictionary(g => g.Key, g => g.Count());
-        var resolved = new List<IrUnknown>();
+        var gone = new List<IrUnknown>();
         foreach (var unknown in before.Unknowns)
         {
             var key = Key(unknown);
             if (kept.TryGetValue(key, out var count) && count > 0)
                 kept[key] = count - 1;
             else
-                resolved.Add(unknown);
+                gone.Add(unknown);
         }
 
         var rewritten = module.Files
             .Where((file, i) => earlier.Files[i] is not { } text || text.Replace("\r\n", "\n", StringComparison.Ordinal) != file.Text)
             .Select(file => file.Name);
         var claims = IrComparison.Compare(before, module.Document);
-        return new Compared(claims, [.. added], [.. resolved], unchanged, [.. rewritten])
+        return new Compared(claims, [.. added], [.. gone], unchanged, [.. rewritten])
         {
+            Absent = [.. module.Files.Where((_, i) => earlier.Files[i] is null).Select(file => file.Name)],
             IrRewritten = claims.Count == 0 && IrJsonWriter.Write(before) != IrJsonWriter.Write(module.Document),
             Recorded = [.. Rehashed(before.Source, module.Document.Source).Concat(Rehashed(before.Source.Baseline, module.Document.Source.Baseline)).Distinct().Order(StringComparer.Ordinal)],
         };
