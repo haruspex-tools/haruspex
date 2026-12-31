@@ -26,6 +26,8 @@ public class RefusedVariableBesideColumnObservationTests(SqlServerFixture server
         GO
         CREATE TRIGGER dbo.instead_u ON dbo.instead INSTEAD OF UPDATE AS RETURN;
         GO
+        CREATE VIEW dbo.made AS SELECT id, v + 0 AS v, s FROM dbo.k;
+        GO
         CREATE FUNCTION dbo.of_z (@z int) RETURNS TABLE AS RETURN (SELECT id, v, w, s, c FROM dbo.k WHERE w = @z);
         """;
 
@@ -49,7 +51,38 @@ public class RefusedVariableBesideColumnObservationTests(SqlServerFixture server
     private static readonly string[] OfAnotherCollation =
         ["UPDATE dbo.k SET @s = l = 'a'", "UPDATE dbo.lone SET @s = l = 'a'", "UPDATE dbo.joined SET @s = l = 'a'", "WITH q AS (SELECT * FROM dbo.k) UPDATE q SET @s = l = 'a'", $"UPDATE dbo.lone SET id = {Date}, @s = l = 'a'"];
 
+    /// <summary>The column <c>v</c> by each name a target here may be known by, and by others.</summary>
+    private static readonly string[] Qualified = ["k.v", "dbo.k.v", "plain.v", "dbo.plain.v", "joined.v", "q.v", "dbo.q.v", "o.v", "x.v", "other.k.v", "a.dbo.k.v"];
+
     private static readonly string[] Tables = ["k", "plain", "joined"];
+
+    [Theory]
+    // Beside an expression's column, which haruspex doesn't follow, before one the variable can't hold for another reason and after one.
+    [InlineData("UPDATE dbo.made SET @b = v = 1", "425")]
+    [InlineData("UPDATE dbo.made SET @b = v = 1, @short = s = 'a'", "425")]
+    [InlineData("UPDATE dbo.made SET @i = v = 1, @short = s = 'a'", "426")]
+    [InlineData("UPDATE dbo.made SET @short = s = 'a', @b = v = 1", "426")]
+    // By another name than the target's, in the order written.
+    [InlineData("UPDATE dbo.k SET @i = o.v = 1, @b = w = 1", "107")]
+    [InlineData("UPDATE dbo.plain SET @i = k.v = 1, @b = w = 1", "107")]
+    [InlineData("UPDATE dbo.plain SET @b = w = 1, @i = k.v = 1", "425")]
+    [InlineData("UPDATE dbo.k SET w += CAST('2020-01-01' AS date), @i = o.v = 1", "107")]
+    // After a column that isn't there or another source's, and before one.
+    [InlineData("UPDATE dbo.k SET nope = 1, @b = v = 1", "207")]
+    [InlineData("UPDATE dbo.k SET @b = v = 1, nope = 1", "425")]
+    [InlineData("UPDATE q SET o.z = 1, @b = q.v = 1 FROM dbo.k AS q JOIN dbo.o AS o ON o.id = q.id", "4104")]
+    // Of the history of a table that has none.
+    [InlineData("UPDATE q SET @b = v = 1 FROM dbo.k FOR SYSTEM_TIME ALL AS q", "13544")]
+    public async Task A_name_in_a_set_and_a_variable_that_can_not_hold_its_column_are_refused_in_the_order_written(string update, string error)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var batch in Schema.Split("GO\n", StringSplitOptions.RemoveEmptyEntries))
+            Assert.Null(await RefusedModules.FirstError(session, batch, token));
+
+        Assert.Equal(error, await RefusedModules.FirstError(session, $"CREATE PROCEDURE dbo.p AS {Declared}{update}", token));
+    }
 
     [Theory]
     [InlineData(100)]
@@ -67,6 +100,9 @@ public class RefusedVariableBesideColumnObservationTests(SqlServerFixture server
 
                 .. OfAnotherCollation.Select(w => Declared + w),
 
+                // By a name that is the target's or isn't (107).
+                .. Qualified.SelectMany(c => Writes.SelectMany(w => new[] { $"SET @b = {c} = 1", $"SET @i = {c} = 1" }.Select(s => Declared + w.Replace("{0}", s, StringComparison.Ordinal)))),
+
                 // The rest of the statement comes before the SET, but for its OUTPUT.
                 .. Tables.SelectMany(t => new[] { $"{Declared}UPDATE dbo.{t} SET @b = v = 1 WHERE v = {Date}", $"{Declared}UPDATE dbo.{t} SET @b = v = 1 OUTPUT inserted.v + {Date} AS z" }),
             ],
@@ -76,6 +112,6 @@ public class RefusedVariableBesideColumnObservationTests(SqlServerFixture server
 
     private const string Declared = "DECLARE @i int, @b bigint, @s varchar(9), @short varchar(5), @n nvarchar(9); ";
 
-    /// <summary>What a write of columns of two tables, or through a derived table that takes none, is refused for (4405), and a computed column (271).</summary>
-    private static readonly string[] NotLookedFor = ["4405", "271"];
+    /// <summary>What a write of columns of two tables, or through a derived table that takes none, is refused for (4405), a computed column (271), and a variable beside a column by a name that isn't the target's (107).</summary>
+    private static readonly string[] NotLookedFor = ["4405", "271", "107"];
 }

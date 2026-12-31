@@ -23,9 +23,13 @@ a recursive CTE, which can't be written (4417), or where an identity column is l
 
 - A column that is an expression's or has a `COLLATE` in the view. The server doesn't read what an `UPDATE` gives one. A `MERGE`'s may be refused (206), and is typed.
 - A source that takes no write, such as a `DISTINCT`.
+- A variable beside a column written with a name that isn't the target's, such as another source's. The server refuses the module for that (107), on a table too.
+- A variable beside a column of the history (`FOR SYSTEM_TIME`), which a table may not have (13544).
 - A variable beside a column of either kind. The server refuses it as on the table (425), and the module is typed, since haruspex follows a written column to its table only where it takes the write.
 - A synonym, by [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md): the module is unknown, without a warning.
 - A view over a `UNION ALL`. A compound assignment through one wasn't observed.
+
+After a variable beside a column that the server may refuse for one of these, an error is said with "unless it finds another error first".
 
 **Left out.**
 

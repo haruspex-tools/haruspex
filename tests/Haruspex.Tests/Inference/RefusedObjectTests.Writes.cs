@@ -198,6 +198,11 @@ public partial class RefusedObjectTests
     [InlineData("UPDATE dbo.kf(1) SET @v = a += 1", "@v = a += 1 sets @v (bigint) with the column a (int)")]
     [InlineData("WITH q (x) AS (SELECT a FROM dbo.k) UPDATE q SET @v = x = 1", "@v = x = 1 sets @v (bigint) with the column x (int)")]
     [InlineData("UPDATE q SET @v = a = 1 FROM (SELECT * FROM dbo.k) AS q", "@v = a = 1 sets @v (bigint) with the column a (int)")]
+    // By the target's own name.
+    [InlineData("UPDATE dbo.kv SET @v = kv.amount = 1", "@v = kv.amount = 1 sets @v (bigint) with the column amount (int)")]
+    [InlineData("UPDATE dbo.k SET @v = dbo.k.a = 1", "@v = dbo.k.a = 1 sets @v (bigint) with the column a (int)")]
+    [InlineData("UPDATE q SET @v = q.a = 1 FROM dbo.k AS q", "@v = q.a = 1 sets @v (bigint) with the column a (int)")]
+    [InlineData("DECLARE @t TABLE (a int); UPDATE @t SET @v = [@t].a = 1", "@v = [@t].a = 1 sets @v (bigint) with the column a (int)")]
     // Before what else is wrong in the SET, on the table too, and where two tables are written.
     [InlineData($"UPDATE dbo.k SET a = {Date}, @v = a = 1", "@v = a = 1 sets @v (bigint) with the column a (int)")]
     [InlineData($"UPDATE dbo.kv SET amount += {Date}, @v = amount = 1", "@v = amount = 1 sets @v (bigint) with the column amount (int)")]
@@ -216,8 +221,29 @@ public partial class RefusedObjectTests
     [InlineData("UPDATE dbo.kv SET @v = half = 1")]
     [InlineData("UPDATE dbo.kd SET @v = a = 1")]
     [InlineData("UPDATE dbo.ks SET @v = a = 1")]
+    // By a name that isn't the target's, which the server refuses for that (107), on the table too.
+    [InlineData("UPDATE dbo.kv SET @v = k.amount = 1")]
+    [InlineData("UPDATE dbo.k SET @v = kv.a = 1")]
+    [InlineData("UPDATE dbo.k SET @v = other.k.a = 1")]
+    [InlineData("UPDATE q SET @v = k.a = 1 FROM dbo.k AS q")]
+    [InlineData("UPDATE q SET @v = dbo.q.a = 1 FROM dbo.k AS q")]
+    [InlineData("UPDATE q SET @v = o.a = 1 FROM (SELECT * FROM dbo.k) AS q JOIN dbo.o AS o ON o.id = q.id")]
+    // Of the history of a table that has none (13544).
+    [InlineData("UPDATE q SET @v = a = 1 FROM dbo.k FOR SYSTEM_TIME ALL AS q")]
     public void A_variable_beside_a_column_through_another_source_refuses_nothing_where_the_server_takes_it_or_it_is_not_known(string update) =>
         Assert.Empty(Refusals(InKind("procedure", "", $"DECLARE @i int, @v bigint; {update}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome));
+
+    [Theory]
+    // After a variable beside an expression's column or another name's, and after one of another source.
+    [InlineData("UPDATE dbo.kv SET @v = half = 1, @v = amount = 1", 425)]
+    [InlineData($"UPDATE dbo.k SET @i = x.a = 1, a += {Date}", 206)]
+    [InlineData("UPDATE q SET o.z = 1, @v = q.a = 1 FROM dbo.k AS q JOIN dbo.o AS o ON o.id = q.id", 425)]
+    public void What_comes_after_a_clause_of_a_set_the_server_may_refuse_is_said_with_a_doubt(string update, int error) =>
+        Assert.Contains($"(error {error}, unless it finds another error first)", Assert.Single(Refusals(InKind("procedure", "", $"DECLARE @i int, @v bigint; {update}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome)).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public void A_variable_beside_a_column_before_one_that_may_be_refused_is_said_firmly() =>
+        Assert.Contains("SQL Server refuses (error 425)", Assert.Single(Refusals(InKind("procedure", "", "DECLARE @v bigint; UPDATE dbo.kv SET @v = amount = 1, @v = half = 1", "Latin1_General_100_CI_AS", 170, Written).Outcome)).Message, StringComparison.Ordinal);
 
     [Theory]
     [InlineData("MERGE dbo.kd AS w USING dbo.o AS s ON s.id = 1 WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", true)]

@@ -514,14 +514,30 @@ internal sealed partial class Walker
                     var target = DmlTarget.Of(spec.Target, spec.FromClause, update.WithCtesAndXmlNamespaces, collation);
                     if (target.Direct is { IsTemporary: true } || spec.SetClauses.Count == 0)
                         continue;
-                    foreach (var clause in spec.SetClauses.OfType<AssignmentSetClause>().Where(s => s is { Variable: not null, Column: not null }))
+                    var isOlder = DmlTarget.Source(spec.Target, spec.FromClause, model.Names) is NamedTableReference { TemporalClause: not null };
+                    var writable = Storing.Named(spec.Target, spec.FromClause, Bound(update.WithCtesAndXmlNamespaces), binder);
+                    var isAfterAnother = false;
+                    foreach (var clause in spec.SetClauses.OfType<AssignmentSetClause>().Where(s => s.Column is not null))
                     {
-                        if (Receiving(clause, target, null, StoredBy(spec, clause.Column, update.WithCtesAndXmlNamespaces)).Held is Refused refused)
+                        // The server finds it before anything else of the SET but a name that isn't the target's (107, 207, 4104), wherever the clause is, and through a view that can't take the
+                        // rest of the SET too.
+                        var isKnown = Binder.IsNamed(clause.Column) && target.Holds(clause.Column, model.Names)
+                            && writable?.FirstOrDefault(c => model.Names.Is(c.Name, Binder.WrittenColumn(clause.Column))) is { Name: not null } column && (clause.Variable is null || column.Column is not null);
+                        if (clause.Variable is not null && isKnown && !isOlder)
                         {
-                            // The server finds it before anything else of the SET, wherever the clause is, and through a view that can't take the rest of the SET too.
+                            if (Receiving(clause, target, null, StoredBy(spec, clause.Column, update.WithCtesAndXmlNamespaces)).Held is not Refused refused)
+                                continue;
                             var remedy = refused.Error == 549 ? "set the variable in a statement of its own" : "declare the variable with the column's type";
-                            placed.Add(new PlacedRefusal(clause, spec.SetClauses[0].StartOffset, new ModuleRefusal($"{Text(clause)} sets {refused.Why}, which SQL Server refuses (error {refused.Error})", remedy) { OverMissingFunctions = true }) { OfAnUnreadClause = true });
+                            var why = new ModuleRefusal($"{Text(clause)} sets {refused.Why}, which SQL Server refuses (error {refused.Error})", remedy) { OverMissingFunctions = true };
+                            placed.Add(new PlacedRefusal(clause, spec.SetClauses[0].StartOffset, isAfterAnother ? why.AfterAnother() : why) { OfAnUnreadClause = true });
                         }
+                        else if (clause.Variable is not null)
+                        {
+                            // Beside an expression's column, one of a table's history or another name's, the server may refuse it for what isn't worked out here.
+                            placed.Add(PlacedRefusal.MayBe(clause, spec.SetClauses[0].StartOffset) with { OfAnUnreadClause = true });
+                        }
+
+                        isAfterAnother |= !isKnown;
                     }
 
                     if (target.Unmodelled is not null)
@@ -671,16 +687,18 @@ internal sealed partial class Walker
             : (column, Check(type, variable.Text, column, name, collation, model.DefaultCollation), null);
     }
 
-    /// <summary>The type and collation of the column <paramref name="name"/> of the table written, where they are known: not for a property of a column, beside which no variable is set (107).</summary>
+    /// <summary>The type and collation of the column <paramref name="name"/> of the table written, where they are known: not for one of another name than the target's, or a property of a column, beside which no variable is set (107).</summary>
     private (ScalarType? Type, Collated Collation) ColumnReceiving(ColumnReferenceExpression set, string name, DmlTarget written, FlowState? state)
     {
         var unknown = new Collated(false, null);
+        if (!written.Holds(set, model.Names))
+            return (null, unknown);
         switch (written)
         {
             // A temporary table's string column takes tempdb's collation, the server's, unless it is declared with another; one
             // SELECT … INTO made takes its query's, which is not followed (Inference README, "Collation").
             case { Direct: { IsTemporary: true } temporary } when state?.Temp(temporary) is KnownTable table:
-                var i = IsProperty(table.Columns.Select(c => c.Name)) ? -1 : table.IndexOf(name);
+                var i = table.IndexOf(name);
                 if (i < 0)
                     return (null, unknown);
                 var column = table.Columns[i];
@@ -694,11 +712,9 @@ internal sealed partial class Walker
                 return (null, unknown);
         }
 
-        bool IsProperty(IEnumerable<string> columns) => SetColumns.OfProperty(set, written.Known, [.. columns], model.Names) is not null;
-
         // A permanent table's or a table variable's column takes the database's collation unless it is declared with another.
         (ScalarType? Type, Collated Collation) Declared(IEnumerable<Column> columns, string name) =>
-            !IsProperty(columns.Select(c => c.Name)) && columns.FirstOrDefault(c => NameComparison.Folds(c.Name, name)) is { } column
+            columns.FirstOrDefault(c => NameComparison.Folds(c.Name, name)) is { } column
                 ? (TypeOf(column), Collated.Declared(column.Collation, Collated.Database))
                 : (null, unknown);
     }
