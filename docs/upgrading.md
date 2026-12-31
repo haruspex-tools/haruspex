@@ -617,6 +617,12 @@ examples of what 0.1.0 does, not all of it:
   both versions of `sqlcmd` report one. Move what follows to the next line. `GO;` is a separator as before, but in a folder's script it is an error in the few places where `sqlcmd` would have the server read `GO` as a name and
   deploy something else, such as after `SELECT 1` at the end of a procedure. Delete the `;`. `GO 0` is an error too, since one version runs the batch and the other doesn't. `GO 2`, which stopped the run, is read
   ([HAR1001](diagnostics/HAR1001.md), [decision 0259](decisions/0259-go-with-a-count-runs-its-batch-that-often.md)).
+- **A function of your own named like a built-in one that gives rows**, such as `dbo.string_split`, is read where SQL Server runs it: below the compatibility level that has the built-in one, 130 for `STRING_SPLIT` and
+  `OPENJSON`, 160 for `GENERATE_SERIES`, and 170 for `REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE`. A call without a schema was given the built-in one's columns. At a level known to be lower it has your function's
+  now. In a folder of scripts that gives no level it is unknown, and `check` fails on a procedure whose whole result becomes unknown. Declare [`compatibilityLevel`](configuration.md), or write the function with its schema
+  (`dbo.[openjson](…)` for `openjson`). The same holds of a synonym, and of a script that renames an object to such a name. Where a declared level is lower and SQL Server finds no such function, though another schema has
+  one, a view or inline function that calls it is now warned of ([HAR2109](diagnostics/HAR2109.md),
+  [decision 0294](decisions/0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

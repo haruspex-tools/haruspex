@@ -7,6 +7,8 @@ now covers every construct SQL Server 2025 refuses below some compatibility leve
 Where the level is known, from the project or from the config file's `compatibilityLevel`
 ([decision 0200](0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md)), and is below the construct's, the
 construct is unknown (`unsupported-source`). Where the level isn't known, it is typed as at a level that has it, as before.
+A name in the table as not found (208) is the project's own function's below its level, where the project has one: [decision 0294](0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md)
+says how such a call is read.
 
 | Least level | Construct | Below it |
 |---|---|---|
@@ -104,7 +106,8 @@ level refuses was typed there as if the database had it: a claim about a stateme
 
 **Alternatives.**
 - *Unknown wherever the level isn't known.* Decision 0067's reason holds for every entry: below its level the construct is an
-  error, never other columns or values, so wherever a result comes back it is the one typed.
+  error, never other columns or values, so wherever a result comes back it is the one typed. The one exception is a name not found
+  (208) that a function of the project's has too ([decision 0294](0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md)).
 - *Make the whole procedure unknown where it holds a construct its level refuses.* Truer of the constructs refused at `CREATE`,
   but it is a refusal of the statement, which belongs with the warning at a module the server refuses; the unknown call is what
   haruspex can say of a value now.

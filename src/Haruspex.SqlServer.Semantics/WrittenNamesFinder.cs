@@ -247,7 +247,9 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
             return;
         }
 
-        var isSystems = parts is { Server: null, Database: null }
+        // A built-in rowset function's name that the project's object answers to is settled already (OwnRowsetFunctions), and a write's direct target is never SQL Server's own.
+        var isProjects = name is RowsetName || (targets.Contains(call) && BuiltInFunctions.Named(parts.Name, FunctionForm.Rowset) is { } function && RowsetFunctions.LevelOf(function) is not null);
+        var isSystems = !isProjects && parts is { Server: null, Database: null }
             && (parts.Schema is { } schema ? SystemViews.IsSystemSchema(schema, Model.Names) : NamingFunctions.IsListed(parts.Name));
         if (isSystems)
         {
@@ -262,7 +264,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         }
 
         ofSources.Add((names.Count, call));
-        Object(name, NameUse.Executes, isSure: !isSystems || parts.Schema is not null);
+        Object(name, NameUse.Executes, isSure: name is not RowsetName { Unsettled: not null } && (!isSystems || parts.Schema is not null));
         Elsewhere(parts, name);
     }
 

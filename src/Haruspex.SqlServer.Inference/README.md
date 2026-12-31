@@ -2988,6 +2988,9 @@ A call of a table-valued function in `FROM`, a join or `APPLY` (`Typer.TableFunc
 bound like a derived table: its arguments read the enclosing queries' columns, and an `APPLY`'s left input's
 (`CROSS APPLY shop.order_totals(o.order_id) AS t`). Each rule is observed in `TableFunctionObservationTests`.
 
+- **A call by a built-in rowset function's name**, such as `string_split(…)`, is one of these below the compatibility level that has the built-in, where the name finds an object of the project
+  (`OwnRowsetFunctions`, which settles every such call before anything reads a body). Where the level isn't known and the project's function may be what runs, the call is unknown
+  ([decision 0294](../../docs/decisions/0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md); observed in `OwnRowsetFunctionObservationTests`).
 - **Arguments.** Each is converted to its parameter's type as an assignment is: a string cut short, an overflow an error or,
   under the caller's options, NULL (`An_argument_is_converted_to_its_parameters_type_as_an_assignment_is`). So a parameter
   holds the argument's value, null exactly when the argument may be (and for `arithmetic-overflow` when it may not fit), and an

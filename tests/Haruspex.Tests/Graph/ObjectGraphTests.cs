@@ -53,6 +53,36 @@ public class ObjectGraphTests
             CREATE TRIGGER apiary.audit ON apiary.hive AFTER UPDATE AS INSERT INTO apiary.log (id) SELECT i.id FROM inserted AS i;
             """), "apiary.audit"));
 
+    [Theory]
+    [InlineData(150, "apiary.move executes dbo.generate_series")]
+    [InlineData(null, "apiary.move executes dbo.generate_series?")]
+    [InlineData(160, null)]
+    public void A_call_by_a_built_in_rowset_function_s_name_runs_the_project_s_where_the_level_lacks_the_built_in(int? level, string? edge) => Assert.Equal(
+        edge is null ? [] : [edge],
+        GraphText.From(ObjectGraph.Of(GraphText.Model(
+            """
+            CREATE FUNCTION dbo.generate_series (@a int, @b int) RETURNS TABLE AS RETURN SELECT 1 AS n;
+            GO
+            CREATE PROCEDURE apiary.move AS SELECT s.n FROM generate_series(1, 2) AS s;
+            """).WithDeclaredLevel(level)), "apiary.move"));
+
+    [Theory]
+    [InlineData(150)]
+    [InlineData(170)]
+    [InlineData(null)]
+    public void A_write_to_a_built_in_rowset_function_s_name_writes_the_project_s_at_every_level(int? level)
+    {
+        IReadOnlyList<string> Of(string name) => GraphText.From(ObjectGraph.Of(GraphText.Model(
+            $"""
+            CREATE FUNCTION dbo.generate_series (@a int, @b int) RETURNS TABLE AS RETURN SELECT h.id FROM apiary.hive AS h;
+            GO
+            CREATE PROCEDURE apiary.move AS DELETE FROM {name}(1, 2);
+            """).WithDeclaredLevel(level)), "apiary.move");
+
+        Assert.Contains("apiary.move writes (delete) dbo.generate_series", Of("generate_series"));
+        Assert.Equal(Of("dbo.generate_series"), Of("generate_series"));
+    }
+
     [Fact]
     public void A_missing_name_that_is_run_may_concern_any_object() => Assert.Equal(
         [

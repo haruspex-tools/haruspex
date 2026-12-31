@@ -33,7 +33,7 @@ public static class ObjectChains
         var uses = new int[objects.Count][];
         for (var i = 0; i < objects.Count; i++)
         {
-            var names = new Names(objects[i].Name.Schema, anyDatabase: false);
+            var names = new Names(objects[i].Name.Schema, anyDatabase: false, model.CompatibilityLevel);
             levels[i] = ForEach;
             foreach (var text in Texts(objects[i]))
             {
@@ -60,7 +60,7 @@ public static class ObjectChains
         var users = new Dictionary<SchemaObject, List<SchemaObject>>(ReferenceEqualityComparer.Instance);
         foreach (var one in (SchemaObject[])[.. model.Tables, .. model.Views, .. model.Functions, .. model.Procedures, .. model.Synonyms])
         {
-            var names = new Names(one.Name.Schema, anyDatabase: true);
+            var names = new Names(one.Name.Schema, anyDatabase: true, model.CompatibilityLevel);
             foreach (var text in Texts(one))
                 text.Accept(names);
             var uses = names.Found.SelectMany(n => Named(model, n)).Concat(one is Synonym { For: { Server: null } target } ? Named(model, new ObjectName(target.Schema ?? "dbo", target.Name)) : []).ToHashSet(ReferenceEqualityComparer.Instance);
@@ -181,7 +181,7 @@ public static class ObjectChains
     }
 
     /// <summary>The names a text gives of tables, views, functions and procedures, each as every object of the database it may mean.</summary>
-    private sealed class Names(string own, bool anyDatabase) : TSqlFragmentVisitor
+    private sealed class Names(string own, bool anyDatabase, int? level) : TSqlFragmentVisitor
     {
         public HashSet<ObjectName> Found { get; } = [];
 
@@ -195,6 +195,18 @@ public static class ObjectChains
                 return;
             }
 
+            Bare(name);
+        }
+
+        // A built-in rowset function's name is an ordinary one below the level that has it, and this is asked before any call is settled (OwnRowsetFunctions).
+        public override void Visit(TableReference node)
+        {
+            if (OwnRowsetFunctions.Called(node) is { } function && !(level >= RowsetFunctions.LevelOf(function)))
+                Bare(OwnRowsetFunctions.Written(node));
+        }
+
+        private void Bare(string name)
+        {
             Found.Add(new ObjectName(own, name));
             Found.Add(new ObjectName("dbo", name));
         }

@@ -38,6 +38,25 @@ public class ObjectChainsTests
     public void What_an_object_names_is_in_its_chain(string used, string user) => Assert.Equal(["dbo.b", "dbo.a"], Deepest(used, user));
 
     [Fact]
+    public void A_bare_call_of_a_built_in_rowset_function_joins_two_chains_wherever_it_may_be_the_project_s()
+    {
+        // Each half is under the limit: the function with what it reads, and what reads the caller.
+        string[] below = ["CREATE VIEW dbo.a AS SELECT 1 AS x", "CREATE VIEW dbo.b AS SELECT x FROM dbo.a", "CREATE FUNCTION dbo.string_split(@s nvarchar(9), @d nchar(1)) RETURNS TABLE AS RETURN SELECT x FROM dbo.b"];
+        string[] above = ["CREATE VIEW dbo.c AS SELECT x FROM string_split(N'a', N',')", "CREATE VIEW dbo.d AS SELECT x FROM dbo.c"];
+        const int Most = 4 * ObjectChains.ForEach;
+
+        static ObjectChain? At(int? level, params string[] scripts) => ObjectChains.Find(SchemaFactsTests.Model(string.Join("\nGO\n", scripts)).WithDeclaredLevel(level), Most);
+
+        Assert.Null(At(null, below));
+        Assert.Null(At(null, above));
+        foreach (var level in new int?[] { null, 120 })
+            Assert.Equal(["dbo.d", "dbo.c", "dbo.string_split", "dbo.b", "dbo.a"], At(level, [.. below, .. above])!.Objects.Select(o => o.Name.ToString()));
+
+        // From the level that has it, the call is SQL Server's own function's, which is no object of the project.
+        Assert.Null(At(130, [.. below, .. above]));
+    }
+
+    [Fact]
     public void A_write_reaches_the_table_s_triggers() =>
         Assert.Equal(
             ["dbo.p", "dbo.t", "dbo.r", "dbo.u"],

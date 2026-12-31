@@ -40,9 +40,8 @@ internal sealed partial class Typer
 
     /// <summary>
     /// Each built-in rowset function in <paramref name="fragment"/> that the declared level doesn't have and so doesn't find
-    /// (208), in the text's order, with the name it is written by (upper case) and the level it needs: one the project defines a
-    /// function of that name for is left out, as the server finds that function in its place (observed:
-    /// <c>A_rowset_the_level_lacks_is_found_as_the_project_s_function_of_its_name</c>).
+    /// (208), in the text's order, with the name it is written by (upper case) and the level it needs. One whose name finds an object
+    /// of the project, or may, is an ordinary call by now (<see cref="OwnRowsetFunctions"/>), and so isn't here.
     /// </summary>
     /// <param name="fragment">A module's body, a view's or function's query, or a query file.</param>
     /// <param name="model">The project, whose declared level counts; none where it declares none.</param>
@@ -53,7 +52,7 @@ internal sealed partial class Typer
         var finder = new NotFoundFinder();
         fragment.Accept(finder);
         return [.. finder.Found
-            .Where(f => NotFoundAt(f.Name, level) && !model.Functions.Any(o => model.Names.Compare(o.Name.Name, f.Name) != Model.NameMatch.Different))
+            .Where(f => NotFoundAt(f.Name, level))
             .Select(f => (f.At, f.Name, LevelTable.First(e => string.Equals(e.Construct, f.Name, StringComparison.Ordinal)).Needs))];
     }
 
