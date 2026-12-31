@@ -310,7 +310,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
 
         // Through another source, a MERGE whose actions write two tables or name a column twice is refused for that, so nothing is said of the values it stores.
         var known = binder.WrittenTable(merge.Target, null, names) is not null || stored.OfMerge(merge, names, binder) is not null;
-        var hidden = new List<(MergeActionClause Clause, TSqlFragment Read, ColumnReferenceExpression? Column, bool HasOther)>();
+        var hidden = new List<(MergeActionClause Clause, TSqlFragment Read, ColumnReferenceExpression? Column, bool InDoubt, bool HasOther)>();
         foreach (var clause in merge.ActionClauses)
         {
             collations.Enter(bound, clause.SearchCondition);
@@ -348,24 +348,25 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         {
             var hasOther = found.Skip(before).Any(f => f.StoredBy is null);
             var read = values.OfType<TSqlFragment>().Select(v => binder.HiddenIn(merge, clause.Condition, v, names)).ToList();
-            if (read.Any(r => r.InDoubt))
+            var inDoubt = read.Any(r => r.InDoubt);
+            if (inDoubt)
                 found.Add(PlacedRefusal.MayBe(at, at.StartOffset));
-            hidden.Add((clause, at, read.Select(r => r.Hidden).FirstOrDefault(c => c is not null), hasOther));
+            hidden.Add((clause, at, read.Select(r => r.Hidden).FirstOrDefault(c => c is not null), inDoubt, hasOther));
         }
 
-        // Observed (MergeReadObservationTests): a BY SOURCE action's names are refused after an operator of a WHEN MATCHED, and before one of its own and of the INSERT. An INSERT's are after an
-        // operator of a WHEN MATCHED, and among its own values from the last to the first, so beside another refusal of its own which is first isn't said.
+        // Which of such a name and another error of any action's values the server gives first goes by the columns the actions write (observed: MergeReadObservationTests), and isn't worked out. So
+        // beside one there is a doubt, before what any action writes and after a column that is set twice. What a column can't store comes after such a name.
         void Refused()
         {
             if (DmlTarget.Of(merge.Target, null, null, collation).Direct is { IsTemporary: true })
                 return;
-            foreach (var (clause, at, column, hasOther) in hidden)
+            if (hidden.Any(h => h.Column is not null || h.InDoubt) && hidden.Any(h => h.HasOther))
+                found.Add(PlacedRefusal.MayBe(merge.ActionClauses[^1].Action, merge.StartOffset + merge.FragmentLength));
+            foreach (var (clause, at, column, _, _) in hidden)
             {
                 if (column is null)
                     continue;
                 var ofInsert = clause.Action is InsertMergeAction;
-                foreach (var other in hidden.Where(h => h.HasOther && h.Clause.Condition != MergeCondition.Matched && (ofInsert || h.Clause.Action is InsertMergeAction)))
-                    found.Add(PlacedRefusal.MayBe(other.Read, other.Read.StartOffset));
                 var why = ofInsert
                     ? new ModuleRefusal($"the MERGE's INSERT reads {Typer.Text(column)}, a column of its target, which has no row there, and SQL Server refuses it (error 4104)", "read a column of the source")
                     : new ModuleRefusal($"the MERGE's WHEN NOT MATCHED BY SOURCE reads {Typer.Text(column)}, a column of its source, which has no row there, and SQL Server refuses it (error 4104)", "read a column of the target");

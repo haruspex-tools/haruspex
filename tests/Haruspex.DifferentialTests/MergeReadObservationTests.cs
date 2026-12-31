@@ -27,6 +27,10 @@ public class MergeReadObservationTests(SqlServerFixture server)
         GO
         CREATE VIEW dbo.kv AS SELECT id, v, w FROM dbo.k;
         GO
+        CREATE TABLE dbo.kd (id int NOT NULL PRIMARY KEY, v int NULL, w int NULL, z int NULL, d date NULL, tx xml NULL);
+        GO
+        CREATE TABLE dbo.od (id int NOT NULL PRIMARY KEY, v int NULL, w int NULL, z int NULL, d date NULL, tx xml NULL);
+        GO
         CREATE FUNCTION dbo.f (@a int) RETURNS TABLE AS RETURN (SELECT id, v, z FROM dbo.o WHERE id > @a);
         """;
 
@@ -87,6 +91,73 @@ public class MergeReadObservationTests(SqlServerFixture server)
     [InlineData(170)]
     public async Task What_a_merge_s_when_reads_of_the_table_that_has_no_row_there_is_refused(int level)
     {
+        var (created, sure) = await Compared(
+            [.. Merges.SelectMany(m => Whens.Select(w => m.Replace("{0}", w, StringComparison.Ordinal))), .. Statements],
+            level);
+        Assert.True(created >= 40 && sure >= 150, string.Create(CultureInfo.InvariantCulture, $"{created} are created, and {sure} surely refused for the name"));
+    }
+
+    /// <summary>
+    /// Such a name beside another error, each in every action that may have it, with the columns they are given to varied: which the server finds first goes by the columns.
+    /// </summary>
+    private static IEnumerable<string> Beside()
+    {
+        const string Head = "MERGE dbo.kd AS q USING dbo.od AS o ON o.id = q.id ";
+        string[] columns = ["v", "w", "z"];
+        foreach (var name in columns)
+        {
+            foreach (var other in columns.Where(c => c != name))
+            {
+                // An operator, a CAST and a function that take no such value, and a value the column can't store.
+                foreach (var error in new[] { "{0}.v + {0}.d", "CAST({0}.d AS int)", "LEN({0}.tx)", "{0}.d" })
+                {
+                    var (ofSource, ofTarget) = (error.Replace("{0}", "o", StringComparison.Ordinal), error.Replace("{0}", "q", StringComparison.Ordinal));
+                    var (matched, insertsOther, setsOther) = ($"{Update}{other} = {ofSource} ", $"WHEN NOT MATCHED THEN INSERT (id, {other}) VALUES (o.id, {ofSource}) ", $"{BySource}{other} = {ofTarget} ");
+                    foreach (var reads in new[] { $"WHEN NOT MATCHED THEN INSERT (id, {name}) VALUES (o.id, q.v) ", $"WHEN NOT MATCHED THEN INSERT ({name}, id) VALUES (o.v, q.id) " })
+                    {
+                        yield return $"{Head}{matched}{reads};";
+                        yield return $"{Head}{reads}{matched};";
+                        yield return $"{Head}{setsOther}{reads};";
+                    }
+
+                    yield return $"{Head}{matched}{BySource}{name} = o.v;";
+                    yield return $"{Head}{matched}{BySource}{other} = 1, {name} = o.{other};";
+                    yield return $"{Head}{BySource}{name} = o.v {matched};";
+                    yield return $"{Head}{insertsOther}{BySource}{name} = o.v;";
+                    yield return $"{Head}{BySource}{name} = o.v, {other} = {ofTarget};";
+                    yield return $"{Head}{BySource}{other} = {ofTarget}, {name} = o.v;";
+                    yield return $"{Head}WHEN NOT MATCHED THEN INSERT (id, {name}, {other}) VALUES (o.id, q.v, {ofSource});";
+                    yield return $"{Head}WHEN NOT MATCHED THEN INSERT ({other}, {name}, id) VALUES ({ofSource}, q.v, o.id);";
+                }
+
+                // A column set twice or of another source, and an error of a condition or of the OUTPUT.
+                foreach (var reads in new[] { $"WHEN NOT MATCHED THEN INSERT (id, {name}) VALUES (o.id, q.v)", $"{BySource}{name} = o.v" })
+                {
+                    yield return $"{Head}{Update}{other} = 1, {other} = 2 {reads};";
+                    yield return $"{Head}{Update}{other} = 1, {other} = o.v + o.d {reads};";
+                    yield return $"{Head}{Update}o.{other} = 1 {reads};";
+                    yield return $"{Head}WHEN MATCHED AND o.{other} = o.d THEN DELETE {reads};";
+                    yield return $"{Head}{reads} WHEN MATCHED AND o.v + o.d = 1 THEN UPDATE SET {other} = 1;";
+                    yield return $"MERGE dbo.kd AS q USING dbo.od AS o ON o.{other} = q.d {reads};";
+                    yield return $"{Head}{reads} OUTPUT inserted.{other} + inserted.d AS e;";
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task Beside_another_error_such_a_name_is_said_with_a_doubt_whatever_the_columns(int level)
+    {
+        var (created, sure) = await Compared([.. Beside()], level);
+        Assert.True(created == 0 && sure >= 100, string.Create(CultureInfo.InvariantCulture, $"{created} are created, and {sure} surely refused for the name"));
+    }
+
+    /// <summary>Asserts that haruspex warns of each merge the server refuses and of no other, and of the server's own error unless with a doubt. Gives how many the server creates, and how many are surely refused for such a name.</summary>
+    private async Task<(int Created, int Sure)> Compared(List<string> merges, int level)
+    {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
@@ -94,7 +165,6 @@ public class MergeReadObservationTests(SqlServerFixture server)
         foreach (var batch in Schema.Split("\nGO\n"))
             Assert.Null(await RefusedModules.FirstError(session, batch, token));
 
-        List<string> merges = [.. Merges.SelectMany(m => Whens.Select(w => m.Replace("{0}", w, StringComparison.Ordinal))), .. Statements];
         var messages = RefusedModules.Messages(Schema, merges.Select((m, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {m}")), level);
         var wrong = new List<string>();
         var (created, sure) = (0, 0);
@@ -112,7 +182,7 @@ public class MergeReadObservationTests(SqlServerFixture server)
         }
 
         Assert.True(wrong.Count == 0, $"{wrong.Count} of {merges.Count} differ at {level}:\n" + string.Join("\n", wrong));
-        Assert.True(created >= 40 && sure >= 150, string.Create(CultureInfo.InvariantCulture, $"{created} are created, and {sure} surely refused for the name"));
+        return (created, sure);
     }
 
     [Theory]

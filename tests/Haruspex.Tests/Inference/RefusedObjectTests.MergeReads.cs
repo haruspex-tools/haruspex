@@ -29,7 +29,7 @@ public partial class RefusedObjectTests
     [InlineData($"{Into}{Inserts}(q.id, {Date});", $"the MERGE's INSERT reads q.id{OfTarget}")]
     [InlineData($"MERGE dbo.k USING dbo.o ON o.id = k.id {Inserts}(dbo.k.id, 1);", $"the MERGE's INSERT reads dbo.k.id{OfTarget}")]
     [InlineData($"{Into}{BySource}v = o.v;", $"the MERGE's WHEN NOT MATCHED BY SOURCE reads o.v{OfSource}")]
-    [InlineData($"{Into}{BySource}w = q.w + {Date}, v = o.v;", $"the MERGE's WHEN NOT MATCHED BY SOURCE reads o.v{OfSource}")]
+    [InlineData($"{Into}{BySource}w = {Date}, v = o.v;", $"the MERGE's WHEN NOT MATCHED BY SOURCE reads o.v{OfSource}")]
     public void What_a_when_reads_of_the_table_with_no_row_there_refuses_the_module(string merge, string why)
     {
         var message = Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", Merged, merge))).Message;
@@ -45,6 +45,12 @@ public partial class RefusedObjectTests
     [InlineData($"{Into}WHEN NOT MATCHED AND q.v = 1 THEN INSERT (id, v) VALUES (q.id, 1);")]
     [InlineData($"{Into}{BySource}v = o.v {Inserts}(o.v + {Date}, 1);")]
     [InlineData($"{Into}{Inserts}(k.id, {Date});")]
+    // Which is first goes by the columns the actions write.
+    [InlineData($"{Into}WHEN MATCHED THEN UPDATE SET v = o.v + {Date} {Inserts}(o.id, q.v);")]
+    [InlineData($"{Into}WHEN MATCHED THEN UPDATE SET w = o.v + {Date} {BySource}v = o.v;")]
+    [InlineData($"{Into}{BySource}v = o.v WHEN MATCHED THEN UPDATE SET w = o.v + {Date};")]
+    [InlineData($"{Into}{BySource}w = o.v, v = q.v + {Date};")]
+    [InlineData($"{Into}{BySource}w = q.w + {Date}, v = o.v;")]
     // A column the target lacks, which the source has.
     [InlineData($"{Into}WHEN MATCHED THEN UPDATE SET w += {Date}, z = 1;")]
     public void Beside_what_the_server_may_refuse_first_it_is_said_with_a_doubt(string merge) =>
