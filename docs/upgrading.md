@@ -268,6 +268,8 @@ examples of what 0.1.0 does, not all of it:
   path with `"nullable": false` and why, where the data rules out null ([decision 0287](decisions/0287-declared-results-say-what-a-direct-call-returns.md)).
 - **A column, parameter or variable written `json`** is unknown in a project that has a type of its own called `json`, which only SQL Server 2022 and earlier create. It was typed as SQL Server's `json`, though it held whatever
   that type takes. Give the type another name, or write it with its schema, `dbo.json` ([decision 0297](decisions/0297-a-project-s-own-type-called-json-leaves-the-name-unknown.md)).
+- **A column of a type that a script or a procedure drops and makes again** may now be unknown where it was typed, if the drop is by `sp_droptype` or the new type by `sp_addtype`. It was typed as the first definition says. Define the type once, as it
+  is at the end ([decision 0299](decisions/0299-sp-droptype-takes-away-dbo-s-type-of-the-name.md)).
 - **Two warnings no longer come from a loop or a recursion that isn't read to its end yet:** that a JSON path never finds a value ([HAR2102](diagnostics/HAR2102.md)), where a later pass finds one, and that every
   call fails ([HAR2105](diagnostics/HAR2105.md)), where a procedure that calls itself does send the declared sets. Neither is given any more, even where it is true, of
   what is inside a loop that returns a result set or runs dynamic SQL, inside a procedure whose recursion never settles, or in a

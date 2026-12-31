@@ -185,6 +185,35 @@ public class NameChangeTests
         Assert.Equal("tinyint", ((IrScalar)Row(dropped).Fields.Single().Type).Sql);
     }
 
+    /// <summary>What a script does to a type with <c>sp_droptype</c>, before a table is made of it (observed: Sp_droptype_drops_dbos_type_of_the_whole_name_that_nothing_uses).</summary>
+    [Theory]
+    [InlineData("EXEC sp_droptype 'code';\nGO\nEXEC sp_addtype 'code', 'int';", null)]
+    [InlineData("EXEC sys.sp_droptype @typename = N'CODE';\nGO\nEXEC sp_addtype 'code', 'int';", null)]
+    [InlineData("EXEC sp_droptype code;\nGO\nEXEC (N'CREATE TYPE dbo.code FROM int');", null)]
+    [InlineData("EXEC (N'EXEC sp_droptype ''code''');\nGO\nEXEC sp_addtype 'code', 'int';", null)]
+    [InlineData("EXEC sp_executesql N'EXEC sp_droptype ''code''';\nGO\nEXEC sp_addtype 'code', 'int';", null)]
+    [InlineData("DECLARE @t sysname = 'code'; EXEC sp_droptype @t;\nGO\nEXEC sp_addtype 'code', 'int';", null)]
+    // Nothing makes the name again, so a table of the type is refused, or the type is there still, since something uses it.
+    [InlineData("EXEC sp_droptype 'code';", "varchar(10)")]
+    // It takes the name whole, and finds no type of another name.
+    [InlineData("EXEC sp_droptype 'dbo.code';\nGO\nEXEC sp_addtype 'code', 'int';", "varchar(10)")]
+    [InlineData("EXEC sp_droptype '[code]';\nGO\nEXEC sp_addtype 'code', 'int';", "varchar(10)")]
+    [InlineData("EXEC sp_droptype 'other';\nGO\nEXEC sp_addtype 'code', 'int';", "varchar(10)")]
+    [InlineData("EXEC sp_droptype NULL;\nGO\nEXEC sp_addtype 'code', 'int';", "varchar(10)")]
+    public void A_type_sp_droptype_drops_is_unknown_only_where_another_may_be_made_of_the_name(string script, string? type)
+    {
+        var doc = InferProcedure.Infer(
+            "loft.r",
+            ("objects.sql", $"CREATE SCHEMA loft;\nGO\nCREATE TYPE dbo.code FROM varchar(10);\nGO\n{script}\nGO\nCREATE TABLE dbo.crates (c dbo.code NOT NULL);\nGO"),
+            ("r.sql", "CREATE PROCEDURE loft.r AS SELECT c.c AS v FROM dbo.crates AS c;"));
+
+        var v = Row(doc).Fields.Single().Type;
+        if (type is null)
+            Assert.IsType<IrUnknownType>(v);
+        else
+            Assert.Equal(type, Assert.IsType<IrScalar>(v).Sql);
+    }
+
     // ---- What changes nothing ----------------------------------------------------------------------------------------------
 
     [Theory]

@@ -16,7 +16,7 @@ namespace Haruspex.SqlServer.Sources;
 /// takes its name away. <c>CREATE TABLE</c>, <c>SELECT … INTO</c>, <c>CREATE SYNONYM</c>, <c>CREATE SEQUENCE</c>, <c>CREATE TYPE</c> and
 /// <c>CREATE XML SCHEMA COLLECTION</c> make one, and so, in a deployment script, does a <c>CREATE</c> of a view, function or procedure,
 /// which a body can't hold. <c>ALTER SCHEMA … TRANSFER</c> and <c>sp_changeobjectowner</c> take the name from one schema and make it in
-/// another, and <c>sp_rename</c> takes one name and makes another. <c>sp_addtype</c> makes a type. A temporary table is no object of the database.
+/// another, and <c>sp_rename</c> takes one name and makes another. <c>sp_addtype</c> makes a type, and <c>sp_droptype</c> drops one. A temporary table is no object of the database.
 /// </para>
 /// <para>
 /// <b>A name without a schema</b> in a body is the executing user's default schema's, which the project can't say, so it is recorded
@@ -32,6 +32,8 @@ namespace Haruspex.SqlServer.Sources;
 internal static class NameChanges
 {
     private static readonly string[] AddTypeParameters = ["@typename", "@phystype", "@nulltype", "@owner"];
+
+    private static readonly string[] DropTypeParameters = ["@typename"];
 
     /// <summary>Records what <paramref name="statement"/> may do to a name, if anything.</summary>
     /// <param name="statement">A statement that may run after the definitions.</param>
@@ -136,14 +138,27 @@ internal static class NameChanges
             }
         }
 
-        // The type is dbo's, whoever runs it, and the name is taken whole: 'dbo.code' makes [dbo.code] (observed: Sp_addtype_makes_a_type_of_dbos_and_takes_its_name_whole). One that isn't a literal is as an old name is.
-        if (Renaming.Called(statement) is var (called, parameters) && SystemNames.May(called.BaseIdentifier.Value, "sp_addtype")
-            && Renaming.Arguments(parameters, AddTypeParameters) is [{ IsNull: false } added, ..] && (added.Text is not null || timing != RedefinitionTiming.AnyTime))
-        {
-            changes.Add(new NameChange(NameSet.Types, "dbo", added.Text, Appears: true, "sp_addtype", at));
-        }
+        // One that isn't a literal is as an old name is.
+        if (TypeCall(statement) is var (typeName, appears) && (typeName is not null || timing != RedefinitionTiming.AnyTime))
+            changes.Add(new NameChange(NameSet.Types, "dbo", typeName, appears, appears ? "sp_addtype" : "sp_droptype", at));
 
         return [.. changes.Select(change => change with { Timing = timing })];
+    }
+
+    /// <summary>
+    /// The type <paramref name="statement"/> makes with <c>sp_addtype</c>, or drops with <c>sp_droptype</c>, null where it isn't written as a literal; null for any other statement.
+    /// Either is of <c>dbo</c>'s type, whoever runs it, and takes the name whole: <c>'dbo.code'</c> is <c>[dbo.code]</c>
+    /// (observed: Sp_addtype_makes_a_type_of_dbos_and_takes_its_name_whole, Sp_droptype_drops_dbos_type_of_the_whole_name_that_nothing_uses).
+    /// </summary>
+    /// <param name="statement">The statement.</param>
+    public static (string? Name, bool Appears)? TypeCall(TSqlStatement statement)
+    {
+        if (Renaming.Called(statement) is not var (called, parameters))
+            return null;
+        var name = called.BaseIdentifier.Value;
+        return SystemNames.May(name, "sp_addtype") && Renaming.Arguments(parameters, AddTypeParameters) is [{ IsNull: false } added, ..] ? (added.Text, true)
+            : SystemNames.May(name, "sp_droptype") && Renaming.Arguments(parameters, DropTypeParameters) is [{ IsNull: false } dropped] ? (dropped.Text, false)
+            : null;
     }
 
     /// <summary>The sets of names a rename of <paramref name="kinds"/> may change.</summary>

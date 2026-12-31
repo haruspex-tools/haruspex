@@ -276,6 +276,7 @@ internal sealed class ScriptCreations
         public override void Visit(ExecuteStatement node)
         {
             Renamed.AddRange(NameChanges.Renamed(node));
+            DropType(node);
             if (LiteralDynamicSql.Batch(node) is not { } text)
                 return;
 
@@ -298,8 +299,12 @@ internal sealed class ScriptCreations
             running = before;
         }
 
-        /// <summary>An <c>INSERT … EXEC sp_rename</c>.</summary>
-        public override void Visit(InsertStatement node) => Renamed.AddRange(NameChanges.Renamed(node));
+        /// <summary>An <c>INSERT … EXEC</c> of <c>sp_rename</c> or <c>sp_droptype</c>.</summary>
+        public override void Visit(InsertStatement node)
+        {
+            Renamed.AddRange(NameChanges.Renamed(node));
+            DropType(node);
+        }
 
         public override void Visit(AlterSchemaStatement node) => Renamed.Add(node.ObjectName.BaseIdentifier.Value);
 
@@ -415,6 +420,17 @@ internal sealed class ScriptCreations
 
         private void Drop(TSqlStatement statement, IEnumerable<SchemaObjectName> names) =>
             Dropped.AddRange(names.Select(n => (SyntaxReader.Name(n), (running ?? statement).StartOffset)));
+
+        /// <summary>The type an <c>sp_droptype</c> drops: any, as an empty old name is, where it isn't written as a literal.</summary>
+        private void DropType(TSqlStatement statement)
+        {
+            if (NameChanges.TypeCall(statement) is not (var name, false))
+                return;
+            if (name is null)
+                Renamed.Add("");
+            else
+                Dropped.Add((new ObjectName("dbo", name), (running ?? statement).StartOffset));
+        }
 
         private void Name(SchemaObjectName name)
         {
