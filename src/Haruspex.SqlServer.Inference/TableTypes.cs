@@ -81,7 +81,7 @@ internal static class TableTypes
     /// docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md.
     /// </remarks>
     private static IrType? ColumnType(DatabaseModel model, TableType type, Column column) =>
-        SqlTypes.ToSentShape(SchemaRules.ColumnFacts(model, type, column), column.Type, column.At) is ScalarShape scalar ? scalar.Type
+        SqlTypes.ToSentShape(model, SchemaRules.ColumnFacts(model, type, column), column.Type, column.At) is ScalarShape scalar ? scalar.Type
         : JsonByAlias(model, column) is not null ? null
         : SqlTypes.ToParameterShape(model, column.Type, column.At) switch
         {
@@ -143,6 +143,7 @@ internal static class TableTypes
                 IrColumnGeneration.Identity => $"an identity column, {column.Name}, so no row can be sent in it (error 1077, even for none); the parameter can only be left out",
                 IrColumnGeneration.Computed => $"a computed column, {column.Name}, so no row can be sent in it (error 271, even for none); the parameter can only be left out",
                 IrColumnGeneration.Rowversion => $"a rowversion column, {column.Name}, so no row can be sent in it (error 273, even for none); the parameter can only be left out",
+                null when column.Type is null && SqlTypes.OwnJson(model, declared.Type) is { } own => $"its column {column.Name}, of the type json. {own.TrimEnd('.')}",
                 null when column.Type is null && JsonByAlias(model, declared) is { } alias =>
                     $"its column {column.Name}, of the alias type {alias} of {column.Sql}, which SQL Server refuses to create ({(string.Equals(column.Sql, "json", StringComparison.OrdinalIgnoreCase) ? "13657" : "42212")}), so no database holds it",
                 null when column.Type is null && column.Sql is { } sql && sql.StartsWith("vector(", StringComparison.OrdinalIgnoreCase) =>

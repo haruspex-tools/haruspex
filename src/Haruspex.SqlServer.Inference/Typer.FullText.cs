@@ -71,7 +71,7 @@ internal sealed partial class Typer
         if (table.Column(name) is not { } column || column.IsComputed || column.IsMasked)
             return Untyped($"{table.Name}.{name}, its full-text key column, is computed, masked or not in the table, which is not modelled.");
         return SchemaRules.ResolveType(model, column.Type) is { } type
-            ? Value.Computed(SqlTypes.ToShape(SchemaRules.TypeFacts(type, SchemaRules.EffectiveCollation(model, table, column)), column.Type, at), [])
+            ? Value.Computed(SqlTypes.ToShape(model, SchemaRules.TypeFacts(type, SchemaRules.EffectiveCollation(model, table, column)), column.Type, at), [])
             : Value.Unknown((UnknownShape)SqlTypes.ToConvertedShape(model, column.Type, at));
     }
 }

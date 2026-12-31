@@ -24,7 +24,7 @@ public static class RefusedType
 
         // What the type is named doesn't matter: a name of the system's (219) is refused after what it is of. Its schema is looked for before (2760), but for the few that are found first.
         var isInASchema = SurelyCreatedTable.IsInASchemaThatIsThere(model, type, null);
-        if (!ModuleRefusal.ObservedAt(model.CompatibilityLevel) || type.BaseType is not { } written || BuiltInType.Of(written) is not { } builtIn)
+        if (!ModuleRefusal.ObservedAt(model.CompatibilityLevel) || type.BaseType is not { } written || BuiltInType.Of(written) is not { } builtIn || SchemaRules.OwnJson(model, written) is not null)
             return null;
         if (builtIn.Family switch { TypeFamily.Xml => 15226, TypeFamily.Json => 13657, TypeFamily.RowVersion or TypeFamily.Clr => 222, _ => 0 } is > 0 and var error)
             return written.Schema is not null || !isInASchema ? null : NoAlias(error);

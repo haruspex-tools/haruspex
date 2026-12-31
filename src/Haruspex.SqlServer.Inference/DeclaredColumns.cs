@@ -20,7 +20,7 @@ internal sealed class DeclaredColumns
     private readonly Dictionary<Column, (DeclaredColumn Declared, string? Collation, bool CodePage, Shape? Content)> byColumn = new(ReferenceEqualityComparer.Instance);
     private readonly DeclarationReads reads;
 
-    /// <param name="model">The model the columns are looked up in: a declaration of a column it doesn't have is never read.</param>
+    /// <param name="model">The model the columns are looked up in: a declaration of a column it doesn't have, or whose type isn't known (<see cref="SchemaRules.OwnJson"/>), is never read.</param>
     /// <param name="columns">The declarations.</param>
     /// <param name="reads">Where each read is recorded.</param>
     public DeclaredColumns(DatabaseModel model, IReadOnlyList<DeclaredColumn> columns, DeclarationReads reads)
@@ -28,7 +28,7 @@ internal sealed class DeclaredColumns
         this.reads = reads;
         foreach (var declared in columns)
         {
-            if (model.FindTable(declared.Table) is { } table && table.Column(declared.Column) is { } column)
+            if (model.FindTable(declared.Table) is { } table && table.Column(declared.Column) is { } column && SchemaRules.OwnJson(model, column.Type) is null)
             {
                 var codePage = SchemaRules.ResolveType(model, column.Type)?.Type is { } type && type.IsAnyOf(BuiltInType.VarChar, BuiltInType.Char);
                 byColumn.TryAdd(column, (declared, SchemaRules.EffectiveCollation(model, table, column), codePage, null));

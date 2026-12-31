@@ -214,4 +214,12 @@ public partial class BindingObservationTests
                     "CREATE PROCEDURE obs_a.obs_p AS EXEC obs_q;",
                 ],
                 "EXEC obs_a.obs_p; EXEC obs_a.obs_ren; EXEC obs_a.obs_p;"));
+
+    [Fact]
+    public async Task Sp_addtype_makes_a_type_of_dbos_and_takes_its_name_whole() =>
+        Assert.Equal(
+            "dbo: s,name: dbo,obs_Crate | s,name: dbo,obs_a.obs_e // obs_other: s,name: dbo,obs_Crate | s,name: dbo,obs_a.obs_e",
+            await AsBoth(
+                [.. EverywhereOwned, "CREATE PROCEDURE obs_a.obs_p AS BEGIN EXEC sp_addtype 'obs_Crate', 'nvarchar(40)'; EXEC sp_addtype @phystype = 'int', @typename = 'obs_a.obs_e'; END;"],
+                "EXEC obs_a.obs_p; SELECT SCHEMA_NAME(schema_id) AS s, name FROM sys.types WHERE name = 'obs_Crate'; SELECT SCHEMA_NAME(schema_id) AS s, name FROM sys.types WHERE name = 'obs_a.obs_e';"));
 }

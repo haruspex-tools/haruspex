@@ -309,6 +309,23 @@ public sealed class DatabaseModel
     public IEnumerable<NameChange> NameChangesIn(NameSet set) => NameChanges.Where(c => c.Space == set);
 
     /// <summary>
+    /// The project's own type called <c>json</c>, in any schema and any case, whether the source defines it or a statement of a body or a script may make it; null for
+    /// none, as in nearly every project. SQL Server 2022, which has no <c>json</c>, creates one, and it is then what an unqualified <c>json</c> means there
+    /// (docs/decisions/0297-a-project-s-own-type-called-json-leaves-the-name-unknown.md). A statement whose name isn't written as a literal isn't counted.
+    /// </summary>
+    public string? OwnJsonType => (ownJsonType ??= new Lazy<string?>(() =>
+    {
+        // In any case, whatever the collation: a column written JSON finds a type called JSON where one written json doesn't, and the model holds both as json.
+        const string Json = "json";
+        bool Is(string name) => NameComparison.Folds(name, Json) || Names.Compare(name, Json) != NameMatch.Different;
+        return Named(NameSet.Types).Where(n => Is(n.Name.Name)).Select(n => n.Name.ToString())
+            .Concat(NameChangesIn(NameSet.Types).Where(c => c is { Appears: true, Name: { } name } && Is(name)).Select(c => c.Schema is { } schema ? $"{schema}.{c.Name}" : c.Name))
+            .FirstOrDefault();
+    })).Value;
+
+    private Lazy<string?>? ownJsonType;
+
+    /// <summary>
     /// The statement that may put another object in the place of <paramref name="name"/>, which a name written with its schema then
     /// reads: one that may make an object of the name appear, where another may take one away. Either alone can't: an object
     /// taken away makes the read fail, and one made where the name is taken fails itself. A script's rename or transfer of an object of the

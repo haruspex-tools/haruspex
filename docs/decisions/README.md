@@ -252,6 +252,7 @@ no record was deleted to make them.
 | [0285](0285-an-exact-length-is-a-fact-of-the-value.md) | 30 Dec 2026 | An exact length is a fact of the value, not of its type |
 | [0286](0286-a-number-in-a-url-may-be-a-fixed-path-s-digits.md) | 30 Dec 2026 | A number in a URL may be a fixed path's digits |
 | [0287](0287-declared-results-say-what-a-direct-call-returns.md) | 30 Dec 2026 | Declared results say what a direct call returns |
+| [0297](0297-a-project-s-own-type-called-json-leaves-the-name-unknown.md) | 31 Dec 2026 | A project's own type called `json` leaves the name unknown |
 
 ## Writing a record
 

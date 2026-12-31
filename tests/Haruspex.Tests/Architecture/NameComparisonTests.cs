@@ -125,7 +125,7 @@ public class NameComparisonTests
         ["Haruspex.SqlServer.Inference/Walker.TableDefinitions.cs"] = (5, Guarded),
         ["Haruspex.SqlServer.Inference/Walker.cs"] = (1, System),
         ["Haruspex.SqlServer.Model/CollationCatalogue.cs"] = (4, Collation),
-        ["Haruspex.SqlServer.Model/DatabaseModel.cs"] = (4, Library),
+        ["Haruspex.SqlServer.Model/DatabaseModel.cs"] = (5, $"{Library}; and json, a keyword, against the project's own type of that name: a column may write it in either case, and its type is read without it"),
         ["Haruspex.SqlServer.Model/DeclaredTable.cs"] = (1, Guarded),
         ["Haruspex.SqlServer.Model/Descriptions.cs"] = (2, Guarded),
         ["Haruspex.SqlServer.Model/ITable.cs"] = (1, Guarded),

@@ -130,6 +130,17 @@ public partial class RefusedExpressionObservationTests(SqlServerFixture server)
         Assert.Equal(warned, RefusedModules.Warned(Schema, [definition], 170).GetValueOrDefault("dbo.p"));
     }
 
+    [Fact]
+    public async Task No_type_called_json_or_vector_can_be_created()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE SCHEMA sales;", token);
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var type in new[] { "dbo.json", "sales.json", "dbo.[json]", "dbo.JSON", "dbo.vector", "sales.vector" })
+            Assert.Equal((type, "219"), (type, await RefusedModules.FirstError(session, $"CREATE TYPE {type} FROM nvarchar(40);", token)));
+    }
+
     /// <summary>So that an unqualified name of one can only mean the system's type, in any case, and a style beside one is refused whatever types a project has.</summary>
     [Theory]
     [InlineData("Latin1_General_100_CI_AS")]

@@ -423,7 +423,8 @@ public sealed partial class Binder
 
     /// <summary>Whether each type of the project a declaration outside a module's text names, a parameter's or what a function returns, is surely there; without one the server refuses the module for that (2715).</summary>
     private bool TypesCreated(IEnumerable<SqlType?> declared, Func<SchemaObject, bool> created) =>
-        declared.All(t => t is not { Kind: SqlTypeKind.Named } || BuiltInType.SystemAlias(t) is not null || BuiltInType.Of(t) is { Family: TypeFamily.Clr } || (SchemaRules.FindUserType(Model, t) is { } type && created(type)));
+        declared.All(t => SchemaRules.OwnJson(Model, t) is null
+            && (t is not { Kind: SqlTypeKind.Named } || BuiltInType.SystemAlias(t) is not null || BuiltInType.Of(t) is { Family: TypeFamily.Clr } || (SchemaRules.FindUserType(Model, t) is { } type && created(type))));
 
     /// <summary>
     /// Whether the server surely takes the types a query file's parameters are declared with: each is there (2715), with a length, precision and scale in its range (131).

@@ -231,6 +231,8 @@ examples of what 0.1.0 does, not all of it:
   column the call declares `NOT NULL`, or one of a table variable that `INSERT … EXEC` fills, may now be null where only a declaration of the called procedure's results said otherwise. A declaration that
   only such calls use now gets the warning [HAR4203](diagnostics/HAR4203.md). The way out is to leave `WITH RESULT SETS` out of the call, so that the declaration types it. For a value read back from a table variable, override its
   path with `"nullable": false` and why, where the data rules out null ([decision 0287](decisions/0287-declared-results-say-what-a-direct-call-returns.md)).
+- **A column, parameter or variable written `json`** is unknown in a project that has a type of its own called `json`, which only SQL Server 2022 and earlier create. It was typed as SQL Server's `json`, though it held whatever
+  that type takes. Give the type another name, or write it with its schema, `dbo.json` ([decision 0297](decisions/0297-a-project-s-own-type-called-json-leaves-the-name-unknown.md)).
 - **Two warnings no longer come from a loop or a recursion that isn't read to its end yet:** that a JSON path never finds a value ([HAR2102](diagnostics/HAR2102.md)), where a later pass finds one, and that every
   call fails ([HAR2105](diagnostics/HAR2105.md)), where a procedure that calls itself does send the declared sets. Neither is given any more, even where it is true, of
   what is inside a loop that returns a result set or runs dynamic SQL, inside a procedure whose recursion never settles, or in a

@@ -158,7 +158,8 @@ README):
   through a scalar subquery. Any other string is escaped as text, even one holding JSON: a `FOR JSON` subquery
   `WITHOUT_ARRAY_WRAPPER` nests as a string (`{"a":"{\"x\":1}"}`, so `json-text`) until `json_query` makes it JSON
   again, and JSON passed through a variable is text too (all observed). Once JSON is returned as a column it is a string holding JSON (`json-text`), which the
-  consumer must parse; a `json` column and a `json` parameter are `json-text` too. A `json` value inside JSON is
+  consumer must parse; a `json` column and a `json` parameter are `json-text` too, unless the project has
+  a type of its own called `json` ([decision 0297](decisions/0297-a-project-s-own-type-called-json-leaves-the-name-unknown.md)), when what is written `json` is unknown. A `json` value inside JSON is
   live but of unknown shape (`json-shape-unknown`): its shape is in the data.
 - **A nested object that may be absent.** `FOR JSON PATH` builds nested objects from dotted aliases. Without
   `INCLUDE_NULL_VALUES` an object whose values are all null is left out, so it is `omitted-when-null` with the
