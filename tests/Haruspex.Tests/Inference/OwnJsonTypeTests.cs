@@ -133,7 +133,24 @@ public class OwnJsonTypeTests
         Assert.DoesNotContain(Warnings(Own + Keyed), d => d.Message.Contains("1919", StringComparison.Ordinal));
     }
 
-    /// <summary>A vector with a length is never a project's type (2716), so a type of that name changes nothing; one without is unknown, with or without the type.</summary>
+    /// <summary>What a <c>vector</c> without a length is follows from the project's type of that name, which may be of <c>nvarchar(max)</c>, whose length in bytes is a <c>bigint</c>.</summary>
+    [Theory]
+    [InlineData("SELECT DATALENGTH(p.raw) AS v FROM dbo.places AS p;")]
+    [InlineData("SELECT CHECKSUM(p.raw) AS v FROM dbo.places AS p;")]
+    [InlineData("SELECT p.raw AS v FROM dbo.places AS p;")]
+    [InlineData("DECLARE @r vector; SELECT @r AS v;")]
+    [InlineData("SELECT CAST(N'x' AS vector) AS v;")]
+    public void A_vector_without_a_length_is_unknown_where_the_project_has_a_type_of_that_name(string body)
+    {
+        const string Places = "CREATE TABLE dbo.places (raw vector NOT NULL);\nGO\n";
+        var doc = Read("CREATE TYPE dbo.vector FROM nvarchar(max) NULL;\nGO\n" + Places, body);
+
+        Assert.IsType<IrUnknownType>(Field(doc, "v").Type);
+        Assert.DoesNotContain(doc.Unknowns, u => u.Detail.Contains("refuses", StringComparison.Ordinal));
+        Assert.DoesNotContain(Read(Places, body).Unknowns, u => u.Detail.Contains("a type of its own", StringComparison.Ordinal));
+    }
+
+    /// <summary>A vector with a length is never a project's type (2716), so a type of that name changes nothing; one without is unknown.</summary>
     [Fact]
     public void A_type_called_vector_changes_nothing_of_a_vector_with_a_length()
     {
@@ -143,6 +160,7 @@ public class OwnJsonTypeTests
 
         Assert.IsType<IrJsonText>(Field(doc, "v").Type);
         Assert.IsType<IrUnknownType>(Field(doc, "raw").Type);
+        Assert.Contains(doc.Unknowns, u => u.Detail.Contains("a type of its own called dbo.vector, so vector may mean", StringComparison.Ordinal));
     }
 
     private static EquatableArray<Diagnostic> Warnings(string sql) => InferProcedure.Inferred("dbo.p", ("p.sql", sql)).Diagnostics;

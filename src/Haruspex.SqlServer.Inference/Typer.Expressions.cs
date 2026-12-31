@@ -500,7 +500,7 @@ internal sealed partial class Typer
     private Value Conversion(DataTypeReference target, ScalarExpression operand, TSqlFragment call, ReadScope scope, bool styled, bool attempt)
     {
         var type = SyntaxReader.Type(target);
-        if (SqlTypes.OwnJson(model, type) is { } own)
+        if (SqlTypes.OwnNamesake(model, type) is { } own)
             return NotModelled(call, own);
         var resolved = SchemaRules.ResolveType(model, type)?.Scalar;
         if (resolved?.Type == BuiltInType.Json && !IsNullLiteral(operand))

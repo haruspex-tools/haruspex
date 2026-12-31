@@ -668,11 +668,8 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         else if (node.Name is { } name)
         {
             Claim(name);
-            if (node is SqlDataTypeReference { SqlDataTypeOption: SqlDataTypeOption.Json })
-            {
-                foreach (var (own, meaning) in resolver.OwnJson())
-                    Add(own, name, NameUse.References, WriteOperations.None, meaning, mayRun: true);
-            }
+            foreach (var (own, meaning) in resolver.OwnNamesakes(SyntaxReader.Type(node)))
+                Add(own, name, NameUse.References, WriteOperations.None, meaning, mayRun: true);
         }
     }
 

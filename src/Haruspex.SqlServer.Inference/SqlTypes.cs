@@ -235,9 +235,9 @@ internal static class SqlTypes
         return new ScalarShape(new IrScalar(scalar.Kind, scalar.Format, text, withFacets && scalar.Kind != IrScalarKind.Xml ? Facets(facts) : null), resolved.Scalar);
     }
 
-    /// <summary>Why what is written <c>json</c> isn't known in a project with a type of its own of that name (<see cref="SchemaRules.OwnJson"/>); null for any other type.</summary>
-    public static string? OwnJson(DatabaseModel model, SqlType? type) => SchemaRules.OwnJson(model, type) is { } own
-        ? $"The project has a type of its own called {own}, so json may mean that type, as on SQL Server 2022, or SQL Server's own, which came with 2025. Give the project's type another name, or write it with its schema."
+    /// <summary>Why what is written <c>json</c>, or <c>vector</c> without a length, isn't known in a project with a type of its own of that name (<see cref="SchemaRules.OwnNamesake"/>); null for any other type.</summary>
+    public static string? OwnNamesake(DatabaseModel model, SqlType? type) => SchemaRules.OwnNamesake(model, type) is { } own
+        ? $"The project has a type of its own called {own}, so {type} may mean that type, as on SQL Server 2022, or SQL Server's own, which came with 2025. Give the project's type another name, or write it with its schema."
         : null;
 
     /// <remarks>
@@ -246,7 +246,7 @@ internal static class SqlTypes
     /// </remarks>
     private static UnknownShape Unsupported(DatabaseModel? model, SqlType? type, SourceLocation at) =>
         // CLR types, and alias types that cannot be resolved for certain.
-        new(IrUnknownReason.UnsupportedSqlType, model is not null && OwnJson(model, type) is { } own ? own : $"The type {(type is { Schema: { } schema } ? $"{schema}.{type}" : type?.ToString() ?? "(none)")} is not modelled yet.", at);
+        new(IrUnknownReason.UnsupportedSqlType, model is not null && OwnNamesake(model, type) is { } own ? own : $"The type {(type is { Schema: { } schema } ? $"{schema}.{type}" : type?.ToString() ?? "(none)")} is not modelled yet.", at);
 
     private static IrFacets? Facets(ColumnFacts facts)
     {

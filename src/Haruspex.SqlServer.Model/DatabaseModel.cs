@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
 
@@ -319,21 +320,25 @@ public sealed class DatabaseModel
     public IEnumerable<NameChange> NameChangesIn(NameSet set) => NameChanges.Where(c => c.Space == set);
 
     /// <summary>
-    /// The project's own type called <c>json</c>, in any schema and any case, whether the source defines it or a statement of a body or a script may make it; null for
-    /// none, as in nearly every project. SQL Server 2022, which has no <c>json</c>, creates one, and it is then what an unqualified <c>json</c> means there
+    /// The project's own type called <c>json</c> or <c>vector</c>, in any schema and any case, whether the source defines it or a statement of a body or a script may make it; null
+    /// for none, as in nearly every project. SQL Server 2022, which has neither type, creates one, and it is then what the name without a schema means there
     /// (docs/decisions/0297-a-project-s-own-type-called-json-leaves-the-name-unknown.md). A statement whose name isn't written as a literal isn't counted.
     /// </summary>
-    public string? OwnJsonType => (ownJsonType ??= new Lazy<string?>(() =>
-    {
-        // In any case, whatever the collation: a column written JSON finds a type called JSON where one written json doesn't, and the model holds both as json.
-        const string Json = "json";
-        bool Is(string name) => NameComparison.Folds(name, Json) || Names.Compare(name, Json) != NameMatch.Different;
-        return Named(NameSet.Types).Where(n => Is(n.Name.Name)).Select(n => n.Name.ToString())
-            .Concat(NameChangesIn(NameSet.Types).Where(c => c is { Appears: true, Name: { } name } && Is(name)).Select(c => c.Schema is { } schema ? $"{schema}.{c.Name}" : c.Name))
-            .FirstOrDefault();
-    })).Value;
+    /// <param name="keyword">The name of the type SQL Server 2025 has.</param>
+    public string? OwnTypeCalled(string keyword) => ownTypes.GetOrAdd(keyword, _ =>
+        Named(NameSet.Types).Where(n => IsCalled(n.Name.Name, keyword)).Select(n => n.Name.ToString())
+            .Concat(NameChangesIn(NameSet.Types).Where(c => c is { Appears: true, Name: { } name } && IsCalled(name, keyword)).Select(c => c.Schema is { } schema ? $"{schema}.{c.Name}" : c.Name))
+            .FirstOrDefault());
 
-    private Lazy<string?>? ownJsonType;
+    /// <summary>
+    /// Whether a type's name may be what is written as a keyword. In any case, whatever the collation: a column written <c>JSON</c> finds a type called <c>JSON</c> where one written
+    /// <c>json</c> doesn't, and the model holds both as <c>json</c>.
+    /// </summary>
+    /// <param name="name">The type's name, without its schema.</param>
+    /// <param name="keyword">The keyword.</param>
+    public bool IsCalled(string name, string keyword) => NameComparison.Folds(name, keyword) || Names.Compare(name, keyword) != NameMatch.Different;
+
+    private readonly ConcurrentDictionary<string, string?> ownTypes = new(StringComparer.Ordinal);
 
     /// <summary>
     /// The statement that may put another object in the place of <paramref name="name"/>, which a name written with its schema then

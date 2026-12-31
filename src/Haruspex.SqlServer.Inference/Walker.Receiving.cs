@@ -291,7 +291,7 @@ internal sealed partial class Walker
     private ScalarType? TypeOf(Column? column) => TypeOf(column?.Type);
 
     /// <summary>A declared type, an alias as the type it stands for; null for one that can't be read, as <c>vector(3, float16)</c> can't, and for a table type.</summary>
-    private ScalarType? TypeOf(SqlType? type) => type is null ? null : SchemaRules.ResolveType(model, type)?.Scalar ?? (SchemaRules.OwnJson(model, type) is null ? ScalarType.Of(type) : null);
+    private ScalarType? TypeOf(SqlType? type) => type is null ? null : SchemaRules.ResolveType(model, type)?.Scalar ?? (SchemaRules.OwnNamesake(model, type) is null ? ScalarType.Of(type) : null);
 
     private void Typed(LocalName name, SqlType? type)
     {

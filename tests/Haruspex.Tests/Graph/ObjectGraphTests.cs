@@ -88,6 +88,25 @@ public class ObjectGraphTests
         Assert.Empty(With("CREATE TYPE dbo.label FROM nvarchar(40);"));
     }
 
+    /// <summary>A <c>vector</c> without a length means the project's type on 2022 too, and one with a length never does (2716).</summary>
+    [Theory]
+    [InlineData("CREATE TABLE apiary.hive (label {0} NULL);", "apiary.hive")]
+    [InlineData("CREATE PROCEDURE apiary.move @label {0} AS RETURN;", "apiary.move")]
+    [InlineData("CREATE PROCEDURE apiary.move AS DECLARE @label {0};", "apiary.move")]
+    [InlineData("CREATE PROCEDURE apiary.move AS CREATE TABLE #t (label {0} NULL);", "apiary.move")]
+    [InlineData("CREATE FUNCTION apiary.move () RETURNS {0} AS BEGIN RETURN NULL; END;", "apiary.move")]
+    public void What_is_written_vector_without_a_length_may_mean_the_project_s_type_of_that_name(string sql, string from)
+    {
+        IReadOnlyList<string> With(string type, string written) => GraphText.From(GraphText.Of($"{type}\nGO\n{sql.Replace("{0}", written, StringComparison.Ordinal)}"), from);
+
+        Assert.Equal([$"{from} references type:dbo.vector?"], With("CREATE TYPE dbo.vector FROM int;", "vector"));
+        Assert.Equal([$"{from} references type:dbo.Vector?"], With("CREATE TYPE dbo.Vector FROM int;", "[vector]"));
+        Assert.Equal([$"! {from} missing-object any: type:any.vector"], With("EXEC sp_addtype 'vector', 'int';", "vector"));
+        Assert.Empty(With("CREATE TYPE dbo.vector FROM int;", "vector(3)"));
+        Assert.Empty(With("CREATE TYPE dbo.json FROM int;", "vector"));
+        Assert.Empty(With("CREATE TYPE dbo.vector FROM int;", "json"));
+    }
+
     /// <summary>A variable's type is looked for in the default schema of whoever calls the module, so a type of any schema may be meant.</summary>
     [Fact]
     public void A_type_called_json_of_another_schema_may_be_what_a_variable_means() => Assert.Equal(

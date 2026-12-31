@@ -32,7 +32,7 @@ The builder needs the statements that the model doesn't hold (`DatabaseModel.Kep
 |---|---|
 | one object of the project, for certain | a sure edge |
 | one of several objects, or one that a statement may rename, move or replace | a `possible` edge to each, and an entry where it may be none of them |
-| `json`, as a type, where the project has a type called that | a `possible` edge to the project's type, and an entry where a statement may make it. SQL Server 2022 means the project's by the name, and 2025 has its own. `CAST`, `CONVERT` and `RETURNING` never mean the project's, and have the edge too |
+| `json`, or `vector` without a length, as a type, where the project has a type called that | a `possible` edge to the project's type, and an entry where a statement may make it. SQL Server 2022 means the project's by the name, and 2025 has its own. `CAST`, `CONVERT` and `RETURNING` never mean the project's, and have the edge too |
 | nothing in the project | an entry with the names that would satisfy it, and a `possible` edge to each object of the name that a body makes |
 | another database or server | an edge to a node of that name and an entry. What the code of a database that the project holds does here is there too (below). The source doesn't say what its own database is called, so where the project doesn't declare that database, the object of the name here is `possible` too |
 | a temporary table, temporary procedure or cursor that the body doesn't surely make | a `possible` edge to each body that makes one of the name, and an entry, since an application may make it too |

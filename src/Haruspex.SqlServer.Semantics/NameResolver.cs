@@ -60,20 +60,19 @@ internal sealed class NameResolver(DatabaseModel model)
     public NameMeaning Type(NameParts parts, SchemaSearch search) => Of(WantedSet.Types, parts.Schema, parts.Name, search);
 
     /// <summary>
-    /// What a type written <c>json</c> may mean of the project's, never surely, since SQL Server 2025 has a type of that name: one for each spelling the project
-    /// has (<see cref="DatabaseModel.OwnJsonType"/>). A type of any schema counts, since a column's or a variable's is looked for in the schema of whoever runs the
-    /// statement, in a module too (docs/decisions/0297-a-project-s-own-type-called-json-leaves-the-name-unknown.md).
+    /// What a type written <c>json</c>, or <c>vector</c> without a length, may mean of the project's (<see cref="SchemaRules.OwnNamesake"/>), never surely, since SQL Server 2025 has types of
+    /// those names: one for each spelling the project has. None for any other type. A type of any schema counts, since a column's or a variable's is looked for in the schema of whoever
+    /// runs the statement, in a module too (docs/decisions/0297-a-project-s-own-type-called-json-leaves-the-name-unknown.md).
     /// </summary>
-    public IEnumerable<(NameParts Parts, NameMeaning Meaning)> OwnJson()
+    /// <param name="type">The type as declared.</param>
+    public IEnumerable<(NameParts Parts, NameMeaning Meaning)> OwnNamesakes(SqlType? type)
     {
-        if (model.OwnJsonType is null)
+        if (type is null || SchemaRules.OwnNamesake(model, type) is null)
             return [];
-        var made = model.NameChangesIn(NameSet.Types).Where(c => c.Appears).Select(c => c.Name).OfType<string>().Where(IsJson).ToList();
-        return Held(WantedSet.Types).Select(t => t.Name.Name).Where(IsJson).Concat(made).Distinct(StringComparer.Ordinal)
-            .Select(name => (Parts: new NameParts(null, null, null, name), Meaning: Type(new NameParts(null, null, null, name), SchemaSearch.Caller)))
-            .Select(m => (m.Parts, m.Meaning with { IsSure = false }));
-
-        bool IsJson(string name) => NameComparison.Folds(name, BuiltInType.Json.Name) || model.Names.Compare(name, BuiltInType.Json.Name) != NameMatch.Different;
+        return Held(WantedSet.Types).Select(t => t.Name.Name).Concat(model.NameChangesIn(NameSet.Types).Where(c => c.Appears).Select(c => c.Name).OfType<string>())
+            .Where(name => model.IsCalled(name, type.Name)).Distinct(StringComparer.Ordinal)
+            .Select(name => new NameParts(null, null, null, name))
+            .Select(parts => (parts, Type(parts, SchemaSearch.Caller) with { IsSure = false }));
     }
 
     /// <summary>What an XML schema collection's name means.</summary>

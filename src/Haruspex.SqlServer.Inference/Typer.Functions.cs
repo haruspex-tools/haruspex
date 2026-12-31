@@ -199,7 +199,7 @@ internal sealed partial class Typer
     /// <summary>
     /// The type a column of a table or a variable, read as it is, is declared with, where it is built in. <see cref="OperandTypes"/> knows no
     /// type declared by a name that isn't a keyword, so none of <c>hierarchyid</c>, <c>geography</c> and <c>geometry</c>. No type of the
-    /// project's can have one of those names (219). One may be called <c>json</c> on SQL Server 2022, so there it is none.
+    /// project's can have one of those names (219). One may be called <c>json</c> or <c>vector</c> on SQL Server 2022, so there it is none.
     /// </summary>
     private BuiltInType? DeclaredSystemType(ScalarExpression argument, ReadScope scope)
     {
@@ -219,7 +219,7 @@ internal sealed partial class Typer
             },
             _ => null,
         };
-        return declared is null || SchemaRules.OwnJson(model, declared) is not null ? null : BuiltInType.Of(declared);
+        return declared is null || SchemaRules.OwnNamesake(model, declared) is not null ? null : BuiltInType.Of(declared);
     }
 
     /// <summary>

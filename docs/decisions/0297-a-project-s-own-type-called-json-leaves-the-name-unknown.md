@@ -10,9 +10,10 @@ The check of such a parameter takes any value, and the warnings that rest on SQL
 - **A name written with its schema** (`dbo.json`) is the project's type, as before.
 - **An alias type of what is written `json`** is unknown too. 2022 refuses to create one either way (222).
 - **A column written `json AS JSON`** in `OPENJSON … WITH` is still JSON text, since `AS JSON` gives JSON or an error whatever the type.
-- **The graph of the objects** says that what is written `json` may mean the project's type, of any schema. It says so of `CAST`, `CONVERT` and `RETURNING` too, which never do: one rule for the name says too much there, and never too little.
+- **The graph of the objects** says that what is written `json`, or `vector` without a length, may mean the project's type, of any schema. It says so of `CAST`, `CONVERT` and `RETURNING` too, which never do: one rule for the name says too much there, and never too little.
 - **In a project without such a type nothing changes.**
-- **Nothing changes for `vector`.** With a length, `vector(3)`, it never means a project's type. Without one it was unknown already.
+- **A `vector` without a length** follows the same rule where the project has a type called `vector`. It was unknown already, but what rests on its type wasn't: `DATALENGTH` of such a column was typed `int`, and is a `bigint` where the
+  project's type is of `nvarchar(max)`. With a length, `vector(3)`, it never means a project's type, so nothing changes.
 
 **Context.** `json` came with SQL Server 2025. 2022 has no such type, so a project may have `CREATE TYPE dbo.json FROM nvarchar(40)`, and a column declared `json` is then an `nvarchar(40)` that holds any text. The
 name was taken for SQL Server's own type, and the column was said to hold JSON.
@@ -44,4 +45,4 @@ name was taken for SQL Server's own type, and the column was said to hold JSON.
 [decision 0293](0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md), applied to a type's name, as
 [decision 0294](0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md) applies it to a function's.
 
-**In the code:** `DatabaseModel.OwnJsonType`, `SchemaRules.OwnJson`, `SqlTypes.OwnJson`; `NameResolver.OwnJson` for the graph; `OwnJsonTypeTests`.
+**In the code:** `DatabaseModel.OwnTypeCalled`, `SchemaRules.OwnNamesake`, `SqlTypes.OwnNamesake`; `NameResolver.OwnNamesakes` for the graph; `OwnJsonTypeTests`.

@@ -1329,7 +1329,7 @@ internal sealed partial class Typer(
         // RETURNING json changes the value's SQL type, not what it writes or how it nests (observed).
         if (call.ReturnType is { Count: > 0 } returns && returns is not [SqlDataTypeReference { SqlDataTypeOption: SqlDataTypeOption.Json }])
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{name} returning anything but json is not modelled: {Text(call)}", at));
-        if (call.ReturnType is { Count: > 0 } and [var json, ..] && SqlTypes.OwnJson(model, SyntaxReader.Type(json)) is { } own)
+        if (call.ReturnType is { Count: > 0 } and [var json, ..] && SqlTypes.OwnNamesake(model, SyntaxReader.Type(json)) is { } own)
             return NotModelled(call, own);
 
         bool? nullOnNull = call.AbsentOrNullOnNull switch
