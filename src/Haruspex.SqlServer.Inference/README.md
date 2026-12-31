@@ -148,7 +148,7 @@ server does with a row was observed through the mssql driver (`ParameterObservat
 - a `json` or `vector(n)` column takes text, which the server parses row by row as it parses a parameter of the type and
   refuses with the parameter's error, then 8061, before the body runs (`TableTypeJsonObservationTests`), so its row's field is
   JSON text, as the parameter's type is ([decision 0196](../../docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md)). A `vector(n, float16)` column (195 unless the
-  database's preview features are on) and an alias of `json` or `vector` (13657, 42212, or 222 for both on SQL Server 2022: none can be made) leave the type unknown.
+  database's preview features are on) and an alias of `json` or `vector` (13657, 42212, or 222 or 102 on SQL Server 2022: none can be made) leave the type unknown.
 
 Inside the body the parameter, and a variable declared with a table type (`DECLARE @t sales.line_list`), is a table variable of
 the type's columns, keys and CHECK constraints (`BodyDeclarations`, `TableType.As`): a query that reads it is typed as a query

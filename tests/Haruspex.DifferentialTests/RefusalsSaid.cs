@@ -8,7 +8,7 @@ namespace Haruspex.DifferentialTests;
 /// <summary>What haruspex says of objects made at random, each named by a letter and its place among them: <c>dbo.t12</c>.</summary>
 internal static partial class RefusalsSaid
 {
-    [GeneratedRegex(@"^dbo\.(?<letter>[a-z])(?<place>\d+): .*\(error (?:\d+ on SQL Server 2022, )?(?<error>\d+( or \d+)*)")]
+    [GeneratedRegex(@"^dbo\.(?<letter>[a-z])(?<place>\d+): .*\(error (?:[^,()]+ on SQL Server 2022, )?(?<error>\d+( or \d+)*)")]
     private static partial Regex Warning { get; }
 
     [GeneratedRegex(@"\b(CHECK|DEFAULT|k AS|q AS)\b")]

@@ -62,6 +62,32 @@ public class RefusedTypeObservationTests(SqlServerFixture server)
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
     }
 
+    /// <summary>What each version says of an alias of <c>vector</c>, however it is written. 2022 doesn't have the type.</summary>
+    [Fact]
+    public async Task An_alias_of_vector_is_refused_with_the_error_of_each_version()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var session = await scratch.SessionAsync(token);
+        var isThere = server.Has(ServerFeature.VectorType);
+        string[] types = ["vector(3)", "vector(3, float32)", "vector(3, float16)", "vector(1999)"];
+        string?[] expected = isThere ? ["42212", "42212", "195", "2717"] : ["222", "102", "102", "222"];
+
+        async Task<string?[]> Errors()
+        {
+            var given = new List<string?>();
+            foreach (var type in types)
+                given.Add(await RunAsync(session, $"CREATE TYPE dbo.t FROM {type};", token));
+            return [.. given];
+        }
+
+        Assert.Equal(expected, await Errors());
+
+        // The project's own type of the name, which 2025 refuses to make, changes nothing.
+        Assert.Equal(isThere ? "219" : null, await RunAsync(session, "CREATE TYPE dbo.vector FROM nvarchar(40);", token));
+        Assert.Equal(expected, await Errors());
+    }
+
     [Theory]
     [MemberData(nameof(Levels))]
     public async Task A_module_that_names_a_refused_type_is_refused_where_haruspex_says_so(int level)

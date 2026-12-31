@@ -35,7 +35,7 @@ public static class BrowseClause
             // Found before its SELECT is visited, whose own refusal is at the same place and so isn't taken.
             // On a set operation 2022 gives what it gives of a statement's own (observed: An_unread_cte_or_for_browse_is_refused_in_every_kind_that_holds_the_statement).
             if (node.Select is not null)
-                Statement(node.Select, ModuleRefusal.Browse("closes a cursor's query", Unwrapped(node.Select) is BinaryQueryExpression ? ModuleRefusal.ByVersion(198, 16907) : "16907"));
+                Statement(node.Select, ModuleRefusal.Browse("closes a cursor's query", Unwrapped(node.Select) is BinaryQueryExpression ? ModuleRefusal.ByVersion("198", 16907) : "16907"));
         }
 
         public override void Visit(SelectStatement node)

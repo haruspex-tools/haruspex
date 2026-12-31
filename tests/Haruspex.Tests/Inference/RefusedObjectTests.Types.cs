@@ -20,14 +20,16 @@ public partial class RefusedObjectTests
 
     [Theory]
     [InlineData("json", "222 on SQL Server 2022, 13657 on 2025")]
-    [InlineData("vector(3)", "222 on SQL Server 2022, 42212 on 2025")]
+    [InlineData("vector(3)", "102 or 222 on SQL Server 2022, 42212 on 2025")]
+    [InlineData("vector(3, float32)", "102 or 222 on SQL Server 2022, 42212 on 2025", "vector(3)")]
     [InlineData("xml", "15226")]
     [InlineData("rowversion", "222")]
-    public void An_alias_of_a_type_none_may_be_of_is_warned_of_with_the_error_of_each_version(string type, string error)
+    public void An_alias_of_a_type_none_may_be_of_is_warned_of_with_the_error_of_each_version(string type, string error, string? said = null)
     {
+        said ??= type;
         var (outcome, _) = InKind("procedure", "", "SELECT 1 AS one", "Latin1_General_100_CI_AS", 170, $"CREATE TYPE dbo.t FROM {type};");
 
-        Assert.Equal([$"dbo.t: it is of {type}, which no alias type may be of, which SQL Server refuses (error {error}), so the type cannot be created; use {type} itself."], Refusals(outcome).Select(w => w.Message));
+        Assert.Equal([$"dbo.t: it is of {said}, which no alias type may be of, which SQL Server refuses (error {error}), so the type cannot be created; use {said} itself."], Refusals(outcome).Select(w => w.Message));
     }
 
     [Fact]

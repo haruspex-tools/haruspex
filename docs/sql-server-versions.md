@@ -28,7 +28,7 @@ Both versions refuse these, 2022 with another error. A message that names the er
 |---|---|---|---|
 | `FOR BROWSE` after the set operation of a cursor's query | 16907 | 198 | names both ([HAR2109](diagnostics/HAR2109.md)) |
 | An alias type of `json` | 13657 | 222 | names both (HAR2109) |
-| An alias type of `vector` | 42212 | 222 | names both (HAR2109) |
+| An alias type of `vector` | 42212 | 222, or 102 for `vector(3, float32)` | names both (HAR2109) |
 | A key declared `NOT ENFORCED` | 40514 | 102 or 156 | names neither |
 | `DATEADD` with a `float` past its range | 8115 | 232 | names neither |
 | `last` or a list of indexes in a JSON path | 13660 | 13607 | names neither |

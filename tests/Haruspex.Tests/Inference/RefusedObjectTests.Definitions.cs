@@ -46,7 +46,7 @@ public partial class RefusedObjectTests
     ];
 
     // Of an error whose number is another on 2022, 2025's, which is what the forms hold.
-    [GeneratedRegex(@"\(error (?:\d+ on SQL Server 2022, )?(\d+)(?: on 2025)?\)")]
+    [GeneratedRegex(@"\(error (?:[^,()]+ on SQL Server 2022, )?(\d+)(?: on 2025)?\)")]
     private static partial Regex ErrorNamed { get; }
 
     [Fact]
