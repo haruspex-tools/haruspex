@@ -172,12 +172,16 @@ internal sealed partial class Typer
     /// arguments. Null for anything else, and for a type the server gives as another (<c>json</c>, <c>vector</c>), refuses
     /// (<c>xml</c>, <c>text</c>, <c>ntext</c>, <c>image</c>, <c>sql_variant</c>, the CLR types) or inference doesn't model.
     /// </summary>
-    internal static ScalarType? XmlValueType(string written)
+    internal static ScalarType? XmlValueType(string written) => SqlTypes.Modelled(WrittenXmlValueType(written)) is { } type && type.Type != BuiltInType.Xml ? type : null;
+
+    /// <summary>The built-in type <c>value()</c>'s type argument names, one the server refuses among them; null where it isn't read.</summary>
+    /// <param name="written">The argument.</param>
+    internal static ScalarType? WrittenXmlValueType(string written)
     {
         if (TypeArgument().Match(written) is not { Success: true } match)
             return null;
         var arguments = match.Groups["arguments"].Success ? "(" + string.Join(",", match.Groups["arguments"].Value.Split(',').Select(a => a.Trim())) + ")" : "";
-        return SqlTypes.Parse(match.Groups["name"].Value + arguments) is { } type && type.Type != BuiltInType.Xml ? type : null;
+        return ScalarType.Parse(match.Groups["name"].Value + arguments);
     }
 
     /// <summary>A column reference of the parts of a method's target, placed where they are, so it binds and is located as written.</summary>

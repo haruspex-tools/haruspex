@@ -317,6 +317,31 @@ that ends in an error. A caller's `CATCH` runs, and its results are listed.
 A warning says so, and which calls fail, there and where a write names a temporary table's column twice (264)
 ([decision 0263](0263-a-statement-that-always-fails-is-warned-of.md)).
 
+**A call of an `xml` value's method** is refused for how it is written (`XmlMethodRefusals`; observed: `RefusedXmlMethodObservationTests`). The server looks at what the instance and the
+arguments hold, then in this order at:
+
+| What | Refused | Error |
+| --- | --- | --- |
+| the instance | a type without methods; for `nodes()` in a `FROM` | 258; 9506 |
+| the name | none of the methods, in lower case, or `nodes()` in an expression; `modify()` in an expression | 227; 8137 |
+| the number of arguments | any but two for `value()` and one for the rest | 174 |
+| each argument | one that isn't a string literal | 8172 |
+| the type `value()` names | `xml`, `text`, `ntext`, `image`, `sql_variant`, a CLR type, or a length or precision out of range | 9500 |
+| the place | a `GROUP BY`, however deep | 4148 |
+| the path | one that may find several nodes, for `value()`; one that ends in an attribute, for `query()` | 2389; 2396 |
+| a `nodes()`'s column list | more than one name | 8159 |
+
+- A `nodes()` in a `FROM` is looked at for its number of arguments (174) and then its instance (9506) before what its argument holds.
+- Where the call reads a column that its query, already known to be grouped, has in no group, the server refuses the column (8120, 8121, 8127) and doesn't come to the path.
+- After an argument with a function over a window, a function's call or a subquery of anything but one column, which may have an error of its own (4108, 174, 116), a call's error is said as "unless it finds another error first".
+- Each takes its place in the text among the other errors, as an operator's does. A `PRINT` takes no method either (2722), and says so after whatever its expression is refused for.
+- A call written `g.x.value(…)` may be a function's in a database `g` ([decision 0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)). Over an `xml` column
+  `value`, `exist` and `query` are refused there too, whatever their arguments (327), so their errors are said and hedged. `modify`, any other name and a column of another type reach the function, so
+  258, 227 and 8137 are said only of a variable, an expression or a column in brackets.
+- The server takes `CASE WHEN 1 = 1 THEN '/a' END` for a literal, so 8172 is said only of a variable, a column, a number, a binary, `NULL`, a subquery, a `+` and a literal with a `COLLATE`.
+- Left out are `xml` with a schema collection, whose paths are read by its types; a path of a form haruspex doesn't read, which may have a syntax error of its own (2209); a method of a CLR type (6506);
+  a type `value()` names that no built-in type has; and `modify()` in a `SET`.
+
 **Left out.** `FOR XML EXPLICIT` with column names it can't read (6802, 6803, 6820, 6824), `FOR XML PATH` with a name that is no path (6846, 6849, 6850, 6854),
 a row's or a root's name that is no XML name (6850, 6861), a `geography` or `geometry` in either (6865), an `XMLSCHEMA` that has no place or no type for a column (6847, 6855, 6863), a binary column in `FOR XML AUTO` (6830, 6831), a name
 twice in `AUTO` over two tables whose columns stand in one element (6810), and `FOR XML AUTO` for a set operation over no table (6800) are refused too, and aren't

@@ -23,10 +23,12 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
     /// <summary>What refuses one query, all that it holds gone through.</summary>
     /// <param name="query">The query.</param>
     /// <param name="exists">Whether it is all an <c>EXISTS</c> has, which doesn't read a star's columns.</param>
+    /// <param name="paths">What was found of the path in a call of one of XML's methods, and the call.</param>
     /// <param name="found">What is found so far.</param>
-    public void Query(BoundSpecification query, bool exists, List<PlacedRefusal> found)
+    public void Query(BoundSpecification query, bool exists, IReadOnlyDictionary<ModuleRefusal, FunctionCall> paths, List<PlacedRefusal> found)
     {
         ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(found);
         if (!observed)
             return;
@@ -34,9 +36,11 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         Unsaid(query, found);
         foreach (var item in items)
             Item(item, query.Scope, found);
-        if (items.Any(IsCollatedConstant) || RefusesWindow(query.Query) || GroupsAnother(query, items))
+        var another = items.Any(IsCollatedConstant) || RefusesWindow(query.Query) || GroupsAnother(query, items);
+        var ungrouped = another ? [] : Ungrouped(query, items, exists, found);
+        UnreadPaths(query, items, ungrouped, paths, found);
+        if (another)
             return;
-        Ungrouped(query, items, exists, found);
         Distinct(query, found);
     }
 
@@ -120,8 +124,10 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
     /// only NULL, but where it stands alone: the server takes it inside most expressions, as it takes a <c>NULL</c> written, and refuses it
     /// inside others (observed: <c>NullColumnObservationTests.A_column_that_is_only_null_is_refused_beside_a_group_where_it_stands_alone</c>).
     /// </summary>
-    private void Ungrouped(BoundSpecification query, List<ExpressionGroupingSpecification> items, bool exists, List<PlacedRefusal> found)
+    /// <returns>The columns that refuse it.</returns>
+    private HashSet<ColumnReferenceExpression> Ungrouped(BoundSpecification query, List<ExpressionGroupingSpecification> items, bool exists, List<PlacedRefusal> found)
     {
+        var refused = new HashSet<ColumnReferenceExpression>(ReferenceEqualityComparer.Instance);
         var specification = query.Query;
         var clauses = Clauses(specification);
         var known = specification.GroupByClause is not null || specification.HavingClause is not null;
@@ -129,20 +135,21 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         // Without either clause the server knows that a query is grouped once it comes to the first aggregate, and says so there.
         var first = known ? 0 : clauses.FindIndex(c => reads.AggregatesIn(c.At, query.Scope).Any());
         if (first < 0 || clauses.Any(c => reads.HasOddAggregate(c.At, query.Scope)))
-            return;
+            return refused;
 
         // Before that aggregate the server doesn't work a column away, but for one it is said of here only where it surely is read (observed: What_stands_before_the_first_aggregate_is_refused_at_it).
         if (!known && reads.AggregatesIn(clauses[first].At, query.Scope).MinBy(a => a.StartOffset) is { } grouping && clauses.Take(first + 1).Any(c => ReadsAway(query, c.At, grouping)))
             Before(found, PlacedRefusal.MayBe(grouping, End(grouping)));
         var grouped = items.SelectMany(i => reads.In(i.Expression)).Select(r => r.To).ToList();
         if (grouped.Any(g => ColumnReads.SourceOf(g) is null) || items.Any(i => Parts.Of(i.Expression).OtherColumns))
-            return;
+            return refused;
         for (var i = 0; i < clauses.Count; i++)
         {
             var (at, clause) = clauses[i];
             var ungrouped = Outside(query, at, exists).Where(c => !grouped.Any(g => ColumnReads.Same(g, c.To)) && (StandsAlone(at, c.Column) || !types.MayBeOnlyNull(c.To, binder))).ToList();
             if (ungrouped.Count == 0)
                 continue;
+            refused.UnionWith(ungrouped.Select(c => c.Column).OfType<ColumnReferenceExpression>());
 
             // The first aggregate of a query without either clause has its error for the columns before it, in its own item too (observed: What_stands_before_the_first_aggregate_is_refused_at_it).
             var aggregate = known || i > first ? null : reads.AggregatesIn(clauses[first].At, query.Scope).MinBy(a => a.StartOffset);
@@ -202,6 +209,40 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
                     var (place, offset) = call is not null ? (call, End(call)) : (at, at is SelectSetVariable ? End(at) : ClauseRefusals.After(at));
                     Before(found, place, offset, why);
                 }
+            }
+        }
+
+        return refused;
+    }
+
+    /// <summary>
+    /// Takes out what is said of the path in a call of one of XML's methods that reads a column in no group: once the server knows that the query is grouped it refuses the column, and doesn't come to
+    /// the path (observed: <c>RefusedXmlMethodObservationTests</c>). Where the column isn't surely in no group, the path's error stays, unless another comes first.
+    /// A window has only its first error said, so with that taken out it isn't told what else it is refused for.
+    /// </summary>
+    private void UnreadPaths(BoundSpecification query, List<ExpressionGroupingSpecification> items, HashSet<ColumnReferenceExpression> ungrouped, IReadOnlyDictionary<ModuleRefusal, FunctionCall> paths, List<PlacedRefusal> found)
+    {
+        var clauses = Clauses(query.Query);
+        var said = found.Where(f => paths.ContainsKey(f.Why) && clauses.Exists(c => Holds(c.At, f.At))).ToList();
+        if (said.Count == 0)
+            return;
+        var known = query.Query.GroupByClause is not null || query.Query.HavingClause is not null || clauses.Exists(c => reads.HasOddAggregate(c.At, query.Scope));
+        var first = clauses.SelectMany(c => reads.AggregatesIn(c.At, query.Scope)).Select(End).DefaultIfEmpty(int.MaxValue).Min();
+        var grouped = items.SelectMany(i => reads.In(i.Expression)).Select(r => r.To).ToList();
+        foreach (var path in said.Where(f => known || first <= End(paths[f.Why])))
+        {
+            var columns = reads.In(paths[path.Why]).Where(r => (ColumnReads.SourceOf(r.To) is not { } source || query.Scope.Sources.Contains(source)) && !reads.IsTaken(r.Column)).ToList();
+            if (columns.Exists(c => ungrouped.Contains(c.Column)))
+            {
+                var at = found.FindIndex(f => ReferenceEquals(f, path));
+                if (ReferenceEquals(path.At, paths[path.Why]))
+                    found.RemoveAt(at);
+                else
+                    found[at] = PlacedRefusal.MayBe(path.At, path.Offset);
+            }
+            else if (columns.Exists(c => !grouped.Exists(g => ColumnReads.Same(g, c.To))))
+            {
+                Before(found, PlacedRefusal.MayBe(path.At, path.At.StartOffset));
             }
         }
     }

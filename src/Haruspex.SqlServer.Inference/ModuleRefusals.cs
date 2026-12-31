@@ -200,6 +200,7 @@ internal static class ModuleRefusals
     private static ExpressionsAtCreate Pass(Summaries summaries, Binder binder, SourceSpan span, Func<SchemaObject, bool> created, bool inFunction, OperandType? returns)
     {
         var reads = new ColumnReads(summaries.OperandTypes, binder);
+        var methods = new XmlMethodReads(summaries.Model, binder);
         return new(
             summaries.OperandTypes,
             binder,
@@ -214,7 +215,8 @@ internal static class ModuleRefusals
             summaries.Model.Names,
             new DefinitionRefusals(summaries.OperandTypes, binder, summaries.Model, created),
             new RowsetRefusals(summaries.Model),
-            new XmlMethodReads(summaries.Model, binder),
+            methods,
+            new XmlMethodRefusals(methods, summaries.Model.CompatibilityLevel),
             [new OperatorRefusals(summaries.Model.CompatibilityLevel), new CastRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new ArgumentRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new CallRefusals(binder, summaries.Model.CompatibilityLevel)]);
     }
 

@@ -985,6 +985,8 @@ a literal that isn't JSON (13609) ([decision 0234](../../docs/decisions/0234-wha
 
 `XmlMethodReads` finds the calls of an `xml` value's methods that the server surely takes, by the instance, the path (`UntypedXmlPath`) and the arguments. Those name nothing that may be missing,
 so what else refuses their module is warned of (decision 0232, `XmlMethodCallObservationTests`).
+`XmlMethodRefusals` finds what the server refuses such a call for: its instance (258, 9506), name (227, 8137), arguments (174, 8172), type (9500), path (2389, 2396) and place (4148, 2722)
+(decision 0234, `RefusedXmlMethodObservationTests`).
 
 ## Calls
 
