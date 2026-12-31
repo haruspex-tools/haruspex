@@ -21,7 +21,7 @@ Another session may delete the row between the two, so the read may find none. T
 The transaction needs two more things:
 
 - **Commit before the test's `RETURN` too**, as in `BEGIN COMMIT; RETURN; END`. A `RETURN` alone leaves the transaction open: the call raises error 266, and its locks stay.
-- **Be ready for a deadlock** (error 1205) where the key's index is nonclustered. A `DELETE` that finds the row by another index can lock the row and wait for the key, while the read waits for the row. The call can be run again.
+- **Be ready for a deadlock** (error 1205) where the key's index is nonclustered. A `DELETE` that finds the row by another index can lock the row and wait for the key, while the read waits for the row. The error undoes the whole transaction, the caller's included, so that is what to run again.
 
 ## What it rests on
 
