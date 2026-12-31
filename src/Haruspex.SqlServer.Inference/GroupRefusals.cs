@@ -31,12 +31,26 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         if (!observed)
             return;
         var items = Items(query.Query.GroupByClause);
+        Unsaid(query, found);
         foreach (var item in items)
             Item(item, query.Scope, found);
         if (items.Any(IsCollatedConstant) || RefusesWindow(query.Query) || GroupsAnother(query, items))
             return;
         Ungrouped(query, items, exists, found);
         Distinct(query, found);
+    }
+
+    /// <summary>
+    /// Notes where the server refuses a query for what haruspex doesn't say, so that nothing after it is called the first: a window function in its <c>WHERE</c> or <c>HAVING</c> (4108, or 8121 for a
+    /// column in it), before what the window holds; an aggregate in its <c>WHERE</c> or a join (147); and one over the columns of two queries (8124).
+    /// </summary>
+    private void Unsaid(BoundSpecification query, List<PlacedRefusal> found)
+    {
+        foreach (var (call, _) in Windows(query.Query.WhereClause).Concat(Windows(query.Query.HavingClause)))
+            Before(found, PlacedRefusal.MayBe(call, call.StartOffset));
+        TSqlFragment?[] ungrouped = [query.Query.FromClause, query.Query.WhereClause];
+        foreach (var aggregate in ungrouped.OfType<TSqlFragment>().SelectMany(c => reads.AggregatesIn(c, query.Scope)).Concat(reads.OverTwoQueries(query.Scope)))
+            Before(found, PlacedRefusal.MayBe(aggregate, End(aggregate)));
     }
 
     // ---- GROUP BY ----------------------------------------------------------------------------------------------------------
@@ -77,7 +91,7 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
 
     /// <summary>Whether a <c>WHERE</c> or a <c>HAVING</c> has a window function, which the server refuses before a column beside it (4108).</summary>
     internal static bool RefusesWindow(QuerySpecification query) =>
-        (query.WhereClause is { } where && Windows(where).Count > 0) || (query.HavingClause is { } having && Windows(having).Count > 0);
+        Windows(query.WhereClause).Count > 0 || Windows(query.HavingClause).Count > 0;
 
     /// <summary>Whether a call is a <c>GROUPING</c> or a <c>GROUPING_ID</c>.</summary>
     /// <param name="call">A call.</param>
@@ -116,6 +130,10 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         var first = known ? 0 : clauses.FindIndex(c => reads.AggregatesIn(c.At, query.Scope).Any());
         if (first < 0 || clauses.Any(c => reads.HasOddAggregate(c.At, query.Scope)))
             return;
+
+        // Before that aggregate the server doesn't work a column away, but for one it is said of here only where it surely is read (observed: What_stands_before_the_first_aggregate_is_refused_at_it).
+        if (!known && reads.AggregatesIn(clauses[first].At, query.Scope).MinBy(a => a.StartOffset) is { } grouping && clauses.Take(first + 1).Any(c => ReadsAway(query, c.At, grouping)))
+            Before(found, PlacedRefusal.MayBe(grouping, End(grouping)));
         var grouped = items.SelectMany(i => reads.In(i.Expression)).Select(r => r.To).ToList();
         if (grouped.Any(g => ColumnReads.SourceOf(g) is null) || items.Any(i => Parts.Of(i.Expression).OtherColumns))
             return;
@@ -126,24 +144,91 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
             if (ungrouped.Count == 0)
                 continue;
 
+            // The first aggregate of a query without either clause has its error for the columns before it, in its own item too (observed: What_stands_before_the_first_aggregate_is_refused_at_it).
+            var aggregate = known || i > first ? null : reads.AggregatesIn(clauses[first].At, query.Scope).MinBy(a => a.StartOffset);
+            if (i == first && aggregate is not null)
+            {
+                var before = ungrouped.Where(c => c.Column is not null && c.Column.StartOffset < aggregate.StartOffset).ToList();
+                if (before.Count == 0)
+                    aggregate = null;
+                else
+                    ungrouped = before;
+            }
+
             // What a window reads is looked at before its function's arguments are, what they read before what the function takes, and the rest once the whole item is gone through.
-            var windows = i < first ? [] : Windows(at);
+            var windows = aggregate is not null ? [] : Windows(at);
             var (call, sorts) = windows.FirstOrDefault(w => ungrouped.Any(c => c.Column is not null && Holds(w.Call, c.Column)));
             var over = sorts is null ? null : ungrouped.FirstOrDefault(c => c.Column is not null && Holds(sorts, c.Column)).Shown;
-            var column = over ?? (call is null ? ungrouped[0] : ungrouped.First(c => c.Column is not null && Holds(call, c.Column))).Shown;
-            var why = Why(
+
+            // One in a subquery is found where its own item there ends, so it is placed by itself (observed: A_column_in_a_subquery_of_a_grouped_query_is_refused_at_the_end_of_its_item_there).
+            if (aggregate is null)
+            {
+                var nested = Nested(at, ungrouped, windows);
+                foreach (var (item, inIt) in nested)
+                    found.Add(new PlacedRefusal(item, End(item), Refused(inIt.Shown)));
+                ungrouped.RemoveAll(nested.SelectMany(n => ungrouped.Where(c => c.Column is not null && Holds(n.Item, c.Column))).ToHashSet().Contains);
+            }
+
+            if (ungrouped.Count > 0)
+            {
+                var column = over ?? (call is null ? ungrouped[0] : ungrouped.First(c => c.Column is not null && Holds(call, c.Column))).Shown;
+                Place(Refused(column));
+            }
+
+            // The server converts what a query sets its variables to once it has gone through the select list.
+            foreach (var converted in found.Where(f => f.At is SelectSetVariable set && !(aggregate is null && ReferenceEquals(set, at)) && !f.Unsaid && specification.SelectElements.Contains(set)).ToList())
+                Before(found, PlacedRefusal.MayBe(converted.At, converted.Offset));
+
+            ModuleRefusal Refused(string column) => Why(
                 known ? $"its {clause} reads {column}, which is neither in the GROUP BY nor inside an aggregate" : $"its {clause} reads {column} beside an aggregate, without a GROUP BY",
                 clause switch { "HAVING" => "8121", "ORDER BY" => "8127", _ => "8120" },
                 specification.GroupByClause is null ? "group by it, or put it in an aggregate such as MAX" : "add it to the GROUP BY, or put it in an aggregate such as MAX");
-            if (call is not null && over is not null)
-                found.Add(new PlacedRefusal(call, call.StartOffset, why));
-            else if (call is not null)
-                Before(found, call, End(call), why);
-            else if (i < first && reads.AggregatesIn(clauses[first].At, query.Scope).MinBy(a => a.StartOffset) is { } aggregate)
-                found.Add(new PlacedRefusal(aggregate, End(aggregate), why));
-            else
-                Before(found, at, ClauseRefusals.After(at), why);
+
+            void Place(ModuleRefusal why)
+            {
+                if (call is not null && sorts is not null && over is not null)
+                {
+                    // A window's errors are all said where its function starts, so beside another it isn't told whether a column in a subquery comes first.
+                    if (found.Exists(f => ReferenceEquals(f.At, call) && f.Offset == call.StartOffset) && Nested(sorts, ungrouped, []).Count > 0)
+                        Before(found, PlacedRefusal.MayBe(call, call.StartOffset));
+                    found.Add(new PlacedRefusal(call, call.StartOffset, why));
+                }
+                else if (call is null && aggregate is not null)
+                {
+                    found.Add(new PlacedRefusal(aggregate, End(aggregate), why));
+                }
+                else
+                {
+                    var (place, offset) = call is not null ? (call, End(call)) : (at, at is SelectSetVariable ? End(at) : ClauseRefusals.After(at));
+                    Before(found, place, offset, why);
+                }
+            }
         }
+    }
+
+    /// <summary>
+    /// The items of queries in <paramref name="part"/> that read one of <paramref name="ungrouped"/>, each the innermost, and the first it reads: an entry of a select list or an <c>ORDER BY</c>, a
+    /// <c>WHERE</c>, a join's condition. One in a window is left out.
+    /// </summary>
+    private static List<(TSqlFragment Item, (string Shown, Resolution To, ColumnReferenceExpression? Column) Column)> Nested(
+        TSqlFragment part, List<(string Shown, Resolution To, ColumnReferenceExpression? Column)> ungrouped, List<(TSqlFragment Call, OverClause Over)> windows)
+    {
+        var items = new QueryItems();
+        part.Accept(items);
+        var held = from column in ungrouped
+                   where column.Column is not null && !windows.Exists(w => Holds(w.Call, column.Column))
+                   let item = items.Found.Where(i => Holds(i, column.Column)).MinBy(i => i.FragmentLength)
+                   where item is not null
+                   select (Item: item, Column: column);
+        return [.. held.DistinctBy(h => h.Item, ReferenceEqualityComparer.Instance)];
+    }
+
+    /// <summary>Whether a column of the query stands before <paramref name="grouping"/> in what may be worked away (<see cref="WorkedAway"/>).</summary>
+    private bool ReadsAway(BoundSpecification query, TSqlFragment part, FunctionCall grouping)
+    {
+        var away = WorkedAway.In(part);
+        return away.Count > 0
+            && reads.In(part).Any(r => r.Column.StartOffset < grouping.StartOffset && ColumnReads.SourceOf(r.To) is { } source && query.Scope.Sources.Contains(source) && !reads.IsTaken(r.Column) && away.Any(a => Holds(a, r.Column)));
     }
 
     /// <summary>Whether a column is all that an item of the select list or the <c>ORDER BY</c> is, or is a star's.</summary>
@@ -154,10 +239,10 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         _ => null,
     });
 
-    internal static List<(TSqlFragment Call, OverClause Over)> Windows(TSqlFragment part)
+    internal static List<(TSqlFragment Call, OverClause Over)> Windows(TSqlFragment? part)
     {
         var finder = new WindowCalls();
-        part.Accept(finder);
+        part?.Accept(finder);
         return finder.Found;
     }
 
@@ -279,10 +364,12 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
     /// Places a refusal that the server gives before the others of the same place that are already found: which columns a clause reads is looked at before what a sort, a group or a
     /// <c>DISTINCT</c> compares (observed).
     /// </summary>
-    private static void Before(List<PlacedRefusal> found, TSqlFragment at, int offset, ModuleRefusal why)
+    private static void Before(List<PlacedRefusal> found, TSqlFragment at, int offset, ModuleRefusal why) => Before(found, new PlacedRefusal(at, offset, why));
+
+    private static void Before(List<PlacedRefusal> found, PlacedRefusal refusal)
     {
-        var same = found.FindIndex(f => ReferenceEquals(f.At, at) && f.Offset == offset);
-        found.Insert(same < 0 ? found.Count : same, new PlacedRefusal(at, offset, why));
+        var same = found.FindIndex(f => ReferenceEquals(f.At, refusal.At) && f.Offset == refusal.Offset);
+        found.Insert(same < 0 ? found.Count : same, refusal);
     }
 
     private static ModuleRefusal Why(string what, string error, string remedy) => new($"{what}, which SQL Server refuses (error {error})", remedy);
@@ -306,6 +393,37 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         public override void ExplicitVisit(ScalarSubquery node)
         {
         }
+    }
+
+    /// <summary>What each query in a fragment has in its clauses, of which the server looks at one after another.</summary>
+    private sealed class QueryItems : TSqlFragmentVisitor
+    {
+        public List<TSqlFragment> Found { get; } = [];
+
+        public override void Visit(QuerySpecification node)
+        {
+            Found.AddRange(node.SelectElements);
+            foreach (var clause in new TSqlFragment?[] { node.WhereClause, node.HavingClause, node.TopRowFilter, node.OffsetClause })
+            {
+                if (clause is not null)
+                    Found.Add(clause);
+            }
+
+            Found.AddRange(node.GroupByClause?.GroupingSpecifications ?? []);
+            Sorted(node);
+        }
+
+        public override void Visit(BinaryQueryExpression node) => Sorted(node);
+
+        public override void Visit(QueryParenthesisExpression node) => Sorted(node);
+
+        public override void Visit(QualifiedJoin node) => Found.Add(node.SearchCondition);
+
+        public override void Visit(RowValue node) => Found.AddRange(node.ColumnValues);
+
+        public override void Visit(TableReferenceWithAlias node) => Found.Add(node);
+
+        private void Sorted(QueryExpression query) => Found.AddRange(query.OrderByClause?.OrderByElements ?? []);
     }
 
     private sealed class WindowCalls : TSqlFragmentVisitor

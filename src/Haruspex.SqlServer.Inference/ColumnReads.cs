@@ -29,9 +29,24 @@ internal sealed class ColumnReads(OperandTypes types, Binder binder) : ICreateCh
             return;
         var aggregate = Typer.IsAggregate(call);
         if (aggregate)
+        {
             aggregates.Add((call, scope.Bound));
+            Nested(call, found);
+        }
+
         if (aggregate || Typer.IsGraphPathAggregate(call) || (call.CallTarget is MultiPartIdentifierCallTarget && types.Called(call) is null))
             taking.Add(call);
+    }
+
+    /// <summary>
+    /// Notes where an aggregate is refused for a subquery or an aggregate in it (130), which goes unsaid: before what the subquery holds, and after what the inner aggregate does (observed:
+    /// <c>RefusedClauseObservationTests.What_stands_after_a_subquery_or_an_aggregate_in_an_aggregate_is_not_surely_refused_first</c>).
+    /// </summary>
+    private static void Nested(FunctionCall aggregate, List<PlacedRefusal> found)
+    {
+        var parts = Parts.Of(aggregate);
+        found.AddRange(parts.Subqueries.Select(s => PlacedRefusal.MayBe(s, s.StartOffset)));
+        found.AddRange(parts.Aggregates.Where(a => !ReferenceEquals(a, aggregate)).Select(a => PlacedRefusal.MayBe(a, a.StartOffset + a.FragmentLength)));
     }
 
     /// <summary>The columns read inside <paramref name="fragment"/>, in the order they are written, and what each binds to.</summary>
@@ -71,6 +86,21 @@ internal sealed class ColumnReads(OperandTypes types, Binder binder) : ICreateCh
             around.Add(scope);
         return aggregates.Any(a => Holds(part, a.Call)
             && (Over(a.Call, a.Scope) is not { } of || around.Contains(of) || Parts.Of(a.Call).Subqueries.Count > 0 || !In(a.Call).All(r => SourceOf(r.To) is { } source && of.Sources.Contains(source))));
+    }
+
+    /// <summary>The aggregates that stand in <paramref name="query"/> and surely read columns of it and of a query around it, or of two around it, which the server refuses (8124).</summary>
+    /// <param name="query">The query's scope, once it has been gone through.</param>
+    public IEnumerable<FunctionCall> OverTwoQueries(QueryScope query) =>
+        aggregates.Where(a => ReferenceEquals(a.Scope, query) && Over(a.Call, a.Scope) is { } of && In(a.Call).Any(r => SourceOf(r.To) is { } source && !of.Sources.Contains(source) && Around(of).Contains(source))).Select(a => a.Call);
+
+    /// <summary>The sources of the queries around a query.</summary>
+    private static IEnumerable<BoundSource> Around(QueryScope query)
+    {
+        for (var scope = query.Parent; scope is not null; scope = scope.Parent)
+        {
+            foreach (var source in scope.Sources)
+                yield return source;
+        }
     }
 
     private QueryScope? Over(FunctionCall call, QueryScope stands)

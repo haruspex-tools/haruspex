@@ -219,9 +219,16 @@ many as its values (120, 213), the columns from one that can't be written on (27
 - An `INSERT`, `UPDATE`, `DELETE` or `MERGE` gives 207 for a column in its `TOP`, which isn't checked.
 
 They come in the order the server binds a query: the `FROM`, the `WHERE`, the `GROUP BY`, the `HAVING`, the select list, the `ORDER BY`, and then `TOP` or
-`FETCH`, `OFFSET`, `DISTINCT` and `INTO`. Within a clause each is found after its item's own expression, in the text's order, and before what the item's type is compared as (305). Two come elsewhere:
+`FETCH`, `OFFSET`, `DISTINCT` and `INTO`. Within a clause each is found after its item's own expression, in the text's order, and before what the item's type is compared as (305). Some come elsewhere:
 
 - Without a `GROUP BY` or a `HAVING`, the server finds a column outside every aggregate only at the first aggregate, `SUM(x)` in `SELECT a, SUM(x)`, once that one is found to be refused or not.
+  So `a + MAX(a) + ABS(@d)` is refused for `a` before the type of `@d`, and `MAX(a) + a + ABS(@d)` after it.
+- In a query already known to be grouped, a column that a subquery reads is found at the end of its own item in the innermost query with it, in the order that query is bound: one join's condition, the
+  whole `WHERE` or `HAVING`, one entry of the select list or the `ORDER BY`. In `CONCAT((SELECT a), ABS(@d))` it comes before the type of `@d`, and so it does in `(SELECT ABS(@d) FROM u WHERE u.id = a)`.
+- An error that goes unsaid keeps its place too: a window function in a `WHERE` or a `HAVING` (4108, 8121), an aggregate in a `WHERE` or a join (147), and one over the columns of two queries (8124).
+  So does a column that the server would work away in a grouped query, where it stands before the first aggregate of one without a `GROUP BY`.
+- What a `SELECT` sets its variables to is converted after the columns before the first aggregate are looked at, so a conversion beside one is hedged.
+- An aggregate with a subquery or another aggregate in it (130) is refused where the subquery starts or the inner aggregate ends. That error goes unsaid, and what follows it is said as "unless it finds another error first".
 - A column in a window's `PARTITION BY` or `ORDER BY` is found before the function's arguments are looked at, and one in those arguments before their types are.
 
 A set operation's widths come after both of its queries and before the types of its columns. A `UNION` then finds what it can't compare (5335) before what it can't convert (206), and an

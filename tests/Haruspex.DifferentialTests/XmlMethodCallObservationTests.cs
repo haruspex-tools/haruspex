@@ -295,11 +295,11 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
     }
 
     /// <summary>What haruspex says a module is refused with, and whether it allows for another error first.</summary>
-    private sealed record Claim(string Error, bool Hedged);
+    internal sealed record Claim(string Error, bool Hedged);
 
     private static bool Holds(Claim claim, string? error) => claim.Hedged ? error is not null : claim.Error == error;
 
-    private static List<Claim?> Said(IReadOnlyList<string> statements, int level)
+    internal static List<Claim?> Said(IReadOnlyList<string> statements, int level)
     {
         var definitions = statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")).ToList();
         var messages = RefusedModules.Messages(Schema, definitions, level).ToDictionary(m => m[..m.IndexOf(':', StringComparison.Ordinal)]);
@@ -311,7 +311,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         ];
     }
 
-    private static async Task<DatabaseSession> Created(ScratchDatabase scratch, int level)
+    internal static async Task<DatabaseSession> Created(ScratchDatabase scratch, int level)
     {
         var token = TestContext.Current.CancellationToken;
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
@@ -320,7 +320,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         return await scratch.SessionAsync(token);
     }
 
-    private static async Task<List<string?>> First(DatabaseSession session, IReadOnlyList<string> statements)
+    internal static async Task<List<string?>> First(DatabaseSession session, IReadOnlyList<string> statements)
     {
         var errors = new List<string?>();
         foreach (var statement in statements)
