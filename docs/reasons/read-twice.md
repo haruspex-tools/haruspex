@@ -18,10 +18,18 @@ Another session may delete the row between the two, so the read may find none. T
 - **For a parameter:** compute the value first, in a derived table's column or a variable, and give the function that.
 - **For a row tested for first:** hold it until the read. Put both in one transaction the body begins, with `WITH (UPDLOCK, HOLDLOCK)` on the test and `WITH (HOLDLOCK)` on the read, which may otherwise miss the row in a caller's snapshot transaction. Or read it once, into variables, and test `@@ROWCOUNT`.
 
+The transaction needs two more things:
+
+- **Commit before the test's `RETURN` too**, as in `BEGIN COMMIT; RETURN; END`. A `RETURN` alone leaves the transaction open: the call raises error 266, and its locks stay.
+- **Be ready for a deadlock** (error 1205) where the key's index is nonclustered. A `DELETE` that finds the row by another index can lock the row and wait for the key, while the read waits for the row. The call can be run again.
 
 ## What it rests on
 
 Observed against SQL Server in `Coalesce_reads_a_subquery_twice_so_it_can_be_null_where_isnull_cannot` (`ExpressionObservationTests`), for a parameter in
 `A_test_proves_nothing_of_an_inline_functions_parameter_given_an_argument_that_differs_each_time` (`ComputedForEachUseObservationTests`), and for a row tested for first in `A_row_an_existence_guard_saw_may_be_gone_when_a_later_statement_reads_it` (`StatementFlowObservationTests`).
+
+What to do about a row tested for first is observed in `A_guard_and_a_read_that_both_hold_the_row_find_it_and_one_alone_may_not`,
+`A_guard_that_returns_without_a_commit_leaves_the_transaction_open` and
+`A_guarded_read_by_a_nonclustered_key_can_deadlock_with_a_delete_by_another_index` (`StatementFlowObservationTests`).
 
 See [why a type is what it is](README.md) for how `haruspex explain` and the generated comments use this code.
