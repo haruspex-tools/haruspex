@@ -325,6 +325,20 @@ public partial class RefusedObjectTests
     [InlineData("SELECT 'x' AS z EXCEPT SELECT w.k FROM dbo.w AS w UNION SELECT w.a FROM dbo.w AS w", "468")]
     [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a IN (SELECT 'x' UNION SELECT v.d FROM dbo.w AS v)", "468")]
     [InlineData("SELECT $PARTITION.missing(1) AS y FROM dbo.w AS w; SELECT CONCAT(w.a, w.k) AS z FROM dbo.w AS w", "451, unless it finds another error first")]
+    // Vectors of two lengths come first here (42204), which goes unsaid.
+    [InlineData("SELECT CAST(NULL AS vector(2)) AS z, w.id AS y FROM dbo.w AS w UNION ALL SELECT CAST(NULL AS vector(3)), w.on_day FROM dbo.w AS w", "206, unless it finds another error first")]
+    // An operation inside another is refused first, which one with a type that isn't known may be.
+    [InlineData("SELECT w.x AS z, w.id AS y FROM dbo.w AS w UNION (SELECT w.x, CHOOSE(1, w.id) FROM dbo.w AS w UNION ALL SELECT w.x, w.id FROM dbo.w AS w)", "5335, unless it finds another error first")]
+    [InlineData("SELECT w.x AS z, w.id AS y FROM dbo.w AS w UNION (SELECT w.x, w.id FROM dbo.w AS w UNION ALL SELECT w.x, w.id FROM dbo.w AS w)", "5335")]
+    // A type that can't be compared is seen inside an operation whose own type isn't known. What comes after it isn't the first error.
+    [InlineData("DECLARE @d date; SELECT CHOOSE(1, w.n) AS z FROM dbo.w AS w INTERSECT (SELECT CAST(NULL AS xml) UNION ALL SELECT CHOOSE(1, w.n) FROM dbo.w AS w); SELECT @d + @d AS y", "5335, unless it finds another error first")]
+    // The first of two operations inside another is refused before the second one.
+    [InlineData("(SELECT CHOOSE(1, w.id) AS z FROM dbo.w AS w UNION ALL SELECT CAST(NULL AS geography)) EXCEPT (SELECT CAST(NULL AS geography) EXCEPT SELECT CAST(NULL AS geography))", "403, unless it finds another error first")]
+    [InlineData("(SELECT CAST(NULL AS geography) AS z UNION ALL SELECT CAST(NULL AS geography)) EXCEPT (SELECT CAST(NULL AS geography) EXCEPT SELECT CAST(NULL AS geography))", "403")]
+    // Two strings beside another type leave a doubt only where their collations may conflict.
+    [InlineData("SELECT w.k AS z FROM dbo.w AS w INTERSECT SELECT w.x FROM dbo.w AS w INTERSECT SELECT CAST(NULL AS uniqueidentifier)", "206")]
+    [InlineData("SELECT w.x AS z FROM dbo.w AS w UNION ALL SELECT w.k FROM dbo.w AS w UNION ALL SELECT w.on_day FROM dbo.w AS w", "206")]
+    [InlineData("SELECT w.x AS z FROM dbo.w AS w UNION ALL SELECT w.a FROM dbo.w AS w UNION ALL SELECT w.on_day FROM dbo.w AS w", "206, unless it finds another error first")]
     public void The_error_named_is_the_one_the_server_gives_first(string body, string error)
     {
         var (outcome, _) = InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Collated);

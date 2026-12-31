@@ -234,8 +234,8 @@ They come in the order the server binds a query: the `FROM`, the `WHERE`, the `G
 - An aggregate with a subquery or another aggregate in it (130) is refused where the subquery starts or the inner aggregate ends. That error goes unsaid, and what follows it is said as "unless it finds another error first".
 - A column in a window's `PARTITION BY` or `ORDER BY` is found before the function's arguments are looked at, and one in those arguments before their types are.
 
-A set operation's widths come after both of its queries and before the types of its columns. A `UNION` then finds what it can't compare (5335) before what it can't convert (206), and an
-`INTERSECT` or an `EXCEPT` after, once for all of them that are combined with each other.
+A set operation's widths come after both of its queries and before the types of its columns. What comes first
+among those is in [decision 0288](0288-a-set-operation-is-refused-by-the-type-each-column-takes.md).
 
 **A subquery in a `PRINT` or an `OUTPUT`** is refused as the text is parsed (1046, 10705), whatever is in it and over a missing table too, so it comes before everything found as the module is bound. Among what is
 found as the text is parsed, it stands where the subquery starts (`MisplacedSubquery`).

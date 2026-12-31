@@ -393,21 +393,6 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
     [Theory]
     [InlineData(100)]
     [InlineData(170)]
-    public async Task Queries_with_a_type_haruspex_does_not_know_are_refused_with_one_of_two_errors(int level)
-    {
-        // CHOOSE gives its values' type, which haruspex doesn't work out.
-        string[] statements =
-        [
-            .. from how in new List<string>(["EXCEPT", "INTERSECT", "UNION"]) from value in new List<string>(["g.a", "g.d"]) select $"SELECT g.x, CHOOSE(1, {value}) FROM dbo.g AS g {how} SELECT g.x, g.a FROM dbo.g AS g",
-            "SELECT g.a, CHOOSE(1, g.a) FROM dbo.g AS g EXCEPT SELECT g.a, g.a FROM dbo.g AS g",
-        ];
-        var errors = await RefusedModules.Compared(server, Schema, statements, level, 1);
-        Assert.Equal(["5335", "206", "5335", "206", "5335", "5335", null], errors);
-    }
-
-    [Theory]
-    [InlineData(100)]
-    [InlineData(170)]
     public async Task Of_two_clauses_that_are_refused_the_one_the_server_refuses_first_is_named(int level)
     {
         // A TOP and an OFFSET may not stand in one query (10741), and a query has one TOP.

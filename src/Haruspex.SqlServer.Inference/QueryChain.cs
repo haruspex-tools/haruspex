@@ -16,10 +16,32 @@ internal static class QueryChain
     public static IReadOnlyList<BoundQuery> Of(BoundSetOperation outermost)
     {
         ArgumentNullException.ThrowIfNull(outermost);
-        return [.. Members(outermost.First), .. Members(outermost.Second)];
+        // One list for them all: a list for each operation copies what is inside it again, which grows with the square of a long chain (SetOperationGrowthTests).
+        List<BoundQuery> queries = [];
+        Add(outermost.First);
+        Add(outermost.Second);
+        return queries;
 
-        IEnumerable<BoundQuery> Members(BoundQuery query) =>
-            Continues(outermost, query) is { } inner ? [.. Members(inner.First), .. Members(inner.Second)] : [query];
+        void Add(BoundQuery query)
+        {
+            if (Continues(outermost, query) is not { } inner)
+            {
+                queries.Add(query);
+                return;
+            }
+
+            Add(inner.First);
+            Add(inner.Second);
+        }
+    }
+
+    /// <summary>The set operation <paramref name="query"/> is, in parentheses or not, or null.</summary>
+    /// <param name="query">A query.</param>
+    public static BoundSetOperation? OperationIn(BoundQuery query)
+    {
+        while (query is BoundParenthesis parenthesis)
+            query = parenthesis.Inner;
+        return query as BoundSetOperation;
     }
 
     /// <summary>The set operation <paramref name="inner"/> is, when it is combined with <paramref name="outer"/> it is directly inside; else null.</summary>
@@ -28,26 +50,21 @@ internal static class QueryChain
     public static BoundSetOperation? Continues(BoundSetOperation outer, BoundQuery inner)
     {
         ArgumentNullException.ThrowIfNull(outer);
-        while (inner is BoundParenthesis parenthesis)
-            inner = parenthesis.Inner;
-        return inner is BoundSetOperation set && outer.Operation.BinaryQueryExpressionType is not BinaryQueryExpressionType.Except
+        return OperationIn(inner) is { } set && outer.Operation.BinaryQueryExpressionType is not BinaryQueryExpressionType.Except
             && set.Operation.BinaryQueryExpressionType == outer.Operation.BinaryQueryExpressionType && set.Operation.All == outer.Operation.All ? set : null;
     }
 
     /// <summary>
-    /// Whether <paramref name="inner"/>, one of the queries of <paramref name="outer"/>, compares its values only once the outer operation has found a type for each column: where the two
-    /// are combined at once, and where each is an <c>INTERSECT</c> or an <c>EXCEPT</c> (observed: <c>RefusedClauseObservationTests</c>).
+    /// Whether <paramref name="inner"/>, one of the queries of <paramref name="outer"/>, is an <c>INTERSECT</c> or an <c>EXCEPT</c> inside another that it isn't combined with at once, which can't compare
+    /// its values by an error of its own (observed: <c>SetOperationOrderObservationTests</c>).
     /// </summary>
     /// <param name="outer">A set operation.</param>
     /// <param name="inner">One of its two queries.</param>
-    public static bool ComparedTogether(BoundSetOperation outer, BoundQuery inner)
+    public static bool IsInside(BoundSetOperation outer, BoundQuery inner)
     {
         ArgumentNullException.ThrowIfNull(outer);
-        if (Continues(outer, inner) is not null)
-            return true;
-        while (inner is BoundParenthesis parenthesis)
-            inner = parenthesis.Inner;
-        return outer.Operation.BinaryQueryExpressionType != BinaryQueryExpressionType.Union && inner is BoundSetOperation { Operation.BinaryQueryExpressionType: not BinaryQueryExpressionType.Union };
+        return outer.Operation.BinaryQueryExpressionType != BinaryQueryExpressionType.Union && OperationIn(inner) is { Operation.BinaryQueryExpressionType: not BinaryQueryExpressionType.Union }
+            && Continues(outer, inner) is null;
     }
 
     /// <summary>

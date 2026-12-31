@@ -24,7 +24,8 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="binder">The binder of the module.</param>
 /// <param name="stored">The columns a write stores its values in.</param>
 /// <param name="conversions">The check that is also given what each write pairs with a column, and what rows and queries combine.</param>
-/// <param name="compared">The check that is also given each query and set operation, for what it compares.</param>
+/// <param name="compared">The check that is also given each query, and how a set operation is sorted, for what it compares.</param>
+/// <param name="operations">What a set operation is refused for, once its queries are bound.</param>
 /// <param name="clauses">The check that is given each clause of a statement as a whole.</param>
 /// <param name="groups">The check that is given each query and set operation, for which columns it reads.</param>
 /// <param name="documents">The check that is given each query, for the document a <c>FOR XML</c> writes from it.</param>
@@ -36,7 +37,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="methods">What finds the calls of XML's methods that the server surely takes.</param>
 /// <param name="faults">What refuses a call of one of XML's methods, for how it is written and where it stands.</param>
 /// <param name="checks">The other checks.</param>
-internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, CollationRefusals collations, ColumnReads reads, NameComparison collation, DefinitionRefusals tables, RowsetRefusals rowsets, XmlMethodReads methods, XmlMethodRefusals faults, IReadOnlyList<ICreateCheck> checks)
+internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, SetOperationRefusals operations, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, CollationRefusals collations, ColumnReads reads, NameComparison collation, DefinitionRefusals tables, RowsetRefusals rowsets, XmlMethodReads methods, XmlMethodRefusals faults, IReadOnlyList<ICreateCheck> checks)
 {
     private readonly List<PlacedRefusal> found = [];
     private readonly HashSet<TSqlFragment> unread = new(ReferenceEqualityComparer.Instance);
@@ -398,40 +399,42 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     /// <param name="uncombined">Whether nothing is said of what is combined: in a recursive CTE, whose queries must be of one type already (240), and where the server groups the operations otherwise (<see cref="QueryChain.Regrouped"/>).</param>
     /// <param name="exists">Whether it is all an <c>EXISTS</c> has.</param>
     /// <param name="own">Whether it is a statement's own query, whose set operation may be sorted only by a column, and whose <c>FOR</c> clause is the whole's.</param>
-    /// <param name="compares">The set operations whose values are compared with those of the one around the query; null where that is none.</param>
-    private void Query(BoundQuery query, BoundSetOperation? chain = null, bool uncombined = false, bool exists = false, bool own = false, List<(BoundSetOperation Set, BoundSetOperation Chain)>? compares = null)
+    /// <param name="inside">Whether it is an <c>INTERSECT</c> or an <c>EXCEPT</c> inside another (<see cref="QueryChain.IsInside"/>).</param>
+    private void Query(BoundQuery query, BoundSetOperation? chain = null, bool uncombined = false, bool exists = false, bool own = false, bool inside = false)
     {
-        var together = compares ?? [];
         switch (query)
         {
             case BoundSetOperation set:
                 uncombined |= QueryChain.Regrouped(set);
-                foreach (var one in new[] { set.First, set.Second })
-                    Query(one, QueryChain.Continues(set, one) is null ? null : chain ?? set, uncombined, compares: QueryChain.ComparedTogether(set, one) ? together : null);
-                together.Add((set, chain ?? set));
+                Combined(set, set.First, chain, uncombined);
+                var ofFirst = found.Count;
+                Combined(set, set.Second, chain, uncombined);
+                if (!uncombined && found.Count > ofFirst && operations.MayBeRefused(set, set.First) is { } first)
+                    found.Insert(ofFirst, PlacedRefusal.MayBe(first.Operation, ClauseRefusals.Combined(first)));
                 if (chain is null)
                     groups.Widths(set, own, found);
 
-                // The collations of a chain's columns come before both, whichever column each is in (observed: RefusedCollationObservationTests).
-                if (chain is null && !uncombined)
-                    collations.Operation(set, found);
-
-                // A UNION compares before it finds a type for each column, and an INTERSECT and an EXCEPT after (observed: RefusedClauseObservationTests).
-                var union = set.Operation.BinaryQueryExpressionType == BinaryQueryExpressionType.Union;
-                if (union)
-                    Compare();
+                // The collations of a chain's columns come before their types, but for some columns before them (observed: RefusedCollationObservationTests, SetOperationOrderObservationTests).
                 if (chain is null && !uncombined)
                 {
-                    var name = set.Operation.BinaryQueryExpressionType.ToString().ToUpperInvariant() + (set.Operation.All ? " ALL" : "");
-                    conversions.Meeting(set.Operation, ClauseRefusals.Combined(set), types.Given(QueryChain.Of(set), binder), name, found);
+                    List<PlacedRefusal> met = [];
+                    var before = found.Count;
+                    var isAfter = collations.Operation(set, met) is { } column ? operations.ComesBefore(set, column) : false;
+                    if (isAfter == true)
+                        operations.Operation(set, inside, found);
+                    if (isAfter is null)
+                        found.Add(PlacedRefusal.MayBe(set.Operation, ClauseRefusals.Combined(set)));
+                    found.AddRange(met);
+                    if (isAfter != true)
+                        operations.Operation(set, inside, found);
+                    if (found.Count > before && (operations.MayBeRefused(set, set.First) ?? operations.MayBeRefused(set, set.Second)) is not null)
+                        found.Insert(before, PlacedRefusal.MayBe(set.Operation, ClauseRefusals.Combined(set)));
                 }
 
-                if (!union)
-                    Compare();
                 Sorted(set, uncombined, own);
                 break;
             case BoundParenthesis parenthesis:
-                Query(parenthesis.Inner, chain, uncombined, exists, own, compares);
+                Query(parenthesis.Inner, chain, uncombined, exists, own, inside);
                 break;
             case BoundSpecification { Query: var specification, Scope: var bound } whole:
                 foreach (var item in specification.OrderByClause?.OrderByElements ?? [])
@@ -460,15 +463,11 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         }
 
         documents.Query(query, found);
-
-        void Compare()
-        {
-            if (compares is not null || uncombined || query is not BoundSetOperation outermost)
-                return;
-            foreach (var (set, whole) in together)
-                compared.Operation(set, whole, outermost, found);
-        }
     }
+
+    /// <summary>What one of the two queries of a set operation holds.</summary>
+    private void Combined(BoundSetOperation set, BoundQuery one, BoundSetOperation? chain, bool uncombined) =>
+        Query(one, QueryChain.Continues(set, one) is null ? null : chain ?? set, uncombined, inside: QueryChain.IsInside(set, one));
 
     /// <summary>What a set operation's own <c>ORDER BY</c> and <c>OFFSET</c> hold, once its columns are combined.</summary>
     private void Sorted(BoundSetOperation set, bool uncombined, bool own)

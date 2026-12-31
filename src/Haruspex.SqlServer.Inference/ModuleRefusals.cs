@@ -213,6 +213,7 @@ internal static class ModuleRefusals
             new WrittenColumns(summaries, summaries.OperandTypes),
             new ConversionRefusals(summaries.OperandTypes, binder, summaries.Model.CompatibilityLevel, returns),
             new ComparedRefusals(summaries.OperandTypes, binder, summaries.Model, summaries.Model.CompatibilityLevel),
+            new SetOperationRefusals(summaries.OperandTypes, summaries.OperandCollations, binder, summaries.Model.CompatibilityLevel),
             new ClauseRefusals(summaries.OperandTypes, binder, reads, summaries.Model, inFunction),
             new GroupRefusals(summaries.OperandTypes, reads, binder, summaries.Model),
             new DocumentRefusals(summaries.OperandTypes, binder, span, summaries.Model.CompatibilityLevel),

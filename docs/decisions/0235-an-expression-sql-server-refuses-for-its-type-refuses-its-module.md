@@ -64,15 +64,15 @@ the server compares values (observed: `ComparedTypeObservationTests`, each type 
 | `ORDER BY`, `GROUP BY` | 305 (`xml`), 306 (`text`, `ntext`, `image`), 13636 (`json`), 42213 (`vector`), 249 (`geography`, `geometry`) | at each item, left to right |
 | the `PARTITION BY` and `ORDER BY` of a window, and `WITHIN GROUP` | the same | after the function's arguments and their types |
 | `DISTINCT` | 421 | after the rest of its query, its `ORDER BY` included |
-| `UNION`, `INTERSECT`, `EXCEPT` | 5335 | after both queries; a `UNION`'s before the columns of the whole chain are converted to one type (206), and an `INTERSECT`'s or an `EXCEPT`'s after, so that one with a column of a type haruspex doesn't know is said to have either |
+| `UNION`, `INTERSECT`, `EXCEPT` | 5335; 402, 403 and 8117 inside another | by the type each column takes, before its conversions for a `UNION` and after them for the others ([decision 0288](0288-a-set-operation-is-refused-by-the-type-each-column-takes.md)) |
 
 - `UNION ALL` compares nothing, and neither does a `COUNT` or an `IS NULL`. A named window is compared only where a function uses it, though what is
   written in it is bound either way, before the select list.
 - A name or a position in an `ORDER BY` is the select list's column: `SELECT i AS x … ORDER BY x` sorts by `i`, whatever the source's `x` is.
 - `EXISTS (SELECT DISTINCT * FROM t)` is created whatever `t` holds, but with `t.*` or a column named it is refused, and so is a `DISTINCT` in one query
   of a set operation there.
-- `DISTINCT` and a set operation have one error for every type, so one column known to be of such a type is enough, whatever the others are.
-- A `hierarchyid` can be compared. Beside one that a column takes its type from, `text` isn't compared but converted, which is refused first (206). An `xml` or a `json` beside one is refused as it is compared (5335).
+- `DISTINCT` has one error for every type, so one column known to be of such a type is enough, whatever the others are.
+- A `hierarchyid` can be compared. What a set operation does beside one is in [decision 0288](0288-a-set-operation-is-refused-by-the-type-each-column-takes.md).
 
 **Where it is looked for.** Wherever [decision 0233](0233-an-operator-the-server-refuses-refuses-its-module.md) looks for an operator:
 `CastRefusals`, `ArgumentRefusals` and `ComparedRefusals` are three more `ICreateCheck`s. They take their place in the same order, where the expression ends, so what is inside it comes first
