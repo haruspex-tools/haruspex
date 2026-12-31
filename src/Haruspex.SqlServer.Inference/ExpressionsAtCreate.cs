@@ -235,6 +235,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         var before = found.ToList();
         found.Clear();
         Expressions(row, [.. table.Columns.Select(c => c.ComputedExpression)]);
+        ClrValues(table, row, at, found.Exists(f => !f.Unsaid) ? null : offset, table.Columns.Select(c => c.ComputedExpression));
         var ofComputed = found.Exists(f => !f.Unsaid);
         var isUnsure = !ofComputed && found.Count > 0;
         if (!ofComputed)
@@ -248,6 +249,9 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
             }
 
             Expressions(row, [.. defaults.Select(d => d.Expression), .. table.Checks.Select(c => c.Expression)]);
+            ClrValues(table, row, at, null, [.. defaults.Select(d => d.Expression), .. table.Checks.Select(c => c.Expression)]);
+            foreach (var (_, value) in defaults.Where(d => IsClr(table, table.Column(d.Column))))
+                found.Add(PlacedRefusal.MayBe(at, value.StartOffset));
             foreach (var (name, value) in defaults)
                 conversions.Default(table.Column(name), table, value, At(row), found);
         }
@@ -269,6 +273,34 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
             found.Add(PlacedRefusal.MayBe(at, offset));
         }
     }
+
+    /// <summary>
+    /// Notes each expression of a table's that has a value of a CLR type in it, and each <c>DEFAULT</c> of such a column. The server refuses it (2785) in a table type, a table variable and the table a
+    /// function returns, whatever the expression does, and that isn't said. A table of the schema takes it (observed: <c>ClrValueObservationTests.A_table_without_a_name_in_the_schema_takes_no_clr_value</c>).
+    /// </summary>
+    /// <param name="table">The table.</param>
+    /// <param name="row">Its columns.</param>
+    /// <param name="at">Its declaration.</param>
+    /// <param name="offset">Where the server refuses it; null for where each expression stands.</param>
+    /// <param name="expressions">The expressions.</param>
+    private void ClrValues(ITable table, QueryScope row, TSqlFragment at, int? offset, IEnumerable<TSqlFragment?> expressions)
+    {
+        if (table is Table)
+            return;
+        foreach (var expression in expressions.OfType<TSqlFragment>())
+        {
+            var values = new Values();
+            expression.Accept(values);
+            if (values.Found.Exists(v => v is FunctionCall { CallTarget: UserDefinedTypeCallTarget } or UserDefinedTypePropertyAccess || types.Of(v, row, binder) is { Type.Family: TypeFamily.Clr }
+                || ((v as ColumnReferenceExpression ?? (v is FunctionCall call ? ClrMethodReads.Column(call) : null)) is { } column && binder.Resolve(column, row) is RelationColumn { Ordinal: >= 0 and var own } && IsClr(table, table.Columns.ElementAtOrDefault(own)))))
+            {
+                found.Add(PlacedRefusal.MayBe(at, offset ?? expression.StartOffset));
+            }
+        }
+    }
+
+    /// <summary>Whether a column of a table that isn't the schema's is of a CLR type, the system's or the project's own.</summary>
+    private bool IsClr(ITable table, Column? column) => table is not Table && (types.Of(table, column) is { Type.Family: TypeFamily.Clr } || types.IsOwnClr(column?.Type));
 
     private void Insert(InsertSpecification insert, NameEnvironment names)
     {
@@ -779,6 +811,13 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
             if (!exists && !pass.IsOfOneColumn(bound))
                 pass.found.Add(PlacedRefusal.MayBe(subquery, subquery.StartOffset + subquery.FragmentLength));
         }
+    }
+
+    private sealed class Values : TSqlFragmentVisitor
+    {
+        public List<ScalarExpression> Found { get; } = [];
+
+        public override void Visit(ScalarExpression node) => Found.Add(node);
     }
 
     private sealed class Subqueries : TSqlFragmentVisitor

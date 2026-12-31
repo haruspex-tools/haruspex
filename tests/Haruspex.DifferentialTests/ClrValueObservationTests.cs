@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Haruspex.DifferentialTests.Server;
 using Haruspex.SqlServer.Semantics;
 
@@ -8,7 +9,7 @@ namespace Haruspex.DifferentialTests;
 /// What SQL Server takes a value of a CLR type for beside another value is what haruspex takes it for, so each module is refused with the error haruspex warns of, and one the
 /// server creates is called refused by none (docs/decisions/0301).
 /// </summary>
-public class ClrValueObservationTests(SqlServerFixture server)
+public partial class ClrValueObservationTests(SqlServerFixture server)
 {
     private static readonly string[] ClrTypes = ["geography", "geometry", "hierarchyid"];
 
@@ -221,6 +222,69 @@ public class ClrValueObservationTests(SqlServerFixture server)
     }
 
     // ---- FOR JSON ------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// What a <c>DISTINCT</c> is sorted by is refused where it isn't selected (145), is there twice (169) or can't be sorted (249, 305), before what the <c>DISTINCT</c> compares (421), under a <c>FOR</c> clause too.
+    /// </summary>
+    [Fact]
+    public async Task What_a_distinct_is_sorted_by_is_refused_before_what_it_compares()
+    {
+        string[] lists = ["p.id + 1 AS a, p.at AS g", "p.id AS a, p.at AS g", "UPPER(p.label) AS a, p.at AS g", "'a' + p.label AS a, p.doc AS g", "CAST(p.id AS int) AS a, p.at AS g", "(SELECT p.id) AS a, p.at AS g", "p.at AS g, p.id AS a", "p.*", "p.id AS a, p.id AS b, p.at AS g", "ROW_NUMBER() OVER (ORDER BY p.id) AS a, p.at AS g", "p.id + 1 AS b, p.*"];
+        string[] orders = ["p.id", "p.label", "a", "1", "2", "p.id + 1", "p.id+1", "p.id + 2", "UPPER(p.label)", "'A' + p.label", "'a' + p.label", "(SELECT p.id)", "a, p.id", "a, 1", "p.id, p.id DESC", "g", "a + 1", "b COLLATE Latin1_General_BIN", "dbo.place.id", "ROW_NUMBER() OVER (ORDER BY p.id)", "p.next, p.id + 1", "1, p.next", "p.next, p.id", "p.same, p.id"];
+        string[] documents = ["", " FOR XML PATH", " FOR JSON PATH"];
+        await Said([.. from list in lists from order in orders from document in documents select $"PROCEDURE dbo.p{{0}} AS SELECT DISTINCT {list} FROM dbo.place AS p ORDER BY {order}{document};"], 360);
+    }
+
+    /// <summary>
+    /// A table type, a table variable and the table a function returns take no CLR value in an expression, nor a <c>DEFAULT</c> of a CLR column (2785). That isn't said, and comes before what stands after it: a computed
+    /// column before every default and check, and those in the order they are written.
+    /// </summary>
+    [Fact]
+    public async Task A_table_without_a_name_in_the_schema_takes_no_clr_value()
+    {
+        string[] clr = ["h hierarchyid DEFAULT hierarchyid::GetRoot()", "h hierarchyid DEFAULT NULL", "g geography DEFAULT 'POINT(1 2)'", "h hierarchyid CHECK (h IS NOT NULL)", "h hierarchyid, c AS h", "g geometry, c AS g.STArea()", "k int, c AS CAST(NULL AS hierarchyid)",
+            "k int DEFAULT hierarchyid::GetRoot().GetLevel()", "h hierarchyid"];
+        string[] others = ["n int DEFAULT ABS(GETDATE())", "n int CHECK (ABS(GETDATE()) = 1)", "n AS ABS(GETDATE())", "n date DEFAULT 1"];
+        string[] tables = [.. from value in clr from other in others from columns in (string[])[$"{value}, {other}", $"{other}, {value}"] select columns];
+        await Said(
+        [
+            .. tables.Select(t => $"TYPE dbo.p{{0}} AS TABLE ({t});"),
+            .. tables.Select(t => $"PROCEDURE dbo.p{{0}} AS BEGIN DECLARE @t TABLE ({t}); END;"),
+            .. tables.Select(t => $"FUNCTION dbo.p{{0}}() RETURNS @t TABLE ({t}) AS BEGIN RETURN; END;"),
+            .. clr.Select(c => $"PROCEDURE dbo.p{{0}} AS BEGIN DECLARE @t TABLE ({c}); SELECT ABS(GETDATE()) AS a; END;"),
+        ], 200);
+    }
+
+    /// <summary>
+    /// Asserts that each module haruspex warns of is refused, with the error it says unless it says that another may come first. At least <paramref name="least"/> of them are warned of.
+    /// </summary>
+    private async Task Said(string[] modules, int least)
+    {
+        var token = TestContext.Current.CancellationToken;
+        const string Schema = "CREATE TABLE dbo.place (id int NOT NULL PRIMARY KEY, label nvarchar(20) NULL, at geography NULL, doc xml NULL, next AS id + 1, same AS id);";
+        string[] definitions = [.. modules.Select((m, i) => "CREATE " + string.Format(CultureInfo.InvariantCulture, m, i))];
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(Schema, token);
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var level in new[] { 100, 160 })
+        {
+            await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+            var said = RefusedModules.Messages(Schema, definitions, level).Select(m => Claimed().Match(m)).Where(m => m.Success).ToDictionary(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), m => m.Groups[2].Value);
+            var wrong = new List<string>();
+            foreach (var (at, claim) in said)
+            {
+                var error = await RefusedModules.FirstError(session, definitions[at], token);
+                if (error is null || !(claim.Contains("another error first", StringComparison.Ordinal) || claim.Contains(error, StringComparison.Ordinal)))
+                    wrong.Add($"{definitions[at]} haruspex {claim}, SQL Server {error}");
+            }
+
+            Assert.True(wrong.Count == 0, string.Create(CultureInfo.InvariantCulture, $"{wrong.Count} of {said.Count} at {level}:\n") + string.Join("\n", wrong.Take(20)));
+            Assert.True(said.Count >= least, string.Create(CultureInfo.InvariantCulture, $"Only {said.Count} are warned of."));
+        }
+    }
+
+    [GeneratedRegex(@"^dbo\.p(\d+): .*\(error ([^)]*)\)", RegexOptions.Singleline)]
+    private static partial Regex Claimed();
 
     /// <summary>The columns of a document, a spatial one among what else it may be refused for.</summary>
     private static readonly string[] Documents =

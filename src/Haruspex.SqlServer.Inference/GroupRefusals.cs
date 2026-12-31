@@ -348,13 +348,20 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
     /// <summary>
     /// A <c>SELECT DISTINCT</c> sorted by what it doesn't select. An expression counts only where every item selected is a column, and only one that surely stays an
     /// expression (<see cref="ComputedExpression"/>): the server takes <c>+id</c>, and may take <c>CAST(id AS int)</c>, for the column <c>id</c> (observed).
-    /// Nothing is said of a column that may be what is selected under another name (<see cref="MayBeAnother"/>).
+    /// Nothing is said of a column that may be what is selected under another name (<see cref="MayBeAnother"/>), nor of a column sorted by twice (169). The server gives either error before
+    /// what the <c>DISTINCT</c> compares (421), so where one may come, nothing after it is called the first.
     /// </summary>
     private void Distinct(BoundSpecification query, List<PlacedRefusal> found)
     {
         var specification = query.Query;
-        if (specification.UniqueRowFilter != UniqueRowFilter.Distinct || specification.OrderByClause?.OrderByElements is not { } sorted || Selected(query) is not var (columns, computed))
+        if (specification.UniqueRowFilter != UniqueRowFilter.Distinct || specification.OrderByClause?.OrderByElements is not { } sorted)
             return;
+        if (Selected(query) is not var (columns, computed))
+        {
+            Before(found, PlacedRefusal.MayBe(specification, End(specification)));
+            return;
+        }
+
         foreach (var item in sorted)
         {
             var by = Bare(item.Expression);
@@ -367,9 +374,52 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
             {
                 Before(found, specification, End(specification), Why(
                     $"its SELECT DISTINCT is sorted by {FragmentText.OneLine(item.Expression)}, which it doesn't select", "145", "select it too, or sort by a column it selects"));
+                if (SortsTwice([.. sorted.Select(s => Bare(s.Expression))]))
+                    Before(found, PlacedRefusal.MayBe(specification, End(specification)));
                 return;
             }
         }
+
+        var sortedBy = sorted.Select(s => Bare(s.Expression)).Where(b => SortConstant.Of(b) is null || b is IntegerLiteral).ToList();
+        var places = sortedBy.Select(b => PlaceOf(b, query)).ToList();
+        if (places.Contains(null) || places.Distinct().Count() < places.Count || (sortedBy.Count > 1 && sortedBy.SelectMany(reads.In).Any(r => IsWorkedOut(r.To, computed.Count > 0))))
+            Before(found, PlacedRefusal.MayBe(specification, End(specification)));
+    }
+
+    /// <summary>
+    /// Whether a column is a computed one that the server may take for another thing the query is sorted by: for an expression it selects, or, where the column is made of another column alone, for that one. What a
+    /// derived table or a view gives is never taken so.
+    /// </summary>
+    private static bool IsWorkedOut(Resolution column, bool besideExpression) =>
+        column is TableColumn { Column.ComputedExpression: { } made } && (besideExpression || Bare(made) is ColumnReferenceExpression);
+
+    /// <summary>Whether two of what a query is sorted by are one column, or are written the same.</summary>
+    private bool SortsTwice(IReadOnlyList<ScalarExpression> sorted) => sorted.Where((by, i) => sorted.Skip(i + 1).Any(other => FragmentText.Normalised(by) == FragmentText.Normalised(other)
+        || (by is ColumnReferenceExpression && other is ColumnReferenceExpression && reads.In(by) is [{ To: var one }] && reads.In(other) is [{ To: var two }] && ColumnReads.Same(one, two)))).Any();
+
+    /// <summary>
+    /// Which column of a select list an <c>ORDER BY</c>'s expression surely is: by its position, by its name, as the same column, or as an expression written the same, which one with a subquery or a window in it never is; null where that isn't sure
+    /// (observed: <c>ClrValueObservationTests.What_a_distinct_is_sorted_by_is_refused_before_what_it_compares</c>).
+    /// </summary>
+    private int? PlaceOf(ScalarExpression by, BoundSpecification query)
+    {
+        if (by is IntegerLiteral position)
+            return int.TryParse(position.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var place) ? place - 1 : null;
+        var elements = query.Query.SelectElements;
+        if (by is not ColumnReferenceExpression { Collation: not null } && StatementNames.SelectListColumn(query.Query, by, model.Names).Column is { } named)
+            return elements.IndexOf(named);
+        if (!reads.AllBound(by) || Parts.Of(by) is { HasWindow: true } or { Subqueries.Count: > 0 })
+            return null;
+        var given = elements.SelectMany(e => e switch
+        {
+            SelectStarExpression star => binder.Star(star, query.Scope) is ExpandedStar { Columns: var starred } ? starred.Select(c => ((ScalarExpression?)null, (Resolution?)c.Column)) : [],
+            SelectScalarExpression { Expression: var expression } => [(Bare(expression), Bare(expression) is ColumnReferenceExpression { Collation: null } own && reads.In(own) is [{ To: var to }] ? to : null)],
+            _ => [(null, null)],
+        }).ToList();
+        var at = by is ColumnReferenceExpression { Collation: null } column
+            ? reads.In(column) is [{ To: var read }] ? given.FindIndex(g => g.Item2 is { } listed && ColumnReads.Same(listed, read)) : -1
+            : given.FindIndex(g => g.Item1 is { } listed && FragmentText.Normalised(listed) == FragmentText.Normalised(by));
+        return at < 0 ? null : at;
     }
 
     /// <summary>What a select list gives: the columns it has as they are, and what it works out; null where a column of it isn't known.</summary>

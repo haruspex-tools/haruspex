@@ -25,6 +25,32 @@ public partial class RefusedObjectTests
     [InlineData("SELECT CAST((p.at).Lat AS date) AS z FROM dbo.place AS p", "529")]
     [InlineData("SELECT DISTINCT sys.geography::Parse(p.label) AS z FROM dbo.place AS p", "421")]
     [InlineData("SELECT DISTINCT geometry::[Null] AS z FROM dbo.place AS p", "421")]
+    // What it is sorted by is refused first where it isn't selected (145) or is there twice (169), which isn't always said.
+    [InlineData("SELECT DISTINCT p.id + 1 AS a, p.at FROM dbo.place AS p ORDER BY p.id", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT p.id + 1 AS a, p.at FROM dbo.place AS p ORDER BY p.id FOR JSON PATH", "421, unless it finds another error first")]
+    [InlineData("SELECT (SELECT DISTINCT p.id + 1 AS a, p.at FROM dbo.place AS p ORDER BY p.id FOR XML PATH) AS z", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT 'a' + p.label AS a, p.at FROM dbo.place AS p ORDER BY 'A' + p.label", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT (SELECT p.id) AS a, p.at FROM dbo.place AS p ORDER BY (SELECT p.id)", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT p.id AS a, p.at FROM dbo.place AS p ORDER BY a, p.id FOR XML PATH", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT p.at FROM dbo.place AS p ORDER BY p.id, p.id DESC", "145, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT p.at FROM dbo.place AS p ORDER BY p.id, p.raw", "145")]
+    [InlineData("SELECT DISTINCT p.id AS a, p.at FROM dbo.place AS p ORDER BY a + 1 FOR JSON PATH", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT p.label AS a, p.at FROM dbo.place AS p ORDER BY a COLLATE Latin1_General_BIN FOR JSON PATH", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT p.id AS a, p.at FROM dbo.place AS p ORDER BY dbo.place.id FOR XML PATH", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT ROW_NUMBER() OVER (ORDER BY p.id) AS a, p.at FROM dbo.place AS p ORDER BY ROW_NUMBER() OVER (ORDER BY p.id) FOR JSON PATH", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT ROW_NUMBER() OVER (ORDER BY p.id) AS a, p.at FROM dbo.place AS p ORDER BY a FOR JSON PATH", "421")]
+    [InlineData("SELECT DISTINCT p.id + 1 AS a, p.at FROM dbo.place AS p ORDER BY a", "421")]
+    [InlineData("SELECT DISTINCT p.id + 1 AS a, p.at FROM dbo.place AS p ORDER BY p.id + 1 FOR XML PATH", "421")]
+    [InlineData("SELECT DISTINCT p.id AS a, p.id AS b, p.at FROM dbo.place AS p ORDER BY a, b", "421")]
+    [InlineData("SELECT DISTINCT p.* FROM dbo.place AS p ORDER BY p.id", "421")]
+    [InlineData("SELECT DISTINCT p.at AS a FROM dbo.place AS p ORDER BY 1 FOR JSON PATH", "249")]
+    // A table variable takes no CLR value in an expression, nor a DEFAULT of a CLR column (2785), which isn't said.
+    [InlineData("DECLARE @t TABLE (h hierarchyid DEFAULT hierarchyid::GetRoot()); SELECT ABS(GETDATE()) AS z", "257 or 260, unless it finds another error first")]
+    [InlineData("DECLARE @t TABLE (h hierarchyid DEFAULT NULL, n int DEFAULT ABS(GETDATE())); SELECT 1 AS z", "257 or 260, unless it finds another error first")]
+    [InlineData("DECLARE @t TABLE (n int DEFAULT ABS(GETDATE()), h geography, c AS h.STArea()); SELECT 1 AS z", "257 or 260, unless it finds another error first")]
+    [InlineData("DECLARE @t TABLE (h hierarchyid CHECK (h IS NOT NULL)); SELECT ABS(GETDATE()) AS z", "257 or 260, unless it finds another error first")]
+    [InlineData("DECLARE @t TABLE (h hierarchyid, n int DEFAULT ABS(GETDATE())); SELECT 1 AS z", "257 or 260")]
+    [InlineData("SELECT ABS(GETDATE()) AS z; DECLARE @t TABLE (h hierarchyid DEFAULT NULL)", "257 or 260")]
     // Under a FOR clause it compares its own columns, not the document's one.
     [InlineData("SELECT DISTINCT p.at FROM dbo.place AS p FOR XML PATH", "421")]
     [InlineData("SELECT DISTINCT p.at FROM dbo.place AS p FOR JSON PATH", "421")]
@@ -74,6 +100,23 @@ public partial class RefusedObjectTests
     [InlineData("INSERT dbo.place (id, label) SELECT (SELECT p.at FROM dbo.place AS p FOR JSON PATH)")]
     [InlineData("INSERT dbo.place (label) SELECT (SELECT p.at FROM dbo.place AS p FOR JSON PATH), 1")]
     public void A_document_that_waits_or_is_written_or_comes_after_a_count_refuses_nothing(string query) => Assert.Empty(Refusals(OverPlaces(query)));
+
+    /// <summary>A computed column is the same as its own expression, and as the column it is made of alone, so a query sorted by both is refused for that first (169).</summary>
+    [Theory]
+    [InlineData("SELECT DISTINCT s.id + 1 AS a, s.* FROM dbo.site AS s ORDER BY s.next, s.id + 1 FOR JSON PATH", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT s.id + 1 AS a, s.next, s.at FROM dbo.site AS s ORDER BY 1, s.next", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT s.id, s.same, s.at FROM dbo.site AS s ORDER BY s.same, s.id", "421, unless it finds another error first")]
+    [InlineData("SELECT DISTINCT s.id, s.next, s.at FROM dbo.site AS s ORDER BY s.next, s.id", "421")]
+    [InlineData("SELECT DISTINCT d.a, d.next, d.at FROM (SELECT s.id + 1 AS a, s.next, s.at FROM dbo.site AS s) AS d ORDER BY d.a, d.next", "421")]
+    public void A_computed_column_may_be_sorted_by_twice(string query, string error)
+    {
+        var refused = Refusals(InferProcedure.Inferred(
+            "dbo.p",
+            ("t.sql", "CREATE TABLE dbo.site (id int NOT NULL, at geography NULL, next AS id + 1, same AS id);"),
+            ("p.sql", $"CREATE PROCEDURE dbo.p AS {query};")));
+
+        Assert.Contains($"(error {error})", Assert.Single(refused).Message, StringComparison.Ordinal);
+    }
 
     /// <summary>A computed column or a <c>CHECK</c> may call a method, and a table with one is refused for another expression alone.</summary>
     [Theory]
