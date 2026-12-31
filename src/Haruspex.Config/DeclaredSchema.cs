@@ -1102,7 +1102,7 @@ internal sealed class DeclaredSchema
             var name = Uri.UnescapeDataString(location);
             if (from.Inside)
                 return Doubtful(at, target, $" from a schema with an address of its own (\"{SchemaAddresses.Name(from.Draft)}\"), which a file is found from", "Remove that address, or write the schema where the reference is.");
-            if (!SharePath.Is(name) && !SchemaDialects.IsOpenApi(draft)
+            if (!SharePath.Is(name) && SchemaFiles.MayName(name) && !SchemaDialects.IsOpenApi(draft)
                 && from.Way.Holds(reference.Value, location, Path.GetFullPath(Path.Combine(folder, name)), from.Addresses, book) is { } holder)
             {
                 return ReferenceEquals(holder, from.Way)

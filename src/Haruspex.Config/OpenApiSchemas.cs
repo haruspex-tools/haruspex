@@ -376,6 +376,8 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             // From a document fetched, "//host/plan.json" is a URL of the same scheme (RFC 3986), never a path.
             if (!OpenApiDocuments.IsUrl(document.Key) && SharePath.Is(Uri.UnescapeDataString(location)))
                 throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} names a share or a device, where haruspex looks only for what the config file or the command line names");
+            if (!OpenApiDocuments.IsUrl(document.Key) && !SchemaFiles.MayName(Uri.UnescapeDataString(location)))
+                throw new UntranslatableSchemaException($"the reference \"{SchemaFiles.Shown(reference.Value)}\" at {Place(document, pointer)} names no file: a path can't hold a NUL character");
             var key = Locate(location, document);
             var addresses = document.Way.OfRoot();
             if (!document.Is30 && document.Way.Holds(reference, location, key, addresses, book) is { } holder)

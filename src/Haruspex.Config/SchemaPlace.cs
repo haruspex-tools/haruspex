@@ -56,7 +56,7 @@ internal sealed record SchemaPlace(SchemaDocument Document, SchemaDraft Draft, S
         if (location.Length > 0)
         {
             var name = Uri.UnescapeDataString(location);
-            if (DeclaredSchema.IsRemote(location) || SharePath.Is(name) || from.Inside)
+            if (DeclaredSchema.IsRemote(location) || SharePath.Is(name) || !SchemaFiles.MayName(name) || from.Inside)
                 return unknown;
             var file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(document.File) ?? "", name));
             if ((!SchemaDialects.IsOpenApi(place.Draft) && from.Way.Holds(written, location, file, from.Addresses, book) is not null) || open(document, file) is not { } loaded)

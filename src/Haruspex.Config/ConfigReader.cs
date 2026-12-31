@@ -157,7 +157,7 @@ public static class ConfigReader
                         config = Source(member.Value, path, directory, config);
                         break;
                     case "baseline":
-                        if (NonEmpty(member.Value, path) is { } baseline)
+                        if (FilePath(member.Value, path) is { } baseline)
                             config = config with { Baseline = Path.GetFullPath(Path.Combine(directory, baseline)) };
                         break;
                     case "references":
@@ -202,7 +202,7 @@ public static class ConfigReader
                         config = config with { Queries = [.. Queries(member.Value, path)] };
                         break;
                     case "out":
-                        if (NonEmpty(member.Value, path) is { } output)
+                        if (FilePath(member.Value, path) is { } output)
                             config = config with { Out = Path.GetFullPath(Path.Combine(directory, output)) };
                         break;
                     case "split":
@@ -651,7 +651,7 @@ public static class ConfigReader
 
             for (var i = 0; i < array.Items.Count; i++)
             {
-                if (NonEmpty(array.Items[i], Index(path, i)) is not { } folder)
+                if (FilePath(array.Items[i], Index(path, i)) is not { } folder)
                     continue;
                 var full = Path.GetFullPath(Path.Combine(directory, folder));
                 if (Directory.Exists(full))
@@ -671,7 +671,7 @@ public static class ConfigReader
         private HaruspexConfig Source(JsonValue value, string path, string directory, HaruspexConfig config)
         {
             if (value is not JsonArrayValue array)
-                return NonEmpty(value, path) is { } source ? config with { Source = Path.GetFullPath(Path.Combine(directory, source)) } : config;
+                return FilePath(value, path) is { } source ? config with { Source = Path.GetFullPath(Path.Combine(directory, source)) } : config;
             if (array.Items.Count == 0)
             {
                 Report(ConfigCodes.WrongKind, value, path, "must name at least one folder; give a folder, a .sqlproj or a .dacpac as one path, or list the folders of scripts the database is in.");
@@ -683,7 +683,7 @@ public static class ConfigReader
             var wrong = false;
             for (var i = 0; i < array.Items.Count; i++)
             {
-                if (NonEmpty(array.Items[i], Index(path, i)) is not { } folder)
+                if (FilePath(array.Items[i], Index(path, i)) is not { } folder)
                 {
                     wrong = true;
                     continue;
@@ -1502,11 +1502,11 @@ public static class ConfigReader
 
                             break;
                         case "openapi":
-                            document = NonEmpty(member.Value, memberPath);
+                            document = FilePath(member.Value, memberPath);
                             documentAt = At(member.Value, memberPath);
                             break;
                         case "unlisted":
-                            if (NonEmpty(member.Value, memberPath) is not { } reference)
+                            if (FilePath(member.Value, memberPath) is not { } reference)
                                 break;
                             var hash = reference.IndexOf('#', StringComparison.Ordinal);
                             var schemaPath = hash < 0 ? reference : reference[..hash];
@@ -1620,7 +1620,7 @@ public static class ConfigReader
 
                         break;
                     case "import":
-                        importedFrom = NonEmpty(member.Value, memberPath);
+                        importedFrom = FilePath(member.Value, memberPath);
                         break;
                     case "values":
                         if (Choice(member.Value, memberPath, "exact") is not null)
@@ -1705,6 +1705,17 @@ public static class ConfigReader
             }
 
             return text;
+        }
+
+        /// <summary>A path the file gives, or null, reported, where it is empty or holds a NUL character (<see cref="SchemaFiles.MayName"/>).</summary>
+        private string? FilePath(JsonValue value, string path)
+        {
+            if (NonEmpty(value, path) is not { } text)
+                return null;
+            if (SchemaFiles.MayName(text))
+                return text;
+            Report(ConfigCodes.WrongKind, value, path, "must not hold a NUL character, which no path can.");
+            return null;
         }
 
         private string? Choice(JsonValue value, string path, params string[] choices)

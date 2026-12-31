@@ -15,6 +15,15 @@ internal sealed class SchemaFiles(string directory, List<Diagnostic> problems)
     private readonly Dictionary<string, (SchemaDocument? Document, string? Sha256)> read = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// Whether a path may name a file: it holds no NUL character, which .NET's path code refuses by throwing, on every platform. Any other character a
+    /// platform doesn't allow gives an error where the file is read.
+    /// </summary>
+    public static bool MayName(string path) => !path.Contains('\0', StringComparison.Ordinal);
+
+    /// <summary>A path or a reference as a message shows it: a NUL character as JSON escapes it.</summary>
+    public static string Shown(string path) => path.Replace("\0", "\\u0000", StringComparison.Ordinal);
+
+    /// <summary>
     /// The file at <paramref name="path"/>, read and parsed, or null when it can't be (reported once, at
     /// <paramref name="location"/>, the place that named it first) or may not be (<see cref="OnShare"/>, reported at each place).
     /// </summary>
@@ -28,6 +37,12 @@ internal sealed class SchemaFiles(string directory, List<Diagnostic> problems)
         if (!byUser && SharePath.Is(path))
         {
             problems.Add(ConfigCodes.ForeignReference.At(location, OnShare(named)));
+            return null;
+        }
+
+        if (!MayName(path))
+        {
+            problems.Add(ConfigCodes.Unreadable.At(location, $"cannot read the schema {Shown(named)}: a path can't hold a NUL character."));
             return null;
         }
 
