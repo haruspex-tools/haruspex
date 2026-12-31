@@ -141,6 +141,51 @@ public partial class RefusedExpressionObservationTests(SqlServerFixture server)
             Assert.Equal((type, "219"), (type, await RefusedModules.FirstError(session, $"CREATE TYPE {type} FROM nvarchar(40);", token)));
     }
 
+    /// <summary>
+    /// A type only in another schema isn't found, nor one written with its schema or in brackets (15036), and one that a column or a parameter uses stays (3732), where one that only a body
+    /// uses goes. Without a type made after it, what names the type is refused (2715).
+    /// </summary>
+    [Fact]
+    public async Task Sp_droptype_drops_dbos_type_of_the_whole_name_that_nothing_uses()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        foreach (var batch in new[]
+        {
+            "CREATE SCHEMA sales;", "CREATE USER obs_clerk WITHOUT LOGIN WITH DEFAULT_SCHEMA = sales;", "ALTER ROLE db_owner ADD MEMBER obs_clerk;",
+            "CREATE TYPE sales.code FROM varchar(11);", "CREATE TYPE sales.only FROM varchar(11);", "CREATE TYPE dbo.held FROM varchar(10);", "CREATE TABLE dbo.crates (c dbo.held);",
+            "CREATE TYPE dbo.sent FROM varchar(10);", "CREATE PROCEDURE dbo.sends @x dbo.sent AS SELECT @x AS x;",
+            "CREATE TYPE dbo.inside FROM varchar(10);", "CREATE PROCEDURE dbo.holds AS DECLARE @x dbo.inside = 'a'; SELECT @x AS x;", "CREATE TYPE dbo.listed AS TABLE (n int);",
+            "CREATE TYPE dbo.[sales.code] FROM int;",
+        })
+        {
+            await scratch.ExecuteAsync(batch, token);
+        }
+
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var (call, error) in new (string, string?)[]
+        {
+            ("sp_droptype 'code'", null), ("sys.sp_droptype @typename = N'CODE'", null), ("sp_droptype code", null), ("sp_executesql N'EXEC sp_droptype ''code'''", null),
+            ("sp_droptype 'dbo.code'", "15036"), ("sp_droptype '[code]'", "15036"), ("sp_droptype 'only'", "15036"), ("sp_droptype NULL", "15036"),
+        })
+        {
+            await scratch.ExecuteAsync("IF TYPE_ID('dbo.code') IS NULL CREATE TYPE dbo.code FROM varchar(10);", token);
+            Assert.Equal((call, error), (call, await RefusedModules.FirstError(session, $"EXECUTE AS USER = 'obs_clerk'; EXEC {call}; REVERT;", token)));
+        }
+
+        foreach (var (call, error) in new (string, string?)[]
+        {
+            ("EXEC sp_droptype 'held'", "3732"), ("EXEC sp_droptype 'sent'", "3732"), ("EXEC sp_droptype 'inside'", null), ("EXEC sp_droptype 'listed'", null), ("EXEC sp_droptype 'sales.code'", null),
+            ("EXEC sp_droptype 'code'", null), ("CREATE TABLE dbo.gone (c dbo.code)", "2715"), ("EXEC sp_addtype 'code', 'int'", null), ("CREATE TABLE dbo.made (c dbo.code)", null),
+        })
+        {
+            Assert.Equal((call, error), (call, await RefusedModules.FirstError(session, call + ";", token)));
+        }
+
+        await using var left = session.Command("SELECT STRING_AGG(SCHEMA_NAME(schema_id) + '.' + name, ', ') WITHIN GROUP (ORDER BY SCHEMA_NAME(schema_id), name) FROM sys.types WHERE is_user_defined = 1;");
+        Assert.Equal("dbo.code, dbo.held, dbo.sent, sales.code, sales.only", await left.ExecuteScalarAsync(token));
+    }
+
     /// <summary>So that an unqualified name of one can only mean the system's type, in any case, and a style beside one is refused whatever types a project has.</summary>
     [Theory]
     [InlineData("Latin1_General_100_CI_AS")]

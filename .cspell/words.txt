@@ -54,6 +54,7 @@ decryptbypassphrase
 dflt
 dropextendedproperty
 dropserver
+droptype
 encryptbyasymkey
 encryptbycert
 encryptbykey
