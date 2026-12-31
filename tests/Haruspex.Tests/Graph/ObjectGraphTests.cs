@@ -75,6 +75,9 @@ public class ObjectGraphTests
     [InlineData("CREATE PROCEDURE apiary.move AS DECLARE @label JSON;", "apiary.move")]
     [InlineData("CREATE PROCEDURE apiary.move AS CREATE TABLE #t (label [json] NULL);", "apiary.move")]
     [InlineData("CREATE FUNCTION apiary.move () RETURNS json AS BEGIN RETURN NULL; END;", "apiary.move")]
+    // Neither ever means the project's type, and both have the edge: one rule for the name.
+    [InlineData("CREATE PROCEDURE apiary.move AS SELECT CAST(N'{}' AS json) AS label;", "apiary.move")]
+    [InlineData("CREATE PROCEDURE apiary.move AS SELECT JSON_OBJECT('k': 1 RETURNING json) AS label;", "apiary.move")]
     public void What_is_written_json_may_mean_the_project_s_type_of_that_name(string sql, string from)
     {
         IReadOnlyList<string> With(string type) => GraphText.From(GraphText.Of($"{type}\nGO\n{sql}"), from);

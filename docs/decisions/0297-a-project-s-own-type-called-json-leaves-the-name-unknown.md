@@ -10,7 +10,7 @@ The check of such a parameter takes any value, and the warnings that rest on SQL
 - **A name written with its schema** (`dbo.json`) is the project's type, as before.
 - **An alias type of what is written `json`** is unknown too. 2022 refuses to create one either way (222).
 - **A column written `json AS JSON`** in `OPENJSON … WITH` is still JSON text, since `AS JSON` gives JSON or an error whatever the type.
-- **The graph of the objects** says that what is written `json` may mean the project's type, of any schema.
+- **The graph of the objects** says that what is written `json` may mean the project's type, of any schema. It says so of `CAST`, `CONVERT` and `RETURNING` too, which never do: one rule for the name says too much there, and never too little.
 - **In a project without such a type nothing changes.**
 - **Nothing changes for `vector`.** With a length, `vector(3)`, it never means a project's type. Without one it was unknown already.
 
