@@ -66,7 +66,8 @@ public partial class RefusedObjectTests
 
     [Theory]
     [InlineData("(SELECT COUNT(*) FROM STRING_SPLIT(w.vm, ',', ABS(2)) AS q), ABS(w.x)", true)]
-    [InlineData("(SELECT COUNT(*) FROM OPENJSON(w.x) AS q), ABS(w.x)", true)]
+    [InlineData("ABS(w.x), (SELECT COUNT(*) FROM GENERATE_SERIES(1) AS q)", true)]
+    [InlineData("(SELECT COUNT(*) FROM OPENJSON(w.x) AS q), ABS(w.x)", false)]
     [InlineData("(SELECT ABS(w.x))", false)]
     [InlineData("ABS(w.x), w.d + w.d", false)]
     [InlineData("(SELECT COUNT(*) FROM STRING_SPLIT(w.vm, ',') AS q), ABS(w.x)", false)]

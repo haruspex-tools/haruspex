@@ -96,7 +96,7 @@ public class RefusedRowsetObservationTests(SqlServerFixture server)
     /// <summary>Calls the server refuses for more than the arguments read here: of a number the function doesn't take.</summary>
     private static readonly string[] Miscounted = ["GENERATE_SERIES(1)", "GENERATE_SERIES(1, 5, 1, 1)", "STRING_SPLIT(g.n)", "STRING_SPLIT(g.n, ',', 1, 1)", "REGEXP_MATCHES(g.n)", "REGEXP_SPLIT_TO_TABLE(g.n, 'a', 'i', 1)"];
 
-    /// <summary>A window with a subquery over the call, whose clauses the server doesn't check as they are written.</summary>
+    /// <summary>A window with a subquery over the call, beside another fault. The server refuses the one written first.</summary>
     private static readonly string[] Windows =
     [
         "CREATE PROCEDURE dbo.{1} AS SELECT ROW_NUMBER() OVER (ORDER BY (SELECT COUNT(*) FROM {0} AS q), ABS(g.x)) AS z FROM dbo.g AS g;", "CREATE PROCEDURE dbo.{1} AS SELECT ROW_NUMBER() OVER (PARTITION BY (SELECT COUNT(*) FROM {0} AS q), ABS(g.x) ORDER BY g.id) AS z FROM dbo.g AS g;",
@@ -149,8 +149,9 @@ public class RefusedRowsetObservationTests(SqlServerFixture server)
 
         Assert.True(untrue.Count == 0, string.Join('\n', untrue));
 
-        // The two places before the call are plain, and no other is. Nor are they beside a call with a wrong number of arguments, whose error is the first of all.
-        Assert.Equal(2 * unsaid.Length, plain);
+        // The three places before a call that goes unsaid are plain, the last of them in the call's own window. They aren't beside a call with a wrong number of arguments, whose error is the first of all.
+        // In a window with a call that is refused, whichever of the two stands first is plain.
+        Assert.Equal((3 * unsaid.Length) + (Windows.Length * Refused.Count(c => server.HasAllIn(c.Call))), plain);
         Assert.Equal(definitions.Count - plain, hedged);
     }
 

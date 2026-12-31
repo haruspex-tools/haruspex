@@ -230,6 +230,13 @@ They come in the order the server binds a query: the `FROM`, the `WHERE`, the `G
   whole `WHERE` or `HAVING`, one entry of the select list or the `ORDER BY`. In `CONCAT((SELECT a), ABS(@d))` it comes before the type of `@d`, and so it does in `(SELECT ABS(@d) FROM u WHERE u.id = a)`.
 - An error that goes unsaid keeps its place too: a window function in a `WHERE` or a `HAVING` (4108, 8121), an aggregate in a `WHERE` or a join (147), and one over the columns of two queries (8124).
   So does a column that the server would work away in a grouped query, where it stands before the first aggregate of one without a `GROUP BY`.
+- So do a column that two sources have (209), a column of a source that isn't there, or isn't joined yet (4104), and a subquery of several columns where one value is wanted (116; observed:
+  `UnsaidErrorOrderObservationTests`). Each is found where it stands, so what comes before it is still said without a doubt. In `t JOIN u ON v.id = 1 JOIN v ON …` the first `ON` is refused, since `v` isn't
+  joined until after it. A subquery has its own errors before 116. What isn't read as a column has none: the kind `ISJSON` tests for, or a column that a `SET` writes.
+  A table, a table type and a table declared in a body are refused for their computed columns before their defaults and checks.
+- A rowset function that the level lacks (208), in the window of a view's or an inline function's query, is refused where it stands in that window, and before what the function is given.
+- Two are hedged without need. Where a subquery in a window holds a refusal and a doubt, which of its clauses comes first isn't worked out. A name that both tables of a `MERGE` have is taken for one of two
+  sources (209) in a condition of `WHEN NOT MATCHED`, though only one table is read there.
 - What a `SELECT` sets its variables to is converted after the columns before the first aggregate are looked at, so a conversion beside one is hedged.
 - An aggregate with a subquery or another aggregate in it (130) is refused where the subquery starts or the inner aggregate ends. That error goes unsaid, and what follows it is said as "unless it finds another error first".
 - A column in a window's `PARTITION BY` or `ORDER BY` is found before the function's arguments are looked at, and one in those arguments before their types are.

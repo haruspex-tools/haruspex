@@ -341,12 +341,15 @@ public sealed partial class Binder
         var types = of is null || TypesCreated(TypesOf(of), created);
         if (types && NamesOnlyTheProject(definition, trigger, created, rowsetsFound, given, functions: !refused.OverMissingFunctions, methods: methods))
             return new FoundRefusal(refused, true);
-        if (types && more?.FirstOrDefault(p => p.Why.OverMissingNames) is { Why: var always })
+        if (types && more?.FirstOrDefault(p => p.Why.OverMissingNames) is { } always)
         {
             var named = new NamesWritten();
             definition.Accept(named);
             if (named.Types.All(t => Model.FindUserType(t) is { } type && created(type)))
-                return new FoundRefusal(AfterAny(always, more), true);
+            {
+                // The server gives it where it stands, so only a doubt before it counts, or one that may be anywhere.
+                return new FoundRefusal(AfterAny(always.Why, [.. more.Where(p => p.Anywhere || p.At.StartOffset <= always.At.StartOffset)]), true);
+            }
         }
 
         return new FoundRefusal(refused, false);

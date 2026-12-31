@@ -341,6 +341,31 @@ public partial class RefusedObjectTests
     [InlineData("SELECT w.x AS z FROM dbo.w AS w UNION ALL SELECT w.a FROM dbo.w AS w UNION ALL SELECT w.on_day FROM dbo.w AS w", "206, unless it finds another error first")]
     // The server gives 8120 here, since it converts what variables are set to once the select list is gone through.
     [InlineData("DECLARE @i int, @j int, @n int; SELECT @i = w.on_day, @j = w.id, @n = MAX(w.id) FROM dbo.w AS w", "206, unless it finds another error first")]
+    // What goes unsaid leaves what follows it in doubt, and what stands before it certain: 209, 4104 and 116. What isn't read as a column has no error.
+    [InlineData("SELECT id AS z, ABS(w.on_day) AS y FROM dbo.w AS w JOIN dbo.w AS v ON v.id = w.id", "206, unless it finds another error first")]
+    [InlineData("SELECT ABS(w.on_day) AS y, id AS z FROM dbo.w AS w JOIN dbo.w AS v ON v.id = w.id", "206")]
+    [InlineData("SELECT q.id AS z, ABS(w.on_day) AS y FROM dbo.w AS w", "206, unless it finds another error first")]
+    [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w JOIN dbo.w AS v ON u.id = 1 JOIN dbo.w AS u ON u.id = v.id", "206, unless it finds another error first")]
+    [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w JOIN dbo.w AS v JOIN dbo.w AS u ON u.id = v.id ON v.id = w.id", "206")]
+    [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w CROSS APPLY (SELECT u.id AS k) AS f CROSS JOIN dbo.w AS u", "206, unless it finds another error first")]
+    [InlineData("SELECT (SELECT 1, 2) AS z, ABS(w.on_day) AS y FROM dbo.w AS w", "206, unless it finds another error first")]
+    [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w WHERE EXISTS (SELECT 1, 2)", "206")]
+    [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w JOIN dbo.w AS v ON EXISTS (SELECT 1 FROM dbo.w AS p JOIN dbo.w AS r ON u.id = 1) JOIN dbo.w AS u ON u.id = v.id", "206, unless it finds another error first")]
+    [InlineData("SELECT ROW_NUMBER() OVER (ORDER BY ABS(w.on_day), q.id) AS z FROM dbo.w AS w", "206")]
+    [InlineData("SELECT ROW_NUMBER() OVER (ORDER BY q.id, ABS(w.on_day)) AS z FROM dbo.w AS w", "206, unless it finds another error first")]
+    [InlineData("SELECT ROW_NUMBER() OVER (ORDER BY (SELECT ABS(w.on_day)), q.id) AS z FROM dbo.w AS w", "206")]
+    [InlineData("SELECT ROW_NUMBER() OVER (ORDER BY (SELECT q.id WHERE ABS(w.on_day) = 1)) AS z FROM dbo.w AS w", "206, unless it finds another error first")]
+    [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w JOIN (SELECT 1 AS one) AS o ON id IS NULL JOIN dbo.w AS v ON v.id = w.id", "206")]
+    [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w JOIN (SELECT 1 AS one) AS o ON EXISTS (SELECT id) JOIN dbo.w AS v ON v.id = w.id", "206")]
+    [InlineData("SELECT w.id AS y FROM dbo.w AS w JOIN dbo.w AS v ON SUM(w.id) = 1 AND ABS(w.on_day) = 1", "206, unless it finds another error first")]
+    [InlineData("DECLARE @u TABLE (dd date, n AS ABS(dd)); DECLARE @t TABLE (a int, c AS q.x)", "206")]
+    [InlineData("DECLARE @t TABLE (c AS q.x, dd date, n AS ABS(dd))", "206, unless it finds another error first")]
+    [InlineData("DECLARE @t TABLE (dd date, n AS ABS(dd), c AS q.x)", "206")]
+    [InlineData("DECLARE @t TABLE (dd date, n int CHECK (ABS(dd) = 1), c AS q.x)", "206, unless it finds another error first")]
+    [InlineData("DECLARE @t TABLE (e int CHECK (q.x = 1), dd date, n AS ABS(dd))", "206")]
+    [InlineData("DECLARE @t TABLE (a int, c AS q.x); SELECT ABS(w.on_day) AS y FROM dbo.w AS w", "206, unless it finds another error first")]
+    [InlineData("SELECT DATEADD(day, 1, w.on_day) AS z, ABS(w.on_day) AS y FROM dbo.w AS w", "206")]
+    [InlineData("UPDATE w SET id = 1, k = ABS(w.on_day) FROM dbo.w AS w JOIN dbo.w AS v ON v.id = w.id", "206")]
     public void The_error_named_is_the_one_the_server_gives_first(string body, string error)
     {
         var (outcome, _) = InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Collated);
