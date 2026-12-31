@@ -134,16 +134,17 @@ public partial class RefusedObjectTests
     }
 
     [Theory]
-    [InlineData("SELECT id FROM dbo.item UNION ALL SELECT id FROM dbo.item FOR BROWSE", "closes a set operation", 198)]
-    [InlineData("((SELECT id FROM dbo.item UNION ALL SELECT id FROM dbo.item)) FOR BROWSE", "closes a set operation", 198)]
-    [InlineData("SELECT id INTO #q FROM dbo.item UNION ALL SELECT 1 FOR BROWSE", "closes a set operation", 198)]
-    [InlineData("DECLARE k CURSOR LOCAL FOR (SELECT 1 AS a) FOR BROWSE", "closes a cursor's query", 16907)]
-    [InlineData("DECLARE @n int; (SELECT @n = 1) FOR BROWSE", "closes a SELECT that sets a variable", 114)]
-    [InlineData("SELECT id INTO #q FROM dbo.item FOR BROWSE", "closes a SELECT INTO", 171)]
-    [InlineData("DECLARE k CURSOR LOCAL FOR SELECT id FROM dbo.item FOR BROWSE", "closes a cursor's query", 16907)]
-    [InlineData("DECLARE k CURSOR LOCAL FOR SELECT 1 AS a UNION ALL SELECT 2 FOR BROWSE", "closes a cursor's query", 16907)]
-    [InlineData("DECLARE @n int; SELECT @n = id FROM dbo.item FOR BROWSE", "closes a SELECT that sets a variable", 114)]
-    public void A_for_browse_on_a_statement_that_returns_no_rows_refuses_its_module(string body, string place, int error)
+    [InlineData("SELECT id FROM dbo.item UNION ALL SELECT id FROM dbo.item FOR BROWSE", "closes a set operation", "198")]
+    [InlineData("((SELECT id FROM dbo.item UNION ALL SELECT id FROM dbo.item)) FOR BROWSE", "closes a set operation", "198")]
+    [InlineData("SELECT id INTO #q FROM dbo.item UNION ALL SELECT 1 FOR BROWSE", "closes a set operation", "198")]
+    [InlineData("DECLARE k CURSOR LOCAL FOR (SELECT 1 AS a) FOR BROWSE", "closes a cursor's query", "16907")]
+    [InlineData("DECLARE @n int; (SELECT @n = 1) FOR BROWSE", "closes a SELECT that sets a variable", "114")]
+    [InlineData("SELECT id INTO #q FROM dbo.item FOR BROWSE", "closes a SELECT INTO", "171")]
+    [InlineData("DECLARE k CURSOR LOCAL FOR SELECT id FROM dbo.item FOR BROWSE", "closes a cursor's query", "16907")]
+    [InlineData("DECLARE k CURSOR LOCAL FOR SELECT 1 AS a UNION ALL SELECT 2 FOR BROWSE", "closes a cursor's query", "198 on SQL Server 2022, 16907 on 2025")]
+    [InlineData("DECLARE k CURSOR LOCAL FOR (SELECT 1 AS a UNION ALL SELECT 2) FOR BROWSE", "closes a cursor's query", "198 on SQL Server 2022, 16907 on 2025")]
+    [InlineData("DECLARE @n int; SELECT @n = id FROM dbo.item FOR BROWSE", "closes a SELECT that sets a variable", "114")]
+    public void A_for_browse_on_a_statement_that_returns_no_rows_refuses_its_module(string body, string place, string error)
     {
         foreach (var kind in new[] { "procedure", "trigger" })
         {

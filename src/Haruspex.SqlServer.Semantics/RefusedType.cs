@@ -27,13 +27,17 @@ public static class RefusedType
         if (!ModuleRefusal.ObservedAt(model.CompatibilityLevel) || type.BaseType is not { } written || BuiltInType.Of(written) is not { } builtIn || SchemaRules.OwnNamesake(model, written) is not null)
             return null;
         if (builtIn.Family switch { TypeFamily.Xml => 15226, TypeFamily.Json => 13657, TypeFamily.RowVersion or TypeFamily.Clr => 222, _ => 0 } is > 0 and var error)
-            return written.Schema is not null || !isInASchema ? null : NoAlias(error);
+        {
+            // 2022 has no type json, and gives of the name what it gives of a type none may be of (222).
+            return written.Schema is not null || !isInASchema ? null : NoAlias(builtIn.Family == TypeFamily.Json ? ModuleRefusal.ByVersion(222, error) : error.ToString(CultureInfo.InvariantCulture));
+        }
+
         if (builtIn == BuiltInType.Float && RefusedTable.IsPastItsPrecision(written))
             return !isInASchema ? null : Refused($"it is of {written}, whose precision is past the greatest", 2750, "give it at most 53");
         if (ScalarType.Of(written) is not { } scalar)
             return null;
         if (scalar.Family == TypeFamily.Vector)
-            return isInASchema && SurelyCreatedTable.HasValidArguments(scalar) ? NoAlias(42212) : null;
+            return isInASchema && SurelyCreatedTable.HasValidArguments(scalar) ? NoAlias(ModuleRefusal.ByVersion(222, 42212)) : null;
         if (!(scalar.IsString || scalar.IsBinary || scalar.IsDecimal) || scalar.IsMax)
             return null;
         if (scalar.IsDecimal)
@@ -48,7 +52,7 @@ public static class RefusedType
         return scalar.Length <= builtIn.MostLength || (!isInASchema && scalar.Length <= MostBytes) ? null
             : Refused($"it is of {written}, whose length is past the greatest", scalar.Length > MostBytes ? 131 : 2717, string.Create(CultureInfo.InvariantCulture, $"give it at most {builtIn.MostLength}, or max"));
 
-        ModuleRefusal NoAlias(int number) => Refused($"it is of {written}, which no alias type may be of", number, $"use {written} itself");
+        ModuleRefusal NoAlias(string number) => Refused($"it is of {written}, which no alias type may be of", number, $"use {written} itself");
     }
 
     /// <summary>The first refusal of <paramref name="sequence"/>, or null. Its schema is looked for before anything it says (2760).</summary>
@@ -96,6 +100,7 @@ public static class RefusedType
                 : null;
     }
 
-    private static ModuleRefusal Refused(string what, int error, string remedy) =>
-        new(string.Create(CultureInfo.InvariantCulture, $"{what}, which SQL Server refuses (error {error})"), remedy);
+    private static ModuleRefusal Refused(string what, int error, string remedy) => Refused(what, error.ToString(CultureInfo.InvariantCulture), remedy);
+
+    private static ModuleRefusal Refused(string what, string error, string remedy) => new($"{what}, which SQL Server refuses (error {error})", remedy);
 }

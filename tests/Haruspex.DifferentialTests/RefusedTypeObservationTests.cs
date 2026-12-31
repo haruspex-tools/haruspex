@@ -33,9 +33,9 @@ public class RefusedTypeObservationTests(SqlServerFixture server)
             var refused = await RunAsync(session, form.Sql, token);
             if (!server.HasAllIn(form.Sql))
             {
-                // Refused for what 2022 lacks, or for what is wrong with it.
-                if (refused is null)
-                    wrong.Add($"{form}: created");
+                // Refused for what 2022 lacks, or for what is wrong with it. haruspex names the error for an alias of json or vector on both.
+                if (refused is null || (form.Refused is 13657 or 42212 && refused != "222"))
+                    wrong.Add($"{form}: {refused ?? "created"}");
                 await RunAsync(session, "IF @@TRANCOUNT > 0 ROLLBACK;", token);
                 continue;
             }

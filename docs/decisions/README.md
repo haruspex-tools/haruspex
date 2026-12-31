@@ -261,6 +261,7 @@ no record was deleted to make them.
 | [0294](0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md) | 30 Dec 2026 | A built-in rowset function's name is the project's below its level |
 | [0296](0296-a-module-is-refused-for-the-error-sql-server-gives-first.md) | 31 Dec 2026 | A module is refused for the error SQL Server gives first |
 | [0297](0297-a-project-s-own-type-called-json-leaves-the-name-unknown.md) | 31 Dec 2026 | A project's own type called `json` leaves the name unknown |
+| [0298](0298-a-warning-names-the-error-of-each-version.md) | 31 Dec 2026 | A warning names the error of each version where 2022 and 2025 differ |
 | [0299](0299-sp-droptype-takes-away-dbo-s-type-of-the-name.md) | 31 Dec 2026 | `sp_droptype` takes away `dbo`'s type of the name |
 | [0300](0300-a-string-literal-with-collate-keeps-its-type.md) | 31 Dec 2026 | A string literal with COLLATE keeps its type |
 

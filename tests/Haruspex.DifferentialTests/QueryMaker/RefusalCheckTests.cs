@@ -18,6 +18,8 @@ public class RefusalCheckTests(SqlServerFixture server)
     [InlineData("qm.p: a and b, which SQL Server refuses (error 402 or 8117), so the procedure cannot be created; convert one.", 8117, Creation.RefusedAsWarned)]
     [InlineData("qm.p: a and b, which SQL Server refuses (error 402, or 8117 at compatibility level 100), so the procedure cannot be created; convert one.", 402, Creation.RefusedAsWarned)]
     [InlineData("qm.p: a and b, which SQL Server refuses (error 402, or 8117 at compatibility level 100), so the procedure cannot be created; convert one.", 8117, Creation.RefusedForAnotherError)]
+    [InlineData("qm.p: its FOR BROWSE closes a cursor's query, which SQL Server refuses (error 198 on SQL Server 2022, 16907 on 2025), so the procedure cannot be created; remove FOR BROWSE.", 16907, Creation.RefusedAsWarned)]
+    [InlineData("qm.p: its FOR BROWSE closes a cursor's query, which SQL Server refuses (error 198 on SQL Server 2022, 16907 on 2025), so the procedure cannot be created; remove FOR BROWSE.", 2022, Creation.RefusedForAnotherError)]
     [InlineData(null, 8155, Creation.RefusedThoughTyped)]
     [InlineData(null, null, Creation.Created)]
     public void What_the_server_does_with_a_module_is_held_to_what_haruspex_warned(string? warning, int? error, Creation creation) =>

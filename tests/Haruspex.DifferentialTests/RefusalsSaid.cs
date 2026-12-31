@@ -8,7 +8,7 @@ namespace Haruspex.DifferentialTests;
 /// <summary>What haruspex says of objects made at random, each named by a letter and its place among them: <c>dbo.t12</c>.</summary>
 internal static partial class RefusalsSaid
 {
-    [GeneratedRegex(@"^dbo\.(?<letter>[a-z])(?<place>\d+): .*\(error (?<error>\d+( or \d+)*)")]
+    [GeneratedRegex(@"^dbo\.(?<letter>[a-z])(?<place>\d+): .*\(error (?:\d+ on SQL Server 2022, )?(?<error>\d+( or \d+)*)")]
     private static partial Regex Warning { get; }
 
     [GeneratedRegex(@"\b(CHECK|DEFAULT|k AS|q AS)\b")]
@@ -23,7 +23,7 @@ internal static partial class RefusalsSaid
     /// <param name="given">The server's error, or null.</param>
     public static bool IsRight(string sql, string said, string? given) => given is not null && (said.Split(" or ").Contains(given) || Expression.IsMatch(sql));
 
-    /// <summary>The place of each object of <paramref name="letter"/> that a warning says the server refuses, and the error it says.</summary>
+    /// <summary>The place of each object of <paramref name="letter"/> that a warning says the server refuses, and the error it says: 2025's, where it names 2022's too, since no caller compares a statement that uses what 2022 lacks.</summary>
     /// <param name="project">The project.</param>
     /// <param name="letter">The letter its name starts with.</param>
     public static Dictionary<int, string> Of(SqlProject project, char letter) =>

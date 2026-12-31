@@ -97,7 +97,7 @@ internal static class TableTypes
 
     /// <summary>
     /// The alias type a column of <c>json</c> or <c>vector(n)</c> is declared with, or null for a column declared otherwise. SQL Server
-    /// refuses to create an alias of either (13657, 42212, observed: <c>TableTypeJsonObservationTests</c> and
+    /// refuses to create an alias of either (13657 and 42212 on 2025, 222 on 2022, observed: <c>TableTypeJsonObservationTests</c> and
     /// <c>VectorParameterObservationTests</c>), so a column of one is in no database, and is left unknown rather than typed.
     /// </summary>
     private static string? JsonByAlias(DatabaseModel model, Column column) =>
@@ -145,7 +145,7 @@ internal static class TableTypes
                 IrColumnGeneration.Rowversion => $"a rowversion column, {column.Name}, so no row can be sent in it (error 273, even for none); the parameter can only be left out",
                 null when column.Type is null && SqlTypes.OwnNamesake(model, declared.Type) is { } own => $"its column {column.Name}, of the type {declared.Type}. {own.TrimEnd('.')}",
                 null when column.Type is null && JsonByAlias(model, declared) is { } alias =>
-                    $"its column {column.Name}, of the alias type {alias} of {column.Sql}, which SQL Server refuses to create ({(string.Equals(column.Sql, "json", StringComparison.OrdinalIgnoreCase) ? "13657" : "42212")}), so no database holds it",
+                    $"its column {column.Name}, of the alias type {alias} of {column.Sql}, which SQL Server refuses to create (error {ModuleRefusal.ByVersion(222, string.Equals(column.Sql, "json", StringComparison.OrdinalIgnoreCase) ? 13657 : 42212)}), so no database holds it",
                 null when column.Type is null && column.Sql is { } sql && sql.StartsWith("vector(", StringComparison.OrdinalIgnoreCase) =>
                     $"its column {column.Name}, of the type {sql}, {VectorRefused(sql)}",
                 null when column.Type is null => $"its column {column.Name}, of the type {column.Sql ?? "(none)"}, which is not modelled yet, so a row of it isn't typed",

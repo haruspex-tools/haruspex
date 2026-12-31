@@ -40,7 +40,7 @@ internal static partial class RefusalCheck
     private static IEnumerable<int> Errors(string message) =>
         ErrorNumbers().Matches(message).SelectMany(m => m.Groups.Values.Skip(1)).Where(g => g.Success).Select(g => int.Parse(g.Value, CultureInfo.InvariantCulture));
 
-    // Batches run at the server's own compatibility level, so an error given for another level isn't one it may give here.
-    [GeneratedRegex(@"\(error (\d+)(?: or (\d+)|, or \d+ at compatibility level \d+)?\)")]
+    // Batches run at the server's own compatibility level, so an error given for another level isn't one it may give here. The server may be of either version.
+    [GeneratedRegex(@"\(error (\d+)(?: or (\d+)|, or \d+ at compatibility level \d+| on SQL Server 2022, (\d+) on 2025)?\)")]
     private static partial Regex ErrorNumbers();
 }

@@ -65,6 +65,7 @@ public partial class RefusedParseObservationTests(SqlServerFixture server) : New
         ("DECLARE k CURSOR LOCAL FOR WITH c AS (SELECT 1 AS x) SELECT 5 AS z", ""),
         ("DECLARE k CURSOR LOCAL FOR SELECT id FROM dbo.item FOR BROWSE", "! 16907"),
         ("DECLARE k CURSOR LOCAL FOR SELECT 1 AS a UNION ALL SELECT 2 FOR BROWSE", "! 16907"),
+        ("DECLARE k CURSOR LOCAL FOR (SELECT 1 AS a UNION ALL SELECT 2) FOR BROWSE", "! 16907"),
         ("DECLARE @n int; SELECT @n = id FROM dbo.item FOR BROWSE", "! 114"),
         ("DECLARE @n int; SET @n = (SELECT 1 FOR BROWSE)", "! 176"),
         ("IF EXISTS (SELECT 1 FOR BROWSE) DECLARE @n int", "! 176"),
@@ -123,7 +124,7 @@ public partial class RefusedParseObservationTests(SqlServerFixture server) : New
         var forms = kind is "procedure" or "trigger" ? [.. BodiesWithAnUnreadCte, .. BrowseStatements] : BodiesWithAnUnreadCte;
         await Server.RequireAsync();
 
-        // Of a cursor's set operation 2022 says what it says of a statement's, where 2025 says what it says of a cursor's query. haruspex names the second alone.
+        // Of a cursor's set operation 2022 says what it says of a statement's, where 2025 says what it says of a cursor's query. haruspex names both.
         if (Server.Version == ServerVersion.V2022)
             forms = [.. forms.Select(f => f is { Outcome: "! 16907" } && f.Body.Contains("UNION", StringComparison.Ordinal) ? f with { Outcome = "! 198" } : f)];
         foreach (var level in Server.Levels(LowAndHighLevels))

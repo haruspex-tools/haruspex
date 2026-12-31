@@ -18,6 +18,18 @@ public partial class RefusedObjectTests
         Assert.Equal(form is { Refused: null, IsDoubted: false }, Refusals(outcome).Any(w => w.Message.StartsWith("dbo.r: ", StringComparison.Ordinal)));
     }
 
+    [Theory]
+    [InlineData("json", "222 on SQL Server 2022, 13657 on 2025")]
+    [InlineData("vector(3)", "222 on SQL Server 2022, 42212 on 2025")]
+    [InlineData("xml", "15226")]
+    [InlineData("rowversion", "222")]
+    public void An_alias_of_a_type_none_may_be_of_is_warned_of_with_the_error_of_each_version(string type, string error)
+    {
+        var (outcome, _) = InKind("procedure", "", "SELECT 1 AS one", "Latin1_General_100_CI_AS", 170, $"CREATE TYPE dbo.t FROM {type};");
+
+        Assert.Equal([$"dbo.t: it is of {type}, which no alias type may be of, which SQL Server refuses (error {error}), so the type cannot be created; use {type} itself."], Refusals(outcome).Select(w => w.Message));
+    }
+
     [Fact]
     public void A_module_over_a_table_type_with_a_check_before_its_first_column_is_not_warned_of()
     {
