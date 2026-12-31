@@ -131,8 +131,11 @@ internal static partial class Written
                         return true;
                     if (entity.Parameters[1].ParameterValue is not StringLiteral definitions)
                         return false;
-                    foreach (var parameters in Statements($"CREATE PROCEDURE p {definitions.Value} AS RETURN;", outside))
-                        (parameters as CreateProcedureStatement)?.Parameters.ToList().ForEach(p => p.Accept(this));
+                    // Parameters and nothing after them: the body is on a line of its own, where no comment in the definitions reaches it.
+                    var read = outside.Count;
+                    if (Statements($"CREATE PROCEDURE p {definitions.Value}\nAS RETURN;", outside) is not [CreateProcedureStatement { StatementList.Statements: [ReturnStatement] } parameters])
+                        return outside.Count > read;
+                    ReadProcedure(parameters);
                     return true;
                 default:
                     return false;
