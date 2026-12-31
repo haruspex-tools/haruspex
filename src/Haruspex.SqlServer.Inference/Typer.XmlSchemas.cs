@@ -62,7 +62,7 @@ internal sealed partial class Typer
     /// namespace that a path's own prolog doesn't show, so that no path in it is followed. The batch is the text between two
     /// <c>GO</c>s, a module's whole body; a statement's own <c>WITH</c> isn't found by itself, so this asks of the whole batch.
     /// </summary>
-    private static bool UsesXmlNamespaces(TSqlFragment at)
+    internal static bool UsesXmlNamespaces(TSqlFragment at)
     {
         var tokens = at.ScriptTokenStream;
         if (tokens is null || at.FirstTokenIndex < 0)

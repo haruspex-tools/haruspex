@@ -33,8 +33,9 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="collation">How the database compares names.</param>
 /// <param name="tables">What refuses a table for more than its expressions.</param>
 /// <param name="rowsets">What refuses a rowset function for its arguments.</param>
+/// <param name="methods">What finds the calls of XML's methods that the server surely takes.</param>
 /// <param name="checks">The other checks.</param>
-internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, CollationRefusals collations, ColumnReads reads, NameComparison collation, DefinitionRefusals tables, RowsetRefusals rowsets, IReadOnlyList<ICreateCheck> checks)
+internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, CollationRefusals collations, ColumnReads reads, NameComparison collation, DefinitionRefusals tables, RowsetRefusals rowsets, XmlMethodReads methods, IReadOnlyList<ICreateCheck> checks)
 {
     private readonly List<PlacedRefusal> found = [];
     private readonly HashSet<TSqlFragment> unread = new(ReferenceEqualityComparer.Instance);
@@ -55,6 +56,9 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
 
     /// <summary>The <c>OUTPUT</c>s, without <c>INTO</c>, that the server may not read, as it may not those of <see cref="Unread"/>.</summary>
     public IReadOnlySet<TSqlFragment> UnreadOutputs => outputs;
+
+    /// <summary>The calls of XML's methods gone through that the server surely takes.</summary>
+    public IReadOnlySet<TSqlFragment> Methods => methods.Found;
 
     /// <summary>What the checks find in a view's or inline function's query.</summary>
     /// <param name="select">The query.</param>
@@ -150,6 +154,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                     Definition(declared, declare, declare.StartOffset);
                 break;
             case PrintStatement or ReturnStatement:
+                methods.Refuse(statement as PrintStatement);
                 Expressions(names, statement);
                 break;
             case SelectStatement { QueryExpression: { } query } select:
@@ -430,6 +435,9 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 collations.Enter(whole);
                 compared.Query(whole, exists, found);
                 From(specification.FromClause, bound);
+                methods.Refuse(specification.GroupByClause);
+                foreach (var star in specification.SelectElements.OfType<SelectStarExpression>())
+                    methods.Read(star, bound);
                 Expressions(
                     bound,
                     [
@@ -510,6 +518,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         foreach (var source in bound.Sources)
         {
             var relation = (source.Target as RelationTarget)?.Relation;
+            if (relation is XmlNodesCall nodes)
+                methods.Read(nodes);
             if (relation is DerivedTable derived)
             {
                 Query(derived.Query);
@@ -575,6 +585,11 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     private void Check(TSqlFragment node, CreateScope scope)
     {
         reads.Check(node, scope, found);
+        // One that may be a function's is refused in its place where there is such a function, before any other refusal there (327).
+        if (node is FunctionCall call && methods.Read(call, scope.Bound))
+            found.Add(PlacedRefusal.MayBe(call, call.StartOffset));
+        if (node is ColumnReferenceExpression column)
+            methods.Read(column, scope.Bound);
 
         // The checks of a node's own types first: CHOOSE's index is refused before its values are (observed: RefusedExpressionObservationTests).
         foreach (var check in checks)

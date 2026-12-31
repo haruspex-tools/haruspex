@@ -396,7 +396,7 @@ public partial class MaskingTests
     [InlineData("n.ToString()", true)]
     public void A_call_named_as_a_method_is_one_only_where_the_type_has_that_very_method(string call, bool masked)
     {
-        var body = $"CREATE FUNCTION dbo.reads () RETURNS int AS BEGIN RETURN (SELECT MAX(LEN(CONCAT('a', {call}))) FROM dbo.sheet); END";
+        var body = $"CREATE FUNCTION dbo.reads () RETURNS int AS BEGIN RETURN (SELECT MAX(LEN(CONCAT('a', {Text(call)}))) FROM dbo.sheet); END";
         Assert.All(
             (string[])[$"{call}|dbo.sheet", $"sheet.{call}|dbo.sheet", $"{call}|(SELECT * FROM dbo.sheet) AS s", $"s.{call}|(SELECT * FROM dbo.sheet) AS s", "dbo.reads()|dbo.sheet"],
             read => Assert.Equal(masked, IsUnknown(read.Split('|')[0], read.Split('|')[1])));
@@ -406,7 +406,10 @@ public partial class MaskingTests
             ("own.sql", "CREATE TYPE dbo.own EXTERNAL NAME parts.Own;"),
             ("sheet.sql", "CREATE TABLE dbo.sheet (id int NOT NULL PRIMARY KEY, n int NOT NULL, doc xml NOT NULL, place geography NOT NULL, shape geometry NOT NULL, node hierarchyid NOT NULL, own dbo.own NOT NULL, [any] sql_variant NOT NULL, kept json NOT NULL, near vector(3) NOT NULL);"),
             ("reads.sql", body),
-            ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', {value}))) AS v FROM {from};")), "v").Type is not IrJsonText { Content: not null };
+            ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', {Text(value)}))) AS v FROM {from};")), "v").Type is not IrJsonText { Content: not null };
+
+        // CONCAT takes no xml, which is what query() gives (257).
+        static string Text(string value) => value.Contains(".query(", StringComparison.Ordinal) ? $"CAST({value} AS nvarchar(40))" : value;
     }
 
     [Theory]

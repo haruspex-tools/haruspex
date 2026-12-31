@@ -17,7 +17,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <c>What_a_level_refuses_is_refused_at_create_before_anything_else</c>), and is sure over a name the project lacks too, since the
 /// server parses before it resolves; so does a MERGE that takes one action twice (10714) or sets a variable beside a column (10723, observed:
 /// <c>Where_an_assignment_and_a_derived_table_are_refused_the_server_reports_one_first</c>). Then the definition's own refusals as
-/// binding finds them, with what its writes refuse in its place among them (<see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal}, IReadOnlySet{TSqlFragment})"/>,
+/// binding finds them, with what its writes refuse in its place among them (<see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal}, IReadOnlySet{TSqlFragment}, IReadOnlySet{TSqlFragment})"/>,
 /// <see cref="Walker.RefusalsAtCreate"/>).
 /// </remarks>
 internal static class ModuleRefusals
@@ -42,18 +42,18 @@ internal static class ModuleRefusals
             ?? (text is null ? null : binder.RefusedForADeclaredType(module, text, type => IsRefused(summaries, type)));
         found ??= module switch
         {
-            View view => binder.Refused(view, Created, [.. NotFound(model, Definition(view)), .. placed]),
-            InlineFunction inline => binder.Refused(inline, Created, [.. NotFound(model, Definition(inline)), .. placed]),
-            Function function => binder.Refused(function, Created, placed, pass.Skipped),
-            Procedure procedure => binder.Refused(procedure, Created, placed, pass.Skipped),
-            Trigger trigger => binder.Refused(trigger, Created, placed, pass.Skipped),
+            View view => binder.Refused(view, Created, [.. NotFound(model, Definition(view)), .. placed], pass.Methods),
+            InlineFunction inline => binder.Refused(inline, Created, [.. NotFound(model, Definition(inline)), .. placed], methods: pass.Methods),
+            Function function => binder.Refused(function, Created, placed, pass.Skipped, pass.Methods),
+            Procedure procedure => binder.Refused(procedure, Created, placed, pass.Skipped, pass.Methods),
+            Trigger trigger => binder.Refused(trigger, Created, placed, pass.Skipped, pass.Methods),
             Table or TableType when placed is [var first, ..] => new FoundRefusal(first.Why, Sure: true),
             AliasType alias when RefusedType.Of(model, alias) is { } why => new FoundRefusal(why, Sure: true),
             Sequence sequence when RefusedType.Of(model, sequence, Created) is { } why => new FoundRefusal(why, Sure: true),
             _ => null,
         };
         if (found is null && text is not null)
-            found = binder.RefusedForACastsType(module, text, Created, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs], placed);
+            found = binder.RefusedForACastsType(module, text, Created, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs], placed, pass.Methods);
         summaries.Refusals[module] = found;
         return found;
     }
@@ -87,8 +87,8 @@ internal static class ModuleRefusals
         var expressions = pass.Of(file.Statements, NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters, file.Statements)), own);
         return Parsed(summaries.Model, file.Statements, parsed, table: null)
             ?? binder.RefusedForADeclaredType(null, file.Statements, type => IsRefused(summaries, type))
-            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span, own)], pass.Skipped, own)
-            ?? binder.RefusedForACastsType(null, file.Statements, summaries.Created.ForAFile, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs], expressions);
+            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span, own)], pass.Skipped, own, pass.Methods)
+            ?? binder.RefusedForACastsType(null, file.Statements, summaries.Created.ForAFile, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs], expressions, pass.Methods);
     }
 
     /// <summary>Whether SQL Server surely refuses to create <paramref name="type"/>, so that a module that names it is refused as well.</summary>
@@ -214,6 +214,7 @@ internal static class ModuleRefusals
             summaries.Model.Names,
             new DefinitionRefusals(summaries.OperandTypes, binder, summaries.Model, created),
             new RowsetRefusals(summaries.Model),
+            new XmlMethodReads(summaries.Model, binder),
             [new OperatorRefusals(summaries.Model.CompatibilityLevel), new CastRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new ArgumentRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new CallRefusals(binder, summaries.Model.CompatibilityLevel)]);
     }
 

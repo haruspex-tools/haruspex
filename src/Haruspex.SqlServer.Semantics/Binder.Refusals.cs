@@ -16,10 +16,11 @@ public sealed partial class Binder
     /// <param name="view">A view of the model.</param>
     /// <param name="created">Whether SQL Server surely creates a view or function this one names, before it.</param>
     /// <param name="more">Refusals of its query found elsewhere, each in its place in the order.</param>
-    public FoundRefusal? Refused(View view, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null)
+    /// <param name="methods">The calls of XML's methods in it that the server surely takes, none where it isn't given.</param>
+    public FoundRefusal? Refused(View view, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? methods = null)
     {
         ArgumentNullException.ThrowIfNull(view);
-        return view is { Redefinition: null, Query: { } select } ? Own(view).Decided(view, select, created, more) : null;
+        return view is { Redefinition: null, Query: { } select } ? Own(view).Decided(view, select, created, more, methods) : null;
     }
 
     /// <summary>
@@ -32,10 +33,11 @@ public sealed partial class Binder
     /// <param name="created">Whether SQL Server surely creates a view or function this one names, before it.</param>
     /// <param name="more">Refusals of its query or body found elsewhere, each in its place in the order.</param>
     /// <param name="unread">The clauses of its body the server doesn't read, whose derived tables and documents it refuses nothing for.</param>
-    public FoundRefusal? Refused(Function function, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null)
+    /// <param name="methods">The calls of XML's methods in it that the server surely takes, none where it isn't given.</param>
+    public FoundRefusal? Refused(Function function, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null, IReadOnlySet<TSqlFragment>? methods = null)
     {
         ArgumentNullException.ThrowIfNull(function);
-        return function.Redefinition is null ? Own(function).Decided(function, created, more, unread) : null;
+        return function.Redefinition is null ? Own(function).Decided(function, created, more, unread, methods) : null;
     }
 
     /// <summary>
@@ -46,13 +48,14 @@ public sealed partial class Binder
     /// <param name="created">Whether SQL Server surely creates a view or function this one names, before it.</param>
     /// <param name="more">Refusals of its body found elsewhere, each in its place in the order.</param>
     /// <param name="unread">The clauses of its body the server doesn't read, whose derived tables and documents it refuses nothing for.</param>
-    public FoundRefusal? Refused(Procedure procedure, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null)
+    /// <param name="methods">The calls of XML's methods in it that the server surely takes, none where it isn't given.</param>
+    public FoundRefusal? Refused(Procedure procedure, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null, IReadOnlySet<TSqlFragment>? methods = null)
     {
         ArgumentNullException.ThrowIfNull(procedure);
         if (procedure is not { Redefinition: null, Body: SqlBody { Statements: var body } })
             return null;
         var own = Own(procedure);
-        return own.Found(own.FirstRefusal(body, own.Declarations(procedure.Parameters, body), more, unread), body, null, created, of: procedure, more: more);
+        return own.Found(own.FirstRefusal(body, own.Declarations(procedure.Parameters, body), more, unread), body, null, created, of: procedure, more: more, methods: methods);
     }
 
     /// <summary>
@@ -63,13 +66,14 @@ public sealed partial class Binder
     /// <param name="created">Whether SQL Server surely creates a view or function this one names, before it.</param>
     /// <param name="more">Refusals of its body found elsewhere, each in its place in the order.</param>
     /// <param name="unread">The clauses of its body the server doesn't read, whose derived tables and documents it refuses nothing for.</param>
-    public FoundRefusal? Refused(Trigger trigger, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null)
+    /// <param name="methods">The calls of XML's methods in it that the server surely takes, none where it isn't given.</param>
+    public FoundRefusal? Refused(Trigger trigger, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null, IReadOnlySet<TSqlFragment>? methods = null)
     {
         ArgumentNullException.ThrowIfNull(trigger);
         if (trigger.Body is not SqlBody { Statements: var body })
             return null;
         var own = Own(trigger);
-        return own.Found(own.FirstRefusal(body, own.Declarations([], body), more, unread), body, trigger, created, more: more);
+        return own.Found(own.FirstRefusal(body, own.Declarations([], body), more, unread), body, trigger, created, more: more, methods: methods);
     }
 
     /// <summary>
@@ -82,10 +86,11 @@ public sealed partial class Binder
     /// <param name="more">Refusals of its text found elsewhere, each in its place in the order.</param>
     /// <param name="unread">The clauses of its body the server doesn't read, whose derived tables and documents it refuses nothing for.</param>
     /// <param name="own">Whether a statement's own <c>FOR JSON</c> is checked too.</param>
-    public FoundRefusal? Refused(QueryFile file, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null, bool own = false)
+    /// <param name="methods">The calls of XML's methods in it that the server surely takes, none where it isn't given.</param>
+    public FoundRefusal? Refused(QueryFile file, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null, bool own = false, IReadOnlySet<TSqlFragment>? methods = null)
     {
         ArgumentNullException.ThrowIfNull(file);
-        return Found(FirstRefusal(file.Statements, Declarations([], file.Statements), more, unread, own), file.Statements, null, created, more: more);
+        return Found(FirstRefusal(file.Statements, Declarations([], file.Statements), more, unread, own), file.Statements, null, created, more: more, methods: methods);
     }
 
     /// <summary>
@@ -165,7 +170,8 @@ public sealed partial class Binder
     /// <c>A_module_that_names_a_refused_type_is_refused_where_haruspex_says_so</c>).
     /// </param>
     /// <param name="more">What else the module may be refused for, which may come first where it goes unsaid.</param>
-    public FoundRefusal? RefusedForACastsType(SchemaObject? module, TSqlFragment text, Func<SchemaObject, bool> created, Func<UserType, bool> refused, IReadOnlyCollection<TSqlFragment> unread, IReadOnlyList<PlacedRefusal>? more = null)
+    /// <param name="methods">The calls of XML's methods in it that the server surely takes, none where it isn't given.</param>
+    public FoundRefusal? RefusedForACastsType(SchemaObject? module, TSqlFragment text, Func<SchemaObject, bool> created, Func<UserType, bool> refused, IReadOnlyCollection<TSqlFragment> unread, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? methods = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(created);
@@ -175,7 +181,7 @@ public sealed partial class Binder
         text.Accept(written);
         return written.Cast.Select(TypeNamed).OfType<UserType>().FirstOrDefault(refused) is { } type
             && NamesOnlyTheProject(text, module as Trigger, named => (named is UserType other && refused(other)) || created(named), rowsetsFound: module is View or InlineFunction,
-                given: module is TableFunction { Returns: var returns } ? [.. returns.Columns.Select(c => c.Name)] : null)
+                given: module is TableFunction { Returns: var returns } ? [.. returns.Columns.Select(c => c.Name)] : null, methods: methods)
             ? OfAType(type, 243, more) : null;
     }
 
@@ -230,37 +236,37 @@ public sealed partial class Binder
     /// <summary>The binder of <paramref name="module"/>'s own text, which resolves names as its definition does.</summary>
     private Binder Own(SchemaObject module) => bindings.For(module.Span, SchemaSearch.Within(module));
 
-    private FoundRefusal? Decided(View view, SelectStatement select, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more)
+    private FoundRefusal? Decided(View view, SelectStatement select, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more, IReadOnlySet<TSqlFragment>? methods)
     {
         if (FirstRefusal(select, null, more) is { } refused)
-            return Found(refused, select, null, created, rowsetsFound: true);
+            return Found(refused, select, null, created, rowsetsFound: true, methods: methods);
         if (select.QueryExpression is not { } query || ForClauses.OfWhole(query) is not null || CommonTables.Repeated(select.WithCtesAndXmlNamespaces, Model.Names) is not null)
             return null;
         var names = BindWith(select.WithCtesAndXmlNamespaces, NameEnvironment.Empty).Names;
-        return Sure(ModuleRefusal.OfColumns(view.Columns, Bind(query, null, names).Names, Model.Names, view: true), select, created, more);
+        return Sure(ModuleRefusal.OfColumns(view.Columns, Bind(query, null, names).Names, Model.Names, view: true), select, created, more, methods: methods);
     }
 
-    private FoundRefusal? Decided(Function function, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more, IReadOnlySet<TSqlFragment>? unread)
+    private FoundRefusal? Decided(Function function, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more, IReadOnlySet<TSqlFragment>? unread, IReadOnlySet<TSqlFragment>? methods)
     {
         if (function is not InlineFunction inline)
         {
             return function switch
             {
                 TableFunction { Body: SqlBody { Statements: var table }, Returns: var returns } =>
-                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns), more, unread), table, null, created, given: [.. returns.Columns.Select(c => c.Name)], of: function, more: more),
+                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns), more, unread), table, null, created, given: [.. returns.Columns.Select(c => c.Name)], of: function, more: more, methods: methods),
                 ScalarFunction { Body: SqlBody { Statements: var scalar } } =>
-                    Found(FirstRefusal(scalar, Declarations(function.Parameters, scalar), more, unread), scalar, null, created, of: function, more: more),
+                    Found(FirstRefusal(scalar, Declarations(function.Parameters, scalar), more, unread), scalar, null, created, of: function, more: more, methods: methods),
                 _ => null,
             };
         }
 
         var declarations = Declarations(inline.Parameters);
         if (FirstRefusal(inline.Query, declarations, more) is { } refused)
-            return Found(refused, inline.Query, null, created, rowsetsFound: true, of: inline);
+            return Found(refused, inline.Query, null, created, rowsetsFound: true, of: inline, methods: methods);
         if (inline.Query.QueryExpression is not { } query || ForClauses.OfWhole(query) is not null || CommonTables.Repeated(inline.Query.WithCtesAndXmlNamespaces, Model.Names) is not null)
             return null;
         var names = BindWith(inline.Query.WithCtesAndXmlNamespaces, NameEnvironment.Empty.WithDeclarations(declarations)).Names;
-        return Sure(ModuleRefusal.OfColumns([], Bind(query, null, names).Names, Model.Names, view: false), inline.Query, created, more, of: inline);
+        return Sure(ModuleRefusal.OfColumns([], Bind(query, null, names).Names, Model.Names, view: false), inline.Query, created, more, of: inline, methods: methods);
     }
 
     /// <summary>
@@ -274,12 +280,12 @@ public sealed partial class Binder
     /// <paramref name="more"/> that the server gives whatever is there (<see cref="ModuleRefusal.OverMissingNames"/>) is sure all the same, unless a type is
     /// missing, which it looks for first (2715).
     /// </remarks>
-    private FoundRefusal? Found(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, Func<SchemaObject, bool> created, bool rowsetsFound = false, IReadOnlyList<string>? given = null, SchemaObject? of = null, IReadOnlyList<PlacedRefusal>? more = null)
+    private FoundRefusal? Found(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, Func<SchemaObject, bool> created, bool rowsetsFound = false, IReadOnlyList<string>? given = null, SchemaObject? of = null, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? methods = null)
     {
         if (refused is null)
             return null;
         var types = of is null || TypesCreated(TypesOf(of), created);
-        if (types && NamesOnlyTheProject(definition, trigger, created, rowsetsFound, given, functions: !refused.OverMissingFunctions))
+        if (types && NamesOnlyTheProject(definition, trigger, created, rowsetsFound, given, functions: !refused.OverMissingFunctions, methods: methods))
             return new FoundRefusal(refused, true);
         if (types && more?.FirstOrDefault(p => p.Why.OverMissingNames) is { Why: var always })
         {
@@ -313,8 +319,8 @@ public sealed partial class Binder
     /// fewer warnings is the price of claiming none that is untrue.
     /// </para>
     /// </remarks>
-    private FoundRefusal? Sure(ModuleRefusal? refused, TSqlFragment definition, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more, SchemaObject? of = null) =>
-        refused is not null && (of is null || TypesCreated(TypesOf(of), created)) && NamesOnlyTheProject(definition, null, created, rowsetsFound: true)
+    private FoundRefusal? Sure(ModuleRefusal? refused, TSqlFragment definition, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more, SchemaObject? of = null, IReadOnlySet<TSqlFragment>? methods = null) =>
+        refused is not null && (of is null || TypesCreated(TypesOf(of), created)) && NamesOnlyTheProject(definition, null, created, rowsetsFound: true, methods: methods)
             ? new FoundRefusal(AfterAny(refused, more), true) : null;
 
     /// <summary>A refusal the server comes to after the whole of a module, or in a place that isn't told, which isn't surely the first where one of <paramref name="more"/> goes unsaid.</summary>
@@ -329,11 +335,12 @@ public sealed partial class Binder
     /// </param>
     /// <param name="given">Column names the definition gives outside its text, as a multi-statement function's RETURNS table does.</param>
     /// <param name="functions">Whether a scalar function it calls must be there too (<see cref="ModuleRefusal.OverMissingFunctions"/>).</param>
-    private bool NamesOnlyTheProject(TSqlFragment definition, Trigger? trigger, Func<SchemaObject, bool> created, bool rowsetsFound = false, IReadOnlyList<string>? given = null, bool functions = true)
+    /// <param name="methods">The calls of XML's methods in it that the server surely takes, none where it isn't given.</param>
+    private bool NamesOnlyTheProject(TSqlFragment definition, Trigger? trigger, Func<SchemaObject, bool> created, bool rowsetsFound = false, IReadOnlyList<string>? given = null, bool functions = true, IReadOnlySet<TSqlFragment>? methods = null)
     {
-        var named = new NamesWritten();
+        var named = new NamesWritten { Methods = methods };
         definition.Accept(named);
-        if (named.Unmodelled || (!rowsetsFound && named.Rowsets.Any(r => !(Model.CompatibilityLevel >= RowsetFunctions.LevelOf(r.Function)))))
+        if (named.Unmodelled || (named.HasMethods && named.ChangesTables) || (!rowsetsFound && named.Rowsets.Any(r => !(Model.CompatibilityLevel >= RowsetFunctions.LevelOf(r.Function)))))
             return false;
 
         // A trigger on a table or view that isn't there is refused for that (8197), whatever else is wrong with it.
@@ -351,6 +358,7 @@ public sealed partial class Binder
             sources.Add((exposed, rowsetColumns ?? ["value"]));
         }
 
+        sources.AddRange(named.Nodes);
         foreach (var table in named.Tables)
         {
             var name = table.SchemaObject;
@@ -537,6 +545,18 @@ public sealed partial class Binder
 
         public bool Unmodelled { get; private set; }
 
+        /// <summary>The calls of XML's methods the server surely takes, which name nothing that may be missing.</summary>
+        public IReadOnlySet<TSqlFragment>? Methods { get; init; }
+
+        /// <summary>Each of them in <c>FROM</c>, by the name it is known by, with its one column.</summary>
+        public List<(string Exposed, IReadOnlyList<string> Columns)> Nodes { get; } = [];
+
+        /// <summary>Whether there is one of them.</summary>
+        public bool HasMethods { get; private set; }
+
+        /// <summary>Whether the text makes, alters or drops a table, whose columns are then not surely what the project declares.</summary>
+        public bool ChangesTables { get; private set; }
+
         /// <summary>Each UPDATE's or DELETE's target, with its FROM, a source of which it may name.</summary>
         public Dictionary<TableReference, FromClause?> Targets { get; } = new(ReferenceEqualityComparer.Instance);
 
@@ -544,10 +564,20 @@ public sealed partial class Binder
 
         public override void Visit(DeleteSpecification node) => Targets[node.Target] = node.FromClause;
 
+        public override void Visit(CreateTableStatement node) => ChangesTables = true;
+
+        public override void Visit(AlterTableStatement node) => ChangesTables = true;
+
+        public override void Visit(DropTableStatement node) => ChangesTables = true;
+
         public override void Visit(TableReference node)
         {
             switch (node)
             {
+                case TableReferenceWithAliasAndColumns { Alias.Value: var alias } nodes when Methods?.Contains(nodes) == true:
+                    HasMethods = true;
+                    Nodes.Add((alias, [.. nodes.Columns.Select(c => c.Value)]));
+                    break;
                 case NamedTableReference table:
                     Tables.Add(table);
                     break;
@@ -612,6 +642,12 @@ public sealed partial class Binder
 
         public override void Visit(FunctionCall call)
         {
+            if (Methods?.Contains(call) == true)
+            {
+                HasMethods = true;
+                return;
+            }
+
             switch (call.CallTarget)
             {
                 case null when BuiltInFunctions.Named(call.FunctionName.Value)?.KeywordArgument is { } keyword && keyword < call.Parameters.Count:
