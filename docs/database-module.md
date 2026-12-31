@@ -124,12 +124,17 @@ The schema checks:
 
 **What the check lets through and the database changes:** a character that the code page of a `char` or `varchar` parameter lacks. It becomes `?`, or for
 `varchar(max)` the nearest letter the server has for it, without an error: under a Western European collation `Ω` is stored as `?` or `O`, and `ā` as `?` or `a`. A comment on
-each such parameter says so. A table type's `char(n)` or `varchar(n)` column is sent in the database's code page whatever its own collation is, so it loses the characters
-that either code page lacks: in a database of a Western European collation, `日本` sent to a `varchar(12)` column of a Japanese or a UTF-8 collation arrives as `??`. A `varchar(max)` column loses only
-those its own code page lacks. Where a name or an address may hold any letter, declare the parameter or the column `nvarchar`. A UTF-8 collation keeps every letter too, where it is the
-database's and the column has no other.
+each such parameter says so. Where a name or an address may hold any letter, declare the parameter or the column `nvarchar`. A UTF-8 collation keeps every letter too.
 
-Each value is then sent with the driver's type for the declared one: `nvarchar(40)` as `sql.NVarChar(40)`, a decimal of at most 15 digits with its
+**A table type's `char` or `varchar` column** is sent as `nvarchar`, so everything the column can hold arrives, whatever the database's code page is. Three things still change a value without an error
+([decision 0303](decisions/0303-a-table-row-s-text-is-sent-as-nvarchar.md)):
+
+- **A character the column can't hold** arrives as the nearest one its code page has, or as `?`: under a Western European collation `Ω` arrives as `O`. The nearest may be a quotation mark, `;`, `%` or `\`, as `ʼ` (U+02BC)
+  arrives as `'`. So a procedure that builds SQL from the column's text must pass it as a parameter of `sp_executesql`, not join it to the SQL: a check in the application doesn't see what arrives.
+- **Blanks at the end** that are past the column's length are cut off. Any other value that is too long is refused.
+- **With the driver's `enableAnsiWarnings: false`**, a value that is too long is cut short where the schema can't count its bytes, which is so for a double-byte collation and for one the project doesn't declare. Leave the option on, as the driver does.
+
+Each parameter is then sent with the driver's type for the declared one: `nvarchar(40)` as `sql.NVarChar(40)`, a decimal of at most 15 digits with its
 precision and scale, `binary(32)` as `sql.VarBinary(32)`, which the server pads to its length. A decimal of more digits, and `money`, is sent as
 the text JavaScript writes the number as, because the driver would send some of them as another number: `0.1` to a `decimal(38,30)` would arrive as
 `0.100000000000000009025336901632`. A `money` `OUTPUT` parameter is sent as its 8 bytes, since its text would come back cut to two places. What an

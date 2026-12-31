@@ -143,7 +143,7 @@
           ]
         },
         "code": {
-          "description": "SQL type char(3). char(3) holds at most 3 bytes, and its collation isn't declared. maxLength counts code points, so a value that passes here may still be too long, and the server refuses it (error 8037). char(3) holds only its collation's code page, and replaces any other character without an error. May be null: nullable-column (till.reading_list.code).",
+          "description": "SQL type char(3). char(3) holds at most 3 bytes, and its collation isn't declared. maxLength counts code points, so a value that passes here may still be too long. The server refuses it, or may cut it short without an error: where only blanks are past the length, where ANSI_WARNINGS is off, or where it is sent as varchar. char(3) holds only its collation's code page, and replaces any other character without an error. May be null: nullable-column (till.reading_list.code).",
           "type": [
             "string",
             "null"

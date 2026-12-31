@@ -61,6 +61,27 @@ public partial class MssqlEmitterTests
         Assert.Contains("[['at', sql.VarChar(sql.MAX)]]", ts, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("varchar(10)", 10, false, IrLengthUnit.Bytes, "sql.NVarChar(10)")]
+    [InlineData("char(3)", 3, true, IrLengthUnit.Bytes, "sql.NVarChar(3)")]
+    [InlineData("varchar(4000)", 4000, false, IrLengthUnit.Bytes, "sql.NVarChar(4000)")]
+    [InlineData("varchar(4001)", 4001, false, IrLengthUnit.Bytes, "sql.NVarChar(sql.MAX)")]
+    [InlineData("char(8000)", 8000, true, IrLengthUnit.Bytes, "sql.NVarChar(sql.MAX)")]
+    [InlineData("nvarchar(10)", 10, false, IrLengthUnit.Utf16, "sql.NVarChar(10)")]
+    [InlineData("nchar(3)", 3, true, IrLengthUnit.Utf16, "sql.NChar(3)")]
+    public void A_table_type_s_text_column_is_sent_as_nvarchar_so_that_only_its_own_code_page_can_lose_a_character(string sql, int length, bool isFixed, IrLengthUnit unit, string sent)
+    {
+        // Why: docs/decisions/0303-a-table-row-s-text-is-sent-as-nvarchar.md.
+        var text = new IrScalar(IrScalarKind.String, null, sql, new IrFacets(Length: new IrLength(length, isFixed, unit, IrByteEncoding.Unknown, Type)));
+        var ts = MssqlEmitter.Emit(WithTableValued(Document(Procedure("P", [Parameter("@v", text)], Rows)), ("at", text))).Expected();
+
+        Assert.Contains($"[['at', {sent}]]", ts, StringComparison.Ordinal);
+
+        // A parameter of its own is sent as its declared type.
+        var (name, size) = (sql.Split('(')[0], sql.Split('(', ')')[1]);
+        Assert.Contains($"request.input('v', sql.{name switch { "varchar" => "VarChar", "char" => "Char", "nchar" => "NChar", _ => "NVarChar" }}({size}), ", ts, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_wide_decimal_or_money_column_is_declared_as_text_and_names_the_helper_its_numbers_go_through()
     {

@@ -89,7 +89,8 @@ says to send text. An `OUTPUT` parameter sent so comes back as text too, where i
 driver's own type gives. Its comment says which, rather than the type being a union that is right of neither binding.
 
 A column's comment says nothing of a longer value but the length, since there one fails the call (error 8037,
-`A_value_longer_than_its_column_fails_the_call_with_8037`). A value in a parameter's JSON says only what its type holds, and what a
+`A_value_longer_than_its_column_fails_the_call_with_8037`). A `char` or `varchar` whose bytes depend on its code page is the exception: it may be cut short in a row too, by how it is bound
+([decision 0303](0303-a-table-row-s-text-is-sent-as-nvarchar.md)). A value in a parameter's JSON says only what its type holds, and what a
 JavaScript number can't keep, since the rest is the procedure's to decide. A value read has no note of
 its length or range, which leave its reader nothing to do.
 

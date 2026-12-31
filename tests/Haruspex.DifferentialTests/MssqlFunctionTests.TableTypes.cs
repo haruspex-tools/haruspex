@@ -336,45 +336,141 @@ public partial class MssqlFunctionTests
         Assert.Equal("""[{"n":0}]""", JsonSerializer.Serialize(response.Value));
     }
 
-    /// <summary>
-    /// A table type's <c>varchar(n)</c> column is sent in the database's code page and then converted to its own, so it loses what either lacks and
-    /// raises no error; a <c>varchar(max)</c> one is sent as <c>nvarchar(max)</c> and loses only what its own lacks. In a UTF-8 database nothing is lost on the way.
-    /// </summary>
-    [Theory]
-    [InlineData("Latin1_General_CI_AS", """[{"japanese":"??","utf8":"??","short":"???","long":"\u65E5\u672C"}]""")]
-    [InlineData("Latin1_General_100_CI_AS_SC_UTF8", """[{"japanese":"\u65E5\u672C","utf8":"\u65E5\u672C","short":null,"long":"\u65E5\u672C"}]""")]
-    public async Task A_table_row_s_varchar_loses_what_the_database_s_code_page_lacks_unless_it_is_max(string collation, string expected)
+    private const string Western = "Latin1_General_CI_AS";
+    private const string Utf8 = "Latin1_General_100_CI_AS_SC_UTF8";
+    private const string Japanese = "Japanese_CI_AS";
+
+    /// <summary>A database of one byte for each character, one of UTF-8 and one of a double-byte code page: what a row's text keeps is the same in each.</summary>
+    public static TheoryData<string> DatabaseCollations => [Western, Utf8, Japanese];
+
+    private const string NameList = $"""
+        CREATE TYPE outlet.name_list AS TABLE (
+            k int NOT NULL,
+            western varchar(12) COLLATE {Western} NULL,
+            utf8 varchar(12) COLLATE {Utf8} NULL,
+            japanese varchar(12) COLLATE {Japanese} NULL,
+            padded char(6) COLLATE {Japanese} NULL,
+            short varchar(4) COLLATE Chinese_PRC_CI_AS NULL,
+            long varchar(max) COLLATE {Utf8} NULL
+        );
+        """;
+
+    private const string EchoNames = "CREATE PROCEDURE outlet.echo_names @names outlet.name_list READONLY AS SELECT n.western, n.utf8, n.japanese, n.padded, n.short, n.long FROM @names AS n ORDER BY n.k;";
+
+    private static readonly string[] NameColumns = ["western", "utf8", "japanese", "padded", "short", "long"];
+
+    private static Dictionary<string, object?> Name(int k, params (string Column, string Text)[] texts)
     {
-        const string Names = """
-            CREATE TYPE outlet.name_list AS TABLE (
-                japanese varchar(12) COLLATE Japanese_CI_AS NOT NULL,
-                utf8 varchar(12) COLLATE Latin1_General_100_CI_AS_SC_UTF8 NOT NULL,
-                short varchar(4) COLLATE Japanese_CI_AS NULL,
-                long varchar(max) COLLATE Latin1_General_100_CI_AS_SC_UTF8 NOT NULL
-            );
-            """;
-        const string Echo = "CREATE PROCEDURE outlet.echo_names @names outlet.name_list READONLY AS SELECT n.japanese, n.utf8, n.short, n.long FROM @names AS n;";
+        var row = new Dictionary<string, object?> { ["k"] = k };
+        foreach (var column in NameColumns)
+            row[column] = texts.FirstOrDefault(t => t.Column == column).Text;
+        return row;
+    }
+
+    /// <summary>Calls <paramref name="procedure"/>, which takes rows of <paramref name="type"/> as <paramref name="parameter"/>, in a database of <paramref name="collation"/>, whatever the project declares of it.</summary>
+    private async Task<GeneratedFunctions.Response> SendRows(string collation, string type, string procedure, string function, string parameter, object rows, bool warnings = true, bool valibot = false)
+    {
         var token = TestContext.Current.CancellationToken;
         await using var database = await server.ScratchAsync(collation);
         await database.ExecuteAsync("CREATE SCHEMA outlet;", token);
-        await database.ExecuteAsync(Names, token);
-
-        static Dictionary<string, object?> Row(string? word) => new() { ["japanese"] = "日本", ["utf8"] = "日本", ["short"] = word, ["long"] = "日本" };
-        var responses = await GeneratedFunctions.RunAsync(
+        await database.ExecuteAsync(type, token);
+        return Assert.Single(await GeneratedFunctions.RunAsync(
             server,
-            Module(Names, Echo),
-            [Echo],
-            [
-                new("kept", "echoNames", Params(("names", new[] { Row(expected.Contains("null", StringComparison.Ordinal) ? null : "日本語") }))),
-                new("too long", "echoNames", Params(("names", new[] { Row("日本語") }))),
-            ],
+            Module(type, procedure),
+            [procedure],
+            [new("rows", function, Params((parameter, rows)))],
             token,
-            committed: database);
+            committed: database,
+            valibot: valibot,
+            poolOptions: warnings ? null : new Dictionary<string, object> { ["enableAnsiWarnings"] = false }));
+    }
 
-        Assert.Null(responses[0].Error);
-        Assert.Equal(expected, JsonSerializer.Serialize(responses[0].Value));
+    private Task<GeneratedFunctions.Response> SendNames(string collation, bool warnings, params Dictionary<string, object?>[] rows) =>
+        SendRows(collation, NameList, EchoNames, "echoNames", "names", rows, warnings);
 
-        // Three characters of two bytes each don't fit varchar(4) where they arrive, and do as three question marks.
-        Assert.Equal(expected.Contains("null", StringComparison.Ordinal), responses[1].Error is not null);
+    /// <summary>
+    /// Sent as <c>nvarchar</c>, a character is converted once, to the column's collation, so whatever the column can hold arrives, whichever code page the database has
+    /// (docs/decisions/0303-a-table-row-s-text-is-sent-as-nvarchar.md).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(DatabaseCollations))]
+    public async Task A_table_row_s_text_keeps_every_character_its_column_can_hold_whatever_the_database_s_code_page(string collation)
+    {
+        var response = await SendNames(collation, true, Name(1, ("western", "\u00E9\u20AC"), ("utf8", "\u65E5\u672C\u03A9"), ("japanese", "\u65E5\u672C\u03A9"), ("padded", "\u65E5"), ("short", "\u4E2D\u00E9"), ("long", "\u65E5\u672C\u03A9")));
+
+        Assert.Null(response.Error);
+        Assert.Equal(
+            """[{"western":"é€","utf8":"日本Ω","japanese":"日本Ω","padded":"日    ","short":"中é","long":"日本Ω"}]""",
+            JsonSerializer.Serialize(response.Value, Relaxed));
+    }
+
+    /// <summary>
+    /// The server gives the nearest character a code page has for one it lacks, as it does for a <c>varchar(max)</c> column, and <c>?</c> where it has none. The nearest of
+    /// <c>\u02BC</c>, <c>\uFF1B</c>, <c>\uFF05</c> and <c>\uFF3C</c> are characters that SQL built from the text would read as its own.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(DatabaseCollations))]
+    public async Task A_character_a_row_s_column_lacks_arrives_as_its_nearest_which_may_be_a_quotation_mark(string collation)
+    {
+        var response = await SendNames(collation, true, Name(1, ("western", "\u03A9\u0101\u65E5\u02BC\uFF1B\uFF05\uFF3C")));
+
+        Assert.Null(response.Error);
+        Assert.Equal("Oa?';%\\", response.Value!.Value[0].GetProperty("western").GetString());
+    }
+
+    /// <summary>
+    /// The schema counts UTF-16 units where it can't count bytes, so four <c>é</c> pass it for a <c>varchar(4)</c> of a double-byte collation, where they take eight bytes.
+    /// The server refuses them, but for blanks past the length, and cuts them with <c>ANSI_WARNINGS</c> off.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(DatabaseCollations))]
+    public async Task A_row_s_text_of_too_many_bytes_is_refused_but_for_blanks_and_cut_where_the_driver_turns_warnings_off(string collation)
+    {
+        var tooLong = Name(1, ("short", "\u00E9\u00E9\u00E9\u00E9"));
+        var blanks = Name(1, ("short", "\u00E9\u00E9  "));
+
+        var refused = await SendNames(collation, true, tooLong);
+        var trimmed = await SendNames(collation, true, blanks);
+        var cut = await SendNames(collation, false, tooLong);
+
+        Assert.Equal([2628, 8061], refused.Error?.Preceding);
+        Assert.Null(trimmed.Error);
+        Assert.Equal("\u00E9\u00E9", trimmed.Value!.Value[0].GetProperty("short").GetString());
+        Assert.Null(cut.Error);
+        Assert.Equal("\u00E9\u00E9", cut.Value!.Value[0].GetProperty("short").GetString());
+    }
+
+    /// <summary>A column longer than <c>nvarchar(n)</c> can be is sent as <c>nvarchar(max)</c>, which the server holds to the column's length.</summary>
+    [Theory]
+    [MemberData(nameof(DatabaseCollations))]
+    public async Task A_row_s_text_past_4000_characters_arrives_whole(string collation)
+    {
+        const string Pages = $"CREATE TYPE outlet.page_list AS TABLE (body varchar(8000) COLLATE {Western} NOT NULL, form char(4001) COLLATE {Western} NOT NULL);";
+        const string Echo = "CREATE PROCEDURE outlet.echo_pages @pages outlet.page_list READONLY AS SELECT p.body, p.form FROM @pages AS p;";
+        var body = new string('\u00E9', 7999) + "x";
+
+        var response = await SendRows(collation, Pages, Echo, "echoPages", "pages", new[] { new Dictionary<string, object?> { ["body"] = body, ["form"] = "\u00E9" } });
+
+        Assert.Null(response.Error);
+        Assert.Equal(body, response.Value!.Value[0].GetProperty("body").GetString());
+        Assert.Equal("\u00E9".PadRight(4001), response.Value!.Value[0].GetProperty("form").GetString());
+    }
+
+    /// <summary>A key compares what arrives, so two characters that a code page of the database's would have made the same don't share one.</summary>
+    [Theory]
+    [InlineData("\u03A9", "\u0101", false)]
+    [InlineData("\u03A9", "O", true)]
+    public async Task A_row_s_key_compares_the_characters_that_arrive(string one, string other, bool shared)
+    {
+        const string Codes = $"CREATE TYPE outlet.code_list AS TABLE (code varchar(4) COLLATE {Western} NOT NULL PRIMARY KEY);";
+        const string Count = "CREATE PROCEDURE outlet.count_codes @codes outlet.code_list READONLY AS SELECT count(*) AS n FROM @codes;";
+        static Dictionary<string, object?> Code(string code) => new() { ["code"] = code };
+
+        foreach (var valibot in new[] { false, true })
+        {
+            var response = await SendRows(Western, Codes, Count, "countCodes", "codes", new[] { Code(one), Code(other) }, valibot: valibot);
+
+            Assert.Equal(shared ? [2627, 8061] : null, response.Error?.Preceding);
+        }
     }
 }

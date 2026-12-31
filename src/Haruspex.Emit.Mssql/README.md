@@ -81,7 +81,9 @@ files of several config files are ([decision 0074](https://github.com/haruspex-t
   ([decision 0208](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0208-an-output-parameter-that-can-t-be-received-is-left-out-where-it-has-a-default.md)).
 - **A table-valued parameter is sent as an `sql.Table` of its type** (`TableValue`, built by the module's `table` helper): the
   type named by its schema and name apart, so that no name needs quoting, and every column declared in the type's order, each
-  with the driver's type of a scalar parameter of its type, since the server matches the columns by place. A `bigint` is sent as
+  with the driver's type of a scalar parameter of its type, since the server matches the columns by place. A `char` or `varchar` column is the exception, sent as `sql.NVarChar`: as its own type it would lose what the
+  database's code page lacks, whatever its own collation is
+  ([decision 0303](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0303-a-table-row-s-text-is-sent-as-nvarchar.md)). A `bigint` is sent as
   the string of its digits, which the server converts exactly, and a `json` or `vector(n)` column's text as
   `sql.NVarChar(sql.MAX)`, as a parameter's is. A row the server refuses fails the whole call before the procedure runs, and
   ends the caller's transaction whatever the column refused it for (a `vector`'s 42204, an `int` column's 515): the next request

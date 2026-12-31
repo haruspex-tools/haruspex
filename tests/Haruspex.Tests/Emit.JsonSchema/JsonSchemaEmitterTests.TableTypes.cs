@@ -53,7 +53,8 @@ public partial class JsonSchemaEmitterTests
         var said = label["description"]!.GetValue<string>();
 
         Assert.Equal(column.Contains("max", StringComparison.Ordinal) ? null : 10, label["maxLength"]?.GetValue<int>());
-        Assert.Equal(holds is not null, said.Contains("(error 8037)", StringComparison.Ordinal));
+        Assert.Equal(column.StartsWith('n'), said.Contains("may still be too long, and the server refuses it (error 8037).", StringComparison.Ordinal));
+        Assert.Equal(holds is not null && !column.StartsWith('n'), said.Contains("may still be too long. The server refuses it, or may cut it short without an error:", StringComparison.Ordinal));
         Assert.Contains(holds ?? "", said, StringComparison.Ordinal);
         Assert.Equal(replaces, said.Contains("replaces any other character without an error", StringComparison.Ordinal));
         Assert.DoesNotContain("so the length is", said, StringComparison.Ordinal);

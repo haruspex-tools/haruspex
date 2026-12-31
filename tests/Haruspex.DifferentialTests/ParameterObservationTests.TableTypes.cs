@@ -142,6 +142,8 @@ public partial class ParameterObservationTests
     [InlineData("money", "Money", 1.23456, "1.2345")]
     [InlineData("varchar(10)", "VarChar(10)", "a\u03A9b", "a?b")]
     [InlineData("varchar(10)", "NVarChar(10)", "a\u03A9b", "aOb")]
+    [InlineData("varchar(4) COLLATE Chinese_PRC_CI_AS", "VarChar(4)", "\u00E9\u00E9\u00E9\u00E9", "\u00E9\u00E9")]
+    [InlineData("varchar(4) COLLATE Latin1_General_100_CI_AS_SC_UTF8", "VarChar(4)", "\u00E9\u00E9\u00E9\u00E9", "\u00E9\u00E9")]
     [InlineData("time(0)", "VarChar(MAX)", "10:20:30.6", "10:20:31")]
     [InlineData("datetime2(0)", "VarChar(MAX)", "2026-11-16T10:20:30.6", "2026-11-16T10:20:31")]
     [InlineData("datetime2(0)", "VarChar(MAX)", "2026-11-16T10:20:30+05:30", "2026-11-16T10:20:30")]
@@ -156,7 +158,8 @@ public partial class ParameterObservationTests
     [InlineData("decimal(38,30)", "Decimal(38,30)", 0.1, "0.100000000000000009025336901632")]
     public async Task A_row_s_value_outside_its_column_s_type_is_changed_without_an_error(string declared, string sent, object value, string kept)
     {
-        // Only a value too long for its column fails the call (8037, above); the rest are changed as a scalar parameter's are.
+        // A value longer than its column is declared fails the call (8037, above). One that takes more bytes in the column's collation than as it
+        // was sent, as four é do sent in a code page of a byte each, is cut; the rest are changed as a scalar parameter's are.
         var response = Assert.Single(await SentTables(
             [$"CREATE TYPE obs.held AS TABLE (v {declared} NULL);", $"CREATE PROCEDURE obs.read_held @t obs.held READONLY AS SELECT CONVERT(nvarchar(100), v{(declared == "money" ? ", 2" : declared.Contains("date", StringComparison.Ordinal) ? ", 126" : "")}) AS v FROM @t;"],
             Sending(declared, "obs.read_held", Table("held", [("v", sent)], [value]))));

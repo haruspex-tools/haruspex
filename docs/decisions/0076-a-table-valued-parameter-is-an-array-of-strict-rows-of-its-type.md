@@ -9,7 +9,7 @@ row is strict, as the parameters are: a key it doesn't list is refused. The para
 an empty table, or sent as an empty array, but it can't be NULL. A type with an identity, computed or `rowversion` column, or a
 column of a type haruspex doesn't model, is no array: its parameter is unknown, saying why, and can only be left out. The
 generated function sends the rows as the mssql driver's `sql.Table`, named by the type's schema and name apart, with every column
-declared in the type's order as a scalar parameter of its type is sent (a date or time as text). Inside the body, the parameter
+declared in the type's order as a scalar parameter of its type is sent (a date or time as text), but for a `char` or `varchar`, sent as `nvarchar` ([decision 0303](0303-a-table-row-s-text-is-sent-as-nvarchar.md)). Inside the body, the parameter
 and a variable declared with a table type are table variables of the type's columns, keys and CHECK constraints.
 
 **Context.** Table-valued parameters are common in older corporate code (the harvest of the public corpora found 143), and a procedure that took one
@@ -22,7 +22,7 @@ mssql driver, case by case (`ParameterObservationTests`):
 - a type with an identity, computed or `rowversion` column refuses every table sent, even one of no rows (1077, 271, 273), and
   the call runs only when the parameter is left out;
 - a key refuses a row that shares it (2627), unless it is declared `IGNORE_DUP_KEY = ON`, which drops the row without an error;
-  a CHECK refuses a row that breaks it (547); a string longer than its declared column is refused (8037);
+  a CHECK refuses a row that breaks it (547); a string longer than its column is declared to the driver is refused (8037);
 - NULL for the parameter is refused (206), and one left out is an empty table;
 - the driver's error for a refused row has no number and no message of its own: the server's (2627, then 8061, "the data for
   table-valued parameter doesn't conform") come before it, in `precedingErrors`.

@@ -4,7 +4,7 @@ import * as v from 'valibot'
 
 /** A row of the table type till.tag_list, as a table-valued parameter sends it. */
 export const TagListRowSchema = v.strictObject({
-  /** varchar(20) counts bytes and its collation isn't declared, so a value of 20 characters or fewer may take more; its function sends it in a column of varchar(20), and the server refuses it (error 8037). It is sent in the database's code page, so a character which that or its collation's code page lacks is replaced without an error. */
+  /** varchar(20) counts bytes and its collation isn't declared, so a value of 20 characters or fewer may take more; its function sends it as nvarchar, and the server refuses it. But blanks at its end are cut off, and with the driver's enableAnsiWarnings false the value is cut short, both without an error. A character its code page lacks arrives as the nearest one it has, which may be a quotation mark, or as ?, without an error. */
   tag: v.pipe(v.string(), v.maxLength(20, "More than 20 UTF-16 code units, which varchar(20) doesn't hold")),
   grade: v.picklist([1, 2, 3]),
 })

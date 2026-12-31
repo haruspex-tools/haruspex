@@ -30,7 +30,7 @@
       "type": "object",
       "properties": {
         "tag": {
-          "description": "SQL type varchar(20). varchar(20) holds at most 20 bytes, and its collation isn't declared. maxLength counts code points, so a value that passes here may still be too long, and the server refuses it (error 8037). varchar(20) holds only its collation's code page, and replaces any other character without an error.",
+          "description": "SQL type varchar(20). varchar(20) holds at most 20 bytes, and its collation isn't declared. maxLength counts code points, so a value that passes here may still be too long. The server refuses it, or may cut it short without an error: where only blanks are past the length, where ANSI_WARNINGS is off, or where it is sent as varchar. varchar(20) holds only its collation's code page, and replaces any other character without an error.",
           "type": "string",
           "maxLength": 20
         },

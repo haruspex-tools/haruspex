@@ -20,7 +20,7 @@ export interface ReadingListRow {
   flagged: boolean | null
   /** bigint: a number holds an integer exactly only up to 2^53. Send a larger one, and a bigint, as the text of its digits. */
   total: number | bigint | string | null
-  /** char(3): at most 3 bytes of its collation's code page. A character its collation's code page lacks may be replaced without an error. */
+  /** char(3): at most 3 bytes of its collation's code page. A longer value may be cut short without an error. A character its collation's code page lacks may be replaced without an error. */
   code: string | null
 }
 
