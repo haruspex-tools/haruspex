@@ -35,5 +35,28 @@ true and says less.
 
 *Alternatives: count the calls.* The number would say nothing more of what to correct, and a call through another function has none that is plain. *Give the warning at the call.* The path is in the function, and a function that passes its argument on has several calls to choose from.
 
-**In the code:** `AcceptedQueries.Alone` and `WarningLog.OfOneCaller` in `Haruspex.SqlServer.Inference`. Tested by `RefusedObjectTests` and `SettledWarningTests`, and observed in `RefusedQueryObservationTests` and
-`TableFunctionObservationTests`.
+## A name of a table that has no row there
+
+A `MERGE`'s `INSERT` was read over its target and its source together, though the server reads it over the source alone, and a `WHEN NOT MATCHED BY SOURCE` action over the target alone. So a value that names the other table (4104) was typed, or
+refused for its type (206). Each is now read over the table that has a row, and such a name refuses the module.
+
+What the server says first, observed over 70 forms of `WHEN` through six kinds of target and source:
+
+- An `INSERT`'s name comes after an operator in a `WHEN MATCHED` (206), and before any value that its column can't store.
+- A name `BY SOURCE` comes after an operator in a `WHEN MATCHED`, and before one of its own `SET` or of the `INSERT`.
+- An `INSERT`'s values are read from the last to the first. Which of an operator and such a name comes first isn't worked out, so there the error is said with a doubt.
+- A name that no table there has (207), another number of values than of columns (109, 110) and a condition that reads the table with no row (5333, 5334) come before it. Of these haruspex says nothing, and it has a doubt about what comes after them.
+  So it does after a `SET` of a column that the target lacks and the source has (207).
+
+Nothing is said where the server may create the module:
+
+- where a table that is read may have a column of the other table's name, since `q.STSrid` is then a property of the column `q`;
+- of a method, since the server takes `q.g.STNumPoints()` of the target `q`;
+- where the target is a temporary table. Over a missing source, by a synonym too, the server creates the module and the statement fails, so the message says that either may be.
+
+Two tables of one name in two schemas, neither with an alias, are refused for that (5318), and nothing is said of what reads them.
+
+*Alternative: claim the 207 too.* A missing column of a write is given no error today, and [HAR2110](../diagnostics/HAR2110.md) speaks of the others.
+
+**In the code:** `AcceptedQueries.Alone`, `WarningLog.OfOneCaller` and `ExpressionsAtCreate` in `Haruspex.SqlServer.Inference`, and `Binder.HiddenIn` in `Haruspex.SqlServer.Semantics`. Tested by `RefusedObjectTests` and `SettledWarningTests`, and
+observed in `RefusedQueryObservationTests`, `TableFunctionObservationTests` and `MergeReadObservationTests`.

@@ -683,6 +683,9 @@ examples of what 0.1.0 does, not all of it:
   reads it is unknown, with a warning ([HAR2109](diagnostics/HAR2109.md)). Convert the value with `CAST` or `CONVERT`.
 - **A procedure with an error of its own over a view that lists string columns of two collations**, such as `SELECT CAST(1 AS date) AS d FROM dbo.names`, where `dbo.names` lists `first` and a `last` with a `COLLATE`, was given a type, though SQL
   Server refuses to create it (529). Now what reads it is unknown, with a warning ([HAR2109](diagnostics/HAR2109.md)). Correct the error it names.
+- **A `MERGE` that reads a table with no row there**, such as `MERGE dbo.stock AS s USING dbo.delivery AS d ON d.id = s.id WHEN NOT MATCHED THEN INSERT (id, qty) VALUES (d.id, s.qty)`, or a `WHEN NOT MATCHED BY SOURCE` whose `SET` reads the source, was
+  given a type, or said to be refused for a value's type (206), though SQL Server refuses to create the module for the name (4104). Now what reads it is unknown, with a warning ([HAR2109](diagnostics/HAR2109.md)). Read the table that has a row: the
+  source in an `INSERT`, the target `BY SOURCE`.
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

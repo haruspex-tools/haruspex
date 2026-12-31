@@ -310,23 +310,68 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
 
         // Through another source, a MERGE whose actions write two tables or name a column twice is refused for that, so nothing is said of the values it stores.
         var known = binder.WrittenTable(merge.Target, null, names) is not null || stored.OfMerge(merge, names, binder) is not null;
+        var hidden = new List<(MergeActionClause Clause, TSqlFragment Read, ColumnReferenceExpression? Column, bool HasOther)>();
         foreach (var clause in merge.ActionClauses)
         {
             collations.Enter(bound, clause.SearchCondition);
             Expressions(bound, clause.SearchCondition);
+
+            // A condition that reads the table with no row there is refused before anything a WHEN writes (5333, 5334), of which nothing is said.
+            if (clause.SearchCondition is { } condition && binder.HiddenIn(merge, clause.Condition, condition, names) is not (null, false))
+                found.Add(PlacedRefusal.MayBe(condition, condition.StartOffset));
+            var seen = binder.MergeScope(merge, clause.Condition, names);
+            var before = found.Count;
             switch (clause.Action)
             {
-                case UpdateMergeAction update:
-                    Assignments(update.SetClauses, bound, merge.Target, null, merge, known);
+                case UpdateMergeAction { SetClauses: { Count: > 0 } sets }:
+                    Assignments(sets, seen, merge.Target, null, merge, known);
+                    Keep(clause, sets[0], [.. sets.OfType<AssignmentSetClause>().Select(s => s.NewValue)], before);
                     break;
                 case InsertMergeAction { Source: { RowValues: { Count: > 0 } rows } values } insert:
-                    Expressions(bound, [.. rows]);
-                    conversions.Stored(values, Rows(values, rows, bound), known ? stored.Of(merge.Target, null, insert.Columns, names, binder) : null, insert.Columns, "the MERGE's value", merge, found);
+                    Expressions(seen, [.. rows]);
+                    var into = known ? stored.Of(merge.Target, null, insert.Columns, names, binder) : null;
+                    conversions.Stored(values, Rows(values, rows, seen), into, insert.Columns, "the MERGE's value", merge, found);
+
+                    // Another number of values than of columns is refused before what they read (109, 110, 213).
+                    if (rows.Any(r => r.ColumnValues.Count != (insert.Columns.Count > 0 ? insert.Columns.Count : into?.Count)))
+                        found.Add(PlacedRefusal.MayBe(values, values.StartOffset));
+                    Keep(clause, values, [.. rows], before);
                     break;
             }
         }
 
+        Refused();
         Output(merge, null, null, names);
+
+        // Keeps what the values read of the table with no row there, and whether they are refused for more than what they store.
+        void Keep(MergeActionClause clause, TSqlFragment at, IReadOnlyList<TSqlFragment?> values, int before)
+        {
+            var hasOther = found.Skip(before).Any(f => f.StoredBy is null);
+            var read = values.OfType<TSqlFragment>().Select(v => binder.HiddenIn(merge, clause.Condition, v, names)).ToList();
+            if (read.Any(r => r.InDoubt))
+                found.Add(PlacedRefusal.MayBe(at, at.StartOffset));
+            hidden.Add((clause, at, read.Select(r => r.Hidden).FirstOrDefault(c => c is not null), hasOther));
+        }
+
+        // Observed (MergeReadObservationTests): a BY SOURCE action's names are refused after an operator of a WHEN MATCHED, and before one of its own and of the INSERT. An INSERT's are after an
+        // operator of a WHEN MATCHED, and among its own values from the last to the first, so beside another refusal of its own which is first isn't said.
+        void Refused()
+        {
+            if (DmlTarget.Of(merge.Target, null, null, collation).Direct is { IsTemporary: true })
+                return;
+            foreach (var (clause, at, column, hasOther) in hidden)
+            {
+                if (column is null)
+                    continue;
+                var ofInsert = clause.Action is InsertMergeAction;
+                foreach (var other in hidden.Where(h => h.HasOther && h.Clause.Condition != MergeCondition.Matched && (ofInsert || h.Clause.Action is InsertMergeAction)))
+                    found.Add(PlacedRefusal.MayBe(other.Read, other.Read.StartOffset));
+                var why = ofInsert
+                    ? new ModuleRefusal($"the MERGE's INSERT reads {Typer.Text(column)}, a column of its target, which has no row there, and SQL Server refuses it (error 4104)", "read a column of the source")
+                    : new ModuleRefusal($"the MERGE's WHEN NOT MATCHED BY SOURCE reads {Typer.Text(column)}, a column of its source, which has no row there, and SQL Server refuses it (error 4104)", "read a column of the target");
+                found.Add(ofInsert ? new PlacedRefusal(at, 0, why) { StoredBy = merge } : new PlacedRefusal(at, at.StartOffset, why));
+            }
+        }
     }
 
     private void Assignments(IList<SetClause> clauses, QueryScope bound, TableReference target, FromClause? from, DataModificationSpecification write, bool followed = true)
