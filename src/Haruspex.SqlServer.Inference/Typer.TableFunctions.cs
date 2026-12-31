@@ -75,6 +75,30 @@ internal sealed partial class Typer
         }
     }
 
+    /// <summary>What a function's parameters hold with nothing known of the call: any value of the type, or the JSON one is declared to hold.</summary>
+    public EquatableMap<LocalName, Value> AnyArguments(Function function)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        return function.Parameters.ToEquatableMap(p => new LocalName(p.Name), p => Any(function, p));
+    }
+
+    private Value Any(Function function, Parameter parameter)
+    {
+        EquatableArray<IrNullReason> because = [new IrNullReason(IrNullRule.Parameter, parameter.Name)];
+        var declared = SqlTypes.ToConvertedShape(model, parameter.Type, parameter.At);
+        if (declared is UnknownShape unknown)
+            return Value.Unknown(unknown);
+        var json = SchemaRules.ResolveType(model, parameter.Type)?.Type == BuiltInType.Json;
+        return summaries.DeclaredParameters.Content(parameter, function.Span) is { } content
+            ? json ? LiveJson(content, because) : Value.Computed(new JsonTextShape(content) { Text = declared as ScalarShape }, because)
+            : json ? LiveJson(OfAnyShape(parameter), because)
+            : Value.Computed(SqlTypes.AtMostWherePassedShort(declared), because);
+    }
+
+    private static UnknownShape OfAnyShape(Parameter parameter) => new(IrUnknownReason.JsonShapeUnknown, $"{parameter.Name} is a json parameter: its shape is in the data.", parameter.At);
+
+    private static Value LiveJson(Shape content, EquatableArray<IrNullReason> because) => new(content, because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
+
     /// <summary>
     /// What a parameter holds for one call: the argument, converted to the parameter's type as an assignment converts it (a
     /// string cut short, an overflow NULL under a caller's ANSI_WARNINGS and ARITHABORT off: observed,
@@ -100,7 +124,7 @@ internal sealed partial class Typer
         {
             var passed = Expression(argument, scope);
             var because = passed.Shape is UnknownShape ? any.NullableBecause : passed.NullableBecause;
-            return Holding(passed, json ? Live(content, because) : Value.Computed(new JsonTextShape(content) { Text = declared as ScalarShape }, because));
+            return Holding(passed, json ? LiveJson(content, because) : Value.Computed(new JsonTextShape(content) { Text = declared as ScalarShape }, because));
         }
 
         Value value;
@@ -128,10 +152,8 @@ internal sealed partial class Typer
 
         // A json value nests as JSON, and its shape is in the data, as a procedure's parameter's is.
         Value OfItsType(Value held) => json
-            ? Live(new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"{parameter.Name} is a json parameter: its shape is in the data.", parameter.At), held.NullableBecause)
+            ? LiveJson(OfAnyShape(parameter), held.NullableBecause)
             : held;
-
-        static Value Live(Shape content, EquatableArray<IrNullReason> because) => new(content, because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
 
         Value Holding(Value given, Value held) => given.MaskedBy is { } by ? held.Masked(by, At(argument)) : held;
     }

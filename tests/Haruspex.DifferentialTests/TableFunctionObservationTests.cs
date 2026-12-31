@@ -79,6 +79,20 @@ public class TableFunctionObservationTests(SqlServerFixture server)
             (await Run(["CREATE FUNCTION dbo.obs_default (@x int = 7) RETURNS TABLE AS RETURN SELECT @x AS x;"], "SELECT * FROM dbo.obs_default(DEFAULT);")).ToString());
     }
 
+    // What HAR2102 says of a function's path, and of a procedure's over a table its caller fills (decision 0304).
+    [Fact]
+    public async Task A_functions_path_finds_nothing_for_the_call_whose_json_lacks_it_alone()
+    {
+        const string Reads = "CREATE FUNCTION dbo.obs_reads_b (@j nvarchar(max)) RETURNS TABLE AS RETURN SELECT JSON_VALUE(@j, '$.b') AS v;";
+        Assert.Equal(
+            "a,b: null,1",
+            (await Run([Reads], """SELECT x.v AS a, y.v AS b FROM dbo.obs_reads_b(N'{"a":1}') AS x CROSS JOIN dbo.obs_reads_b(N'{"b":1}') AS y;""")).ToString());
+
+        const string Filled = "CREATE PROCEDURE dbo.obs_filled AS SELECT JSON_VALUE(t.j, '$.b') AS v FROM #t AS t;";
+        Assert.Equal("v: null", (await Run([Filled], """SELECT N'{"a":1}' AS j INTO #t; EXEC dbo.obs_filled;""")).ToString());
+        Assert.Equal("v: 1", (await Run([Filled], """SELECT N'{"b":1}' AS j INTO #t; EXEC dbo.obs_filled;""")).ToString());
+    }
+
     [Fact]
     public async Task A_json_parameter_holds_json_whatever_the_argument_s_type()
     {

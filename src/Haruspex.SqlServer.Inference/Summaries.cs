@@ -210,17 +210,21 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// Warns of something no value or no path of a body does (a JSON path that never finds anything, <see cref="InferenceCodes.PathFindsNothing"/>), which
     /// only the reading a solver settles at can say.
     /// </summary>
-    public void WarnOfNone(Diagnostic warning) => Warnings.Give(warning, ofNone: true);
+    /// <param name="warning">The warning, as it is where it holds for every call of the body.</param>
+    /// <param name="ofACall">The same said of one call at least, where it may rest on what a caller gives.</param>
+    public void WarnOfNone(Diagnostic warning, Diagnostic? ofACall = null) => Warnings.Give(new WarningLog.Held(warning, OfNone: true) { OfACall = ofACall });
 
     /// <summary>What <paramref name="read"/> reads, and what it says beside that, kept from the document until it is given (<see cref="Give"/>).</summary>
-    public (LocalRelationValues Rows, ReadingRecords Records) Recorded(Func<LocalRelationValues> read)
+    /// <param name="read">The reading.</param>
+    /// <param name="settled">What its warnings are kept as; as they are where null.</param>
+    public (LocalRelationValues Rows, ReadingRecords Records) Recorded(Func<LocalRelationValues> read, Func<IReadOnlyList<WarningLog.Held>, IReadOnlyList<WarningLog.Held>>? settled = null)
     {
         var (outer, own) = (Assigned.Reading, new ReadingRecords());
         Assigned.Reading = own;
         try
         {
             var (rows, warnings) = Warnings.Holding(read);
-            foreach (var warning in warnings)
+            foreach (var warning in settled is null ? warnings : settled(warnings))
                 own.Add(warning);
             return (rows, own);
         }
@@ -234,7 +238,7 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public void Give(ReadingRecords records, Places places)
     {
         foreach (var warning in records.Warnings)
-            Warnings.Give(places.Of(warning.Warning), warning.OfNone);
+            Warnings.Give(warning with { Warning = places.Of(warning.Warning), OfACall = warning.OfACall is { } ofACall ? places.Of(ofACall) : null });
         foreach (var unknown in records.Assigned)
             Assigned.Record(places.Of(unknown));
     }

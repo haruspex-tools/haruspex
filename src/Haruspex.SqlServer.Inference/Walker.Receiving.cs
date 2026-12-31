@@ -519,6 +519,10 @@ internal sealed partial class Walker
                                 if (OfAnother("MERGE", clause, written, columns, action, action.StartOffset, isLater) is { } another)
                                     placed.Add(another);
                                 isLater |= !IsThere(clause.Column, columns);
+
+                                // One the target surely lacks is refused (207) before anything the MERGE's values are refused for, and nothing is said of it.
+                                if (columns is not null && Binder.IsNamed(clause.Column) && !IsThere(clause.Column, columns) && !columns.Any(c => SetColumns.OfProperty(clause.Column, null, [c.Name], model.Names) is not null))
+                                    placed.Add(PlacedRefusal.MayBe(action, action.StartOffset));
                             }
 
                             if (SetTwice(action.SetClauses, Setting(merge), Comparing(merge.MergeSpecification.Target, null, merge.WithCtesAndXmlNamespaces)) is { Match: NameMatch.Same } twice)

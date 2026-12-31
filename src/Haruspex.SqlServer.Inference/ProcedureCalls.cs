@@ -241,7 +241,10 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
             return cached.Walked;
         }
 
-        var (solved, warnings) = summaries.Warnings.Recording(() => Solve(procedure, context, summaries));
+        // Its caller's temporary tables and arguments may be what a warning rests on. What the body gives for every call, its walk as the outermost gives.
+        var (solved, held) = summaries.Warnings.Holding(() => Solve(procedure, context, summaries));
+        var warnings = context.Temps.Count > 0 || context.Arguments.Count > 0 ? WarningLog.OfOneCaller(held, ofEveryCall: null) : held;
+        summaries.Warnings.Again(warnings);
         if (solved.IsKept)
             cache[(procedure.Name, context)] = (solved.Walked, warnings);
         return solved.Walked;

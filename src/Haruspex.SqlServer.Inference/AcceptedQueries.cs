@@ -30,7 +30,7 @@ internal sealed class AcceptedQueries(OperandTypes types, OperandCollations coll
     /// <summary>The most characters of a parameter's name, its <c>@</c> among them (103).</summary>
     private const int LongestName = 128;
 
-    /// <summary>The collation of the string columns read so far, empty for the database's, whichever that is; null before the first.</summary>
+    /// <summary>The collation of the string columns read so far of those that may meet (<see cref="Alone"/>), empty for the database's, whichever that is; null before the first.</summary>
     private string? collation;
 
     /// <summary>The types of expressions.</summary>
@@ -103,23 +103,42 @@ internal sealed class AcceptedQueries(OperandTypes types, OperandCollations coll
     /// <param name="query">The query.</param>
     /// <param name="around">The query it stands in, whose columns it may read; null for none.</param>
     /// <param name="isOperand">Whether it is a set operation's, which may not be sorted (156).</param>
-    public bool IsAccepted(BoundQuery query, AcceptedQuery? around, bool isOperand = false) => query switch
+    /// <param name="isValue">Whether it stands in an expression, whose other strings may meet its columns.</param>
+    public bool IsAccepted(BoundQuery query, AcceptedQuery? around, bool isOperand = false, bool isValue = false) => query switch
     {
-        BoundParenthesis { Syntax: { OrderByClause: null, OffsetClause: null, ForClause: null } } parenthesis => IsAccepted(parenthesis.Inner, around, isOperand: true),
+        BoundParenthesis { Syntax: { OrderByClause: null, OffsetClause: null, ForClause: null } } parenthesis => IsAccepted(parenthesis.Inner, around, isOperand: true, isValue),
         BoundSetOperation { Operation: { OrderByClause: null, OffsetClause: null, ForClause: null } operation } set =>
             (!operation.All || operation.BinaryQueryExpressionType == BinaryQueryExpressionType.Union) && !QueryChain.Regrouped(set)
-            && IsAccepted(set.First, around, isOperand: true) && IsAccepted(set.Second, around, isOperand: true) && AreCombined(set),
-        BoundSpecification specification => (!isOperand || specification.Query.OrderByClause is null) && new AcceptedQuery(this, specification, around).IsAccepted(),
+            && IsAccepted(set.First, around, isOperand: true, isValue) && IsAccepted(set.Second, around, isOperand: true, isValue) && AreCombined(set, isValue),
+        BoundSpecification specification => (!isOperand || specification.Query.OrderByClause is null) && new AcceptedQuery(this, specification, around, isValue).IsAccepted(),
         _ => false,
     };
 
-    /// <summary>Whether the queries of a set operation give as many columns, of types the server combines and compares, and of one collation.</summary>
-    private bool AreCombined(BoundSetOperation set) =>
+    /// <summary>Whether the queries of a set operation give as many columns, of types the server combines and compares, and each of one collation.</summary>
+    private bool AreCombined(BoundSetOperation set, bool isValue) =>
         types.Given(QueryChain.Of(set), binder) is [{ Count: var count }, ..] given
         && Enumerable.Range(0, count).All(i => OperandTypes.Together([.. given.Select(g => g[i])]) is { Type: not null } together && AcceptedExpressions.IsPlain(together))
-        && QueryChain.Of(set).All(q => collations.Columns(q, binder) is { } each && each.All(IsOfOne));
+        && QueryChain.Of(set).Select(q => collations.Columns(q, binder) ?? []).ToList() is var strings && strings.All(s => s.Count == count)
+        && Enumerable.Range(0, count).All(i => Alone(() => strings.All(s => IsOfOne(s[i])), unless: isValue));
 
-    /// <summary>Whether a column, if it is a string, has the collation of every other the module reads.</summary>
+    /// <summary>
+    /// Whether the server accepts a part of a query whose strings meet none outside it: an item of a list, a condition, or a query read as a table. The columns such a part reads
+    /// are of one collation, and another part's may be of another. Those of a part around it are kept for what it goes on to read.
+    /// </summary>
+    /// <param name="isAccepted">Reads the part.</param>
+    /// <param name="unless">Whether its strings may meet some outside it all the same.</param>
+    public bool Alone(Func<bool> isAccepted, bool unless = false)
+    {
+        if (unless)
+            return isAccepted();
+        var around = collation;
+        collation = null;
+        var accepted = isAccepted();
+        collation = around;
+        return accepted;
+    }
+
+    /// <summary>Whether a column, if it is a string, has the collation of every other it may meet.</summary>
     /// <param name="column">The column.</param>
     /// <param name="scope">The scope it is read in.</param>
     public bool IsOfOneCollation(ColumnReferenceExpression column, QueryScope scope) =>

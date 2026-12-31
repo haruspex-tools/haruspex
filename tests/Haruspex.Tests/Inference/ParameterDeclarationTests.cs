@@ -323,7 +323,9 @@ public class ParameterDeclarationTests
                 """,
                 parameters: """ "shop.changed.@doc": { "jsonSchema": "schemas/order.schema.json" } """,
                 selected: "shop.p");
-            return (run.Diagnostics.Any(d => d.Code.ToString() == "HAR2102"), FieldOf(run.Expected(), "shop.p", "whole").Type is IrUnknownType);
+
+            // Declared of every call, so said of every one.
+            return (run.Diagnostics.Any(d => d.Code.ToString() == "HAR2102" && d.Message.Contains("always NULL", StringComparison.Ordinal)), FieldOf(run.Expected(), "shop.p", "whole").Type is IrUnknownType);
         }
     }
 

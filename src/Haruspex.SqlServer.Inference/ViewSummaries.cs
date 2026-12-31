@@ -22,6 +22,9 @@ internal sealed class ViewSummaries(DatabaseModel model, bool shares = true)
     private readonly HashSet<ObjectName> reading = [];
     private readonly Dictionary<Reading, (LocalRelationValues Rows, ReadingRecords Records)> calls = [];
 
+    /// <summary>What a function's body is warned of whatever it is called with, by how it reads its tables.</summary>
+    private readonly Dictionary<(ObjectName, RowsRead), IReadOnlySet<Diagnostic>> ofEveryCall = [];
+
     /// <summary>
     /// What a call of a table-valued function returns, with its parameters holding <paramref name="arguments"/>: an inline
     /// function's query read with them (<see cref="Typer.ReadInline"/>), a multi-statement one's declared return
@@ -52,7 +55,7 @@ internal sealed class ViewSummaries(DatabaseModel model, bool shares = true)
                 return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Refused, $"{function.Name} reads itself through the functions and views it reads, which SQL Server refuses.", function.Span.Start));
             try
             {
-                calls[key] = found = summaries.Recorded(() => Body(function, key.Arguments, read, summaries));
+                calls[key] = found = summaries.Recorded(() => Body(function, key.Arguments, read, summaries), said => WarningLog.OfOneCaller(said, () => OfEveryCall(function, read, summaries)));
             }
             finally
             {
@@ -63,6 +66,19 @@ internal sealed class ViewSummaries(DatabaseModel model, bool shares = true)
         var back = numbered?.Names.Back ?? Places.AsTheyAre();
         summaries.Give(found.Records, back);
         return numbered is null ? found.Rows : back.Of(found.Rows);
+    }
+
+    /// <summary>What a function's body is warned of with nothing known of its arguments but what is declared of every one.</summary>
+    private IReadOnlySet<Diagnostic> OfEveryCall(Function function, RowsRead read, Summaries summaries)
+    {
+        if (!ofEveryCall.TryGetValue((function.Name, read), out var found))
+        {
+            var any = new Typer(model, function.Span, SchemaSearch.Within(function), summaries).AnyArguments(function);
+            var (_, records) = summaries.Recorded(() => Body(function, any, read, summaries));
+            ofEveryCall[(function.Name, read)] = found = records.Warnings.Where(w => !w.RestsOnCaller).Select(w => w.Warning).ToHashSet();
+        }
+
+        return found;
     }
 
     private LocalRelationValues Body(Function function, EquatableMap<LocalName, Value> arguments, RowsRead read, Summaries summaries) => function switch

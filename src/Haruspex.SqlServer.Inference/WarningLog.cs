@@ -19,13 +19,23 @@ internal sealed class WarningLog(List<Diagnostic> given)
 {
     private readonly HashSet<Diagnostic> once = [];
 
+    /// <summary>What was said of one call at least, by what is said where every call is meant, which takes its place if it is given later.</summary>
+    private readonly Dictionary<Diagnostic, Diagnostic> saidOfACall = [];
+
     /// <summary>The warnings of the reading a solver is taking; null outside every solver.</summary>
     private List<Held>? holding;
 
     /// <summary>A warning, held until its reading settles.</summary>
     /// <param name="Warning">The warning.</param>
     /// <param name="OfNone">Whether it says what no value or no path does, which a later reading may find one to do.</param>
-    public readonly record struct Held(Diagnostic Warning, bool OfNone);
+    public readonly record struct Held(Diagnostic Warning, bool OfNone)
+    {
+        /// <summary>The same said of one call at least, for a warning that may rest on what one caller gives; null where it holds for every call.</summary>
+        public Diagnostic? OfACall { get; init; }
+
+        /// <summary>Whether it rests on what one caller gives, so that <see cref="OfACall"/> is what is said.</summary>
+        public bool RestsOnCaller { get; init; }
+    }
 
     /// <summary>Gives a warning, or holds it while a solver reads.</summary>
     /// <param name="warning">The warning.</param>
@@ -33,12 +43,43 @@ internal sealed class WarningLog(List<Diagnostic> given)
     /// Whether it says what no value or no path does. One that says what some value may do stays true however much more a
     /// later reading finds, so it is given even where the solver never settles.
     /// </param>
-    public void Give(Diagnostic warning, bool ofNone)
+    public void Give(Diagnostic warning, bool ofNone) => Give(new Held(warning, ofNone));
+
+    /// <inheritdoc cref="Give(Diagnostic, bool)"/>
+    public void Give(Held warning)
     {
         if (holding is not null)
-            holding.Add(new Held(warning, ofNone));
-        else if (once.Add(warning))
-            given.Add(warning);
+        {
+            holding.Add(warning);
+        }
+        else if (warning is { RestsOnCaller: true, OfACall: { } ofACall })
+        {
+            if (!once.Contains(warning.Warning) && saidOfACall.TryAdd(warning.Warning, ofACall))
+                given.Add(ofACall);
+        }
+        else if (once.Add(warning.Warning))
+        {
+            if (saidOfACall.TryGetValue(warning.Warning, out var said))
+                given[given.IndexOf(said)] = warning.Warning;
+            else
+                given.Add(warning.Warning);
+        }
+    }
+
+    /// <summary>
+    /// The warnings of a body read with what one caller gives it, each said of that call alone but where the body gives it for every caller
+    /// (docs/decisions/0304-a-claim-covers-only-the-strings-calls-and-names-that-meet.md).
+    /// </summary>
+    /// <param name="warnings">What the reading gave.</param>
+    /// <param name="ofEveryCall">What the body gives read with nothing known of its caller, asked for only where one of them may rest on that; null where it isn't at hand.</param>
+    public static IReadOnlyList<Held> OfOneCaller(IReadOnlyList<Held> warnings, Func<IReadOnlySet<Diagnostic>>? ofEveryCall)
+    {
+        if (!warnings.Any(IsOpen))
+            return warnings;
+        var every = ofEveryCall?.Invoke();
+        return [.. warnings.Select(w => !IsOpen(w) ? w : every?.Contains(w.Warning) == true ? w with { OfACall = null } : w with { RestsOnCaller = true })];
+
+        static bool IsOpen(Held warning) => warning is { OfACall: not null, RestsOnCaller: false };
     }
 
     /// <summary>Gives the warnings of a result kept from before.</summary>
@@ -46,7 +87,7 @@ internal sealed class WarningLog(List<Diagnostic> given)
     public void Again(IEnumerable<Held> warnings)
     {
         foreach (var held in warnings)
-            Give(held.Warning, held.OfNone);
+            Give(held);
     }
 
     /// <summary>Works out a result that is kept, with the warnings to give each time it is used (<see cref="Again"/>).</summary>

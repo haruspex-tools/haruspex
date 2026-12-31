@@ -296,8 +296,8 @@ internal sealed class RandomQueries(Random random)
             return null;
         var (source, column) = fitting[random.Next(fitting.Count)];
 
-        // One of another collation seldom, since most queries over both are refused.
-        if (column.Name == "c" && !Chance(10))
+        // One of another collation less often, since a query is refused where the two meet.
+        if (column.Name == "c" && !Chance(40))
             return null;
         return (Chance(from.Count == 1 ? 30 : 3) ? column.Name : $"{source.Alias}.{column.Name}", kind);
     }

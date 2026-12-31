@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Inference;
 
 namespace Haruspex.Tests.Inference;
 
@@ -58,6 +59,45 @@ public class SettledWarningTests
             .. readers.Where(r => body.Contains($"dbo.{r.Name}", StringComparison.Ordinal)).Select(r => r.Sql),
             $"CREATE PROCEDURE dbo.p AS DECLARE @j nvarchar(max) = {A}, @i int = 0, @x nvarchar(50); {body} SELECT @x AS x;",
         ]));
+    }
+
+    // A function's path is spoken of for one call at least where the JSON comes from the call, and for every call where the function's own text or a
+    // declaration gives it (observed: A_functions_path_finds_nothing_for_the_call_whose_json_lacks_it_alone).
+    [Theory]
+    [InlineData(ReadsB, "SELECT r.v FROM dbo.reads_b(" + A + ") AS r", true)]
+    [InlineData(ReadsB, "SELECT r.v FROM dbo.reads_b(" + A + ") AS r CROSS JOIN dbo.reads_b(" + B + ") AS s", true)]
+    [InlineData("CREATE FUNCTION dbo.f (@j nvarchar(max)) RETURNS TABLE AS RETURN SELECT r.v FROM dbo.reads_b(@j) AS r;", "SELECT f.v FROM dbo.f(" + A + ") AS f", true)]
+    [InlineData("CREATE FUNCTION dbo.f () RETURNS TABLE AS RETURN SELECT r.v FROM dbo.reads_b(" + A + ") AS r;", "SELECT f.v FROM dbo.f() AS f", true)]
+    [InlineData("CREATE FUNCTION dbo.f (@j nvarchar(max)) RETURNS TABLE AS RETURN SELECT JSON_VALUE(" + A + ", '$.b') AS v;", "SELECT f.v FROM dbo.f(" + A + ") AS f", false)]
+    [InlineData("CREATE FUNCTION dbo.f (@n int) RETURNS TABLE AS RETURN SELECT JSON_VALUE(" + A + ", '$.b') AS v WHERE @n = 1;", "SELECT f.v FROM dbo.f(1) AS f CROSS JOIN dbo.f(2) AS g", false)]
+    // A path in the procedure's own text, and in a view.
+    [InlineData(ReadsB, "SELECT JSON_VALUE(" + A + ", '$.b') AS v", false)]
+    [InlineData("CREATE VIEW dbo.w AS SELECT JSON_VALUE(" + A + ", '$.b') AS v;", "SELECT w.v FROM dbo.w AS w", false)]
+    public void A_path_is_said_to_find_nothing_for_every_call_only_where_no_caller_gives_its_json(string definition, string query, bool ofACall)
+    {
+        var warning = Assert.Single(Run(definition, ReadsB == definition ? "CREATE TABLE dbo.other (id int);" : ReadsB, $"CREATE PROCEDURE dbo.p AS {query};").Diagnostics, d => d.Code == InferenceCodes.PathFindsNothing);
+
+        Assert.Equal(ofACall, warning.Message.Contains("which the JSON of at least one call never has", StringComparison.Ordinal));
+        Assert.Equal(!ofACall, warning.Message.Contains("always NULL", StringComparison.Ordinal));
+    }
+
+    // The callee is walked once for each caller's temporary table, and once by itself, whichever of them is first by name.
+    [Theory]
+    [InlineData("SELECT JSON_VALUE(t.j, '$.b') AS v FROM #t AS t;", true)]
+    [InlineData("SELECT JSON_VALUE(" + A + ", '$.b') AS v;", false)]
+    public void A_procedure_that_reads_what_its_callers_fill_is_spoken_of_for_one_of_them(string body, bool ofACall)
+    {
+        foreach (var reads in new[] { "a_reads", "z_reads" })
+        {
+            var warning = Assert.Single(
+                Run(
+                    $"CREATE PROCEDURE dbo.{reads} AS {body}",
+                    $"CREATE PROCEDURE dbo.m AS SELECT {A} AS j INTO #t; EXEC dbo.{reads};",
+                    $"CREATE PROCEDURE dbo.n AS SELECT {B} AS j INTO #t; EXEC dbo.{reads};").Diagnostics,
+                d => d.Code == InferenceCodes.PathFindsNothing);
+
+            Assert.Equal(ofACall, warning.Message.Contains("which the JSON of at least one call never has", StringComparison.Ordinal));
+        }
     }
 
     [Theory]
