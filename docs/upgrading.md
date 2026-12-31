@@ -666,6 +666,10 @@ examples of what 0.1.0 does, not all of it:
   (`dbo.[openjson](…)` for `openjson`). The same holds of a synonym, and of a script that renames an object to such a name. Where a declared level is lower and SQL Server finds no such function, though another schema has
   one, a view or inline function that calls it is now warned of ([HAR2109](diagnostics/HAR2109.md),
   [decision 0294](decisions/0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md)).
+- **A string literal with `COLLATE`**, such as `'open' COLLATE Latin1_General_BIN`, is typed, where it was unknown. So some columns go from unknown to a string, and what is built from such a literal has its own type,
+  such as the `int` of a `LEN`. With `N` before it, the literal's value is known too, so its column is that string alone in TypeScript. A variable set to such a literal is no longer nullable. Code that treated the
+  column as unknown, or tested the variable's column for null, may have a check to remove. A `varchar` literal beyond ASCII is still unknown
+  ([decision 0300](decisions/0300-a-string-literal-with-collate-keeps-its-type.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

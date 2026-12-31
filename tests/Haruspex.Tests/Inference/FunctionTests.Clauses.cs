@@ -188,4 +188,58 @@ public partial class FunctionTests
         Assert.Null(Facets(checkedLength, "c")?.MinLength);
         Assert.NotNull(Facets(checkedLength, "d")?.MinLength);
     }
+
+    [Theory]
+    [InlineData("'ab'", "varchar(2)", false)]
+    [InlineData("N'ab'", "nvarchar(2)", true)]
+    [InlineData("''", "varchar(1)", false)]
+    [InlineData("N'é'", "nvarchar(1)", true)]
+    public void A_string_literal_with_collate_is_typed_as_it_is_in_brackets(string literal, string type, bool keepsItsValue)
+    {
+        // An_ascii_literal_keeps_its_characters_and_type_under_every_collation_that_takes_it.
+        var doc = Procedure($"""
+            DECLARE @v nvarchar(10) = {literal} COLLATE Latin1_General_BIN;
+            SELECT {literal} COLLATE Latin1_General_BIN AS bare, ({literal}) COLLATE Latin1_General_BIN AS bracketed, @v AS held;
+            """);
+
+        Assert.Equal(type, Typed(doc, "bare"));
+        Assert.Equal(type, Typed(doc, "bracketed"));
+        Assert.Equal(keepsItsValue, Values(doc, "bare") is not null);
+        Assert.Equal(keepsItsValue, Values(doc, "bracketed") is not null);
+        Assert.Equal("nvarchar(10)", Typed(doc, "held"));
+    }
+
+    [Theory]
+    [InlineData("'é'")]
+    [InlineData("('é')")]
+    public void A_literal_beyond_ascii_with_collate_is_unknown_for_the_code_page(string literal) =>
+        Assert.Contains("is not ASCII, so its length in bytes depends on the code page", Why(Procedure($"SELECT {literal} COLLATE Latin1_General_BIN AS a;"), "a"), StringComparison.Ordinal);
+
+    [Fact]
+    public void A_column_of_values_takes_a_literal_with_collate_as_any_other_place_does()
+    {
+        // A varchar's type alone, bare or in brackets; a national one's value too.
+        var doc = Procedure("""
+            SELECT t.bare, t.bracketed, t.unicode
+            FROM (VALUES ('ab' COLLATE Greek_CI_AS, ('ab') COLLATE Greek_CI_AS, N'ab' COLLATE Greek_CI_AS)) AS t (bare, bracketed, unicode);
+            """);
+
+        Assert.Equal("varchar(2)", Typed(doc, "bare"));
+        Assert.Equal("varchar(2)", Typed(doc, "bracketed"));
+        Assert.Null(Values(doc, "bare"));
+        Assert.Null(Values(doc, "bracketed"));
+        Assert.Equal("nvarchar(2)", Typed(doc, "unicode"));
+        Assert.NotNull(Values(doc, "unicode"));
+    }
+
+    [Fact]
+    public void A_literal_equal_to_another_under_its_collation_may_be_either_and_null_in_nullif()
+    {
+        // A_literal_s_own_text_is_returned_whatever_its_collation_equals_it_with.
+        var joined = Procedure("SELECT N'ab' COLLATE Latin1_General_CI_AS AS a UNION SELECT N'AB';");
+        Assert.Equal(["AB", "ab"], Values(joined, "a")!.Items.Select(i => i.Text));
+
+        var same = Procedure("SELECT NULLIF(N'ab' COLLATE Latin1_General_CI_AS, N'AB') AS a;");
+        Assert.True(Field(same, "a").Nullable);
+    }
 }

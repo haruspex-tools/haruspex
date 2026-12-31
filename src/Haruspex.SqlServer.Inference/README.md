@@ -1529,7 +1529,10 @@ precision adds those before it, less leading zeros (`A_literals_type_is_its_own_
 `varbinary(2)`, two hex digits a byte, an odd one padded with a leading zero; `0x`, which holds no byte, is `varbinary(1)`, and
 one past 8000 bytes `varbinary(max)` (`A_binary_literal_is_varbinary_of_its_bytes`), a binary value ("Binary values" below). None
 is ever null. A
-`varchar` literal beyond ASCII, or one with `COLLATE`, is not typed: its length in bytes depends on the code page. A string,
+`varchar` literal beyond ASCII is not typed: its length in bytes depends on the code page. An ASCII one is as long in every code
+page, so one with `COLLATE` keeps its type, bare or in brackets, and an `N` one its value too
+([decision 0300](../../docs/decisions/0300-a-string-literal-with-collate-keeps-its-type.md),
+`An_ascii_literal_keeps_its_characters_and_type_under_every_collation_that_takes_it`). A string,
 integer or decimal literal is its own value, a one-item `exact` set (`'order'` is `z.enum(["order"])`, `-2.5` the number
 -2.5); what becomes of it in an expression is under "Closed value sets through expressions" below. A `float` or `money`
 literal has none ([decision 0229](../../docs/decisions/0229-a-literal-is-its-own-value-and-an-operand-s-set-is-converted-with-it.md)).
