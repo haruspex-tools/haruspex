@@ -11,6 +11,10 @@ public partial class RefusedObjectTests
         GO
         CREATE TABLE dbo.o (id int NOT NULL PRIMARY KEY, z int NULL);
         GO
+        CREATE TABLE dbo.summed (id int NOT NULL PRIMARY KEY, a int NULL, c AS a + 1);
+        GO
+        CREATE VIEW dbo.summed_v AS SELECT id, a, c FROM dbo.summed;
+        GO
         CREATE VIEW dbo.kv (key_id, amount, half, bytes) AS SELECT k.id, k.a, k.a / 2, k.b FROM dbo.k AS k;
         GO
         CREATE VIEW dbo.kj AS SELECT k.a, k.b, o.z FROM dbo.k AS k JOIN dbo.o AS o ON o.id = k.id;
@@ -238,6 +242,11 @@ public partial class RefusedObjectTests
     [InlineData("UPDATE dbo.kv SET @v = half = 1, @v = amount = 1", 425)]
     [InlineData($"UPDATE dbo.k SET @i = x.a = 1, a += {Date}", 206)]
     [InlineData("UPDATE q SET o.z = 1, @v = q.a = 1 FROM dbo.k AS q JOIN dbo.o AS o ON o.id = q.id", 425)]
+    // After one beside a computed column, on the table and through a view and a CTE.
+    [InlineData("UPDATE dbo.summed SET @i = c = 1, @v = a = 1", 425)]
+    [InlineData("UPDATE dbo.summed_v SET @i = c = 1, @v = a = 1", 425)]
+    [InlineData("WITH q AS (SELECT * FROM dbo.summed) UPDATE q SET @i = c = 1, @v = a = 1", 425)]
+    [InlineData($"UPDATE dbo.summed SET @i = c = 1, a += {Date}", 206)]
     public void What_comes_after_a_clause_of_a_set_the_server_may_refuse_is_said_with_a_doubt(string update, int error) =>
         Assert.Contains($"(error {error}, unless it finds another error first)", Assert.Single(Refusals(InKind("procedure", "", $"DECLARE @i int, @v bigint; {update}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome)).Message, StringComparison.Ordinal);
 

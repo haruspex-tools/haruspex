@@ -523,18 +523,18 @@ internal sealed partial class Walker
                         // rest of the SET too.
                         var isKnown = Binder.IsNamed(clause.Column) && target.Holds(clause.Column, model.Names)
                             && writable?.FirstOrDefault(c => model.Names.Is(c.Name, Binder.WrittenColumn(clause.Column))) is { Name: not null } column && (clause.Variable is null || column.Column is not null);
-                        if (clause.Variable is not null && isKnown && !isOlder)
+                        var held = clause.Variable is not null && isKnown && !isOlder ? Receiving(clause, target, null, StoredBy(spec, clause.Column, update.WithCtesAndXmlNamespaces)).Held : null;
+                        if (held is Refused refused)
                         {
-                            if (Receiving(clause, target, null, StoredBy(spec, clause.Column, update.WithCtesAndXmlNamespaces)).Held is not Refused refused)
-                                continue;
                             var remedy = refused.Error == 549 ? "set the variable in a statement of its own" : "declare the variable with the column's type";
                             var why = new ModuleRefusal($"{Text(clause)} sets {refused.Why}, which SQL Server refuses (error {refused.Error})", remedy) { OverMissingFunctions = true };
                             placed.Add(new PlacedRefusal(clause, spec.SetClauses[0].StartOffset, isAfterAnother ? why.AfterAnother() : why) { OfAnUnreadClause = true });
                         }
-                        else if (clause.Variable is not null)
+                        else if (clause.Variable is not null && held is not Accepted)
                         {
-                            // Beside an expression's column, one of a table's history or another name's, the server may refuse it for what isn't worked out here.
+                            // Beside an expression's column, a computed one, one of a table's history or another name's, the server may refuse it for what isn't worked out here.
                             placed.Add(PlacedRefusal.MayBe(clause, spec.SetClauses[0].StartOffset) with { OfAnUnreadClause = true });
+                            isAfterAnother = true;
                         }
 
                         isAfterAnother |= !isKnown;

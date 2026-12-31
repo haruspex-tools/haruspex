@@ -62,6 +62,14 @@ public class RefusedVariableBesideColumnObservationTests(SqlServerFixture server
     [InlineData("UPDATE dbo.made SET @b = v = 1, @short = s = 'a'", "425")]
     [InlineData("UPDATE dbo.made SET @i = v = 1, @short = s = 'a'", "426")]
     [InlineData("UPDATE dbo.made SET @short = s = 'a', @b = v = 1", "426")]
+    // Beside a computed column, whose type isn't known here, on the table and through what reads it.
+    [InlineData("UPDATE dbo.k SET @b = c = 1, @short = s = 'a'", "425")]
+    [InlineData("UPDATE dbo.plain SET @b = c = 1, @short = s = 'a'", "425")]
+    [InlineData("UPDATE dbo.instead SET @b = c = 1, @short = s = 'a'", "425")]
+    [InlineData("WITH q AS (SELECT * FROM dbo.k) UPDATE q SET @b = c = 1, @short = s = 'a'", "425")]
+    [InlineData("UPDATE dbo.k SET @i = c = 1, @short = s = 'a'", "426")]
+    [InlineData("UPDATE dbo.plain SET @i = c = 1, @short = s = 'a'", "426")]
+    [InlineData("UPDATE dbo.plain SET @short = s = 'a', @b = c = 1", "426")]
     // By another name than the target's, in the order written.
     [InlineData("UPDATE dbo.k SET @i = o.v = 1, @b = w = 1", "107")]
     [InlineData("UPDATE dbo.plain SET @i = k.v = 1, @b = w = 1", "107")]
