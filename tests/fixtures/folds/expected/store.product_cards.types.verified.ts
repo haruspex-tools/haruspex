@@ -14,7 +14,7 @@ export interface ProductCardsResult1Row {
   name: string
   /**
    * JSON text, which parses to string[].
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Why: haruspex explain store.product_cards '#1.tags'
    */
   tags: string | null
@@ -24,13 +24,13 @@ export interface ProductCardsResult2Row {
   product_id: number
   /**
    * JSON text, which parses to string[].
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain store.product_cards '#2.tags'
    */
   tags?: string | undefined
   /**
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain store.product_cards '#2.tag_list'
    */

@@ -289,7 +289,7 @@ internal sealed partial class Typer
         {
             var row = Query(bound.Query, scope);
             return ForXmlRelation(symbol, symbol.Definition.QueryExpression, symbol.Definition.Columns, row) ?? (Holds(symbol, row) is { } relation
-                ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, CommittedKeys = r.CommittedKeys, SoughtRows = r.SoughtRows, KeylessRows = r.KeylessRows, KeylessRowsForEachRow = r.KeylessRowsForEachRow, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
+                ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, GivesNoRow = r.GivesNoRow, CommittedKeys = r.CommittedKeys, SoughtRows = r.SoughtRows, KeylessRows = r.KeylessRows, KeylessRowsForEachRow = r.KeylessRowsForEachRow, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
                 : Unlisted(name, row, at));
         }
 
@@ -453,7 +453,7 @@ internal sealed partial class Typer
         if (ForXmlRelation(derived, derived.Syntax.QueryExpression, derived.Syntax.Columns, row) is { } built)
             return built;
         return Holds(derived, row) is { } relation
-            ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, CommittedKeys = r.CommittedKeys, SoughtRows = r.SoughtRows, KeylessRows = r.KeylessRows, KeylessRowsForEachRow = r.KeylessRowsForEachRow, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
+            ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, GivesNoRow = r.GivesNoRow, CommittedKeys = r.CommittedKeys, SoughtRows = r.SoughtRows, KeylessRows = r.KeylessRows, KeylessRowsForEachRow = r.KeylessRowsForEachRow, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
             : Unlisted(name, row, at);
     }
 

@@ -188,6 +188,18 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// </summary>
     public HashSet<SourceLocation> Several { get; } = [];
 
+    /// <summary>
+    /// Each call of a rowset function in <c>FROM</c> that SQL Server refuses for the types a walk gives it. No warning HAR2111 is given in its statement, unless another walk
+    /// gives it types it takes, or doesn't know them (<see cref="TakenCalls"/>).
+    /// </summary>
+    public HashSet<SourceLocation> RefusedCalls { get; } = [];
+
+    /// <summary>
+    /// Each such call that a walk doesn't know SQL Server refuses. A call may be in both: a caller's temporary table has what types that caller gives it, and refuses the
+    /// statement for that caller alone.
+    /// </summary>
+    public HashSet<SourceLocation> TakenCalls { get; } = [];
+
     /// <summary>The warnings of what inference finds wrong in a body, once each, however often the body is read.</summary>
     public WarningLog Warnings => field ??= new(warnings);
 

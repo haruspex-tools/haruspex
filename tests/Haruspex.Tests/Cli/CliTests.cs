@@ -189,6 +189,23 @@ public partial class CliTests
     [InlineData("-x is not an option of haruspex explain.", "explain", "dbo.get_plant", "-x")]
     [InlineData("--verse is not an option of haruspex check; the nearest is --verbose.", "check", "--all", "--verse")]
     [InlineData("-x is not an option of haruspex generate.", "generate", "--out", "-x", "-x")]
+    [InlineData("--verbose goes after the command: haruspex generate --verbose.", "--verbose", "generate")]
+    [InlineData("--color goes after the command: haruspex check --color.", "--color", "never", "check")]
+    [InlineData("--color goes after the command: haruspex check --color.", "--color=never", "check")]
+    [InlineData("--config goes after the command: haruspex explain --config.", "--config", "haruspex.json", "explain", "dbo.get_plant")]
+    [InlineData("-q goes after the command: haruspex generate -q.", "-q", "generate", "db")]
+    [InlineData("--verse is not an option of haruspex generate; the nearest is --verbose.", "--verse", "generate")]
+    [InlineData("--out is not an option of haruspex explain.", "--out", "x", "explain", "dbo.get_plant")]
+    [InlineData("--fit-only goes after the command: haruspex check --fit-only.", "--fit-only")]
+    [InlineData("--verbose goes after the command: haruspex generate --verbose.", "--verbose", "generated")]
+    [InlineData("--verse is not an option of haruspex.", "--verse")]
+    [InlineData("generated is not a command of haruspex; the nearest is generate.", "generated")]
+    [InlineData("generated is not a command of haruspex; the nearest is generate.", "generated", "db")]
+    [InlineData("generated is not a command of haruspex; the nearest is generate.", "generated", "db", "--verbose", "--verse")]
+    [InlineData("Check is not a command of haruspex; the nearest is check.", "Check")]
+    [InlineData("deploy is not a command of haruspex; its commands are init, generate, check and explain.", "deploy")]
+    [InlineData("help is not a command of haruspex: write haruspex --help.", "help")]
+    [InlineData("version is not a command of haruspex: write haruspex --version.", "version")]
     public void An_option_haruspex_does_not_know_is_named_not_read_as_a_source(string message, params string[] args)
     {
         var (exitCode, output, error) = Run(args);

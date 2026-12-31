@@ -21,7 +21,7 @@
           "maximum": 2147483647
         },
         "line_ids": {
-          "description": "SQL type nvarchar(max). May be null: read-twice (procedures/order_ids.sql:7:24). May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice). Why: haruspex explain bead.order_ids line_ids",
+          "description": "SQL type nvarchar(max). May be null: read-twice (procedures/order_ids.sql:7:24). May be null: it is read a second time after it was tested, and may then be null (read-twice). Why: haruspex explain bead.order_ids line_ids",
           "type": [
             "string",
             "null"

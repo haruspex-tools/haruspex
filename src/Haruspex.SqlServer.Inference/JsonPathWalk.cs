@@ -1,3 +1,4 @@
+using System.Globalization;
 using Haruspex.Collections;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
@@ -100,13 +101,13 @@ internal static class JsonPathWalk
                 return Below(FollowFrom(record.Values, path, from + 1), true, valueNull && last, recordNotes);
             case (TupleShape tuple, JsonPath.Index(var index)):
                 if (index >= tuple.Items.Count)
-                    return new Found(null, true, false, [$"`{here}` is never there: the array has {tuple.Items.Count} items"], Never: true);
+                    return new Found(null, true, false, [$"`{here}` is never there: the array has {Items(tuple.Items.Count)}"], Never: true);
                 var item = tuple.Items[index];
                 var itemNull = item.NullableBecause.Count > 0;
                 return Below(FollowFrom(item.Type, path, from + 1), itemNull && !last, itemNull && last, itemNull ? [$"`{here}` may be null"] : []);
             case (ArrayShape array, JsonPath.Index(var position)):
                 if (array.MaxItems is { } most && position >= most)
-                    return new Found(null, true, false, [$"`{here}` is never there: the array has at most {most} items"], Never: true);
+                    return new Found(null, true, false, [$"`{here}` is never there: the array has at most {Items(most)}"], Never: true);
                 var past = array.MinItems is not { } least || position >= least;
                 var itemsNull = array.ItemsNullableBecause is { Count: > 0 };
                 List<string> arrayNotes = past ? [$"`{here}` may be past the end of the array"] : [];
@@ -137,6 +138,9 @@ internal static class JsonPathWalk
         a.MayBeNull || b.MayBeNull,
         [.. a.Notes.Concat(b.Notes).Distinct(StringComparer.Ordinal)],
         a.Never && b.Never);
+
+    /// <summary>An array's items counted, for a message: <c>1 item</c>, <c>2 items</c>.</summary>
+    public static string Items(long count) => count == 1 ? "1 item" : string.Create(CultureInfo.InvariantCulture, $"{count} items");
 
     /// <summary>A kind of JSON value, in words, for a note.</summary>
     private static string Kind(Shape shape) => shape switch

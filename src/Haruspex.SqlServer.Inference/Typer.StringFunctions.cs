@@ -204,8 +204,13 @@ internal sealed partial class Typer
         else if (NumberOf(call.Parameters[1]) is { } start && NumberOf(call.Parameters[2]) is { } count)
         {
             // What is deleted is at most what is left from the start: STUFF('abc', 2, 5, 'xyz') is as long as 'a' and 'xyz'
-            // (observed by the sweep's grid). A start outside the string, or a negative count, gives NULL, of a type not observed.
-            if (replacement is null || start < 1 || start > text.Length || count < 0)
+            // (observed by the sweep's grid). A start outside the string, or a negative count, gives NULL, of a type not observed,
+            // and the length a NULL replacement leaves isn't observed either.
+            if (replacement is null)
+                return NotModelled(call, "STUFF with a NULL replacement is not modelled.");
+            if (count < 0)
+                return NotModelled(call, "STUFF with a negative length is not modelled.");
+            if (start < 1 || start > text.Length)
                 return NotModelled(call, "STUFF at a position outside its string is not modelled.");
             if (national && count >= FirstCountDoubledPastInt)
                 return NotModelled(call, $"SQL Server gives a national STUFF that deletes {FirstCountDoubledPastInt} characters or more a length that isn't modelled; to delete the rest of the string, a count as long as the string is enough.");

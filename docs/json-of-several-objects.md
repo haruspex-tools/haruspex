@@ -10,9 +10,10 @@ row on its own (`Cardinality.IsOneRow`): its key is fixed whatever the other sou
 it isn't an outer join's optional side.
 
 The count needs nothing of what the objects hold, so the warning is given where that is unknown too ([decision 0275](decisions/0275-json-is-warned-of-as-several-objects-whatever-it-holds.md)). `Typer.MayBeSeveral` leaves out only
-a query that `FOR JSON` itself refuses, by its names even where its values aren't known (`Row.Named`), and `SeveralObjects.In` one in an object or a query file that is refused as a whole, or in a statement refused for a column that isn't there (`NotFoundColumns.Refuses`).
+a query that `FOR JSON` itself refuses, by its names even where its values aren't known (`Row.Named`), and `SeveralObjects.In` one in an object or a query file that is refused as a whole, or in a statement refused for a column that isn't there or for a rowset function in it (`NotFoundColumns.Refuses`, `RowsetCalls`).
 An aggregate without a `GROUP BY` is one row in this count whatever it reads, and so is one with an aggregate at any depth, `FROM` included, that may read a column of the query's own (`Cardinality.MayBeOneAggregate`), where a claim needs its column's table. A statement under `WITH XMLNAMESPACES` is typed for this warning and its types are dropped (`Typer.WithCtes`). `GROUP BY ALL` is as many rows as it reads, whatever its `WHERE` compares, unless `TOP` or `FETCH` bounds it.
-(Observed: `Json_whose_content_is_not_known_is_several_objects_too`, `For_json_refuses_what_it_can_t_write`, `An_aggregate_is_one_object_whatever_it_reads`, `An_aggregate_of_an_outer_query_s_column_is_refused_elsewhere`.)
+A query that reads `OPENJSON` with a path it can't take, `STRING_SPLIT` with a separator that isn't one character or a `REGEXP` function with a flag there isn't, never returns a row (`Cardinality.GivesNoRow`), unless an outer join or an aggregate makes one.
+(Observed: `A_call_with_a_path_or_a_separator_it_can_t_take_never_gives_a_row`, `A_null_pattern_or_flags_give_no_row`, `A_call_in_from_is_refused_for_the_types_it_is_given`, `Json_whose_content_is_not_known_is_several_objects_too`, `For_json_refuses_what_it_can_t_write`, `An_aggregate_is_one_object_whatever_it_reads`, `An_aggregate_of_an_outer_query_s_column_is_refused_elsewhere`.)
 
 Two more facts come into this count. The first serves it alone, and a claim takes the second more strictly:
 

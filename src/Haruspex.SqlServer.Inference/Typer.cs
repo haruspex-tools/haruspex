@@ -219,12 +219,20 @@ internal sealed partial class Typer(
         var query = bound.Query;
         if (GroupedByAll(query) is { } byAll)
         {
+            var (givesNoRow, isSeveral) = (false, false);
             if (!masksOnly)
+            {
                 summaries.NotFound.Specification(query, bound.Scope, binder);
+                // Its groups are of what FROM gives, whatever WHERE rejects: from no rows it makes none (observed: Group_by_all_of_no_rows_is_no_groups).
+                var read = Attach(enclosing.In(bound.Scope));
+                givesNoRow = cardinality.GivesNoRow(query, read);
+                isSeveral = !givesNoRow && SeveralObjects.Clause(query) is not null && cardinality.Of(query, read, readUncommitted: false, CountedAs.Committed) == IrCardinality.Many;
+            }
+
             return new Row([], byAll)
             {
-                Several = !masksOnly && SeveralObjects.Clause(query) is not null
-                    && cardinality.Of(query, Attach(enclosing.In(bound.Scope)), readUncommitted: false, CountedAs.Committed) == IrCardinality.Many,
+                GivesNoRow = givesNoRow,
+                Several = isSeveral,
                 FirstReadsNoTable = HasNoTable(bound.Scope.Sources),
                 Named = [.. Named(query, bound.Scope, byAll)],
                 MayRepeatName = MayRepeatName(query, bound.Scope),
@@ -291,6 +299,7 @@ internal sealed partial class Typer(
         {
             var rows = cardinality.Of(query, scope, MayRepeat(scope), counted);
             var committed = rows == IrCardinality.Many ? cardinality.Of(query, scope, readUncommitted: false, CountedAs.Committed) : rows;
+            var givesNoRow = cardinality.GivesNoRow(query, scope);
             var sought = committed != rows ? cardinality.Of(query, scope, MayRepeat(scope), CountedAs.Sought) : rows;
             var isPlain = counted == CountedAs.Plain;
             return new Row([.. columns], unlisted, rows, [.. scope.Bound.Sources])
@@ -298,6 +307,7 @@ internal sealed partial class Typer(
                 MayRepeatName = unlisted is not null && MayRepeatName(query, scope.Bound),
                 Raced = rows != IrCardinality.One && cardinality.Guard(query, scope) is { Held: false, Found.At: var guard } ? guard : null,
                 CommittedRows = committed,
+                GivesNoRow = givesNoRow,
                 CommittedKeys = committed == IrCardinality.Many && query.ForClause is null ? cardinality.KeysOut(query, columns, scope) : [],
                 SoughtRows = sought,
                 KeylessRows = cardinality.Of(query, scope, MayRepeat(scope), CountedAs.Keyless),
@@ -307,7 +317,7 @@ internal sealed partial class Typer(
                 AtLeastOne = cardinality.Of(query, scope, MayRepeat(scope), counted, whateverRepeats: true) == IrCardinality.One,
                 LookedUp = cardinality.LookedUp(bound, scope, isRelation: true, isPlain: isPlain),
                 LookedUpInTest = cardinality.LookedUp(bound, scope, isTest: true, isRelation: true, isPlain: isPlain),
-                Several = committed == IrCardinality.Many && SeveralObjects.Clause(query) is { } clause && !IsOneObject(query, clause, columns, scope),
+                Several = committed == IrCardinality.Many && !givesNoRow && SeveralObjects.Clause(query) is { } clause && !IsOneObject(query, clause, columns, scope),
             };
         }
     }

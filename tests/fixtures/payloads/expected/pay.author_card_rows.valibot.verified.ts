@@ -48,7 +48,7 @@ export const AuthorCardRowsRowSchema = v.object({
   bio_card: v.nullable(jsonText(() => AuthorCardRowsBioCardSchema)),
   /**
    * A string holding JSON, checked against the schema inside.
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Why: haruspex explain pay.author_card_rows book_list
    */
   book_list: v.nullable(jsonText(() => v.array(AuthorCardRowsBookListSchema))),

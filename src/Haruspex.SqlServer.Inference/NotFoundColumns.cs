@@ -466,18 +466,25 @@ internal sealed partial class NotFoundColumns(
     }
 
     /// <summary>
-    /// Whether SQL Server surely refuses the statement at a place for a column it can't find, whatever reports the column, or the module the statement is in, as a warning given says
-    /// (<see cref="SaidRefused"/>). Asked once every warning has been given.
+    /// Whether SQL Server surely refuses the statement at a place for a column it can't find, whatever reports the column, or for a call in <c>FROM</c> that is refused or that the declared
+    /// level lacks (208), or refuses the module the statement is in, as a warning given says (<see cref="SaidRefused"/>). Asked once every warning has been given.
     /// </summary>
     /// <param name="at">A place in a statement, a view or an inline function.</param>
     /// <param name="queries">The query files walked.</param>
-    public bool Refuses(SourceLocation at, IReadOnlyList<QueryFile> queries)
+    /// <param name="calls">The calls refused for the types they are given, whoever calls (<see cref="Summaries.RefusedCalls"/>).</param>
+    public bool Refuses(SourceLocation at, IReadOnlyList<QueryFile> queries, IReadOnlySet<SourceLocation> calls)
     {
-        if (found.Count == 0 || Of(at, queries) is not { } owner)
+        if (Of(at, queries) is not { } owner)
             return false;
         if (SaidRefused.Contains(owner.Name))
             return true;
         var statement = owner.Statements is { } statements ? StatementAt(statements, at) : null;
+        if ((statement is null ? owner.Body : Bound(statement)) is { } compiled
+            && (RowsetCalls.AreRefusedIn(compiled) || Typer.NotFound(compiled, model).Count > 0
+                || calls.Any(c => c.File == at.File && (statement is null ? Within(owner.Span, c) : Holds(compiled, c)))))
+        {
+            return true;
+        }
 
         // A caller's temporary table refuses the statement for that caller alone.
         return found.Keys.Any(k => k.Caller is null && k.At.File == at.File && (statement is null ? owner.Statements is null && Within(owner.Span, k.At) : Holds(Bound(statement), k.At) && !Silenced(statement, k.At)));

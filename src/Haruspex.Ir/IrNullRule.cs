@@ -132,7 +132,8 @@ public enum IrNullRule
     /// <summary>
     /// It is a <c>COALESCE</c> one of whose arguments, a subquery or a call, is tested and then read again: the second read may
     /// be NULL (another statement changed the rows between them, or the call gives another value). Or it is an inline function's
-    /// parameter that the function tests, given such an argument, which is read for each place the parameter is. Before 0.12 the argument's
+    /// parameter that the function tests, given such an argument, which is read for each place the parameter is. Or
+    /// it is read by the key of a row an existence guard found, which nothing holds until the read. Before 0.12 the argument's
     /// own reasons were given instead. No seed reaches it; it is observed.
     /// </summary>
     ReadTwice,

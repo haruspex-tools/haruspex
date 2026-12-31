@@ -44,7 +44,7 @@ export type SaleReceiptResult1Row = z.infer<typeof SaleReceiptResult1RowSchema>
 
 export const SaleReceiptResult2RowSchema = z.object({
   /**
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Why: haruspex explain flow.sale_receipt '#2.amount_after'
    */
   amount_after: z.number().min(0).max(9999999.99).multipleOf(1e-2).nullable(),

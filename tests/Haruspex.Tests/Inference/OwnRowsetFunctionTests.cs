@@ -273,6 +273,22 @@ public class OwnRowsetFunctionTests
         Assert.Contains("STRING_SPLIT needs compatibility level 130", Assert.Single(inferred.Diagnostics, d => d.Code == InferenceCodes.RefusedObject).Message, StringComparison.Ordinal);
     }
 
+    /// <summary>The built-in fails with an empty separator, so a query of it writes nothing; the project's function takes one, and may give several rows.</summary>
+    [Theory]
+    [InlineData(120, true)]
+    [InlineData(null, true)]
+    [InlineData(130, false)]
+    public void A_constant_the_built_in_refuses_says_nothing_of_the_project_s_function(int? level, bool isWarned)
+    {
+        var inferred = Infer(
+            level,
+            Item,
+            "CREATE FUNCTION dbo.string_split(@a nvarchar(200), @b nvarchar(5)) RETURNS TABLE AS RETURN SELECT i.label AS value FROM dbo.item AS i;",
+            "CREATE PROCEDURE dbo.p AS SELECT x.value FROM string_split(N'a', N'') AS x FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;");
+
+        Assert.Equal(isWarned, inferred.Diagnostics.Any(d => d.Code == InferenceCodes.SeveralObjects));
+    }
+
     /// <summary>A module of another database is read by that database's level and objects, whatever the level of the one that reads it.</summary>
     [Theory]
     [InlineData(120, "string_split", true)]

@@ -36,7 +36,7 @@ internal static class Check
         var withOut = !request.FitOnly;
         if (withOut)
             progress.Step($"comparing with {DisplayPath.From(request.WorkingDirectory, module.Out)}");
-        var compared = Compared(module, withOut, module.Baseline is { } given ? DisplayPath.From(request.WorkingDirectory, given.Path) : null);
+        var compared = Compared(request, module, withOut, module.Baseline is { } given ? DisplayPath.From(request.WorkingDirectory, given.Path) : null);
         IReadOnlyList<Diagnostic> fit = [];
         if (module.Baseline is { } baseline)
         {
@@ -65,7 +65,7 @@ internal static class Check
     /// What would fail the check: the module incomplete, and, when <paramref name="withOut"/>, its differences from the files in the
     /// output folder. The two don't depend on each other, so each is said whatever the other finds.
     /// </summary>
-    private static List<Diagnostic> Compared(EmittedModule module, bool withOut, string? baseline) => withOut ? [.. Incomplete(module, baseline), .. Differences(module)] : [.. Incomplete(module, baseline)];
+    private static List<Diagnostic> Compared(RunRequest request, EmittedModule module, bool withOut, string? baseline) => withOut ? [.. Incomplete(module, baseline), .. Differences(request, module)] : [.. Incomplete(module, baseline)];
 
     /// <summary>
     /// A selected procedure whose result sets can't be listed and aren't declared: being selected is a claim that it is an
@@ -191,7 +191,7 @@ internal static class Check
     /// The module's differences from the files in the output folder: each change of claim at its procedure; otherwise each emitted file whose
     /// text differs, line endings aside (git may convert them on checkout). Nothing to compare with is one error saying why.
     /// </summary>
-    private static IEnumerable<Diagnostic> Differences(EmittedModule module) => Committed(module) switch
+    private static IEnumerable<Diagnostic> Differences(RunRequest request, EmittedModule module) => Committed(request, module) switch
     {
         Failed<CommittedOutput> failed => failed.Diagnostics,
         Succeeded<CommittedOutput> { Value: var committed } => Differences(module, committed),
@@ -287,7 +287,7 @@ internal static class Check
     /// The IR in the output folder and each of the module's files, in their order; or why there are none to compare with: missing, of another
     /// version, or not readable as IR.
     /// </summary>
-    private static Outcome<CommittedOutput> Committed(EmittedModule module)
+    private static Outcome<CommittedOutput> Committed(RunRequest request, EmittedModule module)
     {
         var earlier = EarlierOutput.Read(module);
         var listPath = Path.Join(module.Out, OutputList.FileName);
@@ -310,11 +310,11 @@ internal static class Check
         if (missing.Count > 0)
         {
             return ModuleRun.Refused<CommittedOutput>(CliCodes.NothingCommitted,
-                $"nothing to compare with: {EnglishList.Of([.. missing.Select(DiagnosticFormatter.PathAsShown)])} {(missing.Count == 1 ? "isn't" : "aren't")} there. Run haruspex generate, read what it writes, and commit it.");
+                $"nothing to compare with: {EnglishList.Of([.. missing.Select(f => DisplayPath.From(request.WorkingDirectory, f))])} {(missing.Count == 1 ? "isn't" : "aren't")} there. Run haruspex generate, read what it writes, and commit it.");
         }
 
         var at = new FileLocation(module.IrPath);
-        var emitted = EnglishList.Of([.. module.Files.Select(f => DiagnosticFormatter.PathAsShown(module.PathOf(f)))]);
+        var emitted = EnglishList.Of([.. module.Files.Select(f => DisplayPath.From(request.WorkingDirectory, module.PathOf(f)))]);
         return earlier.Ir switch
         {
             EarlierIr.Readable { Document: var document } => new Succeeded<CommittedOutput>(new CommittedOutput(document, [.. earlier.Files.OfType<string>()], (EarlierList.Readable)earlier.List)),

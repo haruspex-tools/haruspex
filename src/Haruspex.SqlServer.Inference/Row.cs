@@ -34,6 +34,9 @@ internal sealed record Row(EquatableArray<RowColumn> Columns, UnknownShape? Unli
     /// <summary>Whether a subquery or a function call may repeat its rows (<see cref="Cardinality.RepeatedBySubquery"/>), so that no key of what it reads is one of its own.</summary>
     public bool Repeated { get; init; }
 
+    /// <summary>Whether the query never returns a row, for the same warning alone (<see cref="Cardinality.GivesNoRow"/>).</summary>
+    public bool GivesNoRow { get; init; }
+
     /// <summary>Whether it always has a row: exactly one, or one that a scan may repeat, which takes none away.</summary>
     public bool AtLeastOne
     {
@@ -74,8 +77,8 @@ internal sealed record Row(EquatableArray<RowColumn> Columns, UnknownShape? Unli
 
     /// <summary>
     /// Whether <c>FOR JSON … WITHOUT_ARRAY_WRAPPER</c> over the query may write several objects, for the warning that says so
-    /// (<see cref="SeveralObjects"/>); no claim rests on it. False for a query without that clause. A set operation's row leaves it null: its
-    /// <see cref="Rows"/> say it.
+    /// (<see cref="SeveralObjects"/>); no claim rests on it. False for a query without that clause. A set operation's row leaves it null, where its
+    /// <see cref="Rows"/> say it: it is false where they don't, since a query of it never returns a row.
     /// </summary>
     public bool? Several { get; init; }
 

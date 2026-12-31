@@ -328,7 +328,7 @@ export type OrderCardCard = z.infer<typeof OrderCardCardSchema>
 export const OrderCardRowSchema = z.object({
   /**
    * A string holding JSON, checked against the schema inside.
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Why: haruspex explain shop.order_card card
    */
   card: jsonText(() => OrderCardCardSchema).nullable(),

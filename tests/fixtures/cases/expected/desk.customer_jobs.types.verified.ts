@@ -23,7 +23,7 @@ export interface CustomerJobsRow {
   jobs: string
   /**
    * JSON text, which parses to CustomerJobsJobIds[].
-   * May be null: COALESCE or an inline function reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is read a second time after it was tested, and may then be null (read-twice).
    * Why: haruspex explain desk.customer_jobs job_ids
    */
   job_ids: string | null

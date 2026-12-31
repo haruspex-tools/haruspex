@@ -120,18 +120,8 @@ internal sealed partial class Typer
     /// <param name="atOnce">Whether the server combines them in one step (<see cref="CombinedAtOnce"/>).</param>
     private Row Combine(List<Row> rows, List<BinaryQueryExpression> operators, SourceLocation at, bool atOnce)
     {
-        if (rows.FirstOrDefault(r => r.Unlisted is not null) is { } unlisted)
-            return new Row([], unlisted.Unlisted) { FirstReadsNoTable = ReadsNoTable(rows[0]), Named = rows[0] is { Columns: { Count: > 0 } first } ? first : rows[0].Named, MayRepeatName = rows[0].MayRepeatName };
-        var count = rows[0].Columns.Count;
-        if (rows.Any(r => r.Columns.Count != count))
-        {
-            // SQL Server refuses it (205), so the procedure is never created; nothing to describe.
-            var refused = Value.Unknown(Unsupported(IrUnknownReason.Refused, "The queries of this set operation list different numbers of columns, which SQL Server refuses.", at));
-            return new Row([.. rows[0].Columns.Select(c => c with { Value = refused, Origin = null, Description = null, Bare = null })], null) { FirstReadsNoTable = ReadsNoTable(rows[0]) };
-        }
-
         // Regroup: INTERSECT first, then UNION and EXCEPT left to right. Each node says which queries' values come out of it.
-        var nodes = Enumerable.Range(0, rows.Count).Select(i => new SetNode([i], null, null, false, rows[i].Rows)).ToList();
+        var nodes = Enumerable.Range(0, rows.Count).Select(i => new SetNode([i], null, null, false, rows[i].Rows) { GivesNoRow = rows[i].GivesNoRow, CommittedRows = rows[i].CommittedRows }).ToList();
         var pending = operators.Select(o => new SetKind(o.BinaryQueryExpressionType, o.All)).ToList();
         for (var i = 0; i < pending.Count;)
         {
@@ -150,6 +140,18 @@ internal sealed partial class Typer
         var node = nodes[0];
         for (var i = 0; i < pending.Count; i++)
             node = Join(node, nodes[i + 1], pending[i]);
+
+        // A query that never returns a row leaves the other's to count, which the warning HAR2111 does by those read committed.
+        bool? several = rows.Any(r => r.GivesNoRow) && (node.GivesNoRow || node.CommittedRows != IrCardinality.Many) ? false : null;
+        if (rows.FirstOrDefault(r => r.Unlisted is not null) is { } unlisted)
+            return new Row([], unlisted.Unlisted) { FirstReadsNoTable = ReadsNoTable(rows[0]), Named = rows[0] is { Columns: { Count: > 0 } first } ? first : rows[0].Named, MayRepeatName = rows[0].MayRepeatName, GivesNoRow = node.GivesNoRow, Several = several };
+        var count = rows[0].Columns.Count;
+        if (rows.Any(r => r.Columns.Count != count))
+        {
+            // SQL Server refuses it (205), so the procedure is never created; nothing to describe.
+            var refused = Value.Unknown(Unsupported(IrUnknownReason.Refused, "The queries of this set operation list different numbers of columns, which SQL Server refuses.", at));
+            return new Row([.. rows[0].Columns.Select(c => c with { Value = refused, Origin = null, Description = null, Bare = null })], null) { FirstReadsNoTable = ReadsNoTable(rows[0]) };
+        }
 
         var columns = new List<RowColumn>();
         for (var c = 0; c < count; c++)
@@ -180,7 +182,7 @@ internal sealed partial class Typer
             });
         }
 
-        return new Row([.. columns], null, node.Rows) { LookedUp = rows.Max(r => r.LookedUp), LookedUpInTest = rows.Max(r => r.LookedUpInTest), FirstReadsNoTable = ReadsNoTable(rows[0]) };
+        return new Row([.. columns], null, node.Rows) { LookedUp = rows.Max(r => r.LookedUp), LookedUpInTest = rows.Max(r => r.LookedUpInTest), FirstReadsNoTable = ReadsNoTable(rows[0]), GivesNoRow = node.GivesNoRow, Several = several };
     }
 
     /// <summary>
@@ -191,6 +193,12 @@ internal sealed partial class Typer
     {
         /// <summary>The operation; null for a query.</summary>
         public SetKind? Kind { get; init; }
+
+        /// <summary>Whether it never returns a row (<see cref="Row.GivesNoRow"/>).</summary>
+        public bool GivesNoRow { get; init; }
+
+        /// <summary>How many rows it returns were every one read committed (<see cref="Row.CommittedRows"/>), a side that never returns one left out.</summary>
+        public IrCardinality CommittedRows { get; init; } = IrCardinality.Many;
 
         /// <summary>The right side of an <c>EXCEPT</c>, none of whose values come out.</summary>
         public SetNode? Removed { get; init; }
@@ -227,9 +235,19 @@ internal sealed partial class Typer
 
     private static SetNode Join(SetNode left, SetNode right, SetKind kind) => kind.Type switch
     {
-        BinaryQueryExpressionType.Intersect => new SetNode(left.Out, left, right, true, left.Rows != IrCardinality.Many || right.Rows != IrCardinality.Many ? IrCardinality.AtMostOne : IrCardinality.Many) { Kind = kind },
-        BinaryQueryExpressionType.Except => new SetNode(left.Out, left, null, false, left.Rows != IrCardinality.Many ? IrCardinality.AtMostOne : IrCardinality.Many) { Kind = kind, Removed = right },
-        _ => new SetNode([.. left.Out, .. right.Out], left, right, false, IrCardinality.Many) { Kind = kind },
+        BinaryQueryExpressionType.Intersect => new SetNode(left.Out, left, right, true, left.Rows != IrCardinality.Many || right.Rows != IrCardinality.Many ? IrCardinality.AtMostOne : IrCardinality.Many)
+        {
+            Kind = kind,
+            GivesNoRow = left.GivesNoRow || right.GivesNoRow,
+            CommittedRows = left.CommittedRows != IrCardinality.Many || right.CommittedRows != IrCardinality.Many ? IrCardinality.AtMostOne : IrCardinality.Many,
+        },
+        BinaryQueryExpressionType.Except => new SetNode(left.Out, left, null, false, left.Rows != IrCardinality.Many ? IrCardinality.AtMostOne : IrCardinality.Many) { Kind = kind, Removed = right, GivesNoRow = left.GivesNoRow, CommittedRows = left.CommittedRows },
+        _ => new SetNode([.. left.Out, .. right.Out], left, right, false, IrCardinality.Many)
+        {
+            Kind = kind,
+            GivesNoRow = left.GivesNoRow && right.GivesNoRow,
+            CommittedRows = left.GivesNoRow ? right.CommittedRows : right.GivesNoRow ? left.CommittedRows : IrCardinality.Many,
+        },
     };
 
     /// <summary>What the last step of a set operation combines for one of its columns, and which queries make that depend on folding.</summary>
