@@ -253,7 +253,10 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         }
 
         var meaning = Used(parts, Meaning(parts, name));
-        var isSystems = parts is { Server: null, Database: null }
+
+        // A built-in rowset function's name that the project's object answers to is settled already (OwnRowsetFunctions), and a write's direct target is never SQL Server's own.
+        var isProjects = name is RowsetName || (targets.Contains(call) && BuiltInFunctions.Named(parts.Name, FunctionForm.Rowset) is { } function && RowsetFunctions.LevelOf(function) is not null);
+        var isSystems = !isProjects && parts is { Server: null, Database: null }
             && (parts.Schema is { } schema ? SystemViews.IsSystemSchema(schema, Model.Names) : NamingFunctions.IsListed(parts.Name) || IsServersFunction(parts));
         if (isSystems)
         {
@@ -268,8 +271,27 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         }
 
         ofSources.Add((names.Count, call));
-        Object(name, NameUse.Executes, isSure: !isSystems || parts.Schema is not null);
+        Object(name, NameUse.Executes, isSure: name is not RowsetName { Unsettled: not null } && (!isSystems || parts.Schema is not null));
         Elsewhere(parts, name);
+    }
+
+    /// <summary>
+    /// A call that the parser reads as a built-in rowset function's. Below the compatibility level that has it, the server runs whatever has the name; one that the project has is an ordinary
+    /// call by now (<see cref="OwnRowsetFunctions"/>), so what runs here isn't in the project.
+    /// </summary>
+    /// <param name="call">The call.</param>
+    /// <param name="function">The function's name, where the parser keeps it.</param>
+    public void Source(TableReference call, Identifier? function)
+    {
+        if (OwnRowsetFunctions.Called(call) is not { } builtIn || !(Model.CompatibilityLevel < RowsetFunctions.LevelOf(builtIn)))
+        {
+            BuiltIn(function);
+            return;
+        }
+
+        var parts = new NameParts(null, null, null, OwnRowsetFunctions.Written(call));
+        ofSources.Add((names.Count, call));
+        Add(parts, call, NameUse.Executes, WriteOperations.None, Meaning(parts, call));
     }
 
     /// <summary>One of the server's own functions, which may take a name or SQL in a string.</summary>

@@ -1,6 +1,7 @@
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference;
 
@@ -73,6 +74,7 @@ public static class IrInference
         parameters ??= [];
         functions ??= [];
         assumed ??= Assumptions.None;
+        OwnRowsetFunctions.Settle(model, queries);
         var warnings = new List<Diagnostic>();
         var summaries = new Summaries(model, declarations, warnings, session, columns, endpoints, parameters, functions, queries, assumed) { CalledDeclarations = called ?? new() };
 
@@ -185,6 +187,7 @@ public static class IrInference
         ArgumentNullException.ThrowIfNull(column);
         if (model.FindReadable(view) is not View found)
             return [];
+        OwnRowsetFunctions.Settle(model);
         var read = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], [], [], [], Assumptions.None).View(found, default, found.Span);
         var index = read.Names?.ToList().FindIndex(n => NameComparison.Folds(n, column)) ?? -1;
         return index >= 0 && read.From is { } from && index < from.Count ? [.. from[index].Select(c => c.Column).Distinct(StringComparer.Ordinal)] : [];

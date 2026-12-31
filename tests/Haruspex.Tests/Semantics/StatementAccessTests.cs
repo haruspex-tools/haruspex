@@ -143,11 +143,11 @@ public class StatementAccessTests
     };
 
     // Rows ScriptDom's parser for SQL Server 2025 never makes, or that can't be written in a test's script; and the functions it knows by name in FROM, none of
-    // which takes a name in a string.
+    // which takes a name in a string. What a call of one of those does below the level that has it is in ObjectGraphTests, since only the level says it.
     private static readonly HashSet<string> NotParsed =
         ["AlterTableAddClusterByStatement", "CreateSemanticIndexStatement", "CreateExternalFunctionStatement", "AlterExternalFunctionStatement", "CreateOrAlterExternalFunctionStatement",
          "TSqlStatementSnippet", "SelectStatementSnippet", "CreateExternalStreamingJobStatement", "InternalOpenRowset", "OpenRowsetCosmos",
-         "GlobalFunctionTableReference"];
+         "GlobalFunctionTableReference", "OpenJsonTableReference"];
 
     [Fact]
     public void Every_statement_and_table_source_has_a_row_and_every_row_is_of_one()

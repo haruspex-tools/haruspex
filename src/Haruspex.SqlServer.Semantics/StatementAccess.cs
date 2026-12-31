@@ -289,7 +289,8 @@ internal static class StatementAccess
         Module<ChangeTableVersionTableReference>("reads a table's changes", (n, s) => n.Object(s.Target, NameUse.Reads)),
         Module<OpenXmlTableReference>("may take its columns from a table", (n, s) => n.Object(s.TableName, NameUse.References, allColumns: true)),
         Module<BuiltInFunctionTableReference>("runs one of the server's functions", (n, s) => n.BuiltIn(s.Name)),
-        Module<GlobalFunctionTableReference>("runs one of the server's functions", (n, s) => n.BuiltIn(s.Name)),
+        Module<GlobalFunctionTableReference>("runs one of the server's functions, or below the level that has it another of its name", (n, s) => n.Source(s, s.Name)),
+        Module<OpenJsonTableReference>("runs one of the server's functions, or below the level that has it another of its name", (n, s) => n.Source(s, null)),
         Module<OpenQueryTableReference>("runs a query on another server", (n, s) => n.Unfollowed(UnfollowedReason.RunsElsewhere, "OPENQUERY", s, s.LinkedServer)),
         Module<OpenRowsetTableReference>("reads another server, by an object's name or a query", (n, s) =>
             n.Unfollowed(s.Object is null ? UnfollowedReason.RunsElsewhere : UnfollowedReason.ReadsElsewhere, "OPENROWSET", s, s.Object)),
@@ -302,7 +303,7 @@ internal static class StatementAccess
             typeof(QualifiedJoin), typeof(UnqualifiedJoin), typeof(JoinParenthesisTableReference), typeof(OdbcQualifiedJoinTableReference), typeof(UnpivotedTableReference),
             typeof(QueryDerivedTable), typeof(DataModificationTableReference), typeof(PredictTableReference), typeof(VectorSearchTableReference)),
         .. None("reads values, or a variable",
-            typeof(InlineDerivedTable), typeof(VariableTableReference), typeof(VariableMethodCallTableReference), typeof(OpenJsonTableReference),
+            typeof(InlineDerivedTable), typeof(VariableTableReference), typeof(VariableMethodCallTableReference),
             typeof(AIGenerateChunksTableReference), typeof(AIGenerateFixedChunksTableReference)),
     ]);
 

@@ -85,7 +85,9 @@ So a statement that uses a construct the database's level is known to refuse has
 construct needs and the error the server raises
 ([decision 0231](decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)). A
 rowset function the level doesn't find (208) fails the statement when it runs, so a call ends there, and one whose every path
-reaches it returns nothing: *fails when run*. A view or inline function over one is refused, and is unknown and warned of. One the
+reaches it returns nothing: *fails when run*. A view or inline function over one is refused, and is unknown and warned of. Where the
+project has a function of that name, the server runs it instead, and haruspex reads it; where the level isn't known either, the call is unknown
+([decision 0294](decisions/0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md)). One the
 server refuses as it creates the module, `REGEXP_LIKE` and a `WINDOW` clause no `OVER` names among them, refuses the whole
 procedure, view or function: what reads it is unknown, and it is warned of
 ([decision 0232](decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)).

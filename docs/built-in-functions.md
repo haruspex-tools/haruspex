@@ -62,7 +62,7 @@ Some constructs need a compatibility level, and below it the server refuses them
 `Typer.LevelTable`, holds each one). At a level known to be below, from the project or the config file's `compatibilityLevel`,
 the construct is unknown (`unsupported-source`), and its reason names the level it needs, what gives the project's, the
 server's error, and what follows from it. At a level not known it is typed, since below its level the statement is an error,
-never other columns or values
+never other columns or values, unless the project has a function of its name
 ([decision 0231](decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)):
 
 - **Refused as the statement is compiled**, so a procedure, view or function that holds it cannot be created: `TRY_CONVERT`
@@ -74,8 +74,10 @@ never other columns or values
   `OPENJSON` and `STRING_SPLIT` below 130, `GENERATE_SERIES` below 160, and `REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE` below
   170. Wherever one stands, a view or inline function over it is unknown and gets HAR2109, and a call of any other module ends at
   the statement that holds it (`Typer.NotFound`; [decision
-  0232](decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)), unless the project
-  has a function of its name, which the server reads in its place.
+  0232](decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)), unless the name
+  finds an object of the project, which the server then runs in its place. Such a call is read as an ordinary call of the project's
+  function, and where the level isn't known it is unknown (`OwnRowsetFunctions`;
+  [decision 0294](decisions/0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md)).
 
 `Each_construct_the_level_table_names_is_refused_below_its_level_and_taken_from_it` checks every entry at every level. Nothing is
 typed from `REGEXP_LIKE`, refused below 170 (195), or from a `WINDOW` clause no `OVER` names, refused below 160 (102), so

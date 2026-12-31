@@ -188,6 +188,32 @@ public class OtherModulesTests
         Assert.Equal(!isAny, moves.Contains("apiary.move reads apiary.hive? through [$(Ledger)].dbo.post"));
     }
 
+    /// <summary>The other database's own level decides what its call by a built-in rowset function's name runs.</summary>
+    [Theory]
+    [InlineData("150", true)]
+    [InlineData("160", false)]
+    public void A_call_there_by_a_built_in_rowset_function_s_name_is_followed_below_its_level(string level, bool isFollowed)
+    {
+        const string Post = "CREATE PROCEDURE dbo.post AS SELECT s.id FROM generate_series(1, 2) AS s;";
+        const string Own = "CREATE FUNCTION dbo.generate_series (@a int, @b int) RETURNS TABLE AS RETURN SELECT h.id FROM apiary_db.apiary.hive AS h;\nGO\n";
+
+        Assert.Equal(isFollowed, AtLevel(level, Own + Post).Contains("apiary.move reads apiary.hive? through [$(Ledger)].dbo.post"));
+        Assert.DoesNotContain(Any, AtLevel(level, Own + Post));
+
+        // One that finds nothing there may run what its project doesn't have.
+        Assert.Equal(isFollowed, AtLevel(level, Post).Contains(Any));
+    }
+
+    private static IReadOnlyList<string> AtLevel(string level, string ledger)
+    {
+        using var dir = new TempDirectory();
+        dir.File("own/own.sqlproj", """<Project Sdk="Microsoft.Build.Sql/2.3.0"><ItemGroup><ProjectReference Include="../ledger/ledger.sqlproj" DatabaseSqlCmdVariable="Ledger" /></ItemGroup></Project>""");
+        dir.File("own/a.sql", Hives);
+        dir.File("ledger/ledger.sqlproj", $"""<Project Sdk="Microsoft.Build.Sql/2.3.0"><PropertyGroup><DSP>Microsoft.Data.Tools.Schema.Sql.Sql{level}DatabaseSchemaProvider</DSP></PropertyGroup></Project>""");
+        dir.File("ledger/a.sql", ledger);
+        return GraphText.From(ObjectGraph.Of(Model(dir)), "apiary.move");
+    }
+
     [Fact]
     public void Modules_that_call_each_other_are_followed_once() =>
         Assert.Equal(

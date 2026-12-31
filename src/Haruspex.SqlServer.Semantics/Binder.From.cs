@@ -566,6 +566,9 @@ public sealed partial class Binder
 
     private Callee Callee(SchemaObjectName name)
     {
+        // Where the compatibility level decides whether the name is SQL Server's own function's, and isn't known, neither is what runs.
+        if (name is RowsetName { Unsettled: { } unsettled })
+            return new AmbiguousCallee(name.BaseIdentifier.Value, []) { Why = unsettled };
         if (name.ServerIdentifier is not null || name.DatabaseIdentifier is not null)
             return new ForeignCallee();
         if (Model.ServerNames.Taking(name.SchemaIdentifier?.Value, name.BaseIdentifier.Value) is { } servers)

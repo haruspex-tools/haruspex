@@ -77,9 +77,9 @@ table, a CTE, what an `APPLY` reads or a subquery, isn't one it can name (observ
 is refused, in its place in the order beside a derived table's error, and any other module is created and fails at the
 statement when it runs, the statement's own results included; an `IF`'s or `WHILE`'s condition fails as its statement does
 (observed: `A_view_or_inline_function_over_a_rowset_the_level_lacks_is_refused_and_any_other_module_fails_when_it_reaches_it`,
-`Where_a_rowset_and_a_derived_table_are_refused_the_server_reports_one_first`). The server looks for the name in the default
-schema then, so a function of the project's of that name is read in its place, and nothing is refused (observed:
-`A_rowset_the_level_lacks_is_found_as_the_project_s_function_of_its_name`). In a view or inline function, a rowset function is
+`Where_a_rowset_and_a_derived_table_are_refused_the_server_reports_one_first`). The server looks for the name then as
+it does for any other, so a function of the project's that it finds is read in its place, and nothing is refused (observed:
+`A_rowset_the_level_lacks_is_found_as_the_project_s_function_of_its_name`; [decision 0294](0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md)). In a view or inline function, a rowset function is
 read with its own columns when the warning's rule asks whether everything the definition names is the project's, since one the
 level lacks is a refusal in its place; elsewhere it counts as a name that may be missing, as it defers its statement. One the
 level has is there, so whatever else refuses a procedure that reads it is warned of (observed:

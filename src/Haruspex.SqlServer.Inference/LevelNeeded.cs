@@ -3,7 +3,8 @@ namespace Haruspex.SqlServer.Inference;
 /// <summary>
 /// The least compatibility level that has a construct, and what SQL Server does with it below that level: a function, a clause of
 /// a call, a named window or a graph path aggregate. Below the level the construct is an error, never another value, so it is
-/// typed wherever the level isn't known, and unknown only at a level known to lack it (observed:
+/// typed wherever the level isn't known, and unknown only at a level known to lack it. A rowset function's name that the project's
+/// own function has too is an ordinary call there (<see cref="Semantics.OwnRowsetFunctions"/>), and no such construct (observed:
 /// Each_construct_the_level_table_names_is_refused_below_its_level_and_taken_from_it). Why:
 /// docs/decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md.
 /// </summary>

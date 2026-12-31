@@ -883,7 +883,8 @@ internal sealed partial class Typer
     /// <summary>
     /// Unknown, when the database's level is known and below the least level <paramref name="needs"/> names: the construct is an
     /// error there, so a type for it would describe a statement the database never runs. Null at any other level, and where the
-    /// level isn't known, since below its level the construct is an error, never another value (decision 0231).
+    /// level isn't known, since below its level the construct is an error, never another value (decision 0231): a rowset function's
+    /// name that the project's own function may answer to isn't read as the built-in's there (<see cref="OwnRowsetFunctions"/>).
     /// </summary>
     /// <param name="what">The construct, as SQL writes it.</param>
     /// <param name="needs">Its least level; null for every level.</param>

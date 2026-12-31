@@ -17,9 +17,11 @@ may give NULL, or else an unknown whose reason says that the versions differ. Th
    what can't exist without it, unless the project defines the name it lacks; and a known compatibility level of 170, which 2022 refuses. No claim uses either yet.
 4. **A construct that 2022 lacks stays typed**, as one that a compatibility level lacks does where the level isn't known
    ([decision 0067](0067-a-function-a-compatibility-level-lacks-is-unknown-only-at-a-level-known-to-lack-it.md)).
-   0067's reason is that the statement fails, so no answer comes back to break the claim. That is untrue where the project defines the name itself. Where the server
-   doesn't have a rowset function such as `GENERATE_SERIES` at the database's level, it runs the project's function of that name, seen on 2025, and what haruspex says of the
-   built-in's columns is wrong. That fault is there on 2025 today, isn't put right by this decision, and is to be corrected on its own.
+   0067's reason is that the statement fails, so no answer comes back to break the claim, unless the project defines the name itself. Where the server doesn't have a rowset
+   function such as `GENERATE_SERIES` at the database's level, it runs the project's function of that name, seen on 2022 and 2025. Then haruspex reads the project's function
+   at a level known to be lower, and claims nothing of the call where the level isn't known
+   ([decision 0294](0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md)). That holds for `REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE` too, which 2022
+   lacks at every level it has: they need 170.
 
 This doesn't say that haruspex supports 2022. [The versions page](../sql-server-versions.md) says what was observed there.
 

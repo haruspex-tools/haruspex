@@ -24,11 +24,14 @@ database of their own.
   result would describe a statement the project's database never runs: a claim about nothing, which reads as a claim about
   something.
 
-**Reason.** At a level that lacks the function, the statement is an error (208), never a result of other columns, so wherever a
-result comes back it has the columns typed here: typing it at an unknown level claims nothing the server can break. Where the
+**Reason.** At a level that lacks the function, the statement is an error (208), never a result of other columns, unless the project
+has a function of its own by that name, which the server then runs. So wherever a result comes back in a project without one, it has
+the columns typed here: typing it at an unknown level claims nothing the server can break. Where the
 project says its level lacks the function, the user is better told that than shown a result the database will never return.
 The two corpora read no `STRING_SPLIT` under a level below 130, so their figures don't move.
 
 **Extended** on 18 Dec 2026 by [decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md), to every construct a level refuses, with its table.
+
+**Corrected** on 30 Dec 2026 by [decision 0294](0294-a-built-in-rowset-function-s-name-is-the-project-s-below-its-level.md): this record said that the statement is never a result of other columns, which is false where the project has a function of the name.
 
 **See also:** [built-in functions](../built-in-functions.md), "`STRING_SPLIT`"; [decision 0047](0047-a-star-is-bound-against-the-tables-the-project-defines.md).

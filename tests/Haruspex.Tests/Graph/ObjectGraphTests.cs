@@ -55,6 +55,95 @@ public class ObjectGraphTests
             CREATE TRIGGER apiary.audit ON apiary.hive AFTER UPDATE AS INSERT INTO apiary.log (id) SELECT i.id FROM inserted AS i;
             """), "apiary.audit"));
 
+    [Theory]
+    [InlineData(150, "apiary.move executes dbo.generate_series")]
+    [InlineData(null, "apiary.move executes dbo.generate_series?")]
+    [InlineData(160, null)]
+    public void A_call_by_a_built_in_rowset_function_s_name_runs_the_project_s_where_the_level_lacks_the_built_in(int? level, string? edge) => Assert.Equal(
+        edge is null ? [] : [edge],
+        GraphText.From(ObjectGraph.Of(GraphText.Model(
+            """
+            CREATE FUNCTION dbo.generate_series (@a int, @b int) RETURNS TABLE AS RETURN SELECT 1 AS n;
+            GO
+            CREATE PROCEDURE apiary.move AS SELECT s.n FROM generate_series(1, 2) AS s;
+            """).WithDeclaredLevel(level)), "apiary.move"));
+
+    /// <summary>Below the level the server runs whatever has the name, so one made outside the project may run, as for any other call.</summary>
+    [Theory]
+    [InlineData("string_split", "N'a', N','", 130)]
+    [InlineData("openjson", "N'[]'", 130)]
+    [InlineData("generate_series", "1, 2", 160)]
+    [InlineData("regexp_matches", "N'a', N'a'", 170)]
+    [InlineData("regexp_split_to_table", "N'a', N'a'", 170)]
+    public void A_call_by_a_built_in_rowset_function_s_name_that_finds_nothing_below_its_level_is_said(string name, string arguments, int from)
+    {
+        IReadOnlyList<string> At(int? level, string called, string also = "") => GraphText.From(ObjectGraph.Of(GraphText.Model(
+            $"{also}CREATE PROCEDURE apiary.move AS SELECT s.id FROM {called}({arguments}) AS s;").WithDeclaredLevel(level)), "apiary.move");
+
+        Assert.Equal([$"! apiary.move missing-object any: apiary.{name}, dbo.{name}"], At(from - 10, name));
+        Assert.Equal(At(from - 10, "gen_plain").Select(l => l.Replace("gen_plain", name, StringComparison.Ordinal)), At(from - 10, name));
+        Assert.Empty(At(from, name));
+        Assert.Empty(At(null, name));
+
+        // Only another schema's, which the call doesn't find.
+        Assert.Equal(
+            [$"! apiary.move missing-object any: apiary.{name}, dbo.{name}"],
+            At(from - 10, name, $"CREATE FUNCTION yard.{name} (@a nvarchar(9), @b nvarchar(9)) RETURNS TABLE AS RETURN SELECT 1 AS id;\nGO\n"));
+    }
+
+    /// <summary>The model holds one definition of a name, and the graph reads each.</summary>
+    [Theory]
+    [InlineData(150, true)]
+    [InlineData(null, true)]
+    [InlineData(160, false)]
+    public void Each_definition_s_call_by_a_built_in_rowset_function_s_name_runs_the_project_s(int? level, bool isThere)
+    {
+        const string Calls = "PROCEDURE apiary.move AS SELECT s.n FROM generate_series(1, 2) AS s;";
+        const string Other = "PROCEDURE apiary.move AS SELECT 1 AS n;";
+        foreach (var (first, second) in new[] { (Calls, Other), (Other, Calls) })
+        {
+            var edges = GraphText.From(ObjectGraph.Of(GraphText.Model(
+                ("a.sql", $"CREATE FUNCTION dbo.generate_series (@a int, @b int) RETURNS TABLE AS RETURN SELECT 1 AS n;\nGO\nCREATE {first}"),
+                ("b.sql", "ALTER " + second)).WithDeclaredLevel(level)), "apiary.move");
+
+            Assert.Equal(isThere, edges.Contains("apiary.move executes dbo.generate_series?"));
+        }
+    }
+
+    [Theory]
+    [InlineData(150, true)]
+    [InlineData(null, true)]
+    [InlineData(160, false)]
+    public void A_function_that_only_a_deployment_script_makes_may_run_for_a_built_in_rowset_function_s_name(int? level, bool isThere)
+    {
+        using var dir = new TempDirectory();
+        dir.File("own.sqlproj", "<Project Sdk=\"Microsoft.Build.Sql/2.3.0\"><ItemGroup><PostDeploy Include=\"post.sql\" /></ItemGroup></Project>");
+        dir.File("post.sql", "CREATE FUNCTION dbo.generate_series (@a int, @b int) RETURNS TABLE AS RETURN SELECT 1 AS n;");
+        dir.File("a.sql", "CREATE PROCEDURE apiary.move AS SELECT s.n FROM generate_series(1, 2) AS s;");
+        var model = SqlProjectReader.Read(Path.Combine(dir.Path, "own.sqlproj"), statements: true).Model;
+
+        var edges = GraphText.From(ObjectGraph.Of(model.WithLevel(level)), "apiary.move");
+
+        Assert.Equal(isThere, edges.Contains("apiary.move executes dbo.generate_series?"));
+    }
+
+    [Theory]
+    [InlineData(150)]
+    [InlineData(170)]
+    [InlineData(null)]
+    public void A_write_to_a_built_in_rowset_function_s_name_writes_the_project_s_at_every_level(int? level)
+    {
+        IReadOnlyList<string> Of(string name) => GraphText.From(ObjectGraph.Of(GraphText.Model(
+            $"""
+            CREATE FUNCTION dbo.generate_series (@a int, @b int) RETURNS TABLE AS RETURN SELECT h.id FROM apiary.hive AS h;
+            GO
+            CREATE PROCEDURE apiary.move AS DELETE FROM {name}(1, 2);
+            """).WithDeclaredLevel(level)), "apiary.move");
+
+        Assert.Contains("apiary.move writes (delete) dbo.generate_series", Of("generate_series"));
+        Assert.Equal(Of("dbo.generate_series"), Of("generate_series"));
+    }
+
     [Fact]
     public void A_missing_name_that_is_run_may_concern_any_object() => Assert.Equal(
         [

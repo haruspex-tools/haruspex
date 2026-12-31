@@ -1,5 +1,6 @@
 using Haruspex.GraphDocument;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Graph;
 
@@ -22,6 +23,7 @@ public static class ObjectGraph
     public static DependencyGraph Of(DatabaseModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
+        OwnRowsetFunctions.Settle(model);
         return new GraphBuilder(model, OtherModules.OnServer(model, model)).Build();
     }
 }
