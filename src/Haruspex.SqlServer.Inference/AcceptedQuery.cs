@@ -11,7 +11,8 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="queries">What reads the module.</param>
 /// <param name="query">The query.</param>
 /// <param name="around">The query it stands in, whose columns it may read too; null for none.</param>
-internal sealed class AcceptedQuery(AcceptedQueries queries, BoundSpecification query, AcceptedQuery? around) : IExpressionPlace
+/// <param name="isValue">Whether it stands in an expression, whose other strings may meet its columns.</param>
+internal sealed class AcceptedQuery(AcceptedQueries queries, BoundSpecification query, AcceptedQuery? around, bool isValue) : IExpressionPlace
 {
     private static readonly BuiltInFunction[] Aggregates = [AggregateFunctions.Count, AggregateFunctions.CountBig, AggregateFunctions.Sum, AggregateFunctions.Avg, AggregateFunctions.Min, AggregateFunctions.Max];
     private static readonly BuiltInFunction[] Rankings = [WindowFunctions.RowNumber, WindowFunctions.Rank, WindowFunctions.DenseRank];
@@ -46,12 +47,20 @@ internal sealed class AcceptedQuery(AcceptedQueries queries, BoundSpecification 
     {
         var written = query.Query;
         return written is { ForClause: null, WindowClause: null } && IsLiteral(written.TopRowFilter) && IsPaged(written) && AreAccepted(written.FromClause)
-            && (written.WhereClause is null or { Cursor: null, SearchCondition: not null }) && (written.WhereClause is null || Within(scope).IsAccepted(written.WhereClause.SearchCondition))
+            && (written.WhereClause is null or { Cursor: null, SearchCondition: not null }) && (written.WhereClause is null || IsHeld(written.WhereClause.SearchCondition, Within(scope)))
             && IsGrouped(written) && IsSelected(written) && IsSorted(written);
     }
 
     /// <summary>What reads an expression of this query, in <paramref name="read"/>.</summary>
     private AcceptedExpressions Within(QueryScope read) => new(queries.Types, queries.Model, queries.Binder, read, this);
+
+    /// <summary>Whether a condition is accepted, each it joins with <c>AND</c> by itself, since no string of one meets another's.</summary>
+    private bool IsHeld(BooleanExpression condition, AcceptedExpressions here) => condition switch
+    {
+        BooleanParenthesisExpression inner => IsHeld(inner.Expression, here),
+        BooleanBinaryExpression { BinaryExpressionType: BooleanBinaryExpressionType.And } both => IsHeld(both.FirstExpression, here) && IsHeld(both.SecondExpression, here),
+        _ => queries.Alone(() => here.IsAccepted(condition)),
+    };
 
     /// <summary>Whether a <c>TOP</c> is of a whole number, written out.</summary>
     private static bool IsLiteral(TopRowFilter? top) => top is null || (top is { Percent: false, WithTies: false } && Inner(top.Expression) is IntegerLiteral);
@@ -72,12 +81,12 @@ internal sealed class AcceptedQuery(AcceptedQueries queries, BoundSpecification 
 
     private bool IsAccepted(TableReference reference) => reference switch
     {
-        QualifiedJoin { JoinHint: JoinHint.None } join => IsAccepted(join.FirstTableReference) && IsAccepted(join.SecondTableReference) && Within(scope.Under(join)).IsAccepted(join.SearchCondition),
+        QualifiedJoin { JoinHint: JoinHint.None } join => IsAccepted(join.FirstTableReference) && IsAccepted(join.SecondTableReference) && IsHeld(join.SearchCondition, Within(scope.Under(join))),
         UnqualifiedJoin { UnqualifiedJoinType: UnqualifiedJoinType.CrossJoin or UnqualifiedJoinType.CrossApply or UnqualifiedJoinType.OuterApply } join =>
             IsAccepted(join.FirstTableReference) && IsAccepted(join.SecondTableReference),
         JoinParenthesisTableReference parenthesis => IsAccepted(parenthesis.Join),
         NamedTableReference named => IsAccepted(named),
-        QueryDerivedTable => Relation(reference) is DerivedTable derived && queries.AreNamed(derived.Columns) && queries.IsAccepted(derived.Query, this),
+        QueryDerivedTable => Relation(reference) is DerivedTable derived && queries.AreNamed(derived.Columns) && queries.Alone(() => queries.IsAccepted(derived.Query, this)),
         SchemaObjectFunctionTableReference call => Relation(reference) is TableFunctionCall { Callee: KnownCallee { Function: InlineFunction function } } called && IsAccepted(call, function, called.Arguments),
         _ => false,
     };
@@ -108,7 +117,7 @@ internal sealed class AcceptedQuery(AcceptedQueries queries, BoundSpecification 
         if (call is not { ForPath: false, Columns.Count: 0, SchemaObject.Count: 2 } || (queries.IsBound && !function.Options.IsSchemaBound) || call.Parameters.Count != function.Parameters.Count)
             return false;
         var given = Within(arguments);
-        return call.Parameters.Zip(function.Parameters).All(p => given.IsAccepted(p.First) && AcceptedExpressions.Converts(given.TypeOf(p.First), queries.Types.Of(p.Second.Type)));
+        return call.Parameters.Zip(function.Parameters).All(p => queries.Alone(() => given.IsAccepted(p.First)) && AcceptedExpressions.Converts(given.TypeOf(p.First), queries.Types.Of(p.Second.Type)));
     }
 
     // ---- clauses -----------------------------------------------------------------------------------------------------------
@@ -132,7 +141,7 @@ internal sealed class AcceptedQuery(AcceptedQueries queries, BoundSpecification 
         if (written.GroupByClause is not null || written.HavingClause is not null || CallsAggregate.In(written))
             groups = by;
         mayAggregate = true;
-        return written.HavingClause is null || Within(scope).IsAccepted(written.HavingClause.SearchCondition);
+        return written.HavingClause is null || IsHeld(written.HavingClause.SearchCondition, Within(scope));
     }
 
     private bool IsSelected(QuerySpecification written)
@@ -143,7 +152,7 @@ internal sealed class AcceptedQuery(AcceptedQueries queries, BoundSpecification 
         {
             switch (element)
             {
-                case SelectScalarExpression { Expression: var value } when Within(scope) is var here && here.IsAccepted(value) && (!isDistinct || (here.TypeOf(value) is { } type && (type.Type is null || AcceptedExpressions.IsPlain(type)))):
+                case SelectScalarExpression { Expression: var value } when Within(scope) is var here && queries.Alone(() => here.IsAccepted(value), unless: isValue) && (!isDistinct || (here.TypeOf(value) is { } type && (type.Type is null || AcceptedExpressions.IsPlain(type)))):
                     break;
                 case SelectStarExpression star when groups is null && !queries.IsBound && queries.Binder.Star(star, scope) is ExpandedStar { Columns: { Count: > 0 } columns } && columns.All(c => ColumnRead.Of(c.Column) is { } read && IsOwn(read.Source))
                     && (!isDistinct || queries.Types.Starred(star, scope, queries.Binder)?.All(t => t is not null && AcceptedExpressions.IsPlain(t)) == true):
@@ -191,7 +200,7 @@ internal sealed class AcceptedQuery(AcceptedQueries queries, BoundSpecification 
 
     /// <summary>The column that is read to be sorted or grouped by, of a type the server compares; null where either is in doubt.</summary>
     private ColumnRead? Compared(ColumnReferenceExpression column) =>
-        Within(scope) is var here && here.IsAccepted(column) && here.TypeOf(column) is { Type: not null } type && AcceptedExpressions.IsPlain(type) ? ColumnRead.Of(queries.Binder.Resolve(column, scope)) : null;
+        Within(scope) is var here && queries.Alone(() => here.IsAccepted(column)) && here.TypeOf(column) is { Type: not null } type && AcceptedExpressions.IsPlain(type) ? ColumnRead.Of(queries.Binder.Resolve(column, scope)) : null;
 
     // ---- what an expression holds ------------------------------------------------------------------------------------------
 
@@ -210,7 +219,7 @@ internal sealed class AcceptedQuery(AcceptedQueries queries, BoundSpecification 
         if (inAggregate)
             return false;
         var bound = queries.Binder.Bind(subquery.QueryExpression, scope, scope.Names);
-        return (!ofOneColumn || bound.Names is { Count: 1 }) && queries.IsAccepted(bound, this);
+        return (!ofOneColumn || bound.Names is { Count: 1 }) && queries.IsAccepted(bound, this, isValue: true);
     }
 
     /// <inheritdoc/>

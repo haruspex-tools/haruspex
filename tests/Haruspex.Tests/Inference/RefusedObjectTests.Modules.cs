@@ -16,13 +16,14 @@ public partial class RefusedObjectTests
     [MemberData(nameof(ModuleFormsRead))]
     public void So_it_is_where_nothing_names_the_database_s_collation(string sql) => AssertWarnedOnlyOverACreatedModule(sql, null);
 
-    // Beside a column whose COLLATE names one, whether the two differ depends on the database's.
+    // Where it meets a column whose COLLATE names one, whether the two differ depends on the database's.
     [Theory]
     [InlineData("SELECT t.s AS k FROM dbo.t AS t WHERE t.s = t.s", true)]
     [InlineData("SELECT t.s AS k FROM dbo.t AS t UNION SELECT m.b FROM dbo.mix AS m", true)]
+    [InlineData("SELECT t.s, c.a FROM dbo.t AS t CROSS JOIN dbo.co AS c", true)]
     [InlineData("SELECT t.s AS k FROM dbo.t AS t JOIN dbo.co AS c ON c.a = t.s", false)]
     [InlineData("SELECT t.s AS k FROM dbo.t AS t EXCEPT SELECT c.a FROM dbo.co AS c", false)]
-    public void Where_nothing_names_it_a_view_is_there_only_if_all_its_strings_have_it(string query, bool warned)
+    public void Where_nothing_names_it_a_view_is_there_only_if_the_strings_that_meet_have_it(string query, bool warned)
     {
         var definitions = string.Join("\nGO\n", [.. ModuleForms.Before, $"CREATE VIEW dbo.v AS {query}"]);
         var (outcome, reader) = InKind("procedure", "", "SELECT 5 AS z FROM dbo.v AS q CROSS JOIN (SELECT 1) AS d", null, 170, definitions);

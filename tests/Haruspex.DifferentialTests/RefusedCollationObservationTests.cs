@@ -46,7 +46,11 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
         GO
         CREATE VIEW dbo.doubted AS SELECT id, a, 'x' AS l, k COLLATE Latin1_General_CI_AI AS e, k + 'x' AS kx FROM dbo.t;
         GO
-        CREATE FUNCTION dbo.doubted_inline(@x varchar(9)) RETURNS TABLE AS RETURN SELECT @x AS p, a, k FROM dbo.t;
+        CREATE FUNCTION dbo.doubted_inline(@x varchar(9)) RETURNS TABLE AS RETURN SELECT @x AS p, a, k + 'x' AS kx, k COLLATE Latin1_General_CI_AI AS e FROM dbo.t;
+        GO
+        CREATE FUNCTION dbo.listed_inline(@x varchar(9)) RETURNS TABLE AS RETURN SELECT @x AS p, a, k FROM dbo.t;
+        GO
+        CREATE VIEW dbo.listed AS SELECT a, k FROM dbo.t;
         GO
         CREATE FUNCTION dbo.doubted_table() RETURNS @r TABLE (a varchar(9) COLLATE Latin1_General_CI_AI, d varchar(9)) AS BEGIN RETURN END;
         """;
@@ -410,6 +414,22 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
     /// <summary>Strings of each strength, for the three of a <c>LIKE</c> with an <c>ESCAPE</c>.</summary>
     private static readonly string[] LikeStrings =
         ["t.a", "t.k", "t.d", "t.n", "'x'", "N'x'", "t.a COLLATE Latin1_General_BIN", "'x' COLLATE Latin1_General_CS_AS", "CONCAT(t.a, t.k)", "(t.a + t.n)"];
+
+    [Theory]
+    [InlineData("468", "SELECT 1 AS r FROM dbo.t AS t CROSS JOIN dbo.listed_inline('x') AS o WHERE t.k = o.a;")]
+    [InlineData("468", "SELECT 1 AS r FROM dbo.listed AS o WHERE o.k = o.a;")]
+    [InlineData(null, "SELECT 1 AS r FROM dbo.t AS t CROSS JOIN dbo.listed AS o WHERE t.k = o.k AND t.a = o.a;")]
+    public async Task What_lists_strings_of_two_collations_by_name_is_read_as_surely_created(string? error, string statement)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(Collation);
+        foreach (var batch in Schema.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        Assert.Equal(error, await RefusedModules.FirstError(session, $"CREATE PROCEDURE dbo.p0 AS {statement}", token));
+        Assert.Equal(error, RefusedModules.Warned(Schema, [$"CREATE PROCEDURE dbo.p0 AS {statement}"], 170).GetValueOrDefault("dbo.p0"));
+    }
 
     [Theory]
     [InlineData("468", "SELECT 1 AS r FROM dbo.t AS t CROSS JOIN dbo.doubted AS o WHERE t.k = t.a;")]

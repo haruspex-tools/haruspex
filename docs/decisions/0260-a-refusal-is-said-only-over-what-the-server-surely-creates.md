@@ -17,9 +17,10 @@ haruspex doesn't check: 90 of those tried, from a call with too many arguments (
 other form is a doubt.
 
 - A view or inline function counts where its query, its expressions and its options are all of forms seen to be created (`AcceptedQueries`, `AcceptedQuery`,
-  `AcceptedExpressions`), everything it names is surely there, its strings have one collation, its schema is there, its name is free and its script surely leaves it.
-- Columns that take the database's collation have one between them, whatever it is, so a view that reads them counts where the settings name no `collation` too. A column with a `COLLATE` of its own
-  beside one of those is a doubt.
+  `AcceptedExpressions`), everything it names is surely there, its strings that meet have one collation, its schema is there, its name is free and its script surely leaves it.
+- One collation is wanted only of strings that can meet, so a view that lists two columns of two collations counts ([decision 0304](0304-a-claim-covers-only-the-strings-calls-and-names-that-meet.md)).
+- Columns that take the database's collation have one between them, whatever it is, so a view that reads them counts where the settings name no `collation` too. One that meets
+  a column with a `COLLATE` of its own is a doubt.
 - Views and inline functions more than 32 deep in each other don't count. The server creates 33 and more, but refuses a procedure over them for their number (217).
 - A name that the server takes only in brackets, `regexp_like` at 170 or one with a character past U+FFFF, is a doubt, in brackets or not where the text isn't at hand.
 - A scalar or multi-statement function never counts. Its body holds statements, and what each may not do in a function (443, 444, 455) would be a list of its own.
