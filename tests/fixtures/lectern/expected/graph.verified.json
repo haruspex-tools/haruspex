@@ -9,6 +9,7 @@
       "id": "object:library.all_books",
       "kind": "procedure",
       "name": "library.all_books",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/all_books.sql:1:1"
@@ -19,6 +20,7 @@
       "id": "object:library.book",
       "kind": "table",
       "name": "library.book",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/book.sql:1:1"
@@ -29,6 +31,7 @@
       "id": "object:library.books_json",
       "kind": "procedure",
       "name": "library.books_json",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/books_json.sql:1:1"
@@ -39,6 +42,7 @@
       "id": "object:library.find_book",
       "kind": "procedure",
       "name": "library.find_book",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/find_book.sql:1:1"
@@ -49,6 +53,7 @@
       "id": "object:library.on_shelf",
       "kind": "procedure",
       "name": "library.on_shelf",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/on_shelf.sql:1:1"
@@ -59,6 +64,7 @@
       "id": "object:library.reader",
       "kind": "table",
       "name": "library.reader",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/reader.sql:1:1"
@@ -69,6 +75,7 @@
       "id": "object:library.shelf",
       "kind": "view",
       "name": "library.shelf",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/shelf.sql:1:1"
@@ -79,6 +86,7 @@
       "id": "object:library.title_or_name",
       "kind": "procedure",
       "name": "library.title_or_name",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/title_or_name.sql:1:1"

@@ -9,6 +9,7 @@
       "id": "object:rink.booking",
       "kind": "table",
       "name": "rink.booking",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/booking.sql:1:1"
@@ -19,6 +20,7 @@
       "id": "object:rink.busy_people",
       "kind": "procedure",
       "name": "rink.busy_people",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/busy_people.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:rink.contacts",
       "kind": "view",
       "name": "rink.contacts",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/contacts.sql:2:1"
@@ -39,6 +42,7 @@
       "id": "object:rink.counts",
       "kind": "procedure",
       "name": "rink.counts",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/counts.sql:3:1"
@@ -49,6 +53,7 @@
       "id": "object:rink.everyone",
       "kind": "procedure",
       "name": "rink.everyone",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/everyone.sql:3:1"
@@ -59,6 +64,7 @@
       "id": "object:rink.guest",
       "kind": "table",
       "name": "rink.guest",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/guest.sql:1:1"
@@ -69,6 +75,7 @@
       "id": "object:rink.locker",
       "kind": "table",
       "name": "rink.locker",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/locker.sql:1:1"
@@ -79,6 +86,7 @@
       "id": "object:rink.lockers",
       "kind": "procedure",
       "name": "rink.lockers",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/lockers.sql:3:1"
@@ -89,6 +97,7 @@
       "id": "object:rink.member",
       "kind": "table",
       "name": "rink.member",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/member.sql:1:1"
@@ -99,6 +108,7 @@
       "id": "object:rink.member_prefs",
       "kind": "procedure",
       "name": "rink.member_prefs",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/member_prefs.sql:3:1"
@@ -109,6 +119,7 @@
       "id": "object:rink.overlaps",
       "kind": "procedure",
       "name": "rink.overlaps",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/overlaps.sql:5:1"
@@ -119,6 +130,7 @@
       "id": "object:rink.reach",
       "kind": "procedure",
       "name": "rink.reach",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/reach.sql:2:1"
@@ -129,6 +141,7 @@
       "id": "object:rink.regulars",
       "kind": "procedure",
       "name": "rink.regulars",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/regulars.sql:4:1"
@@ -139,6 +152,7 @@
       "id": "object:rink.session",
       "kind": "table",
       "name": "rink.session",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/session.sql:1:1"
@@ -149,6 +163,7 @@
       "id": "object:rink.session_board",
       "kind": "procedure",
       "name": "rink.session_board",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/session_board.sql:4:1"
@@ -159,6 +174,7 @@
       "id": "object:rink.session_people",
       "kind": "function",
       "name": "rink.session_people",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/session_people.sql:2:1"
@@ -167,6 +183,39 @@
     }
   ],
   "edges": [
+    {
+      "from": "object:rink.booking",
+      "kind": "references",
+      "to": "object:rink.guest",
+      "sites": [
+        {
+          "at": "tables/booking.sql:5:62",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.booking",
+      "kind": "references",
+      "to": "object:rink.member",
+      "sites": [
+        {
+          "at": "tables/booking.sql:4:64",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.booking",
+      "kind": "references",
+      "to": "object:rink.session",
+      "sites": [
+        {
+          "at": "tables/booking.sql:3:70",
+          "certainty": "sure"
+        }
+      ]
+    },
     {
       "from": "object:rink.busy_people",
       "kind": "reads",
@@ -297,6 +346,37 @@
       ]
     },
     {
+      "from": "object:rink.guest",
+      "kind": "reads",
+      "to": "object:rink.booking",
+      "sites": [
+        {
+          "at": "tables/booking.sql:5:62",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/booking.sql:5:62",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/booking.sql:5:62",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:rink.lockers",
       "kind": "reads",
       "to": "object:rink.locker",
@@ -331,6 +411,37 @@
         {
           "at": "procedures/lockers.sql:20:31",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.member",
+      "kind": "reads",
+      "to": "object:rink.booking",
+      "sites": [
+        {
+          "at": "tables/booking.sql:4:64",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/booking.sql:4:64",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/booking.sql:4:64",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
         }
       ]
     },
@@ -484,6 +595,37 @@
         {
           "at": "procedures/regulars.sql:11:6",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:rink.session",
+      "kind": "reads",
+      "to": "object:rink.booking",
+      "sites": [
+        {
+          "at": "tables/booking.sql:3:70",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/booking.sql:3:70",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/booking.sql:3:70",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
         }
       ]
     },

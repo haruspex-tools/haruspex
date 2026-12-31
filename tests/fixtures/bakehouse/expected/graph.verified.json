@@ -9,6 +9,7 @@
       "id": "object:bake.brief_or_full",
       "kind": "procedure",
       "name": "bake.brief_or_full",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/brief_or_full.sql:4:1"
@@ -19,6 +20,7 @@
       "id": "object:bake.full_or_brief",
       "kind": "procedure",
       "name": "bake.full_or_brief",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/full_or_brief.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:bake.sale",
       "kind": "table",
       "name": "bake.sale",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/sale.sql:1:1"
@@ -39,6 +42,7 @@
       "id": "object:bake.shop",
       "kind": "table",
       "name": "bake.shop",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/shop.sql:1:1"

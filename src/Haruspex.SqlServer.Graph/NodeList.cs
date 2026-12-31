@@ -21,12 +21,19 @@ internal sealed class NodeList
     /// <param name="name">Its name.</param>
     /// <param name="kind">Its kind.</param>
     /// <param name="at">Where it is defined.</param>
-    public void Define(string id, string name, string kind, SourceSpan at)
+    /// <param name="isReferred">Whether that is in another project or package of the same database.</param>
+    /// <param name="isSchemaBound">Whether that definition is <c>WITH SCHEMABINDING</c>.</param>
+    public void Define(string id, string name, string kind, SourceSpan at, bool isReferred, bool isSchemaBound = false)
     {
         var place = Place(at.Start);
         own[id] = own.TryGetValue(id, out var held)
-            ? held with { Definitions = [.. held.Definitions, place] }
-            : new GraphNode(id, name) { Kind = kind, Definitions = [place] };
+            ? held with
+            {
+                Definitions = [.. held.Definitions.Append(place).Distinct()],
+                Origin = isReferred ? held.Origin : "source",
+                IsSchemaBound = held.IsSchemaBound || isSchemaBound,
+            }
+            : new GraphNode(id, name) { Kind = kind, Origin = isReferred ? "reference" : "source", Definitions = [place], IsSchemaBound = isSchemaBound };
     }
 
     /// <summary>Adds an object that the project doesn't define, or another spelling of one.</summary>

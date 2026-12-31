@@ -11,6 +11,7 @@
       "id": "object:dye.list_vats",
       "kind": "procedure",
       "name": "dye.list_vats",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_vats.sql:1:1"
@@ -21,6 +22,7 @@
       "id": "object:dye.rinse_tank",
       "kind": "table",
       "name": "dye.rinse_tank",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/vat.sql:23:1"
@@ -31,6 +33,7 @@
       "id": "object:dye.states",
       "kind": "procedure",
       "name": "dye.states",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/states.sql:1:1"
@@ -41,6 +44,7 @@
       "id": "object:dye.vat",
       "kind": "table",
       "name": "dye.vat",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/vat.sql:5:1"
@@ -51,6 +55,7 @@
       "id": "object:dye.vat_card",
       "kind": "procedure",
       "name": "dye.vat_card",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/vat_card.sql:1:1"

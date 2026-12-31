@@ -1,6 +1,8 @@
 using Haruspex.GraphDocument;
 using Haruspex.SqlServer.Graph;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Sources;
+using Haruspex.SqlServer.Sources.Projects;
 
 namespace Haruspex.Tests.Graph;
 
@@ -438,17 +440,126 @@ public class ObjectGraphTests
             CREATE TRIGGER Guard ON DATABASE FOR DROP_VIEW AS RETURN;
             GO
             CREATE PROCEDURE apiary.[open] AS DISABLE TRIGGER GUARD ON DATABASE;
-            """), "apiary.open"));
+            """), "apiary.open").Where(l => l.Contains(" writes ", StringComparison.Ordinal)));
 
     // A folder doesn't say which of the two scripts runs last. Two that both create it are refused when they are read, so no graph is made of them.
+    // Every definition is read, but SQL that is run from a string may hold one more, whatever the string says of the name.
+    [Theory]
+    [InlineData("EXEC ('ALTER PROCEDURE apiary.mo' + 've AS DELETE apiary.hive;');")]
+    [InlineData("DECLARE @sql nvarchar(max) = (SELECT TOP (1) t.sql FROM apiary.text AS t); EXEC sp_executesql @sql;")]
+    [InlineData("EXEC sp_MSforeachtable N'ALTER PROCEDURE apiary.move AS DELETE apiary.hive;';")]
+    [InlineData("GO\nCREATE TRIGGER apiary.kept ON apiary.hive AFTER INSERT AS EXEC (N'ALTER PROCEDURE apiary.[mo' + N've] AS DELETE apiary.hive;');")]
+    [InlineData("CREATE SYNONYM apiary.run FOR sys.sp_executesql;\nGO\nCREATE PROCEDURE apiary.tidy @sql nvarchar(max) AS EXEC apiary.run @sql;")]
+    [InlineData("PRINT 'apiary.move';", false)]
+    public void A_definition_that_a_string_may_hold_is_not_read(string sql, bool isDoubted = true)
+    {
+        var graph = GraphText.From(ObjectGraph.Of(GraphText.Model(
+            ("a.sql", "CREATE TABLE apiary.hive (id int NOT NULL);\nGO\nCREATE PROCEDURE apiary.move AS DELETE apiary.hive;"),
+            ("b.sql", "ALTER PROCEDURE apiary.move AS SELECT h.id FROM apiary.hive AS h;"),
+            ("c.sql", sql.StartsWith("GO", StringComparison.Ordinal) ? "SELECT 1 AS n;\n" + sql : sql))), "apiary.move");
+
+        Assert.Equal(isDoubted, graph.Contains("! apiary.move defined-twice any"));
+    }
+
     [Fact]
-    public void An_object_that_another_script_changes_is_sure_of_nothing()
+    public void Each_definition_of_an_object_that_another_script_changes_is_possible()
     {
         var graph = ObjectGraph.Of(GraphText.Model(
             ("a.sql", "CREATE TABLE apiary.hive (id int NOT NULL);\nGO\nCREATE PROCEDURE apiary.move AS DELETE apiary.hive;"),
-            ("b.sql", "ALTER PROCEDURE apiary.move AS RETURN;")));
+            ("b.sql", "ALTER PROCEDURE apiary.move AS SELECT h.id FROM apiary.hive AS h;")));
 
-        Assert.Equal(["apiary.move writes (delete) apiary.hive?", "! apiary.move defined-twice any"], GraphText.From(graph, "apiary.move"));
+        Assert.Equal(["apiary.move reads apiary.hive?", "apiary.move writes (delete) apiary.hive?"], GraphText.From(graph, "apiary.move"));
+        Assert.Equal(["a.sql:3:1", "b.sql:1:1"], Assert.Single(graph.Nodes, n => n.Name == "apiary.move").Definitions.Select(d => d.ToString()));
+    }
+
+    [Theory]
+    [InlineData("DROP PROCEDURE apiary.move;", false)]
+    [InlineData("EXEC (N'ALTER PROCEDURE apiary.move AS DELETE apiary.swarm;');", true)]
+    [InlineData("DROP PROCEDURE apiary.move;\nGO\nEXEC (N'CREATE PROCEDURE apiary.Move AS DELETE apiary.swarm;');", true)]
+    [InlineData("EXEC sp_rename N'apiary.tidy', N'move';", true)]
+    [InlineData("DROP PROCEDURE apiary.move;\nGO\nDECLARE @h int; EXEC sp_prepexec @h OUTPUT, NULL, N'CREATE PROCEDURE apiary.Move AS DELETE apiary.swarm;';", true)]
+    [InlineData("DROP PROCEDURE apiary.move;\nGO\nEXEC sp_addextendedproperty N'note', N'x';", false)]
+    [InlineData("DROP PROCEDURE apiary.move;\nGO\nEXEC sp_releaseapplock N'x';", false)]
+    public void A_change_that_is_no_definition_in_a_script_may_do_anything(string change, bool isSaid)
+    {
+        var graph = ObjectGraph.Of(GraphText.Model(
+            ("a.sql", "CREATE TABLE apiary.hive (id int NOT NULL);\nGO\nCREATE PROCEDURE apiary.move AS DELETE apiary.hive;"),
+            ("b.sql", change)));
+
+        Assert.Equal(isSaid ? ["apiary.move writes (delete) apiary.hive?", "! apiary.move defined-twice any"] : ["apiary.move writes (delete) apiary.hive?"], GraphText.From(graph, "apiary.move"));
+    }
+
+    [Fact]
+    public void A_procedure_that_only_a_deployment_script_makes_is_there()
+    {
+        using var dir = new TempDirectory();
+        dir.File("own.sqlproj", "<Project Sdk=\"Microsoft.Build.Sql/2.3.0\"><ItemGroup><PostDeploy Include=\"post.sql\" /></ItemGroup></Project>");
+        dir.File("post.sql", "CREATE PROCEDURE apiary.tidy AS DELETE apiary.hive;");
+        dir.File("a.sql", "CREATE TABLE apiary.hive (id int NOT NULL);\nGO\nCREATE PROCEDURE apiary.move AS EXEC apiary.tidy;");
+        var graph = ObjectGraph.Of(SqlProjectReader.Read(Path.Combine(dir.Path, "own.sqlproj"), statements: true).Model);
+
+        Assert.Equal(["apiary.move executes apiary.tidy?", "! apiary.move missing-object any: apiary.tidy"], GraphText.From(graph, "apiary.move"));
+        Assert.Equal(["apiary.tidy writes (delete) apiary.hive?"], GraphText.From(graph, "apiary.tidy"));
+    }
+
+    // A deployment gives $(DatabaseName) this database's name. Without a schema the caller's is looked in, which isn't known.
+    [Theory]
+    [InlineData("SELECT h.id FROM [$(DatabaseName)].apiary.hive AS h", new[] { "apiary.move reads apiary.hive" })]
+    [InlineData("EXEC [$(DATABASEname)].apiary.tidy", new[] { "apiary.move executes apiary.tidy" })]
+    [InlineData("SELECT h.id FROM [$(Other)].apiary.hive AS h", new[] { "apiary.move reads [$(Other)].apiary.hive?", "apiary.move reads apiary.hive?", "! apiary.move other-database outside" })]
+    [InlineData("SELECT h.id FROM [$(DatabaseName)]..hive AS h", new[] { "apiary.move reads [$(DatabaseName)].[].hive?", "apiary.move reads apiary.hive?", "! apiary.move other-database outside" })]
+    public void The_variable_a_deployment_gives_is_this_database(string sql, string[] expected)
+    {
+        using var dir = new TempDirectory();
+        dir.File("own.sqlproj", "<Project Sdk=\"Microsoft.Build.Sql/2.3.0\" />");
+        dir.File("a.sql", $"CREATE TABLE apiary.hive (id int NOT NULL);\nGO\nCREATE PROCEDURE apiary.tidy AS RETURN;\nGO\nCREATE PROCEDURE apiary.move AS {sql};");
+
+        Assert.Equal(expected, GraphText.From(ObjectGraph.Of(SqlProjectReader.Read(Path.Combine(dir.Path, "own.sqlproj"), statements: true).Model), "apiary.move"));
+        Assert.Contains("! apiary.move other-database outside", GraphText.From(ObjectGraph.Of(SqlScriptFolder.Read(dir.Path, statements: true).Model), "apiary.move"));
+    }
+
+    [Fact]
+    public void A_queue_a_rule_a_default_a_policy_and_an_aggregate_are_objects()
+    {
+        var graph = GraphText.Of("""
+            CREATE QUEUE apiary.arrivals;
+            GO
+            CREATE RULE apiary.positive AS @v > 0;
+            GO
+            CREATE DEFAULT apiary.none AS 0;
+            GO
+            CREATE FUNCTION apiary.pick (@n int) RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 AS ok;
+            GO
+            CREATE TABLE apiary.hive (id int NOT NULL);
+            GO
+            CREATE SECURITY POLICY apiary.keep ADD FILTER PREDICATE apiary.pick(id) ON apiary.hive;
+            GO
+            CREATE AGGREGATE apiary.total (@n int) RETURNS int EXTERNAL NAME bees.Total;
+            GO
+            CREATE PROCEDURE apiary.last AS
+            BEGIN
+                SELECT apiary.total(h.id) FROM apiary.hive AS h;
+                DROP RULE apiary.positive;
+                ALTER SECURITY POLICY apiary.keep WITH (STATE = OFF);
+            END;
+            """);
+
+        Assert.Equal(
+            ["aggregate apiary.total", "default apiary.none", "function apiary.pick", "procedure apiary.last", "queue apiary.arrivals", "rule apiary.positive", "security-policy apiary.keep", "table apiary.hive"],
+            graph.Nodes.Select(n => $"{n.Kind} {n.Name}").Order(StringComparer.Ordinal));
+        Assert.Equal(["apiary.pick"], graph.Nodes.Where(n => n.IsSchemaBound).Select(n => n.Name));
+        Assert.Contains("\"schemaBound\": true", GraphJsonWriter.Write(graph), StringComparison.Ordinal);
+        Assert.Contains("apiary.last executes apiary.total", GraphText.From(graph, "apiary.last"));
+        Assert.Contains("apiary.last writes (define) apiary.keep", GraphText.From(graph, "apiary.last"));
+        Assert.Contains("apiary.last writes (define) apiary.positive", GraphText.From(graph, "apiary.last"));
+    }
+
+    [Fact]
+    public void A_model_read_without_its_statements_gives_no_graph()
+    {
+        using var dir = new TempDirectory();
+        dir.File("a.sql", "CREATE TABLE apiary.hive (id int NOT NULL);");
+        Assert.Throws<ArgumentException>(() => ObjectGraph.Of(SqlScriptFolder.Read(dir.Path).Model));
     }
 
     [Fact]
@@ -473,20 +584,16 @@ public class ObjectGraphTests
             graph.Nodes.OrderBy(n => n.Id, StringComparer.Ordinal).Select(n => $"{n.Id}|{n.Kind}|{string.Join(", ", n.Definitions)}"));
     }
 
-    /// <summary>
-    /// The model doesn't say which objects came from a reference, so none says where it comes from. A graph that said <c>source</c> of one that a reference gives would be wrong.
-    /// </summary>
     [Fact]
-    public void Where_an_object_comes_from_is_said_only_where_it_is_told()
+    public void Each_object_says_where_it_comes_from()
     {
-        var graph = GraphText.Of("""
-            CREATE TABLE apiary.hive (id int NOT NULL);
-            GO
-            CREATE PROCEDURE apiary.move AS SELECT o.name INTO apiary.scratch FROM sys.objects AS o JOIN apiary.hive AS h ON h.id = o.object_id;
-            """);
+        var model = GraphText.Model(
+            ("hive.sql", "CREATE TABLE apiary.hive (id int NOT NULL);"),
+            ("move.sql", "CREATE PROCEDURE apiary.move AS SELECT o.name INTO apiary.scratch FROM sys.objects AS o JOIN apiary.hive AS h ON h.id = o.object_id;"));
+        var graph = ObjectGraph.Of(new DatabaseModel(model.Tables, [], model.Procedures, [], [], [], [], [], []) { Kept = model.Kept! with { References = ["hive.sql"] } });
 
         Assert.Equal(
-            [("object:apiary.hive", null), ("object:apiary.move", null), ("object:apiary.scratch", "statement"), ("object:sys.objects", "system")],
+            [("object:apiary.hive", "reference"), ("object:apiary.move", "source"), ("object:apiary.scratch", "statement"), ("object:sys.objects", "system")],
             graph.Nodes.OrderBy(n => n.Id, StringComparer.Ordinal).Select(n => (n.Id, n.Origin)));
     }
 
@@ -510,7 +617,7 @@ public class ObjectGraphTests
             ("b.sql", "CREATE PROCEDURE dbo.two AS SELECT o.name FROM sys.objects AS o CROSS JOIN ledger.dbo.entry AS e;"),
         ];
         var model = GraphText.Model(files);
-        var turned = new DatabaseModel(model.Tables, model.UserTypes, [.. model.Procedures.Reverse()], model.Functions, model.Views, model.Synonyms, model.Triggers, model.CascadingKeys, model.TableRedefinitions);
+        var turned = new DatabaseModel(model.Tables, model.UserTypes, [.. model.Procedures.Reverse()], model.Functions, model.Views, model.Synonyms, model.Triggers, model.CascadingKeys, model.TableRedefinitions) { Kept = model.Kept };
 
         var written = GraphJsonWriter.Write(ObjectGraph.Of(model));
 
@@ -525,12 +632,14 @@ public class ObjectGraphTests
         var model = GraphText.Model("CREATE TABLE apiary.hive (id int NOT NULL);");
         var some = new DatabaseModel(model.Tables, [], [], [], [], [], [], [], [])
         {
+            Kept = new KeptSource([], [new UnkeptElement("SqlThing", new("quay.dacpac/SqlThing", 1, 1))]),
             Unread = [new UnreadPart("quay.dacpac", "harbour.dacpac")],
             UnreadScripts = [new UnreadScript(["hive"], new("post.sql", 3, 1)), new UnreadScript(null, new("post.sql", 9, 1)) { IsString = true }],
         };
 
         Assert.Equal(
             [
+                new GraphUnread("element", GraphScope.Any) { Name = "SqlThing", At = new GraphPlace("quay.dacpac/SqlThing", 1, 1) },
                 new GraphUnread("package", GraphScope.Any) { Name = "quay.dacpac" },
                 new GraphUnread("script", GraphScope.Names) { At = new GraphPlace("post.sql", 3, 1), Names = [new GraphName(null, null, "hive")] },
                 new GraphUnread("string", GraphScope.Any) { At = new GraphPlace("post.sql", 9, 1) },

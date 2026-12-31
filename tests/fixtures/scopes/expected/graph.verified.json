@@ -9,6 +9,7 @@
       "id": "object:[lib.annex].[reading.room]",
       "kind": "table",
       "name": "[lib.annex].[reading.room]",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/reading_room.sql:4:1"
@@ -19,6 +20,7 @@
       "id": "object:dbo.lending_counter",
       "kind": "table",
       "name": "dbo.lending_counter",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/lending_counter.sql:10:1"
@@ -29,6 +31,7 @@
       "id": "object:dbo.shelf",
       "kind": "table",
       "name": "dbo.shelf",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/shelf.sql:2:1"
@@ -39,6 +42,7 @@
       "id": "object:lib.alias_reused_inside",
       "kind": "procedure",
       "name": "lib.alias_reused_inside",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/alias_reused_inside.sql:3:1"
@@ -49,6 +53,7 @@
       "id": "object:lib.apply_reads_its_left_side",
       "kind": "procedure",
       "name": "lib.apply_reads_its_left_side",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/apply_reads_its_left_side.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:lib.apply_values",
       "kind": "procedure",
       "name": "lib.apply_values",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/apply_values.sql:2:1"
@@ -69,6 +75,7 @@
       "id": "object:lib.book",
       "kind": "table",
       "name": "lib.book",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/book.sql:1:1"
@@ -79,6 +86,7 @@
       "id": "object:lib.correlated_two_levels",
       "kind": "procedure",
       "name": "lib.correlated_two_levels",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/correlated_two_levels.sql:2:1"
@@ -89,6 +97,7 @@
       "id": "object:lib.counter_code_of",
       "kind": "function",
       "name": "lib.counter_code_of",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/counter_code_of.sql:2:1"
@@ -99,6 +108,7 @@
       "id": "object:lib.counters_of_its_own_schema",
       "kind": "procedure",
       "name": "lib.counters_of_its_own_schema",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/counters_of_its_own_schema.sql:2:1"
@@ -109,6 +119,7 @@
       "id": "object:lib.cte_column_list",
       "kind": "procedure",
       "name": "lib.cte_column_list",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/cte_column_list.sql:2:1"
@@ -119,6 +130,7 @@
       "id": "object:lib.cte_ends_with_its_statement",
       "kind": "procedure",
       "name": "lib.cte_ends_with_its_statement",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/cte_ends_with_its_statement.sql:2:1"
@@ -129,6 +141,7 @@
       "id": "object:lib.cte_hides_a_table",
       "kind": "procedure",
       "name": "lib.cte_hides_a_table",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/cte_hides_a_table.sql:3:1"
@@ -139,6 +152,7 @@
       "id": "object:lib.delete_returns",
       "kind": "procedure",
       "name": "lib.delete_returns",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/delete_returns.sql:2:1"
@@ -149,6 +163,7 @@
       "id": "object:lib.derived_alias_names_a_table",
       "kind": "procedure",
       "name": "lib.derived_alias_names_a_table",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/derived_alias_names_a_table.sql:3:1"
@@ -159,6 +174,7 @@
       "id": "object:lib.exists_and_in",
       "kind": "procedure",
       "name": "lib.exists_and_in",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/exists_and_in.sql:2:1"
@@ -169,6 +185,7 @@
       "id": "object:lib.fill_shortlist",
       "kind": "procedure",
       "name": "lib.fill_shortlist",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/fill_shortlist.sql:2:1"
@@ -179,6 +196,7 @@
       "id": "object:lib.full_name_groups",
       "kind": "procedure",
       "name": "lib.full_name_groups",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/full_name_groups.sql:2:1"
@@ -189,6 +207,7 @@
       "id": "object:lib.full_name_return",
       "kind": "procedure",
       "name": "lib.full_name_return",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/full_name_return.sql:2:1"
@@ -199,6 +218,7 @@
       "id": "object:lib.full_names",
       "kind": "procedure",
       "name": "lib.full_names",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/full_names.sql:3:1"
@@ -209,6 +229,7 @@
       "id": "object:lib.lend",
       "kind": "procedure",
       "name": "lib.lend",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/lend.sql:2:1"
@@ -219,6 +240,7 @@
       "id": "object:lib.lending_counter",
       "kind": "table",
       "name": "lib.lending_counter",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/lending_counter.sql:3:1"
@@ -229,6 +251,7 @@
       "id": "object:lib.loan",
       "kind": "table",
       "name": "lib.loan",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/loan.sql:1:1"
@@ -239,6 +262,7 @@
       "id": "object:lib.loans_through_a_view",
       "kind": "procedure",
       "name": "lib.loans_through_a_view",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/loans_through_a_view.sql:2:1"
@@ -249,6 +273,7 @@
       "id": "object:lib.make_picks",
       "kind": "procedure",
       "name": "lib.make_picks",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/make_picks.sql:2:1"
@@ -259,6 +284,7 @@
       "id": "object:lib.member",
       "kind": "table",
       "name": "lib.member",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/member.sql:2:1"
@@ -269,6 +295,7 @@
       "id": "object:lib.member_loans",
       "kind": "view",
       "name": "lib.member_loans",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/member_loans.sql:2:1"
@@ -279,6 +306,7 @@
       "id": "object:lib.merge_returns",
       "kind": "procedure",
       "name": "lib.merge_returns",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/merge_returns.sql:2:1"
@@ -289,6 +317,7 @@
       "id": "object:lib.nested_ctes",
       "kind": "procedure",
       "name": "lib.nested_ctes",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/nested_ctes.sql:3:1"
@@ -299,6 +328,7 @@
       "id": "object:lib.order_by_an_alias",
       "kind": "procedure",
       "name": "lib.order_by_an_alias",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/order_by_an_alias.sql:2:1"
@@ -309,6 +339,7 @@
       "id": "object:lib.picks_from_a_call",
       "kind": "procedure",
       "name": "lib.picks_from_a_call",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/picks_from_a_call.sql:3:1"
@@ -319,6 +350,7 @@
       "id": "object:lib.reading_rooms",
       "kind": "procedure",
       "name": "lib.reading_rooms",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/reading_rooms.sql:2:1"
@@ -329,6 +361,7 @@
       "id": "object:lib.referral_chain",
       "kind": "procedure",
       "name": "lib.referral_chain",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/referral_chain.sql:3:1"
@@ -339,6 +372,7 @@
       "id": "object:lib.set_named_by_its_first_query",
       "kind": "procedure",
       "name": "lib.set_named_by_its_first_query",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/set_named_by_its_first_query.sql:2:1"
@@ -349,6 +383,7 @@
       "id": "object:lib.shortlist_by_callee",
       "kind": "procedure",
       "name": "lib.shortlist_by_callee",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/shortlist_by_callee.sql:2:1"
@@ -359,6 +394,7 @@
       "id": "object:lib.sibling_subqueries",
       "kind": "procedure",
       "name": "lib.sibling_subqueries",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/sibling_subqueries.sql:2:1"
@@ -369,6 +405,7 @@
       "id": "object:lib.temp_table_from_a_branch",
       "kind": "procedure",
       "name": "lib.temp_table_from_a_branch",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/temp_table_from_a_branch.sql:3:1"
@@ -379,6 +416,7 @@
       "id": "object:lib.unqualified_reaches_out",
       "kind": "procedure",
       "name": "lib.unqualified_reaches_out",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/unqualified_reaches_out.sql:3:1"
@@ -389,6 +427,7 @@
       "id": "object:lib.unqualified_two_levels_out",
       "kind": "procedure",
       "name": "lib.unqualified_two_levels_out",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/unqualified_two_levels_out.sql:3:1"
@@ -399,6 +438,7 @@
       "id": "object:lib.update_returns",
       "kind": "procedure",
       "name": "lib.update_returns",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/update_returns.sql:2:1"
@@ -409,6 +449,7 @@
       "id": "object:lib.update_through_a_cte",
       "kind": "procedure",
       "name": "lib.update_through_a_cte",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/update_through_a_cte.sql:3:1"
@@ -419,6 +460,7 @@
       "id": "object:lib.variable_and_temp_of_one_name",
       "kind": "procedure",
       "name": "lib.variable_and_temp_of_one_name",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/variable_and_temp_of_one_name.sql:3:1"
@@ -429,6 +471,7 @@
       "id": "type:dbo.counter_code",
       "kind": "type",
       "name": "dbo.counter_code",
+      "origin": "source",
       "definitions": [
         {
           "at": "types/counter_code.sql:5:1"
@@ -439,6 +482,7 @@
       "id": "type:lib.counter_code",
       "kind": "type",
       "name": "lib.counter_code",
+      "origin": "source",
       "definitions": [
         {
           "at": "types/counter_code.sql:2:1"
@@ -503,6 +547,48 @@
       ]
     },
     {
+      "from": "object:lib.book",
+      "kind": "reads",
+      "to": "object:lib.loan",
+      "sites": [
+        {
+          "at": "tables/loan.sql:5:42",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/loan.sql:5:42",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/loan.sql:5:42",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:lib.book",
+      "kind": "references",
+      "to": "object:lib.member",
+      "sites": [
+        {
+          "at": "tables/book.sql:6:43",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:lib.correlated_two_levels",
       "kind": "reads",
       "to": "object:lib.book",
@@ -532,6 +618,20 @@
         {
           "at": "procedures/correlated_two_levels.sql:14:6",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lib.counter_code_of",
+      "kind": "references",
+      "to": "type:lib.counter_code",
+      "sites": [
+        {
+          "at": "functions/counter_code_of.sql:2:1",
+          "certainty": "sure",
+          "searched": [
+            "lib"
+          ]
         }
       ]
     },
@@ -808,6 +908,28 @@
       ]
     },
     {
+      "from": "object:lib.loan",
+      "kind": "references",
+      "to": "object:lib.book",
+      "sites": [
+        {
+          "at": "tables/loan.sql:5:42",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lib.loan",
+      "kind": "references",
+      "to": "object:lib.member",
+      "sites": [
+        {
+          "at": "tables/loan.sql:4:42",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:lib.loans_through_a_view",
       "kind": "reads",
       "to": "object:lib.member",
@@ -836,6 +958,110 @@
       "sites": [
         {
           "at": "procedures/make_picks.sql:8:32",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lib.member",
+      "kind": "reads",
+      "to": "object:lib.book",
+      "sites": [
+        {
+          "at": "tables/book.sql:6:43",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/book.sql:6:43",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/book.sql:6:43",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:lib.member",
+      "kind": "reads",
+      "to": "object:lib.loan",
+      "sites": [
+        {
+          "at": "tables/loan.sql:4:42",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/loan.sql:4:42",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/loan.sql:4:42",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:lib.member",
+      "kind": "reads",
+      "to": "object:lib.member",
+      "sites": [
+        {
+          "at": "tables/member.sql:7:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/member.sql:7:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/member.sql:7:46",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:lib.member",
+      "kind": "references",
+      "to": "object:lib.member",
+      "sites": [
+        {
+          "at": "tables/member.sql:7:46",
           "certainty": "sure"
         }
       ]

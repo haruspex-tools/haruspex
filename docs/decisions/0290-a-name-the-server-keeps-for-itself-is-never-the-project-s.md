@@ -35,7 +35,7 @@ the database's object is used.
 - **`EXEC` in another schema than `dbo` and `sys`** runs the project's procedure, and is followed, whatever the name. So is `EXEC dbo.xp_…` where the project has the procedure.
 - **`EXEC` of a name the server keeps** is unknown, unless it surely is a procedure that haruspex [knows](../../src/Haruspex.SqlServer.Inference/README.md#what-stays-unknown). Any other
   `sp_` or `xp_` name in `dbo`, or without a schema, stays unknown too, since the server may have a procedure that the list lacks.
-- **The graph of what uses what** has no edge to the project's object where a statement reads or writes one of the 38 names in `dbo`. For any other name the server keeps, the edge stays, marked as possible: a server that lacks the name uses
+- **The graph of what uses what** has no edge to the project's object where a statement reads or writes one of the 38 names in `dbo`, itself or through a synonym: the edge is to the server's view, under `sys` (`sys.sysobjects`). For any other name the server keeps, the edge stays, marked as possible: a server that lacks the name uses
   the project's, and a missing edge can't be seen. The edge of a statement that changes or drops an object stays as it was.
 - **A procedure in `dbo` with one of the 38 names, or an `sp_` name on the list,** has no schemas and no function. A config file may still name it: that is no error.
 

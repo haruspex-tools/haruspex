@@ -6,7 +6,7 @@ public static class UnresolvedReasons
     /// <summary>A name that nothing in the project has.</summary>
     public const string MissingObject = "missing-object";
 
-    /// <summary>A name that nothing in the project has, though it may be of a kind that isn't read: an aggregate, a queue, a rule, a default or a security policy.</summary>
+    /// <summary>A name that nothing in the project has, though it may be of a kind that has no node: an external table or a constraint.</summary>
     public const string KindNotHeld = "kind-not-held";
 
     /// <summary>A name that a statement may give to another object, or that the collation may take for another's.</summary>
@@ -29,6 +29,15 @@ public static class UnresolvedReasons
 
     /// <summary>A cursor that the body doesn't surely declare itself, so that it may be its caller's.</summary>
     public const string CallerCursor = "caller-cursor";
+
+    /// <summary>A temporal table whose history table the source doesn't name, so that the server names it.</summary>
+    public const string HistoryNotNamed = "history-not-named";
+
+    /// <summary>A statement whose event isn't known, so that it may fire any trigger on the database or the server.</summary>
+    public const string DdlEvent = "ddl-event";
+
+    /// <summary>A synonym for another synonym, which the server refuses to follow.</summary>
+    public const string SynonymOfSynonym = "synonym-of-synonym";
 
     /// <summary>A module whose text the source doesn't hold, since it is encrypted.</summary>
     public const string Encrypted = "encrypted";

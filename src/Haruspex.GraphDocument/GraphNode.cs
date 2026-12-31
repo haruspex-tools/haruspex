@@ -10,8 +10,14 @@ public sealed record GraphNode(string Id, string Name)
     /// <summary>What kind of object it is, such as <c>table</c>; null where the source doesn't say, as of one in another database.</summary>
     public string? Kind { get; init; }
 
-    /// <summary>Where it comes from: <c>system</c>, or <c>statement</c> for one that only a statement in a body makes; null where that isn't told.</summary>
+    /// <summary>
+    /// Where it comes from: <c>source</c>, <c>reference</c> for one that only another project or package of the same database defines, <c>system</c>, or <c>statement</c> for one
+    /// that only a statement in a body makes. Null for one of another database.
+    /// </summary>
     public string? Origin { get; init; }
+
+    /// <summary>Whether it is a module <c>WITH SCHEMABINDING</c>: the server refuses to drop what it names, or to change it in a way the module would notice.</summary>
+    public bool IsSchemaBound { get; init; }
 
     /// <summary>The database a name gives; null for an object of the one that was read.</summary>
     public string? Database { get; init; }

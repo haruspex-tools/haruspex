@@ -9,6 +9,7 @@
       "id": "object:lend.authors_report",
       "kind": "procedure",
       "name": "lend.authors_report",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/authors_report.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:lend.branch",
       "kind": "table",
       "name": "lend.branch",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/branch.sql:1:1"
@@ -29,6 +31,7 @@
       "id": "object:lend.branch_stats",
       "kind": "procedure",
       "name": "lend.branch_stats",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/branch_stats.sql:3:1"
@@ -39,6 +42,7 @@
       "id": "object:lend.catalogue_summary",
       "kind": "procedure",
       "name": "lend.catalogue_summary",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/catalogue_summary.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:lend.copies_at",
       "kind": "procedure",
       "name": "lend.copies_at",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/copies_at.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:lend.copy",
       "kind": "table",
       "name": "lend.copy",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/copy.sql:2:1"
@@ -69,6 +75,7 @@
       "id": "object:lend.copy_at",
       "kind": "procedure",
       "name": "lend.copy_at",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/copy_at.sql:2:1"
@@ -79,6 +86,7 @@
       "id": "object:lend.get_member",
       "kind": "procedure",
       "name": "lend.get_member",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_member.sql:3:1"
@@ -89,6 +97,7 @@
       "id": "object:lend.latest_loan",
       "kind": "procedure",
       "name": "lend.latest_loan",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/latest_loan.sql:2:1"
@@ -99,6 +108,7 @@
       "id": "object:lend.loan",
       "kind": "table",
       "name": "lend.loan",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/loan.sql:2:1"
@@ -109,6 +119,7 @@
       "id": "object:lend.loan_totals",
       "kind": "procedure",
       "name": "lend.loan_totals",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/loan_totals.sql:3:1"
@@ -119,6 +130,7 @@
       "id": "object:lend.member",
       "kind": "table",
       "name": "lend.member",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/member.sql:1:1"
@@ -129,6 +141,7 @@
       "id": "object:lend.member_by_email",
       "kind": "procedure",
       "name": "lend.member_by_email",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/member_by_email.sql:2:1"
@@ -139,6 +152,7 @@
       "id": "object:lend.member_digests",
       "kind": "procedure",
       "name": "lend.member_digests",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/member_digests.sql:3:1"
@@ -149,6 +163,7 @@
       "id": "object:lend.open_loans",
       "kind": "procedure",
       "name": "lend.open_loans",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/open_loans.sql:3:1"
@@ -159,6 +174,7 @@
       "id": "object:lend.overdue_members",
       "kind": "procedure",
       "name": "lend.overdue_members",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/overdue_members.sql:2:1"
@@ -169,6 +185,7 @@
       "id": "object:lend.search_titles",
       "kind": "procedure",
       "name": "lend.search_titles",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/search_titles.sql:2:1"
@@ -179,6 +196,7 @@
       "id": "object:lend.title",
       "kind": "table",
       "name": "lend.title",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/title.sql:2:1"
@@ -195,6 +213,68 @@
         {
           "at": "procedures/authors_report.sql:7:6",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.branch",
+      "kind": "reads",
+      "to": "object:lend.copy",
+      "sites": [
+        {
+          "at": "tables/copy.sql:3:65",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/copy.sql:3:65",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/copy.sql:3:65",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:lend.branch",
+      "kind": "reads",
+      "to": "object:lend.member",
+      "sites": [
+        {
+          "at": "tables/member.sql:6:68",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/member.sql:6:68",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/member.sql:6:68",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
         }
       ]
     },
@@ -260,6 +340,59 @@
       "sites": [
         {
           "at": "procedures/copies_at.sql:8:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.copy",
+      "kind": "reads",
+      "to": "object:lend.loan",
+      "sites": [
+        {
+          "at": "tables/loan.sql:11:73",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/loan.sql:11:73",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/loan.sql:11:73",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:lend.copy",
+      "kind": "references",
+      "to": "object:lend.branch",
+      "sites": [
+        {
+          "at": "tables/copy.sql:3:65",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.copy",
+      "kind": "references",
+      "to": "object:lend.title",
+      "sites": [
+        {
+          "at": "tables/copy.sql:5:63",
           "certainty": "sure"
         }
       ]
@@ -331,6 +464,28 @@
       ]
     },
     {
+      "from": "object:lend.loan",
+      "kind": "references",
+      "to": "object:lend.copy",
+      "sites": [
+        {
+          "at": "tables/loan.sql:11:73",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.loan",
+      "kind": "references",
+      "to": "object:lend.member",
+      "sites": [
+        {
+          "at": "tables/loan.sql:6:61",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:lend.loan_totals",
       "kind": "reads",
       "to": "object:lend.loan",
@@ -348,6 +503,48 @@
       "sites": [
         {
           "at": "procedures/loan_totals.sql:15:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.member",
+      "kind": "reads",
+      "to": "object:lend.loan",
+      "sites": [
+        {
+          "at": "tables/loan.sql:6:61",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/loan.sql:6:61",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/loan.sql:6:61",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:lend.member",
+      "kind": "references",
+      "to": "object:lend.branch",
+      "sites": [
+        {
+          "at": "tables/member.sql:6:68",
           "certainty": "sure"
         }
       ]
@@ -437,6 +634,37 @@
         {
           "at": "procedures/search_titles.sql:10:6",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:lend.title",
+      "kind": "reads",
+      "to": "object:lend.copy",
+      "sites": [
+        {
+          "at": "tables/copy.sql:5:63",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/copy.sql:5:63",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/copy.sql:5:63",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
         }
       ]
     }

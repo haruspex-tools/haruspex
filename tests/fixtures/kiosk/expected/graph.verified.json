@@ -9,6 +9,7 @@
       "id": "object:kiosk.labels",
       "kind": "procedure",
       "name": "kiosk.labels",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/labels.sql:3:1"
@@ -19,6 +20,7 @@
       "id": "object:kiosk.list_stalls",
       "kind": "procedure",
       "name": "kiosk.list_stalls",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_stalls.sql:3:1"
@@ -29,6 +31,7 @@
       "id": "object:kiosk.stall",
       "kind": "table",
       "name": "kiosk.stall",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/stall.sql:6:1"
@@ -39,6 +42,7 @@
       "id": "object:kiosk.stall_card",
       "kind": "procedure",
       "name": "kiosk.stall_card",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/stall_card.sql:3:1"
@@ -49,6 +53,7 @@
       "id": "object:kiosk.whoami",
       "kind": "procedure",
       "name": "kiosk.whoami",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/whoami.sql:2:1"

@@ -1431,7 +1431,7 @@ define. It goes for one that the project only alters or drops too
 such a table is followed: a trigger on it, and a foreign key with an action that references it, to the triggers of the key's own
 table (`A_key_to_a_table_that_the_project_lacks_reaches_the_triggers_of_its_own`). A trigger disabled by `DISABLE TRIGGER` is still counted, which only claims less.
 
-**DDL triggers.** Which event a statement raises is one answer, `DdlStatements.cs`, for every body: `CREATE`, `ALTER` and `DROP`
+**DDL triggers.** Which event a statement raises is one answer, `DdlStatements` in `Haruspex.SqlServer.Semantics`, for every body: `CREATE`, `ALTER` and `DROP`
 of a permanent table or its index raise the event of that name, `SELECT … INTO` a permanent table raises `CREATE_TABLE`, and the
 same of a temporary table, local or global, raise none
 (`A_statement_raises_the_ddl_event_it_is_said_to_and_one_of_a_temporary_table_raises_none`). A statement it doesn't know counts as

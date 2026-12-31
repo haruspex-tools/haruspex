@@ -1,4 +1,5 @@
 using Haruspex.SqlServer.Model;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Semantics;
 
@@ -17,7 +18,8 @@ internal sealed class NameResolver(DatabaseModel model)
     // An object of any kind takes its name in its schema, so every kind is looked among, whatever the statement needs (observed:
     // An_exec_without_a_schema_runs_whatever_object_takes_the_name).
     private readonly List<SchemaObject> objects =
-        [.. model.Tables, .. model.Readable, .. model.Procedures, .. model.Sequences, .. model.Triggers, .. model.TriggersThroughVariable.DistinctBy(t => t.Name)];
+        [.. model.Tables, .. model.Readable, .. model.Procedures, .. model.Sequences, .. model.Triggers, .. model.TriggersThroughVariable.DistinctBy(t => t.Name),
+            .. (model.Kept?.Others ?? []).DistinctBy(o => o.Name)];
 
     /// <summary>What a name of a table, a view, a procedure or any other of <c>sys.objects</c> means.</summary>
     /// <param name="parts">The name.</param>
@@ -26,10 +28,30 @@ internal sealed class NameResolver(DatabaseModel model)
     public NameMeaning Object(NameParts parts, SchemaSearch search, bool mayBeOfAnotherKind = false)
     {
         var meaning = parts.Server is not null || parts.Database is not null
-            ? Elsewhere(parts)
+            ? Elsewhere(parts, declares: true)
             : parts.Schema is { } schema && SystemViews.IsSystemSchema(schema, model.Names) ? new NameMeaning(MeaningKind.System) { IsSure = true }
             : Of(WantedSet.Objects, parts.Schema, parts.Name, search);
         return mayBeOfAnotherKind && meaning.Kind == MeaningKind.Missing ? meaning with { Kind = MeaningKind.KindNotHeld } : meaning;
+    }
+
+    /// <summary>
+    /// A name without its database, where that is the variable a deployment gives this database's own name in. One with no schema keeps it: <c>$(DatabaseName)..hive</c> is
+    /// looked for in the caller's schema and not the module's.
+    /// </summary>
+    /// <param name="parts">The name as written.</param>
+    public NameParts Here(NameParts parts) =>
+        parts is { Server: null, Database: { } database, Schema: not null } && model.Kept is { NamesItsDatabase: true } && !model.Databases.ContainsKey(database)
+            && database.Equals("$(DatabaseName)", StringComparison.OrdinalIgnoreCase)
+            ? parts with { Database = null }
+            : parts;
+
+    /// <summary>A name's parts, as <see cref="Here"/> gives them; null for one without a last part.</summary>
+    /// <param name="name">The name as written.</param>
+    public NameParts? Written(SchemaObjectName name)
+    {
+        return Part(name.BaseIdentifier) is { } one ? Here(new NameParts(Part(name.ServerIdentifier), Part(name.DatabaseIdentifier), Part(name.SchemaIdentifier), one)) : null;
+
+        static string? Part(Identifier? part) => part?.Value is { Length: > 0 } written ? written : null;
     }
 
     /// <summary>What a type's name means.</summary>
@@ -72,10 +94,12 @@ internal sealed class NameResolver(DatabaseModel model)
     /// A name with a database or a server. The source doesn't say what its own database is called, so one it doesn't declare may be this one (observed: the server
     /// takes a three-part name of the current database for a name of it), and a linked server may lead back here.
     /// </summary>
-    private NameMeaning Elsewhere(NameParts parts)
+    /// <param name="parts">The name.</param>
+    /// <param name="declares">Whether the project says what the database is, where it holds one of the name.</param>
+    public NameMeaning Elsewhere(NameParts parts, bool declares)
     {
         var meaning = new NameMeaning(MeaningKind.Elsewhere) { Database = parts.Database, Server = parts.Server };
-        if ((parts.Server is null && parts.Database is { } declared && model.Databases.ContainsKey(declared))
+        if ((declares && parts.Server is null && parts.Database is { } declared && model.Databases.ContainsKey(declared))
             || (parts.Database is { } system && SystemDatabases.Contains(system))
             || (parts.Schema is { } schema && SystemViews.IsSystemSchema(schema, model.Names)))
         {
@@ -177,7 +201,9 @@ internal sealed class NameResolver(DatabaseModel model)
         return new NameMeaning(may.Count > 0 ? MeaningKind.Defined : MeaningKind.Missing) { Objects = [.. may], Wanted = [.. wanted], MayBeAny = mayBeAny };
     }
 
-    private static bool IsOpen(string part) => part.Contains("$(", StringComparison.Ordinal);
+    /// <summary>Whether a part of a name holds a SQLCMD variable.</summary>
+    /// <param name="part">The part.</param>
+    public static bool IsOpen(string part) => part.Contains("$(", StringComparison.Ordinal);
 
     private static NameSet Space(WantedSet set) => set switch
     {

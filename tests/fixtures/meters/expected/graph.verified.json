@@ -9,6 +9,7 @@
       "id": "object:meter.meter",
       "kind": "table",
       "name": "meter.meter",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/meter.sql:3:1"
@@ -19,6 +20,7 @@
       "id": "object:meter.meter_card",
       "kind": "procedure",
       "name": "meter.meter_card",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/meter_card.sql:1:1"
@@ -29,6 +31,7 @@
       "id": "object:meter.reading",
       "kind": "table",
       "name": "meter.reading",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/reading.sql:1:1"
@@ -39,6 +42,7 @@
       "id": "object:meter.running_totals",
       "kind": "procedure",
       "name": "meter.running_totals",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/running_totals.sql:1:1"
@@ -49,6 +53,7 @@
       "id": "object:meter.usage_summary",
       "kind": "procedure",
       "name": "meter.usage_summary",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/usage_summary.sql:1:1"
@@ -57,6 +62,37 @@
     }
   ],
   "edges": [
+    {
+      "from": "object:meter.meter",
+      "kind": "reads",
+      "to": "object:meter.reading",
+      "sites": [
+        {
+          "at": "tables/reading.sql:3:66",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/reading.sql:3:66",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/reading.sql:3:66",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
     {
       "from": "object:meter.meter_card",
       "kind": "reads",
@@ -75,6 +111,17 @@
       "sites": [
         {
           "at": "procedures/meter_card.sql:6:34",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:meter.reading",
+      "kind": "references",
+      "to": "object:meter.meter",
+      "sites": [
+        {
+          "at": "tables/reading.sql:3:66",
           "certainty": "sure"
         }
       ]

@@ -1,7 +1,7 @@
 using System.Globalization;
 using Haruspex.DifferentialTests.Server;
-using Haruspex.SqlServer.Inference;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 

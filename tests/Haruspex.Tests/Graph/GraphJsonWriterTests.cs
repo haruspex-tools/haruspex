@@ -13,13 +13,14 @@ public class GraphJsonWriterTests
         "sql-server",
         [
             new GraphNode("object:far.ledger.dbo.entry", "far.ledger.dbo.entry") { Database = "ledger", Server = "far" },
-            new GraphNode("object:apiary.move", "apiary.move") { Kind = "procedure", Origin = "statement", Definitions = [Late, Early] },
+            new GraphNode("object:apiary.move", "apiary.move") { Kind = "procedure", Origin = "statement", Definitions = [Late, Early], IsSchemaBound = true },
         ],
         [
             new GraphEdge("object:apiary.move", GraphEdgeKind.Writes, "object:far.ledger.dbo.entry",
             [
                 new GraphSite(Late, IsSure: false) { Operations = [GraphOperation.Update, GraphOperation.Insert], AllColumns = true, How = "MERGE", Searched = [null, "dbo"] },
-                new GraphSite(Early, IsSure: true) { In = "cursor" },
+                new GraphSite(Early, IsSure: true) { In = "cursor", Through = "object:apiary.home" },
+                new GraphSite(Early, IsSure: true) { In = "trigger", On = [GraphOperation.Update, GraphOperation.Delete], InsteadOf = false, Fires = false },
             ]),
             new GraphEdge("object:apiary.move", GraphEdgeKind.Fires, "object:apiary.move", []),
         ],

@@ -22,6 +22,9 @@ internal sealed class SchemaDeclarations
     /// </summary>
     public NameComparison Names { get; init; } = NameComparison.Of(null, null);
 
+    /// <summary>What keeps the statements as they were parsed; null where nobody asked for them.</summary>
+    public StatementKeeper? Keeper { get; init; }
+
     /// <summary>The texts read, for a name that may be either of two declared ones.</summary>
     public Spellings Spellings => field ??= new Spellings(Names);
 
@@ -567,6 +570,7 @@ internal sealed class SchemaDeclarations
             NameChanges = [.. names, .. Mistaken(lacking, meant), .. doubts],
             TriggersThroughVariable = [.. VariableNames.On(Triggers, [.. Tables.Keys, .. Views.Keys, .. made], Names)],
             NamesMade = namesMade,
+            Kept = Keeper?.Kept,
             UnreadScripts = [.. UnreadDeployments.Select(u => u.Script)],
         };
     }

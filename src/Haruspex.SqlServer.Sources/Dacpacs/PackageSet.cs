@@ -116,6 +116,7 @@ internal sealed class PackageSet(IReadOnlyList<string> folders, List<Diagnostic>
             var declared = builds.Contains(package.Name, StringComparer.OrdinalIgnoreCase);
             if (declared && !readAsBuilds.Exists(p => p.Path == package.Path))
                 readAsBuilds.Add(new LoadedPackage(package.Name, package.Path, package.Sha256));
+            into.Keeper?.Refer(package.Name);
             PackageReader.Read(package, into, quiet, declared);
         }
 

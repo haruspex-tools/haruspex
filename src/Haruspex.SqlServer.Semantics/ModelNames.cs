@@ -1,3 +1,4 @@
+using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -22,11 +23,97 @@ public sealed class ModelNames(DatabaseModel model)
         return WrittenNames.In(fragment, resolver, model, place, StatementAccess.All);
     }
 
+    /// <summary>What an object's name means, as a script writes it.</summary>
+    /// <param name="parts">The name; without a schema, it is looked for in each.</param>
+    public NameMeaning ObjectNamed(NameParts parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        return resolver.Object(parts, SchemaSearch.Caller);
+    }
+
+    /// <summary>What a type's name means, as a script writes it.</summary>
+    /// <param name="parts">The name; without a schema, it is looked for in each.</param>
+    public NameMeaning TypeNamed(NameParts parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        return resolver.Type(parts, SchemaSearch.Caller);
+    }
+
+    /// <summary>What isn't known of a call of a name that may be a system procedure's; null where it can't be one's.</summary>
+    /// <param name="name">The name, with what it means.</param>
+    public UnfollowedReason? SystemProcedure(WrittenName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return !WrittenNamesFinder.MayBeSystems(name.Parts, name.Meaning, model.Names) ? null
+            : SystemNames.May(name.Parts.Name, "sp_executesql") ? UnfollowedReason.DynamicSql
+            : UnfollowedReason.SystemProcedure;
+    }
+
+    /// <summary>A name's parts, without its database where that is the variable a deployment gives this database's own name in; null for one without a last part.</summary>
+    /// <param name="name">The name as written.</param>
+    public NameParts? Written(SchemaObjectName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return resolver.Written(name);
+    }
+
+    /// <summary>
+    /// What a synonym stands for, and the name it writes: without a schema, it is looked for in the synonym's and then in <c>dbo</c>. A name the server keeps is its own there too, as where a
+    /// statement writes it (observed).
+    /// </summary>
+    /// <param name="synonym">The synonym.</param>
+    public WrittenName Target(Synonym synonym)
+    {
+        ArgumentNullException.ThrowIfNull(synonym);
+        var parts = resolver.Here(new NameParts(Blank(synonym.For.Server), Blank(synonym.For.Database), Blank(synonym.For.Schema), synonym.For.Name));
+        return new WrittenName(parts, NameUse.References, WriteOperations.None, WrittenNamesFinder.Used(parts, resolver.Object(parts, SchemaSearch.Within(synonym)), model.ServerNames), synonym.Span.Start, synonym.Span.Start);
+    }
+
+    /// <summary>The type and the XML schema collection that a declared type names; none for one of the server's own.</summary>
+    /// <param name="type">The type, of a column, a parameter or a returned value.</param>
+    /// <param name="at">Where it is declared.</param>
+    public IEnumerable<WrittenName> Of(SqlType type, SourceLocation at)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(at);
+        var search = SchemaSearch.Of(type);
+        if (type.Collection is { } collection && !(collection.Schema is { } schema && SystemViews.IsSystemSchema(schema, model.Names)))
+        {
+            var named = new NameParts(null, null, collection.Schema, collection.Name);
+            yield return new WrittenName(named, NameUse.References, WriteOperations.None, resolver.XmlSchemaCollection(named, search), at, at);
+        }
+
+        var parts = new NameParts(null, null, type.Schema, type.Name);
+        if (type.Kind == SqlTypeKind.Named && !WrittenNamesFinder.IsSystemType(parts, model.Names))
+            yield return new WrittenName(parts, NameUse.References, WriteOperations.None, resolver.Type(parts, search), at, at) { MayRun = true };
+    }
+
     /// <summary>What an object's full name means.</summary>
     /// <param name="name">The name, of this database.</param>
     public NameMeaning Named(ObjectName name) => resolver.Object(new NameParts(null, null, name.Schema, name.Name), SchemaSearch.Caller);
 
+    /// <summary>
+    /// What a name that another database's code gives of a database or a server may mean here. A database that the code names by a variable may be this one, whatever this project calls
+    /// by that variable.
+    /// </summary>
+    /// <param name="parts">The name.</param>
+    public NameMeaning FromElsewhere(NameParts parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        return resolver.Elsewhere(parts, declares: parts.Database is { } database && !IsVariable(database));
+    }
+
+    /// <summary>Whether a part of a name holds a SQLCMD variable, which the deployment gives.</summary>
+    /// <param name="part">The part.</param>
+    public static bool IsVariable(string part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        return NameResolver.IsOpen(part);
+    }
+
     /// <summary>What an assembly's name means.</summary>
     /// <param name="name">The name.</param>
     public NameMeaning Assembly(string name) => resolver.Assembly(name);
+
+    private static string? Blank(string? part) => string.IsNullOrEmpty(part) ? null : part;
 }

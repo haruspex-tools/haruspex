@@ -9,6 +9,7 @@
       "id": "object:plot.bed",
       "kind": "table",
       "name": "plot.bed",
+      "origin": "source",
       "definitions": [
         {
           "at": "plots.sql:7:1"
@@ -19,6 +20,7 @@
       "id": "object:plot.bed_crop",
       "kind": "view",
       "name": "plot.bed_crop",
+      "origin": "source",
       "definitions": [
         {
           "at": "plots.sql:26:1"
@@ -29,6 +31,7 @@
       "id": "object:plot.bed_json",
       "kind": "procedure",
       "name": "plot.bed_json",
+      "origin": "source",
       "definitions": [
         {
           "at": "later.sql:11:9"
@@ -39,6 +42,7 @@
       "id": "object:plot.bed_with_crops",
       "kind": "procedure",
       "name": "plot.bed_with_crops",
+      "origin": "source",
       "definitions": [
         {
           "at": "plots.sql:49:1"
@@ -49,6 +53,7 @@
       "id": "object:plot.crops_of",
       "kind": "procedure",
       "name": "plot.crops_of",
+      "origin": "source",
       "definitions": [
         {
           "at": "later.sql:5:1"
@@ -59,6 +64,7 @@
       "id": "object:plot.harvest_dates",
       "kind": "procedure",
       "name": "plot.harvest_dates",
+      "origin": "source",
       "definitions": [
         {
           "at": "harvest.sql:4:1"
@@ -69,6 +75,7 @@
       "id": "object:plot.harvested_area",
       "kind": "procedure",
       "name": "plot.harvested_area",
+      "origin": "source",
       "definitions": [
         {
           "at": "harvest.sql:16:2"
@@ -79,6 +86,7 @@
       "id": "object:plot.list_beds",
       "kind": "procedure",
       "name": "plot.list_beds",
+      "origin": "source",
       "definitions": [
         {
           "at": "plots.sql:42:1"
@@ -89,6 +97,7 @@
       "id": "object:plot.sowing",
       "kind": "table",
       "name": "plot.sowing",
+      "origin": "source",
       "definitions": [
         {
           "at": "plots.sql:15:1"
@@ -99,6 +108,7 @@
       "id": "object:plot.sowings_in",
       "kind": "function",
       "name": "plot.sowings_in",
+      "origin": "source",
       "definitions": [
         {
           "at": "plots.sql:33:1"
@@ -109,6 +119,7 @@
       "id": "object:plot.unharvested",
       "kind": "procedure",
       "name": "plot.unharvested",
+      "origin": "source",
       "definitions": [
         {
           "at": "harvest.sql:12:3"
@@ -117,6 +128,47 @@
     }
   ],
   "edges": [
+    {
+      "from": "object:plot.bed",
+      "kind": "reads",
+      "to": "object:plot.sowing",
+      "sites": [
+        {
+          "at": "plots.sql:18:75",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "plots.sql:18:75",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:plot.bed",
+      "kind": "writes",
+      "to": "object:plot.sowing",
+      "sites": [
+        {
+          "at": "plots.sql:18:75",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ],
+          "operations": [
+            "delete"
+          ]
+        }
+      ]
+    },
     {
       "from": "object:plot.bed_crop",
       "kind": "reads",
@@ -256,6 +308,17 @@
       "sites": [
         {
           "at": "plots.sql:45:30",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:plot.sowing",
+      "kind": "references",
+      "to": "object:plot.bed",
+      "sites": [
+        {
+          "at": "plots.sql:18:75",
           "certainty": "sure"
         }
       ]

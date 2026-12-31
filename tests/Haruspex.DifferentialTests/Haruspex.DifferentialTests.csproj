@@ -31,6 +31,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Haruspex.Ir\Haruspex.Ir.csproj" />
+    <!-- The graph of a project's objects is compared with what the server says of them. -->
+    <ProjectReference Include="..\..\src\Haruspex.GraphDocument\Haruspex.GraphDocument.csproj" />
+    <ProjectReference Include="..\..\src\Haruspex.SqlServer.Graph\Haruspex.SqlServer.Graph.csproj" />
     <!-- SqlProject, the composition of the front-end layers, lives in the CLI. -->
     <ProjectReference Include="..\..\src\Haruspex.Cli\Haruspex.Cli.csproj" />
     <!-- The Zod acceptance check runs every seeded output through the generated schemas. -->

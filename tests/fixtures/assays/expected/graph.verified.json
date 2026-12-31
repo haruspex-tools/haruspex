@@ -9,6 +9,7 @@
       "id": "object:assay.at_two_places",
       "kind": "function",
       "name": "assay.at_two_places",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/at_two_places.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:assay.attempted_readings",
       "kind": "procedure",
       "name": "assay.attempted_readings",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/attempted_readings.sql:3:1"
@@ -29,6 +31,7 @@
       "id": "object:assay.exact_readings",
       "kind": "procedure",
       "name": "assay.exact_readings",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/exact_readings.sql:4:1"
@@ -39,6 +42,7 @@
       "id": "object:assay.rounded_readings",
       "kind": "procedure",
       "name": "assay.rounded_readings",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/rounded_readings.sql:3:1"
@@ -49,6 +53,7 @@
       "id": "object:assay.sample",
       "kind": "table",
       "name": "assay.sample",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/sample.sql:3:1"
@@ -59,6 +64,7 @@
       "id": "object:assay.silent_rounding",
       "kind": "procedure",
       "name": "assay.silent_rounding",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/silent_rounding.sql:3:1"

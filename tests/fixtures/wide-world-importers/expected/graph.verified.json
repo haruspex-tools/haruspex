@@ -9,6 +9,7 @@
       "id": "object:Application.People",
       "kind": "table",
       "name": "Application.People",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/People.sql:4:1"
@@ -19,6 +20,7 @@
       "id": "object:Sales.OrderLines",
       "kind": "table",
       "name": "Sales.OrderLines",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/OrderLines.sql:5:1"
@@ -29,6 +31,7 @@
       "id": "object:Sales.Orders",
       "kind": "table",
       "name": "Sales.Orders",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/Orders.sql:4:1"
@@ -39,6 +42,7 @@
       "id": "object:Warehouse.StockItems",
       "kind": "table",
       "name": "Warehouse.StockItems",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/StockItems.sql:5:1"
@@ -49,6 +53,7 @@
       "id": "object:Website.GetOrder",
       "kind": "procedure",
       "name": "Website.GetOrder",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/GetOrder.sql:1:1"
@@ -57,6 +62,372 @@
     }
   ],
   "edges": [
+    {
+      "from": "object:Application.People",
+      "kind": "reads",
+      "to": "object:Application.People",
+      "sites": [
+        {
+          "at": "tables/People.sql:27:99",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/People.sql:27:99",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/People.sql:27:99",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:Application.People",
+      "kind": "reads",
+      "to": "object:Sales.OrderLines",
+      "sites": [
+        {
+          "at": "tables/OrderLines.sql:19:97",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/OrderLines.sql:19:97",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/OrderLines.sql:19:97",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:Application.People",
+      "kind": "reads",
+      "to": "object:Sales.Orders",
+      "sites": [
+        {
+          "at": "tables/Orders.sql:22:93",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/Orders.sql:22:93",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/Orders.sql:22:93",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        },
+        {
+          "at": "tables/Orders.sql:24:112",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/Orders.sql:24:112",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/Orders.sql:24:112",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        },
+        {
+          "at": "tables/Orders.sql:25:114",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/Orders.sql:25:114",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/Orders.sql:25:114",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        },
+        {
+          "at": "tables/Orders.sql:26:120",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/Orders.sql:26:120",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/Orders.sql:26:120",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:Application.People",
+      "kind": "reads",
+      "to": "object:Warehouse.StockItems",
+      "sites": [
+        {
+          "at": "tables/StockItems.sql:32:101",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/StockItems.sql:32:101",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/StockItems.sql:32:101",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:Application.People",
+      "kind": "references",
+      "to": "object:Application.People",
+      "sites": [
+        {
+          "at": "tables/People.sql:27:99",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:Sales.OrderLines",
+      "kind": "references",
+      "to": "object:Application.People",
+      "sites": [
+        {
+          "at": "tables/OrderLines.sql:19:97",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:Sales.OrderLines",
+      "kind": "references",
+      "to": "object:Sales.Orders",
+      "sites": [
+        {
+          "at": "tables/OrderLines.sql:20:94",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:Sales.OrderLines",
+      "kind": "references",
+      "to": "object:Warehouse.StockItems",
+      "sites": [
+        {
+          "at": "tables/OrderLines.sql:21:110",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:Sales.Orders",
+      "kind": "reads",
+      "to": "object:Sales.OrderLines",
+      "sites": [
+        {
+          "at": "tables/OrderLines.sql:20:94",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/OrderLines.sql:20:94",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/OrderLines.sql:20:94",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:Sales.Orders",
+      "kind": "reads",
+      "to": "object:Sales.Orders",
+      "sites": [
+        {
+          "at": "tables/Orders.sql:23:108",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/Orders.sql:23:108",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/Orders.sql:23:108",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:Sales.Orders",
+      "kind": "references",
+      "to": "object:Application.People",
+      "sites": [
+        {
+          "at": "tables/Orders.sql:22:93",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:Sales.Orders",
+      "kind": "references",
+      "to": "object:Sales.Orders",
+      "sites": [
+        {
+          "at": "tables/Orders.sql:23:108",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:Warehouse.StockItems",
+      "kind": "reads",
+      "to": "object:Sales.OrderLines",
+      "sites": [
+        {
+          "at": "tables/OrderLines.sql:21:110",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/OrderLines.sql:21:110",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/OrderLines.sql:21:110",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:Warehouse.StockItems",
+      "kind": "references",
+      "to": "object:Application.People",
+      "sites": [
+        {
+          "at": "tables/StockItems.sql:32:101",
+          "certainty": "sure"
+        }
+      ]
+    },
     {
       "from": "object:Website.GetOrder",
       "kind": "reads",
@@ -102,6 +473,33 @@
       ]
     }
   ],
-  "unresolved": [],
+  "unresolved": [
+    {
+      "in": "object:Application.People",
+      "at": "tables/People.sql:30:45",
+      "reason": "missing-object",
+      "scope": "names",
+      "names": [
+        {
+          "set": "object",
+          "schema": "Application",
+          "name": "People_Archive"
+        }
+      ]
+    },
+    {
+      "in": "object:Warehouse.StockItems",
+      "at": "tables/StockItems.sql:36:45",
+      "reason": "missing-object",
+      "scope": "names",
+      "names": [
+        {
+          "set": "object",
+          "schema": "Warehouse",
+          "name": "StockItems_Archive"
+        }
+      ]
+    }
+  ],
   "unread": []
 }

@@ -9,6 +9,7 @@
       "id": "object:inn.best_room",
       "kind": "procedure",
       "name": "inn.best_room",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/best_room.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:inn.card",
       "kind": "procedure",
       "name": "inn.card",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/card.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:inn.contact",
       "kind": "procedure",
       "name": "inn.contact",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/contact.sql:2:1"
@@ -39,6 +42,7 @@
       "id": "object:inn.entry",
       "kind": "procedure",
       "name": "inn.entry",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/entry.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:inn.guest",
       "kind": "table",
       "name": "inn.guest",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/guest.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:inn.nights",
       "kind": "procedure",
       "name": "inn.nights",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/nights.sql:2:1"
@@ -69,6 +75,7 @@
       "id": "object:inn.rooms",
       "kind": "procedure",
       "name": "inn.rooms",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/rooms.sql:2:1"
@@ -79,6 +86,7 @@
       "id": "object:inn.stay",
       "kind": "table",
       "name": "inn.stay",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/stay.sql:1:1"
@@ -151,6 +159,37 @@
       ]
     },
     {
+      "from": "object:inn.guest",
+      "kind": "reads",
+      "to": "object:inn.stay",
+      "sites": [
+        {
+          "at": "tables/stay.sql:2:63",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/stay.sql:2:63",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/stay.sql:2:63",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
       "from": "object:inn.nights",
       "kind": "reads",
       "to": "object:inn.guest",
@@ -190,6 +229,17 @@
       "sites": [
         {
           "at": "procedures/rooms.sql:6:117",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:inn.stay",
+      "kind": "references",
+      "to": "object:inn.guest",
+      "sites": [
+        {
+          "at": "tables/stay.sql:2:63",
           "certainty": "sure"
         }
       ]

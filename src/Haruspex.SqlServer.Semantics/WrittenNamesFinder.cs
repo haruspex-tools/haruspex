@@ -229,6 +229,8 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
 
         var before = names.Count;
         Object(name, NameUse.Reads, isSure: isSure);
+        if (source.TemporalClause is not null && names.Count > before)
+            names[^1] = names[^1] with { IsOverTime = true };
         if (names.Count > before)
             ofSources.Add((before, source));
     }
@@ -797,7 +799,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         // Where the server may have one of the name, as some versions do, which of them runs is not settled here, so both are kept.
         var found = Meaning(parts, name, ofCaller: true);
         var meaning = Used(parts, found);
-        var maySystems = MayBeSystems(parts, found);
+        var maySystems = MayBeSystems(parts, found, Model.Names);
         if (maySystems)
             Unfollowed(SystemNames.May(parts.Name, "sp_executesql") ? UnfollowedReason.DynamicSql : UnfollowedReason.SystemProcedure, parts.Name, name);
         if (IsServersFunction(parts))
@@ -811,13 +813,14 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
     /// <summary>Whether a name may be of one of the server's own procedures, which any database's <c>dbo</c> and <c>sys</c> seem to have.</summary>
     /// <param name="parts">The name.</param>
     /// <param name="found">What it means among the project's objects.</param>
-    private bool MayBeSystems(NameParts parts, NameMeaning found)
+    /// <param name="names">How the database compares names.</param>
+    internal static bool MayBeSystems(NameParts parts, NameMeaning found, NameComparison names)
     {
-        if (parts.Schema is { } schema && !NameComparison.Folds(schema, "dbo") && !SystemViews.IsSystemSchema(schema, Model.Names))
+        if (parts.Schema is { } schema && !NameComparison.Folds(schema, "dbo") && !SystemViews.IsSystemSchema(schema, names))
             return false;
 
         // The server has no extended procedure in dbo, so one the project has there is what runs (observed).
-        if (parts.Schema is not null && found is { Kind: MeaningKind.Defined, IsSure: true } && !Model.Names.May(parts.Name[..Math.Min(3, parts.Name.Length)], "sp_"))
+        if (parts.Schema is not null && found is { Kind: MeaningKind.Defined, IsSure: true } && !names.May(parts.Name[..Math.Min(3, parts.Name.Length)], "sp_"))
             return false;
         return parts.Name.Length > 3 && (SystemNames.May(parts.Name[..3], "sp_") || SystemNames.May(parts.Name[..3], "xp_"));
     }
@@ -911,9 +914,12 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
     /// compatibility views, which each version read has. Any other name the server keeps (<see cref="ServerNames"/>) may be one this server lacks, and then means the
     /// project's, so that stays, as a doubt: an edge too many is one a reader can check, and one too few isn't there to see.
     /// </summary>
-    private NameMeaning Used(NameParts parts, NameMeaning meaning)
+    private NameMeaning Used(NameParts parts, NameMeaning meaning) => Used(parts, meaning, Model.ServerNames);
+
+    /// <inheritdoc cref="Used(NameParts, NameMeaning)"/>
+    internal static NameMeaning Used(NameParts parts, NameMeaning meaning, ServerNames servers)
     {
-        if (parts.Server is not null || meaning is { Kind: MeaningKind.System } or { Kind: MeaningKind.Elsewhere, Objects.Count: 0 } || Model.ServerNames.Taking(parts.Schema, parts.Name) is not { } taking)
+        if (parts.Server is not null || meaning is { Kind: MeaningKind.System } or { Kind: MeaningKind.Elsewhere, Objects.Count: 0 } || servers.Taking(parts.Schema, parts.Name) is not { } taking)
             return meaning;
         if (!taking.IsSure || taking.Kind != ServerNameKind.View)
             return meaning with { IsSure = false };
@@ -995,34 +1001,34 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
 
     private SourceLocation At(TSqlStatement? statement, TSqlFragment node) => place.Source.At(statement ?? node);
 
-    private bool IsSystemType(NameParts parts) =>
-        (parts.Schema is { } schema && SystemViews.IsSystemSchema(schema, Model.Names))
+    private bool IsSystemType(NameParts parts) => IsSystemType(parts, Model.Names);
+
+    /// <summary>Whether a type's name is that of one the server has.</summary>
+    /// <param name="parts">The name.</param>
+    /// <param name="names">How the database compares names.</param>
+    internal static bool IsSystemType(NameParts parts, NameComparison names) =>
+        (parts.Schema is { } schema && SystemViews.IsSystemSchema(schema, names))
         || BuiltInType.SystemAlias(new SqlType(SqlTypeKind.Named, parts.Name, [], parts.Schema)) is not null
         || (parts.Schema is null && (NameComparison.Folds(parts.Name, "geography") || NameComparison.Folds(parts.Name, "geometry") || NameComparison.Folds(parts.Name, "hierarchyid")));
 
-    private static NameParts? Parts(SchemaObjectName name) =>
-        name.BaseIdentifier is { Value: { Length: > 0 } one }
-            ? new NameParts(Blank(name.ServerIdentifier), Blank(name.DatabaseIdentifier), Blank(name.SchemaIdentifier), one)
-            : null;
+    private NameParts? Parts(SchemaObjectName name) => resolver.Written(name);
 
-    private static NameParts? Parts(IReadOnlyList<string> parts) => parts switch
+    private NameParts? Parts(IReadOnlyList<string> parts) => parts switch
     {
         [.., ""] or [] => null,
         [var one] => new NameParts(null, null, null, one),
         [var schema, var one] => new NameParts(null, null, Blank(schema), one),
-        [var database, var schema, var one] => new NameParts(null, Blank(database), Blank(schema), one),
+        [var database, var schema, var one] => resolver.Here(new NameParts(null, Blank(database), Blank(schema), one)),
         [var server, var database, var schema, var one] => new NameParts(Blank(server), Blank(database), Blank(schema), one),
         _ => null,
     };
 
     /// <summary>The name in a string, read as the server reads one; null where it isn't a name.</summary>
-    private static NameParts? InString(string text)
+    private NameParts? InString(string text)
     {
         var name = new SqlParser(quotedIdentifier: true).ParseSchemaObjectName(new StringReader(text), out var errors);
         return errors.Count == 0 && name is not null ? Parts(name) : null;
     }
-
-    private static string? Blank(Identifier? part) => Blank(part?.Value);
 
     private static string? Blank(string? part) => string.IsNullOrEmpty(part) ? null : part;
 

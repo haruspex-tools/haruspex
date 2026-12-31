@@ -6,27 +6,34 @@ using Haruspex.SqlServer.Model;
 namespace Haruspex.Tests.Graph;
 
 /// <summary>
-/// A DACPAC records what each module's body depends on, as the build that made it found, and says neither how it is used nor whether that is sure. So over every DACPAC checked in,
-/// each object recorded for a body is an edge of the graph, and each edge of a module of the package's own that isn't recorded has a reason from a closed list.
+/// A DACPAC records what each object depends on, as the build that made it found, and says neither how it is used nor whether that is sure. So over every DACPAC checked in, each
+/// object recorded for another is an edge of the graph, and each edge of the package's own that isn't recorded has a reason from a closed list.
 /// </summary>
 /// <remarks>
-/// What is compared is a body alone. Not compared, since the graph doesn't have them yet: computed columns, CHECK constraints, defaults, foreign keys, security policies'
-/// predicates, what a synonym stands for, and the types of columns, of parameters and of what a function returns.
+/// A constraint's and an index's are its table's. What isn't compared is in a closed list too (<see cref="Apart"/> and <see cref="NoObjects"/>), so that a relationship this
+/// hasn't met fails until someone says what it is.
 /// </remarks>
 public class PackageDependencyTests
 {
     private static readonly XNamespace Xml = "http://schemas.microsoft.com/sqlserver/dac/Serialization/2012/02";
 
-    private static readonly HashSet<string> Modules = new(StringComparer.Ordinal)
+    /// <summary>The elements that are no object of the graph and depend on none that it has: a property or a permission says something of an object that needs neither.</summary>
+    private static readonly HashSet<string> NoObjects = new(StringComparer.Ordinal)
     {
-        "SqlProcedure", "SqlView", "SqlScalarFunction", "SqlInlineTableValuedFunction", "SqlMultiStatementTableValuedFunction", "SqlDmlTrigger", "SqlDatabaseDdlTrigger", "SqlServerDdlTrigger",
+        "SqlExtendedProperty", "SqlPermissionStatement", "SqlUser", "SqlLogin", "SqlRole", "SqlRoleMembership", "SqlSchema", "SqlDatabaseOptions", "SqlFilegroup", "SqlPartitionFunction", "SqlPartitionScheme",
     };
+
+    /// <summary>The relationships that name something other than an object that this one needs: its schema, where its rows are, or what a procedure bound it to.</summary>
+    private static readonly HashSet<string> Apart = new(StringComparer.Ordinal) { "Schema", "PartitionScheme", "Filegroup", "BoundTargets" };
+
+    /// <summary>The relationships that name the table that an element without a node of its own is part of.</summary>
+    private static readonly HashSet<string> Owners = new(StringComparer.Ordinal) { "DefiningTable", "IndexedObject" };
 
     public static TheoryData<string> Packages { get; } = [.. GraphSources.Packages];
 
     [Theory]
     [MemberData(nameof(Packages))]
-    public void Each_object_a_package_records_for_a_body_is_an_edge(string package)
+    public void Each_object_a_package_records_for_another_is_an_edge(string package)
     {
         var edges = GraphSources.Named(package).Graph.Edges.Select(e => (Folded(e.From), Folded(e.To))).ToHashSet();
         var missing = Recorded(package).Where(d => !d.To.Any(to => edges.Contains((d.From.ToUpperInvariant(), to.ToUpperInvariant())))).Select(d => $"{d.From} -> {d.To[0]}").ToList();
@@ -39,7 +46,7 @@ public class PackageDependencyTests
     {
         var (_, graph) = GraphSources.Named(package);
         var recorded = Recorded(package).SelectMany(d => d.To.Select(to => (d.From.ToUpperInvariant(), to.ToUpperInvariant()))).ToHashSet();
-        var own = ModulesOf(package).Select(m => Joined(m.Name).ToUpperInvariant()).ToHashSet(StringComparer.Ordinal);
+        var own = ObjectsOf(package).Select(m => Joined(m.Name).ToUpperInvariant()).ToHashSet(StringComparer.Ordinal);
         var nodes = graph.Nodes.ToDictionary(n => n.Id, StringComparer.Ordinal);
         var without = graph.Edges.Where(e => !recorded.Contains((Folded(e.From), Folded(e.To))) && own.Contains(Folded(e.From)) && Reason(e, nodes) is null)
             .Select(e => $"{e.From} {e.Kind} ({string.Join(", ", e.Sites.SelectMany(s => s.Operations).Distinct())}) {e.To} at {e.Sites[0].At}").ToList();
@@ -66,10 +73,10 @@ public class PackageDependencyTests
         return edge.From == edge.To ? "the module itself, which it leaves out"
             : to.Origin == "system" ? "the system's own"
             : to.Origin == "statement" ? "made by a body alone"
+            : to.Definitions.Count > 0 && to.Definitions.All(d => d.File.EndsWith("/postdeploy.sql", StringComparison.Ordinal)) ? "made by the deployment script alone, which the package's model leaves out"
             : to.Database is not null ? "in another database, which it records by the package's name"
-            : edge.Sites.All(s => s.In is not null) ? "shared by a temporary object or a cursor"
-            : to.Kind == "assembly" ? "the assembly a module's code is in, which it records apart from the body"
-            : nodes[edge.From].Kind == "trigger" && edge.Kind == GraphEdgeKind.References ? "the table a trigger is on, which it records apart from the body"
+            : edge.Sites.All(s => s.In is not null) ? "shared by a temporary object or a cursor, or what a definition sets off"
+            : edge.Sites.All(s => s.Through is not null) ? "reached through what the body names, which it records alone"
             : Unrecorded.GetValueOrDefault((edge.From, edge.Kind));
     }
 
@@ -77,16 +84,16 @@ public class PackageDependencyTests
     private static string Folded(string id) => id[(id.IndexOf(':', StringComparison.Ordinal) + 1)..].ToUpperInvariant();
 
     /// <summary>
-    /// What a package records for each body. A column's or a parameter's name begins with its object's, and one of another package may begin with its database's, so such a name
+    /// What a package records for each object. A column's or a parameter's name begins with its object's, and one of another package may begin with its database's, so such a name
     /// is one of several. The system's views are recorded as <c>master</c>'s. A constraint is no object of the graph.
     /// </summary>
     private static List<(string From, List<string> To)> Recorded(string package)
     {
         var constraints = Elements(package).Where(e => ((string)e.Attribute("Type")!).EndsWith("Constraint", StringComparison.Ordinal)).Select(e => (string?)e.Attribute("Name")).ToHashSet();
         var found = new List<(string, List<string>)>();
-        foreach (var (from, module) in ModulesOf(package))
+        foreach (var (from, element) in ObjectsOf(package))
         {
-            foreach (var reference in module.Elements(Xml + "Relationship").Where(r => (string?)r.Attribute("Name") is "BodyDependencies" or "QueryDependencies")
+            foreach (var reference in element.Descendants(Xml + "Relationship").Where(r => !Apart.Contains((string)r.Attribute("Name")!))
                 .Elements(Xml + "Entry").Elements(Xml + "References").Where(r => (string?)r.Attribute("ExternalSource") != "BuiltIns" && !constraints.Contains((string?)r.Attribute("Name"))))
             {
                 var parts = Parts((string)reference.Attribute("Name")!);
@@ -104,8 +111,12 @@ public class PackageDependencyTests
         return found;
     }
 
-    private static IEnumerable<(List<string> Name, XElement Element)> ModulesOf(string package) =>
-        Elements(package).Where(e => Modules.Contains((string)e.Attribute("Type")!)).Select(e => (Parts((string)e.Attribute("Name")!), e));
+    /// <summary>Each element that is an object, or part of one, with the object's name.</summary>
+    private static IEnumerable<(List<string> Name, XElement Element)> ObjectsOf(string package) =>
+        Elements(package).Where(e => !NoObjects.Contains((string)e.Attribute("Type")!)).Select(e => (Parts(Owner(e) ?? (string)e.Attribute("Name")!), e));
+
+    private static string? Owner(XElement element) =>
+        (string?)element.Elements(Xml + "Relationship").Where(r => Owners.Contains((string)r.Attribute("Name")!)).Elements(Xml + "Entry").Elements(Xml + "References").FirstOrDefault()?.Attribute("Name");
 
     private static List<XElement> Elements(string package)
     {

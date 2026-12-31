@@ -9,6 +9,7 @@
       "id": "object:desk.customer",
       "kind": "table",
       "name": "desk.customer",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/customer.sql:1:1"
@@ -19,6 +20,7 @@
       "id": "object:desk.customer_jobs",
       "kind": "procedure",
       "name": "desk.customer_jobs",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/customer_jobs.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:desk.job",
       "kind": "table",
       "name": "desk.job",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/job.sql:1:1"
@@ -39,6 +42,7 @@
       "id": "object:desk.job_board",
       "kind": "procedure",
       "name": "desk.job_board",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/job_board.sql:3:1"
@@ -49,6 +53,7 @@
       "id": "object:desk.job_card",
       "kind": "procedure",
       "name": "desk.job_card",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/job_card.sql:4:1"
@@ -59,6 +64,7 @@
       "id": "object:desk.job_note",
       "kind": "table",
       "name": "desk.job_note",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/job_note.sql:1:1"
@@ -69,6 +75,7 @@
       "id": "object:desk.part_line",
       "kind": "table",
       "name": "desk.part_line",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/part_line.sql:1:1"
@@ -79,6 +86,7 @@
       "id": "object:desk.status_totals",
       "kind": "procedure",
       "name": "desk.status_totals",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/status_totals.sql:3:1"
@@ -87,6 +95,37 @@
     }
   ],
   "edges": [
+    {
+      "from": "object:desk.customer",
+      "kind": "reads",
+      "to": "object:desk.job",
+      "sites": [
+        {
+          "at": "tables/job.sql:3:68",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/job.sql:3:68",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/job.sql:3:68",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
     {
       "from": "object:desk.customer_jobs",
       "kind": "reads",
@@ -105,6 +144,79 @@
       "sites": [
         {
           "at": "procedures/customer_jobs.sql:7:53",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:desk.job",
+      "kind": "reads",
+      "to": "object:desk.job_note",
+      "sites": [
+        {
+          "at": "tables/job_note.sql:2:98",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/job_note.sql:2:98",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/job_note.sql:2:98",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:desk.job",
+      "kind": "reads",
+      "to": "object:desk.part_line",
+      "sites": [
+        {
+          "at": "tables/part_line.sql:3:64",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/part_line.sql:3:64",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/part_line.sql:3:64",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:desk.job",
+      "kind": "references",
+      "to": "object:desk.customer",
+      "sites": [
+        {
+          "at": "tables/job.sql:3:68",
           "certainty": "sure"
         }
       ]
@@ -160,6 +272,28 @@
       "sites": [
         {
           "at": "procedures/job_card.sql:11:46",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:desk.job_note",
+      "kind": "references",
+      "to": "object:desk.job",
+      "sites": [
+        {
+          "at": "tables/job_note.sql:2:98",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:desk.part_line",
+      "kind": "references",
+      "to": "object:desk.job",
+      "sites": [
+        {
+          "at": "tables/part_line.sql:3:64",
           "certainty": "sure"
         }
       ]

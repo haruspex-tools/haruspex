@@ -73,6 +73,7 @@ public class NameComparisonTests
         ["Haruspex.Ir/IrSqlTypes.Reads.cs"] = (1, System),
         ["Haruspex.Ir/IrSqlTypes.cs"] = (2, System),
         ["Haruspex.Ir/IrTableType.cs"] = (1, Documents),
+        ["Haruspex.SqlServer.Graph/GraphBuilder.cs"] = (1, System),
         ["Haruspex.SqlServer.Graph/NodeList.cs"] = (1, Elsewhere),
         ["Haruspex.SqlServer.Inference/AcceptedDefinitions.cs"] = (1, System),
         ["Haruspex.SqlServer.Inference/AcceptedExpressions.cs"] = (1, System),

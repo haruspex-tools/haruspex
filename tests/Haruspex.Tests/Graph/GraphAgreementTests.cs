@@ -1,5 +1,6 @@
 using Haruspex.GraphDocument;
 using Haruspex.SqlServer.Graph;
+using Haruspex.SqlServer.Inference;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -7,8 +8,8 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.Tests.Graph;
 
 /// <summary>
-/// Three older readers find some of the names that the graph does, each by its own rules, and claims rest on them. What any of them finds in a body, the graph has as an edge, over
-/// every fixture and every DACPAC checked in.
+/// Three older readers find some of the names that the graph does, each by its own rules, and claims rest on them; so does a fourth, which follows what a write fires. What any of
+/// them finds in a body, the graph has as an edge or a path of edges, over every fixture and every DACPAC checked in.
 /// </summary>
 public class GraphAgreementTests
 {
@@ -44,7 +45,24 @@ public class GraphAgreementTests
             GraphEdgeKind.Executes));
     }
 
-    /// <summary>So that the three can't agree by finding nothing.</summary>
+    /// <summary>
+    /// The one trigger that inference is followed to and the graph rightly isn't: a key's cascade counts there as an update and a delete, and this one only deletes from a table
+    /// whose trigger is for an insert and an update.
+    /// </summary>
+    private static readonly (ObjectName Module, string Trigger) OfAnotherEvent = (new ObjectName("depot", "purge"), "depot.stock_audit");
+
+    [Theory]
+    [MemberData(nameof(Projects))]
+    public void Each_trigger_that_a_statement_is_followed_to_is_reached(string project)
+    {
+        var (model, graph) = GraphSources.Named(project);
+        var reach = new GraphReach(graph);
+        Assert.Empty(Fired(model).Where(f => f != OfAnotherEvent)
+            .Where(f => !reach.All(GraphReach.Id(f.Module.Schema, f.Module.Name)).Overlaps([GraphReach.Folded($"object:{f.Trigger}"), GraphReach.Folded($"ddl-trigger:{f.Trigger}")]))
+            .Select(f => $"{f.Module} -> {f.Trigger}"));
+    }
+
+    /// <summary>So that they can't agree by finding nothing.</summary>
     [Fact]
     public void Each_reader_finds_names_to_compare()
     {
@@ -52,6 +70,31 @@ public class GraphAgreementTests
         Assert.True(models.Sum(m => m.Views.Concat<Module>(m.Functions).Sum(v => new Bindings(m).For(v.Span, SchemaSearch.Within(v)).ModulesNamed(v).Count)) > 200);
         Assert.True(models.Sum(m => Bodies(m).Sum(b => DefinitionReads.Of(b.Body, m, b.Module.Name.Schema).Found.Count)) > 1000);
         Assert.True(models.Sum(m => Bodies(m).Sum(b => Calls.In(b.Body).Count)) > 100);
+        Assert.True(models.Sum(m => Fired(m).Count) > 10);
+    }
+
+    /// <summary>The triggers that inference follows each statement of a body to, at any depth.</summary>
+    private static List<(ObjectName Module, string Trigger)> Fired(DatabaseModel model)
+    {
+        var summaries = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], [], [], [], Assumptions.None);
+        return
+        [
+            .. Bodies(model).SelectMany(b => Statements.In(b.Body).SelectMany(s =>
+            {
+                var at = b.Module.Span.At(s.StartLine, s.StartColumn);
+                Fired Write(TableReference target, FromClause? from, DmlEvents events) =>
+                    summaries.Triggers.Check(DmlTarget.Of(target, from, (s as StatementWithCtesAndXmlNamespaces)?.WithCtesAndXmlNamespaces, model.Names), summaries.Bindings.For(b.Module.Span, SchemaSearch.Within(b.Module)), events, at);
+                var fired = s switch
+                {
+                    InsertStatement insert => Write(insert.InsertSpecification.Target, null, DmlEvents.Insert),
+                    UpdateStatement update => Write(update.UpdateSpecification.Target, update.UpdateSpecification.FromClause, DmlEvents.Update),
+                    DeleteStatement delete => Write(delete.DeleteSpecification.Target, delete.DeleteSpecification.FromClause, DmlEvents.Delete),
+                    MergeStatement merge => Write(merge.MergeSpecification.Target, null, MergeEvents.Of(merge.MergeSpecification)),
+                    _ => summaries.Triggers.Check(s, at),
+                };
+                return fired.Reached.Select(t => (b.Module.Name, t.Name));
+            })).Distinct(),
+        ];
     }
 
     private static List<string> Missing(DependencyGraph graph, IEnumerable<(ObjectName From, ObjectName To)> found, GraphEdgeKind? kind = null)
@@ -82,5 +125,19 @@ public class GraphAgreementTests
         }
 
         public override void Visit(ExecuteSpecification node) => found.Add(node);
+    }
+
+    private sealed class Statements : TSqlFragmentVisitor
+    {
+        private readonly List<TSqlStatement> found = [];
+
+        public static List<TSqlStatement> In(TSqlFragment body)
+        {
+            var statements = new Statements();
+            body.Accept(statements);
+            return statements.found;
+        }
+
+        public override void Visit(TSqlStatement node) => found.Add(node);
     }
 }

@@ -14,6 +14,8 @@ arrayagg
 assemblyproperty
 asymkey
 asymkeyproperty
+bindefault
+bindrule
 certencoded
 certprivatekey
 certproperty
@@ -149,6 +151,7 @@ patindex
 postcommand
 precommand
 preparedocument
+prepexec
 procoption
 publishingservername
 pwdcompare

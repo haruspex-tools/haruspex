@@ -1,3 +1,5 @@
+using Haruspex.SqlServer.Model;
+
 namespace Haruspex.SqlServer.Semantics;
 
 /// <summary>The kinds of thing a name may mean.</summary>
@@ -9,7 +11,7 @@ public enum MeaningKind
     /// <summary>Nothing the project defines, though its kind is one the model holds.</summary>
     Missing,
 
-    /// <summary>Nothing the project defines, and it may be of a kind the model doesn't hold: an aggregate, a queue, a rule, a default or a security policy.</summary>
+    /// <summary>Nothing the project defines, and it may be of a kind the model doesn't hold, such as an external table; or, for a model read without its statements, a kind only they say (<see cref="KeptSource.Others"/>).</summary>
     KindNotHeld,
 
     /// <summary>Every object of a schema, those the project doesn't define included.</summary>

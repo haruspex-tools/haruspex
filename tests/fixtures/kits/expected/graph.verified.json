@@ -9,6 +9,7 @@
       "id": "object:kit.get_kit",
       "kind": "procedure",
       "name": "kit.get_kit",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/get_kit.sql:3:1"
@@ -19,6 +20,7 @@
       "id": "object:kit.kit",
       "kind": "table",
       "name": "kit.kit",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/kit.sql:1:1"
@@ -29,6 +31,7 @@
       "id": "object:kit.kit_badges",
       "kind": "procedure",
       "name": "kit.kit_badges",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/kit_badges.sql:3:1"
@@ -39,6 +42,7 @@
       "id": "object:kit.kit_card",
       "kind": "view",
       "name": "kit.kit_card",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/kit_card.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:kit.kit_part",
       "kind": "table",
       "name": "kit.kit_part",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/kit_part.sql:1:1"
@@ -59,6 +64,7 @@
       "id": "object:kit.kit_routes",
       "kind": "procedure",
       "name": "kit.kit_routes",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/kit_routes.sql:2:1"
@@ -69,6 +75,7 @@
       "id": "object:kit.kit_sheets",
       "kind": "procedure",
       "name": "kit.kit_sheets",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/kit_sheets.sql:3:1"
@@ -79,6 +86,7 @@
       "id": "object:kit.part_rows",
       "kind": "procedure",
       "name": "kit.part_rows",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/part_rows.sql:3:1"
@@ -89,6 +97,7 @@
       "id": "object:kit.part_sheet",
       "kind": "function",
       "name": "kit.part_sheet",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/part_sheet.sql:3:1"
@@ -99,6 +108,7 @@
       "id": "object:kit.parts_of",
       "kind": "function",
       "name": "kit.parts_of",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/parts_of.sql:2:1"
@@ -126,6 +136,37 @@
         {
           "at": "procedures/get_kit.sql:6:68",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.kit",
+      "kind": "reads",
+      "to": "object:kit.kit_part",
+      "sites": [
+        {
+          "at": "tables/kit_part.sql:4:48",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/kit_part.sql:4:48",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/kit_part.sql:4:48",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
         }
       ]
     },
@@ -185,6 +226,17 @@
       "sites": [
         {
           "at": "views/kit_card.sql:5:34",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:kit.kit_part",
+      "kind": "references",
+      "to": "object:kit.kit",
+      "sites": [
+        {
+          "at": "tables/kit_part.sql:4:48",
           "certainty": "sure"
         }
       ]

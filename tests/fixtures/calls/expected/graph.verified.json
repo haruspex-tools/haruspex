@@ -9,6 +9,7 @@
       "id": "object:calls.add_placeholder",
       "kind": "procedure",
       "name": "calls.add_placeholder",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/add_placeholder.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:calls.batch",
       "kind": "table",
       "name": "calls.batch",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/batch.sql:1:1"
@@ -29,6 +31,7 @@
       "id": "object:calls.batch_feed",
       "kind": "procedure",
       "name": "calls.batch_feed",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/batch_feed.sql:3:1"
@@ -39,6 +42,7 @@
       "id": "object:calls.batch_rows",
       "kind": "procedure",
       "name": "calls.batch_rows",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/batch_rows.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:calls.daily_report",
       "kind": "procedure",
       "name": "calls.daily_report",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/daily_report.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:calls.delivery",
       "kind": "table",
       "name": "calls.delivery",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/delivery.sql:1:1"
@@ -69,6 +75,7 @@
       "id": "object:calls.delivery_stage",
       "kind": "procedure",
       "name": "calls.delivery_stage",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/delivery_stage.sql:3:1"
@@ -79,6 +86,7 @@
       "id": "object:calls.maybe_ovens",
       "kind": "procedure",
       "name": "calls.maybe_ovens",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/maybe_ovens.sql:2:1"
@@ -89,6 +97,7 @@
       "id": "object:calls.maybe_then_batches",
       "kind": "procedure",
       "name": "calls.maybe_then_batches",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/maybe_then_batches.sql:2:1"
@@ -99,6 +108,7 @@
       "id": "object:calls.oven",
       "kind": "table",
       "name": "calls.oven",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/oven.sql:1:1"
@@ -109,6 +119,7 @@
       "id": "object:calls.oven_cards",
       "kind": "procedure",
       "name": "calls.oven_cards",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/oven_cards.sql:3:1"
@@ -119,6 +130,7 @@
       "id": "object:calls.oven_list",
       "kind": "procedure",
       "name": "calls.oven_list",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/oven_list.sql:2:1"
@@ -129,6 +141,7 @@
       "id": "object:calls.ovens_or_batches",
       "kind": "procedure",
       "name": "calls.ovens_or_batches",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/ovens_or_batches.sql:2:1"
@@ -139,6 +152,7 @@
       "id": "object:calls.picked_batches",
       "kind": "procedure",
       "name": "calls.picked_batches",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/picked_batches.sql:2:1"
@@ -149,6 +163,7 @@
       "id": "object:calls.quiet_then_ovens",
       "kind": "procedure",
       "name": "calls.quiet_then_ovens",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/quiet_then_ovens.sql:3:1"
@@ -159,6 +174,7 @@
       "id": "object:calls.rack_counts",
       "kind": "procedure",
       "name": "calls.rack_counts",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/rack_counts.sql:2:1"
@@ -169,6 +185,7 @@
       "id": "object:calls.rack_sizes",
       "kind": "procedure",
       "name": "calls.rack_sizes",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/rack_sizes.sql:2:1"
@@ -179,6 +196,7 @@
       "id": "object:calls.recount",
       "kind": "procedure",
       "name": "calls.recount",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/recount.sql:3:1"
@@ -189,6 +207,7 @@
       "id": "object:calls.recount_from",
       "kind": "procedure",
       "name": "calls.recount_from",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/recount_from.sql:2:1"
@@ -199,6 +218,7 @@
       "id": "object:calls.search_batches",
       "kind": "procedure",
       "name": "calls.search_batches",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/search_batches.sql:2:1"
@@ -209,6 +229,7 @@
       "id": "object:calls.search_declared",
       "kind": "procedure",
       "name": "calls.search_declared",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/search_declared.sql:4:1"
@@ -219,6 +240,7 @@
       "id": "object:calls.search_with_ovens",
       "kind": "procedure",
       "name": "calls.search_with_ovens",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/search_with_ovens.sql:2:1"
@@ -229,6 +251,7 @@
       "id": "object:calls.walk_even",
       "kind": "procedure",
       "name": "calls.walk_even",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/walk_even.sql:2:1"
@@ -239,6 +262,7 @@
       "id": "object:calls.walk_odd",
       "kind": "procedure",
       "name": "calls.walk_odd",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/walk_odd.sql:2:1"
@@ -267,6 +291,48 @@
           "at": "procedures/add_placeholder.sql:4:13",
           "certainty": "possible",
           "in": "temporary-table"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.batch",
+      "kind": "reads",
+      "to": "object:calls.delivery",
+      "sites": [
+        {
+          "at": "tables/delivery.sql:4:38",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/delivery.sql:4:38",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/delivery.sql:4:38",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "object:calls.batch",
+      "kind": "references",
+      "to": "object:calls.oven",
+      "sites": [
+        {
+          "at": "tables/batch.sql:4:37",
+          "certainty": "sure"
         }
       ]
     },
@@ -388,6 +454,17 @@
       ]
     },
     {
+      "from": "object:calls.delivery",
+      "kind": "references",
+      "to": "object:calls.batch",
+      "sites": [
+        {
+          "at": "tables/delivery.sql:4:38",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
       "from": "object:calls.delivery_stage",
       "kind": "executes",
       "to": "object:calls.rack_counts",
@@ -463,6 +540,37 @@
         {
           "at": "procedures/maybe_then_batches.sql:5:35",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.oven",
+      "kind": "reads",
+      "to": "object:calls.batch",
+      "sites": [
+        {
+          "at": "tables/batch.sql:4:37",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/batch.sql:4:37",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/batch.sql:4:37",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
         }
       ]
     },

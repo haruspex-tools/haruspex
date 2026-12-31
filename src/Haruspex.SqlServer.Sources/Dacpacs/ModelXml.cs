@@ -61,6 +61,10 @@ internal static class ModelXml
     public const string SqlSynonym = nameof(SqlSynonym);
     public const string SqlXmlSchemaCollection = nameof(SqlXmlSchemaCollection);
 
+    public const string SqlEdgeConstraint = nameof(SqlEdgeConstraint);
+    public const string SqlQueue = nameof(SqlQueue);
+    public const string SqlRule = nameof(SqlRule);
+    public const string SqlDefault = nameof(SqlDefault);
     public const string SqlSequence = nameof(SqlSequence);
     public const string SqlAssembly = nameof(SqlAssembly);
     public const string SqlAssemblySource = nameof(SqlAssemblySource);
@@ -123,6 +127,13 @@ internal static class ModelXml
     public const string SqlSecurityPolicy = nameof(SqlSecurityPolicy);
     public const string Predicates = nameof(Predicates);
     public const string TargetObject = nameof(TargetObject);
+    public const string PredicateType = nameof(PredicateType);
+    public const string ActivationProcedure = nameof(ActivationProcedure);
+    public const string BoundTargets = nameof(BoundTargets);
+    public const string Clauses = nameof(Clauses);
+    public const string FromTable = nameof(FromTable);
+    public const string ToTable = nameof(ToTable);
+    public const string TemporalSystemVersioningHistoryTable = nameof(TemporalSystemVersioningHistoryTable);
     public const string IsNotForReplication = nameof(IsNotForReplication);
     public const string OnDeleteAction = nameof(OnDeleteAction);
     public const string OnUpdateAction = nameof(OnUpdateAction);

@@ -348,6 +348,7 @@ split into parts along the constructs it covers. The families today:
 | Names the server keeps for itself | `ServerNameTests` | `ServerNameObservationTests` | none | [decision 0290](docs/decisions/0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md) |
 | Names a body may change | `NameChangeTests`, `QueryFileChangeTests` | `BindingObservationTests` (`BindingObservationTests.NameChanges.cs`) | none | "Flow statements", [binding](docs/internals/03-binding.md) |
 | Objects a statement renames or moves | `RenamedObjectTests`, and `ObjectNameTextTests` in `tests/Haruspex.Tests/Sources` | `RenamedObjectObservationTests` | none | [binding](docs/internals/03-binding.md) |
+| The graph of objects | `ObjectGraphTests`, `UnwrittenEdgeTests`, `OtherModulesTests`, `PackageDependencyTests` and `GraphAgreementTests`, in `tests/Haruspex.Tests/Graph` | `GraphObservationTests` | every fixture | the graph's [README](src/Haruspex.SqlServer.Graph/README.md), [decision 0279](docs/decisions/0279-the-graph-is-a-document-and-a-builder.md) |
 | Query files | `QueryFileTests` | `QueryParameterObservationTests`, `QueryTextObservationTests`, `QueryFileSeparatorObservationTests` | the invented shop in `InferQuery.Shop` (`tests/Shared`) | "Query files", [decision 0059](docs/decisions/0059-a-query-file-s-parameters-are-typed-from-their-uses.md) |
 
 Twenty-one classes are named otherwise, for what they cover across families: `ConstructTests` (queries, results and sources

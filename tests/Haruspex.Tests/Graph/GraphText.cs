@@ -26,7 +26,7 @@ internal static class GraphText
         using var dir = new TempDirectory();
         foreach (var (path, sql) in files)
             dir.File(path, sql);
-        return SqlScriptFolder.Read(dir.Path).Model;
+        return SqlScriptFolder.Read(dir.Path, statements: true).Model;
     }
 
     /// <summary>What one object does, and what can't be told of it.</summary>
@@ -39,7 +39,7 @@ internal static class GraphText
     /// <param name="graph">The graph.</param>
     public static IReadOnlyList<string> Lines(DependencyGraph graph) =>
     [
-        .. graph.Edges.SelectMany(e => e.Sites.Select(s => $"{Id(e.From)} {Word(e.Kind)}{Operations(s)} {Id(e.To)}{(s.IsSure ? "" : "?")}{(s.AllColumns ? " *" : "")}{Said(" in", s.In)}{Said(" by", s.How)}")).Order(StringComparer.Ordinal),
+        .. graph.Edges.SelectMany(e => e.Sites.Select(s => $"{Id(e.From)} {Word(e.Kind)}{Operations(s)} {Id(e.To)}{(s.IsSure ? "" : "?")}{(s.AllColumns ? " *" : "")}{Said(" in", s.In)}{Said(" through", s.Through is { } by ? Id(by) : null)}{Said(" on", s.On.Count == 0 ? null : string.Join(", ", s.On.Select(Word).Order(StringComparer.Ordinal)))}{(s.InsteadOf == true ? " instead" : "")}{(s.Fires ? "" : " firing nothing")}{Said(" by", s.How)}")).Order(StringComparer.Ordinal),
         .. graph.Unresolved.Select(u => $"! {Id(u.In)} {u.Reason} {Word(u.Scope)}{(u.Names.Count > 0 ? ": " + string.Join(", ", u.Names.Select(Name)) : "")}").Order(StringComparer.Ordinal),
     ];
 

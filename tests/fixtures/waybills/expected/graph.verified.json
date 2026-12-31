@@ -9,6 +9,7 @@
       "id": "object:ship.book_slot",
       "kind": "procedure",
       "name": "ship.book_slot",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/book_slot.sql:2:1"
@@ -19,6 +20,7 @@
       "id": "object:ship.closed_route",
       "kind": "procedure",
       "name": "ship.closed_route",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/closed_route.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:ship.coded_lines",
       "kind": "procedure",
       "name": "ship.coded_lines",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/coded_lines.sql:2:1"
@@ -39,6 +42,7 @@
       "id": "object:ship.count_boxes",
       "kind": "procedure",
       "name": "ship.count_boxes",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/count_boxes.sql:2:1"
@@ -49,6 +53,7 @@
       "id": "object:ship.dated_slot",
       "kind": "procedure",
       "name": "ship.dated_slot",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/dated_slot.sql:2:1"
@@ -59,6 +64,7 @@
       "id": "object:ship.dispatch",
       "kind": "procedure",
       "name": "ship.dispatch",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/dispatch.sql:2:1"
@@ -69,6 +75,7 @@
       "id": "object:ship.early_exit",
       "kind": "procedure",
       "name": "ship.early_exit",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/early_exit.sql:2:1"
@@ -79,6 +86,7 @@
       "id": "object:ship.find_parcel",
       "kind": "procedure",
       "name": "ship.find_parcel",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/find_parcel.sql:2:1"
@@ -89,6 +97,7 @@
       "id": "object:ship.first_depot",
       "kind": "procedure",
       "name": "ship.first_depot",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/first_depot.sql:2:1"
@@ -99,6 +108,7 @@
       "id": "object:ship.line_count",
       "kind": "function",
       "name": "ship.line_count",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/line_count.sql:2:1"
@@ -109,6 +119,7 @@
       "id": "object:ship.list_stops",
       "kind": "procedure",
       "name": "ship.list_stops",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/list_stops.sql:2:1"
@@ -119,6 +130,7 @@
       "id": "object:ship.load_lines",
       "kind": "procedure",
       "name": "ship.load_lines",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/load_lines.sql:2:1"
@@ -129,6 +141,7 @@
       "id": "object:ship.maybe_manifest",
       "kind": "procedure",
       "name": "ship.maybe_manifest",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/maybe_manifest.sql:2:1"
@@ -139,6 +152,7 @@
       "id": "object:ship.maybe_route",
       "kind": "procedure",
       "name": "ship.maybe_route",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/maybe_route.sql:2:1"
@@ -149,6 +163,7 @@
       "id": "object:ship.narrow_lines",
       "kind": "procedure",
       "name": "ship.narrow_lines",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/narrow_lines.sql:2:1"
@@ -159,6 +174,7 @@
       "id": "object:ship.open_lines",
       "kind": "procedure",
       "name": "ship.open_lines",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/open_lines.sql:2:1"
@@ -169,6 +185,7 @@
       "id": "object:ship.patterned_lines",
       "kind": "procedure",
       "name": "ship.patterned_lines",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/patterned_lines.sql:2:1"
@@ -179,6 +196,7 @@
       "id": "object:ship.place_lines",
       "kind": "procedure",
       "name": "ship.place_lines",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/place_lines.sql:3:1"
@@ -189,6 +207,7 @@
       "id": "object:ship.price_parcel",
       "kind": "procedure",
       "name": "ship.price_parcel",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/price_parcel.sql:2:1"
@@ -199,6 +218,7 @@
       "id": "object:ship.read_manifest",
       "kind": "procedure",
       "name": "ship.read_manifest",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/read_manifest.sql:2:1"
@@ -209,6 +229,7 @@
       "id": "object:ship.reassigned",
       "kind": "procedure",
       "name": "ship.reassigned",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/reassigned.sql:2:1"
@@ -219,6 +240,7 @@
       "id": "object:ship.register_parcel",
       "kind": "procedure",
       "name": "ship.register_parcel",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/register_parcel.sql:2:1"
@@ -229,6 +251,7 @@
       "id": "object:ship.set_route",
       "kind": "procedure",
       "name": "ship.set_route",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/set_route.sql:2:1"
@@ -239,6 +262,7 @@
       "id": "object:ship.tag_parcel",
       "kind": "procedure",
       "name": "ship.tag_parcel",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/tag_parcel.sql:2:1"
@@ -249,6 +273,7 @@
       "id": "object:ship.top_line",
       "kind": "procedure",
       "name": "ship.top_line",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/top_line.sql:2:1"
@@ -259,6 +284,7 @@
       "id": "object:ship.weigh",
       "kind": "procedure",
       "name": "ship.weigh",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/weigh.sql:2:1"

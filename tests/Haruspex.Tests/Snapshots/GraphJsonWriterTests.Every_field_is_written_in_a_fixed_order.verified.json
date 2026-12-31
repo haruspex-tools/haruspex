@@ -12,6 +12,7 @@
       "kind": "procedure",
       "name": "apiary.move",
       "origin": "statement",
+      "schemaBound": true,
       "definitions": [
         {
           "at": "a.sql:2:9"
@@ -43,7 +44,19 @@
         {
           "at": "a.sql:2:9",
           "certainty": "sure",
-          "in": "cursor"
+          "in": "cursor",
+          "through": "object:apiary.home"
+        },
+        {
+          "at": "a.sql:2:9",
+          "certainty": "sure",
+          "in": "trigger",
+          "on": [
+            "delete",
+            "update"
+          ],
+          "insteadOf": false,
+          "fires": false
         },
         {
           "at": "a.sql:10:1",

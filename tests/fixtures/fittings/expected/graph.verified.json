@@ -9,6 +9,7 @@
       "id": "object:tailor.bands",
       "kind": "procedure",
       "name": "tailor.bands",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/bands.sql:1:1"
@@ -19,6 +20,7 @@
       "id": "object:tailor.contact",
       "kind": "view",
       "name": "tailor.contact",
+      "origin": "source",
       "definitions": [
         {
           "at": "views/contact.sql:2:1"
@@ -29,6 +31,7 @@
       "id": "object:tailor.contacts",
       "kind": "procedure",
       "name": "tailor.contacts",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/contacts.sql:1:1"
@@ -39,6 +42,7 @@
       "id": "object:tailor.customer",
       "kind": "table",
       "name": "tailor.customer",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/customer.sql:5:1"
@@ -49,6 +53,7 @@
       "id": "object:tailor.customer_card",
       "kind": "procedure",
       "name": "tailor.customer_card",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/customer_card.sql:1:1"
@@ -59,6 +64,7 @@
       "id": "object:tailor.customer_json",
       "kind": "procedure",
       "name": "tailor.customer_json",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/customer_json.sql:1:1"
@@ -69,6 +75,7 @@
       "id": "object:tailor.customer_sizes",
       "kind": "procedure",
       "name": "tailor.customer_sizes",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/customer_sizes.sql:2:1"
@@ -79,6 +86,7 @@
       "id": "object:tailor.customer_summary",
       "kind": "procedure",
       "name": "tailor.customer_summary",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/customer_summary.sql:1:1"
@@ -89,6 +97,7 @@
       "id": "object:tailor.size_of",
       "kind": "function",
       "name": "tailor.size_of",
+      "origin": "source",
       "definitions": [
         {
           "at": "functions/size_of.sql:2:1"

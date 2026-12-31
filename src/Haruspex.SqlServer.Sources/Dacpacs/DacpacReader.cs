@@ -37,7 +37,8 @@ public static class DacpacReader
     /// </param>
     /// <param name="collation">The database's collation, as the config file names it, used only when the source records none.</param>
     /// <param name="catalogCollation">The collation it compares names by, as the config file names it used only when the source records none.</param>
-    public static DacpacReadResult Read(string path, IReadOnlyList<string>? searchFolders = null, IReadOnlyCollection<string>? builds = null, IReadOnlyList<QueryFile>? queries = null, string? collation = null, string? catalogCollation = null)
+    /// <param name="statements">Whether to keep the statements as they were parsed (<see cref="DatabaseModel.Kept"/>).</param>
+    public static DacpacReadResult Read(string path, IReadOnlyList<string>? searchFolders = null, IReadOnlyCollection<string>? builds = null, IReadOnlyList<QueryFile>? queries = null, string? collation = null, string? catalogCollation = null, bool statements = false)
     {
         ArgumentNullException.ThrowIfNull(path);
         var diagnostics = new List<Diagnostic>();
@@ -46,7 +47,7 @@ public static class DacpacReader
             return new DacpacReadResult(new SchemaDeclarations().ToModel(), null, [], [.. diagnostics]) { Opened = [.. packages.Opened] };
 
         var settings = PackageReader.Settings(root);
-        var own = new SchemaDeclarations { Names = NameComparison.Of(settings?.Collation ?? collation, settings?.CatalogCollation ?? catalogCollation) };
+        var own = new SchemaDeclarations { Names = NameComparison.Of(settings?.Collation ?? collation, settings?.CatalogCollation ?? catalogCollation), Keeper = statements ? new StatementKeeper(root.Name) : null };
         var others = new Dictionary<string, DacPackage>(StringComparer.OrdinalIgnoreCase);
         var unread = packages.ReadInto(own, [root], others);
         own.ReadQueries(queries);
@@ -56,7 +57,7 @@ public static class DacpacReader
 
         // Each other database the package refers to, read with the packages of its own database; its references to a third
         // database are recorded, not followed (decision 0040).
-        var databases = others.ToDictionary(o => o.Key, o => OtherDatabase(o.Key, o.Value, packages, diagnostics), StringComparer.OrdinalIgnoreCase);
+        var databases = others.ToDictionary(o => o.Key, o => OtherDatabase(o.Key, o.Value, packages, diagnostics, statements), StringComparer.OrdinalIgnoreCase);
         var model = own.ToModel(settings, unread, databases).WithLevel(root.CompatibilityMode);
         diagnostics.AddRange(CaseVariants.In(model));
         return new DacpacReadResult(model, new LoadedPackage(root.Name, root.Path, root.Sha256), [.. packages.References], [.. diagnostics])
@@ -80,10 +81,11 @@ public static class DacpacReader
     /// <param name="root">Its package.</param>
     /// <param name="packages">The packages of the read.</param>
     /// <param name="diagnostics">Where what is found reading it is reported.</param>
-    internal static DatabaseModel OtherDatabase(string name, DacPackage root, PackageSet packages, List<Diagnostic> diagnostics)
+    /// <param name="statements">Whether to keep the statements as they were parsed (<see cref="DatabaseModel.Kept"/>).</param>
+    internal static DatabaseModel OtherDatabase(string name, DacPackage root, PackageSet packages, List<Diagnostic> diagnostics, bool statements = false)
     {
         var settings = PackageReader.Settings(root);
-        var declarations = new SchemaDeclarations { Names = NameComparison.Of(settings?.Collation, settings?.CatalogCollation) };
+        var declarations = new SchemaDeclarations { Names = NameComparison.Of(settings?.Collation, settings?.CatalogCollation), Keeper = statements ? new StatementKeeper(root.Name) : null };
         var unread = packages.ReadInto(declarations, [root], null, quiet: name.Equals(Master, StringComparison.OrdinalIgnoreCase));
         declarations.SettleSynonyms();
         diagnostics.AddRange(declarations.Diagnostics);

@@ -28,6 +28,7 @@ public static class ModuleReader
         {
             RunsAsAnother = RunsAsAnother(definition.Options, definition.StatementList),
             Numbered = definition.ProcedureReference.Number is not null,
+            IsSchemaBound = definition.Options?.Any(o => o.OptionKind == ProcedureOptionKind.SchemaBinding) == true,
         };
     }
 
@@ -60,7 +61,11 @@ public static class ModuleReader
             // ScriptDom's three kinds of return are all T-SQL has.
             _ => throw new ArgumentException($"{name} returns {definition.ReturnType?.GetType().Name ?? "nothing"}, which is not a kind of function.", nameof(definition)),
         };
-        return function with { RunsAsAnother = RunsAsAnother(definition.Options, definition.StatementList) };
+        return function with
+        {
+            RunsAsAnother = RunsAsAnother(definition.Options, definition.StatementList),
+            IsSchemaBound = definition.Options?.Any(o => o.OptionKind == FunctionOptionKind.SchemaBinding) == true,
+        };
     }
 
     /// <summary>A view, from its <c>CREATE</c>, <c>CREATE OR ALTER</c> or <c>ALTER VIEW</c>.</summary>
@@ -75,6 +80,7 @@ public static class ModuleReader
             [.. definition.Columns.Select(c => c.Value)],
             definition.SelectStatement)
         {
+            IsSchemaBound = definition.ViewOptions.Any(o => o.OptionKind == ViewOptionKind.SchemaBinding),
             Options = new(
                 definition.ViewOptions.Any(o => o.OptionKind == ViewOptionKind.SchemaBinding),
                 definition.IsMaterialized // cspell:disable-line (ScriptDom's name)
@@ -113,6 +119,7 @@ public static class ModuleReader
         return new Trigger(name, SyntaxReader.Span(file, definition), parent, definition.TriggerType == TriggerType.InsteadOf, events, Body(definition.StatementList, definition.MethodSpecifier))
         {
             RunsAsAnother = RunsAsAnother(definition.Options, definition.StatementList),
+            IsSchemaBound = definition.Options?.Any(o => o.OptionKind == TriggerOptionKind.SchemaBinding) == true,
         };
     }
 

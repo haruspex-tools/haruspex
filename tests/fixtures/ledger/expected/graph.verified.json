@@ -9,6 +9,7 @@
       "id": "object:ledger.account",
       "kind": "table",
       "name": "ledger.account",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/account.sql:1:1"
@@ -19,6 +20,7 @@
       "id": "object:ledger.account_stats",
       "kind": "procedure",
       "name": "ledger.account_stats",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/account_stats.sql:1:1"
@@ -29,6 +31,7 @@
       "id": "object:ledger.lenient",
       "kind": "procedure",
       "name": "ledger.lenient",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/lenient.sql:1:1"
@@ -39,6 +42,7 @@
       "id": "object:ledger.line",
       "kind": "table",
       "name": "ledger.line",
+      "origin": "source",
       "definitions": [
         {
           "at": "tables/line.sql:3:1"
@@ -49,6 +53,7 @@
       "id": "object:ledger.line_functions",
       "kind": "procedure",
       "name": "ledger.line_functions",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/line_functions.sql:1:1"
@@ -59,6 +64,7 @@
       "id": "object:ledger.line_values",
       "kind": "procedure",
       "name": "ledger.line_values",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/line_values.sql:1:1"
@@ -69,6 +75,7 @@
       "id": "object:ledger.line_windows",
       "kind": "procedure",
       "name": "ledger.line_windows",
+      "origin": "source",
       "definitions": [
         {
           "at": "procedures/line_windows.sql:1:1"
@@ -77,6 +84,37 @@
     }
   ],
   "edges": [
+    {
+      "from": "object:ledger.account",
+      "kind": "reads",
+      "to": "object:ledger.line",
+      "sites": [
+        {
+          "at": "tables/line.sql:5:67",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "delete"
+          ]
+        },
+        {
+          "at": "tables/line.sql:5:67",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "truncate"
+          ]
+        },
+        {
+          "at": "tables/line.sql:5:67",
+          "certainty": "sure",
+          "in": "foreign-key",
+          "on": [
+            "update"
+          ]
+        }
+      ]
+    },
     {
       "from": "object:ledger.account_stats",
       "kind": "reads",
@@ -103,6 +141,17 @@
         },
         {
           "at": "procedures/lenient.sql:37:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:ledger.line",
+      "kind": "references",
+      "to": "object:ledger.account",
+      "sites": [
+        {
+          "at": "tables/line.sql:5:67",
           "certainty": "sure"
         }
       ]
