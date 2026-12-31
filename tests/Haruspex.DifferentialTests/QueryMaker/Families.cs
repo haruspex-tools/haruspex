@@ -46,10 +46,4 @@ internal static class Families
     /// Families <c>MIN</c> and <c>MAX</c> take: every one but bit, which SQL Server refuses (8117), and JSON, which it can't compare.
     /// </summary>
     public static bool IsOrderedForAggregates(this Family family) => family is not (Family.Bit or Family.Json);
-
-    /// <summary>
-    /// Families a value given to <c>JSON_MODIFY</c> may have; it refuses money, dates, times, GUIDs, binary and the json type
-    /// (8116), so JSON is given to it as text (<see cref="Generator"/>).
-    /// </summary>
-    public static bool IsJsonModifyValue(this Family family) => family is Family.Int or Family.Decimal or Family.Float or Family.Bit or Family.String or Family.Json;
 }

@@ -23,6 +23,8 @@ internal static class ComputedCuts
         var tables = new ComputedColumns();
         Parse(schema).Accept(tables);
         var selected = new Selected();
+        // The procedures of the schema too: what one computes, its caller reads on.
+        Parse(schema).Accept(selected);
         Parse(procedure).Accept(selected);
 
         // A column of a query has its expression's collation, so what reads one computed is read on by its new name.
@@ -70,6 +72,13 @@ internal static class ComputedCuts
     private sealed class Selected : TSqlFragmentVisitor
     {
         public List<(string? Name, ScalarExpression Expression)> Columns { get; } = [];
+
+        // A string that a statement runs.
+        public override void Visit(StringLiteral node)
+        {
+            if (node.Value.Contains("SELECT ", StringComparison.Ordinal))
+                Parse(node.Value).Accept(this);
+        }
 
         public override void Visit(SelectScalarExpression node) =>
             Columns.Add((node.ColumnName?.Value ?? (node.Expression as ColumnReferenceExpression)?.MultiPartIdentifier?.Identifiers[^1].Value, node.Expression));

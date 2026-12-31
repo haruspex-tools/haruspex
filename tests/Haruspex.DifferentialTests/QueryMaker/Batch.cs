@@ -530,6 +530,9 @@ internal static partial class Batch
     /// <summary>Runs a candidate of the shrinker: whether it still breaks the finding's claim.</summary>
     private sealed class ShrinkRun(ScratchDatabase database, Finding finding, int seed, string scratch)
     {
+        // A row breaks a claim in a quarter of the calls when two draws must fall one way, so nineteen in twenty times one of ten does.
+        private const int CallsByChance = 10;
+
         private DataSet? loaded;
         private int attempt;
 
@@ -548,6 +551,7 @@ internal static partial class Batch
             loaded = null;
             try
             {
+                await database.ExecuteAsync(string.Join(" ", finding.Data.Schema.Callees.Select(c => $"DROP PROCEDURE IF EXISTS {c.Name};")), CancellationToken.None).ConfigureAwait(false);
                 await database.ExecuteAsync(string.Join(" ", finding.Data.Schema.Tables.Reverse().Select(t => $"DROP TABLE IF EXISTS {t.Name};")), CancellationToken.None).ConfigureAwait(false);
                 // The first batch makes the SQL schema, which stays.
                 foreach (var batch in Deployer.Batches(schema.Script).Where(b => !b.Contains("CREATE SCHEMA", StringComparison.Ordinal)))
@@ -568,6 +572,8 @@ internal static partial class Batch
         public async Task<bool> FailsAsync(Node body, DataSet data)
         {
             var text = finding.Procedure.Create(body);
+            if (Written.Outside(data.Schema.Script, text) is not null)
+                return false;
             var inferred = Inference.Infer(text, Path.Combine(scratch, (++attempt).ToString(CultureInfo.InvariantCulture)), data.Schema.Script, finding.Declared);
             if (finding.Signature.StartsWith("crash", StringComparison.Ordinal))
             {
@@ -623,6 +629,18 @@ internal static partial class Batch
                 loaded = data;
             }
 
+            // A value drawn by chance may break the claim in one call and not in the next.
+            for (var left = text.Contains(Generator.Drawn, StringComparison.Ordinal) ? CallsByChance : 1; left > 0; left--)
+            {
+                if (await BreaksAsync(session, ir, target, inferred, data, text).ConfigureAwait(false))
+                    return true;
+            }
+
+            return false;
+        }
+
+        private async Task<bool> BreaksAsync(ScratchSession session, IrDocument ir, IrObject target, Inferred inferred, DataSet data, string text)
+        {
             var (results, error, _) = await CallAsync(session, finding.Procedure, Arguments.For(finding.Procedure, seed)).ConfigureAwait(false);
             if (error is not null)
                 return false;

@@ -7,7 +7,7 @@ namespace Haruspex.DifferentialTests.QueryMaker;
 /// <summary>The functions the generator calls: that they are all those haruspex says it models, and that the server takes each call.</summary>
 public partial class FunctionsTests(SqlServerFixture server)
 {
-    private static readonly string[] GeneratorFiles = ["Generator.cs", "Generator.Forms.cs", "Generator.Writes.cs"];
+    private static readonly string[] GeneratorFiles = ["Generator.cs", "Generator.Calls.cs", "Generator.Forms.cs", "Generator.Writes.cs"];
 
     private static IEnumerable<(Family Family, string Template)> Templates => Families.All.SelectMany(f => Functions.For(f).Select(t => (f, t)));
 

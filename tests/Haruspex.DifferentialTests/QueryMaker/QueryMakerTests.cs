@@ -33,9 +33,10 @@ public class QueryMakerTests
     public void Haruspex_reads_every_generated_procedure_without_an_error()
     {
         var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N"));
+        var generator = new Generator(3);
         var refused = Enumerable.Range(1, 100)
-            .Select(new Generator(3).Procedure)
-            .Select(p => (p, Inference.Infer(p.Text, Path.Combine(scratch, p.Name))))
+            .Select(generator.Procedure)
+            .Select(p => (p, Inference.Infer(p.Text, Path.Combine(scratch, p.Name), generator.Database.Script, declared: false)))
             .Where(r => r.Item2.Refusal is not null)
             .Select(r => $"{r.p.Name}: {r.Item2.Refusal}\n{r.p.Text}")
             .ToList();
@@ -87,6 +88,31 @@ public class QueryMakerTests
     [InlineData(@"\bHAVING t\d+\.\w+ IS NOT NULL")]
     [InlineData(@"\bAPPROX_PERCENTILE_(CONT|DISC)\(")]
     [InlineData(@"\bROWS BETWEEN (2 PRECEDING AND 1 PRECEDING|1 FOLLOWING AND 2 FOLLOWING)")]
+    [InlineData(@"\bEXEC qm\.callee\d\b[^;]*;")]
+    [InlineData(@"\bEXEC qm\.callee\d\b[^;]* WITH RESULT SETS \(\(")]
+    [InlineData(@"\bINSERT INTO @t\d+ \([^)]*\) EXEC qm\.callee\d")]
+    [InlineData(@"\bINSERT INTO #t\d+ \([^)]*\) EXEC qm\.callee\d")]
+    [InlineData(@"\bEXEC \(N'")]
+    [InlineData(@"\bEXEC sp_executesql N'")]
+    [InlineData(@"\bINSERT INTO [@#]t\d+ \([^)]*\) EXEC \(N'")]
+    [InlineData(@"\bINSERT INTO [@#]t\d+ \([^)]*\) EXEC sp_executesql N'")]
+    [InlineData(@"\b(ROLLUP|CUBE|GROUPING SETS) \(\([^)]+,")]
+    [InlineData(@"\bGROUP BY [^\n]+, (ROLLUP|CUBE) \(")]
+    [InlineData(@"\bGROUPING SETS \((ROLLUP|CUBE) \(")]
+    [InlineData(@"\bGROUPING\(")]
+    [InlineData(@"\bGROUPING_ID\(")]
+    [InlineData(@"\bHAVING GROUPING")]
+    [InlineData(@"\bGROUP BY [^\n]*(ISNULL|CASE|LEFT)\b")]
+    [InlineData(@"\)\n(UNION ALL|UNION|EXCEPT|INTERSECT)\n")]
+    [InlineData(@"\n(UNION ALL|UNION|EXCEPT|INTERSECT)\n\(")]
+    [InlineData(@"\bCAST\(NULL AS [^)]+\)?\) AS u\d")]
+    [InlineData(@"UNPIVOT \(v FOR w IN \([^)]*\)\) AS p\d+")]
+    [InlineData(@"\bCHECKSUM\(NEWID\(\)\)")]
+    [InlineData(@"\bWHERE [a-z]\d+\.by_chance\b")]
+    [InlineData(@"\b[A-Z]\d+\.[A-Z]")]
+    [InlineData(@"\bqm\.[A-Z]")]
+    [InlineData(@"@A\d\b")]
+    [InlineData(@" RETURNING json\b")]
     public void Every_aggregate_and_window_function_is_written_often_enough_for_a_batch_to_meet_it(string form)
     {
         var written = Enumerable.Range(1, 1000).Select(new Generator(31).Procedure).Count(p => System.Text.RegularExpressions.Regex.IsMatch(p.Text, form));

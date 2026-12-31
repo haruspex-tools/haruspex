@@ -26,4 +26,7 @@ internal enum Role
 
     /// <summary>A statement of the procedure's body.</summary>
     Statement,
+
+    /// <summary>A string holding a statement, its one child: its text is the child's with each quote doubled.</summary>
+    Quoted,
 }

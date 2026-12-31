@@ -9,22 +9,24 @@ also when it tried too little for finding nothing to mean anything ([`RunTotals`
 | Over the run | Held to | Measured |
 |---|---|---|
 | Procedures meant to be created that the server creates | at least 95% | 100% |
-| Procedures whose results are listed and whose every column is typed | at least 55% | 61.5% to 69.5% |
-| Procedures the server refuses, of all | 4% to 20% | 8.5% to 17.5% |
-| Calls that succeed, and so are validated | at least 90% | 95.7% to 99.2% |
+| Procedures whose results are listed and whose every column is typed | at least 55% | 61.5% to 74.0% |
+| Procedures the server refuses, of all | 4% to 20% | 3.5% to 13.5% |
+| Calls that succeed, and so are validated | at least 90% | 93.8% to 100% |
 | Kinds of claim checked at least once | all 19 of `RunTotals.Kinds` | all, in every batch but one, which had no JSON record |
 
-The shares are held in a run of 200 procedures or more, and the kinds in one of 1,000 or more. The measures are of 15 batches on
-22 Dec 2026, of 200 procedures each. A floor is lowered only with its reason here.
+The shares are held in a run of 200 procedures or more, but for the share the server refuses, which is held with the kinds in one of 1,000 or more. The measures are of 15 batches of 200 procedures
+each, taken on 31 Dec 2026, after the maker learned to write calls, sets inside sets, set operations of three queries and values drawn by chance. The
+floors are those set on 22 Dec 2026, which the first measures gave. A floor is lowered only with its reason here.
 
 **Context.** The first query maker's aggregates sat behind a condition that was never true. Its batches found nothing, and counted a
 query of one group for every procedure meant to hold one, so nothing showed that no aggregate had been tried. A generator can fall
 silent in other ways: a change to it that the server refuses, or a change to haruspex that turns a common form unknown, leaves
 fewer claims to break, and the run is greener for it.
 
-**Why these floors.** Each lies below what a run of 200 gives by chance, so a run fails for a change and not for its seed. They are shares and
+**Why these floors.** Each lies below what a run gives by chance, so a run fails for a change and not for its seed. One batch of 200 had 3.5% of its
+procedures refused, under the floor of 4%, so that share is held in longer runs only: over the 3,000 it was 9.4%. They are shares and
 kinds rather than counts, since how many procedures a run holds depends on its time and its machine. `minimum length` is
-checked too rarely to require: 5 of the 15 batches held one.
+checked too rarely to require: 7 of the 15 batches held one.
 
 **What else was decided.**
 
@@ -37,8 +39,9 @@ checked too rarely to require: 5 of the 15 batches held one.
 - **The functions it calls are listed by hand** from Microsoft's reference, and not taken from haruspex's catalogue, which would then be
   tested against itself. A test holds the list to [what haruspex models](../coverage.md).
 
-**What it doesn't try.** Temporary tables, table variables and variables given a value in the body; isolation levels, locking hints and
-existence guards; `FOR SYSTEM_TIME` and `TABLESAMPLE`; views, functions, triggers and calls from one procedure to another; dynamic SQL; the types
+**What it doesn't try.** Temporary tables and table variables but for one that `INSERT … EXEC` fills; variables given a value in the body; isolation levels, locking hints and
+existence guards; `FOR SYSTEM_TIME` and `TABLESAMPLE`; views, functions and triggers; a call inside a called
+procedure or a string; dynamic SQL built from a value; the types
 with no family (`xml`, `sql_variant`, `vector`, the CLR types); and compatibility levels below the newest. A clean run says nothing of those.
 
 **What it tries too seldom.** Wrong claims were put into haruspex on purpose, to see which a run finds. These forms can be written, but so

@@ -37,11 +37,13 @@ internal static class Inference
             var project = SqlProject.Load(folder, declared ? Collation : null, catalogCollation: declared ? CatalogCollations.DatabaseDefault : null);
             if (project.Diagnostics.FirstOrDefault(d => d.IsError) is { } error)
                 return new Inferred(null, error.Code.ToString());
-            return project.Infer(project.Procedures, new HaruspexConfig { File = "", Directory = folder, Session = declared ? Declared : SessionOptions.NotKnown }) switch
+            // The schema's own procedures are read for what they give a caller, and aren't asked about.
+            List<ObjectName> asked = [.. project.Procedures.Where(p => !schema.Contains($"CREATE PROCEDURE {p}\n", StringComparison.Ordinal))];
+            return project.Infer(asked, new HaruspexConfig { File = "", Directory = folder, Session = declared ? Declared : SessionOptions.NotKnown }) switch
             {
                 Succeeded<IrDocument> succeeded => new Inferred(succeeded.Value, null)
                 {
-                    Refusals = [.. succeeded.Diagnostics.Select(d => d.Message).Where(RefusalCheck.Says)],
+                    Refusals = [.. succeeded.Diagnostics.Where(d => d.At is not SourceLocation { File: "schema.sql" }).Select(d => d.Message).Where(RefusalCheck.Says)],
                     SeveralObjects = succeeded.Diagnostics.Any(d => d.Code == InferenceCodes.SeveralObjects),
                 },
                 Failed<IrDocument> failed => new Inferred(null, failed.Diagnostics.Count > 0 ? failed.Diagnostics[0].Code.ToString() : "failed"),

@@ -41,11 +41,12 @@ public class RefusalCheckTests(SqlServerFixture server)
     [Fact]
     public void A_share_of_procedures_holds_a_form_the_server_is_likely_to_refuse_or_its_neighbour()
     {
+        // Two fifths of the share a form refused, a fifth its neighbour and two fifths a pair: about 68, 34 and 68, each give or take three deviations.
         var procedures = Enumerable.Range(1, 1000).Select(new Generator(41).Procedure).ToList();
 
-        Assert.InRange(procedures.Count(p => p.Forms.Any(f => f.StartsWith("refused:", StringComparison.Ordinal))), 50, 110);
-        Assert.InRange(procedures.Count(p => p.Forms.Any(f => f.StartsWith("neighbour:", StringComparison.Ordinal))), 25, 75);
-        Assert.InRange(procedures.Count(p => p.Forms.Any(f => f.StartsWith("pair:", StringComparison.Ordinal))), 25, 75);
+        Assert.InRange(procedures.Count(p => p.Forms.Any(f => f.StartsWith("refused:", StringComparison.Ordinal))), 44, 92);
+        Assert.InRange(procedures.Count(p => p.Forms.Any(f => f.StartsWith("neighbour:", StringComparison.Ordinal))), 17, 51);
+        Assert.InRange(procedures.Count(p => p.Forms.Any(f => f.StartsWith("pair:", StringComparison.Ordinal))), 44, 92);
     }
 
     [Fact]

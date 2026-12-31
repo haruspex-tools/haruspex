@@ -76,10 +76,12 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
 - **What it generates.** `SELECT` with joins of each kind, joins inside parentheses on the side of an outer join or an `APPLY`,
   `APPLY`, derived tables, CTEs (some recursive), `VALUES`, `PIVOT`, `UNPIVOT`, `CASE`, `IIF`,
   `COALESCE`, `NULLIF`, `IS DISTINCT FROM`, `ANY` and `ALL`, aggregates, `GROUP BY` with `ROLLUP`, `CUBE` and `GROUPING SETS`,
-  `HAVING`, windows with frames, `TOP` with `WITH TIES`, `OFFSET`, set operations, subqueries, and the rowset functions
+  one inside another or beside a key, over columns and expressions, with `GROUPING` and `GROUPING_ID`,
+  `HAVING`, windows with frames, `TOP` with `WITH TIES`, `OFFSET`, set operations of two queries or three, with parentheses or
+  without, whose sides may differ in type, subqueries, and the rowset functions
   `STRING_SPLIT`, `GENERATE_SERIES`, `REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE`; and JSON:
   `FOR JSON` (`PATH` with nested names, `AUTO`, `ROOT`, `WITHOUT_ARRAY_WRAPPER`, `INCLUDE_NULL_VALUES`) as the result or a
-  subquery, `JSON_VALUE`, `JSON_QUERY`, `JSON_MODIFY`, `ISJSON`, `JSON_PATH_EXISTS`, `OPENJSON` with and without `WITH`, the
+  subquery, `JSON_VALUE`, `JSON_QUERY`, `ISJSON`, `JSON_PATH_EXISTS`, `OPENJSON` with and without `WITH`, the
   constructors and their aggregates, and a `CASE` of JSON or text, over a column of JSON text, a json column and a
   parameter of JSON. And writes with `OUTPUT` ([`Generator.Writes.cs`](Generator.Writes.cs)): `INSERT … VALUES` and
   `INSERT … SELECT`, `UPDATE` and `DELETE` over joins and `APPLY`, through a CTE or a derived table, of one table or a
@@ -90,13 +92,23 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   8672, `inserted.*` through a join (404), a `MERGE`'s source in an `OUTPUT` when only `BY SOURCE` runs (4104), and the
   like) is avoided by construction, and keys are made fresh, so nearly every write runs. And control flow, in a fifth of procedures: an `IF` with or without `ELSE`,
   an `IF … RETURN` between two statements, or several result sets, with conditions over the parameters and the tables, so
-  which result sets arrive differs between data sets.
+  which result sets arrive differs between data sets. And calls ([`Generator.Calls.cs`](Generator.Calls.cs)), in a seventh of statements: of one of the
+  schema's own procedures, of which each schema has one or two ([`Callee`](Callee.cs)), of `EXEC (N'…')` and of `sp_executesql`; each alone, with
+  `WITH RESULT SETS`, or written by `INSERT … EXEC` into a table variable or a temporary table that a query then reads.
+- **Values drawn by chance.** A derived table or a `VALUES` list may have a column that is NULL by chance (`CASE WHEN CHECKSUM(NEWID()) % 2 = 0`),
+  which the query around it tests: the server may compute the value again after the test ([`Generator.Shapes.cs`](Generator.Shapes.cs)).
+  A claim such a value breaks may hold in the next call, so the shrinker calls a candidate that draws one up to ten times, and a kept case is replayed up to forty.
+- **Names in another case.** Half the procedures write some columns, tables and parameters in capitals, which the database's collation ignores.
+- **What it writes is listed.** [`Written`](Written.cs) lists the kinds of statement, clause and expression, the functions, and the types a column or
+  value may have where it stands. Each procedure and its schema are held to the list before a server is sent them. One that holds anything else, or that the
+  parser can't read whole, fails the run with its seed; so add a new form to the list with the code that writes it. A smaller procedure the shrinker makes is held to the list too,
+  and passed over when it isn't in it.
 - **Weighted towards what haruspex models**, with 15% of procedures given one form it doesn't (`GROUP BY ALL`, `FOR XML`,
   `WITH XMLNAMESPACES`, `CHECKSUM_AGG` over a window, `SQL_VARIANT_PROPERTY`, `DATABASE_PRINCIPAL_ID()`, `CHECKSUM_AGG`), so the count of unknowns the server describes
   means something.
 - **Some procedures the server refuses.** A sixth hold a statement whose creation is in question
-  ([`Generator.Refusals.cs`](Generator.Refusals.cs)): half a form the server refuses, a quarter the nearest one it takes, and a
-  quarter two types from any family met by an operator, a conversion, a function or a `UNION`. The generator says only which it wrote.
+  ([`Generator.Refusals.cs`](Generator.Refusals.cs)): two fifths a form the server refuses, a fifth the nearest one it takes, and two
+  fifths two types from any family met by an operator, a conversion, a function or a `UNION`. The generator says only which it wrote.
   Whether a procedure is refused is the server's answer.
 - **The checks share no code with inference.** They name only haruspex's IR (`The_checks_name_no_part_of_haruspex_but_its_ir`), so a
   wrong rule can't agree with itself.
@@ -105,7 +117,8 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   invariant culture. Nothing the server does feeds back into what is generated.
 - **A generic tree.** A procedure is a tree of text with holes ([`Node`](Node.cs)), each node marked with its role. The
   shrinker knows only the roles: it drops an optional clause or a list item, or puts a child, a NULL or a literal of the
-  family in a node's place, or a branch in its `IF`'s. Each move makes the text shorter, so the search ends; whether the smaller procedure is still valid
+  family in a node's place, or a branch in its `IF`'s. A string that a statement runs is a node too, whose text doubles its quotes as it is
+  written, so the shrinker reaches inside it. The procedures a case calls shrink with the schema. Each move makes the text shorter, so the search ends; whether the smaller procedure is still valid
   is the server's to say.
 - **Bounded.** Expressions nest at most three deep, queries two, CASE-like expressions four (the server refuses more than ten
   across subqueries), a FROM has at most three sources and a list at most six columns; each call may run ten seconds and a

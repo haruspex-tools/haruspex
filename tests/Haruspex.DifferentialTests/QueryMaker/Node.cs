@@ -59,6 +59,9 @@ internal sealed record Node(Role Role, Family? Family, ImmutableArray<string> Pa
     public static Node List(string before, string separator, string after, IEnumerable<Node> items) =>
         new(Role.List, null, [before, separator, after], [.. items]);
 
+    /// <summary>A string whose text is <paramref name="text"/>, with each quote in it doubled as it is written, so the tree inside is one of the procedure's own.</summary>
+    public static Node Quoted(Node text) => Of(Role.Quoted, null, text);
+
     public bool IsEmpty => Kids.IsEmpty && Parts.All(p => p.Length == 0);
 
     /// <summary>The node with child <paramref name="index"/> replaced.</summary>
@@ -95,6 +98,12 @@ internal sealed record Node(Role Role, Family? Family, ImmutableArray<string> Pa
             }
 
             text.Append(Parts[2]);
+            return;
+        }
+
+        if (Role == Role.Quoted)
+        {
+            text.Append("N'").Append(Kids[0].ToString().Replace("'", "''", StringComparison.Ordinal)).Append('\'');
             return;
         }
 

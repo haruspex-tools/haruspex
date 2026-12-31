@@ -38,12 +38,7 @@ internal sealed partial class Generator
         {
             var columns = context.Mode == Mode.Row ? context.Scope.Columns.Where(c => c.Family == Family.Json && c.Origin is { } o && o.Column.Type != "json").ToList() : [];
             var text = columns.Count > 0 ? Pick(columns).Reference : Node.Expr(Family.Json, Pick(["N'[1,null]'", "N'{\"a\":1}'", "CAST(NULL AS nvarchar(max))"]));
-            return Next(4) switch
-            {
-                0 => text,
-                1 => Node.Expr(Family.Json, "JSON_QUERY(", text, ")"),
-                _ => Node.Expr(Family.Json, "JSON_MODIFY(", text, $", {Pick(ModifyPaths)}, ", Leaf(context, Pick([Family.Int, Family.String])), ")"),
-            };
+            return Next(3) == 0 ? text : Node.Expr(Family.Json, "JSON_QUERY(", text, ")");
         }
 
         /// <summary>A table of one of the rowset functions.</summary>
@@ -78,8 +73,8 @@ internal sealed partial class Generator
         /// </summary>
         private Node Nested(Node left, ref IReadOnlyList<Scoped> leftColumns, Scope? outer, int queryDepth)
         {
-            var (one, oneColumns) = Single(queryDepth);
-            var (two, twoColumns) = Single(queryDepth);
+            var (one, oneColumns) = Read();
+            var (two, twoColumns) = Read();
             IReadOnlyList<Scoped> inside = [.. oneColumns, .. twoColumns];
             var inner = Pick(["INNER JOIN", "INNER JOIN", "LEFT JOIN"]);
             var before = leftColumns;
@@ -99,6 +94,17 @@ internal sealed partial class Generator
             // An outer query's column in the inner ON, where the query is correlated: it limits this join, never the outer row.
             var innerOn = On(outer is not null && Roll() < 0.5 ? outer.Columns : oneColumns, twoColumns, within);
             return Node.Of(Role.Source, null, left, $"\n{join} (", one, $"\n{inner} ", two, " ON ", innerOn, ") ON ", On(before, inside, whole));
+
+            // ScriptDom can't read a key and its value (k : v) inside such parentheses, so a source that holds one is drawn again.
+            (Node Node, IReadOnlyList<Scoped> Columns) Read()
+            {
+                while (true)
+                {
+                    var source = Single(queryDepth);
+                    if (!source.Node.ToString().Contains("JSON_OBJECTAGG(", StringComparison.Ordinal))
+                        return source;
+                }
+            }
         }
 
         /// <summary>A table turned with PIVOT, one column for each value named, or with UNPIVOT, one row for each column.</summary>
@@ -124,6 +130,9 @@ internal sealed partial class Generator
                 return (Node.Of(Role.Source, null, $"(SELECT s.{key.Name} AS x, s.{value.Name} AS y{kept} FROM {table.Name} AS s) AS s{alias} PIVOT ({function}(y) FOR x IN ({string.Join(", ", names)})) AS {alias}"),
                     [.. names.Select(n => new Scoped(alias, n, family)), .. keep == value ? Array.Empty<Scoped>() : [new Scoped(alias, "k", keep.Family)]]);
             }
+
+            if (Roll() < 0.6 && Unpivot(table, alias) is { } own)
+                return own;
 
             Use("unpivot");
             var turned = table.Columns.Where(c => c.Family != Family.Json).Take(3).Select((c, i) => $"CAST(s.{c.Name} AS nvarchar(400)) AS u{(i + 1).ToString(CultureInfo.InvariantCulture)}").ToList();

@@ -39,7 +39,7 @@ internal static class Functions
             "CURSOR_STATUS(N'local', N'none')", "IDENT_SEED({S})", "IDENT_INCR({S})", "IDENT_CURRENT({S})", "SCOPE_IDENTITY()", "@@IDENTITY", "@@ERROR", "@@ROWCOUNT", "@@TRANCOUNT", "@@NESTLEVEL", "@@PROCID", "@@SPID", "@@CURSOR_ROWS", "@@FETCH_STATUS",
             "@@DATEFIRST", "@@LANGID", "@@LOCK_TIMEOUT", "@@MAX_CONNECTIONS", "@@MAX_PRECISION", "@@OPTIONS", "@@TEXTSIZE",
             "@@CONNECTIONS", "@@CPU_BUSY", "@@IDLE", "@@IO_BUSY", "@@PACK_RECEIVED", "@@PACK_SENT", "@@PACKET_ERRORS", "@@TIMETICKS", "@@TOTAL_ERRORS", "@@TOTAL_READ", "@@TOTAL_WRITE",
-            "CAST(SESSIONPROPERTY(N'ANSI_NULLS') AS int)", "CAST(DATABASEPROPERTYEX(DB_NAME(), N'Version') AS int)", "CERT_ID({S})", "KEY_ID({S})", "ASYMKEY_ID({S})", "IS_OBJECTSIGNED(N'OBJECT', @@PROCID, N'certificate', {X})",
+            "CAST(SESSIONPROPERTY(N'ANSI_NULLS') AS int)", "CAST(DATABASEPROPERTYEX(DB_NAME(), N'Version') AS int)", "CERT_ID({S})", "KEY_ID({S})", "ASYMKEY_ID({S})", "IS_OBJECTSIGNED(N'OBJECT', @@PROCID, N'certificate', CAST({X} AS varbinary(32)))",
             "PERMISSIONS()", "APPLOCK_TEST(N'public', CONCAT(N'a', LEFT({S}, 40)), N'Shared', N'Session')", "FULLTEXTSERVICEPROPERTY(N'IsFulltextInstalled')", "FULLTEXTCATALOGPROPERTY({S}, N'ItemCount')",
         ],
         [Family.Decimal] =
@@ -65,7 +65,7 @@ internal static class Functions
             "DATENAME(month, {V})", "DATENAME(weekday, {V})", "REGEXP_REPLACE({S}, N'a', N'bb')", "REGEXP_SUBSTR({S}, N'[a-z]+')", "CONVERT(nvarchar(30), {V}, 126)", "CONVERT(varchar(20), {X}, 2)", "CONVERT(char(8), {T}, 112)", "TRY_CAST({A} AS nvarchar(40))", "TRY_CONVERT(varchar(3), {I})", "CAST({G} AS char(36))",
             "FORMATMESSAGE(N'%i and %s', 1, N'a')", "PARSENAME({S}, 1)", "DB_NAME()", "DB_NAME({I} % 5)", "SCHEMA_NAME()", "SCHEMA_NAME({I})", "OBJECT_NAME(@@PROCID)", "OBJECT_SCHEMA_NAME(@@PROCID)", "OBJECT_DEFINITION(@@PROCID)", "TYPE_NAME({I} % 200)", "COL_NAME(@@PROCID, 1)", "INDEX_COL(N'qm.p0001', 1, 1)",
             "FILE_NAME(1)", "FILEGROUP_NAME(1)", "USER_NAME()", "SUSER_NAME({I} % 5)", "SUSER_SNAME(0x01)", "CURRENT_USER", "SESSION_USER", "USER", "APP_NAME()", "ORIGINAL_DB_NAME()", "ERROR_MESSAGE()", "ERROR_PROCEDURE()", "CURRENT_TIMEZONE()", "CURRENT_TIMEZONE_ID()", "APPLOCK_MODE(N'public', CONCAT(N'a', LEFT({S}, 40)), N'Session')",
-            "@@LANGUAGE", "@@SERVICENAME", "KEY_NAME({X})", "CAST(SERVERPROPERTY(N'ProductLevel') AS nvarchar(40))", "CAST(CONNECTIONPROPERTY(N'net_transport') AS nvarchar(40))", "CAST(SESSION_CONTEXT(N'none') AS nvarchar(40))", "CAST(LOGINPROPERTY({S}, N'DefaultDatabase') AS nvarchar(128))",
+            "@@LANGUAGE", "@@SERVICENAME", "KEY_NAME(CAST({X} AS varbinary(16)))", "CAST(SERVERPROPERTY(N'ProductLevel') AS nvarchar(40))", "CAST(CONNECTIONPROPERTY(N'net_transport') AS nvarchar(40))", "CAST(SESSION_CONTEXT(N'none') AS nvarchar(40))", "CAST(LOGINPROPERTY({S}, N'DefaultDatabase') AS nvarchar(128))",
             "UPPER({K})", "REPLACE({K}, N'a', N'b')", "LEFT(CAST({J} AS nvarchar(max)), 5)",
         ],
         [Family.Date] = ["CURRENT_DATE", "DATEFROMPARTS(2000 + {I} % 50, 1 + ABS({I} % 12), 1 + ABS({I} % 28))", "TRY_CAST({S} AS date)", "DATETRUNC(month, {T})", "DATE_BUCKET(day, 1, {T})", "EOMONTH({T}, -1 * SIGN(YEAR({T}) - 1))", "TRY_CONVERT(date, {U})", "TRY_PARSE({S} AS date)"],
@@ -102,6 +102,7 @@ internal static class Functions
         ["JARO_WINKLER_DISTANCE"] = "a preview feature, off in a new database",
         ["JARO_WINKLER_SIMILARITY"] = "a preview feature, off in a new database",
         ["JSON_CONTAINS"] = "a preview feature",
+        ["JSON_MODIFY"] = "not written by the maker",
         ["VECTOR_DISTANCE"] = "the vector type has no family here",
         ["VECTOR_NORM"] = "the vector type has no family here",
         ["VECTOR_NORMALIZE"] = "the vector type has no family here",
@@ -146,8 +147,8 @@ internal static class Functions
         ["sys.fn_get_audit_file"] = "reads the server's own files",
         ["sys.fn_my_permissions"] = "reads the server's own state",
         ["fn_virtualfilestats"] = "reads the server's own state",
-        ["GROUPING"] = "not modelled",
-        ["GROUPING_ID"] = "not modelled",
+        ["GROUPING"] = "written with subtotals, by Generator.Shapes.cs",
+        ["GROUPING_ID"] = "written with subtotals, by Generator.Shapes.cs",
     };
 
     /// <summary>The calls that give a value of the family.</summary>

@@ -12,8 +12,8 @@ internal static class SchemaMaker
     /// <summary>One batch in this many keeps the schema written by hand, the only one procedures write to.</summary>
     public const int WrittenEvery = 4;
 
-    /// <summary>The schema of a batch.</summary>
-    public static DatabaseSchema For(int seed) => seed % WrittenEvery == 0 ? Schema.Whole : Make(seed);
+    /// <summary>The schema of a batch, with the procedures its own call.</summary>
+    public static DatabaseSchema For(int seed) => Generator.WithCallees(seed, seed % WrittenEvery == 0 ? Schema.Whole : Make(seed));
 
     /// <summary>The schema made from a seed.</summary>
     public static DatabaseSchema Make(int seed) => new Maker(new Random(Generator.Mix(seed, 200_000))).Make();
@@ -141,7 +141,7 @@ internal static class SchemaMaker
                 12 => ($"datetimeoffset({digits})", Family.DateTimeOffset),
                 13 => ($"time({digits})", Family.Time),
                 14 => Pick([("uniqueidentifier", Family.Guid), ($"binary({length})", Family.Binary), ($"varbinary({length})", Family.Binary)]),
-                _ => (Pick(["json", "nvarchar(max)"]), Family.Json),
+                _ => (Pick(["json", "json", "json", "nvarchar(max)"]), Family.Json),
             };
         }
 
