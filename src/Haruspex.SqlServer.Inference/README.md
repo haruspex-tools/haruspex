@@ -138,7 +138,8 @@ server does with a row was observed through the mssql driver (`ParameterObservat
 - a key refuses a row that shares it (`A_table_valued_parameter_s_key_refuses_a_duplicate_row`, 2627), but one declared
   `IGNORE_DUP_KEY = ON` drops it (`A_key_that_ignores_duplicates_drops_a_duplicate_row_a_table_valued_parameter_is_sent`); a
   CHECK refuses a row that breaks it (`A_check_on_a_table_type_refuses_a_row_that_breaks_it`, 547), and a string longer than its
-  column is refused (`A_value_longer_than_its_column_fails_the_call_with_8037`);
+  column is refused (`A_value_longer_than_its_column_fails_the_call_with_8037`), but for a `char` or `varchar` that takes more bytes in the column's collation than as it was sent, which may be cut
+  ([decision 0303](../../docs/decisions/0303-a-table-row-s-text-is-sent-as-nvarchar.md));
 - the parameter may be left out, and is then an empty table, or sent with no rows, but not as NULL
   (`A_table_valued_parameter_can_be_left_out_or_empty_but_not_null`, 206);
 - a type with an identity, computed or `rowversion` column can't be sent at all, not even with no rows

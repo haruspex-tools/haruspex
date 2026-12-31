@@ -266,6 +266,7 @@ no record was deleted to make them.
 | [0300](0300-a-string-literal-with-collate-keeps-its-type.md) | 31 Dec 2026 | A string literal with COLLATE keeps its type |
 | [0301](0301-a-value-of-a-clr-type-keeps-its-type.md) | 31 Dec 2026 | A value of a CLR type keeps its type |
 | [0302](0302-a-file-may-hold-the-schema-an-address-names.md) | 31 Dec 2026 | A file may hold the schema an address names |
+| [0303](0303-a-table-row-s-text-is-sent-as-nvarchar.md) | 31 Dec 2026 | A table row's text is sent as nvarchar |
 | [0304](0304-a-claim-covers-only-the-strings-calls-and-names-that-meet.md) | 31 Dec 2026 | A claim covers only the strings, calls and names that meet |
 
 ## Writing a record

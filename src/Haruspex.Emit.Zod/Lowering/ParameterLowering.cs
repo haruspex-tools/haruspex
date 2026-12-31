@@ -263,8 +263,9 @@ internal static class ParameterLowering
     /// silent cut into an error.
     /// </summary>
     /// <remarks>
-    /// In a table-valued parameter's row the column's length is declared to the server with the table, which refuses a longer
-    /// value (error 8037, observed: <c>A_value_longer_than_its_column_fails_the_call_with_8037</c>), so the note says that.
+    /// In a table-valued parameter's row such a column is sent as <c>nvarchar</c>, which the server converts to the column's collation. A value of more bytes than the column holds
+    /// is refused, but for blanks past the length and where the caller turns <c>ANSI_WARNINGS</c> off, and the note says so
+    /// (<c>docs/decisions/0303-a-table-row-s-text-is-sent-as-nvarchar.md</c>).
     /// </remarks>
     private static ZodExpression Text(IrScalar scalar, bool inTable, bool escaped = false)
     {

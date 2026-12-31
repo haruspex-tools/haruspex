@@ -232,9 +232,10 @@ what its driver gives against the Zod's rules in its own language. For `FOR JSON
 - **Lengths in code points.** JSON Schema counts a string's length in code points, SQL Server in UTF-16 code units or bytes.
   A maximum of `n` is still at most `n` code points, but a fixed `nchar(10)` is only 5 to 10 code points, and a `varchar` in
   UTF-8 counts bytes, of which a character takes up to four. Only a single-byte collation's lengths are exact. In a table type's row, which a client
-  sends, such a maximum lets through a value longer than the column. The server refuses it (error 8037), and the note says what the column holds.
+  sends, such a maximum lets through a value longer than the column. The server refuses it,
+  but may cut a `char` or `varchar` value short without an error: where only blanks are past the length, where `ANSI_WARNINGS` is off, or where the client sends it as `varchar`. The note says so, and what the column holds.
 - **Characters a code page lacks.** A `char` or `varchar` column of a table type replaces a character that its collation's code page lacks, without an
-  error. JSON Schema has no keyword for a code page, so a note says it.
+  error, by the nearest one the page has, which may be a quotation mark, or by `?`. A client that sends the column as `varchar` rather than `nvarchar` also loses what the database's code page lacks. JSON Schema has no keyword for a code page, so a note says it.
 - **A collation's value sets.** A set that holds as the database compares strings (`collation`), or up to a fold
   (`canonical`), is not a set of exact strings, and JSON Schema can't apply a fold, so it is a plain string with the set in
   its note. The Zod module maps such a value to its item before checking it; a JSON Schema validator can't.

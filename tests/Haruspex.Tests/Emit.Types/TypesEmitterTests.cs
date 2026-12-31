@@ -100,7 +100,7 @@ public class TypesEmitterTests
 
     /// <summary>
     /// What a caller sends is changed without an error as a parameter and in a table-valued parameter's row alike, so the comment
-    /// says so on both; but for a value too long, which fails the call in a row. In JSON it is the procedure's to decide. What a
+    /// says so on both. In JSON it is the procedure's to decide. What a
     /// JavaScript number can't keep is lost wherever it is sent.
     /// </summary>
     [Theory]
@@ -134,6 +134,20 @@ public class TypesEmitterTests
         Assert.Equal(Holds + " A longer value may be cut short without an error.", ScalarNotes.Sent(text, SentPlace.Parameter));
         Assert.Equal(Holds, ScalarNotes.Sent(text, SentPlace.Column));
         Assert.Equal(Holds, ScalarNotes.Sent(text, SentPlace.Json));
+    }
+
+    /// <summary>Text whose bytes depend on a code page is counted after it is sent, so in a row too it may be cut, and one of a byte for each character may not.</summary>
+    [Theory]
+    [InlineData(IrByteEncoding.SingleByte, false)]
+    [InlineData(IrByteEncoding.DoubleByte, true)]
+    [InlineData(IrByteEncoding.Utf8, true)]
+    [InlineData(IrByteEncoding.Unknown, true)]
+    public void A_row_s_text_is_said_to_be_cut_short_where_its_bytes_are_counted_after_it_is_sent(IrByteEncoding encoding, bool cut)
+    {
+        var text = new IrScalar(IrScalarKind.String, null, "varchar(5)") { Facets = new IrFacets { Length = new IrLength(5, IsFixed: false, IrLengthUnit.Bytes, encoding, new IrFactSource(IrFactSourceKind.Type, "varchar(5)")) } };
+
+        Assert.Equal(cut, ScalarNotes.Sent(text, SentPlace.Column)!.Contains("A longer value may be cut short without an error.", StringComparison.Ordinal));
+        Assert.DoesNotContain("cut short", ScalarNotes.Sent(text, SentPlace.Json), StringComparison.Ordinal);
     }
 
     /// <summary>Of 15 digits or fewer a number keeps every one, and a value in JSON may lose more without the server's doing.</summary>

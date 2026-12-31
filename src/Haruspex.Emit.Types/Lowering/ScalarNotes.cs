@@ -79,7 +79,7 @@ internal static class ScalarNotes
                 (_, IrByteEncoding.Utf8) => "bytes of UTF-8",
                 _ => "bytes of its collation's code page",
             };
-            lines.Add($"{sql}: at most {Count(length.Value)} {holds}." + CutShort(place));
+            lines.Add($"{sql}: at most {Count(length.Value)} {holds}." + (place == SentPlace.Column && length is { Unit: IrLengthUnit.Bytes, Encoding: not IrByteEncoding.SingleByte } ? Cut : CutShort(place)));
         }
 
         // A character UTF-8 lacks there is none of; elsewhere the server takes the nearest it has, and the driver a question mark.
@@ -139,8 +139,14 @@ internal static class ScalarNotes
     /// </summary>
     private static string Effect(SentPlace place, string effect) => place == SentPlace.Json ? "" : " " + effect;
 
-    /// <summary>What may become of a value too long, which only a parameter of its own may cut: in a table-valued parameter's row it fails the call (8037).</summary>
-    private static string CutShort(SentPlace place) => place == SentPlace.Parameter ? " A longer value may be cut short without an error." : "";
+    private const string Cut = " A longer value may be cut short without an error.";
+
+    /// <summary>
+    /// What may become of a value too long, which a parameter of its own may cut. In a table-valued parameter's row the column's length is declared with the table, and a value of more
+    /// units fails the call (8037). Text that takes more bytes in the column's collation than as it was sent is converted after that, and may be cut
+    /// (<c>docs/decisions/0303-a-table-row-s-text-is-sent-as-nvarchar.md</c>).
+    /// </summary>
+    private static string CutShort(SentPlace place) => place == SentPlace.Parameter ? Cut : "";
 
     /// <summary>
     /// What a decimal of more digits than a double is sure to keep may lose: some wherever it is sent, since a number is a double before

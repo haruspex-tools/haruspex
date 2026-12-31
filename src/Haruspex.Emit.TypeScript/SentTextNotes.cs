@@ -5,10 +5,8 @@ namespace Haruspex.Emit.TypeScript;
 
 /// <summary>What a string's schema can't check of a value the caller sends: what a <c>char</c> or <c>varchar</c> loses, and what more bytes than it holds meet.</summary>
 /// <remarks>
-/// A character is lost to more than one code page in a table-valued parameter's row. The function sends a column of a declared length as a <c>varchar</c>, which the
-/// driver writes in the database's code page, and the server converts it to the column's, so a column with a collation of its own, a UTF-8 one too, loses what
-/// either lacks. A column of <c>max</c> is sent as an <c>nvarchar</c>, and loses only what its own lacks (observed:
-/// <c>A_table_row_s_varchar_loses_what_the_database_s_code_page_lacks_unless_it_is_max</c>). A parameter's own collation is always the database's.
+/// A column of a table-valued parameter's row is sent as <c>nvarchar</c>, whatever its length, so it loses only what its own collation's code page lacks, and a UTF-8 one nothing
+/// (<c>docs/decisions/0303-a-table-row-s-text-is-sent-as-nvarchar.md</c>). A parameter is sent as its declared type, in the database's code page, which is its own.
 /// </remarks>
 internal static class SentTextNotes
 {
@@ -29,22 +27,25 @@ internal static class SentTextNotes
         var sql = scalar.Sql ?? "the string";
         var n = length.Value.ToString(CultureInfo.InvariantCulture);
         var longer = inTable
-            ? "its function sends it in a column of " + sql + ", and the server refuses it (error 8037)."
+            ? "its function sends it as nvarchar, and the server refuses it. But blanks at its end are cut off, and with the driver's enableAnsiWarnings false the value is cut short, both without an error."
             : $"its function sends it as {sql}, and the server refuses it (error 8016), where sent otherwise it is cut short.";
+
+        // Each single-byte code page gives a quotation mark for some character it lacks, and no double-byte one does (observed over the Basic Multilingual Plane).
+        var nearest = $"arrives as the nearest one it has{(length.Encoding == IrByteEncoding.DoubleByte ? "" : ", which may be a quotation mark")}, or as ?, without an error.";
         var lost = (escaped, inTable) switch
         {
             (true, _) => "",
-            (_, true) => " It is sent in the database's code page, so a character which that or its collation's code page lacks is replaced without an error.",
+            (_, true) => " A character its code page lacks " + nearest,
             _ when length.Encoding == IrByteEncoding.DoubleByte => " A character the code page lacks is replaced.",
             _ => " A character its code page lacks is replaced.",
         };
         return (length.Unit, length.Encoding) switch
         {
             (IrLengthUnit.Utf16 or IrLengthUnit.CodePoints, _) => null,
-            (_, IrByteEncoding.Utf8) => inTable ? $"{sql} is sent in the database's code page, not UTF-8, so a character that code page lacks is replaced without an error, unless the database's collation is a UTF-8 one too." : null,
+            (_, IrByteEncoding.Utf8) => null,
             (_, IrByteEncoding.SingleByte) when escaped => null,
             (_, IrByteEncoding.SingleByte) => inTable
-                ? $"{sql} is sent in the database's code page, so a character which that or its collation's code page lacks is replaced without an error."
+                ? $"{sql} holds only its collation's code page: any other character {nearest}"
                 : $"{sql} holds only its collation's code page, and replaces any other character without an error.",
             (_, IrByteEncoding.DoubleByte) => $"{sql} counts bytes of a double-byte code page, so a value of {n} characters or fewer may take more; {longer}{lost}",
             _ => $"{sql} counts bytes and its collation isn't declared, so a value of {n} characters or fewer may take more; {longer}{lost}",

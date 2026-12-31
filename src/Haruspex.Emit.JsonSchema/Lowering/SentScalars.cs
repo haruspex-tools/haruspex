@@ -131,7 +131,13 @@ internal static class SentScalars
         };
         var notes = new List<SchemaNote>();
         if (counts is not null)
-            notes.Add(new SchemaNote($"{sql} holds at most {counts}. maxLength counts code points, so a value that passes here may still be too long, and the server refuses it (error 8037).", caveat));
+        {
+            var longer = length?.Unit == IrLengthUnit.Utf16
+                ? ", and the server refuses it (error 8037)."
+                : ". The server refuses it, or may cut it short without an error: where only blanks are past the length, where ANSI_WARNINGS is off, or where it is sent as varchar.";
+            notes.Add(new SchemaNote($"{sql} holds at most {counts}. maxLength counts code points, so a value that passes here may still be too long{longer}", caveat));
+        }
+
         if ((sql.StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || sql.StartsWith("char", StringComparison.OrdinalIgnoreCase)) && length?.Encoding != IrByteEncoding.Utf8)
         {
             notes.Add(new SchemaNote($"{sql} holds only its collation's code page, and replaces any other character without an error{(length is null ? ", unless the collation is a UTF-8 one" : "")}."));

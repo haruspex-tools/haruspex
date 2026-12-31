@@ -6,8 +6,8 @@ using Haruspex.Ir;
 namespace Haruspex.Tests.Emit.TypeScript;
 
 /// <summary>
-/// What a sent string's comment says of a character that is replaced, which no check refuses: a table type's column is sent in the database's code page
-/// and then converted to its own, so a collation of its own, a UTF-8 one too, isn't enough to keep every character.
+/// What a sent string's comment says of a character that is replaced, which no check refuses. A table type's column is sent as <c>nvarchar</c>, so it
+/// loses only what its own code page lacks, and what its schema can't count is refused or cut by the server.
 /// </summary>
 public class SentTextNotesTests
 {
@@ -15,17 +15,35 @@ public class SentTextNotesTests
         new(IrScalarKind.String, null, sql, length is { } n ? new IrFacets(new IrLength(n, IsFixed: false, IrLengthUnit.Bytes, encoding, new IrFactSource(IrFactSourceKind.Type, sql))) : null);
 
     [Theory]
-    [InlineData(IrByteEncoding.SingleByte)]
-    [InlineData(IrByteEncoding.DoubleByte)]
-    [InlineData(IrByteEncoding.Utf8)]
-    [InlineData(IrByteEncoding.Unknown)]
-    public void A_table_type_s_column_of_a_length_is_said_to_be_sent_in_the_database_s_code_page(IrByteEncoding encoding)
+    [InlineData(IrByteEncoding.SingleByte, true)]
+    [InlineData(IrByteEncoding.DoubleByte, false)]
+    [InlineData(IrByteEncoding.Unknown, true)]
+    public void A_table_type_s_column_is_said_to_give_the_nearest_character_for_one_its_own_code_page_lacks(IrByteEncoding encoding, bool quotes)
     {
         var note = SentTextNotes.Of(Text("varchar(12)", 12, encoding), inTable: true, escaped: false);
 
-        Assert.Contains("in the database's code page", note, StringComparison.Ordinal);
-        Assert.Contains("is replaced without an error", note, StringComparison.Ordinal);
+        Assert.DoesNotContain("database", note, StringComparison.Ordinal);
+        Assert.EndsWith($"arrives as the nearest one it has{(quotes ? ", which may be a quotation mark" : "")}, or as ?, without an error.", note, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData(IrByteEncoding.DoubleByte)]
+    [InlineData(IrByteEncoding.Unknown)]
+    public void A_column_whose_bytes_the_schema_can_t_count_is_said_to_be_cut_where_it_is(IrByteEncoding encoding)
+    {
+        var note = SentTextNotes.Of(Text("varchar(12)", 12, encoding), inTable: true, escaped: false);
+
+        Assert.Contains(
+            "its function sends it as nvarchar, and the server refuses it. But blanks at its end are cut off, and with the driver's enableAnsiWarnings false the value is cut short, both without an error.",
+            note,
+            StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Text_of_a_utf_8_length_loses_nothing(bool inTable) =>
+        Assert.Null(SentTextNotes.Of(Text("varchar(12)", 12, IrByteEncoding.Utf8), inTable, escaped: false));
 
     [Fact]
     public void A_max_column_is_said_to_lose_only_what_its_own_code_page_lacks()
@@ -35,10 +53,6 @@ public class SentTextNotesTests
         Assert.StartsWith("varchar(max) holds only its collation's code page", note, StringComparison.Ordinal);
         Assert.DoesNotContain("database", note, StringComparison.Ordinal);
     }
-
-    [Fact]
-    public void A_parameter_of_a_utf_8_length_loses_nothing() =>
-        Assert.Null(SentTextNotes.Of(Text("varchar(12)", 12, IrByteEncoding.Utf8), inTable: false, escaped: false));
 
     /// <summary>JSON's string values are escaped, so what is said of a character that is replaced is said of its keys alone (<see cref="SentTextNotes.OfKeys"/>); the text may still be too long.</summary>
     [Theory]

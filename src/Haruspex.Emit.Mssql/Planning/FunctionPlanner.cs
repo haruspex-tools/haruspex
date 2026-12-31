@@ -158,7 +158,7 @@ internal static class FunctionPlanner
 
     /// <summary>
     /// The table a table-valued parameter's rows are sent as: its type's name, and each column of its row, in the row's order,
-    /// declared as a scalar parameter of its type is (<see cref="DriverTypes"/>); null for any other parameter, and for a
+    /// declared as a scalar parameter of its type is, but for a <c>char</c> or <c>varchar</c> (<see cref="DriverTypes.OfColumn"/>); null for any other parameter, and for a
     /// column that can't be declared, which is refused.
     /// </summary>
     private static TableValue? Table(IrObject obj, IrParameter parameter, IrDocument document, List<Diagnostic>? refusals)
@@ -168,7 +168,7 @@ internal static class FunctionPlanner
         var columns = new List<(string, DriverType)>();
         foreach (var field in document.Types[row.Name].Fields)
         {
-            if (DriverTypes.Of(field.Type) is not { } type)
+            if (DriverTypes.OfColumn(field.Type) is not { } type)
             {
                 refusals?.Add(MssqlCodes.TableColumnCannotBeDeclared.At(null, $"The function of {obj.Id} must declare the column {field.Name} of the table type {key} to the driver, and its type gives no driver type to declare it as."));
                 return null;

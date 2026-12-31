@@ -154,6 +154,11 @@ examples of what 0.1.0 does, not all of it:
 - **A `decimal` of more than 15 digits, and `money`**, are sent as text, so that the number arrives as JavaScript writes it. An `OUTPUT`
   parameter of type `money` is sent and read as its 8 bytes. A test double sees text or bytes where it saw a number
   ([decision 0204](decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md)).
+- **A table type's `char(n)` or `varchar(n)` column** is sent as `nvarchar`, so what the procedure is given may change ([decision 0303](decisions/0303-a-table-row-s-text-is-sent-as-nvarchar.md)):
+  - **A character the column can hold always arrives.** One that the database's code page lacks arrived as `?`.
+  - **One the column can't hold arrives as its nearest look-alike**, where most were `?`, and that may be a quotation mark, `;`, `%` or `\`. Look for a procedure that builds SQL from the column's text, and have it pass the text as a parameter of `sp_executesql`.
+  - **A value that is too long once converted is refused**, where some were cut without an error, but for blanks at its end, which are cut off. With the driver's `enableAnsiWarnings: false` it is cut, also in a UTF-8 or double-byte database, which refused it.
+  - **A test double** sees `sql.NVarChar` where it saw `sql.Char` or `sql.VarChar`.
 - **A `date`, `datetime2` or `datetimeoffset` the type can't hold** is refused before the call, as a `ParameterError`, where the server refused it: a year before 1, an offset past 14:00,
   or an instant outside the years 1 to 9999 in UTC ([decision 0273](decisions/0273-a-generated-check-holds-every-fact-the-ir-has.md)).
 - **A `bigint` in JSON** must be a whole number in its range. SQL Server writes no other, but a test double that gives `1.5` is refused.

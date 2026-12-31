@@ -23,6 +23,9 @@ internal static class DriverTypes
     /// <summary>The most digits of which every number is exact as the driver writes a decimal: 10^15 is below 2^51, and 10^16 isn't.</summary>
     private const int ExactDigits = 15;
 
+    /// <summary>The greatest length of <c>nvarchar(n)</c>: the server refuses a table whose column is declared longer, but for <c>max</c> (8037).</summary>
+    private const int LongestNational = 4000;
+
     /// <summary>The greatest <c>money</c>, which tells it from <c>decimal(19,4)</c>, whose greatest is 999999999999999.9999.</summary>
     private const string GreatestMoney = "922337203685477.5807";
 
@@ -63,6 +66,16 @@ internal static class DriverTypes
 
     private static bool IsMoney(IrType type) =>
         type is IrScalar { Kind: IrScalarKind.Number, Format: IrFormat.Decimal, Facets: { Digits: { Precision: 19, Scale: 4 }, Max.Value: GreatestMoney } };
+
+    /// <summary>
+    /// The type a column of <paramref name="type"/> in a table-valued parameter's row is sent as: <see cref="Of"/>'s, but for a <c>char</c> or <c>varchar</c>, which is
+    /// sent as <c>nvarchar</c>. As its own type the driver would write it in the database's code page, whatever the column's collation is, so a character that page lacks would
+    /// be lost where the column holds it. Observed: <c>A_table_row_s_text_keeps_every_character_its_column_can_hold_whatever_the_database_s_code_page</c>. Why:
+    /// <c>docs/decisions/0303-a-table-row-s-text-is-sent-as-nvarchar.md</c>.
+    /// </summary>
+    public static DriverType? OfColumn(IrType type) => type is IrScalar { Kind: IrScalarKind.String, Facets.Length: { Unit: not IrLengthUnit.Utf16 } length }
+        ? new DriverType("NVarChar", [length.Value > LongestNational ? "MAX" : Count(length.Value)])
+        : Of(type);
 
     /// <summary>The type <paramref name="type"/>'s value is sent as; null for one whose type isn't known, which the driver chooses.</summary>
     public static DriverType? Of(IrType type) => type switch
