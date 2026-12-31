@@ -16,6 +16,8 @@ public class SetOfAnotherSourceObservationTests(SqlServerFixture server)
         GO
         CREATE VIEW dbo.kv AS SELECT id, v, w FROM dbo.k;
         GO
+        CREATE SYNONYM dbo.sk FOR dbo.k;
+        GO
         CREATE VIEW dbo.kd AS SELECT DISTINCT id, v, w FROM dbo.k;
         GO
         CREATE FUNCTION dbo.kf (@a int) RETURNS TABLE AS RETURN (SELECT id, v, w FROM dbo.k WHERE id > @a);
@@ -33,7 +35,7 @@ public class SetOfAnotherSourceObservationTests(SqlServerFixture server)
 
     private static readonly string[] Sets =
     [
-        .. new[] { "k.v", "dbo.k.v", "q.v", "dbo.q.v", "o.v", "dbo.o.v", "x.v", "other.k.v", "[@t].v" }.SelectMany(c => new[] { $"{c} = 1", $"{c} += {Date}", $"w = {Date}, {c} = 1" }),
+        .. new[] { "k.v", "dbo.k.v", "q.v", "dbo.q.v", "o.v", "dbo.o.v", "x.v", "other.k.v", "[@t].v", ".v", "..v", ".k.v", ".[k].v", ".q.v", ".o.v", ".kv.v" }.SelectMany(c => new[] { $"{c} = 1", $"{c} += {Date}", $"w = {Date}, {c} = 1" }),
         "o.v = 1, o.v = 2", "w = 1, w = 2, o.v = 1", $"o.v = (SELECT {Date} + 1)",
     ];
 
@@ -76,6 +78,17 @@ public class SetOfAnotherSourceObservationTests(SqlServerFixture server)
     [InlineData("MERGE dbo.k AS q USING dbo.o AS o ON o.id = q.id WHEN MATCHED THEN UPDATE SET o.v = 1 WHEN NOT MATCHED THEN INSERT (nope) VALUES (1);", "207")]
     [InlineData("UPDATE k SET dbo.k.v = 1", null)]
     [InlineData("UPDATE dbo.kf(1) SET kf.v = 1", null)]
+    // An empty name before the target's own.
+    [InlineData("UPDATE dbo.k SET .k.v = 1", null)]
+    [InlineData("UPDATE dbo.kv SET .kv.v = 1", null)]
+    [InlineData("UPDATE dbo.k SET ..k.v = 1", null)]
+    [InlineData("UPDATE dbo.k SET .dbo.k.v = 1", null)]
+    [InlineData("UPDATE dbo.sk SET .sk.v = 1", null)]
+    [InlineData("MERGE dbo.k USING dbo.o AS o ON o.id = k.id WHEN MATCHED THEN UPDATE SET .k.v = 1;", null)]
+    // Beside a table that has no history, read for another time.
+    [InlineData("UPDATE q SET o.v = 1 FROM dbo.k AS q JOIN dbo.o FOR SYSTEM_TIME ALL AS o ON o.id = q.id", "13544")]
+    [InlineData("UPDATE q SET o.v = 1 FROM dbo.k AS q WHERE EXISTS (SELECT 1 FROM dbo.o FOR SYSTEM_TIME ALL)", "13544")]
+    [InlineData("MERGE dbo.k AS q USING (SELECT id FROM dbo.o FOR SYSTEM_TIME ALL) AS o ON o.id = q.id WHEN MATCHED THEN UPDATE SET o.v = 1;", "13544")]
     // Beside a function that isn't there.
     [InlineData("UPDATE dbo.k SET o.v = dbo.gone(1)", "4104")]
     [InlineData("UPDATE k SET dbo.k.v = 1 FROM dbo.k AS k", "4104")]

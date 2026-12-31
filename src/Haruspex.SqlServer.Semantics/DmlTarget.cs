@@ -80,9 +80,9 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
         if (!(isVariable ? NameComparison.Server : names).May(known, parts[^2].Value))
             return true;
 
-        // A schema stands only before an object's own name: not before an alias or a CTE's. One the target isn't written with isn't known here.
+        // A schema stands only before an object's own name: not before an alias or a CTE's. One the target isn't written with isn't known here, and an empty one is none.
         var isCte = this is { Named: null, Direct: null, FunctionName: null, Unmodelled: null, MayBeAlias.Count: 0 };
-        return parts.Count == 3 && (HasAlias || isCte || (Schema is { } schema && !names.May(schema, parts[0].Value)));
+        return parts.Count == 3 && (HasAlias || isCte || (Schema is { } schema && parts[0].Value.Length > 0 && !names.May(schema, parts[0].Value)));
     }
 
     /// <summary>

@@ -511,7 +511,7 @@ internal sealed partial class Walker
                         var columns = Storing.Named(merge.MergeSpecification.Target, null, Bound(merge.WithCtesAndXmlNamespaces), binder);
 
                         // A column that isn't there is found by its place among those of another source, and an INSERT's before either (207).
-                        var isLater = !merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<InsertMergeAction>().SelectMany(i => i.Columns).All(c => IsThere(c, columns));
+                        var isLater = !merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<InsertMergeAction>().SelectMany(i => i.Columns).All(c => IsThere(c, columns)) || HistoryFinder.IsIn(merge);
                         foreach (var action in actions)
                         {
                             foreach (var clause in action.SetClauses.OfType<AssignmentSetClause>().Where(s => s is { Variable: null, Column: not null }))
@@ -559,7 +559,7 @@ internal sealed partial class Walker
                             placed.Add(PlacedRefusal.MayBe(clause, spec.SetClauses[0].StartOffset) with { OfAnUnreadClause = true });
                             isAfterAnother = true;
                         }
-                        else if (OfAnother("UPDATE", clause, target, writable, clause, spec.SetClauses[0].StartOffset, isAfterAnother || isOlder) is { } another)
+                        else if (OfAnother("UPDATE", clause, target, writable, clause, spec.SetClauses[0].StartOffset, isAfterAnother || HistoryFinder.IsIn(update)) is { } another)
                         {
                             placed.Add(another with { OfAnUnreadClause = true });
                         }
@@ -764,6 +764,21 @@ internal sealed partial class Walker
     /// <summary>Whether a MERGE writes a temporary table, whose name is resolved only when the statement runs.</summary>
     private bool Temporary(TableReference target, WithCtesAndXmlNamespaces? with) =>
         DmlTarget.Of(target, null, with, collation).Direct is { IsTemporary: true };
+
+    /// <summary>Whether a statement reads a table <c>FOR SYSTEM_TIME</c>, which the server refuses before the names of a <c>SET</c> where the table has no history (13544).</summary>
+    private sealed class HistoryFinder : TSqlFragmentVisitor
+    {
+        private bool isFound;
+
+        public static bool IsIn(TSqlStatement statement)
+        {
+            var finder = new HistoryFinder();
+            statement.Accept(finder);
+            return finder.isFound;
+        }
+
+        public override void Visit(TemporalClause node) => isFound = true;
+    }
 
     /// <summary>Every write of a body, in the order they are written.</summary>
     private sealed class Writes : TSqlFragmentVisitor
