@@ -11,7 +11,7 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
 {
     private const string Collation = "Latin1_General_100_CI_AS";
 
-    private static readonly string[] Types =
+    private static readonly string[] AllTypes =
     [
         "bit", "tinyint", "smallint", "int", "bigint", "decimal(9,2)", "numeric(9,2)", "money", "smallmoney", "float", "real", "char(5)", "varchar(10)", "varchar(max)", "nchar(5)", "nvarchar(10)", "nvarchar(max)",
         "date", "time(3)", "datetime", "smalldatetime", "datetime2(3)", "datetimeoffset(3)", "uniqueidentifier", "binary(4)", "varbinary(10)", "varbinary(max)", "xml", "sql_variant", "json", "vector(3)", "text", "ntext", "image", "rowversion", "geography", "geometry", "hierarchyid",
@@ -26,7 +26,10 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
         "SELECT {0} AS z FROM dbo.g UNION ALL SELECT {0} FROM dbo.g", "SELECT {0} AS z FROM dbo.g", "SELECT COUNT({0}) AS z FROM dbo.g", "SELECT 5 AS z FROM dbo.g WHERE {0} IS NULL",
     ];
 
-    private static readonly string Table = $"CREATE TABLE dbo.g (id int NULL, {string.Join(", ", Types.Select((t, i) => $"c{i} {t} NULL"))});";
+    /// <summary>Those of the types above that the server has.</summary>
+    private string[] Types => [.. AllTypes.Where(server.HasAllIn)];
+
+    private string Table => $"CREATE TABLE dbo.g (id int NULL, {string.Join(", ", Types.Select((t, i) => $"c{i} {t} NULL"))});";
 
     private const string Schema = "CREATE TABLE dbo.g (i int NULL, d date NULL, f float NULL, x xml NULL, v varchar(10) NULL, tx text NULL, o geography NULL, h hierarchyid NULL); CREATE TABLE dbo.one (x xml NULL); CREATE SEQUENCE dbo.s AS int;";
 
@@ -90,6 +93,7 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
     [InlineData(170)]
     public async Task Each_type_is_compared_or_refused_in_each_place_as_haruspex_says(int level)
     {
+        await server.RequireAsync();
         List<string> statements = [.. Places.SelectMany(p => Types.Select((_, i) => string.Format(CultureInfo.InvariantCulture, p, $"c{i}") + ";"))];
         if (level < 110)
             statements.RemoveAll(s => s.Contains("WITHIN GROUP", StringComparison.Ordinal));
@@ -121,7 +125,7 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
     [InlineData("SELECT 5 AS z FROM dbo.g AS g GROUP BY g.i HAVING ABS(MAX(g.d)) = 1 WINDOW w AS (PARTITION BY MAX(g.f) % 2)", "206")]
     [InlineData("SELECT 5 AS z FROM dbo.g AS g WINDOW w AS (PARTITION BY g.f % 2) ORDER BY g.x", "402")]
     public async Task A_named_window_compares_what_it_is_defined_with_where_a_function_uses_it(string statement, string? error) =>
-        Assert.Equal([error], await Compared(Schema, [statement + ";"], 170, 0));
+        Assert.Equal([error], await Compared(Schema, [statement + ";"], await server.TopLevelAsync(), 0));
 
     /// <summary>
     /// Values of two types are taken together as one of them, and that is what is compared: a vector beside a string as the string, beside json as json
@@ -130,11 +134,10 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Values_taken_together_are_compared_as_the_type_they_take()
     {
-        string[] types =
-        [
+        await server.RequireAsync();
+        var types = server.Those(
             "bit", "int", "decimal(9,2)", "money", "float", "char(5)", "varchar(10)", "varchar(max)", "nchar(5)", "nvarchar(10)", "nvarchar(max)", "sysname", "date", "time(3)", "datetime", "datetimeoffset(3)",
-            "uniqueidentifier", "binary(4)", "varbinary(max)", "xml", "sql_variant", "json", "vector(3)", "text", "ntext", "image", "rowversion", "geography", "geometry", "hierarchyid",
-        ];
+            "uniqueidentifier", "binary(4)", "varbinary(max)", "xml", "sql_variant", "json", "vector(3)", "text", "ntext", "image", "rowversion", "geography", "geometry", "hierarchyid");
         var table = $"CREATE TABLE dbo.w ({string.Join(", ", types.Select((t, i) => $"c{i} {t}{(t == "rowversion" ? "" : " NULL")}"))});";
         string[] pairs =
         [
@@ -150,7 +153,7 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
             "SELECT {0} AS z FROM dbo.w UNION ALL SELECT {1} FROM dbo.w UNION ALL SELECT {2} FROM dbo.w ORDER BY z;", "(SELECT {0} AS z FROM dbo.w UNION SELECT {1} FROM dbo.w) UNION SELECT {2} FROM dbo.w;",
         ];
         var columns = types.Select((_, i) => $"c{i}").ToList();
-        string[] around = ["vector(3)", "varchar(10)", "nvarchar(max)", "json", "xml", "int", "text"];
+        var around = server.Those("vector(3)", "varchar(10)", "nvarchar(max)", "json", "xml", "int", "text");
         List<string> some = [.. around.Select(t => columns[Array.IndexOf(types, t)])];
         List<string> statements =
         [
@@ -170,6 +173,8 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
         Assert.True(differences.Count == 0, $"{differences.Count} of {statements.Count} are warned of and created:\n" + string.Join("\n", differences.Take(60)));
         Assert.InRange(said.Count(s => s is not null), statements.Count / 4, statements.Count - 1);
         var strings = Enumerable.Range(0, types.Length).Where(i => types[i].Contains("char", StringComparison.Ordinal) || types[i] == "sysname").ToList();
+        if (!server.Has(ServerFeature.VectorType))
+            return;
         var vector = Array.IndexOf(types, "vector(3)");
         Assert.All(strings, i => Assert.Null(errors[(vector * types.Length) + i]));
 
@@ -192,6 +197,7 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
     [InlineData("SELECT 5 AS z FROM dbo.g AS g WHERE SUM(g.d) OVER () = 1", "4108", "8117")]
     public async Task A_module_refused_for_more_than_a_type_is_warned_of_with_the_type_s_error(string statement, string error, string warned)
     {
+        await server.NeedsAnyInAsync(statement);
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync(Collation);
         await scratch.ExecuteAsync(Schema, token);

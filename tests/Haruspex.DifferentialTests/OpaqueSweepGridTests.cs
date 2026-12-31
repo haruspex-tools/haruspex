@@ -17,7 +17,8 @@ public class OpaqueSweepGridTests(SqlServerFixture server)
     {
         await server.RequireAsync();
         var cancel = TestContext.Current.CancellationToken;
-        var claims = OpaqueSweep.Infer().Where(s => !s.IsNothing).ToList();
+        var claims = OpaqueSweep.Infer().Where(s => !s.IsNothing && server.CanRead(s.Use.Body, OpaqueSweep.JsonColumns)).ToList();
+        var rows = OpaqueSweep.RowsOf(server.Has(ServerFeature.JsonType));
 
         // Two claims known to be false, which must be reported: 'zz' is no JSON, and NULL is no value.
         var jsonCanary = new OpaqueSweep.Said(new("canary", "json", "SELECT 'zz' AS e FROM dbo.g"), new IrField("e", new IrJsonText(), IrPresence.Always, []), 0);
@@ -25,8 +26,8 @@ public class OpaqueSweepGridTests(SqlServerFixture server)
         claims.AddRange([jsonCanary, nullCanary]);
 
         await using var session = await server.ReadAsync(cancel);
-        await using (var setup = session.Command(Temporary(OpaqueSweep.Table) + "\n" + string.Join("\n", OpaqueSweep.Rows.Select(Temporary))
-            + string.Concat(OpaqueSweep.Rows.Select((_, k) => $"\nSELECT * INTO #g{Number(k)} FROM #g WHERE id = {Number(k)};"))))
+        await using (var setup = session.Command(Temporary(server.WithTypesItHas(OpaqueSweep.Table)) + "\n" + string.Join("\n", rows.Select(Temporary))
+            + string.Concat(rows.Select((_, k) => $"\nSELECT * INTO #g{Number(k)} FROM #g WHERE id = {Number(k)};"))))
         {
             await setup.ExecuteNonQueryAsync(cancel);
         }
@@ -39,7 +40,7 @@ public class OpaqueSweepGridTests(SqlServerFixture server)
             // An error ends the statement for every row, so what fails over the whole table is read again a row at a time.
             var (problems, gaveRows, failed) = await Run(session, claim, Temporary(claim.Use.Body), cancel);
             broken.UnionWith(problems.Select(p => (claim, p)));
-            for (var k = 0; failed && k < OpaqueSweep.Rows.Count; k++)
+            for (var k = 0; failed && k < rows.Count; k++)
             {
                 var (alone, gaveRow, _) = await Run(session, claim, claim.Use.Body.Replace("dbo.g", $"#g{Number(k)}", StringComparison.Ordinal), cancel);
                 broken.UnionWith(alone.Select(p => (claim, p)));
@@ -56,7 +57,10 @@ public class OpaqueSweepGridTests(SqlServerFixture server)
         broken.RemoveWhere(b => b.Claim == jsonCanary || b.Claim == nullCanary);
         Assert.True(broken.Count == 0, $"{Number(broken.Count)} problems in {Number(claims.Count)} claims, {Number(ran)} of which gave a row:\n"
             + string.Join("\n", broken.Select(b => $"{b.Claim.Use.Taker} over {b.Claim.Use.Operand}, claimed {b.Claim.Claim}: {b.Problem}")));
-        Assert.Equal(OpaqueSweep.AlwaysAnError.Order(StringComparer.Ordinal), OpaqueSweep.KeepJson.Except(json).Order(StringComparer.Ordinal));
+
+        // Some are claimed to keep JSON only of a value of the type json, which 2022 has none of.
+        var unclaimed = server.Has(ServerFeature.JsonType) ? [] : OpaqueSweep.KeepJson.Except(claims.Where(c => c.Field?.Type is IrJsonText).Select(c => c.Use.Taker));
+        Assert.Equal(OpaqueSweep.AlwaysAnError.Union(unclaimed).Order(StringComparer.Ordinal), OpaqueSweep.KeepJson.Except(json).Order(StringComparer.Ordinal));
         Assert.True(ran > claims.Count / 2, $"Only {Number(ran)} of {Number(claims.Count)} claims gave a row.");
     }
 

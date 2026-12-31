@@ -47,6 +47,7 @@ public class EscapedKeyObservationTests(SqlServerFixture server)
     [MemberData(nameof(TextTypes))]
     public async Task A_path_finds_a_key_only_where_both_are_spelled_the_same(string type)
     {
+        await server.NeedsAnyInAsync(type);
         // Each key is stored escaped, the way one writer or another writes it: as stored, as a path spells it as itself, and decoded.
         (string Stored, string Path, string Key)[] escaped =
         [
@@ -83,7 +84,6 @@ public class EscapedKeyObservationTests(SqlServerFixture server)
         await using var command = session.Command("""
             SELECT (SELECT 1 AS [a/b], 2 AS [a"b], 3 AS [a\b], 4 AS [<&'+`>], 5 AS [gr], 6 AS [a b] FOR JSON PATH, WITHOUT_ARRAY_WRAPPER),
                    JSON_OBJECT(N'a/b': 1, N'x' + NCHAR(1) + N'y': 2, N'x' + NCHAR(127) + N'y': 3, N'g' + NCHAR(246) + N'r': 4),
-                   (SELECT JSON_OBJECTAGG(k.k: 1) FROM (VALUES (N'a/b')) AS k(k)),
                    JSON_MODIFY(N'{}', N'$."a/b"', 1);
             """);
         await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
@@ -92,10 +92,12 @@ public class EscapedKeyObservationTests(SqlServerFixture server)
 
         Assert.Equal($$"""{"a{{b}}/b":1,"a{{b}}"b":2,"a{{b}}{{b}}b":3,"<&'+`>":4,"gr":5,"a b":6}""", reader.GetString(0));
         Assert.Equal($$"""{"a{{b}}/b":1,"x{{U(1)}}y":2,"x{{(char)127}}y":3,"g{{(char)246}}r":4}""", reader.GetString(1));
-        Assert.Equal($$"""{"a{{b}}/b":1}""", reader.GetString(2));
 
         // JSON_MODIFY writes the key as the path spells it.
-        Assert.Equal("""{"a/b":1}""", reader.GetString(3));
+        Assert.Equal("""{"a/b":1}""", reader.GetString(2));
+
+        const string Aggregate = "SELECT JSON_OBJECTAGG(k.k: 1) AS a FROM (VALUES (N'a/b')) AS k(k);";
+        Assert.Equal(server.OrRefused(Aggregate, $$"""a: {"a{{b}}/b":1}""", " ! "), (await ObservedCall.Run(server, [], Aggregate)).ToString());
     }
 
     [Fact]

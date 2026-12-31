@@ -10,10 +10,12 @@ internal static partial class Deployer
     /// Runs every batch of every <c>.sql</c> file under <paramref name="directory"/>. A fixture is a folder of
     /// scripts in no particular order, like a database project, so a batch that fails (a table whose foreign key
     /// names a table not created yet) is retried after the others, until a pass makes no progress. Procedures
-    /// never need this: SQL Server resolves the tables they read when they first run.
+    /// never need this: SQL Server resolves the tables they read when they first run. Exactly the files of
+    /// <paramref name="refused"/> must be left at the end, each with its error (<see cref="OlderFixtures"/>).
     /// </summary>
-    public static async Task DeployAsync(string connectionString, string directory)
+    public static async Task DeployAsync(string connectionString, string directory, IReadOnlyDictionary<string, int>? refused = null)
     {
+        refused ??= new Dictionary<string, int>();
         var pending = Directory.EnumerateFiles(directory, "*.sql", SearchOption.AllDirectories)
             .Order(StringComparer.Ordinal)
             .SelectMany(file => Batches(File.ReadAllText(file)).Select(batch => (File: Path.GetRelativePath(directory, file), Batch: batch)))
@@ -37,10 +39,23 @@ internal static partial class Deployer
             }
 
             if (failed.Count == pending.Count)
-                throw new InvalidOperationException($"Deploying {directory} failed:\n" + string.Join("\n", failed.Select(f => $"{f.File}: {f.Error.Message}")));
+            {
+                var others = failed.Where(f => !refused.TryGetValue(Named(f.File), out var error) || error != f.Error.Number).ToList();
+                if (others.Count > 0)
+                    throw new InvalidOperationException($"Deploying {directory} failed:\n" + string.Join("\n", others.Select(f => $"{f.File}: {f.Error.Number}: {f.Error.Message}")));
+                break;
+            }
+
             pending = [.. failed.Select(f => (f.File, f.Batch))];
         }
+
+        var taken = refused.Keys.Except(pending.Select(p => Named(p.File)), StringComparer.Ordinal).ToList();
+        if (taken.Count > 0)
+            throw new InvalidOperationException($"The server took these of {directory}, which are listed as refused: {string.Join(", ", taken)}");
     }
+
+    // A file's name below its folder, written the same way on every system.
+    private static string Named(string file) => file.Replace('\\', '/');
 
     /// <summary>Runs a script's batches in order, stopping at the first error.</summary>
     public static async Task ExecuteScriptAsync(string connectionString, string path)

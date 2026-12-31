@@ -30,7 +30,7 @@ unit tests are `XmlTests`, `XmlExpressionTests` and `XmlSchemaTests`, and the fi
   is there (below). `json` and `vector(n)` are given as those types
   to a client that supports them and as `varchar(max)` to one that doesn't, and the server refuses `xml`, `text`, `ntext`,
   `image`, `sql_variant`, the CLR types and a type not built in, so each is unknown
-  (`Xml_value_of_json_or_vector_is_typed_by_what_the_client_supports_and_other_types_are_refused`).
+  (`Xml_value_of_json_or_vector_is_typed_by_what_the_client_supports`, `Xml_value_refuses_a_type_it_cannot_give`).
 - **`x.exist('path')`** is a `bit`, NULL exactly when `x` is: an empty instance, and a NULL `sql:variable` or `sql:column` in the
   path, give 0 (`Xml_exist_is_a_bit_null_exactly_when_the_xml_is`).
 - **`x.query('path')`** is untyped `xml`, whatever collection `x` is typed by, NULL exactly when `x` is: where the path finds

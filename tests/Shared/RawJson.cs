@@ -27,13 +27,17 @@ internal static class RawJson
         """;
 
     /// <summary>A row of JSON, one of NULL where a fallback matters, and one whose <c>m</c> is over 4000 characters.</summary>
-    public static readonly string Rows = $$"""
+    public static readonly string Rows = RowsOf(withJson: true);
+
+    /// <summary><see cref="Rows"/>, or those of the tables without the column of the type <c>json</c>, for a server that lacks it.</summary>
+    /// <param name="withJson">Whether <c>typed</c> has it.</param>
+    public static string RowsOf(bool withJson) => $$"""
         INSERT dbo.crate (i, s, j, m, bad) VALUES
             (1, 'abc', N'{"k":"q"}', N'[2]', N'[1]x'),
             (2, 'd e', NULL, N'["{{new string('y', 6000)}}"]', N'{"k":abc}'),
             (3, 'f', N'[1]', NULL, N'[1]');
         INSERT dbo.mixed (i) VALUES (1), (2);
-        INSERT dbo.typed (i, j) SELECT c.i, c.j FROM dbo.crate AS c;
+        INSERT dbo.typed (i{{(withJson ? ", j" : "")}}) SELECT c.i{{(withJson ? ", c.j" : "")}} FROM dbo.crate AS c;
         """;
 
     private const string View = "CREATE VIEW dbo.mixes AS SELECT c.i, ISNULL(JSON_QUERY(c.j), 'abc') AS e FROM dbo.crate AS c;";

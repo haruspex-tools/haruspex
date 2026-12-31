@@ -19,9 +19,6 @@ internal static partial class RefusedModules
     /// </summary>
     private const string Asked = "dbo.asked_for_by_refused_modules";
 
-    /// <summary>The level at which <see cref="Compared"/> sends each statement as a query file too.</summary>
-    private const int AsFilesAt = 170;
-
     /// <summary>The error haruspex warns that each module is refused with, by its name.</summary>
     /// <param name="schema">The project's other SQL.</param>
     /// <param name="definitions">The modules, each of <c>dbo</c>.</param>
@@ -121,7 +118,10 @@ internal static partial class RefusedModules
         return errors;
     }
 
-    /// <summary>Asserts that the server's first error for each statement of a procedure is what haruspex warns of, and gives them.</summary>
+    /// <summary>
+    /// Asserts that the server's first error for each statement of a procedure is what haruspex warns of, and gives them. A statement that uses what the
+    /// server lacks (<see cref="ServerFeature"/>) must be refused, for that or for what else is wrong with it.
+    /// </summary>
     /// <param name="server">The server.</param>
     /// <param name="schema">What the statements read, in batches with <c>GO</c> between them.</param>
     /// <param name="statements">The statements, each a procedure's body.</param>
@@ -141,15 +141,24 @@ internal static partial class RefusedModules
         var errors = new List<string?>();
         foreach (var statement in statements)
             errors.Add(await FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.many AS {statement}", token));
+
+        // A rowset function the server lacks is a name that isn't there, as each is below its level, and what haruspex says is of that level: it is compared too.
+        bool IsRead(string statement) => server.HasAllIn(statement) || ServerFeature.In(statement)?.Error == 208;
+        Assert.DoesNotContain(statements.Zip(errors), c => c.Second is null && !IsRead(c.First));
         var differences = statements.Select((s, i) => (Statement: s, Said: warned.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")), Error: errors[i]))
+            .Where(c => IsRead(c.Statement))
             .Where(c => c.Said != (@unchecked.Contains(c.Error) ? null : c.Error) && !(c.Said == "206 or 5335" && c.Error is "206" or "5335") && !(c.Said == "257 or 260" && c.Error is "257" or "260"))
             .Select(c => $"{c.Statement} haruspex {c.Said ?? "says nothing"}, SQL Server {c.Error ?? "takes it"}").ToList();
         Assert.True(differences.Count == 0, $"{differences.Count} of {statements.Count} differ at {level}:\n" + string.Join("\n", differences));
         Assert.True(errors.Count(e => e is null) >= least, "The server refused more statements than it should.");
 
-        // As query files too, whose warnings are of the same checks: at one level, since the order is the same at each. Of a file that writes through a view or CTE nothing is said, so the queries are counted.
-        if (level == AsFilesAt)
-            await ComparedAsFiles(session, schema, statements, level, least: statements.Where((s, i) => s.StartsWith("SELECT", StringComparison.Ordinal) && errors[i] is { } e && !@unchecked.Contains(e)).Count() / 2);
+        // As query files too, whose warnings are of the same checks: at the server's highest level alone, since the order is the same at each. Of a file that writes through a view or CTE nothing is said, so the queries are counted.
+        if (level == server.Version.TopLevel)
+        {
+            var refused = statements.Where((s, i) => server.HasAllIn(s) && s.StartsWith("SELECT", StringComparison.Ordinal) && errors[i] is { } e && !@unchecked.Contains(e)).Count();
+            await ComparedAsFiles(session, schema, [.. statements.Where(server.HasAllIn)], level, least: refused / 2);
+        }
+
         return errors;
     }
 

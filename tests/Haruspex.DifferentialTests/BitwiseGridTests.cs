@@ -51,14 +51,17 @@ public class BitwiseGridTests(SqlServerFixture server)
         var inferred = Infer(expressions);
         var described = await Describe(expressions);
 
+        // Where the server has no ||, it refuses each, whatever haruspex says of it.
+        Assert.DoesNotContain(expressions.Select((e, i) => (e, Name: Name(i))), x => !server.HasAllIn(x.e) && described.ContainsKey(x.Name));
         var differences = expressions.Select((e, i) => (e, Name: Name(i)))
+            .Where(x => server.HasAllIn(x.e))
             .Where(x => !string.Equals(inferred.GetValueOrDefault(x.Name), described.GetValueOrDefault(x.Name), StringComparison.OrdinalIgnoreCase))
             .Select(x => $"{x.e}: haruspex {inferred.GetValueOrDefault(x.Name) ?? "(unknown)"}, SQL Server {described.GetValueOrDefault(x.Name) ?? "(refused)"}")
             .ToList();
         Assert.True(differences.Count == 0, $"{differences.Count} of {expressions.Count} differ:\n" + string.Join("\n", differences));
 
         // The grid holds both: pairs typed and pairs refused.
-        Assert.InRange(described.Count, 1, expressions.Count - 1);
+        Assert.InRange(described.Count, server.Has(ServerFeature.DoubleBar) ? 870 : 534, expressions.Count - 1);
     }
 
     private static string Name(int i) => $"e{i.ToString(CultureInfo.InvariantCulture)}";

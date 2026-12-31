@@ -17,6 +17,9 @@ internal sealed class RandomExpressions(Random random)
     private static readonly string[] Others = ["u uniqueidentifier", "vb varbinary(8)", "bm varbinary(max)", "x xml", "j json", "va sql_variant", "te text", "ve vector(3)", "h hierarchyid", "g geography", "rv rowversion"];
     private static readonly string[] Every = [.. Numbers, .. Texts, .. Dates, .. Others];
 
+    /// <summary>The columns every table has of a type SQL Server 2022 lacks.</summary>
+    public static IReadOnlyList<(string Name, string Type)> NewerColumns { get; } = [("j", "json"), ("ve", "vector(3)")];
+
     private int made;
     private bool reads = true;
 

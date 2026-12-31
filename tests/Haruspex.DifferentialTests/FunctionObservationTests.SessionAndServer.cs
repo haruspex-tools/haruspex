@@ -261,7 +261,7 @@ public partial class FunctionObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var accepted = new List<string>();
-        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        foreach (var level in server.Levels(100, 110, 120, 130, 140, 150, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync(
@@ -273,14 +273,15 @@ public partial class FunctionObservationTests
                        @@SPID AS m, @@SERVERNAME AS n, @@SERVICENAME AS o, @@VERSION AS p, @@LANGUAGE AS q, @@LANGID AS r,
                        @@NESTLEVEL AS s, @@OPTIONS AS t, @@TEXTSIZE AS u, @@LOCK_TIMEOUT AS v, @@MAX_CONNECTIONS AS w,
                        @@MAX_PRECISION AS x, @@DBTS AS y, @@REMSERVER AS z, @@PROCID AS za, CURRENT_TIMEZONE() AS zb,
-                       CURRENT_TIMEZONE_ID() AS zc, CURRENT_DATE AS zd;
+                       CURRENT_TIMEZONE_ID() AS zc;
                 """,
                 token);
+            Assert.Equal(server.Has(ServerFeature.CurrentDate) ? "ok" : "156", await Outcome(scratch, "CREATE OR ALTER PROCEDURE dbo.obs_today AS SELECT CURRENT_DATE AS zd;", token));
             await scratch.ExecuteAsync("EXECUTE dbo.obs_every;", token);
             accepted.Add(level.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
-        Assert.Equal("100 110 120 130 140 150 160 170", string.Join(' ', accepted));
+        Assert.Equal(string.Join(' ', server.Levels(100, 110, 120, 130, 140, 150, 160, 170)), string.Join(' ', accepted));
     }
 
     [Fact]

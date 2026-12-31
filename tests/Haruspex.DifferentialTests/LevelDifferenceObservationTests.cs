@@ -23,14 +23,15 @@ public partial class LevelDifferenceObservationTests(SqlServerFixture server)
 
         // Every answer that isn't the listed one, so that one run says all there is to correct.
         var wrong = new List<string>();
-        foreach (var level in HaruspexConfig.CompatibilityLevels)
+        foreach (var level in server.Levels([.. HaruspexConfig.CompatibilityLevels]))
         {
             await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
             foreach (var difference in LevelDifferences.Lacking.Concat(LevelDifferences.Answering))
             {
                 var answer = await Answer(scratch, difference, token);
-                if (answer != difference.At(level).Value)
-                    wrong.Add($"{level} {difference.Construct}: listed {difference.At(level).Value}, observed {answer}");
+                var listed = server.OrRefused(difference.Body, difference.At(level).Value, "");
+                if (answer != listed)
+                    wrong.Add($"{level} {difference.Construct}: listed {listed}, observed {answer}");
             }
         }
 
@@ -45,10 +46,10 @@ public partial class LevelDifferenceObservationTests(SqlServerFixture server)
         await scratch.ExecuteAsync(LevelDifferences.Table, token);
         await scratch.ExecuteAsync(LevelDifferences.Row, token);
         var wrong = new List<string>();
-        foreach (var level in HaruspexConfig.CompatibilityLevels)
+        foreach (var level in server.Levels([.. HaruspexConfig.CompatibilityLevels]))
         {
             await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
-            foreach (var hinted in new[] { 100, 170 })
+            foreach (var hinted in server.Levels(100, 170))
             {
                 foreach (var difference in LevelDifferences.Lacking.Concat(LevelDifferences.Answering))
                 {
@@ -58,7 +59,7 @@ public partial class LevelDifferenceObservationTests(SqlServerFixture server)
                     var folds = difference.Body.EndsWith(Recompile, StringComparison.Ordinal);
                     var body = folds ? $"{difference.Body[..^2]}, {hint});" : $"{difference.Body[..^1]} OPTION ({hint});";
                     var answer = await Answer(scratch, difference with { Body = body }, token);
-                    var expected = difference.At(folds ? hinted : level).Value;
+                    var expected = server.OrRefused(difference.Body, difference.At(folds ? hinted : level).Value, "");
                     if (answer != expected)
                         wrong.Add($"{level} hinted {hinted} {difference.Construct}: expected {expected}, observed {answer}");
                 }
@@ -82,11 +83,13 @@ public partial class LevelDifferenceObservationTests(SqlServerFixture server)
 
         // The full-text package is built for the pinned image's server, and its Dockerfile says which build that is.
         var dockerfile = await File.ReadAllTextAsync(Path.Combine(RepositoryPaths.Root, "tests", "Haruspex.DifferentialTests", "Server", "FullText", "Dockerfile"), token);
-        var expected = $"{Build().Match(dockerfile).Groups["build"].Value} {Update().Match(SqlServerFixture.Image).Groups["update"].Value} Linux";
+        var expected = server.Version == ServerVersion.V2022
+            ? "16.0.4335.5 CU28 Linux"
+            : $"{Build().Match(dockerfile).Groups["build"].Value} {Update().Match(SqlServerFixture.Image).Groups["update"].Value} Linux";
         Assert.SkipWhen(
             server.Given is not null && !observed.StartsWith(expected, StringComparison.Ordinal),
             $"The server given is another ({observed}) than the one the tests pin ({expected}), so it says nothing of the page.");
-        Assert.Equal($"{expected} 170", observed);
+        Assert.Equal($"{expected} {server.Version.TopLevel}", observed);
     }
 
     private static async Task<string> Answer(ScratchDatabase scratch, LevelDifference difference, CancellationToken token)

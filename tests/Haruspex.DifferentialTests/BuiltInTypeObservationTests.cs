@@ -12,17 +12,23 @@ namespace Haruspex.DifferentialTests;
 public class BuiltInTypeObservationTests(SqlServerFixture server)
 {
     /// <summary>A column of each type, declared by its name alone, so the server applies its defaults.</summary>
-    private static readonly BuiltInType[] Declarable = [.. BuiltInType.All.Where(t => t != BuiltInType.Vector)];
+    private static readonly BuiltInType[] AllDeclarable = [.. BuiltInType.All.Where(t => t != BuiltInType.Vector)];
+
+    /// <summary>Those that the server has.</summary>
+    private BuiltInType[] Declarable => [.. AllDeclarable.Where(Has)];
+
+    private bool Has(BuiltInType type) => server.HasAllIn(Declared(type));
 
     private static string Column(BuiltInType type) => "c_" + type.Name;
 
     /// <summary>The table every test reads: a column of each type, and a vector of 3 dimensions, which takes no default.</summary>
-    private static readonly string Table =
-        $"CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, {string.Join(", ", Declarable.Select(t => $"{Column(t)} {t.Name} NULL"))}, c_vector vector(3) NULL);";
+    private string Table =>
+        server.WithTypesItHas($"CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, {string.Join(", ", Declarable.Select(t => $"{Column(t)} {t.Name} NULL"))}, c_vector vector(3) NULL);");
 
     [Fact]
     public async Task Each_types_name_digits_and_defaults_are_what_the_server_describes()
     {
+        await server.RequireAsync();
         var described = (await Rows(
             "SELECT CONCAT_WS('|', name, system_type_name, precision, scale, max_length) AS c FROM sys.dm_exec_describe_first_result_set(N'SELECT * FROM dbo.t', NULL, 0) ORDER BY column_ordinal",
             [Table]))
@@ -173,6 +179,7 @@ public class BuiltInTypeObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Two_values_of_one_type_of_no_precedence_are_of_that_type()
     {
+        await server.RequireAsync();
         string[] forms =
         [
             "SELECT COALESCE({0}, {0}) AS e FROM dbo.t",
@@ -183,8 +190,8 @@ public class BuiltInTypeObservationTests(SqlServerFixture server)
             "SELECT {0} AS e FROM dbo.t UNION ALL SELECT {0} FROM dbo.t",
             "SELECT v.e FROM dbo.t CROSS APPLY (VALUES ({0}), (NULL), ({0})) AS v (e)",
         ];
-        var types = BuiltInType.All.Where(t => t.Precedence is null).ToList();
-        Assert.Equal(["geography", "geometry", "hierarchyid", "json", "vector"], types.Select(t => t.Name).Order(StringComparer.Ordinal));
+        var types = BuiltInType.All.Where(t => t.Precedence is null && Has(t)).ToList();
+        Assert.Equal(server.Has(ServerFeature.JsonType) ? ["geography", "geometry", "hierarchyid", "json", "vector"] : ["geography", "geometry", "hierarchyid"], types.Select(t => t.Name).Order(StringComparer.Ordinal));
         var asked = types.SelectMany(t => forms.Select(f => (Type: t, Query: string.Format(CultureInfo.InvariantCulture, f, Column(t))))).ToList();
         var described = await Describe([.. asked.Select(a => a.Query)]);
         Assert.Equal(asked.Select(a => $"{a.Query}: {Declared(a.Type)}"), asked.Zip(described, (a, d) => $"{a.Query}: {d}"));
@@ -193,13 +200,14 @@ public class BuiltInTypeObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_type_of_no_precedence_beside_one_it_converts_to_is_accepted()
     {
+        await server.RequireAsync();
         // The conditions ask for the type the two combine to, outside the derived table that combines them. Accepted when created: 'x' is
         // no hierarchyid, so some fail when they run.
         string[] both = ["d.e = 'x'", "d.e = d.e"], strings = ["varchar(20)", "nvarchar(20)", "char(8)", "varchar(max)", "nvarchar(max)"];
         string[] others = ["varbinary(20)", "varbinary(max)", .. strings];
         var pairs = strings.Select(s => (Type: "vector(3)", Other: s, Conditions: (string[])[.. both, "d.e = 1", "d.e LIKE 'x'"]))
             .Concat(others.Select(s => (Type: "hierarchyid", Other: s, Conditions: both)));
-        foreach (var (type, other, conditions) in pairs)
+        foreach (var (type, other, conditions) in pairs.Where(p => server.HasAllIn(p.Type)))
         {
             foreach (var (first, second) in new[] { (type, other), (other, type) })
             {
@@ -231,9 +239,10 @@ public class BuiltInTypeObservationTests(SqlServerFixture server)
     [Fact]
     public async Task The_conversion_chart_is_what_the_server_allows_implicitly_explicitly_or_not_at_all()
     {
+        await server.RequireAsync();
         // Explicitly: CAST, refused with 529. Implicitly: ISNULL converts its second argument to the first's type, refused with
         // 257 (explicit only) or 206 (an operand type clash).
-        var types = BuiltInType.All;
+        var types = BuiltInType.All.Where(Has).ToList();
         var pairs = types.SelectMany(from => types.Select(to => (From: from, To: to))).ToList();
         var described = await Describe([.. pairs.SelectMany(p => new[] { $"SELECT CAST({Column(p.From)} AS {Declared(p.To)}) AS e FROM dbo.t", $"SELECT ISNULL({Column(p.To)}, {Column(p.From)}) AS e FROM dbo.t" })]);
 

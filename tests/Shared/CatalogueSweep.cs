@@ -138,8 +138,12 @@ internal static class CatalogueSweep
     public static IEnumerable<string> Operands => [.. Columns.Select(c => c.Name), .. Literals];
 
     /// <summary>The table every expression reads, with a column of each type, never null.</summary>
-    public static string Table =>
-        $"CREATE TABLE dbo.g (id int NOT NULL PRIMARY KEY, {string.Join(", ", Columns.Select(c => $"{c.Name} {c.Type} NOT NULL"))});";
+    public static string Table => TableOf(_ => true);
+
+    /// <summary><see cref="Table"/> without the columns whose type is not one <paramref name="has"/> says a server has.</summary>
+    /// <param name="has">Whether the server has a type.</param>
+    public static string TableOf(Func<string, bool> has) =>
+        $"CREATE TABLE dbo.g (id int NOT NULL PRIMARY KEY, {string.Join(", ", Columns.Where(c => has(c.Type)).Select(c => $"{c.Name} {c.Type} NOT NULL"))});";
 
     /// <summary>
     /// Each column type's values at its edges, as SQL literals: its least and greatest, and 0 and 1 where it holds them, the
@@ -185,7 +189,11 @@ internal static class CatalogueSweep
     /// The edge table's rows, as <c>INSERT</c> statements: one of every column's first edge, one of every column's second, then
     /// rows mixing them so that each value meets the others' least and greatest.
     /// </summary>
-    public static IReadOnlyList<string> EdgeRows()
+    public static IReadOnlyList<string> EdgeRows() => EdgeRowsOf(_ => true);
+
+    /// <summary><see cref="EdgeRows"/> of <see cref="TableOf"/>, each value where it is in the whole.</summary>
+    /// <param name="has">Whether the server has a type.</param>
+    public static IReadOnlyList<string> EdgeRowsOf(Func<string, bool> has)
     {
         const int Rows = 24;
         static string ValueOf(int row, int column)
@@ -196,7 +204,7 @@ internal static class CatalogueSweep
         }
 
         return [.. Enumerable.Range(0, Rows).Select(r =>
-            $"INSERT INTO dbo.g VALUES ({r.ToString(CultureInfo.InvariantCulture)}, {string.Join(", ", Columns.Select((_, c) => ValueOf(r, c)))});")];
+            $"INSERT INTO dbo.g VALUES ({r.ToString(CultureInfo.InvariantCulture)}, {string.Join(", ", Enumerable.Range(0, Columns.Length).Where(c => has(Columns[c].Type)).Select(c => ValueOf(r, c)))});")];
     }
 
     /// <summary>The expressions of one form, in a stable order.</summary>

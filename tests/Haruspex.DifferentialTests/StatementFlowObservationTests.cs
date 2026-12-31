@@ -264,17 +264,21 @@ public partial class StatementFlowObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_temporary_table_made_from_a_query_has_the_columns_the_query_gives()
     {
+        await server.RequireAsync();
+        var made = server.Has(ServerFeature.TableAsSelect);
+
         // CREATE TABLE … AS SELECT, which SQL Server 2025 takes with a WITH clause (without one it is Msg 156), into a
-        // temporary table as into a permanent one.
-        Assert.Equal("a,b: 1,x", (await Run([], "CREATE TABLE #obs_copy WITH (DISTRIBUTION = ROUND_ROBIN) AS SELECT 1 AS a, 'x' AS b; SELECT * FROM #obs_copy;")).ToString());
+        // temporary table as into a permanent one. 2022 lacks it, and takes its WITH for a fault (102).
+        Assert.Equal(made ? "a,b: 1,x" : " ! 102", (await Run([], "CREATE TABLE #obs_copy WITH (DISTRIBUTION = ROUND_ROBIN) AS SELECT 1 AS a, 'x' AS b; SELECT * FROM #obs_copy;")).ToString());
         Assert.Equal(156, await Fails([], "CREATE TABLE #obs_copy AS SELECT 1 AS a;"));
 
         // Its WITH takes a distribution, ROUND_ROBIN or HASH; another option, such as HEAP, is refused (102), and so is a list of the columns'
         // names, which would need their types (173). It runs in a procedure as in a batch.
-        Assert.Null(await Fails([], "CREATE TABLE #obs_copy WITH (DISTRIBUTION = HASH(a)) AS SELECT 1 AS a;"));
+        Assert.Equal(made ? null : 102, await Fails([], "CREATE TABLE #obs_copy WITH (DISTRIBUTION = HASH(a)) AS SELECT 1 AS a;"));
         Assert.Equal(102, await Fails([], "CREATE TABLE #obs_copy WITH (HEAP) AS SELECT 1 AS a;"));
         Assert.Equal(173, await Fails([], "CREATE TABLE #obs_copy (x) WITH (DISTRIBUTION = ROUND_ROBIN) AS SELECT 1 AS a;"));
-        Assert.Equal("a: 1", (await Run(["CREATE PROCEDURE dbo.obs_copy AS CREATE TABLE #c WITH (DISTRIBUTION = ROUND_ROBIN) AS SELECT 1 AS a; SELECT a FROM #c;"], "EXEC dbo.obs_copy;")).ToString());
+        if (made)
+            Assert.Equal("a: 1", (await Run(["CREATE PROCEDURE dbo.obs_copy AS CREATE TABLE #c WITH (DISTRIBUTION = ROUND_ROBIN) AS SELECT 1 AS a; SELECT a FROM #c;"], "EXEC dbo.obs_copy;")).ToString());
     }
 
     [Theory]
@@ -291,6 +295,7 @@ public partial class StatementFlowObservationTests(SqlServerFixture server)
         static string Columns(string table) =>
             $"SELECT c.name, type_name(c.system_type_id) AS type, c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity FROM tempdb.sys.columns AS c WHERE c.object_id = object_id('tempdb..{table}') ORDER BY c.column_id;";
 
+        await server.NeedsAsync(ServerFeature.TableAsSelect);
         var made = await Run([Table], $"CREATE TABLE #made WITH (DISTRIBUTION = ROUND_ROBIN) AS SELECT {list} FROM {from} {rest}; {Columns("#made")}");
         var into = await Run([Table], $"SELECT {list} INTO #into FROM {from} {rest}; {Columns("#into")}");
 

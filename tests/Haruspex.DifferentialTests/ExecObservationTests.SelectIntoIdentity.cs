@@ -90,10 +90,11 @@ public partial class ExecObservationTests
     [Fact]
     public async Task Select_into_copies_no_identity_through_a_form_auto_keeps_as_an_expression()
     {
+        await server.RequireAsync();
         // Every kept form, every form AUTO places flat but haruspex does not keep, and forms that may become a column other
         // than the identity column: no IDENTITY, so an insert of one value is refused.
         var forms = AutoPlacement.FormsOverIdentity().Where(f => f.List != nameof(AutoPlacement.BecomesTheColumn))
-            .Concat(AutoPlacement.OverOtherColumns.Select(f => (List: "other columns", Form: f))).ToList();
+            .Concat(AutoPlacement.OverOtherColumns.Select(f => (List: "other columns", Form: f))).Where(f => server.HasAllIn(f.Form)).ToList();
         Assert.Contains(forms, f => f.List == nameof(AutoPlacement.FlatGrouped));
 
         var made = await MadeOverOneTable(forms);

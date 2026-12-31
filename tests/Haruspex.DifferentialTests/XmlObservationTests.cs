@@ -144,14 +144,21 @@ public class XmlObservationTests(SqlServerFixture server)
     }
 
     [Fact]
-    public async Task Xml_value_of_json_or_vector_is_typed_by_what_the_client_supports_and_other_types_are_refused()
+    public async Task Xml_value_of_json_or_vector_is_typed_by_what_the_client_supports()
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         // json and vector(n) are taken, and given to a client that supports them, as SqlClient does, as those types; to one that
-        // doesn't, as sqlcmd's ODBC driver didn't when tried by hand, as varchar(max). The others below are refused when the query
-        // is compiled.
+        // doesn't, as sqlcmd's ODBC driver didn't when tried by hand, as varchar(max).
         Assert.Equal(
             "j json, v vector(3)",
             await Describe("SELECT x.v.value('(/a)[1]', 'json') AS j, x.v.value('(/a)[1]', 'vector(3)') AS v FROM (SELECT CAST(N'<a/>' AS xml) AS v) AS x"));
+    }
+
+    [Fact]
+    public async Task Xml_value_refuses_a_type_it_cannot_give()
+    {
+        // Refused when the query is compiled.
+        await server.RequireAsync();
         foreach (var type in new[] { "xml", "text", "ntext", "image", "sql_variant", "hierarchyid", "geography", "dbo.no_such_type" })
             Assert.Equal(9500, (await Run($"SELECT CAST(N'<a/>' AS xml).value('(/a)[1]', '{type}') AS v;")).Error);
     }

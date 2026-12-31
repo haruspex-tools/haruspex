@@ -1,3 +1,5 @@
+using Haruspex.DifferentialTests.Server;
+
 namespace Haruspex.DifferentialTests;
 
 // JSON_PATH_EXISTS, JSON_MODIFY and UNISTR: their types, when each is NULL, the values each gives, the arguments each refuses
@@ -8,11 +10,12 @@ public partial class FunctionObservationTests
     public async Task Json_path_exists_is_an_int_of_0_or_1_and_null_only_for_a_null_document()
     {
         // int, of a document of any string type or json, and a path of any string type.
-        string[] setup = ["CREATE TABLE dbo.obs_paths (id int NOT NULL PRIMARY KEY, j json NULL, x xml NULL);"];
+        string[] setup = ["CREATE TABLE dbo.obs_paths (id int NOT NULL PRIMARY KEY, x xml NULL);"];
         Assert.Equal(
             "a int, b int, c int, d int, e int",
             await Describe($"SELECT JSON_PATH_EXISTS(s, '$.a') AS a, JSON_PATH_EXISTS(nm, N'$.a') AS b, JSON_PATH_EXISTS(vm, s) AS c, JSON_PATH_EXISTS(c, nc) AS d, JSON_PATH_EXISTS(NULL, '$') AS e FROM {Row}"));
-        Assert.Equal("a int", await Describe("SELECT JSON_PATH_EXISTS(j, '$.a') AS a FROM dbo.obs_paths", setup));
+        if (server.Has(ServerFeature.JsonType))
+            Assert.Equal("a int", await Describe("SELECT JSON_PATH_EXISTS(p.j, '$.a') AS a FROM dbo.obs_json AS p", ["CREATE TABLE dbo.obs_json (j json NULL);"]));
 
         // NULL only for a NULL document: text that isn't JSON gives 0, and so does a strict path that finds nothing.
         Assert.Equal(
@@ -22,6 +25,15 @@ public partial class FunctionObservationTests
                 SELECT JSON_PATH_EXISTS(@d, '$.a') AS a, JSON_PATH_EXISTS(N'x', '$.a') AS b, JSON_PATH_EXISTS(N'{"a":1}', '$.a') AS c,
                        JSON_PATH_EXISTS(N'{"a":null}', '$.a') AS d, JSON_PATH_EXISTS(N'{"a":1}', 'strict $.b') AS e, JSON_PATH_EXISTS(N'', '$') AS f,
                        JSON_PATH_EXISTS(N'[1]', '$[3]') AS g;
+                """)).ToString());
+
+        // An index of an object finds nothing, on the way too, under either mode.
+        Assert.Equal(
+            "a,b,c,d,e: 0,0,0,0,0",
+            (await Run([], """
+                DECLARE @d nvarchar(40) = N'{"h":{"i":1}}';
+                SELECT JSON_PATH_EXISTS(@d, '$[0]') AS a, JSON_PATH_EXISTS(@d, '$.h[0]') AS b, JSON_PATH_EXISTS(@d, '$.h[0].i') AS c,
+                       JSON_PATH_EXISTS(@d, 'strict $[0]') AS d, JSON_PATH_EXISTS(@d, 'strict $.h[0]') AS e;
                 """)).ToString());
 
         // A NULL path is an error when it runs (8116), the literal too; a path it can't read is one (13607).
@@ -44,6 +56,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Json_contains_is_0_or_1_null_where_its_path_finds_nothing_and_0_for_a_null_search_value()
     {
+        await server.NeedsAsync(ServerFeature.JsonContains);
         string[] setup = ["CREATE TABLE dbo.obs_contains (id int NOT NULL PRIMARY KEY, j json NOT NULL, s varchar(10) NOT NULL, d decimal(9,2) NOT NULL, bt bit NOT NULL);"];
         Assert.Equal(
             "a int, b int, c int, d int, e int",
@@ -77,6 +90,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Json_contains_refuses_what_it_cannot_read_and_is_there_at_every_compatibility_level()
     {
+        await server.NeedsAsync(ServerFeature.JsonContains);
         // 8116: a document that isn't json, text holding JSON included; a value of another type; a path that isn't a string; a mode
         // that isn't an int.
         foreach (var refused in new[]
@@ -92,7 +106,7 @@ public partial class FunctionObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 130, 160, 170 })
+        foreach (var level in server.Levels(100, 130, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             outcomes.Add($"{level}: {await Outcome(scratch, "DECLARE @j json = N'[1]'; SELECT JSON_CONTAINS(@j, 1, '$[*]') AS a;", token)}");
@@ -105,13 +119,19 @@ public partial class FunctionObservationTests
     public async Task Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document()
     {
         // nvarchar(max) whatever the document's string type or length; json of a json document.
-        string[] setup = ["CREATE TABLE dbo.obs_modify (id int NOT NULL PRIMARY KEY, j json NULL, x xml NULL, b varbinary(4) NULL, u uniqueidentifier NULL);"];
+        string[] setup = ["CREATE TABLE dbo.obs_modify (id int NOT NULL PRIMARY KEY, x xml NULL, b varbinary(4) NULL, u uniqueidentifier NULL);"];
+        string[] typed = ["CREATE TABLE dbo.obs_modify_json (j json NULL);"];
         Assert.Equal(
             "a nvarchar(max), b nvarchar(max), c nvarchar(max), d nvarchar(max), e nvarchar(max), f nvarchar(max), g nvarchar(max)",
             await Describe($"SELECT JSON_MODIFY(s, '$.a', 1) AS a, JSON_MODIFY(ns, '$.a', s) AS b, JSON_MODIFY(c, nm, f) AS c, JSON_MODIFY(nc, '$.a', bt) AS d, JSON_MODIFY(vm, '$.a', d) AS e, JSON_MODIFY(nm, '$.a', NULL) AS f, JSON_MODIFY(NULL, '$.a', 1) AS g FROM {Row}"));
-        Assert.Equal(
-            "c,t: m,json",
-            (await Run(setup, "SELECT JSON_MODIFY(j, '$.a', 1) AS m INTO dbo.obs_modified FROM dbo.obs_modify; SELECT c.name AS c, t.name AS t FROM sys.columns AS c JOIN sys.types AS t ON t.user_type_id = c.user_type_id WHERE c.object_id = OBJECT_ID('dbo.obs_modified');")).ToString());
+        if (server.Has(ServerFeature.JsonType))
+        {
+            Assert.Equal(
+                "c,t: m,json",
+                (await Run(typed, "SELECT JSON_MODIFY(j, '$.a', 1) AS m INTO dbo.obs_modified FROM dbo.obs_modify_json; SELECT c.name AS c, t.name AS t FROM sys.columns AS c JOIN sys.types AS t ON t.user_type_id = c.user_type_id WHERE c.object_id = OBJECT_ID('dbo.obs_modified');")).ToString());
+            foreach (var refused in new[] { "JSON_MODIFY(N'{}', '$.a', j)", "JSON_MODIFY(N'{}', '$.a', JSON_OBJECT('b': 1 RETURNING json))" })
+                Assert.Equal((refused, 8116), (refused, (await Run(typed, $"SELECT {refused} AS a FROM dbo.obs_modify_json;")).Error));
+        }
 
         // NULL only for a NULL document: a NULL value removes the key under a lax path and writes null under a strict one.
         Assert.Equal(
@@ -131,12 +151,12 @@ public partial class FunctionObservationTests
         Assert.Equal(13608, (await Run([], "SELECT JSON_MODIFY(N'{}', 'strict $.a', 1) AS a;")).Error);
 
         // Refused when the procedure is created (8116): a document or path that isn't a string, the NULL literal as a path, and a
-        // value of a date, money, binary, uniqueidentifier, xml or json type.
+        // value of a date, money, binary, uniqueidentifier or xml type; one of the type json is above.
         foreach (var refused in new[]
         {
             "JSON_MODIFY(id, '$.a', 1)", "JSON_MODIFY(N'{}', id, 1)", "JSON_MODIFY(x, '$.a', 1)", "JSON_MODIFY(N'{}', NULL, 1)", "JSON_MODIFY(N'{}', '$.a', x)",
-            "JSON_MODIFY(N'{}', '$.a', b)", "JSON_MODIFY(N'{}', '$.a', u)", "JSON_MODIFY(N'{}', '$.a', j)", "JSON_MODIFY(N'{}', '$.a', GETDATE())",
-            "JSON_MODIFY(N'{}', '$.a', CAST(1 AS money))", "JSON_MODIFY(N'{}', '$.a', JSON_OBJECT('b': 1 RETURNING json))",
+            "JSON_MODIFY(N'{}', '$.a', b)", "JSON_MODIFY(N'{}', '$.a', u)", "JSON_MODIFY(N'{}', '$.a', GETDATE())",
+            "JSON_MODIFY(N'{}', '$.a', CAST(1 AS money))",
         })
         {
             Assert.Equal((refused, 8116), (refused, (await Run(setup, $"SELECT {refused} AS a FROM dbo.obs_modify;")).Error));
@@ -169,6 +189,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Unistr_keeps_its_strings_type_and_length_varying_and_is_null_only_for_a_null_argument()
     {
+        await server.NeedsAsync(ServerFeature.Unistr);
         // Its string's type made varying, of its length, max staying max, whatever the escape character; a varchar needs a UTF-8
         // collation.
         Assert.Equal(
@@ -204,15 +225,18 @@ public partial class FunctionObservationTests
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        const string Calls = "JSON_PATH_EXISTS(N'{}', '$') AS a, JSON_MODIFY(N'{}', '$.a', 1) AS b, UNISTR(N'\\0041') AS c";
+        const string Calls = "JSON_PATH_EXISTS(N'{}', '$') AS a, JSON_MODIFY(N'{}', '$.a', 1) AS b";
+        const string Unistr = "SELECT UNISTR(N'\\0041') AS c;";
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 130, 160, 170 })
+        foreach (var level in server.Levels(100, 130, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync($"CREATE OR ALTER PROCEDURE dbo.obs_level AS SELECT {Calls};", token);
-            outcomes.Add($"{level}: {await Outcome(scratch, $"SELECT {Calls};", token)} {await Outcome(scratch, "EXEC dbo.obs_level;", token)}");
+            outcomes.Add($"{level}: {await Outcome(scratch, $"SELECT {Calls};", token)} {await Outcome(scratch, "EXEC dbo.obs_level;", token)} "
+                + $"{await Outcome(scratch, Unistr, token)} {await Outcome(scratch, $"CREATE OR ALTER PROCEDURE dbo.obs_unistr AS {Unistr}", token)}");
         }
 
-        Assert.Equal(["100: ok ok", "130: ok ok", "160: ok ok", "170: ok ok"], outcomes);
+        var unistr = server.Has(ServerFeature.Unistr) ? "ok ok" : "195 195";
+        Assert.Equal(server.Levels(100, 130, 160, 170).Select(level => $"{level}: ok ok {unistr}"), outcomes);
     }
 }

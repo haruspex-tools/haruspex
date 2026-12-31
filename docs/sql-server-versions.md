@@ -11,14 +11,25 @@ There is one that every test runs on: SQL Server 2025 CU10, build 17.0.5035.5, o
 `SqlServerFixture.Image`, and CI runs the differential tests on it. The full-text tests need Microsoft's full-text package, which
 that image lacks: they run on the same build with the package added, on a developer's machine and not in CI.
 
-**SQL Server 2022 was observed in part.** On 30 Dec 2026 the tests were run twice on 2022 CU28, build 16.0.4335.5, in a copy changed so that they could start there.
-Many stopped early, at a construct 2022 lacks, so what they would have checked next isn't known. CI doesn't repeat those runs. Where they found another answer
-than 2025's, haruspex claims neither ([decision 0293](decisions/0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md)):
+**SQL Server 2022 was observed in part**, on CU28, build 16.0.4335.5. The tests can run there too: each leaves out what 2022 lacks, such as the type `json`, and
+`SkippedTests` lists those skipped for it. The whole suite was run there on 31 Dec 2026. CI doesn't repeat that run, and tests merged
+after it may not have run on 2022. Where they found another answer than 2025's, haruspex claims
+neither ([decision 0293](decisions/0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md)):
 
 | Construct | 2025 | 2022 | haruspex |
 |---|---|---|---|
 | `JSON_MODIFY` at an index of an object, `'$.o[0]'` | the document as it was | a key called `$` is written | unknown |
 | `DATEADD` with a number past `int`, with `ANSI_WARNINGS` and `ARITHABORT` off | an error (517) | NULL | may be NULL, unless the number always fits an `int` |
+
+Both versions refuse these, 2022 with another error. A warning of haruspex's names the error 2025 gives:
+
+| Construct | 2025 | 2022 |
+|---|---|---|
+| `FOR BROWSE` after the set operation of a cursor's query ([HAR2109](diagnostics/HAR2109.md)) | 16907 | 198 |
+| A key declared `NOT ENFORCED` | 40514 | 102 or 156 |
+
+2022 also lacks two things that haruspex lists. No collation there is of version 160. Its `sp_invoke_external_rest_endpoint` has no `@retry_count`, and a call of it
+gave 2813, no such procedure.
 
 How each collation folds accents was observed on both versions too
 ([decision 0226](decisions/0226-accents-are-folded-as-each-collation-folds-them.md)).

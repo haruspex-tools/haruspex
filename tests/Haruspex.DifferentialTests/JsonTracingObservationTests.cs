@@ -94,7 +94,8 @@ public class JsonTracingObservationTests(SqlServerFixture server)
             await Select($"{One} SELECT (SELECT json_query({document}) AS q, json_modify({document}, '$.b', 2) AS m FROM @one FOR JSON PATH) AS j;"));
         Assert.Equal($"v: {unit}", await Select($"{One} SELECT UNICODE(json_value({document}, '$.a') COLLATE Latin1_General_100_BIN2) AS v FROM @one;"));
         Assert.Equal($"k,v: 97,{unit};{unit},49", await Select($"{One} SELECT UNICODE(j.[key]) AS k, UNICODE(j.value) AS v FROM @one CROSS APPLY OPENJSON({document}) AS j;"));
-        Assert.Equal($$"""t: {"a":"{{(char)0xFFFD}}","{{half}}":1}""", await Select($"{One} SELECT CAST(CAST({document} AS json) AS nvarchar(max)) AS t FROM @one;"));
+        if (server.Has(ServerFeature.JsonType))
+            Assert.Equal($$"""t: {"a":"{{(char)0xFFFD}}","{{half}}":1}""", await Select($"{One} SELECT CAST(CAST({document} AS json) AS nvarchar(max)) AS t FROM @one;"));
     }
 
     /// <summary>
@@ -134,6 +135,7 @@ public class JsonTracingObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Json_query_with_array_wrapper_wraps_what_it_finds_in_an_array_a_scalar_at_a_path_too()
     {
+        await server.NeedsAsync(ServerFeature.ArrayWrapper);
         // WITH ARRAY WRAPPER gives an array of one element, the object or array json_query would give: an object built here,
         // a literal, an array; and at a path a scalar too, which without the clause is NULL under lax.
         Assert.Equal(
@@ -194,6 +196,8 @@ public class JsonTracingObservationTests(SqlServerFixture server)
                 SELECT @d = CASE WHEN @p IS NOT NULL THEN json_query(@p) ELSE '[]' END;
                 SELECT @a AS a, @b AS b, @c AS c, @d AS d;
                 """));
+
+        await server.NeedsAsync(ServerFeature.JsonArrayAgg);
 
         // The idiom: an aggregate's array, or json_array() when the subquery finds no rows (NULL), as text; json_query makes it JSON.
         Assert.Equal(
@@ -257,14 +261,15 @@ public class JsonTracingObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Select_into_makes_nvarchar_max_of_built_json_and_json_of_returning_json()
     {
+        const string Made = "SELECT c.name, type_name(c.system_type_id) AS t, c.max_length FROM tempdb.sys.columns AS c WHERE c.object_id = object_id('tempdb..#v') ORDER BY c.column_id;";
         Assert.Equal(
-            "name,t,max_length: a,nvarchar,-1;b,nvarchar,-1;c,json,-1;d,json,-1;e,nvarchar,8000",
-            await Select("""
-                SELECT (SELECT 1 AS a FOR JSON PATH) AS a, json_object('k': 1) AS b, json_object('k': 1 RETURNING json) AS c,
-                       json_query(json_object('k': 1 RETURNING json)) AS d, json_query(N'[1]') AS e
-                INTO #v;
-                SELECT c.name, type_name(c.system_type_id) AS t, c.max_length FROM tempdb.sys.columns AS c WHERE c.object_id = object_id('tempdb..#v') ORDER BY c.column_id;
-                """));
+            "name,t,max_length: a,nvarchar,-1;b,nvarchar,-1;e,nvarchar,8000",
+            await Select($"SELECT (SELECT 1 AS a FOR JSON PATH) AS a, json_object('k': 1) AS b, json_query(N'[1]') AS e INTO #v; {Made}"));
+
+        await server.NeedsAsync(ServerFeature.JsonType);
+        Assert.Equal(
+            "name,t,max_length: c,json,-1;d,json,-1",
+            await Select($"SELECT json_object('k': 1 RETURNING json) AS c, json_query(json_object('k': 1 RETURNING json)) AS d INTO #v; {Made}"));
     }
 
     // ---- OPENJSON and JSON_VALUE --------------------------------------------------------------------------------------
@@ -405,6 +410,7 @@ public class JsonTracingObservationTests(SqlServerFixture server)
     [InlineData("CAST(json_query(N'{\"id\":1}') AS nvarchar(max))", """{"j":"{\"id\":1}"}""")]
     public async Task Converted_json_stays_json_only_as_its_own_type_or_json(string conversion, string expected)
     {
+        await server.NeedsAnyInAsync(conversion);
         Assert.Equal($"j: {expected}", await Select($"SELECT (SELECT {conversion} AS j FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS j;"));
         Assert.Equal($"j: {expected}", await Select($"SELECT json_object('j': {conversion}) AS j;"));
     }
@@ -428,6 +434,7 @@ public class JsonTracingObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Json_converted_to_json_rewrites_a_float_as_a_decimal_of_ten_places()
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         // The json type parses the text again: a float becomes a number of 10 places (1.5e-11 is 0.0000000000), a decimal,
         // money or bigint stays exactly as written, and a float past 1e28 is refused (1007). A constructor RETURNING
         // json writes the same, and refuses the same with an error of its own (8115). A float in JSON claims only that it is a number, so its content still holds.
@@ -446,19 +453,22 @@ public class JsonTracingObservationTests(SqlServerFixture server)
     public async Task Try_cast_of_json_to_a_type_too_short_for_it_is_null_and_of_json_built_as_text_is_cut_short()
     {
         // A json value longer than the type is an error, which TRY_ makes NULL. JSON built as text is cut short, as any string is.
-        const string Json = """DECLARE @j json = N'{"a":1}';""";
-        Assert.Equal("""short,fits,whole: null,{"a":1},{"a":1}""", await Select($"{Json} SELECT TRY_CAST(@j AS nvarchar(3)) AS short, TRY_CAST(@j AS nvarchar(7)) AS fits, TRY_CAST(@j AS nvarchar(max)) AS whole;"));
-        Assert.NotNull(await Error($"{Json} SELECT CAST(@j AS nvarchar(3)) AS short;"));
         Assert.Equal("built,cast: [{\",[{\"", await Select("SELECT TRY_CAST((SELECT 1 AS a FOR JSON PATH) AS nvarchar(3)) AS built, CAST((SELECT 1 AS a FOR JSON PATH) AS nvarchar(3)) AS cast;"));
 
         // Cut or not, a string made of JSON is a string from there on: cast to a longer one, it stays as it was cut.
         Assert.Equal("again: [{\"", await Select("SELECT CAST(CAST((SELECT 1 AS a FOR JSON PATH) AS nvarchar(3)) AS nvarchar(max)) AS again;"));
+
+        await server.NeedsAsync(ServerFeature.JsonType);
+        const string Json = """DECLARE @j json = N'{"a":1}';""";
+        Assert.Equal("""short,fits,whole: null,{"a":1},{"a":1}""", await Select($"{Json} SELECT TRY_CAST(@j AS nvarchar(3)) AS short, TRY_CAST(@j AS nvarchar(7)) AS fits, TRY_CAST(@j AS nvarchar(max)) AS whole;"));
+        Assert.NotNull(await Error($"{Json} SELECT CAST(@j AS nvarchar(3)) AS short;"));
     }
 
     [Fact]
     public async Task A_plus_sign_before_json_changes_nothing()
     {
-        Assert.Equal("""j: {"a":1}""", await Select("""DECLARE @j json = N'{"a":1}'; SELECT +@j AS j;"""));
+        if (server.Has(ServerFeature.JsonType))
+            Assert.Equal("""j: {"a":1}""", await Select("""DECLARE @j json = N'{"a":1}'; SELECT +@j AS j;"""));
         Assert.Equal(
             """j: {"q":{"a":1},"s":[{"b":1}]}""",
             await Select("""SELECT (SELECT +json_query(N'{"a":1}') AS q, +(SELECT 1 AS b FOR JSON PATH) AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS j;"""));

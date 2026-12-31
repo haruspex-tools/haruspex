@@ -133,11 +133,17 @@ public partial class FunctionObservationTests(SqlServerFixture server)
     public async Task The_current_date_and_time_functions_are_never_null()
     {
         Assert.Equal(
-            "a datetime2(7), b datetime, c datetime, d datetime2(7), e datetimeoffset(7), f datetime, g date",
-            await Describe("SELECT SYSDATETIME() AS a, GETDATE() AS b, GETUTCDATE() AS c, SYSUTCDATETIME() AS d, SYSDATETIMEOFFSET() AS e, CURRENT_TIMESTAMP AS f, CURRENT_DATE AS g"));
+            "a datetime2(7), b datetime, c datetime, d datetime2(7), e datetimeoffset(7), f datetime",
+            await Describe("SELECT SYSDATETIME() AS a, GETDATE() AS b, GETUTCDATE() AS c, SYSUTCDATETIME() AS d, SYSDATETIMEOFFSET() AS e, CURRENT_TIMESTAMP AS f"));
         Assert.Equal(
-            "a,b,c,d,e,f,g: 1,1,1,1,1,1,1",
-            await Select("SELECT IIF(SYSDATETIME() IS NULL, 0, 1) AS a, IIF(GETDATE() IS NULL, 0, 1) AS b, IIF(GETUTCDATE() IS NULL, 0, 1) AS c, IIF(SYSUTCDATETIME() IS NULL, 0, 1) AS d, IIF(SYSDATETIMEOFFSET() IS NULL, 0, 1) AS e, IIF(CURRENT_TIMESTAMP IS NULL, 0, 1) AS f, IIF(CURRENT_DATE IS NULL, 0, 1) AS g"));
+            "a,b,c,d,e,f: 1,1,1,1,1,1",
+            await Select("SELECT IIF(SYSDATETIME() IS NULL, 0, 1) AS a, IIF(GETDATE() IS NULL, 0, 1) AS b, IIF(GETUTCDATE() IS NULL, 0, 1) AS c, IIF(SYSUTCDATETIME() IS NULL, 0, 1) AS d, IIF(SYSDATETIMEOFFSET() IS NULL, 0, 1) AS e, IIF(CURRENT_TIMESTAMP IS NULL, 0, 1) AS f"));
+
+        if (server.Has(ServerFeature.CurrentDate))
+        {
+            Assert.Equal("g date", await Describe("SELECT CURRENT_DATE AS g"));
+            Assert.Equal("g: 1", await Select("SELECT IIF(CURRENT_DATE IS NULL, 0, 1) AS g"));
+        }
     }
 
     [Fact]
@@ -189,12 +195,23 @@ public partial class FunctionObservationTests(SqlServerFixture server)
                        DATEADD(second, d380, CAST(da AS datetime2)) AS e, DATEADD(day, 1e19, da) AS f
                 FROM @t;
                 """)).ToString());
-        Assert.Equal(" ! 8115", (await Run([], $"{Table} SELECT DATEADD(day, f, da) AS v FROM @t;")).ToString());
-        Assert.Equal(" ! 8115", (await Run([], $"{Table} SELECT DATEADD(day, d190, da) AS v FROM @t;")).ToString());
-        Assert.Equal(" ! 517", (await Run([], $"{Off} {Table} SELECT DATEADD(day, bi, da) AS v FROM @t;")).ToString());
-        Assert.Equal(" ! 517", (await Run([], $"{Off} {Table} SELECT DATEADD(day, m, da) AS v FROM @t;")).ToString());
-        Assert.Equal(" ! 517", (await Run([], $"{Off} {Table} SELECT DATEADD(day, d180, da) AS v FROM @t;")).ToString());
-        Assert.Equal(" ! 517", (await Run([], $"{Off} {Table} SELECT DATEADD(day, 9223372036854775807, da) AS v FROM @t;")).ToString());
+
+        // SQL Server 2022 converts to int instead, so what bigint holds and int doesn't is NULL there with the options off, and a float past it is
+        // an error of its own (232).
+        await server.RequireAsync();
+        var older = server.Version == ServerVersion.V2022;
+        foreach (var (query, newer, on2022) in new[]
+        {
+            ($"{Table} SELECT DATEADD(day, f, da) AS v FROM @t;", " ! 8115", " ! 232"),
+            ($"{Table} SELECT DATEADD(day, d190, da) AS v FROM @t;", " ! 8115", " ! 8115"),
+            ($"{Off} {Table} SELECT DATEADD(day, bi, da) AS v FROM @t;", " ! 517", "v: null"),
+            ($"{Off} {Table} SELECT DATEADD(day, m, da) AS v FROM @t;", " ! 517", "v: null"),
+            ($"{Off} {Table} SELECT DATEADD(day, d180, da) AS v FROM @t;", " ! 517", "v: null"),
+            ($"{Off} {Table} SELECT DATEADD(day, 9223372036854775807, da) AS v FROM @t;", " ! 517", "v: null"),
+        })
+        {
+            Assert.Equal((query, older ? on2022 : newer), (query, (await Run([], query)).ToString()));
+        }
     }
 
     [Fact]

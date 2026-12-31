@@ -64,6 +64,7 @@ public class SchemaMakerTests(SqlServerFixture server)
     public async Task The_server_takes_every_schema_and_every_row_made_for_it(int seed)
     {
         var schema = SchemaMaker.Make(seed);
+        await server.NeedsAnyInAsync(schema.Script);
         await using var scratch = await server.ScratchAsync();
         foreach (var batch in Deployer.Batches(schema.Script))
             await scratch.ExecuteAsync(batch, TestContext.Current.CancellationToken);

@@ -104,10 +104,12 @@ public class JsonTypeNumberObservationTests(SqlServerFixture server)
     /// <summary>Where the number goes in the text: an object's value, an array's item, and nested.</summary>
     private static readonly (string Before, string After)[] Places = [("{\"v\":", "}"), ("[", "]"), ("{\"a\":[1,{\"v\":", "}]}")];
 
-    private const string Procedures = """
+    private const string KeepText = "CREATE PROCEDURE dbo.keep_text @j nvarchar(max) AS SELECT @j AS kept;";
+
+    private const string Procedures = $"""
         CREATE PROCEDURE dbo.keep @j json AS SELECT CAST(@j AS nvarchar(max)) AS kept;
         GO
-        CREATE PROCEDURE dbo.keep_text @j nvarchar(max) AS SELECT @j AS kept;
+        {KeepText}
         """;
 
     [Fact]
@@ -120,12 +122,13 @@ public class JsonTypeNumberObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_json_parameter_keeps_rewrites_or_refuses_each_number_alike_at_levels_160_and_170_whatever_the_session()
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         foreach (var batch in Procedures.Split("\nGO\n"))
             await scratch.ExecuteAsync(batch, token);
         var wrong = new List<string>();
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in server.Levels(160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
             foreach (var session in Sessions)
@@ -161,8 +164,7 @@ public class JsonTypeNumberObservationTests(SqlServerFixture server)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        foreach (var batch in Procedures.Split("\nGO\n"))
-            await scratch.ExecuteAsync(batch, token);
+        await scratch.ExecuteAsync(KeepText, token);
         await using var connection = await scratch.OpenAsync(token);
         foreach (var (sent, _) in Rows)
             Assert.Equal("{\"v\":" + sent + "}", await CallAsync(connection.CreateCommand(), "dbo.keep_text", "{\"v\":" + sent + "}", token));
@@ -179,6 +181,7 @@ public class JsonTypeNumberObservationTests(SqlServerFixture server)
     [InlineData(170)]
     public async Task The_type_keeps_what_the_rule_says_of_numbers_at_each_boundary_and_at_random(int level)
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         var token = TestContext.Current.CancellationToken;
         var seed = Environment.GetEnvironmentVariable("HARUSPEX_JSON_NUMBER_SEED") is { Length: > 0 } text ? int.Parse(text, CultureInfo.InvariantCulture) : 6195;
         var texts = Values(new Random(seed)).Select(v => v.ToString("R", CultureInfo.InvariantCulture)).Concat(JsonNumberTexts.Of(new Random(seed), 4_000)).Distinct(StringComparer.Ordinal).ToList();

@@ -29,6 +29,7 @@ public class JsonTextObservationTests(SqlServerFixture server)
     [InlineData(170)]
     public async Task A_json_parameter_takes_text_up_to_each_limit_and_refuses_it_past(int level)
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         await PrepareAsync(scratch, level, token);
@@ -45,6 +46,7 @@ public class JsonTextObservationTests(SqlServerFixture server)
     [InlineData(170)]
     public async Task A_table_type_s_json_column_takes_and_refuses_what_a_json_parameter_does_then_8061(int level)
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         await PrepareAsync(scratch, level, token);
@@ -69,6 +71,7 @@ public class JsonTextObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_json_parameter_takes_a_string_of_20_million_characters()
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         const int Length = 20_000_000;
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
@@ -94,6 +97,7 @@ public class JsonTextObservationTests(SqlServerFixture server)
     [InlineData(170)]
     public async Task The_generated_check_refuses_no_text_the_server_takes_and_lets_through_only_what_the_decision_names(int level)
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         var token = TestContext.Current.CancellationToken;
         var seed = Environment.GetEnvironmentVariable("HARUSPEX_JSON_TEXT_SEED") is { Length: > 0 } set ? int.Parse(set, CultureInfo.InvariantCulture) : 203;
         var texts = JsonTexts.Random(seed, 20_000);

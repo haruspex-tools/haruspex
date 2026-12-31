@@ -1,3 +1,5 @@
+using Haruspex.DifferentialTests.Server;
+
 namespace Haruspex.DifferentialTests;
 
 // FORMAT, RAND, CHECKSUM, BINARY_CHECKSUM and ISNUMERIC: their types, when each is NULL, the values each gives and the arguments
@@ -47,15 +49,17 @@ public partial class FunctionObservationTests
     {
         // When the procedure is created (8116): a value of a string, bit, binary, uniqueidentifier, xml, json or sql_variant type,
         // or the NULL literal; a format or a culture that isn't a string, or is the NULL literal.
-        string[] setup = ["CREATE TABLE dbo.obs_format (id int NOT NULL PRIMARY KEY, s varchar(10) NOT NULL, bt bit NOT NULL, b varbinary(4) NOT NULL, u uniqueidentifier NOT NULL, x xml NULL, j json NULL, sv sql_variant NULL);"];
+        string[] setup = ["CREATE TABLE dbo.obs_format (id int NOT NULL PRIMARY KEY, s varchar(10) NOT NULL, bt bit NOT NULL, b varbinary(4) NOT NULL, u uniqueidentifier NOT NULL, x xml NULL, sv sql_variant NULL);"];
         foreach (var refused in new[]
         {
-            "FORMAT(s, 'x')", "FORMAT(bt, 'x')", "FORMAT(b, 'x')", "FORMAT(u, 'x')", "FORMAT(x, 'x')", "FORMAT(j, 'x')", "FORMAT(sv, 'x')",
+            "FORMAT(s, 'x')", "FORMAT(bt, 'x')", "FORMAT(b, 'x')", "FORMAT(u, 'x')", "FORMAT(x, 'x')", "FORMAT(sv, 'x')",
             "FORMAT(NULL, 'x')", "FORMAT(id, NULL)", "FORMAT(id, id)", "FORMAT(id, b)", "FORMAT(id, 'N', id)",
         })
         {
             Assert.Equal((refused, 8116), (refused, (await Run(setup, $"SELECT {refused} AS a FROM dbo.obs_format;")).Error));
         }
+
+        Assert.Equal(server.Refusal(ServerFeature.JsonType, 8116), (await Run([], "CREATE TABLE #typed (id int NOT NULL, j json NULL, t text NULL); SELECT FORMAT(j, 'x') AS a FROM #typed;")).Error);
     }
 
     [Fact]
@@ -103,7 +107,7 @@ public partial class FunctionObservationTests
     public async Task Checksum_and_binary_checksum_are_int_never_null_even_over_only_nulls()
     {
         // int, of one argument, several or every column (*).
-        string[] setup = ["CREATE TABLE dbo.obs_sum (id int NOT NULL PRIMARY KEY, s varchar(10) NULL, x xml NULL, j json NULL);"];
+        string[] setup = ["CREATE TABLE dbo.obs_sum (id int NOT NULL PRIMARY KEY, s varchar(10) NULL, x xml NULL);"];
         Assert.Equal(
             "a int, b int, c int, d int, e int, f int, g int",
             await Describe(
@@ -121,12 +125,22 @@ public partial class FunctionObservationTests
 
         // CHECKSUM refuses xml, json, text, ntext, image, a spatial or vector type and the NULL literal (8116), CHECKSUM(*) of a
         // table holding one too; BINARY_CHECKSUM skips them, and is refused only when it is given nothing else (8184).
-        string[] types = ["CREATE TABLE dbo.obs_sum (id int NOT NULL PRIMARY KEY, x xml NULL, j json NULL, t text NULL, nt ntext NULL, im image NULL, g geography NULL);"];
-        foreach (var refused in new[] { "CHECKSUM(x)", "CHECKSUM(j)", "CHECKSUM(t)", "CHECKSUM(nt)", "CHECKSUM(im)", "CHECKSUM(g)", "CHECKSUM(NULL)", "CHECKSUM(id, NULL)", "CHECKSUM(*)", "CHECKSUM(CAST('[1]' AS vector(1)))" })
+        string[] types = ["CREATE TABLE dbo.obs_sum (id int NOT NULL PRIMARY KEY, x xml NULL, t text NULL, nt ntext NULL, im image NULL, g geography NULL);"];
+        foreach (var refused in new[] { "CHECKSUM(x)", "CHECKSUM(t)", "CHECKSUM(nt)", "CHECKSUM(im)", "CHECKSUM(g)", "CHECKSUM(NULL)", "CHECKSUM(id, NULL)", "CHECKSUM(*)" })
             Assert.Equal((refused, 8116), (refused, (await Run(types, $"SELECT {refused} AS a FROM dbo.obs_sum;")).Error));
-        foreach (var refused in new[] { "BINARY_CHECKSUM(x)", "BINARY_CHECKSUM(j, t)", "BINARY_CHECKSUM(nt, im)", "BINARY_CHECKSUM(NULL)" })
+        foreach (var refused in new[] { "BINARY_CHECKSUM(x)", "BINARY_CHECKSUM(x, t)", "BINARY_CHECKSUM(nt, im)", "BINARY_CHECKSUM(NULL)" })
             Assert.Equal((refused, 8184), (refused, (await Run(types, $"SELECT {refused} AS a FROM dbo.obs_sum;")).Error));
-        Assert.Null((await Run(types, "SELECT BINARY_CHECKSUM(*) AS a, BINARY_CHECKSUM(x, j, id) AS b FROM dbo.obs_sum;")).Error);
+        Assert.Null((await Run(types, "SELECT BINARY_CHECKSUM(*) AS a, BINARY_CHECKSUM(x, t, id) AS b FROM dbo.obs_sum;")).Error);
+
+        // The types json and vector alike.
+        Assert.Equal(server.Refusal(ServerFeature.JsonType, 8116), (await Run([], "CREATE TABLE #typed (id int NOT NULL, j json NULL, t text NULL); SELECT CHECKSUM(j) AS a FROM #typed;")).Error);
+        Assert.Equal(server.Refusal(ServerFeature.JsonType, 8184), (await Run([], "CREATE TABLE #typed (id int NOT NULL, j json NULL, t text NULL); SELECT BINARY_CHECKSUM(j, t) AS a FROM #typed;")).Error);
+        if (server.Has(ServerFeature.JsonType))
+        {
+            string[] typed = ["CREATE TABLE dbo.obs_sum_json (id int NOT NULL PRIMARY KEY, x xml NULL, j json NULL);"];
+            Assert.Equal(8116, (await Run(typed, "SELECT CHECKSUM(CAST('[1]' AS vector(1))) AS a FROM dbo.obs_sum_json;")).Error);
+            Assert.Null((await Run(typed, "SELECT BINARY_CHECKSUM(*) AS a, BINARY_CHECKSUM(x, j, id) AS b FROM dbo.obs_sum_json;")).Error);
+        }
     }
 
     [Fact]
@@ -144,9 +158,10 @@ public partial class FunctionObservationTests
                 """)).ToString());
 
         // Refused when the procedure is created (8116): date, time, datetime2, datetimeoffset, xml, json, sql_variant and text.
-        string[] setup = ["CREATE TABLE dbo.obs_numeric (id int NOT NULL PRIMARY KEY, x xml NULL, j json NULL, sv sql_variant NULL, t text NULL);"];
-        foreach (var refused in new[] { "ISNUMERIC(CAST(GETDATE() AS date))", "ISNUMERIC(CAST(GETDATE() AS time))", "ISNUMERIC(SYSDATETIME())", "ISNUMERIC(SYSDATETIMEOFFSET())", "ISNUMERIC(x)", "ISNUMERIC(j)", "ISNUMERIC(sv)", "ISNUMERIC(t)" })
+        string[] setup = ["CREATE TABLE dbo.obs_numeric (id int NOT NULL PRIMARY KEY, x xml NULL, sv sql_variant NULL, t text NULL);"];
+        foreach (var refused in new[] { "ISNUMERIC(CAST(GETDATE() AS date))", "ISNUMERIC(CAST(GETDATE() AS time))", "ISNUMERIC(SYSDATETIME())", "ISNUMERIC(SYSDATETIMEOFFSET())", "ISNUMERIC(x)", "ISNUMERIC(sv)", "ISNUMERIC(t)" })
             Assert.Equal((refused, 8116), (refused, (await Run(setup, $"SELECT {refused} AS a FROM dbo.obs_numeric;")).Error));
+        Assert.Equal(server.Refusal(ServerFeature.JsonType, 8116), (await Run([], "CREATE TABLE #typed (id int NOT NULL, j json NULL, t text NULL); SELECT ISNUMERIC(j) AS a FROM #typed;")).Error);
     }
 
     [Fact]
@@ -158,13 +173,13 @@ public partial class FunctionObservationTests
         await using var scratch = await server.ScratchAsync();
         const string Calls = "FORMAT(1, 'N') AS a, RAND() AS b, CHECKSUM(1) AS c, BINARY_CHECKSUM(1) AS d, ISNUMERIC('1') AS e";
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 130, 160, 170 })
+        foreach (var level in server.Levels(100, 130, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync($"CREATE OR ALTER PROCEDURE dbo.obs_level AS SELECT {Calls};", token);
             outcomes.Add($"{level}: {await Outcome(scratch, $"SELECT {Calls};", token)} {await Outcome(scratch, "EXEC dbo.obs_level;", token)}");
         }
 
-        Assert.Equal(["100: ok ok", "130: ok ok", "160: ok ok", "170: ok ok"], outcomes);
+        Assert.Equal(server.Levels(100, 130, 160, 170).Select(level => $"{level}: ok ok"), outcomes);
     }
 }

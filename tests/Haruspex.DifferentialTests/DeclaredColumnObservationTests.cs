@@ -89,6 +89,7 @@ public partial class DeclaredColumnObservationTests(SqlServerFixture server)
     [InlineData("null")]
     public async Task The_json_type_refuses_json_that_is_a_scalar(string text)
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         var e = await Assert.ThrowsAsync<SqlException>(() => Stored(text, "SELECT 1;", "json"));
         Assert.Equal(13609, e.Number);
     }

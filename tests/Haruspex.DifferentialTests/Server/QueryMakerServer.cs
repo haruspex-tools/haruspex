@@ -48,7 +48,7 @@ internal static class QueryMakerServer
             return null;
         ContainerStart.RequireDocker($"the query maker, which {SqlServerFixture.ServerVariable} gives no server, can't run");
         var password = $"Hx!{Guid.NewGuid():N}aA1";
-        var container = await ContainerStart.StartAsync(_ => new MsSqlBuilder(SqlServerFixture.Image).WithPassword(password).Build(), ContainerStart.Patience, report).ConfigureAwait(false);
+        var container = await ContainerStart.StartAsync(_ => new MsSqlBuilder(ServerVersion.Chosen.Image).WithPassword(password).Build(), ContainerStart.Patience, report).ConfigureAwait(false);
         Server = container.GetConnectionString();
         return container;
     }

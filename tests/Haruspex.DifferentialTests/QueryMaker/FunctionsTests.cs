@@ -56,10 +56,16 @@ public partial class FunctionsTests(SqlServerFixture server)
                 try
                 {
                     await ProcedureRunner.RunBatchAsync(session, $"SELECT {call} AS c1;");
+                    if (!server.HasAllIn(call))
+                        refused.Add($"{call}: taken, by a server said to lack what it uses");
                 }
-                catch (SqlException e)
+                catch (SqlException e) when (server.HasAllIn(call))
                 {
                     refused.Add($"{call}: {e.Number} {e.Message}");
+                }
+                catch (SqlException)
+                {
+                    // Refused, as what uses something the server lacks must be.
                 }
             }
         }

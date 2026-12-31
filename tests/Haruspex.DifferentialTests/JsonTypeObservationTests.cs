@@ -26,7 +26,7 @@ public class JsonTypeObservationTests(SqlServerFixture server)
     /// <summary>A session in a new database holding the table, which the caller disposes of with the database.</summary>
     private async Task<(ScratchDatabase Database, ScratchSession Session)> OpenAsync()
     {
-        await server.RequireAsync();
+        await server.NeedsAsync(ServerFeature.JsonType);
         var database = await server.ScratchAsync();
         var session = await database.SessionAsync(TestContext.Current.CancellationToken);
         await Answer(session, Table);
@@ -40,10 +40,10 @@ public class JsonTypeObservationTests(SqlServerFixture server)
     }
 
     /// <summary>What <paramref name="query"/> returns in its one row and column at every level, which must be the same at each.</summary>
-    private static async Task<string?> AtEveryLevel(ScratchSession session, string query)
+    private async Task<string?> AtEveryLevel(ScratchSession session, string query)
     {
         var answers = new List<string?>();
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await Answer(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
             answers.Add(await Answer(session, query));
@@ -153,6 +153,14 @@ public class JsonTypeObservationTests(SqlServerFixture server)
             Assert.Equal((json, "json max"), (json, await AtEveryLevel(session, TypeOf(json))));
             Assert.Equal((json, "int"), (json, await AtEveryLevel(session, TypeOf($"DATALENGTH({json})"))));
         }
+    }
+
+    [Fact]
+    public async Task Datalength_of_a_case_of_a_constructor_without_a_json_value_is_a_bigint()
+    {
+        await using var database = await server.ScratchAsync();
+        await using var session = await database.SessionAsync(TestContext.Current.CancellationToken);
+        await Answer(session, "CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY);");
 
         Assert.Equal("bigint", await AtEveryLevel(session, TypeOf("DATALENGTH(CASE WHEN t.id < 2 THEN json_object('a': t.id) END)")));
     }
@@ -205,7 +213,7 @@ public class JsonTypeObservationTests(SqlServerFixture server)
         foreach (var (type, i) in types.Select((t, i) => (t, i)))
             await Answer(session, $"CREATE TABLE dbo.o{i} (v {type} NULL); INSERT dbo.o{i} VALUES ('[1,2]');");
 
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await Answer(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
             foreach (var (type, i) in types.Select((t, i) => (t, i)))
@@ -234,7 +242,7 @@ public class JsonTypeObservationTests(SqlServerFixture server)
             await Answer(session, $"CREATE TABLE dbo.o{i} (v nvarchar(max) NULL); INSERT dbo.o{i} VALUES ({text});");
 
         string[] reads = ["{0}", "json_object('x': {0})", "(SELECT {0} AS x FOR JSON PATH)", "TRY_CAST({0} AS json)", "TRY_CAST({0} AS nvarchar(max))", "json_query({0})", "DATALENGTH({0})"];
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await Answer(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
             foreach (var options in (string[])["ON", "OFF"])
@@ -291,6 +299,29 @@ public class JsonTypeObservationTests(SqlServerFixture server)
         }
     }
 
+    private const string Text = "json_object('z': 1)";
+
+    [Fact]
+    public async Task Openjson_of_a_constructor_held_as_text_gives_an_array_s_element_and_no_object_it_opens()
+    {
+        await using var database = await server.ScratchAsync();
+        await using var session = await database.SessionAsync(TestContext.Current.CancellationToken);
+
+        foreach (var (document, found) in new[]
+        {
+            (Text, "NULL"),
+            ($"json_object('k': {Text}), '$.k'", "NULL"),
+            ($"json_array({Text}), '$[0]'", "NULL"),
+            ($"json_array({Text})", """{"z":1}"""),
+        })
+        {
+            Assert.Equal((document, found), (document, await AtEveryLevel(session, $"SELECT ISNULL(CAST(o.v AS nvarchar(max)), N'NULL') FROM OPENJSON({document}) WITH (v nvarchar(max) '$' AS JSON) AS o;")));
+        }
+
+        var refused = await Assert.ThrowsAsync<SqlException>(() => Answer(session, $"SELECT o.v FROM OPENJSON({Text}) WITH (v nvarchar(max) 'strict $' AS JSON) AS o;"));
+        Assert.Equal(13608, refused.Number);
+    }
+
     [Fact]
     public async Task Openjson_gives_the_object_it_opens_as_json_only_from_the_type_json()
     {
@@ -298,7 +329,6 @@ public class JsonTypeObservationTests(SqlServerFixture server)
         await using var both = database;
         await using var open = session;
 
-        const string Text = "json_object('z': 1)";
         foreach (var (document, found) in new[]
         {
             (Text, "NULL"),
@@ -312,9 +342,6 @@ public class JsonTypeObservationTests(SqlServerFixture server)
             foreach (var declared in new[] { "nvarchar(max)", "json" })
                 Assert.Equal((document, declared, found), (document, declared, await AtEveryLevel(session, $"SELECT ISNULL(CAST(o.v AS nvarchar(max)), N'NULL') FROM OPENJSON({document}) WITH (v {declared} '$' AS JSON) AS o;")));
         }
-
-        var refused = await Assert.ThrowsAsync<SqlException>(() => Answer(session, $"SELECT o.v FROM OPENJSON({Text}) WITH (v nvarchar(max) 'strict $' AS JSON) AS o;"));
-        Assert.Equal(13608, refused.Number);
     }
 
     private const string OutOfRange = """
@@ -327,12 +354,12 @@ public class JsonTypeObservationTests(SqlServerFixture server)
     private static string FromW(string expression) => $"SELECT CAST({expression} AS nvarchar(max)) FROM dbo.w AS w;";
 
     /// <summary>Asserts that each expression is an overflow by default, and gives what is beside it with the caller's options off.</summary>
-    private static async Task AssertOutOfRange(ScratchSession session, (string Expression, string Off)[] given)
+    private async Task AssertOutOfRange(ScratchSession session, (string Expression, string Off)[] given)
     {
         foreach (var (expression, _) in given)
             Assert.Equal((expression, 8115), (expression, (await Assert.ThrowsAsync<SqlException>(() => Answer(session, FromW(expression)))).Number));
         await Answer(session, OptionsOff);
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await Answer(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
             foreach (var (expression, off) in given)

@@ -289,17 +289,19 @@ public class OutputParameterTests(SqlServerFixture server)
     [InlineData(true)]
     public async Task Any_other_type_comes_back_as_a_column_does(bool valibot)
     {
+        await server.RequireAsync();
+        var others = Others.Where(t => server.HasAllIn(t.Type)).ToArray();
         string[] batches =
         [
             "CREATE TYPE rota.places FROM int;",
-            .. Others.SelectMany((t, i) => new[]
+            .. others.SelectMany((t, i) => new[]
             {
                 $"CREATE PROCEDURE rota.keep_{i} @v {t.Type} OUTPUT AS SELECT @v AS held;",
                 $"CREATE PROCEDURE rota.change_{i} @v {t.Type} OUTPUT AS SET @v = CASE WHEN @v IS NULL THEN {t.Set} END; SELECT @v AS held;",
             }),
         ];
         var document = Infer(batches);
-        var calls = Others.SelectMany((t, i) =>
+        var calls = others.SelectMany((t, i) =>
         {
             var (keep, change) = (Function(document, $"rota.keep_{i}"), Function(document, $"rota.change_{i}"));
             var (sent, nothing) = (Params(("v", JsonDocument.Parse(t.Sent).RootElement)), Params(("v", null)));
@@ -348,10 +350,12 @@ public class OutputParameterTests(SqlServerFixture server)
     [InlineData(true)]
     public async Task Every_type_the_driver_can_t_receive_may_be_left_out_where_it_has_a_default(bool valibot)
     {
+        await server.RequireAsync();
+        var notReceived = NotReceived.Where(t => server.HasAllIn(t.Type)).ToArray();
         string[] batches =
         [
             "CREATE TYPE rota.anything FROM sql_variant;",
-            .. NotReceived.Select((t, i) => $"""
+            .. notReceived.Select((t, i) => $"""
                 CREATE PROCEDURE rota.tell_{i} @colour nvarchar(20), @log {t.Type} = {t.Default} OUTPUT, @n int OUTPUT, @spare int = 4 OUTPUT AS
                 SELECT @colour AS colour, IIF(@log IS NULL, 1, 0) AS without;
                 SET @log = {t.Set}; SET @n = 7; SET @spare += 1;
@@ -360,7 +364,7 @@ public class OutputParameterTests(SqlServerFixture server)
                 """),
         ];
         var document = Infer(batches);
-        var calls = NotReceived.SelectMany((t, i) =>
+        var calls = notReceived.SelectMany((t, i) =>
         {
             var function = Function(document, $"rota.tell_{i}");
             return new GeneratedFunctions.Call[]
@@ -374,7 +378,7 @@ public class OutputParameterTests(SqlServerFixture server)
 
         var responses = await Run(document, batches, valibot, useUtc: true, calls);
 
-        foreach (var ((type, @default, _), four) in NotReceived.Zip(responses.Chunk(4)))
+        foreach (var ((type, @default, _), four) in notReceived.Zip(responses.Chunk(4)))
         {
             var without = @default == "NULL" ? 1 : 0;
             Assert.Equal(
@@ -399,6 +403,7 @@ public class OutputParameterTests(SqlServerFixture server)
     [InlineData("xml", "NULL", 50000)]
     public async Task A_default_that_can_t_be_used_fails_the_call_that_leaves_the_parameter_out_with_the_server_s_error(string type, string @default, int error)
     {
+        await server.NeedsAnyInAsync($"DECLARE @log {type}");
         string[] batches =
         [
             $"CREATE PROCEDURE rota.tell @log {type} = {@default} OUTPUT AS IF @log IS NULL THROW 50000, N'No log.', 1; SELECT 1 AS n;",

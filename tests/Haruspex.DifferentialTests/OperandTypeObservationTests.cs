@@ -38,6 +38,9 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
         GO
         """;
 
+    /// <summary>The schema above, without its one column of a type 2022 lacks, which no statement here reads.</summary>
+    private string Tables => server.Has(ServerFeature.JsonType) ? Schema : Schema.Replace(" j json,", "", StringComparison.Ordinal);
+
     /// <summary>What tells the types apart: an operator, with the operand (E) on either side.</summary>
     private static readonly string[] Probes = ["{0} = p.vm", "{0} - p.rv", "{0} = p.dd", "{0} = p.x", "p.rv LIKE {0}", "{0} = p.sv", "{0} % p.v", "{0} = p.dt"];
 
@@ -227,9 +230,15 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
-        foreach (var batch in Batches().Split(Schema).Where(b => !string.IsNullOrWhiteSpace(b)))
+        foreach (var batch in Batches().Split(Tables).Where(b => !string.IsNullOrWhiteSpace(b)))
             await scratch.ExecuteAsync(batch, token);
         await using var session = await scratch.SessionAsync(token);
+
+        // 2022 refuses || where it reads it, whatever is on either side.
+        var lacking = statements.Where(s => !server.HasAllIn(s)).ToList();
+        Assert.DoesNotContain(null, await RefusedModules.OnlyErrors(session, [.. lacking.Select(s => $"CREATE PROCEDURE dbo.lacking AS {s};")], token));
+        statements = [.. statements.Except(lacking)];
+        unsaid?.ExceptWith(lacking);
         var errors = await RefusedStatements.OfAsync(session, statements);
         var warned = Warned(statements);
 
@@ -255,12 +264,12 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
     }
 
     /// <summary>The error haruspex warns that each statement refuses a procedure of its own with, by the statement's place.</summary>
-    private static Dictionary<int, string> Warned(List<string> statements)
+    private Dictionary<int, string> Warned(List<string> statements)
     {
         var dir = Directory.CreateTempSubdirectory("haruspex-operands-");
         try
         {
-            File.WriteAllText(Path.Join(dir.FullName, "schema.sql"), Schema);
+            File.WriteAllText(Path.Join(dir.FullName, "schema.sql"), Tables);
             File.WriteAllText(Path.Join(dir.FullName, "many.sql"), string.Join("\nGO\n", statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s};"))));
             File.WriteAllText(Path.Join(dir.FullName, "one.sql"), "CREATE PROCEDURE dbo.one AS SELECT 1 AS one;");
             var project = SqlProject.Load(dir.FullName, "Latin1_General_100_CI_AS", compatibilityLevel: 170);

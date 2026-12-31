@@ -118,14 +118,14 @@ public class SetColumnObservationTests(SqlServerFixture server)
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
-        foreach (var batch in Schema.Split("\nGO\n"))
+        foreach (var batch in server.WithTypesItHas(Schema).Split("\nGO\n"))
             await scratch.ExecuteAsync(batch, token);
         await using var session = await scratch.SessionAsync(token);
 
         List<(string Body, string? Error, bool Waits)> cases =
         [
             .. from target in Targets from list in Lists select (string.Format(CultureInfo.InvariantCulture, target.Update, list.Set), list.Error, target.Waits),
-            .. Others.Select(o => (o.Update, o.Error, false)),
+            .. Others.Where(o => server.Has(ServerFeature.JsonType) || !o.Update.Contains("SET j.", StringComparison.Ordinal)).Select(o => (o.Update, o.Error, false)),
         ];
         var said = Said([.. cases.Select(c => c.Body)], level);
         var differences = new List<string>();

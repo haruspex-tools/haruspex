@@ -107,7 +107,7 @@ public partial class RefusedParseObservationTests(SqlServerFixture server) : New
     public async Task A_with_that_defines_a_cte_for_a_select_of_values_alone_is_refused_at_create()
     {
         const string With = "WITH c AS (SELECT 1 AS x)";
-        foreach (var level in LowAndHighLevels)
+        foreach (var level in Server.Levels(LowAndHighLevels))
         {
             foreach (var kind in new[] { "procedure", "trigger" })
                 Assert.Equal(SelectsAfterAnUnreadCte.Select(f => $"{f.Select}: {f.Outcome}"), await BodiesCreated(level, kind, SelectsAfterAnUnreadCte.Select(f => (f.Select, $"{With} {f.Select}"))));
@@ -121,7 +121,12 @@ public partial class RefusedParseObservationTests(SqlServerFixture server) : New
     public async Task An_unread_cte_or_for_browse_is_refused_in_every_kind_that_holds_the_statement(string kind)
     {
         var forms = kind is "procedure" or "trigger" ? [.. BodiesWithAnUnreadCte, .. BrowseStatements] : BodiesWithAnUnreadCte;
-        foreach (var level in LowAndHighLevels)
+        await Server.RequireAsync();
+
+        // Of a cursor's set operation 2022 says what it says of a statement's, where 2025 says what it says of a cursor's query. haruspex names the second alone.
+        if (Server.Version == ServerVersion.V2022)
+            forms = [.. forms.Select(f => f is { Outcome: "! 16907" } && f.Body.Contains("UNION", StringComparison.Ordinal) ? f with { Outcome = "! 198" } : f)];
+        foreach (var level in Server.Levels(LowAndHighLevels))
             Assert.Equal(forms.Select(f => $"{f.Body}: {f.Outcome}"), await BodiesCreated(level, kind, forms.Select(f => (f.Body, f.Body))));
     }
 
@@ -133,7 +138,7 @@ public partial class RefusedParseObservationTests(SqlServerFixture server) : New
             ? [("", "SELECT id AS z FROM dbo.item FOR BROWSE", "! 176"), ("", "SELECT 1 AS z UNION ALL SELECT 2 FOR BROWSE", "! 176"), ("", "(SELECT 1 AS z FOR BROWSE)", "! 176"), ("", "SELECT 1 AS z UNION ALL (SELECT 2 FOR BROWSE)", "! 176"), ("", "(SELECT 1 AS z) FOR BROWSE", "! 156")]
             : [];
         (string With, string Query, string Outcome)[] forms = [.. BrowseForms, .. own];
-        foreach (var level in LowAndHighLevels)
+        foreach (var level in Server.Levels(LowAndHighLevels))
             Assert.Equal(forms.Select(f => $"{f.With} {f.Query}: {f.Outcome}"), await EachCreated(level, kind, forms.Select(f => (f.With, f.Query))));
     }
 
@@ -173,7 +178,7 @@ public partial class RefusedParseObservationTests(SqlServerFixture server) : New
         string[] calls = [.. CatalogueSweep.Functions.Concat(CatalogueSweep.Windows).Select(f => f.Replace("{0}", "1", StringComparison.Ordinal)).Distinct(), .. OtherCalls, "GROUPING(1)", "GROUPING_ID(1)", .. AggregateFunctions.All.Take(10).Select(f => $"{f.Name}(1)")];
         var said = calls.Where(Said).ToHashSet();
 
-        foreach (var level in LowAndHighLevels)
+        foreach (var level in Server.Levels(LowAndHighLevels))
         {
             var outcomes = await BodiesCreated(level, "procedure", calls.Select(c => (c, $"WITH c AS (SELECT 1 AS x) SELECT {c} AS z")), run: false);
             var refused = calls.Zip(outcomes).Where(o => o.Second == $"{o.First}: ! 422").Select(o => o.First).ToHashSet();
@@ -232,7 +237,7 @@ public partial class RefusedParseObservationTests(SqlServerFixture server) : New
             ("MERGE dbo.item AS t USING (SELECT 1 AS k) AS s ON t.id = s.k WHEN MATCHED THEN DELETE OUTPUT 1 + (SELECT 1) AS z", "! 10705"),
             ("UPDATE dbo.item SET qty = (SELECT 1) OUTPUT inserted.id", ""),
         ];
-        foreach (var level in EveryLevel)
+        foreach (var level in Server.Levels(EveryLevel))
             Assert.Equal(bodies.Select(b => $"{b.Body}: {b.Outcome}"), await BodiesCreated(level, "procedure", bodies.Select(b => (b.Body, b.Body)), run: false));
     }
 }

@@ -21,7 +21,7 @@ public partial class FunctionObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Cyrillic_General_CI_AS");
         var described = new List<string>();
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in server.Levels(160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await using var connection = await scratch.OpenAsync(token);
@@ -38,7 +38,7 @@ public partial class FunctionObservationTests
         const string Builtin = "class_desc nvarchar(60) Latin1_General_CI_AS_KS_WS null;permission_name nvarchar(60) Latin1_General_CI_AS_KS_WS null;"
             + "type varchar(4) Latin1_General_CI_AS_KS_WS null;covering_permission_name nvarchar(60) Latin1_General_CI_AS_KS_WS null;"
             + "parent_class_desc nvarchar(60) Latin1_General_CI_AS_KS_WS null;parent_covering_permission_name nvarchar(60) Latin1_General_CI_AS_KS_WS null";
-        Assert.Equal([$"160: {Mine}", $"160: {Builtin}", $"170: {Mine}", $"170: {Builtin}"], described);
+        Assert.Equal(server.Levels(160, 170).SelectMany(level => new[] { $"{level}: {Mine}", $"{level}: {Builtin}" }), described);
     }
 
     /// <summary>A table with two columns and a user granted nothing, for the permission rowsets to look at.</summary>
@@ -161,7 +161,7 @@ public partial class FunctionObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        foreach (var level in server.Levels(100, 110, 120, 130, 140, 150, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync(
@@ -181,7 +181,7 @@ public partial class FunctionObservationTests
                 + $"{await Outcome(scratch, "CREATE OR ALTER PROCEDURE dbo.obs_colons AS SELECT COUNT(*) AS n FROM ::fn_builtin_permissions(DEFAULT);", token)}");
         }
 
-        Assert.Equal(["100: ok 195 195", "110: ok 195 195", "120: ok 195 195", "130: ok 195 195", "140: ok 195 195", "150: ok 195 195", "160: ok 195 195", "170: ok 195 195"], outcomes);
+        Assert.Equal(server.Levels(100, 110, 120, 130, 140, 150, 160, 170).Select(level => $"{level}: ok 195 195"), outcomes);
     }
 
     [Fact]
@@ -194,7 +194,8 @@ public partial class FunctionObservationTests
         // doesn't record; that can't be observed on one server, and is why the rowset is left unknown. An audit written to a file
         // here (invented, dropped with its files whatever happens) is read back: a column the server describes as nullable holds
         // NULL, and "none" in the others is ''. A pattern that matches no file in a folder gives no rows; one whose folder is
-        // missing, or NULL, is an error (33224). sys.fn_get_audit_file_v2, which the reference's list leaves out, is here too.
+        // missing, or NULL, is an error (33224). sys.fn_get_audit_file_v2, which the reference's list leaves out, is here too, and isn't
+        // on 2022.
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var audit = "obs_audit_" + Guid.NewGuid().ToString("N")[..12];
@@ -203,7 +204,7 @@ public partial class FunctionObservationTests
         try
         {
             var described = new List<string>();
-            foreach (var level in new[] { 160, 170 })
+            foreach (var level in server.Levels(160, 170))
             {
                 await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
                 await using var connection = await scratch.OpenAsync(token);
@@ -217,8 +218,8 @@ public partial class FunctionObservationTests
                 described.Add((await ObservedCall.Read(describe, errorsAsMessages: false, token)).Sets[0]);
             }
 
-            Assert.Equal(described[0], described[1]);
-            Assert.Equal("v1,v2: v,v", (await Run([], "SELECT IIF(OBJECT_ID(N'sys.fn_get_audit_file') IS NULL, 'null', 'v') AS v1, IIF(OBJECT_ID(N'sys.fn_get_audit_file_v2') IS NULL, 'null', 'v') AS v2;")).ToString());
+            Assert.All(described, d => Assert.Equal(described[0], d));
+            Assert.Equal(server.Version == ServerVersion.V2022 ? "v1,v2: v,null" : "v1,v2: v,v", (await Run([], "SELECT IIF(OBJECT_ID(N'sys.fn_get_audit_file') IS NULL, 'null', 'v') AS v1, IIF(OBJECT_ID(N'sys.fn_get_audit_file_v2') IS NULL, 'null', 'v') AS v2;")).ToString());
             Assert.StartsWith("n,never,columns: 49,23,event_time datetime2(7), sequence_number int, action_id varchar(4), succeeded bit, ", described[0], StringComparison.Ordinal);
             Assert.Contains(", server_principal_name nvarchar(4000), ", described[0], StringComparison.Ordinal);
             Assert.Contains(", file_name nvarchar(260), ", described[0], StringComparison.Ordinal);

@@ -51,6 +51,7 @@ public class RefusalCheckTests(SqlServerFixture server)
     [Fact]
     public async Task A_wrong_type_in_any_result_set_is_found_from_what_the_driver_reports()
     {
+        await server.NeedsAnyInAsync(Schema.Script);
         const string Text = "CREATE PROCEDURE qm.p AS SELECT s.code AS c1 FROM qm.station AS s; SELECT s.name AS c1, CAST(1 AS decimal(9, 4)) AS c2 FROM qm.station AS s;";
         await using var scratch = await server.ScratchAsync();
         await using var session = await scratch.SessionAsync(TestContext.Current.CancellationToken);
@@ -68,6 +69,7 @@ public class RefusalCheckTests(SqlServerFixture server)
     [Fact]
     public async Task A_longer_claim_is_excused_only_of_a_string_cut_out_of_a_computed_column()
     {
+        await server.NeedsAnyInAsync(Schema.Script);
         // kind_name is computed: haruspex doesn't follow its collation, so a cut of it is claimed as long as any collation
         // makes it. A cut of serial is claimed exactly.
         const string Text = "CREATE PROCEDURE qm.p AS SELECT SUBSTRING(i.kind_name, 4, 5) AS c1, SUBSTRING(i.serial, 4, 5) AS c2, i.kind_name AS c3 FROM qm.instrument AS i;";

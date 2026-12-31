@@ -115,7 +115,7 @@ public class RefusedDerivedTableObservationTests(SqlServerFixture server) : NewD
     [MemberData(nameof(Kinds))]
     public async Task Each_derived_table_cte_or_values_list_whose_columns_are_not_each_named_once_is_refused_at_create(string kind)
     {
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in Server.Levels(160, 170))
         {
             var outcomes = await EachCreated(level, kind, DerivedForms.Select(f => (f.With, f.Query)));
             Assert.Equal(DerivedForms.Select(f => $"{f.With} {f.Query}: {f.Outcome}"), outcomes);
@@ -131,7 +131,7 @@ public class RefusedDerivedTableObservationTests(SqlServerFixture server) : NewD
             "view" or "inline" or "batch" => "! 208",
             _ => "run ! 208",
         };
-        var outcomes = await EachCreated(170, kind, DeferredForms);
+        var outcomes = await EachCreated(await Server.TopLevelAsync(), kind, DeferredForms);
         Assert.Equal(DeferredForms.Select(f => $"{f.With} {f.Query}: {expected}"), outcomes);
     }
 
@@ -158,8 +158,8 @@ public class RefusedDerivedTableObservationTests(SqlServerFixture server) : NewD
     [InlineData("WITH c (a) AS (SELECT 1 AS x, 2 AS y FROM (SELECT 1) AS d)", "SELECT 5 AS z FROM c", 8155)]
     public async Task Where_several_derived_tables_are_refused_the_server_reports_one_first(string with, string query, int error)
     {
-        Assert.Equal([$"{with} {query}: ! {error}"], await EachCreated(170, "view", [(with, query)]));
-        Assert.Equal([$"{with} {query}: ! {error}"], await EachCreated(170, "procedure", [(with, query)]));
+        Assert.Equal([$"{with} {query}: ! {error}"], await EachCreated(await Server.TopLevelAsync(), "view", [(with, query)]));
+        Assert.Equal([$"{with} {query}: ! {error}"], await EachCreated(await Server.TopLevelAsync(), "procedure", [(with, query)]));
     }
 
     [Theory]
@@ -173,7 +173,7 @@ public class RefusedDerivedTableObservationTests(SqlServerFixture server) : NewD
     [InlineData("CREATE TABLE #w (a int); SELECT 5 AS z FROM (SELECT 1 FROM #w) AS d;", "run ! 8155")]
     [InlineData("SELECT 5 AS z FROM (SELECT 1 FROM #w) AS d;", "run ! 208")]
     public async Task A_procedure_is_refused_for_a_derived_table_wherever_it_stands_unless_its_names_wait_until_it_runs(string body, string outcome) =>
-        Assert.Equal([$" {body}: {outcome}"], await EachCreated(170, "procedure", [("", body)]));
+        Assert.Equal([$" {body}: {outcome}"], await EachCreated(await Server.TopLevelAsync(), "procedure", [("", body)]));
 
     [Theory]
     // Each refused at CREATE whatever else the module holds, before a derived table's error, and over a missing table too.

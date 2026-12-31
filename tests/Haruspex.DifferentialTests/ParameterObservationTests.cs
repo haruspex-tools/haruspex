@@ -318,6 +318,7 @@ public partial class ParameterObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_table_valued_parameter_left_out_is_an_empty_table()
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         // The till fixture's table type and procedure, deployed: a type created in the run's own transaction deadlocks the call
         // that reads it.
         var calls = await MssqlDriver.RunAsync(

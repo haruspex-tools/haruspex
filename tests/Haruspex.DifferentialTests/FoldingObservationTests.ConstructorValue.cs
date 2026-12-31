@@ -1,4 +1,5 @@
 using System.Globalization;
+using Haruspex.DifferentialTests.Server;
 
 namespace Haruspex.DifferentialTests;
 
@@ -26,11 +27,12 @@ public partial class FoldingObservationTests
     private async Task<string> NotAsExpected(IEnumerable<(string Case, string From, Func<int, bool, bool> IsText)> expected)
     {
         var token = TestContext.Current.CancellationToken;
-        var cases = expected.ToList();
+        await server.RequireAsync();
+        var cases = expected.Where(c => server.Has(ServerFeature.JsonType) || !(c.Case.Contains(StoredJson, StringComparison.Ordinal) || !server.HasAllIn(c.Case))).ToList();
         var wrong = new List<string>();
         await using var scratch = await server.ScratchAsync();
-        await scratch.ExecuteAsync("CREATE TABLE dbo.t (i int NOT NULL, n int NULL, doc json NOT NULL); INSERT dbo.t VALUES (2, 2, '[4]');", token);
-        foreach (var level in Levels)
+        await scratch.ExecuteAsync($"CREATE TABLE dbo.t (i int NOT NULL, n int NULL, doc {(server.Has(ServerFeature.JsonType) ? "json" : "nvarchar(max)")} NOT NULL); INSERT dbo.t VALUES (2, 2, '[4]');", token);
+        foreach (var level in server.Levels(Levels))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
             await using var connection = await scratch.OpenAsync(token);

@@ -9,6 +9,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Regexp_matches_and_regexp_split_to_table_have_fixed_columns_never_null_and_no_rows_for_a_null_argument()
     {
+        await server.NeedsAsync(ServerFeature.RegexpRows);
         // The columns, in order, the string's own type, fixed-length included, for match_value and value; substring_matches is
         // json. Over strings never null the server describes each never null; over a nullable one it describes match_value and
         // value as nullable, as it does the string, though a NULL string gives no rows (below).
@@ -58,6 +59,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Regexp_matches_and_regexp_split_to_table_number_their_rows_from_1_within_each_call()
     {
+        await server.NeedsAsync(ServerFeature.RegexpRows);
         // Under APPLY each outer row's call numbers its own rows from 1, so a number repeats across the outer rows; under OUTER
         // APPLY an outer row with no rows gives NULL in every column.
         string[] setup = ["CREATE TABLE dbo.obs_texts (id int NOT NULL PRIMARY KEY, t varchar(10) NOT NULL); INSERT INTO dbo.obs_texts VALUES (1, 'a,b'), (2, 'c,d'), (3, 'zz');"];
@@ -76,6 +78,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Regexp_matches_and_regexp_split_to_table_refuse_what_the_scalar_functions_refuse()
     {
+        await server.NeedsAsync(ServerFeature.RegexpRows);
         // When the query is compiled (8116): a string that isn't one, a max pattern, flags that are national, max or not a
         // string; a third argument too many (8144). A flag other than c, i, s and m (19303), in a literal too, when it runs: a
         // procedure with one is created, and fails.
@@ -100,12 +103,13 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Regexp_matches_and_regexp_split_to_table_need_compatibility_level_170()
     {
+        await server.NeedsAsync(ServerFeature.RegexpRows);
         // Below 170 SQL Server doesn't find either (208), in a query and when a procedure that reads one runs, though the procedure
         // is created.
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 130, 160, 170 })
+        foreach (var level in server.Levels(100, 130, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync("CREATE OR ALTER PROCEDURE dbo.obs_tables AS SELECT m.match_id, v.ordinal FROM REGEXP_MATCHES('a,b', 'a') AS m CROSS JOIN REGEXP_SPLIT_TO_TABLE('a,b', ',') AS v;", token);

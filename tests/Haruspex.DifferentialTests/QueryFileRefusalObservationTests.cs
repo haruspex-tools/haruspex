@@ -294,12 +294,15 @@ public class QueryFileRefusalObservationTests(SqlServerFixture server)
         foreach (var batch in Schema.Split("\nGO\n"))
             await scratch.ExecuteAsync(batch, token);
         await scratch.ExecuteAsync("INSERT dbo.item VALUES (7, '2020-01-01', 9, '<a/>', N'a');", token);
+
+        // A file with a parameter of a type 2022 lacks is refused for that, whatever else is wrong with it, and one that calls a function it lacks for that.
+        var files = Files.Select(f => f with { Outcome = server.HasAllIn(f.Parameter ?? "") ? server.OrRefused(f.File, f.Outcome, "refused ") : "refused 2715" }).ToList();
         var warned = RefusedModules.WarnedFiles(Schema, [.. Files.Select(f => f.Parameter is { } p ? $"-- @param {p}\n{f.File}" : f.File)], 170);
         var outcomes = new List<(string?, string, string, string?)>();
         foreach (var (i, (parameter, file, _, _)) in Files.Index())
             outcomes.Add((parameter, file, await RefusedModules.SentAsAFile(scratch, file, token, parameter), warned.GetValueOrDefault(i)));
 
-        Assert.DoesNotContain(outcomes, o => o.Item4 is { } said && !said.Split(" or ").Any(e => o.Item3 == $"refused {e}"));
-        Assert.Equal(Files, outcomes);
+        Assert.DoesNotContain(outcomes, o => server.HasAllIn(o.Item1 ?? "") && server.HasAllIn(o.Item2) && o.Item4 is { } said && !said.Split(" or ").Any(e => o.Item3 == $"refused {e}"));
+        Assert.Equal(files, outcomes);
     }
 }

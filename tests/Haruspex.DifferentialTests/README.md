@@ -259,6 +259,19 @@ Checked on 9 Nov 2026 with Testcontainers 4.16.0 and `DOCKER_HOST=ssh://…`: Do
 does depend on SSH.NET, but for forwarding host ports into containers, not for reaching Docker. Where Docker
 is only reachable over SSH, run a long-lived SQL Server container there and use the first route.
 
+### SQL Server 2022
+
+`HARUSPEX_TEST_SQLSERVER_VERSION` chooses the version a container is started from: `2025`, as where it isn't set, or `2022`, from
+the image pinned in `SqlServerFixture.OlderImage`. A server of your own is asked which it is, and the run fails if the variable is set and
+names another. CI doesn't set it.
+
+The tests were written on 2025, and many use what 2022 lacks: the type `json`, level 170, `REGEXP_COUNT`. `ServerFeature` lists each such
+construct with a statement that uses it and the error 2022 gives, and `ServerFeatureTests` runs them all on the server at hand, so the list says
+what the server does. A test that is about one of them says so with `SqlServerFixture.NeedsAsync`, which skips it on 2022 by name.
+`SkippedTests` lists every test so skipped, whole or in part, and one that isn't there fails on both versions. The deployed fixtures' files that 2022
+refuses are listed in `OlderFixtures`, each with its error. The whole suite was run on 2022 on 31 Dec 2026. CI doesn't run it there, so **a test
+merged since may still fail on 2022**.
+
 ### A server with full-text search
 
 `FullTextObservationTests` needs full-text search, which the image above doesn't have. It runs on a server

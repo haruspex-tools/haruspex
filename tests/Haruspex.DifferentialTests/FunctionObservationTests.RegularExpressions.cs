@@ -1,3 +1,5 @@
+using Haruspex.DifferentialTests.Server;
+
 namespace Haruspex.DifferentialTests;
 
 // The scalar regular-expression functions of SQL Server 2025: REGEXP_REPLACE, REGEXP_SUBSTR, REGEXP_INSTR and REGEXP_COUNT, and
@@ -8,6 +10,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Regexp_replace_is_8000_bytes_or_max_of_its_strings_kind_and_cuts_a_longer_result_short()
     {
+        await server.NeedsAsync(ServerFeature.Regexp);
         // The string searched decides the kind: varchar(8000) or nvarchar(4000), max when it or the replacement is, whatever the
         // pattern's type. A fixed-length string is described as char(8000) or nchar(4000), but its value is not padded.
         Assert.Equal(
@@ -47,6 +50,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Regexp_substr_is_its_strings_length_varying_and_null_when_nothing_matches()
     {
+        await server.NeedsAsync(ServerFeature.Regexp);
         // The string searched's length, made varying (char(5) gives varchar(5)), max staying max.
         Assert.Equal(
             "a varchar(10), b nvarchar(20), c varchar(5), d nvarchar(4), e varchar(max), f nvarchar(max), g varchar(3)",
@@ -80,6 +84,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Regexp_instr_and_regexp_count_are_int_from_0_and_null_only_for_a_null_argument()
     {
+        await server.NeedsAsync(ServerFeature.Regexp);
         // int, over max too.
         Assert.Equal(
             "a int, b int, c int, d int",
@@ -107,12 +112,13 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task The_regular_expression_functions_but_regexp_like_are_there_at_every_compatibility_level_and_refuse_what_they_cannot_read()
     {
+        await server.NeedsAsync(ServerFeature.Regexp);
         // REGEXP_LIKE needs level 170 (195 below it); the other four are there from 100. A test can't change the level of the
         // shared database inside its transaction, so this uses a database of its own.
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 130, 160, 170 })
+        foreach (var level in server.Levels(100, 130, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             outcomes.Add($"{level}: {await Outcome(scratch, "SELECT REGEXP_REPLACE('abc', 'b', 'x'), REGEXP_SUBSTR('abc', 'b'), REGEXP_INSTR('abc', 'b'), REGEXP_COUNT('abc', 'b');", token)}"
@@ -152,6 +158,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Regexp_like_is_a_condition_refused_as_a_value()
     {
+        await server.NeedsAsync(ServerFeature.Regexp);
         // At 170, where it is there: read in WHERE, CASE and IIF, and a syntax error (156) where a value goes.
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();

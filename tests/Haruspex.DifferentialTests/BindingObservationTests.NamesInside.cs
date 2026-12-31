@@ -12,17 +12,14 @@ public partial class BindingObservationTests
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        foreach (var batch in new[]
-        {
+        foreach (var batch in server.Those(
             "CREATE TABLE dbo.inside (id int NOT NULL PRIMARY KEY, w bigint NOT NULL, v varchar(20) NULL);",
             "CREATE TABLE dbo.d (id int NOT NULL PRIMARY KEY);",
             "ALTER DATABASE CURRENT SET CHANGE_TRACKING = ON;",
             "ALTER TABLE dbo.d ENABLE CHANGE_TRACKING;",
             "ALTER DATABASE SCOPED CONFIGURATION SET PREVIEW_FEATURES = ON;",
-            "CREATE TABLE dbo.placed (id int NOT NULL PRIMARY KEY, e vector(3) NOT NULL);",
-            "INSERT INTO dbo.placed VALUES (5, '[1,2,3]');",
-            "CREATE VECTOR INDEX obs_near ON dbo.placed (e) WITH (METRIC = 'cosine');",
-        })
+            "CREATE TABLE dbo.placed (id int NOT NULL PRIMARY KEY, e vector(3) NOT NULL); INSERT INTO dbo.placed VALUES (5, '[1,2,3]');",
+            "CREATE VECTOR INDEX obs_near ON dbo.placed (e) WITH (METRIC = 'cosine');"))
         {
             await scratch.ExecuteAsync(batch, token);
         }
@@ -31,7 +28,7 @@ public partial class BindingObservationTests
         // so int (or smallint) says the subquery's source has the name, and nvarchar(5) that it doesn't.
         async Task<string> Read(string from, string name = "d", string column = "id")
         {
-            var query = $"DECLARE @v vector(3) = '[1,2,3]'; SELECT (SELECT TOP (1) {name}.{column} FROM {from}) AS x FROM (SELECT CAST(N'' AS nvarchar(5)) AS {column}) AS {name};";
+            var query = $"{(from.Contains("@v", StringComparison.Ordinal) ? "DECLARE @v vector(3) = '[1,2,3]'; " : "")}SELECT (SELECT TOP (1) {name}.{column} FROM {from}) AS x FROM (SELECT CAST(N'' AS nvarchar(5)) AS {column}) AS {name};";
             await using var connection = await scratch.OpenAsync(token);
 #pragma warning disable CA2100 // Observation tests' own batches.
             await using var command = new SqlCommand($"SELECT system_type_name AS t FROM sys.dm_exec_describe_first_result_set(N'{query.Replace("'", "''", StringComparison.Ordinal)}', NULL, 0);", connection);
@@ -45,8 +42,11 @@ public partial class BindingObservationTests
         Assert.Equal("t: int", await Read("{oj dbo.d LEFT OUTER JOIN dbo.inside AS e ON e.id = d.id}"));
         Assert.Equal("t: int", await Read("PREDICT(MODEL = 0x00, DATA = dbo.inside AS d) WITH (score float) AS p"));
         Assert.Equal("t: int", await Read("PREDICT(MODEL = 0x00, DATA = dbo.d) WITH (score float) AS p"));
-        Assert.Equal("t: int", await Read("VECTOR_SEARCH(TABLE = dbo.placed AS d, COLUMN = e, SIMILAR_TO = @v, METRIC = 'cosine', TOP_N = 1) AS s"));
-        Assert.Equal("t: int", await Read("VECTOR_SEARCH(TABLE = dbo.placed, COLUMN = e, SIMILAR_TO = @v, METRIC = 'cosine', TOP_N = 1) AS s", "placed"));
+        if (server.Has(ServerFeature.VectorType))
+        {
+            Assert.Equal("t: int", await Read("VECTOR_SEARCH(TABLE = dbo.placed AS d, COLUMN = e, SIMILAR_TO = @v, METRIC = 'cosine', TOP_N = 1) AS s"));
+            Assert.Equal("t: int", await Read("VECTOR_SEARCH(TABLE = dbo.placed, COLUMN = e, SIMILAR_TO = @v, METRIC = 'cosine', TOP_N = 1) AS s", "placed"));
+        }
 
         // ::fn_name(…) without an alias is named by its function.
         Assert.Equal("t: smallint", await Read("::fn_virtualfilestats(1, 1)", "fn_virtualfilestats", "DbId"));
@@ -90,15 +90,12 @@ public partial class BindingObservationTests
         // OUTPUT reads d.id from what PREDICT reads.
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        foreach (var batch in new[]
-        {
+        foreach (var batch in server.Those(
             "CREATE TABLE dbo.d (id nvarchar(5) NULL, n int NULL);",
             "CREATE TABLE dbo.inside (id int NOT NULL, n int NULL);",
-            "CREATE TABLE dbo.placed (id int NOT NULL PRIMARY KEY, n int NULL, e vector(3) NOT NULL);",
-            "INSERT INTO dbo.placed VALUES (5, 1, '[1,2,3]');",
+            "CREATE TABLE dbo.placed (id int NOT NULL PRIMARY KEY, n int NULL, e vector(3) NOT NULL); INSERT INTO dbo.placed VALUES (5, 1, '[1,2,3]');",
             "ALTER DATABASE SCOPED CONFIGURATION SET PREVIEW_FEATURES = ON;",
-            "CREATE VECTOR INDEX obs_near ON dbo.placed (e) WITH (METRIC = 'cosine');",
-        })
+            "CREATE VECTOR INDEX obs_near ON dbo.placed (e) WITH (METRIC = 'cosine');"))
         {
             await scratch.ExecuteAsync(batch, token);
         }
@@ -120,7 +117,8 @@ public partial class BindingObservationTests
         const string Search = "VECTOR_SEARCH(TABLE = dbo.placed AS d, COLUMN = e, SIMILAR_TO = @v, METRIC = 'cosine', TOP_N = 1) AS s";
         Assert.Equal("t: int", await Described($"UPDATE d SET n = NULL OUTPUT deleted.id FROM {Join}"));
         Assert.Equal("t: int", await Described($"DELETE d OUTPUT deleted.id FROM {Join}"));
-        Assert.Equal("t: int", await Described($"DECLARE @v vector(3); DELETE d OUTPUT deleted.id FROM {Search}"));
+        if (server.Has(ServerFeature.VectorType))
+            Assert.Equal("t: int", await Described($"DECLARE @v vector(3); DELETE d OUTPUT deleted.id FROM {Search}"));
         Assert.Equal("t: nvarchar(5)", await Described($"UPDATE d SET n = NULL OUTPUT deleted.id FROM {Predict}"));
         Assert.Equal("t: nvarchar(5)", await Described($"DELETE d OUTPUT deleted.id FROM {Predict}"));
         Assert.Equal("t: nvarchar(5);int", await Described($"UPDATE d SET n = NULL OUTPUT deleted.id, d.id AS read_id FROM {Predict}"));
@@ -128,6 +126,7 @@ public partial class BindingObservationTests
 
         // Run: a name no table has is an invalid one through PREDICT, and a table with a vector index takes no write (42231).
         Assert.Equal(" ! 208", await Read($"UPDATE z SET n = NULL FROM {Predict.Replace("AS d", "AS z", StringComparison.Ordinal)};"));
-        Assert.Equal(" ! 42231", await Read($"DECLARE @v vector(3) = '[1,2,3]'; DELETE d FROM {Search};"));
+        if (server.Has(ServerFeature.VectorType))
+            Assert.Equal(" ! 42231", await Read($"DECLARE @v vector(3) = '[1,2,3]'; DELETE d FROM {Search};"));
     }
 }

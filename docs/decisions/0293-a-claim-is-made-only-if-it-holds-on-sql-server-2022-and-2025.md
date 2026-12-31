@@ -11,8 +11,8 @@ may give NULL, or else an unknown whose reason says that the versions differ. Th
 2. **`DATEADD` may be NULL unless its number always fits an `int`.** With the caller's `ANSI_WARNINGS` and `ARITHABORT` off, a number past `int` gives NULL on 2022
    and error 517 on 2025, which converts the number to `bigint`. Seen for a `bigint`, a `money`, a `decimal(18,0)` and a literal, each NOT NULL. So a
    `DATEADD` over any of these, or over `COUNT_BIG`, `DATEDIFF_BIG` or `ROW_NUMBER`, now has `arithmetic-overflow`. A declared session with either option on takes it away, as it does any other overflow.
-   `DATE_BUCKET` is held to the same test of its width, and so is never NULL for one that always fits an `int`. Those widths were tried on 2025 only. That the
-   claim holds on 2022 rests on 2022 converting the width to `int` too: there, as on 2025, a `money` past `int` gives an error (237), or NULL with the options off.
+   `DATE_BUCKET` is held to the same test of its width, and so is never NULL for one that always fits an `int`. Those widths were tried on both. That the
+   claim holds for every value on 2022 rests on 2022 converting the width to `int` too: there, as on 2025, a `money` past `int` gives an error (237), or NULL with the options off.
 3. **A claim that holds on 2025 alone may be made where the project can't be on 2022.** Two things show that: an object that 2022 can't create, for that object and
    what can't exist without it, unless the project defines the name it lacks; and a known compatibility level of 170, which 2022 refuses. No claim uses either yet.
 4. **A construct that 2022 lacks stays typed**, as one that a compatibility level lacks does where the level isn't known

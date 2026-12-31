@@ -43,6 +43,8 @@ catalogue, and each is refused exactly where it says.
 | On a cursor's query, a set operation included | 16907 |
 | On a `SELECT` that sets a variable | 114 |
 
+These are 2025's. SQL Server 2022, seen on 31 Dec 2026, gives 198 after the set operation of a cursor's query, and the warning names 16907. Both refuse the module.
+
 On a `SELECT` statement that returns its rows it is taken. Parentheses around that query change nothing
 when the clause follows them. Inside them it is a syntax error (156), as it is after parentheses anywhere else, and in an `INSERT`
 the server gives 171 or 156. The parser haruspex reads with takes none of these, so the file is an error already.

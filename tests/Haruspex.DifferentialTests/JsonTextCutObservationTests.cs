@@ -16,13 +16,15 @@ public class JsonTextCutObservationTests(SqlServerFixture server)
     [Fact]
     public async Task What_haruspex_claims_of_long_json_holds_of_what_the_server_returns()
     {
+        await server.RequireAsync();
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
-        foreach (var batch in (string[])[LongJson.Table, LongJson.Rows, .. LongJson.Forms.Keys.Select(LongJson.Procedure)])
+        var forms = LongJson.Forms.Keys.Where(f => server.HasAllIn(LongJson.Procedure(f))).ToList();
+        foreach (var batch in (string[])[LongJson.Table, LongJson.Rows, .. forms.Select(LongJson.Procedure)])
             await scratch.ExecuteAsync(batch, token);
 
         await using var session = await scratch.SessionAsync(token);
-        foreach (var form in LongJson.Forms.Keys)
+        foreach (var form in forms)
         {
             var name = $"dbo.{form}";
             var observed = await ProcedureRunner.RunAsync(session, new ProcedureRun(name, "none", name, LongJson.TakesParameter(form) ? new() { ["@p"] = new RunArgument(LongJson.Argument, SqlDbType.VarChar, 100) } : new Dictionary<string, RunArgument>()));

@@ -23,6 +23,9 @@ public class ArgumentTypeGridTests(SqlServerFixture server)
     /// <summary>One type or more for each error a call may give.</summary>
     private static readonly string[] Beside = ["int", "varchar(10)", "nvarchar(max)", "date", "datetime", "varbinary(10)", "rowversion", "xml", "vector(3)", "float", Null];
 
+    /// <summary>Its columns but those that every call of <see cref="ArgumentCalls"/> can read on any version.</summary>
+    private static readonly (string Name, string Type)[] Columns = [("j", "json"), ("vec", "vector(3)"), .. Types.Select((t, i) => ($"c{i.ToString(CultureInfo.InvariantCulture)}", t))];
+
     private static readonly string Table = $"CREATE TABLE dbo.g (id int NULL, dt date NULL, dt2 datetime2(3) NULL, dto datetimeoffset(3) NULL, nv nvarchar(10) NULL, j json NULL, vec vector(3) NULL, u uniqueidentifier NULL, txt text COLLATE {Collation} NULL, {string.Join(", ", Types.Select((t, i) => $"c{i} {t}{(t is "text" or "ntext" ? $" COLLATE {Collation}" : "")} NULL"))});";
 
     /// <summary>
@@ -88,21 +91,21 @@ public class ArgumentTypeGridTests(SqlServerFixture server)
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync(Collation);
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
-        await scratch.ExecuteAsync(Table, token);
+        await scratch.ExecuteAsync(server.WithTypesItHas(Table), token);
         await using var session = await scratch.SessionAsync(token);
 
         // A call the level refuses whatever it is given, as TRIM's BOTH below 160 and REGEXP_LIKE below 170, is refused for that.
         var plain = await RefusedModules.EachStatement(session, [.. ArgumentCalls.All.Select(c => Select(string.Concat(c.Parts)))], token);
         var lacking = ArgumentCalls.All.Where((_, i) => plain[i] is not null).Select(c => c.Text).ToHashSet(StringComparer.Ordinal);
-        Assert.True(level < 160 || lacking.All(c => level == 160 && c.StartsWith("REGEXP_LIKE", StringComparison.Ordinal)), string.Join("\n", lacking));
+        Assert.True(level < 160 || lacking.All(c => (level == 160 && c.StartsWith("REGEXP_LIKE", StringComparison.Ordinal)) || !server.CanRead(c, Columns)), string.Join("\n", lacking));
 
         var (kept, errors) = await Compared(session, lacking, string.Create(CultureInfo.InvariantCulture, $"level {level}"), token);
         var (forms, warned) = Single.Value;
         var unsaid = kept.Zip(errors).Where(e => warned[e.First] is null && e.Second is not null).Select(e => forms[e.First])
             .GroupBy(f => Place(f.Call, f.Argument)).Select(g => $"{g.Key}: {string.Join(", ", Types.Append(Null).Intersect(g.Select(f => f.Type)))}").Order(StringComparer.Ordinal);
         var places = kept.Select(i => Place(forms[i].Call, forms[i].Argument)).ToHashSet(StringComparer.Ordinal);
-        Assert.Equal(string.Join("\n", Unsaid.Where(u => places.Contains(u[..u.IndexOf(':', StringComparison.Ordinal)])).Order(StringComparer.Ordinal)), string.Join("\n", unsaid));
-        Assert.InRange(errors.Count(e => e is null), 1, kept.Count - 1);
+        Assert.Equal(string.Join("\n", Unsaid.Select(OfTypesItHas).Where(u => u.Length > 0).Where(u => places.Contains(u[..u.IndexOf(':', StringComparison.Ordinal)])).Order(StringComparer.Ordinal)), string.Join("\n", unsaid));
+        Assert.InRange(errors.Count(e => e is null), server.Has(ServerFeature.JsonType) ? 24738 : 23537, kept.Count - 1);
     }
 
     /// <summary>
@@ -119,10 +122,10 @@ public class ArgumentTypeGridTests(SqlServerFixture server)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync(collation);
-        await scratch.ExecuteAsync(Table, token);
+        await scratch.ExecuteAsync(server.WithTypesItHas(Table), token);
         await using var session = await scratch.SessionAsync(token);
         var plain = await RefusedModules.EachStatement(session, [.. ArgumentCalls.All.Select(c => Select(string.Concat(c.Parts)))], token);
-        Assert.All(plain, e => Assert.True(e is null or "4189", e));
+        Assert.All(plain.Zip(ArgumentCalls.All), p => Assert.True(p.First is null or "4189" || !server.CanRead(p.Second.Text, Columns), p.First));
         await Compared(session, ArgumentCalls.All.Where((_, i) => plain[i] is not null).Select(c => c.Text).ToHashSet(StringComparer.Ordinal), collation, token);
     }
 
@@ -130,10 +133,11 @@ public class ArgumentTypeGridTests(SqlServerFixture server)
     public async Task With_two_arguments_varied_the_error_haruspex_says_is_the_server_s_first()
     {
         var token = TestContext.Current.CancellationToken;
-        List<Form> forms = [.. ArgumentCalls.All.Where(c => c.Count <= 4).SelectMany(Paired)];
+        await server.RequireAsync();
+        List<Form> forms = [.. ArgumentCalls.All.Where(c => c.Count <= 4).SelectMany(Paired).Where(f => server.CanRead(f.Written, Columns))];
         var warned = Said(forms);
         await using var scratch = await server.ScratchAsync(Collation);
-        await scratch.ExecuteAsync(Table, token);
+        await scratch.ExecuteAsync(server.WithTypesItHas(Table), token);
         await using var session = await scratch.SessionAsync(token);
         var errors = await RefusedModules.EachStatement(session, [.. forms.Select(f => Select(f.Written))], token);
 
@@ -161,10 +165,12 @@ public class ArgumentTypeGridTests(SqlServerFixture server)
         [
             "CERTENCODED({0})", "BASE64_ENCODE(0x01, {0})", "CRYPT_GEN_RANDOM({0})", "REGEXP_COUNT('abc', 'a', {0})", "OBJECT_ID_FROM_NODE_ID({0})", "SESSION_CONTEXT({0})", "ABS({0})", "SQRT({0})", "LEN({0})", "REPLICATE('a', {0})", "CHOOSE({0}, 1, 2)", "BIT_COUNT({0})",
         ];
+        await server.RequireAsync();
         List<string> statements = [.. from call in calls from value in given from type in Types select $"SELECT {string.Format(CultureInfo.InvariantCulture, call, string.Format(CultureInfo.InvariantCulture, value, Column(type)))} AS z FROM dbo.g;"];
+        statements.RemoveAll(s => !server.CanRead(s, Columns));
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync(Collation);
-        await scratch.ExecuteAsync(Table, token);
+        await scratch.ExecuteAsync(server.WithTypesItHas(Table), token);
         await using var session = await scratch.SessionAsync(token);
 
         var errors = await RefusedModules.EachStatement(session, statements, token);
@@ -186,9 +192,10 @@ public class ArgumentTypeGridTests(SqlServerFixture server)
         var token = TestContext.Current.CancellationToken;
         var definitions = OpaqueSweep.Uses.Select((u, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {u.Body};")).ToList();
         var warned = RefusedModules.Warned(OpaqueSweep.Table, definitions, 170);
-        List<int> refused = [.. Enumerable.Range(0, definitions.Count).Where(i => warned.ContainsKey(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")))];
+        await server.RequireAsync();
+        List<int> refused = [.. Enumerable.Range(0, definitions.Count).Where(i => server.CanRead(definitions[i], OpaqueSweep.JsonColumns) && warned.ContainsKey(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")))];
         await using var scratch = await server.ScratchAsync(Collation);
-        await scratch.ExecuteAsync(OpaqueSweep.Table, token);
+        await scratch.ExecuteAsync(server.WithTypesItHas(OpaqueSweep.Table), token);
         await using var session = await scratch.SessionAsync(token);
 
         var errors = await RefusedModules.OnlyErrors(session, [.. refused.Select(i => definitions[i])], token);
@@ -214,15 +221,23 @@ public class ArgumentTypeGridTests(SqlServerFixture server)
     /// Asserts that the server refuses with the same error each call of <see cref="Single"/> that haruspex warns of, but those left out,
     /// and gives which were compared and what the server said.
     /// </summary>
-    private static async Task<(List<int> Kept, IReadOnlyList<string?> Errors)> Compared(DatabaseSession session, HashSet<string> without, string where, CancellationToken token)
+    private async Task<(List<int> Kept, IReadOnlyList<string?> Errors)> Compared(DatabaseSession session, HashSet<string> without, string where, CancellationToken token)
     {
         var (forms, warned) = Single.Value;
-        var kept = Enumerable.Range(0, forms.Count).Where(i => !without.Contains(forms[i].Call.Text)).ToList();
+        var kept = Enumerable.Range(0, forms.Count).Where(i => !without.Contains(forms[i].Call.Text) && server.CanRead(forms[i].Written, Columns)).ToList();
         var errors = await RefusedModules.EachStatement(session, [.. kept.Select(i => Select(forms[i].Written))], token);
         var differences = kept.Zip(errors).Where(e => warned[e.First] is not null && !Agrees(warned[e.First], e.Second))
             .Select(e => $"{forms[e.First].Written}: haruspex {warned[e.First]}, SQL Server {e.Second ?? "takes it"}").ToList();
         Assert.True(differences.Count == 0, $"{differences.Count} of {kept.Count} differ at {where}:\n" + string.Join("\n", differences.Take(100)));
         return (kept, errors);
+    }
+
+    /// <summary>A line of <see cref="Unsaid"/> with only the types the server has, or nothing where it has none of them.</summary>
+    private string OfTypesItHas(string line)
+    {
+        var at = line.IndexOf(": ", StringComparison.Ordinal) + 2;
+        var types = server.Those(line[at..].Split(", "));
+        return types.Length == 0 ? "" : line[..at] + string.Join(", ", types);
     }
 
     /// <summary>An argument, as <see cref="Unsaid"/> names it. Every argument of the functions that take any number of one type answers alike.</summary>

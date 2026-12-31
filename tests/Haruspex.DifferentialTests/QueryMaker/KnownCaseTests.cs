@@ -117,6 +117,8 @@ public class KnownCaseTests(SqlServerFixture server)
     [Fact]
     public async Task Every_open_case_still_fails_and_every_fixed_one_passes()
     {
+        // Each case is replayed over the maker's own tables, one of which has a column of the type json.
+        await server.NeedsAsync(ServerFeature.JsonType);
         await using var scratch = await server.ScratchAsync(Inference.Collation);
         await using var session = await scratch.SessionAsync(TestContext.Current.CancellationToken);
         var wrong = new List<string>();

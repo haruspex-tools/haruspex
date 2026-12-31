@@ -97,14 +97,15 @@ public class ExactLengthObservationTests(SqlServerFixture server)
         await server.RequireAsync();
         var cancel = TestContext.Current.CancellationToken;
         await using var session = await server.WriteAsync(cancel);
-        foreach (var batch in (string[])[Tables, Persisted, Two, .. Modules, .. Cases.Select(Procedure)])
+        var cases = Cases.Where(c => server.HasAllIn(c.Body)).ToList();
+        foreach (var batch in (string[])[Tables, Persisted, Two, .. Modules, .. cases.Select(Procedure)])
         {
             await using var command = session.Command(batch);
             await command.ExecuteNonQueryAsync(cancel);
         }
 
         var wrong = new List<string>();
-        foreach (var c in Cases)
+        foreach (var c in cases)
         {
             var name = $"dbo.obs_len_{c.Form}";
             var ir = Infer(c);

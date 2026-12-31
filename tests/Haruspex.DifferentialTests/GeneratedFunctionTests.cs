@@ -36,7 +36,7 @@ public class GeneratedFunctionTests(SqlServerFixture server)
     private async Task EveryRun(string fixture, bool valibot)
     {
         var document = Fixture.Named(fixture).Ir;
-        var runs = Runs.All.Where(r => r.Fixture == fixture).ToList();
+        var runs = (await server.RunsAsync(fixture)).ToList();
         var batches = new List<(IReadOnlyList<string> Setup, List<ProcedureRun> Runs)> { ([], [.. runs.Where(r => r.Setup is null)]) };
         batches.AddRange(runs.Where(r => r.Setup is not null).Select(r => ((IReadOnlyList<string>)[r.Setup!], new List<ProcedureRun> { r })));
 
@@ -45,7 +45,7 @@ public class GeneratedFunctionTests(SqlServerFixture server)
             ? []
             : RecordedRowsTests.Recorded(fixture)
                 .SelectMany(r => r)
-                .Where(r => !NotAsRecorded.ContainsKey(r.Name) && LeftOutButGiven(document.Objects.Single(o => o.Id == r.Procedure), r).Count == 0)
+                .Where(r => runs.Contains(r) && !NotAsRecorded.ContainsKey(r.Name) && LeftOutButGiven(document.Objects.Single(o => o.Id == r.Procedure), r).Count == 0)
                 .ToDictionary(r => r.Name, StringComparer.Ordinal);
         var returned = new List<(ProcedureRun Run, JsonElement Sets)>();
         var failed = new List<string>();

@@ -42,7 +42,7 @@ internal sealed class RestartedServer(MsSqlContainer container) : IAsyncDisposab
         ContainerStart.RequireDocker("this observation, which restarts a server of its own, can't be made");
         var password = $"Hx!{Guid.NewGuid():N}aA1";
         var server = new RestartedServer(await ContainerStart.StartAsync(
-            _ => new MsSqlBuilder(SqlServerFixture.Image).WithPassword(password).Build(),
+            _ => new MsSqlBuilder(ServerVersion.Chosen.Image).WithPassword(password).Build(),
             ContainerStart.Patience,
             report).ConfigureAwait(false));
         try

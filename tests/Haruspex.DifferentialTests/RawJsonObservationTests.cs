@@ -19,12 +19,14 @@ public class RawJsonObservationTests(SqlServerFixture server)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
-        foreach (var batch in (string[])[$"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", RawJson.Table, RawJson.Rows, .. RawJson.Objects, .. RawJson.Unseen, .. RawJson.Forms.Keys.Select(RawJson.Procedure)])
+        var forms = RawJson.Forms.Where(f => server.HasAllIn(f.Value)).Select(f => f.Key).ToList();
+        Assert.Equal(server.Has(ServerFeature.JsonType) ? 0 : 3, RawJson.Forms.Count - forms.Count);
+        foreach (var batch in (string[])[$"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", server.WithTypesItHas(RawJson.Table), RawJson.RowsOf(server.Has(ServerFeature.JsonType)), .. RawJson.Objects, .. RawJson.Unseen, .. forms.Select(RawJson.Procedure)])
             await scratch.ExecuteAsync(batch, token);
 
         await using var session = await scratch.SessionAsync(token);
         var wrong = new List<string>();
-        foreach (var form in RawJson.Forms.Keys)
+        foreach (var form in forms)
         {
             var name = $"dbo.{form}";
             var observed = await ProcedureRunner.RunAsync(session, new ProcedureRun(name, "none", $"dbo.[{form}]", new Dictionary<string, RunArgument>()));
@@ -49,13 +51,16 @@ public class RawJsonObservationTests(SqlServerFixture server)
         // + '' together make a string of both, and JSON in every row, under json_query, makes JSON of both.
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
-        foreach (var batch in (string[])[$"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", RawJson.Table, RawJson.Rows])
+        foreach (var batch in (string[])[$"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", server.WithTypesItHas(RawJson.Table), RawJson.RowsOf(server.Has(ServerFeature.JsonType))])
             await scratch.ExecuteAsync(batch, token);
 
         await using var session = await scratch.SessionAsync(token);
         var expected = new List<string>();
         var seen = new List<string>();
-        foreach (var (kind, choice) in RawJson.MixedKinds)
+
+        // On 2022 there is JSON held as text alone, as every other kind is of the type json or read from it.
+        var typed = server.Has(ServerFeature.JsonType);
+        foreach (var (kind, choice) in RawJson.MixedKinds.Where(k => typed || k.Kind == "text"))
         {
             foreach (var remedy in RawJson.Remedies.Keys)
             {
@@ -92,13 +97,16 @@ public class RawJsonObservationTests(SqlServerFixture server)
             }
         }
 
-        // A cast around the whole value comes after the conversion to json, so it doesn't help a row whose text isn't JSON.
-        expected.Add("cast around: 13609");
-        seen.Add($"cast around: {await Second($"CAST({RawJson.Beside("column", "case", "none")} AS nvarchar(max))")}");
+        if (typed)
+        {
+            // A cast around the whole value comes after the conversion to json, so it doesn't help a row whose text isn't JSON.
+            expected.Add("cast around: 13609");
+            seen.Add($"cast around: {await Second($"CAST({RawJson.Beside("column", "case", "none")} AS nvarchar(max))")}");
 
-        // JSON_MODIFY writes the string the advice makes.
-        expected.Add("modify string: a string a string a string");
-        seen.Add($"modify string: {await Each($"SELECT JSON_MODIFY(N'{{}}', '$.a', {RawJson.Beside("column", "case", "both")}) AS v {RawJson.Typed} ORDER BY c.i")}");
+            // JSON_MODIFY writes the string the advice makes.
+            expected.Add("modify string: a string a string a string");
+            seen.Add($"modify string: {await Each($"SELECT JSON_MODIFY(N'{{}}', '$.a', {RawJson.Beside("column", "case", "both")}) AS v {RawJson.Typed} ORDER BY c.i")}");
+        }
 
         Assert.Equal(expected, seen);
 
@@ -135,7 +143,7 @@ public class RawJsonObservationTests(SqlServerFixture server)
     public async Task A_clr_function_s_text_is_a_string_in_a_document_until_json_query_reads_it()
     {
         await using var clr = await server.ClrAsync();
-        foreach (var batch in (string[])[RawJson.Table, RawJson.Rows, .. RawJson.Objects, .. RawJson.ClrObjects, .. RawJson.ClrForms.Keys.Select(RawJson.Procedure)])
+        foreach (var batch in (string[])[server.WithTypesItHas(RawJson.Table), RawJson.RowsOf(server.Has(ServerFeature.JsonType)), .. RawJson.Objects, .. RawJson.ClrObjects, .. RawJson.ClrForms.Keys.Select(RawJson.Procedure)])
             await clr.ExecuteAsync(batch);
 
         var wrong = new List<string>();

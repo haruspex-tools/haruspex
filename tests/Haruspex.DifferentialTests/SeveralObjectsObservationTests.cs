@@ -29,8 +29,11 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     [InlineData("TRY_CONVERT(json, {0})", "null")]
     [InlineData("ISJSON({0})", "0")]
     [InlineData("'[' + {0} + ']'", """[{"id":1},{"id":2}]""")]
-    public async Task A_reader_of_two_objects_takes_the_first_or_none_without_an_error(string read, string value) =>
+    public async Task A_reader_of_two_objects_takes_the_first_or_none_without_an_error(string read, string value)
+    {
+        await server.NeedsAnyInAsync(read);
         Assert.Equal($"d: {value}", (await Run($"SELECT {string.Format(null, read, Two)} AS d;")).ToString());
+    }
 
     [Theory]
     [InlineData("REPLACE({0}, '/', '-')", """{"id":1},{"id":2}""")]
@@ -83,8 +86,11 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     [InlineData("DECLARE @d json = {0}; SELECT @d AS d;")]
     [InlineData("SELECT json_modify({0}, '$.id', 9) AS d;")]
     [InlineData("SELECT json_value((SELECT v.a, v.b FROM (VALUES (1, NULL), (NULL, 2)) AS v (a, b) ORDER BY v.b FOR JSON PATH, WITHOUT_ARRAY_WRAPPER), '$.b') AS d;")]
-    public async Task A_conversion_to_json_and_a_reader_that_goes_past_the_first_object_fail(string batch) =>
+    public async Task A_conversion_to_json_and_a_reader_that_goes_past_the_first_object_fail(string batch)
+    {
+        await server.NeedsAnyInAsync(batch);
         Assert.Equal(13609, (await Run(string.Format(null, batch, Two))).Error);
+    }
 
     [Theory]
     [InlineData("SELECT TOP (1) WITH TIES i.id FROM #item AS i ORDER BY i.qty", """{"id":1},{"id":2}""")]

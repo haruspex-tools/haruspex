@@ -164,7 +164,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         await scratch.ExecuteAsync($"CREATE VIEW dbo.v AS {query}", token);
         await scratch.ExecuteAsync($"CREATE FUNCTION dbo.f () RETURNS TABLE AS RETURN ({query})", token);
         await using var session = await scratch.SessionAsync(token);
-        foreach (var level in new[] { 100, 160, 170 })
+        foreach (var level in server.Levels(100, 160, 170))
         {
             await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
             foreach (var write in new[] { $"UPDATE dbo.v SET {set}", $"UPDATE dbo.f() SET {set}", $"WITH q AS ({query}) UPDATE q SET {set}" })
@@ -363,7 +363,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         statements.AddRange(pairs.SelectMany(p => Ordered(p.Table, p.Again)));
         statements.AddRange(["INSERT INTO dbo.numbered (id, id2) VALUES (1, 1)", "UPDATE dbo.numbered SET id = 1, id2 = 1", "UPDATE dbo.numbered SET v = 1, v2 = 1, id = 1", "INSERT INTO dbo.numbered (id, v, v2) VALUES (1, 1, 1)", "INSERT INTO dbo.numbered VALUES (1, 1, 1)"]);
 
-        foreach (var level in new[] { 100, 160, 170 })
+        foreach (var level in server.Levels(100, 160, 170))
             await RefusedModules.Compared(server, Renamed, statements, level, least: 150, BesideATwice);
 
         static IEnumerable<string> Writes(string with, string target) =>
@@ -491,7 +491,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await scratch.ExecuteAsync(Schema.Split("\nGO\n")[0], token);
         await using var session = await scratch.SessionAsync(token);
-        foreach (var level in new[] { 100, 160, 170 })
+        foreach (var level in server.Levels(100, 160, 170))
         {
             await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
             foreach (var (statement, error) in failing)
@@ -527,7 +527,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
-        foreach (var level in new[] { 100, 160, 170 })
+        foreach (var level in server.Levels(100, 160, 170))
         {
             // THROW is there from 110.
             await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
@@ -552,7 +552,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
-        foreach (var level in new[] { 100, 160, 170 })
+        foreach (var level in server.Levels(100, 160, 170))
         {
             await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
             foreach (var body in new[] { $"SELECT 5 AS z; {statement}", $"SELECT 5 AS z; IF @p = 1 {statement}; SELECT 6 AS y", $"SELECT 5 AS z; IF @p = 0 RETURN; {statement}" })
@@ -665,7 +665,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
 
     private async Task Compared(IReadOnlyList<string> statements, int least)
     {
-        foreach (var level in new[] { 100, 160, 170 })
+        foreach (var level in server.Levels(100, 160, 170))
             await RefusedModules.Compared(server, Schema, statements, level, least, Unchecked);
     }
 }

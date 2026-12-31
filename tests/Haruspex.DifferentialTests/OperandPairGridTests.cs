@@ -12,7 +12,7 @@ namespace Haruspex.DifferentialTests;
 /// </summary>
 public class OperandPairGridTests(SqlServerFixture server)
 {
-    private static readonly string[] Types =
+    private static readonly string[] AllTypes =
     [
         "bit", "tinyint", "smallint", "int", "bigint", "decimal(9,2)", "numeric(9,2)", "money", "smallmoney", "float", "real", "char(5)", "varchar(20)", "varchar(max)", "nchar(5)", "nvarchar(20)", "nvarchar(max)",
         "binary(8)", "varbinary(8)", "varbinary(max)", "date", "time(3)", "datetime", "smalldatetime", "datetime2(3)", "datetimeoffset(3)", "uniqueidentifier", "text", "ntext", "image", "xml", "json",
@@ -38,12 +38,13 @@ public class OperandPairGridTests(SqlServerFixture server)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        var types = server.Those(AllTypes);
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
-        await scratch.ExecuteAsync($"CREATE TABLE dbo.g ({string.Join(", ", Types.Select((t, i) => $"c{i} {t}{(t == "timestamp" ? "" : " NULL")}"))});", token);
+        await scratch.ExecuteAsync($"CREATE TABLE dbo.g ({string.Join(", ", types.Select((t, i) => $"c{i} {t}{(t == "timestamp" ? "" : " NULL")}"))});", token);
         await using var session = await scratch.SessionAsync(token);
 
         // Each operand as written, and its type; the literal has none.
-        (string Written, string Type, ScalarType? Scalar)[] operands = [.. Types.Select((t, i) => ($"c{i}", t, (ScalarType?)Parsed(t))), ("NULL", "NULL", null)];
+        (string Written, string Type, ScalarType? Scalar)[] operands = [.. types.Select((t, i) => ($"c{i}", t, (ScalarType?)Parsed(t))), ("NULL", "NULL", null)];
         var forms = new List<(string Form, string Statement, string? Table)>();
         foreach (var (symbol, group, compares) in Operators)
         {
@@ -60,6 +61,11 @@ public class OperandPairGridTests(SqlServerFixture server)
         foreach (var (symbol, sign) in Signs)
             forms.AddRange(operands.Select(a => ($"{symbol}{a.Type}", $"SELECT {symbol}{a.Written} FROM dbo.g", OperandPairs.Refusal(sign, a.Scalar, level))));
 
+        // What the server has no such operator for is refused as it is read, which ends its reading of a body: each is created alone.
+        List<string> unread = [.. forms.Select(f => f.Statement).Where(s => !server.HasAllIn(s))];
+        Assert.All(await RefusedModules.OnlyErrors(session, [.. unread.Select(s => $"CREATE PROCEDURE dbo.one AS {s};")], token), e => Assert.Equal("102", e));
+        forms.RemoveAll(f => !server.HasAllIn(f.Statement));
+
         var errors = await RefusedStatements.OfAsync(session, [.. forms.Select(f => f.Statement)]);
 
         // The operands are columns, so of 257 and 260 the server gives 260.
@@ -69,8 +75,8 @@ public class OperandPairGridTests(SqlServerFixture server)
             .ToList();
         Assert.True(differences.Count == 0, $"{differences.Count} of {forms.Count} differ:\n" + string.Join("\n", differences));
 
-        // The grid holds both: pairs taken and pairs refused.
-        Assert.InRange(errors.Count(e => e is null), 1, forms.Count - 1);
+        // The grid holds both, pairs taken and pairs refused, and as many of the first as it had when it was made.
+        Assert.InRange(errors.Count(e => e is null), server.Has(ServerFeature.JsonType) ? 7757 : 7478, forms.Count - 1);
     }
 
     private static ScalarType Parsed(string type) => ScalarType.Parse(type) ?? throw new InvalidOperationException(type);

@@ -1,3 +1,5 @@
+using Haruspex.DifferentialTests.Server;
+
 namespace Haruspex.DifferentialTests;
 
 // PRODUCT, APPROX_PERCENTILE_CONT and APPROX_PERCENTILE_DISC: their types, when each is NULL, what each refuses, and whether two
@@ -14,6 +16,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Product_is_typed_by_its_argument_and_a_decimal_with_places_has_6()
     {
+        await server.NeedsAsync(ServerFeature.Product);
         const string Types = "a int, b int, c int, d bigint, e decimal(38,0), f decimal(38,6), g decimal(38,6), h numeric(38,6), i money, j money, k float, l float";
         foreach (var over in new[] { "", " OVER ()" })
         {
@@ -42,6 +45,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Product_past_its_type_is_null_or_a_wrong_value_by_the_order_of_its_rows()
     {
+        await server.NeedsAsync(ServerFeature.Product);
         // Past its type's range it is an error (8115) for every type, and under the caller's options the product starts again at
         // the next value: NULL when the last one read overflows it, and otherwise the product of those after, so the same
         // rows give 5 in one order and 2,000,000,000 in the other.
@@ -72,6 +76,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Product_over_a_window_is_null_over_an_empty_frame_and_refuses_distinct()
     {
+        await server.NeedsAsync(ServerFeature.Product);
         Assert.Equal(
             "id,r,e,p: 1,2,null,6;2,6,2,6;3,null,6,null",
             (await Run([], """
@@ -201,8 +206,9 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Product_and_the_approximate_percentiles_refuse_what_they_cannot_read()
     {
+        await server.RequireAsync();
         foreach (var column in new[] { "bt", "s", "da" })
-            Assert.Equal(8117, (await Run([], $"SELECT PRODUCT({column}) AS v FROM {NumbersRow};")).Error);
+            Assert.Equal(server.Refusal(ServerFeature.Product, 8117), (await Run([], $"SELECT PRODUCT({column}) AS v FROM {NumbersRow};")).Error);
         foreach (var call in new[] { "PRODUCT(NULL)", "APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY s)", "APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY da)",
             "APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY s)", "APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY da)", "APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY d2)",
             "APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 1)", "APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY i, id)", "APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY i) OVER ()" })
@@ -223,15 +229,18 @@ public partial class FunctionObservationTests
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        foreach (var level in server.Levels(100, 110, 120, 130, 140, 150, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
 
             // A connection of its own for each level: a batch that changes the level goes on being read at the old one.
             await using var connection = await scratch.OpenAsync(token);
             await using var command = connection.CreateCommand();
-            command.CommandText = "SELECT STRING_AGG(system_type_name, ', ') FROM sys.dm_exec_describe_first_result_set(N'SELECT PRODUCT(v) AS a, PRODUCT(v) OVER () AS b FROM (VALUES (CAST(1 AS decimal(5,1)))) AS t (v) GROUP BY v', NULL, 0);";
-            Assert.Equal((level, "decimal(38,6), decimal(38,6)"), (level, (string?)await command.ExecuteScalarAsync(token)));
+            if (server.Has(ServerFeature.Product))
+            {
+                command.CommandText = "SELECT STRING_AGG(system_type_name, ', ') FROM sys.dm_exec_describe_first_result_set(N'SELECT PRODUCT(v) AS a, PRODUCT(v) OVER () AS b FROM (VALUES (CAST(1 AS decimal(5,1)))) AS t (v) GROUP BY v', NULL, 0);";
+                Assert.Equal((level, "decimal(38,6), decimal(38,6)"), (level, (string?)await command.ExecuteScalarAsync(token)));
+            }
 
             // At 100 the two percentiles are refused (10762), as TRY_CONVERT and PERCENTILE_CONT are, so no procedure there holds one.
             command.CommandText = """

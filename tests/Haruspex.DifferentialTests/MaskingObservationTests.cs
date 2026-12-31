@@ -138,6 +138,7 @@ public class MaskingObservationTests(SqlServerFixture server)
     [MemberData(nameof(Masks))]
     public async Task Each_mask_is_a_value_of_its_column_s_type_no_longer_than_it_and_null_only_for_null(string declaration, string stored, string expected)
     {
+        await server.NeedsAnyInAsync($"CREATE TABLE t (v {declaration} NULL)");
         var observed = await AsReader(
             [$"CREATE TABLE dbo.obs_mask (id int NOT NULL PRIMARY KEY, v {declaration} NULL); INSERT dbo.obs_mask VALUES (1, {stored}), (2, NULL);"],
             "SELECT v FROM dbo.obs_mask ORDER BY id");
@@ -187,6 +188,7 @@ public class MaskingObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Isnull_is_masked_by_its_second_argument_even_where_the_first_is_json_never_null()
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         var observed = await AsReader(
             ["""
             CREATE TABLE dbo.obs_mask (id int NOT NULL PRIMARY KEY, p json NOT NULL, s varchar(9) MASKED WITH (FUNCTION = 'default()') NOT NULL, d nvarchar(max) MASKED WITH (FUNCTION = 'default()') NOT NULL);
@@ -228,12 +230,16 @@ public class MaskingObservationTests(SqlServerFixture server)
             "(SELECT CHECKSUM_AGG(m) FROM dbo.obs_rack)", "(SELECT APPROX_COUNT_DISTINCT(m) FROM dbo.obs_rack)", "(SELECT COUNT(m) AS n FROM dbo.obs_rack FOR JSON PATH)",
             "FORMATMESSAGE('%d', m)", "SESSION_CONTEXT(CAST(s AS nvarchar(128)))", "SERVERPROPERTY(s)", "SQL_VARIANT_PROPERTY(m, 'BaseType')", "OBJECTPROPERTYEX(m, 'IsTable')",
             "COLLATIONPROPERTY(s, 'CodePage')", "STRING_ESCAPE('a', k)", "JSON_VALUE(N'{\"a\":1}', s)", "JSON_QUERY(N'{\"a\":[1]}', s)", "JSON_MODIFY(N'{\"a\":1}', s, 2)",
-            "JSON_OBJECT(s: a)", "JSON_OBJECT('k': a, s: a)", "(SELECT JSON_OBJECTAGG(s: a) FROM dbo.obs_rack)", "ISNULL(a, m)", "COALESCE(a, m)", "LEFT('abc', m)", "CONVERT(varchar(30), GETDATE(), m)",
+            "JSON_OBJECT(s: a)", "JSON_OBJECT('k': a, s: a)", "ISNULL(a, m)", "COALESCE(a, m)", "LEFT('abc', m)", "CONVERT(varchar(30), GETDATE(), m)",
             "dbo.obs_same(m)", "dbo.obs_same((SELECT MAX(m) FROM dbo.obs_rack))", "dbo.obs_same(COUNT(m) OVER ())",
         ];
 
         // SESSION_CONTEXT of a key nobody set and SERVERPROPERTY of no property are NULL, whose key is null, so each stays an object without a mask.
         Assert.Equal(calls, await MaskedInJson(calls));
+
+        const string Aggregate = "(SELECT JSON_OBJECTAGG(s: a) FROM dbo.obs_rack)";
+        await server.NeedsAnyInAsync(Aggregate);
+        Assert.Equal([Aggregate], await MaskedInJson([Aggregate]));
     }
 
     /// <summary>Masked values that methods and properties read, and XML that isn't masked, whose methods may name a column.</summary>

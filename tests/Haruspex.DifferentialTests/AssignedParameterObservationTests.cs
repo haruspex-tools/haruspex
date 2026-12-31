@@ -60,6 +60,7 @@ public class AssignedParameterObservationTests(SqlServerFixture server)
     [InlineData("vector(2)", "'[1,2]'", "CAST('[3,4]' AS vector(2))", """v: {"a":[3.0000000e+000,4.0000000e+000]}""")]
     public async Task A_parameter_holds_what_the_body_last_gave_it_however_it_was_assigned(string type, string argument, string value, string expected)
     {
+        await server.NeedsAnyInAsync(type);
         // A scalar function that assigns a vector from a query of a table is created, and every call of it fails (8117), so it gives nothing to compare.
         foreach (var way in Ways.Where(w => !type.StartsWith("vector", StringComparison.Ordinal) || !w.Contains("{0} FROM", StringComparison.Ordinal)))
         {

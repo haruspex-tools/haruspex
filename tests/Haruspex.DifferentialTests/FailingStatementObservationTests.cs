@@ -128,7 +128,9 @@ public class FailingStatementObservationTests(SqlServerFixture server)
             await scratch.ExecuteAsync(batch, token);
         await using var session = await scratch.SessionAsync(token);
 
-        var cases = level < 130 ? [.. Statements, .. Below130] : Statements;
+        var all = level < 130 ? [.. Statements, .. Below130] : Statements;
+        var cases = all.Where(c => server.HasAllIn(c.Before + c.Statement)).ToArray();
+        Assert.Equal(server.Has(ServerFeature.JsonType) ? 0 : 9, all.Length - cases.Length);
         var differences = new List<string>();
         foreach (var inTrigger in new[] { false, true })
         {

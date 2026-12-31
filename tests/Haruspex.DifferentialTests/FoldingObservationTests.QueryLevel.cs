@@ -49,11 +49,11 @@ public partial class FoldingObservationTests
         await using var scratch = await server.ScratchAsync();
         foreach (var batch in HintSchema)
             await scratch.ExecuteAsync(batch, token);
-        foreach (var level in Levels)
+        foreach (var level in server.Levels(Levels))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
             await using var connection = await scratch.OpenAsync(token);
-            foreach (var hinted in Levels)
+            foreach (var hinted in server.Levels(Levels))
             {
                 async Task<string> All(string column, string expression) => string.Join(" ",
                     await Given(connection, $"SELECT {expression} FROM dbo.t AS t OPTION (RECOMPILE, {LevelHint(hinted)})"),
@@ -85,7 +85,7 @@ public partial class FoldingObservationTests
 
         hints.AddRange(TraceFlags.Select(f => $"QUERYTRACEON {f.ToString(CultureInfo.InvariantCulture)}"));
         var changed = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var level in new[] { 140, 150, 170 })
+        foreach (var level in server.Levels(140, 150, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
             await using var connection = await scratch.OpenAsync(token);
@@ -99,10 +99,11 @@ public partial class FoldingObservationTests
             }
         }
 
-        // One stops every query it is given to, and one isn't for this kind of server.
+        // One stops every query it is given to, and one isn't for this kind of server. SQL Server 2022 has neither, and takes the hint for level 170, which it lacks.
+        string[] refused = server.Version == ServerVersion.V2022 ? [] : ["USE HINT('ABORT_QUERY_EXECUTION') error 8778 error 8778", "USE HINT('DISABLE_RESULT_SET_CACHE') error 10715 error 10715"];
         Assert.Equal(
             [
-                "USE HINT('ABORT_QUERY_EXECUTION') error 8778 error 8778", "USE HINT('DISABLE_RESULT_SET_CACHE') error 10715 error 10715", "USE HINT('DISABLE_TSQL_SCALAR_UDF_INLINING')",
+                .. refused, "USE HINT('DISABLE_TSQL_SCALAR_UDF_INLINING')",
                 .. EveryLevel.Select(LevelHint),
             ],
             changed);

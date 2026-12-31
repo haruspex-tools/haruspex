@@ -1,3 +1,4 @@
+using Haruspex.DifferentialTests.Server;
 using Haruspex.Ir;
 
 namespace Haruspex.DifferentialTests;
@@ -127,9 +128,11 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task A_bit_or_base64_call_that_fails_is_an_error_in_a_conversion_a_null_test_and_a_taken_branch()
     {
+        await server.RequireAsync();
+
         // As SQRT (3623) and DECOMPRESS (9826) fail: TRY_CONVERT and TRY_CAST catch only their own conversion, and ISNULL, COALESCE,
         // CASE and IIF read a value that is never there, so the error is what comes back, not NULL or the other value.
-        foreach (var (call, error) in new[] { ("GET_BIT(@v, 99)", 9838), ("SET_BIT(@v, 99)", 9838), ("BASE64_DECODE(@text)", 9803), ("SQRT(@negative)", 3623), ("DECOMPRESS(@bytes)", 9826) })
+        foreach (var (call, error) in new[] { ("GET_BIT(@v, 99)", 9838), ("SET_BIT(@v, 99)", 9838), ("BASE64_DECODE(@text)", server.Refusal(ServerFeature.Base64, 9803)), ("SQRT(@negative)", 3623), ("DECOMPRESS(@bytes)", 9826) })
         {
             foreach (var around in new[]
             {
@@ -145,13 +148,17 @@ public partial class FunctionObservationTests
 
         // A branch that isn't taken doesn't run.
         Assert.Equal(
-            "a,b,c: null,null,null",
-            (await Run([], "DECLARE @v int = 1; SELECT CASE WHEN @v = 2 THEN GET_BIT(@v, 99) END AS a, IIF(@v = 2, SET_BIT(@v, 99), NULL) AS b, CASE WHEN @v = 2 THEN BASE64_DECODE('*') END AS c;")).ToString());
+            "a,b: null,null",
+            (await Run([], "DECLARE @v int = 1; SELECT CASE WHEN @v = 2 THEN GET_BIT(@v, 99) END AS a, IIF(@v = 2, SET_BIT(@v, 99), NULL) AS b;")).ToString());
+        Assert.Equal(
+            server.Has(ServerFeature.Base64) ? "c: null" : $" ! {ServerFeature.Base64.Error}",
+            (await Run([], "DECLARE @v int = 1; SELECT CASE WHEN @v = 2 THEN BASE64_DECODE('*') END AS c;")).ToString());
     }
 
     [Fact]
     public async Task Base64_encode_is_varchar_8000_or_max_past_6000_bytes_and_reads_a_null_flag_as_0()
     {
+        await server.NeedsAsync(ServerFeature.Base64);
         // varbinary(6000) makes 8,000 characters; a longer type, max. Whatever the flag, an int or a bit.
         Assert.Equal(
             "a varchar(8000), b varchar(8000), c varchar(8000), d varchar(max), e varchar(max), f varchar(8000), g varchar(8000)",
@@ -173,6 +180,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Base64_decode_is_varbinary_8000_or_max_and_text_that_is_not_base64_is_an_error()
     {
+        await server.NeedsAsync(ServerFeature.Base64);
         Assert.Equal(
             "a varbinary(8000), b varbinary(8000), c varbinary(max)",
             await Describe($"SELECT BASE64_DECODE(c) AS a, BASE64_DECODE(s) AS b, BASE64_DECODE(vm) AS c FROM {BytesRow}"));
@@ -214,19 +222,22 @@ public partial class FunctionObservationTests
     public async Task The_bit_base64_and_collation_functions_are_there_at_every_compatibility_level()
     {
         const string Calls = """
-            LEFT_SHIFT(1, 1) AS a, RIGHT_SHIFT(1, 1) AS b, BIT_COUNT(1) AS c, GET_BIT(1, 1) AS d, SET_BIT(1, 1) AS e, BASE64_ENCODE(0x01) AS f, BASE64_DECODE('QQ==') AS g,
+            LEFT_SHIFT(1, 1) AS a, RIGHT_SHIFT(1, 1) AS b, BIT_COUNT(1) AS c, GET_BIT(1, 1) AS d, SET_BIT(1, 1) AS e,
             TERTIARY_WEIGHTS('a') AS h, COLLATIONPROPERTY('Latin1_General_100_CI_AS', 'CodePage') AS i
             """;
+        const string Base64 = "SELECT BASE64_ENCODE(0x01) AS f, BASE64_DECODE('QQ==') AS g;";
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        foreach (var level in server.Levels(100, 110, 120, 130, 140, 150, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync($"CREATE OR ALTER PROCEDURE dbo.obs_level AS SELECT {Calls};", token);
-            outcomes.Add($"{level}: {await Outcome(scratch, $"SELECT {Calls};", token)} {await Outcome(scratch, "EXEC dbo.obs_level;", token)}");
+            outcomes.Add($"{level}: {await Outcome(scratch, $"SELECT {Calls};", token)} {await Outcome(scratch, "EXEC dbo.obs_level;", token)} "
+                + $"{await Outcome(scratch, Base64, token)} {await Outcome(scratch, $"CREATE OR ALTER PROCEDURE dbo.obs_base64 AS {Base64}", token)}");
         }
 
-        Assert.Equal(["100: ok ok", "110: ok ok", "120: ok ok", "130: ok ok", "140: ok ok", "150: ok ok", "160: ok ok", "170: ok ok"], outcomes);
+        var base64 = server.Has(ServerFeature.Base64) ? "ok ok" : "195 195";
+        Assert.Equal(server.Levels(100, 110, 120, 130, 140, 150, 160, 170).Select(level => $"{level}: ok ok {base64}"), outcomes);
     }
 }

@@ -75,6 +75,7 @@ public partial class DeclaredRangeObservationTests(SqlServerFixture server)
     [MemberData(nameof(Refused))]
     public async Task Each_value_a_warning_names_fails_the_call_under_the_declared_session_and_not_with_both_options_off(string procedure, string parameter, string witness, int error)
     {
+        await server.RequireAsync();
         var call = Call(procedure, parameter, witness);
         foreach (var session in Declared)
             Assert.Equal($" ! {error}", (await ObservedCall.Run(server, Setup(), session + call)).ToString());
@@ -85,6 +86,7 @@ public partial class DeclaredRangeObservationTests(SqlServerFixture server)
     [MemberData(nameof(Remedied))]
     public async Task The_remedy_in_the_sql_lets_a_number_past_the_range_through_whatever_the_sessions_options(string procedure, string parameter, string witness, string remedy)
     {
+        await server.RequireAsync();
         var call = Call(procedure, parameter, witness);
         foreach (var session in Declared.Append(BothOff))
             Assert.DoesNotContain("!", (await ObservedCall.Run(server, Setup(procedure, remedy), session + call)).ToString(), StringComparison.Ordinal);
@@ -94,11 +96,13 @@ public partial class DeclaredRangeObservationTests(SqlServerFixture server)
         $"EXEC yard.{procedure} {parameter} = N'{witness.Replace("'", "''", StringComparison.Ordinal)}';";
 
     /// <summary>The fixture's schema and procedures, each batch alone; with <paramref name="remedied"/>'s text replaced by <paramref name="remedy"/> when given.</summary>
-    private static string[] Setup(string? remedied = null, string? remedy = null)
+    private string[] Setup(string? remedied = null, string? remedy = null)
     {
         var batches = new List<string> { "CREATE SCHEMA yard;" };
         foreach (var file in Directory.GetFiles(Path.Combine(Folder, "database", "procedures"), "*.sql").Order(StringComparer.Ordinal))
             batches.Add(Path.GetFileNameWithoutExtension(file) == remedied ? remedy ?? "" : File.ReadAllText(file, Encoding.UTF8).Trim());
-        return [.. batches];
+
+        // One procedure of the fixture takes json, which 2022 lacks. The tests here call the others.
+        return [.. batches.Where(server.HasAllIn)];
     }
 }

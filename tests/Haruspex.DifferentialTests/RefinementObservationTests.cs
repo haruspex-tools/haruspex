@@ -355,9 +355,13 @@ public partial class RefinementObservationTests(SqlServerFixture server)
     [InlineData("CREATE TABLE dbo.obs_ne (id int NOT NULL); ALTER TABLE dbo.obs_ne ADD CONSTRAINT pk_obs_ne PRIMARY KEY NONCLUSTERED (id) NOT ENFORCED;")]
     // NOT ENFORCED is Azure Synapse's and Fabric Warehouse's, where the key is never checked. SQL Server refuses it ("'NOT
     // ENFORCED' is not supported in this version of SQL Server"), so a key that says it describes no SQL Server table, and is
-    // read as one that need not hold.
-    public async Task A_key_declared_not_enforced_is_refused(string declaration) =>
-        Assert.Equal(40514, (await Run([], declaration)).Error);
+    // read as one that need not hold. 2022 doesn't read the words, and refuses them as a fault of syntax (156, 102).
+    public async Task A_key_declared_not_enforced_is_refused(string declaration)
+    {
+        await server.RequireAsync();
+        var error = (await Run([], declaration)).Error;
+        Assert.True(server.Version == ServerVersion.V2022 ? error is 156 or 102 : error == 40514, $"error {error}");
+    }
 
     [Theory]
     [InlineData("WITH a AS (SELECT 1 AS x), a AS (SELECT 2 AS y) SELECT * FROM a;")]

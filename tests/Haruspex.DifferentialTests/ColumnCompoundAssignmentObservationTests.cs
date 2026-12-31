@@ -35,7 +35,7 @@ public class ColumnCompoundAssignmentObservationTests(SqlServerFixture server)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        foreach (var level in Levels)
+        foreach (var level in server.Levels([.. Levels]))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await using var connection = await scratch.OpenAsync(token);
@@ -119,14 +119,25 @@ public class ColumnCompoundAssignmentObservationTests(SqlServerFixture server)
             """));
 
         // As + is: the other string kept. || is NULL under either setting.
-        Assert.Equal("s,t,u: a,x,null", await outcome("""
-            CREATE TABLE #c (s varchar(10) NULL, t varchar(10) NULL, u varchar(10) NULL);
-            INSERT INTO #c VALUES (NULL, 'x', NULL);
+        Assert.Equal("s,t: a,x", await outcome("""
+            CREATE TABLE #c (s varchar(10) NULL, t varchar(10) NULL);
+            INSERT INTO #c VALUES (NULL, 'x');
             SET CONCAT_NULL_YIELDS_NULL OFF;
-            UPDATE #c SET s += 'a', t += CAST(NULL AS varchar(1)), u ||= 'a' OUTPUT inserted.s, inserted.t, inserted.u;
+            UPDATE #c SET s += 'a', t += CAST(NULL AS varchar(1)) OUTPUT inserted.s, inserted.t;
             SET CONCAT_NULL_YIELDS_NULL ON;
             DROP TABLE #c;
             """));
+        if (server.Has(ServerFeature.DoubleBarAssignment))
+        {
+            Assert.Equal("u: null", await outcome("""
+                CREATE TABLE #c (u varchar(10) NULL);
+                INSERT INTO #c VALUES (NULL);
+                SET CONCAT_NULL_YIELDS_NULL OFF;
+                UPDATE #c SET u ||= 'a' OUTPUT inserted.u;
+                SET CONCAT_NULL_YIELDS_NULL ON;
+                DROP TABLE #c;
+                """));
+        }
     });
 
     [Fact]
@@ -155,13 +166,15 @@ public class ColumnCompoundAssignmentObservationTests(SqlServerFixture server)
             """));
 
         // max is not cut; || joins strings and binary values.
-        Assert.Equal("m,w,b: 9002,abc,0x0C01", await outcome("""
-            CREATE TABLE #j (m varchar(max) NULL, w varchar(10) NULL, b varbinary(4) NULL);
-            INSERT INTO #j VALUES ('a', 'a', 0x0C);
-            UPDATE #j SET m += REPLICATE(CAST('z' AS varchar(max)), 9000);
-            UPDATE #j SET m ||= 'q', w ||= 'bc', b ||= 0x01 OUTPUT DATALENGTH(inserted.m) AS m, inserted.w, CONVERT(varchar(10), inserted.b, 1) AS b;
-            DROP TABLE #j;
-            """));
+        const string joined = "DROP TABLE IF EXISTS #j; CREATE TABLE #j (m varchar(max) NULL, w varchar(10) NULL, b varbinary(4) NULL); INSERT INTO #j VALUES ('a', 'a', 0x0C);\n";
+        Assert.Equal("m: 9001", await outcome(joined + "UPDATE #j SET m += REPLICATE(CAST('z' AS varchar(max)), 9000) OUTPUT DATALENGTH(inserted.m) AS m;"));
+        if (server.Has(ServerFeature.DoubleBarAssignment))
+        {
+            Assert.Equal("m,w,b: 9002,abc,0x0C01", await outcome(joined + """
+                UPDATE #j SET m += REPLICATE(CAST('z' AS varchar(max)), 9000);
+                UPDATE #j SET m ||= 'q', w ||= 'bc', b ||= 0x01 OUTPUT DATALENGTH(inserted.m) AS m, inserted.w, CONVERT(varchar(10), inserted.b, 1) AS b;
+                """));
+        }
     });
 
     [Fact]
@@ -181,7 +194,7 @@ public class ColumnCompoundAssignmentObservationTests(SqlServerFixture server)
 
         // Refused when the batch is compiled: the pairs &, |, ^, % and || refuse.
         foreach (var refused in RefusedBitwise)
-            Assert.Equal((refused, "402"), (refused, await outcome(table + $"UPDATE #t SET {refused};")));
+            Assert.Equal((refused, server.OrRefused(refused, "402", "")), (refused, await outcome(table + $"UPDATE #t SET {refused};")));
     });
 
     [Fact]
@@ -291,7 +304,7 @@ public class ColumnCompoundAssignmentObservationTests(SqlServerFixture server)
         })
         {
             var created = await outcome($"DROP PROCEDURE IF EXISTS dbo.obs_hold_p;\nEXEC (N'CREATE PROCEDURE dbo.obs_hold_p AS DECLARE @v {variable}; UPDATE dbo.obs_hold SET {assignment.Replace("'", "''", StringComparison.Ordinal)};');");
-            Assert.Equal((variable, assignment, error.ToString(CultureInfo.InvariantCulture)), (variable, assignment, created));
+            Assert.Equal((variable, assignment, server.OrRefused(assignment, error.ToString(CultureInfo.InvariantCulture), "")), (variable, assignment, created));
         }
 
         // A table variable is checked at CREATE too.
@@ -322,7 +335,7 @@ public class ColumnCompoundAssignmentObservationTests(SqlServerFixture server)
         })
         {
             var created = await outcome($"DROP PROCEDURE IF EXISTS dbo.obs_hold_p;\nEXEC (N'CREATE PROCEDURE dbo.obs_hold_p AS DECLARE @v {variable}; UPDATE dbo.obs_hold SET {assignment.Replace("'", "''", StringComparison.Ordinal)};');");
-            Assert.Equal((variable, assignment, ""), (variable, assignment, created));
+            Assert.Equal((variable, assignment, server.OrRefused(assignment, "", "")), (variable, assignment, created));
         }
 
         await outcome("DROP PROCEDURE IF EXISTS dbo.obs_hold_p; DROP TABLE dbo.obs_hold;");

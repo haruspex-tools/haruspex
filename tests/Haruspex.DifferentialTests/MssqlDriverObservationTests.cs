@@ -251,6 +251,7 @@ public partial class MssqlDriverObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_json_output_parameter_fails_the_call_whatever_it_is_bound_as()
     {
+        await server.NeedsAsync(ServerFeature.JsonType);
         // As an xml one does: the mssql module writes no function for a procedure with one that must be given (HAR5206).
         static MssqlDriver.Call Bound(string type, params object[] arguments) =>
             new(type, ParseJson: false, Procedure: "dbo.obs_driver_json_out", Parameters: new Dictionary<string, object?> { ["v"] = new MssqlDriver.OutputValue(new(type, arguments)) });
@@ -545,6 +546,7 @@ public partial class MssqlDriverObservationTests(SqlServerFixture server)
     [InlineData("SELECT CAST(N'{\"id\":1}' AS json) AS doc;", "doc", """{"id":1}""")]
     public async Task Json_in_a_column_of_a_rowset_stays_text_whatever_parse_json_says(string batch, string column, string text)
     {
+        await server.NeedsAnyInAsync(batch);
         var (on, off) = await Both(batch);
 
         foreach (var response in new[] { on, off })

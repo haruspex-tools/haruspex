@@ -120,7 +120,7 @@ public partial class FunctionObservationTests
             return (await ObservedCall.Read(command, errorsAsMessages: false, token)).ToString();
         }
 
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in server.Levels(160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             Assert.Equal($"c,n: {Described},0", await Read(scratch, """
@@ -213,7 +213,7 @@ public partial class FunctionObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        foreach (var level in server.Levels(100, 110, 120, 130, 140, 150, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync(
@@ -227,7 +227,7 @@ public partial class FunctionObservationTests
             outcomes.Add($"{level}: {await Outcome(scratch, "EXEC dbo.obs_files;", token)}");
         }
 
-        Assert.Equal(["100: ok", "110: ok", "120: ok", "130: ok", "140: ok", "150: ok", "160: ok", "170: ok"], outcomes);
+        Assert.Equal(server.Levels(100, 110, 120, 130, 140, 150, 160, 170).Select(level => $"{level}: ok"), outcomes);
     }
 
     // ---- $PARTITION, and the text pointers ------------------------------------------------------------------------------
@@ -310,7 +310,7 @@ public partial class FunctionObservationTests
             INSERT INTO dbo.obs_far VALUES ('a');
             DECLARE @password nvarchar(60) = CONVERT(nvarchar(36), NEWID()) + N'Aa1!';
             EXECUTE (N'CREATE LOGIN obs_far WITH PASSWORD = N''' + @password + N''', CHECK_POLICY = OFF; ALTER SERVER ROLE sysadmin ADD MEMBER obs_far;');
-            EXECUTE sp_addlinkedserver N'elsewhere', N'', N'MSOLEDBSQL', N'localhost', NULL, N'Encrypt=Optional;TrustServerCertificate=Yes';
+            EXECUTE sp_addlinkedserver N'elsewhere', N'', N'MSOLEDBSQL', N'localhost', NULL, N'Encrypt=No;TrustServerCertificate=Yes';
             EXECUTE sp_addlinkedsrvlogin N'elsewhere', N'false', NULL, N'obs_far', @password;
             SELECT IIF(TEXTPTR(x.tn) IS NULL, 'N', 'v') AS pointer FROM dbo.obs_far AS x;
             """,
@@ -345,7 +345,8 @@ public partial class FunctionObservationTests
             ("uniqueidentifier", null, null), ("varbinary(10)", null, null), ("rowversion", 206, null), ("xml", 260, 260), ("sql_variant", 260, 260), ("json", 260, 206),
             ("text", null, 206), ("image", 206, null),
         ];
-        foreach (var (type, name, pointer) in types)
+        await server.RequireAsync();
+        foreach (var (type, name, pointer) in types.Where(t => t.Type != "json" || server.Has(ServerFeature.JsonType)))
         {
             string[] table = [$"CREATE TABLE dbo.obs_typed (v {type} NULL);"];
             Assert.Equal((type, name, pointer), (type,
@@ -362,7 +363,7 @@ public partial class FunctionObservationTests
         await scratch.ExecuteAsync(Pointed, token);
         await scratch.ExecuteAsync(Partitions[0], token);
         var outcomes = new List<string>();
-        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        foreach (var level in server.Levels(100, 110, 120, 130, 140, 150, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await scratch.ExecuteAsync(
@@ -370,7 +371,7 @@ public partial class FunctionObservationTests
             outcomes.Add($"{level}: {await Outcome(scratch, "EXEC dbo.obs_pointers;", token)}");
         }
 
-        Assert.Equal(["100: ok", "110: ok", "120: ok", "130: ok", "140: ok", "150: ok", "160: ok", "170: ok"], outcomes);
+        Assert.Equal(server.Levels(100, 110, 120, 130, 140, 150, 160, 170).Select(level => $"{level}: ok"), outcomes);
     }
 
     // ---- IDENTITY() ---------------------------------------------------------------------------------------------------------
@@ -401,9 +402,9 @@ public partial class FunctionObservationTests
                     """)).ToString());
         }
 
-        // CREATE TABLE … AS SELECT makes the same column.
+        // CREATE TABLE … AS SELECT makes the same column. 2022 doesn't read it.
         Assert.Equal(
-            "type,may_be_null,numbered: int,0,1",
+            server.Has(ServerFeature.TableAsSelect) ? "type,may_be_null,numbered: int,0,1" : " ! 102",
             (await Run(Numbered, """
                 CREATE TABLE #made WITH (DISTRIBUTION = ROUND_ROBIN) AS SELECT IDENTITY(int, 1, 1) AS i, x.a FROM dbo.obs_numbered AS x;
                 SELECT TYPE_NAME(c.system_type_id) AS type, CAST(c.is_nullable AS int) AS may_be_null, CAST(c.is_identity AS int) AS numbered

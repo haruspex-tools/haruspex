@@ -95,6 +95,7 @@ public partial class MssqlFunctionTests
     public async Task JSON_the_function_writes_is_refused_before_the_connection_exactly_where_the_server_refuses_its_text(bool valibot, int level)
     {
         var token = TestContext.Current.CancellationToken;
+        await server.NeedsAsync(ServerFeature.JsonType);
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync(FormattableString.Invariant($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
         await scratch.ExecuteAsync(Schema, token);

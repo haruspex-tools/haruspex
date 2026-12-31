@@ -81,8 +81,11 @@ public partial class ForJsonObservationTests
 
     [Theory]
     [MemberData(nameof(TwoTableQueries))]
-    public async Task An_expression_of_a_kept_form_is_a_column_of_no_table_with_operands_from_one_table_or_both(string from, string option) =>
-        Assert.Equal(AutoPlacement.Flat.Select(e => $"{e}: flat"), await Placed(AutoPlacement.Flat, from, option));
+    public async Task An_expression_of_a_kept_form_is_a_column_of_no_table_with_operands_from_one_table_or_both(string from, string option)
+    {
+        await server.RequireAsync();
+        Assert.Equal(AutoPlacement.Flat.Select(e => $"{e}: {server.OrRefused(e, "flat", "refused ")}"), await Placed(AutoPlacement.Flat, from, option));
+    }
 
     [Theory]
     [MemberData(nameof(ConstantQueries))]
@@ -96,22 +99,34 @@ public partial class ForJsonObservationTests
 
     [Theory]
     [MemberData(nameof(NullQueries))]
-    public async Task Coalesce_of_a_column_that_is_a_null_literal_is_placed_as_its_next_argument(string from) =>
-        Assert.Equal(AutoPlacement.CoalesceOverAConstant.Select(e => $"{e}: column"), await Placed(AutoPlacement.CoalesceOverAConstant, from, ""));
+    public async Task Coalesce_of_a_column_that_is_a_null_literal_is_placed_as_its_next_argument(string from)
+    {
+        await server.RequireAsync();
+        Assert.Equal(AutoPlacement.CoalesceOverAConstant.Select(e => $"{e}: {server.OrRefused(e, "column", "refused ")}"), await Placed(AutoPlacement.CoalesceOverAConstant, from, ""));
+    }
 
     [Fact]
-    public async Task An_aggregate_is_a_column_of_no_table() =>
-        Assert.Equal(AutoPlacement.FlatGrouped.Select(e => $"{e}: flat"), await Placed(AutoPlacement.FlatGrouped, Grouped, ""));
+    public async Task An_aggregate_is_a_column_of_no_table()
+    {
+        await server.RequireAsync();
+        Assert.Equal(AutoPlacement.FlatGrouped.Select(e => $"{e}: {server.OrRefused(e, "flat", "refused ")}"), await Placed(AutoPlacement.FlatGrouped, Grouped, ""));
+    }
 
     [Theory]
     [MemberData(nameof(TwoTableQueries))]
-    public async Task An_expression_the_server_simplifies_to_a_column_is_placed_as_that_column(string from, string option) =>
-        Assert.Equal(AutoPlacement.BecomesTheColumn.Select(e => $"{e}: column"), await Placed(AutoPlacement.BecomesTheColumn, from, option));
+    public async Task An_expression_the_server_simplifies_to_a_column_is_placed_as_that_column(string from, string option)
+    {
+        await server.RequireAsync();
+        Assert.Equal(AutoPlacement.BecomesTheColumn.Select(e => $"{e}: {server.OrRefused(e, "column", "refused ")}"), await Placed(AutoPlacement.BecomesTheColumn, from, option));
+    }
 
     [Theory]
     [MemberData(nameof(TwoTableQueries))]
-    public async Task The_same_forms_are_columns_of_no_table_where_they_change_the_value(string from, string option) =>
-        Assert.Equal(AutoPlacement.FlatButNotKept.Select(e => $"{e}: flat"), await Placed(AutoPlacement.FlatButNotKept, from, option));
+    public async Task The_same_forms_are_columns_of_no_table_where_they_change_the_value(string from, string option)
+    {
+        await server.RequireAsync();
+        Assert.Equal(AutoPlacement.FlatButNotKept.Select(e => $"{e}: {server.OrRefused(e, "flat", "refused ")}"), await Placed(AutoPlacement.FlatButNotKept, from, option));
+    }
 
     [Theory]
     [InlineData("CAST(u.n AS int)", """[{"id":1,"u":[{"z":4}]}]""")]

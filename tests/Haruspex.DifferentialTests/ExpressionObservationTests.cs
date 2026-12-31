@@ -205,13 +205,16 @@ public partial class ExpressionObservationTests(SqlServerFixture server)
         // A NULL style, from a variable or the literal, gives NULL whatever is converted: a date into text, text into text, an int
         // into an int, where the style means nothing, JSON built here and text converted into json. A literal style gives the text.
         Assert.Equal(
-            "a,b,c,d,e,f,g,h,k,l: null,null,null,null,null,null,null,2026-01-02 03:04:05,null,null",
+            "a,b,c,d,e,f,g,h,k: null,null,null,null,null,null,null,2026-01-02 03:04:05,null",
             (await Run("""
                 DECLARE @s int = NULL, @d datetime2(0) = '2026-01-02T03:04:05';
                 SELECT CONVERT(varchar(30), @d, @s) AS a, TRY_CONVERT(varchar(30), @d, @s) AS b, CONVERT(varchar(30), N'x', @s) AS c,
                        CONVERT(int, 5, @s) AS d, TRY_CONVERT(int, 5, @s) AS e, CONVERT(varchar(30), @d, NULL) AS f, CONVERT(varbinary(4), 'ab', NULL) AS g,
-                       CONVERT(varchar(30), @d, 120) AS h, CONVERT(nvarchar(max), (SELECT 1 AS a FOR JSON PATH), @s) AS k, CONVERT(json, (SELECT 1 AS a FOR JSON PATH, WITHOUT_ARRAY_WRAPPER), @s) AS l;
+                       CONVERT(varchar(30), @d, 120) AS h, CONVERT(nvarchar(max), (SELECT 1 AS a FOR JSON PATH), @s) AS k;
                 """)).ToString());
+
+        const string Json = "DECLARE @s int = NULL; SELECT CONVERT(json, (SELECT 1 AS a FOR JSON PATH, WITHOUT_ARRAY_WRAPPER), @s) AS l;";
+        Assert.Equal(server.Has(ServerFeature.JsonType) ? "l: null" : " ! 243", (await Run(Json)).ToString());
     }
 
     [Fact]
@@ -342,12 +345,18 @@ public partial class ExpressionObservationTests(SqlServerFixture server)
         // Each is NULL when an operand is; || even with CONCAT_NULL_YIELDS_NULL off, where + keeps the string. || cuts at 8000
         // bytes without an error.
         Assert.Equal(
-            "a,o,s,n,c,b,plus,l8,l4: null,null,null,null,null,null,a,8000,4000",
+            "a,o,s,n,plus: null,null,null,null,a",
             (await Run("""
                 SET CONCAT_NULL_YIELDS_NULL OFF;
-                DECLARE @i int = NULL, @s nvarchar(5) = NULL, @v varchar(8000) = REPLICATE('a', 8000), @w nvarchar(4000) = REPLICATE(N'b', 4000);
-                SELECT @i & 1 AS a, 1 | @i AS o, 1 << @i AS s, ~@i AS n, N'a' || @s AS c, @s || 1 AS b, N'a' + @s AS plus, LEN(@v || 'x') AS l8, LEN(@w || N'y') AS l4;
+                DECLARE @i int = NULL, @s nvarchar(5) = NULL;
+                SELECT @i & 1 AS a, 1 | @i AS o, 1 << @i AS s, ~@i AS n, N'a' + @s AS plus;
                 """)).ToString());
+        const string Bars = """
+            SET CONCAT_NULL_YIELDS_NULL OFF;
+            DECLARE @s nvarchar(5) = NULL, @v varchar(8000) = REPLICATE('a', 8000), @w nvarchar(4000) = REPLICATE(N'b', 4000);
+            SELECT N'a' || @s AS c, @s || 1 AS b, LEN(@v || 'x') AS l8, LEN(@w || N'y') AS l4;
+            """;
+        Assert.Equal(server.OrRefused(Bars, "c,b,l8,l4: null,null,8000,4000", " ! "), (await Run(Bars)).ToString());
 
         // A string beside an integer is converted to its type: past it, an overflow, NULL under the caller's options (244 by
         // default); not a number, an error either way (245).
@@ -427,9 +436,10 @@ public partial class ExpressionObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Two_bars_join_two_binary_values_as_plus_does_but_are_null_when_either_is_under_any_options()
     {
+        await server.NeedsAsync(ServerFeature.DoubleBar);
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        foreach (var level in server.Levels(100, 110, 120, 130, 140, 150, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await using var connection = await scratch.OpenAsync(token);
@@ -485,7 +495,7 @@ public partial class ExpressionObservationTests(SqlServerFixture server)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        foreach (var level in server.Levels(100, 110, 120, 130, 140, 150, 160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await using var connection = await scratch.OpenAsync(token);

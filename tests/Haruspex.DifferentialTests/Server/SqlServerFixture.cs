@@ -1,10 +1,12 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using DotNet.Testcontainers.Containers;
 using Haruspex.DifferentialTests.Server;
 using Haruspex.DifferentialTests.Validation;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
 using Microsoft.Data.SqlClient;
 using Testcontainers.MsSql;
 
@@ -20,7 +22,7 @@ namespace Haruspex.DifferentialTests.Server;
 /// server comes from, in order (see README.md):
 /// <list type="number">
 /// <item><c>HARUSPEX_TEST_SQLSERVER</c>, a connection string to a server of the developer's own;</item>
-/// <item>a container started by Testcontainers, from the pinned <see cref="Image"/>;</item>
+/// <item>a container started by Testcontainers, from the pinned <see cref="Image"/>, or <see cref="OlderImage"/> where asked for;</item>
 /// <item>neither: every test that needs a server is skipped, saying why, unless
 /// <c>HARUSPEX_REQUIRE_SQLSERVER=1</c> (set in CI) turns the skip into a failure.</item>
 /// </list>
@@ -33,6 +35,13 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// </summary>
     public const string Image =
         "mcr.microsoft.com/mssql/server:2025-CU10-ubuntu-24.04@sha256:245f6b1c8903edae52cb20fa31419cefcde1a49938bb8c3447099011fc871ca3";
+
+    /// <summary>
+    /// SQL Server 2022, pinned the same way, which a run uses only where <c>HARUSPEX_TEST_SQLSERVER_VERSION</c> asks for it
+    /// (<see cref="ServerVersion"/>).
+    /// </summary>
+    public const string OlderImage =
+        "mcr.microsoft.com/mssql/server:2022-latest@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff";
 
     public const string ServerVariable = "HARUSPEX_TEST_SQLSERVER";
     public const string RequireVariable = "HARUSPEX_REQUIRE_SQLSERVER";
@@ -103,7 +112,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
     public SqlServerFixture()
         : this(
             Environment.GetEnvironmentVariable(ServerVariable) is { } given && !string.IsNullOrWhiteSpace(given) ? given : null,
-            _ => new MsSqlBuilder(Image).Build(),
+            _ => new MsSqlBuilder(ServerVersion.Chosen.Image).Build(),
             ContainerStart.Patience,
             c => Task.FromResult(((MsSqlContainer)c).GetConnectionString()),
             Environment.GetEnvironmentVariable(RequireVariable) == "1",
@@ -138,6 +147,9 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
     /// <summary>The developer's own server the fixture was given, or null when it starts a container.</summary>
     internal string? Given { get; }
+
+    /// <summary>The version of the server, which it said itself when it was set up: the developer's own may be another than the one chosen.</summary>
+    public ServerVersion Version { get; private set; } = ServerVersion.Chosen;
 
     /// <summary>The database created for this run.</summary>
     public string Database { get; } = DatabasePrefix + Guid.NewGuid().ToString("N");
@@ -237,6 +249,112 @@ public sealed class SqlServerFixture : IAsyncLifetime
             var log = Interlocked.Exchange(ref startLog, null);
             Assert.Fail($"Setting up the test database failed: {failure}{(described ? Environment.NewLine + StoppedNote : string.Empty)}{(log is null ? string.Empty : Environment.NewLine + log)}");
         }
+    }
+
+    /// <summary>Skips the calling test, naming <paramref name="feature"/>, where the server is of a version that lacks it.</summary>
+    public async Task NeedsAsync(ServerFeature feature)
+    {
+        ArgumentNullException.ThrowIfNull(feature);
+        await RequireAsync().ConfigureAwait(false);
+        SkippedTests.Listed(feature);
+        Assert.SkipUnless(Has(feature), $"SQL Server {Version} lacks {feature}.");
+    }
+
+    /// <summary>Skips the calling test where the server lacks what <paramref name="sql"/> uses (<see cref="ServerFeature.In"/>), such as the type a row of a theory is about.</summary>
+    public async Task NeedsAnyInAsync(string sql)
+    {
+        await RequireAsync().ConfigureAwait(false);
+        if (ServerFeature.In(sql) is { } feature)
+            await NeedsAsync(feature).ConfigureAwait(false);
+    }
+
+    /// <summary>Whether the server has a function of haruspex's catalogue.</summary>
+    public bool Has(BuiltInFunction function)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        return !ServerFeature.Functions.TryGetValue(function.Name, out var feature) || Has(feature);
+    }
+
+    /// <summary>Whether the server has a collation of haruspex's list: 2022 lacks those of version 160, which came with 2025.</summary>
+    public bool HasCollation(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Version != ServerVersion.V2022 || !name.Contains("_160_", StringComparison.Ordinal);
+    }
+
+    /// <summary>Whether the server has everything <paramref name="sql"/> is seen to use (<see cref="ServerFeature.In"/>).</summary>
+    public bool HasAllIn(string sql) => ServerFeature.In(sql) is not { } feature || Has(feature);
+
+    /// <summary>Those of <paramref name="texts"/>, types or statements, that use nothing the server lacks.</summary>
+    public string[] Those(params string[] texts) => [.. texts.Where(HasAllIn)];
+
+    /// <summary>
+    /// Whether <paramref name="sql"/> uses nothing the server lacks, nor any of <paramref name="columns"/> whose type it lacks, which its table is then
+    /// without: a sweep's line that isn't one of those compared.
+    /// </summary>
+    public bool CanRead(string sql, IEnumerable<(string Name, string Type)> columns) =>
+        HasAllIn(sql) && !columns.Any(c => !HasAllIn(c.Type) && Regex.IsMatch(sql, $@"\b{c.Name}\b"));
+
+    /// <summary>
+    /// <paramref name="sql"/> without the columns and the variables of a type the server lacks: tables made for a sweep over every type, which on 2022 is one
+    /// over the types 2022 has.
+    /// </summary>
+    public string WithTypesItHas(string sql) =>
+        Has(ServerFeature.JsonType) ? sql : ServerFeature.OfNewerTypes().Replace(sql, "");
+
+    /// <summary>
+    /// <paramref name="outcome"/>, or, where the server lacks what <paramref name="sql"/> uses, <paramref name="refused"/> with the error that gives. So a line of
+    /// a sweep that needs a newer server is run on the older too, and must be refused there.
+    /// </summary>
+    public string OrRefused(string sql, string outcome, string refused) =>
+        ServerFeature.In(sql) is { } feature && !Has(feature) ? string.Create(CultureInfo.InvariantCulture, $"{refused}{feature.Error}") : outcome;
+
+    /// <summary>
+    /// The error a statement that uses <paramref name="feature"/> gives: <paramref name="error"/>, or, where the server lacks the feature, the one the table
+    /// holds. So a line that needs a feature runs on 2022 too, and must be refused there for that.
+    /// </summary>
+    public int Refusal(ServerFeature feature, int error)
+    {
+        ArgumentNullException.ThrowIfNull(feature);
+        return Has(feature) ? error : feature.Error;
+    }
+
+    /// <summary>Those of <paramref name="levels"/> the server has: a test over a list of levels goes through them all on 2025, and on 2022 leaves out 170.</summary>
+    public IEnumerable<int> Levels(params int[] levels) => levels.Where(level => level <= Version.TopLevel);
+
+    /// <summary>The highest compatibility level the server has, for a test that is written of level 170 and holds below it too.</summary>
+    public async Task<int> TopLevelAsync()
+    {
+        await RequireAsync();
+        return Version.TopLevel;
+    }
+
+    /// <summary>Whether the server has <paramref name="feature"/>, for a test that leaves out a line where it doesn't. Asked once the server is set up.</summary>
+    public bool Has(ServerFeature feature)
+    {
+        ArgumentNullException.ThrowIfNull(feature);
+        return Version != ServerVersion.V2022;
+    }
+
+    /// <summary>
+    /// The runs of <paramref name="fixture"/> that the server can make: all of them on 2025, and on 2022 those of a procedure
+    /// <see cref="OlderFixtures"/> doesn't name. A fixture it can run nothing of skips the calling test.
+    /// </summary>
+    public async Task<IReadOnlyList<ProcedureRun>> RunsAsync(string fixture)
+    {
+        await RequireAsync().ConfigureAwait(false);
+        var all = Runs.All.Where(r => r.Fixture == fixture).ToList();
+        var runs = all.Where(r => OlderFixtures.Runs(Version, r.Procedure)).ToList();
+        Assert.SkipWhen(runs.Count == 0 && all.Count > 0, $"SQL Server {Version} can run nothing of the fixture {fixture}.");
+        return runs;
+    }
+
+    /// <summary>Skips the calling test where the server can't run the procedure of <paramref name="run"/>.</summary>
+    public async Task CanRunAsync(ProcedureRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        await RequireAsync().ConfigureAwait(false);
+        Assert.SkipUnless(OlderFixtures.Runs(Version, run.Procedure), $"SQL Server {Version} can't run {run.Procedure}.");
     }
 
     /// <summary>Runs a procedure once per test run; later calls reuse what it returned.</summary>
@@ -523,6 +641,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
         try
         {
+            Version = await VersionAsync().ConfigureAwait(false);
             RecentLeftovers = await DropLeftoversAsync(DatabasePrefix, TimeSpan.FromDays(1)).ConfigureAwait(false);
 
             // DisposeAsync is not always reached when the process is stopped by SIGTERM (an IDE's stop button,
@@ -536,7 +655,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
             // Committed, and outside any session, because a fixture's batches are retried after failures, which a
             // transaction would not survive. No session can start until this method has ended.
-            await PrepareAsync(ConnectionString).ConfigureAwait(false);
+            await PrepareAsync(ConnectionString, Version).ConfigureAwait(false);
 
             // Last, so the snapshot holds the seed, the reader and the probe. Its sparse files go beside the
             // database's own data files, wherever the server keeps them.
@@ -569,14 +688,27 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// Deploys and seeds every fixture into the database <paramref name="connectionString"/> names, and adds the reader and,
     /// for IsolationTests, a probe: a dbo procedure that writes, which ownership chaining would let the reader run anywhere
     /// but a snapshot. The probe is outside every fixture's schema, so the IR and coverage never see it. The test database and
-    /// every room are made by this one method, so a write session sees what a read session does.
+    /// every room are made by this one method, so a write session sees what a read session does. On 2022 it leaves out what
+    /// <see cref="OlderFixtures"/> names, and fails if the server refuses anything else.
     /// </summary>
-    private static async Task PrepareAsync(string connectionString)
+    private static async Task PrepareAsync(string connectionString, ServerVersion version)
     {
         foreach (var fixture in Fixture.All.Where(f => f.IsDeployed))
         {
-            await Deployer.DeployAsync(connectionString, fixture.Database).ConfigureAwait(false);
-            await Deployer.ExecuteScriptAsync(connectionString, fixture.Seed!).ConfigureAwait(false);
+            var refused = new Dictionary<string, int>(OlderFixtures.RefusedBy(version, fixture.Name));
+            var seeded = !refused.Remove(OlderFixtures.Seed, out var error);
+            await Deployer.DeployAsync(connectionString, fixture.Database, refused).ConfigureAwait(false);
+            try
+            {
+                await Deployer.ExecuteScriptAsync(connectionString, fixture.Seed!).ConfigureAwait(false);
+            }
+            catch (SqlException e) when (!seeded && e.Number == error)
+            {
+                continue;
+            }
+
+            if (!seeded)
+                throw new InvalidOperationException($"The server took the seed of {fixture.Name}, which is listed as refused.");
         }
 
         await using var connection = new SqlConnection(connectionString);
@@ -600,7 +732,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
     {
         var name = DatabasePrefix + Guid.NewGuid().ToString("N");
         await CreateAsync(name).ConfigureAwait(false);
-        await PrepareAsync(Connection(name)).ConfigureAwait(false);
+        await PrepareAsync(Connection(name), Version).ConfigureAwait(false);
         return name;
     }
 
@@ -807,6 +939,18 @@ public sealed class SqlServerFixture : IAsyncLifetime
         await using var command = new SqlCommand(sql, connection);
 #pragma warning restore CA2100
         await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>The version the server says it is, which a run that chose one must be on.</summary>
+    private async Task<ServerVersion> VersionAsync()
+    {
+        await using var connection = new SqlConnection(new SqlConnectionStringBuilder(server) { InitialCatalog = "master" }.ConnectionString);
+        await connection.OpenAsync().ConfigureAwait(false);
+        await using var command = new SqlCommand("SELECT CAST(SERVERPROPERTY('ProductMajorVersion') AS int);", connection);
+        var version = ServerVersion.OfMajor((int)(await command.ExecuteScalarAsync().ConfigureAwait(false))!);
+        return version == ServerVersion.Chosen || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ServerVersion.Variable))
+            ? version
+            : throw new InvalidOperationException($"{ServerVersion.Variable} asks for SQL Server {ServerVersion.Chosen}, and the server given is {version}.");
     }
 
     private const string StoppedNote = "SQL Server's container had stopped. Its log is printed with the first test to report this, and in the run's error output.";

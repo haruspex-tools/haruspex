@@ -123,8 +123,10 @@ public class RefusedRowsetObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_fault_after_a_call_that_goes_unsaid_is_named_unless_another_comes_first()
     {
-        var definitions = Beside.SelectMany(p => Unsaid.Concat(Miscounted).Select(c => p.Replace("{0}", c, StringComparison.Ordinal)))
-            .Concat(Windows.Concat(Beside.Where(p => p.Contains("OVER (ORDER BY (SELECT ABS", StringComparison.Ordinal))).SelectMany(p => Refused.Select(c => p.Replace("{0}", c.Call, StringComparison.Ordinal))))
+        await server.RequireAsync();
+        var unsaid = server.Those(Unsaid);
+        var definitions = Beside.SelectMany(p => unsaid.Concat(server.Those(Miscounted)).Select(c => p.Replace("{0}", c, StringComparison.Ordinal)))
+            .Concat(Windows.Concat(Beside.Where(p => p.Contains("OVER (ORDER BY (SELECT ABS", StringComparison.Ordinal))).SelectMany(p => Refused.Where(c => server.HasAllIn(c.Call)).Select(c => p.Replace("{0}", c.Call, StringComparison.Ordinal))))
             .Select((d, i) => d.Replace("{1}", string.Create(CultureInfo.InvariantCulture, $"m{i}"), StringComparison.Ordinal)).ToList();
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync(Schema, TestContext.Current.CancellationToken);
@@ -148,7 +150,7 @@ public class RefusedRowsetObservationTests(SqlServerFixture server)
         Assert.True(untrue.Count == 0, string.Join('\n', untrue));
 
         // The two places before the call are plain, and no other is. Nor are they beside a call with a wrong number of arguments, whose error is the first of all.
-        Assert.Equal(2 * Unsaid.Length, plain);
+        Assert.Equal(2 * unsaid.Length, plain);
         Assert.Equal(definitions.Count - plain, hedged);
     }
 
@@ -204,7 +206,7 @@ public class RefusedRowsetObservationTests(SqlServerFixture server)
         await using var session = await scratch.SessionAsync(TestContext.Current.CancellationToken);
 
         // A table that isn't there after the call leaves the call refused; nothing is said over a missing name.
-        string[] statements = [.. Unsaid.Select(c => From.Replace("{0}", c, StringComparison.Ordinal)), .. Refused.Select(c => $"SELECT g.id FROM dbo.g AS g CROSS APPLY {c.Call} AS q CROSS JOIN dbo.none AS o;")];
+        string[] statements = [.. server.Those(Unsaid).Select(c => From.Replace("{0}", c, StringComparison.Ordinal)), .. Refused.Where(c => server.HasAllIn(c.Call)).Select(c => $"SELECT g.id FROM dbo.g AS g CROSS APPLY {c.Call} AS q CROSS JOIN dbo.none AS o;")];
         Assert.DoesNotContain(null, await RefusedModules.EachStatement(session, statements, TestContext.Current.CancellationToken));
         Assert.Empty(RefusedModules.Warned(Schema, statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")), 170));
     }

@@ -14,12 +14,15 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
     /// <summary>The types of the CLR that come with the server.</summary>
     private static readonly string[] Clr = ["geography", "geometry", "hierarchyid"];
 
-    private static readonly string[] Types =
+    private static readonly string[] AllTypes =
     [
         "bit", "tinyint", "smallint", "int", "bigint", "decimal(9,2)", "numeric(9,2)", "money", "smallmoney", "float", "real", "char(5)", "varchar(20)", "varchar(max)", "nchar(5)", "nvarchar(20)", "nvarchar(max)",
         "binary(8)", "varbinary(8)", "varbinary(max)", "date", "time(3)", "datetime", "smalldatetime", "datetime2(3)", "datetimeoffset(3)", "uniqueidentifier", "text", "ntext", "image", "xml", "json",
         "sql_variant", "timestamp", "vector(3)", .. Clr,
     ];
+
+    /// <summary>Those of the types above that the server has.</summary>
+    private string[] Types => [.. AllTypes.Where(server.HasAllIn)];
 
     [Theory]
     [InlineData(100)]
@@ -106,6 +109,7 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
     {
         ArgumentNullException.ThrowIfNull(form);
         var token = TestContext.Current.CancellationToken;
+        level = Math.Min(level, await server.TopLevelAsync());
         var table = $"CREATE TABLE dbo.g ({string.Join(", ", Types.Select((t, i) => $"c{i} {t}{(t == "timestamp" ? "" : " NULL")}"))});";
         var pairs = Types.SelectMany((_, a) => Types.Select((_, b) => (To: a, From: b))).ToList();
         var statements = pairs.Select(p => string.Format(CultureInfo.InvariantCulture, form, $"c{p.To}", $"c{p.From}").TrimEnd(';')).ToList();
@@ -142,6 +146,7 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
     [Fact]
     public async Task What_two_values_become_together_is_refused_a_column_only_where_the_server_refuses_it()
     {
+        await server.RequireAsync();
         string[] every =
         [
             "INSERT INTO dbo.k (i) SELECT {0} FROM dbo.g UNION ALL SELECT {1} FROM dbo.g", "INSERT INTO dbo.k (i) SELECT {0} FROM dbo.g UNION SELECT {1} FROM dbo.g",
@@ -160,7 +165,7 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
             "SELECT {0} AS z FROM dbo.g UNION SELECT {1} FROM dbo.g UNION ALL SELECT {2} FROM dbo.g", "SELECT {0} AS z FROM dbo.g UNION ALL (SELECT {1} FROM dbo.g UNION SELECT {2} FROM dbo.g)",
             "INSERT INTO dbo.k (d) SELECT {0} FROM dbo.g UNION ALL SELECT {1} FROM dbo.g UNION ALL SELECT {2} FROM dbo.g", "SELECT COALESCE({0}, {1}, {2}) AS z FROM dbo.g",
         ];
-        string[] around = ["vector(3)", "varchar(20)", "nvarchar(max)", "json", "int", "ntext", "varbinary(8)"];
+        var around = server.Those("vector(3)", "varchar(20)", "nvarchar(max)", "json", "int", "ntext", "varbinary(8)");
         var columns = Types.Select((_, i) => $"c{i}").ToList();
         var few = around.Select(t => columns[Array.IndexOf(Types, t)]).ToList();
         var ranked = Types.Select((t, i) => (Name: columns[i], Unranked: t is "json" or "vector(3)" || Clr.Contains(t))).ToList();
@@ -198,6 +203,7 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
     [InlineData("SELECT ISNULL({0}, {1}) AS z FROM dbo.v")]
     public async Task A_vector_beside_a_string_becomes_the_string_and_beside_json_json_but_isnull_keeps_the_first(string form)
     {
+        await server.NeedsAsync(ServerFeature.VectorType);
         ArgumentNullException.ThrowIfNull(form);
         var isNull = form.Contains("ISNULL", StringComparison.Ordinal);
 

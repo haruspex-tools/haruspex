@@ -324,7 +324,7 @@ public partial class GraphTableObservationTests
 
     /// <summary>
     /// Runs <paramref name="setup"/> in a scratch database, then each of <paramref name="batches"/> alone, at compatibility level 160
-    /// and at 170; asserts the two levels agree and gives what each batch gave.
+    /// and, where the server has it, at 170; asserts the levels agree and gives what each batch gave.
     /// </summary>
     private async Task<string[]> AtBothLevels(string[] setup, string[] batches)
     {
@@ -333,7 +333,7 @@ public partial class GraphTableObservationTests
         foreach (var batch in setup)
             await scratch.ExecuteAsync(batch, token);
         var levels = new List<string[]>();
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in server.Levels(160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             var outcomes = new List<string>();
@@ -342,8 +342,8 @@ public partial class GraphTableObservationTests
             levels.Add([.. outcomes]);
         }
 
-        Assert.Equal(levels[0], levels[1]);
-        return levels[1];
+        Assert.All(levels, level => Assert.Equal(levels[0], level));
+        return levels[^1];
     }
 
     /// <summary>What the server describes each query's first column as (<see cref="DescribedQueries"/>), the same at 160 and 170.</summary>
@@ -354,15 +354,15 @@ public partial class GraphTableObservationTests
         foreach (var batch in setup)
             await scratch.ExecuteAsync(batch, token);
         var levels = new List<string[]>();
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in server.Levels(160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
             await using var session = await scratch.SessionAsync(token);
             levels.Add(await DescribedQueries.DescribeAsync(session, queries));
         }
 
-        Assert.Equal(levels[0], levels[1]);
-        return levels[1];
+        Assert.All(levels, level => Assert.Equal(levels[0], level));
+        return levels[^1];
     }
 
     private static async Task<string> Outcome(ScratchDatabase scratch, string batch, CancellationToken token)

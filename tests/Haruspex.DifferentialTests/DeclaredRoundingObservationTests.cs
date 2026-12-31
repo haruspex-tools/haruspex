@@ -83,6 +83,7 @@ public partial class DeclaredRoundingObservationTests(SqlServerFixture server)
     public async Task Each_number_a_warning_names_is_never_what_the_column_gives_and_is_rounded_without_an_error_by_default(
         string fixture, string schema, string procedure, string parameter, string witness, string type, string sent, string? held)
     {
+        await server.RequireAsync();
         var outcomes = new List<string>();
         foreach (var session in Sessions)
             outcomes.Add((await ObservedCall.Run(server, Setup(fixture, schema), session + Read(schema, procedure, parameter, witness, type, sent))).ToString());
@@ -99,6 +100,7 @@ public partial class DeclaredRoundingObservationTests(SqlServerFixture server)
     public async Task A_number_the_remedy_allows_is_held_whatever_the_sessions_options(
         string fixture, string schema, string procedure, string parameter, string value, string type, string allowed)
     {
+        await server.RequireAsync();
         foreach (var session in Sessions)
             Assert.Equal("v: held", (await ObservedCall.Run(server, Setup(fixture, schema), session + Read(schema, procedure, parameter, value, type, allowed))).ToString());
     }
@@ -110,6 +112,7 @@ public partial class DeclaredRoundingObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_float_column_holds_the_number_a_real_one_rounds()
     {
+        await server.RequireAsync();
         foreach (var session in Sessions)
             Assert.Equal("v: held", (await ObservedCall.Run(server, Setup("scales", "yard"), session + Read("yard", "log_drift", "@gauge", """{"drift":0.1}""", "float", "0.1"))).ToString());
     }
@@ -129,7 +132,7 @@ public partial class DeclaredRoundingObservationTests(SqlServerFixture server)
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
         var seen = new Dictionary<int, List<string>>();
-        foreach (var level in new[] { 160, 170 })
+        foreach (var level in server.Levels(160, 170))
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
             await using var connection = await scratch.OpenAsync(token);
@@ -147,8 +150,8 @@ public partial class DeclaredRoundingObservationTests(SqlServerFixture server)
             }
         }
 
-        Assert.Equal(seen[160], seen[170]);
-        Assert.DoesNotContain(seen[170], s => s.EndsWith(": v: held", StringComparison.Ordinal));
+        Assert.All(seen.Values, s => Assert.Equal(seen[160], s));
+        Assert.DoesNotContain(seen[160], s => s.EndsWith(": v: held", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -172,11 +175,13 @@ public partial class DeclaredRoundingObservationTests(SqlServerFixture server)
     }
 
     /// <summary>A fixture's schema and procedures, each batch alone, without its extended properties.</summary>
-    private static string[] Setup(string fixture, string schema)
+    private string[] Setup(string fixture, string schema)
     {
         var batches = new List<string> { $"CREATE SCHEMA {schema};" };
         foreach (var file in Directory.GetFiles(Path.Combine(RepositoryPaths.Fixtures, fixture, "database", "procedures"), "*.sql").Order(StringComparer.Ordinal))
             batches.AddRange(File.ReadAllText(file, Encoding.UTF8).Split("\nGO\n", StringSplitOptions.TrimEntries).Where(b => !b.Contains("sp_addextendedproperty", StringComparison.Ordinal)));
-        return [.. batches];
+
+        // One procedure of each fixture takes json, which 2022 lacks. The tests here call the others.
+        return [.. batches.Where(server.HasAllIn)];
     }
 }

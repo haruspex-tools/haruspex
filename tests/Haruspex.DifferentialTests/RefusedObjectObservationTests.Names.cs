@@ -12,7 +12,7 @@ public partial class RefusedObjectObservationTests
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await Server.ScratchAsync("Latin1_General_100_CI_AS");
-        await scratch.ExecuteAsync(AtLevel(170), token);
+        await scratch.ExecuteAsync(AtLevel(await Server.TopLevelAsync()), token);
         await scratch.ExecuteAsync("CREATE TABLE dbo.ti (id int IDENTITY NOT NULL); INSERT INTO dbo.ti DEFAULT VALUES; CREATE TABLE dbo.tg (g uniqueidentifier ROWGUIDCOL NOT NULL);", token);
         await using var session = await scratch.SessionAsync(token);
         string[] created =
@@ -122,7 +122,7 @@ public partial class RefusedObjectObservationTests
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await Server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
-        foreach (var level in LowAndHighLevels)
+        foreach (var level in Server.Levels(LowAndHighLevels))
         {
             await scratch.ExecuteAsync(AtLevel(level), token);
             foreach (var create in new[] { "CREATE VIEW dbo.v AS", "CREATE PROCEDURE dbo.p AS" })

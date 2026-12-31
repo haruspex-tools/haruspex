@@ -68,6 +68,7 @@ public class KeyReadTypeObservationTests(SqlServerFixture server)
     [InlineData("json", "")]
     public async Task A_read_is_said_to_take_another_s_values_exactly_where_none_is_lost(string parameter, string options)
     {
+        await server.NeedsAnyInAsync($"DECLARE @p {parameter};");
         await using var database = await server.ScratchAsync();
         await using var connection = await database.OpenAsync(TestContext.Current.CancellationToken);
         for (var t = 0; t < Types.Length; t++)

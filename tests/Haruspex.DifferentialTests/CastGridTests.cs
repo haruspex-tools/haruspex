@@ -9,7 +9,7 @@ namespace Haruspex.DifferentialTests;
 /// </summary>
 public class CastGridTests(SqlServerFixture server)
 {
-    private static readonly string[] Types =
+    private static readonly string[] AllTypes =
     [
         "bit", "tinyint", "smallint", "int", "bigint", "decimal(9,2)", "numeric(9,2)", "money", "smallmoney", "float", "real", "char(5)", "varchar(20)", "varchar(max)", "nchar(5)", "nvarchar(20)", "nvarchar(max)",
         "binary(8)", "varbinary(8)", "varbinary(max)", "date", "time(3)", "datetime", "smalldatetime", "datetime2(3)", "datetimeoffset(3)", "uniqueidentifier", "text", "ntext", "image", "xml", "json",
@@ -30,14 +30,16 @@ public class CastGridTests(SqlServerFixture server)
     public async Task Each_pair_of_types_is_cast_or_refused_as_haruspex_says(int level)
     {
         var token = TestContext.Current.CancellationToken;
-        var table = $"CREATE TABLE dbo.g ({string.Join(", ", Types.Select((t, i) => $"c{i} {t}{(t == "timestamp" ? "" : " NULL")}"))});";
-        (string Written, string Type)[] values = [.. Types.Select((t, i) => ($"c{i}", t)), ("NULL", "NULL")];
+        await server.RequireAsync();
+        var types = server.Those(AllTypes);
+        var table = $"CREATE TABLE dbo.g ({string.Join(", ", types.Select((t, i) => $"c{i} {t}{(t == "timestamp" ? "" : " NULL")}"))});";
+        (string Written, string Type)[] values = [.. types.Select((t, i) => ($"c{i}", t)), ("NULL", "NULL")];
 
         // TRY_CONVERT is no function at 100 (195), whatever it is given.
         var casts = (from form in Forms
                      where level > 100 || !form.StartsWith("TRY_CONVERT", StringComparison.Ordinal)
                      from value in values
-                     from to in Types
+                     from to in types
                      select (Text: string.Format(CultureInfo.InvariantCulture, form, value.Written, to), From: value.Type, To: to)).ToList();
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
@@ -58,6 +60,6 @@ public class CastGridTests(SqlServerFixture server)
         }
 
         Assert.True(differences.Count == 0, $"{differences.Count} of {casts.Count} differ at {level}:\n" + string.Join("\n", differences));
-        Assert.InRange(errors.Count(e => e is null), 1, casts.Count - 1);
+        Assert.InRange(errors.Count(e => e is null), server.Has(ServerFeature.JsonType) ? 3492 : 3372, casts.Count - 1);
     }
 }
