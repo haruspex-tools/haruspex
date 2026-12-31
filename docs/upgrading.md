@@ -216,6 +216,12 @@ examples of what 0.1.0 does, not all of it:
     really written in a later draft, name that one.
   - **In a service's `unlisted`**, in draft 7 or older, what stands beside a `$ref` no longer counts, so a key it lists as `required` may be left out. `const`, or `true` or `false` as a schema, in draft 4 makes the response unknown.
   - **In a dialect haruspex doesn't read**, such as draft 3 or one of your own, the declaration isn't used ([HAR3153](diagnostics/HAR3153.md)). Name the draft the file is written in, or remove `$schema` if that is 2020-12.
+- **A `$ref` in a JSON Schema you declare counts the addresses schemas give themselves** in `$id`, or `id` in draft 4 ([decision 0291](decisions/0291-a-pointer-starts-at-the-nearest-schema-with-an-address.md)). Before, they were ignored.
+  - **A pointer** (`#/$defs/s`) under a schema with its own `$id` starts at that schema, so its type may change. It was read from the file's root.
+  - **Where a `$ref` may name either of two schemas**, the declaration isn't used ([HAR3153](diagnostics/HAR3153.md)). The case you are most likely to meet is a schema in an OpenAPI 3.1 document's `components` that has an `$id`,
+    and `$ref`s that start at `#/components`. Remove the `$id`.
+    Another is a draft 4 schema that a tool generated, where each property has an `id` such as `/properties/a`. A `$ref` to `#/definitions/s` under one names nothing by draft 4's rules. Remove each such `id`.
+  - **In a service's document and its `unlisted`**, a `$ref` with the name of a file makes the response unknown where the same document holds a schema with that address.
 - **A numbered procedure** is read as its number 1 alone, and each other number (`get_order;2`) gives a warning ([HAR1025](diagnostics/HAR1025.md),
   [decision 0213](decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md)).
   - **One whose number 1 isn't in the source** has no function now. It had one with another number's parameters and results. Add the script that creates number 1.

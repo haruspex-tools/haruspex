@@ -24,8 +24,8 @@ namespace Haruspex.Config;
 /// <c>uuid</c>, <c>allOf</c>, <c>anyOf</c>, <c>oneOf</c>, <c>not</c>, <c>if</c>, <c>then</c>, <c>else</c>, and <c>$ref</c> to a
 /// local file or pointer, as <see cref="DeclaredSchema"/> follows it. Annotations are ignored. Any other keyword where it
 /// applies, a <c>$ref</c> with keywords beside it (which older drafts ignore), a keyword written as an older draft writes it
-/// (<c>items</c> as an array, a boolean <c>exclusiveMinimum</c>), or a <c>$id</c> or <c>$anchor</c> below a document's root,
-/// is can't say. So is a keyword the draft doesn't have, and any schema in a dialect haruspex doesn't read. A no from one keyword is a no whatever the others say, since a schema's keywords all must hold.
+/// (<c>items</c> as an array, a boolean <c>exclusiveMinimum</c>), or an <c>$anchor</c>,
+/// is can't say. So is a reference <see cref="DeclaredSchema"/> isn't sure of, which an address may give another meaning (<see cref="SchemaHome"/>). So is a keyword the draft doesn't have, and any schema in a dialect haruspex doesn't read. A no from one keyword is a no whatever the others say, since a schema's keywords all must hold.
 /// </para>
 /// <para>
 /// A keyword constrains only values of the type it is written for (<c>minLength</c> a string, <c>properties</c> an object), as
@@ -43,7 +43,7 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
 
     private static readonly HashSet<string> Annotations = new(StringComparer.Ordinal)
     {
-        "$schema", "$comment", "$defs", "definitions", "title", "description", "examples", "default", "deprecated", "readOnly", "writeOnly",
+        "$schema", "$id", "$comment", "$defs", "definitions", "title", "description", "examples", "default", "deprecated", "readOnly", "writeOnly",
     };
 
     /// <summary>The keywords that constrain only a value of one type, with that type; a keyword not listed applies to every value.</summary>
@@ -91,21 +91,38 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
     {
         ArgumentNullException.ThrowIfNull(json);
         return ConfigJson.Parse(Encoding.UTF8.GetBytes(json), "<value>") is Succeeded<JsonValue> { Value: var value }
-            ? new Walk(this).At(Root, Start, Pointer, value)
+            ? new Walk(this).At(Root, Start, SchemaHome.Of(Start), Pointer, value)
             : null;
     }
 
     /// <summary>One question asked: the references followed, with the value each was followed for, so a cycle is seen.</summary>
     private sealed class Walk(DeclaredSchemaCheck check)
     {
-        /// <summary>The document a schema is in, and the draft it is read by.</summary>
-        private readonly record struct Scope(SchemaDocument Document, SchemaDraft Draft);
+        /// <summary>The document a schema is in, the draft it is read by, and the schema a pointer in it starts at.</summary>
+        private readonly record struct Scope(SchemaDocument Document, SchemaDraft Draft, SchemaHome Home);
 
-        private readonly List<(string Target, JsonValue Value)> following = [];
+        private readonly List<(JsonValue Target, JsonValue Value)> following = [];
 
-        /// <summary>The verdict of the schema <paramref name="pointer"/> names in <paramref name="document"/>.</summary>
-        public bool? At(JsonValue schema, SchemaDocument document, string pointer, JsonValue value) =>
-            SchemaDialects.Around(document.Root, pointer) is (var draft, null) ? Check(schema, new Scope(document, draft), value) : null;
+        private readonly Dictionary<JsonValue, SchemaAddresses> addresses = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>The verdict of the schema <paramref name="pointer"/> names from <paramref name="from"/> in <paramref name="document"/>.</summary>
+        public bool? At(JsonValue schema, SchemaDocument document, SchemaHome from, string pointer, JsonValue value) =>
+            SchemaDialects.Around(document, from, pointer) is (var draft, null, var home) ? Check(schema, new Scope(document, draft, home), value) : null;
+
+        /// <summary>The scope of what is in <paramref name="schema"/>, itself included, once its own draft is <paramref name="draft"/>.</summary>
+        private static Scope In(JsonObjectValue schema, Scope scope, SchemaDraft draft) =>
+            scope with
+            {
+                Draft = draft,
+                Home = ReferenceEquals(schema, scope.Document.Root) || !SchemaDialects.HasAddresses(scope.Document.Root) ? scope.Home : scope.Home.In(schema, "", draft, known: true),
+            };
+
+        private SchemaAddresses Addresses(SchemaDocument document)
+        {
+            if (!addresses.TryGetValue(document.Root, out var known))
+                addresses[document.Root] = known = new SchemaAddresses(document.Root, document.File);
+            return known;
+        }
 
         private bool? Check(JsonValue schema, Scope scope, JsonValue value) => schema switch
         {
@@ -113,7 +130,7 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             JsonOtherValue { Kind: JsonTokenType.True or JsonTokenType.False } when !SchemaDialects.HasBooleans(scope.Draft) => null,
             JsonOtherValue { Kind: JsonTokenType.True } => true,
             JsonOtherValue { Kind: JsonTokenType.False } => false,
-            JsonObjectValue keywords => SchemaDialects.Of(keywords, scope.Draft) is { } own ? Keywords(keywords, scope with { Draft = own }, value) : null,
+            JsonObjectValue keywords => SchemaDialects.Of(keywords, scope.Draft) is { } own ? Keywords(keywords, In(keywords, scope, own), value) : null,
             _ => null,
         };
 
@@ -133,9 +150,7 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             {
                 if (Annotations.Contains(name) || (Applies.TryGetValue(name, out var type) && type != kind))
                     continue;
-
-                // A document's own $id names it; below its root, a $id or $anchor changes what a reference resolves to.
-                if (name == "$id" && ReferenceEquals(schema, scope.Document.Root))
+                if (name == "id" && scope.Draft == SchemaDraft.Draft4)
                     continue;
                 results.Add(Keyword(name, member.Value, members, scope, value));
             }
@@ -188,34 +203,30 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
         {
             if (reference.Value is not JsonStringValue { Value: var target })
                 return null;
-            var document = scope.Document;
-            var hash = target.IndexOf('#', StringComparison.Ordinal);
-            var location = hash < 0 ? target : target[..hash];
-            var fragment = hash < 0 ? "" : target[(hash + 1)..];
+            var (location, fragment) = SchemaAddresses.Split(target);
             if (DeclaredSchema.IsRemote(location))
                 return null;
-            var into = document;
+            var (into, from) = (scope.Document, scope.Home);
             if (location.Length > 0)
             {
-                // A document with a $id resolves a relative reference against that, not its file, so it is can't say.
-                if (Members(document.Root).ContainsKey("$id"))
+                // A document with an address of its own resolves a relative reference against that, not its file, so it is can't say.
+                if (from.Inside || (into.Root is JsonObjectValue root && SchemaAddresses.Keyword(root, SchemaDialects.Of(root, SchemaDraft.Draft202012) ?? scope.Draft) is not null))
                     return null;
-                var file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(document.File) ?? "", Uri.UnescapeDataString(location)));
-                if (check.Documents.GetValueOrDefault(file) is not { } loaded)
+                var file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(into.File) ?? "", Uri.UnescapeDataString(location)));
+                if (Addresses(into).Holds(location, file == into.File) || check.Documents.GetValueOrDefault(file) is not { } loaded)
                     return null;
-                into = loaded;
+                (into, from) = (loaded, SchemaHome.Of(loaded));
             }
 
             // A fragment that isn't a pointer names an anchor ($anchor), which isn't followed.
-            if (JsonPointer.Resolve(into.Root, into.RootPath, fragment) is not var (schema, _))
+            if (from.Doubt is not null || Addresses(into).Shared(from.Address) || JsonPointer.Resolve(from.Value, "", fragment) is not var (schema, _))
                 return null;
-            var key = into.File + "#" + fragment;
-            if (following.Any(f => f.Target == key && ReferenceEquals(f.Value, value)))
+            if (following.Any(f => ReferenceEquals(f.Target, schema) && ReferenceEquals(f.Value, value)))
                 return null;
-            following.Add((key, value));
+            following.Add((schema, value));
             try
             {
-                return At(schema, into, Uri.UnescapeDataString(fragment), value);
+                return At(schema, into, from, Uri.UnescapeDataString(fragment), value);
             }
             finally
             {

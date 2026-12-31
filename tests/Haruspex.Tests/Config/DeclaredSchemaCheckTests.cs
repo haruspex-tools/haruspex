@@ -178,7 +178,7 @@ public class DeclaredSchemaCheckTests
     [InlineData("""{ "type": "object", "x-widget": "lines" }""", "{}", null)]
     [InlineData("""{ "type": "array", "items": [{ "type": "string" }] }""", """["a"]""", null)]
     [InlineData("""{ "type": "number", "exclusiveMinimum": true }""", "1", null)]
-    [InlineData("""{ "type": "object", "properties": { "a": { "$id": "a", "type": "string" } } }""", """{ "a": "x" }""", null)]
+    [InlineData("""{ "type": "object", "properties": { "a": { "$id": "a", "type": "string" } } }""", """{ "a": "x" }""", true)]
     public void A_keyword_it_does_not_check_is_can_t_say_only_for_the_values_it_applies_to(string schema, string value, bool? expected) =>
         Assert.Equal(expected, Allows(schema, value));
 

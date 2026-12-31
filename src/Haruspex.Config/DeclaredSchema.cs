@@ -63,10 +63,16 @@ internal sealed class DeclaredSchema
     private readonly (JsonValue Value, string Path) top;
 
     /// <summary>The references being followed, innermost on top, each with the document its target is in.</summary>
-    private readonly Stack<(string Target, SchemaDocument Document)> refs = new();
+    private readonly Stack<(JsonValue Target, SchemaDocument Document)> refs = new();
+
+    /// <summary>The addresses of each file's schemas, by the file's root.</summary>
+    private readonly Dictionary<JsonValue, SchemaAddresses> addresses = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The draft the schema being read is in, by the nearest <c>$schema</c> around it.</summary>
     private SchemaDraft draft;
+
+    /// <summary>The schema a pointer written there starts at.</summary>
+    private SchemaHome home;
 
     /// <summary>The files read for this declaration, by full path: the one it starts in, and each a reference reached.</summary>
     private readonly SortedSet<string> read = new(StringComparer.Ordinal);
@@ -89,7 +95,8 @@ internal sealed class DeclaredSchema
         this.column = column;
         this.define = define;
         read.Add(start.File);
-        draft = Around(start, pointer) ?? default;
+        home = SchemaHome.Of(start);
+        Around(start, home, pointer);
     }
 
     /// <summary>The schema of a procedure's declared results, read from <paramref name="start"/>.</summary>
@@ -143,7 +150,7 @@ internal sealed class DeclaredSchema
     public IrResult? Rowset(int index)
     {
         var irPath = $"results[{index.ToString(CultureInfo.InvariantCulture)}][]";
-        var (pushed, outer) = (refs.Count, draft);
+        var (pushed, outer) = (refs.Count, (draft, home));
         try
         {
             return Row(start.Root, start.RootPath, irPath);
@@ -296,7 +303,7 @@ internal sealed class DeclaredSchema
     {
         // The target of a $ref stays on the stack while its definition is read, so a definition that refers to itself, at any depth, is
         // found rather than followed for ever, and a reference inside it is read in its own document, by its own draft.
-        var (pushed, outer) = (refs.Count, draft);
+        var (pushed, outer) = (refs.Count, (draft, home));
         try
         {
             return value is not JsonObjectValue entered || Enter(entered, at) ? Entered(value, at, irPath) : null;
@@ -308,14 +315,16 @@ internal sealed class DeclaredSchema
     }
 
     /// <summary>
-    /// Reads what follows by the draft <paramref name="schema"/> names in its own <c>$schema</c>, if any; false when it names a dialect
-    /// haruspex doesn't read (reported).
+    /// Reads what follows by the draft <paramref name="schema"/> names in its own <c>$schema</c>, if any, and from its own address; false
+    /// when it names a dialect haruspex doesn't read (reported).
     /// </summary>
     private bool Enter(JsonObjectValue schema, string at)
     {
         if (SchemaDialects.Of(schema, draft) is { } own)
         {
             draft = own;
+            if (!ReferenceEquals(schema, Current.Root) && SchemaDialects.HasAddresses(Current.Root))
+                home = home.In(schema, at, draft, known: true);
             return true;
         }
 
@@ -323,33 +332,53 @@ internal sealed class DeclaredSchema
         return false;
     }
 
-    /// <summary>Back to the draft and the references as they were before a schema was entered.</summary>
-    private void Leave(int references, SchemaDraft outer)
+    /// <summary>Back to the draft, the home and the references as they were before a schema was entered.</summary>
+    private void Leave(int references, (SchemaDraft Draft, SchemaHome Home) outer)
     {
         while (refs.Count > references)
             refs.Pop();
-        draft = outer;
+        (draft, home) = outer;
     }
 
-    /// <summary>The draft around what <paramref name="pointer"/> names in <paramref name="document"/>, percent-decoded; null for one haruspex doesn't read (reported).</summary>
-    private SchemaDraft? Around(SchemaDocument document, string pointer)
+    /// <summary>
+    /// Reads what follows by the draft and the home of what <paramref name="pointer"/>, percent-decoded, names from
+    /// <paramref name="from"/> in <paramref name="document"/>; false where that is in a dialect haruspex doesn't read (reported).
+    /// </summary>
+    private bool Around(SchemaDocument document, SchemaHome from, string pointer)
     {
-        var (around, unread) = SchemaDialects.Around(document.Root, pointer);
-        if (unread is null)
-            return around;
-        NotRead(document, unread, JsonPointer.Resolve(document.Root, document.RootPath, unread.Pointer)?.Path ?? document.RootPath);
-        return null;
+        var (around, unread, nearest) = SchemaDialects.Around(document, from, pointer);
+        if (unread is not null)
+        {
+            NotRead(document, unread, JsonPointer.Resolve(from.Value, from.Path, unread.Pointer)?.Path ?? from.Path);
+            return false;
+        }
+
+        (draft, home) = (around, nearest);
+        return true;
     }
 
     /// <summary>Marks the declaration unread, and says so where the dialect is named, once.</summary>
-    private void NotRead(SchemaDocument document, SchemaDialects.Unread unread, string at)
-    {
-        Unread ??= $"{files.Relative(document.File)} names {unread.Dialect} in $schema, a dialect of JSON Schema haruspex doesn't read";
-        var problem = ConfigCodes.UnreadDialect.At(
+    private void NotRead(SchemaDocument document, SchemaDialects.Unread unread, string at) =>
+        NotRead(
             new JsonLocation(document.File, Child(at, "$schema"), unread.Keyword.Line, unread.Keyword.Column),
+            $"names {unread.Dialect} in $schema, a dialect of JSON Schema haruspex doesn't read",
             $"names {unread.Dialect}, a dialect of JSON Schema haruspex doesn't read, so the declaration that reaches it isn't used. It reads {SchemaDialects.All}. Name the draft the schema is written in; without \"$schema\" it is read as 2020-12.");
+
+    /// <summary>Marks the declaration unread, for the reason <paramref name="why"/>, which follows the file's name, and reports <paramref name="message"/> once.</summary>
+    private void NotRead(JsonLocation location, string why, string message)
+    {
+        Unread ??= $"{files.Relative(location.File)} {why}";
+        var problem = ConfigCodes.UnreadDialect.At(location, message);
         if (!problems.Contains(problem))
             problems.Add(problem);
+    }
+
+    /// <summary>The addresses of the schemas in <paramref name="document"/>.</summary>
+    private SchemaAddresses Addresses(SchemaDocument document)
+    {
+        if (!addresses.TryGetValue(document.Root, out var known))
+            addresses[document.Root] = known = new SchemaAddresses(document.Root, document.File);
+        return known;
     }
 
     /// <summary><see cref="Node"/>'s schema, read by <see cref="draft"/>.</summary>
@@ -398,7 +427,7 @@ internal sealed class DeclaredSchema
         // No type is any JSON, as {} is; a keyword that constrains one type then constrains nothing the generated schema checks.
         if (types.Count == 0)
         {
-            foreach (var member in schema.Members.Where(m => !Annotations.Contains(m.Name)))
+            foreach (var member in schema.Members.Where(m => !Annotates(m.Name)))
                 Report(ConfigCodes.UncheckedKeyword, member, Child(at, member.Name), "applies only to the type it is written for, and this schema gives no \"type\": the value may be any JSON, so the generated schema does not check it.");
             return (new IrAnyJson(), false);
         }
@@ -526,7 +555,7 @@ internal sealed class DeclaredSchema
     private (IrType Type, bool Nullable)? Union(JsonObjectValue schema, string at, string irPath)
     {
         var keyword = schema.Members.Any(m => m.Name == "anyOf") ? "anyOf" : "oneOf";
-        foreach (var member in schema.Members.Where(m => !Annotations.Contains(m.Name) && m.Name != keyword))
+        foreach (var member in schema.Members.Where(m => !Annotates(m.Name) && m.Name != keyword))
             Report(ConfigCodes.UncheckedKeyword, member, Child(at, member.Name), $"is not checked beside \"{keyword}\", whose branches the generated schema checks alone.");
         var branches = Members(schema)[keyword];
         var branchesPath = Child(at, keyword);
@@ -544,7 +573,7 @@ internal sealed class DeclaredSchema
             var branchPath = ConfigPath.Index(branchesPath, i);
 
             // A branch of null alone, as a nullable value's schema is often written, makes the union nullable and adds no variant.
-            if (branch is JsonObjectValue only && SchemaDialects.Of(only, draft) is not null && Types(only, branchPath) is ["null"] && only.Members.All(m => m.Name == "type" || Annotations.Contains(m.Name)))
+            if (branch is JsonObjectValue only && SchemaDialects.Of(only, draft) is not null && Types(only, branchPath) is ["null"] && only.Members.All(m => m.Name == "type" || Annotates(m.Name)))
             {
                 nullable = true;
                 continue;
@@ -586,7 +615,7 @@ internal sealed class DeclaredSchema
         if (types is null)
             return null;
         var step = StepOf(members);
-        foreach (var member in schema.Members.Where(m => !Annotations.Contains(m.Name) && m.Name is not ("enum" or "const" or "type" or "format") && !(m.Name == "multipleOf" && step is not null)))
+        foreach (var member in schema.Members.Where(m => !Annotates(m.Name) && m.Name is not ("enum" or "const" or "type" or "format") && !(m.Name == "multipleOf" && step is not null)))
             Report(ConfigCodes.UncheckedKeyword, member, Child(at, member.Name), $"is not checked beside \"{keyword}\", whose values the generated schema checks.");
 
         var strings = new List<IrValue>();
@@ -856,12 +885,15 @@ internal sealed class DeclaredSchema
     /// </summary>
     private const int MostStepPlaces = 1000;
 
+    /// <summary>Whether a keyword refuses no value: an annotation, or a schema's address, which is <c>id</c> in draft 4.</summary>
+    private bool Annotates(string keyword) => Annotations.Contains(keyword) || (keyword == "id" && draft == SchemaDraft.Draft4);
+
     /// <summary>Warns of each keyword that is neither read nor an annotation: it is not checked.</summary>
     private void Keywords(JsonObjectValue schema, string at)
     {
         foreach (var member in schema.Members)
         {
-            if (Annotations.Contains(member.Name) || Read.Contains(member.Name) || (bounds && Bounds.Contains(member.Name)))
+            if (Annotates(member.Name) || Read.Contains(member.Name) || (bounds && Bounds.Contains(member.Name)))
                 continue;
             if (bounds && member.Name == "multipleOf")
             {
@@ -891,47 +923,63 @@ internal sealed class DeclaredSchema
             return null;
         }
 
-        foreach (var sibling in schema.Members.Where(m => m.Name != "$ref" && !Annotations.Contains(m.Name)))
+        foreach (var sibling in schema.Members.Where(m => m.Name != "$ref" && !Annotates(m.Name)))
             Report(ConfigCodes.IgnoredBesideReference, sibling, Child(path, sibling.Name), "is ignored beside \"$ref\".");
 
-        var hash = target.IndexOf('#', StringComparison.Ordinal);
-        var location = hash < 0 ? target : target[..hash];
-        var fragment = hash < 0 ? "" : target[(hash + 1)..];
+        var (location, fragment) = SchemaAddresses.Split(target);
         if (IsRemote(location))
         {
             Report(ConfigCodes.ForeignReference, reference.Value, refPath, Remote(location));
             return null;
         }
 
-        var document = Current;
+        var (document, from) = (Current, home);
+        var at = new JsonLocation(document.File, refPath, reference.Value.Line, reference.Value.Column);
         if (location.Length > 0)
         {
+            var folder = Path.GetDirectoryName(document.File) ?? "";
+            var name = Uri.UnescapeDataString(location);
+            if (from.Inside)
+                return Doubtful(at, target, $" from a schema with an address of its own (\"{SchemaAddresses.Name(from.Draft)}\"), which a file is found from", "Remove that address, or write the schema where the reference is.");
+            if (!SharePath.Is(name) && Addresses(document).Holds(location, Path.GetFullPath(Path.Combine(folder, name)) == Path.GetFullPath(document.File)))
+                return Doubtful(at, target, ", which is the address of a schema in the same file too", "Refer to that schema by a pointer, such as #/$defs/person, or give the file another name.");
+
             // Relative to the folder of the document it is written in: a schema file's, or the config file's.
-            var at = new JsonLocation(document.File, refPath, reference.Value.Line, reference.Value.Column);
-            if (files.Load(Path.GetDirectoryName(document.File) ?? "", Uri.UnescapeDataString(location), at, location, byUser: false) is not { } loaded)
+            if (files.Load(folder, name, at, location, byUser: false) is not { } loaded)
                 return null;
             read.Add(loaded.File);
-            document = loaded;
+            (document, from) = (loaded, SchemaHome.Of(loaded));
         }
 
-        if (JsonPointer.Resolve(document.Root, document.RootPath, fragment) is not var (value, valuePath))
+        if (from.Doubt is { } doubt)
+            return Doubtful(at, target, $" from {doubt}, so where the pointer starts isn't sure", "Correct or remove it.");
+        if (JsonPointer.Resolve(from.Value, from.Path, fragment) is not var (value, valuePath))
         {
+            if (from.Inside && JsonPointer.Resolve(document.Root, document.RootPath, fragment) is not null)
+                return Doubtful(at, target, $" from a schema with an address of its own (\"{SchemaAddresses.Name(from.Draft)}\"), where a pointer starts, and names nothing there, though it does from the file's root", "Remove that address, or write the pointer from that schema.");
             Report(ConfigCodes.MissingReference, reference.Value, refPath, $"refers to \"{target}\", which names nothing: a fragment is a JSON Pointer, such as #/$defs/person.");
             return null;
         }
 
-        var key = document.File + "\n" + document.RootPath + "#" + fragment;
-        if (refs.Any(r => r.Target == key))
+        if (Addresses(document).Shared(from.Address))
+            return Doubtful(at, target, " from an address two schemas of the file have, so where the pointer starts isn't sure", "Give each schema an address of its own, or none.");
+        if (refs.Any(r => ReferenceEquals(r.Target, value)))
         {
             Report(ConfigCodes.RecursiveSchema, reference.Value, refPath, $"refers to \"{target}\" inside itself: a recursive schema is not supported yet.");
             return null;
         }
 
-        if (Around(document, Uri.UnescapeDataString(fragment)) is not { } around)
+        if (!Around(document, from, Uri.UnescapeDataString(fragment)))
             return null;
-        draft = around;
-        refs.Push((key, document));
+        refs.Push((value, document));
         return (value, valuePath);
+    }
+
+    /// <summary>Marks the declaration unread at a reference that may name either of two schemas, or none (reported). Always null.</summary>
+    private (JsonValue Value, string Path)? Doubtful(JsonLocation at, string target, string why, string remedy)
+    {
+        NotRead(at, $"refers to \"{target}\"{why}", $"refers to \"{target}\"{why}. haruspex doesn't choose, so the declaration that reaches it isn't used. {remedy}");
+        return null;
     }
 
     /// <summary>Whether a schema's location names something other than a local file: a URL of the network.</summary>

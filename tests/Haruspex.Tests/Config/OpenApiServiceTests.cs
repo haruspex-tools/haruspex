@@ -207,6 +207,45 @@ public class OpenApiServiceTests
     }
 
     [Theory]
+    [InlineData("""{ "$defs": { "x": { "$id": "error.json", "type": "object" } }, "$ref": "error.json" }""", "the address of a schema in the same file too")]
+    [InlineData("""{ "$id": "https://plans.example/gateway.json", "$defs": { "x": { "$id": "https://plans.example/error.json" } }, "$ref": "error.json" }""", "the address of a schema in the same file too")]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "definitions": { "x": { "id": "error.json" } }, "$ref": "error.json" }""", "the address of a schema in the same file too")]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "definitions": { "s": { "type": "string" }, "in": { "id": "in.json", "definitions": { "s": { "type": "number" }, "w": { "$ref": "#/definitions/s" } } } }, "$ref": "#/definitions/in/definitions/w" }""", "\"id\"")]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "type": "object", "properties": { "code": { "id": "in.json", "type": "string" } } }""", "\"id\"")]
+    public void Unlisted_that_a_schema_s_own_address_makes_unsure_is_unknown(string schema, string why)
+    {
+        var declared = Unlisted(schema, ("error.json", """{ "type": "object", "properties": { "code": { "type": "string" } } }"""));
+
+        Assert.Contains(why, declared.Unknown, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "id": "https://plans.example/gateway.json", "type": "object", "properties": { "code": { "type": "string" } } }""")]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "definitions": { "s": { "type": "string" } }, "type": "object", "properties": { "code": { "id": "in.json", "$ref": "#/definitions/s" } } }""")]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "definitions": { "s": { "type": "string" } }, "type": "object", "properties": { "code": { "$id": "in.json", "type": "string" } } }""")]
+    [InlineData("""{ "$id": "https://plans.example/gateway.json", "$ref": "error.json" }""")]
+    public void Unlisted_whose_addresses_leave_no_doubt_is_read(string schema)
+    {
+        var declared = Unlisted(schema, ("error.json", """{ "type": "object", "properties": { "code": { "type": "string" } } }"""));
+
+        Assert.Null(declared.Unknown);
+        Assert.Equal(IrScalarKind.String, Assert.IsType<IrScalar>(Code(declared).Type).Kind);
+    }
+
+    [Theory]
+    [InlineData("3.1.0", true)]
+    [InlineData("3.0.3", false)]
+    public void A_file_named_by_the_address_of_a_schema_the_document_holds_is_not_read_in_3_1(string version, bool unknown)
+    {
+        using var dir = new TempDirectory();
+        dir.File("openapi/plan.json", """{ "type": "object" }""");
+
+        var declared = Operation(dir, Answering("""{ "$ref": "plan.json" }""", version, """{ "Held": { "$id": "plan.json", "type": "string" } }"""));
+
+        Assert.Equal(unknown, declared.Unknown?.Contains("the address of a schema in the same file too", StringComparison.Ordinal) ?? false);
+    }
+
+    [Theory]
     [InlineData("204")]
     [InlineData("205")]
     [InlineData("304")]

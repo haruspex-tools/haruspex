@@ -45,7 +45,7 @@ internal static class SchemaDialects
     }
 
     /// <summary>What a value on a pointer's way is, as far as its place says.</summary>
-    private enum Held
+    public enum Held
     {
         /// <summary>A schema: its <c>$schema</c> names its dialect.</summary>
         Schema,
@@ -86,6 +86,16 @@ internal static class SchemaDialects
     public static SchemaDraft? Of(JsonObjectValue schema, SchemaDraft around) =>
         schema.Members.LastOrDefault(m => m.Name == "$schema") is { } keyword ? OfUri(keyword.Value) : around;
 
+    /// <summary>What a document's root is: a schema, or an OpenAPI document, which is none and whose <c>$schema</c> is an editor's.</summary>
+    public static Held HeldAtRoot(JsonValue root) => IsOpenApi(root) ? Held.Unknown : Held.Schema;
+
+    /// <summary>Whether a schema in the document <paramref name="root"/> can give itself an address: OpenAPI's can from 3.1 on, whose schemas are JSON Schema's.</summary>
+    public static bool HasAddresses(JsonValue root) =>
+        !IsOpenApi(root) || ((JsonObjectValue)root).Members.Any(m => m is { Name: "openapi", Value: JsonStringValue { Value: var version } } && !version.StartsWith("3.0.", StringComparison.Ordinal));
+
+    private static bool IsOpenApi(JsonValue root) =>
+        root is JsonObjectValue document && document.Members.Any(m => m.Name is "openapi" or "swagger" && m.Value is JsonStringValue);
+
     /// <summary>
     /// The draft around the value <paramref name="pointer"/> names in a document, that value's own <c>$schema</c> left out; or the
     /// <c>$schema</c> around it haruspex doesn't read.
@@ -94,30 +104,52 @@ internal static class SchemaDialects
     /// <param name="pointer">A JSON Pointer that names a value there, percent-decoded.</param>
     public static (SchemaDraft Draft, Unread? Unread) Around(JsonValue root, string pointer)
     {
-        var (draft, unread) = (SchemaDraft.Draft202012, (Unread?)null);
-        if (pointer.Length == 0)
-            return (draft, unread);
+        var (draft, unread, _) = Around(root, null, pointer);
+        return (draft, unread);
+    }
 
-        // An OpenAPI document is no schema, and its $schema is an editor's.
-        var openApi = root is JsonObjectValue document && document.Members.Any(m => m.Name is "openapi" or "swagger" && m.Value is JsonStringValue);
-        var (value, held, at) = (root, openApi ? Held.Unknown : Held.Schema, "");
+    /// <summary>
+    /// The draft around the value <paramref name="pointer"/> names from <paramref name="from"/> in <paramref name="document"/>, that value's own
+    /// <c>$schema</c> left out, or the <c>$schema</c> around it haruspex doesn't read, its pointer from <paramref name="from"/> too; and the
+    /// schema a pointer written there starts at, that value's own address left out.
+    /// </summary>
+    public static (SchemaDraft Draft, Unread? Unread, SchemaHome Home) Around(SchemaDocument document, SchemaHome from, string pointer)
+    {
+        var (draft, unread, home) = Around(document.Root, from, pointer);
+        return (draft, unread, home ?? from);
+    }
+
+    private static (SchemaDraft Draft, Unread? Unread, SchemaHome? Home) Around(JsonValue root, SchemaHome? from, string pointer)
+    {
+        var (draft, unread, home) = (from?.Draft ?? SchemaDraft.Draft202012, (Unread?)null, from);
+        if (pointer.Length == 0)
+            return (draft, unread, home);
+
+        var inside = from is { Inside: true };
+        var openApi = !inside && IsOpenApi(root);
+        var addresses = HasAddresses(root);
+        var (value, held, at, path) = (from?.Value ?? root, openApi ? Held.Unknown : Held.Schema, "", from?.Path ?? "");
         foreach (var raw in pointer[1..].Split('/'))
         {
-            if (value is JsonObjectValue passed && !(openApi && at.Length == 0)
-                && passed.Members.LastOrDefault(m => m.Name == "$schema") is { } keyword
-                && (held == Held.Schema || (held == Held.Unknown && keyword.Value is JsonStringValue)))
+            if (value is JsonObjectValue passed && !(openApi && at.Length == 0) && held is Held.Schema or Held.Unknown)
             {
-                (draft, unread) = OfUri(keyword.Value) is { } named ? (named, null) : (draft, new Unread(keyword, at));
+                if (passed.Members.LastOrDefault(m => m.Name == "$schema") is { } keyword && (held == Held.Schema || keyword.Value is JsonStringValue))
+                    (draft, unread) = OfUri(keyword.Value) is { } named ? (named, null) : (draft, new Unread(keyword, at));
+
+                // Where the walk starts is a home already. In an OpenAPI document no place says what a schema is, and only a schema has the keyword.
+                if (at.Length > 0 && addresses)
+                    home = home?.In(passed, path, draft, known: held == Held.Schema || IsOpenApi(root));
             }
 
             if (JsonPointer.Step(value, raw) is not var (next, token))
                 break;
             held = Inside(held, value, token, next);
+            path = value is JsonArrayValue ? ConfigPath.Index(path, int.Parse(token, System.Globalization.CultureInfo.InvariantCulture)) : ConfigPath.Child(path, token);
             value = next;
             at += "/" + raw;
         }
 
-        return (draft, unread);
+        return (draft, unread, home);
     }
 
     /// <summary>The draft the schema <paramref name="pointer"/> names is read by, its own <c>$schema</c> included; or the <c>$schema</c> haruspex doesn't read.</summary>
@@ -140,7 +172,7 @@ internal static class SchemaDialects
     }
 
     /// <summary>What <paramref name="next"/> is, the value of <paramref name="token"/> in <paramref name="value"/>.</summary>
-    private static Held Inside(Held held, JsonValue value, string token, JsonValue next) => held switch
+    public static Held Inside(Held held, JsonValue value, string token, JsonValue next) => held switch
     {
         Held.Schemas => Held.Schema,
         Held.Schema when value is JsonObjectValue => token switch
