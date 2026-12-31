@@ -40,6 +40,8 @@ is asked by the same draft, and isn't known where such a keyword speaks. Draft 4
 | a column, an endpoint's response, `unlisted` | its JSON is unknown, with the file and the dialect in the reason |
 | a parameter, a CLR function, a procedure's results | as if not declared |
 
+An entry of `procedures` that holds only such results does nothing, whether or not the procedure is selected or in the project. A `name` or `sets` beside them still stands, and is refused where it would be without them.
+
 The IR doesn't record such a declaration, since no claim rests on it. A dialect in a definition no reference leads to changes nothing.
 
 **A service's `unlisted`** ([decision 0156](0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md)) is read by the same drafts:
