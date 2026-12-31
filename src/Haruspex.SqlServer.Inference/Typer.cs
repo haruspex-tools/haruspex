@@ -222,12 +222,20 @@ internal sealed partial class Typer(
         var query = bound.Query;
         if (GroupedByAll(query) is { } byAll)
         {
+            var (givesNoRow, isSeveral) = (false, false);
             if (!masksOnly)
+            {
                 summaries.NotFound.Specification(query, bound.Scope, binder);
+                // Its groups are of what FROM gives, whatever WHERE rejects: from no rows it makes none (observed: Group_by_all_of_no_rows_is_no_groups).
+                var read = Attach(enclosing.In(bound.Scope));
+                givesNoRow = cardinality.GivesNoRow(query, read);
+                isSeveral = !givesNoRow && SeveralObjects.Clause(query) is not null && cardinality.Of(query, read, readUncommitted: false, CountedAs.Committed) == IrCardinality.Many;
+            }
+
             return new Row([], byAll)
             {
-                Several = !masksOnly && SeveralObjects.Clause(query) is not null
-                    && cardinality.Of(query, Attach(enclosing.In(bound.Scope)), readUncommitted: false, CountedAs.Committed) == IrCardinality.Many,
+                GivesNoRow = givesNoRow,
+                Several = isSeveral,
                 FirstReadsNoTable = HasNoTable(bound.Scope.Sources),
                 Named = [.. Named(query, bound.Scope, byAll)],
                 MayRepeatName = MayRepeatName(query, bound.Scope),
