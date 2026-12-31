@@ -1,5 +1,3 @@
-using Haruspex.Diagnostics;
-
 namespace Haruspex.Config;
 
 /// <summary>Where a declaration's schema is: what a reference in it, or in a schema it holds, is read from.</summary>
@@ -53,13 +51,15 @@ internal sealed record SchemaPlace(SchemaDocument Document, SchemaDraft Draft, S
             return unknown;
         var (location, fragment) = SchemaAddresses.Split(target);
         var (document, from) = (place.Document, place.Home);
-        if (location.Length > 0)
+        if (book.Find(from, document, written, place.Draft, f => f) is { } match)
         {
-            var name = Uri.UnescapeDataString(location);
-            if (DeclaredSchema.IsRemote(location) || SharePath.Is(name) || !SchemaFiles.MayName(name) || from.Inside)
+            if (match.Held is not { } held)
                 return unknown;
-            var file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(document.File) ?? "", name));
-            if ((!SchemaDialects.IsOpenApi(place.Draft) && from.Way.Holds(written, location, file, from.Addresses, book) is not null) || open(document, file) is not { } loaded)
+            from = held;
+        }
+        else if (location.Length > 0)
+        {
+            if (from.Inside || SchemaAddressBook.Beside(document, location) is not { } file || open(document, file) is not { } loaded)
                 return unknown;
             (document, from) = (loaded, from.On(loaded, location, place.Draft));
         }

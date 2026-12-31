@@ -5,7 +5,7 @@ namespace Haruspex.Config;
 /// <summary>
 /// How a file of schemas was reached: from the one a declaration names, by a reference in each file to the next. A file without an address of its own has the
 /// one it was reached by, which may not be its place on disk (RFC 3986, 5.1.3), and an address a schema in an earlier file has may be what a reference
-/// in a later one names (docs/decisions/0291-a-pointer-starts-at-the-nearest-schema-with-an-address.md).
+/// in a later one names (docs/decisions/0302-a-file-may-hold-the-schema-an-address-names.md).
 /// </summary>
 /// <param name="File">The file: a full path or a URL.</param>
 /// <param name="Root">Its root.</param>

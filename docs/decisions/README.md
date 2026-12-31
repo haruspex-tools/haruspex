@@ -263,6 +263,7 @@ no record was deleted to make them.
 | [0297](0297-a-project-s-own-type-called-json-leaves-the-name-unknown.md) | 31 Dec 2026 | A project's own type called `json` leaves the name unknown |
 | [0299](0299-sp-droptype-takes-away-dbo-s-type-of-the-name.md) | 31 Dec 2026 | `sp_droptype` takes away `dbo`'s type of the name |
 | [0300](0300-a-string-literal-with-collate-keeps-its-type.md) | 31 Dec 2026 | A string literal with COLLATE keeps its type |
+| [0302](0302-a-file-may-hold-the-schema-an-address-names.md) | 31 Dec 2026 | A file may hold the schema an address names |
 
 ## Writing a record
 

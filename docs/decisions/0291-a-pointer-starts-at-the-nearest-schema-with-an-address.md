@@ -28,6 +28,8 @@ which schema a `$ref` names, the declaration that reaches it isn't used, and a w
 - **A key of `properties` named `$id`**, and what `default`, `const`, `enum` and `examples` hold, give no address.
 - **A file's own address, at its root,** moves none of the files its `$ref`s name. A relative one is the file beside it, as [decision 0156](0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md) says.
 
+**Since [decision 0302](0302-a-file-may-hold-the-schema-an-address-names.md)**, a `$ref` that names a schema its own file holds is read as that schema where that is sure. The first two cases below are now only those where it isn't.
+
 **What isn't read.** Each of these leaves a declaration unused, as a dialect haruspex doesn't read does:
 
 - A `$ref` with a file name, under a schema with its own address.

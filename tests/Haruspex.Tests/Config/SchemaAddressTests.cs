@@ -164,17 +164,179 @@ public class SchemaAddressTests
     public void A_file_named_under_an_address_is_not_looked_for(string schema) =>
         Unread(A(schema, ("other.json", Other)), "from a schema with an address of its own");
 
+    // ---- a schema the file holds under the address ----------------------------------------------------------------
+
+    /// <summary>A schema of an object whose key <c>a</c> is a number, where <see cref="Other"/>'s is a string; the first part of it, to follow an address.</summary>
+    private const string Number = """ "type": "object", "required": ["a"], "properties": { "a": { "type": "number" } } """;
+
+    /// <summary>The schema held is read, whether or not a file of the name is beside it; where one is, a warning says it isn't read.</summary>
     [Theory]
-    [InlineData("""{ "$defs": { "x": { "$id": "other.json", "type": "number" } }, "$ref": "other.json" }""")]
-    [InlineData("""{ "$defs": { "x": { "$id": "other.json", "type": "number" } }, "$ref": "./other.json#/$defs/s" }""")]
-    [InlineData("""{ "$defs": { "x": { "$id": "missing.json", "type": "number" } }, "$ref": "missing.json" }""")]
-    [InlineData("""{ "$id": "https://plans.example/plan.json", "$defs": { "x": { "$id": "https://plans.example/other.json" } }, "$ref": "other.json" }""")]
-    [InlineData("""{ "$id": "https://plans.example/other.json", "type": "object", "properties": { "a": { "$ref": "other.json#/$defs/s" } }, "$defs": { "s": { "type": "number" } } }""")]
-    [InlineData("""{ "$defs": { "o": { "$id": "sub/o.json", "$defs": { "x": { "$id": "../other.json" } } } }, "$ref": "other.json" }""")]
-    [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "definitions": { "x": { "id": "other.json" } }, "$ref": "other.json" }""")]
-    [InlineData("""{ "$defs": { "y": { "x-parts": { "$id": "other.json" } } }, "$ref": "other.json" }""")]
-    public void A_file_named_by_the_address_of_a_schema_the_same_file_holds_is_not_read(string schema) =>
-        Unread(A(schema, ("other.json", Other)), "the address of a schema in the same file too");
+    [InlineData(Draft4, "id", "https://plans.example/other.json", "https://plans.example/other.json", false)]
+    [InlineData(Draft4, "id", "urn:example:other", "urn:example:other", false)]
+    [InlineData(Draft6, "$id", "other.json", "other.json", true)]
+    [InlineData(Draft6, "$id", "https://plans.example/other.json", "https://plans.example/other.json", false)]
+    [InlineData(Draft7, "$id", "other.json", "other.json", true)]
+    [InlineData(Draft7, "$id", "other.json#", "other.json", true)]
+    [InlineData(Draft7, "$id", "urn:example:other", "urn:example:other#", false)]
+    [InlineData(Draft201909, "$id", "other.json", "./other.json", true)]
+    [InlineData(Draft201909, "$id", "https://plans.example/other.json", "https://plans.example/other.json", false)]
+    [InlineData(Draft202012, "$id", "other.json", "other.json", true)]
+    [InlineData(Draft202012, "$id", "x/../other.json", "./other.json", true)]
+    [InlineData(Draft202012, "$id", "HTTPS://Plans.Example:443/other.json", "https://plans.example/other.json", false)]
+    [InlineData(Draft202012, "$id", "%7E1.json", "~1.json", false)]
+    [InlineData(Draft202012, "$id", "a%2fb.json", "a%2Fb.json", true)]
+    [InlineData(Draft202012, "$id", "%c3%a9.json", "%C3%A9.json", false)]
+    [InlineData(Draft202012, "$id", "\u00e9.json", "\u00e9.json", false)]
+    [InlineData(Draft202012, "$id", "a\\\\b.json", "a\\\\b.json", null)]
+    public void A_reference_by_the_address_of_a_schema_in_the_file_reads_that_schema(string draft, string keyword, string address, string reference, bool? beside)
+    {
+        var (a, problems) = A(
+            $$"""{ "$schema": "{{draft}}", "definitions": { "x": { "{{keyword}}": "{{address}}", "type": "number" } }, "type": "object", "required": ["a"], "properties": { "a": { "$ref": "{{reference}}" } } }""",
+            ("other.json", Other), ("a/b.json", Other));
+
+        Assert.Equal(IrScalarKind.Number, a);
+
+        // On Windows, and only there, "a\b.json" names a file in a folder.
+        if (beside ?? OperatingSystem.IsWindows())
+            Assert.Contains("warning HAR3154", Assert.Single(problems), StringComparison.Ordinal);
+        else
+            Assert.Empty(problems);
+    }
+
+    [Theory]
+    [InlineData("""{ "$id": "https://plans.example/plan.json", "$defs": { "x": { "$id": "part.json", NUMBER } }, "$ref": "part.json" }""")]
+    [InlineData("""{ "$id": "https://plans.example/plan.json", "$defs": { "x": { "$id": "part.json", NUMBER } }, "$ref": "https://plans.example/part.json" }""")]
+    [InlineData("""{ "$id": "https://plans.example/plan.json", "$defs": { "x": { "$id": "/part.json", NUMBER } }, "$ref": "//plans.example/part.json" }""")]
+    [InlineData("""{ "$defs": { "x": { "$id": "part.json", "$defs": { "o": { NUMBER } } } }, "$ref": "part.json#/$defs/o" }""")]
+    [InlineData("""{ "$defs": { "o": { "$id": "sub/o.json", "$defs": { "x": { "$id": "../part.json", NUMBER } } } }, "$ref": "part.json" }""")]
+    [InlineData("""{ "$defs": { "o": { "$id": "sub/o.json", "$ref": "../part.json" }, "x": { "$id": "part.json", NUMBER } }, "$ref": "sub/o.json" }""")]
+    [InlineData("""{ "$defs": { "n": { NUMBER }, "o": { "$id": "sub/o.json", "$ref": "../plan.json#/$defs/n" } }, "$ref": "sub/o.json" }""")]
+    [InlineData("""{ "$id": "https://plans.example/plan.json", "$defs": { "n": { NUMBER } }, "$ref": "https://plans.example/plan.json#/$defs/n" }""")]
+    [InlineData("""{ "$id": "https://plans.example/part.json", "$defs": { "n": { NUMBER } }, "$ref": "part.json#/$defs/n" }""")]
+    [InlineData("""{ "$id": "urn:example:plan", "$defs": { "n": { NUMBER } }, "$ref": "urn:example:plan#/$defs/n" }""")]
+    [InlineData("""{ "$defs": { "x": { "$id": "part.json", "$defs": { "s": { "type": "number" } }, "type": "object", "required": ["a"], "properties": { "a": { "$ref": "#/$defs/s" } } }, "s": { "type": "string" } }, "$ref": "part.json" }""")]
+    [InlineData("""{ "$schema": "https://vocabulary.example/book", "$defs": { "x": { "$schema": "http://json-schema.org/draft-07/schema#", "$id": "part.json", NUMBER } }, "$ref": "part.json" }""", false)]
+    [InlineData("""{ "$defs": { "x": { "$schema": "http://json-schema.org/draft-04/schema#", "id": "part.json", NUMBER } }, "$ref": "part.json" }""")]
+    public void A_schema_is_found_by_its_address_from_wherever_a_reference_is(string schema, bool read = true)
+    {
+        var (a, problems) = A(schema.Replace("NUMBER", Number, StringComparison.Ordinal));
+
+        Assert.Equal(read ? IrScalarKind.Number : null, a);
+        Assert.Equal(read ? 0 : 1, problems.Length);
+    }
+
+    [Fact]
+    public void A_schema_in_an_openapi_3_1_document_s_components_is_found_by_its_address() =>
+        Assert.Equal((IrScalarKind.Number, 0), Counted(At("api.json#/components/schemas/P", "{}", ("api.json", $$"""
+            { "openapi": "3.1.0", "components": { "schemas": { "P": { "$ref": "https://plans.example/n.json" }, "N": { "$id": "https://plans.example/n.json", {{Number}} } } } }
+            """))));
+
+    [Theory]
+    [InlineData("""{ "openapi": "3.1.0", "components": { "schemas": { "P": { "$ref": "other.json" } }, "responses": { "N": { "$id": "other.json" } } } }""")]
+    [InlineData("""{ "openapi": "3.1.0", "components": { "schemas": { "P": { "$ref": "other.json" }, "N": { "example": { "$id": "other.json" } } } } }""")]
+    public void An_address_elsewhere_in_an_openapi_3_1_document_is_not_sure(string document) =>
+        Unread(At("api.json#/components/schemas/P", "{}", ("api.json", document), ("other.json", Other)), "the address of a schema in the same file too");
+
+    [Fact]
+    public void An_openapi_3_0_document_s_reference_is_to_the_file() =>
+        Assert.Equal((IrScalarKind.String, 0), Counted(At("api.json#/components/schemas/P", "{}", ("other.json", Other), ("api.json", $$"""
+            { "openapi": "3.0.3", "components": { "schemas": { "P": { "$ref": "other.json" }, "N": { "$id": "other.json", {{Number}} } } } }
+            """))));
+
+    /// <summary>Up to draft 7 what stands beside a <c>$ref</c> says nothing, so a schema there isn't sure to be one, at any depth.</summary>
+    [Theory]
+    [InlineData(Draft4, "id", false)]
+    [InlineData(Draft6, "$id", false)]
+    [InlineData(Draft7, "$id", false)]
+    [InlineData(Draft201909, "$id", true)]
+    [InlineData(Draft202012, "$id", true)]
+    public void A_schema_held_beside_a_reference_is_sure_from_2019_09_on(string draft, string keyword, bool sure)
+    {
+        foreach (var address in new[] { "other.json", "https://plans.example/other.json" })
+        {
+            var held = $$"""{ "{{keyword}}": "{{address}}", "type": "number" }""";
+            string[] schemas =
+            [
+                $$"""{ "$schema": "{{draft}}", "$ref": "#/definitions/a", "definitions": { "a": { "type": "object", "required": ["a"], "properties": { "a": { "$ref": "{{address}}" } } }, "x": {{held}} } }""",
+                $$"""{ "$schema": "{{draft}}", "$ref": "#/definitions/a", "definitions": { "a": { "type": "object", "required": ["a"], "properties": { "a": { "$ref": "{{address}}" } } }, "y": { "definitions": { "x": {{held}} } } } }""",
+                $$"""{ "$schema": "{{draft}}", "type": "object", "required": ["a"], "properties": { "a": { "$ref": "{{address}}" } }, "definitions": { "y": { "$ref": "#/definitions/n", "definitions": { "x": {{held}} } }, "n": {} } }""",
+            ];
+            foreach (var read in schemas.Select(s => A(s)))
+            {
+                if (sure)
+                    Assert.Equal((IrScalarKind.Number, 0), Counted(read));
+                else
+                    Unread(read, "the address of a schema in the same file too");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "definitions": { "x": { "id": "other.json" } }, "$ref": "other.json" }""", "a schema in the same file too")]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "definitions": { "x": { "id": "missing.json" } }, "$ref": "missing.json" }""", "a schema in the same file too")]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "$defs": { "x": { "id": "urn:example:x" } }, "$ref": "urn:example:x" }""", "a schema in the same file too")]
+    [InlineData("""{ "$defs": { "y": { "x-parts": { "$id": "other.json" } } }, "$ref": "other.json" }""", "a schema in the same file too")]
+    [InlineData("""{ "$defs": { "y": { "x-parts": { "$id": "urn:example:x" } } }, "$ref": "urn:example:x" }""", "a schema in the same file too")]
+    [InlineData("""{ "$defs": { "y": { "items": [{ "$id": "other.json" }] } }, "$ref": "other.json" }""", "a schema in the same file too")]
+    [InlineData("""{ "$defs": { "x": { "$id": "other.json#item" } }, "$ref": "other.json" }""", "a schema in the same file too")]
+    [InlineData("""{ "$defs": { "x": { "$id": "\u00e9.json" } }, "$ref": "%C3%A9.json" }""", "a schema in the same file too")]
+    [InlineData("""{ "$defs": { "x": { "$id": "a\\b.json" } }, "$ref": "a/b.json" }""", "a schema in the same file too")]
+    [InlineData("""{ "$defs": { "x": { "$id": " other.json" } }, "$ref": "other.json" }""", "a schema in the same file too")]
+    [InlineData("""{ "$defs": { "y": { "$schema": "https://vocabulary.example/book", "$defs": { "x": { "$id": "other.json" } } } }, "$ref": "other.json" }""", "a schema in the same file too")]
+    [InlineData("""{ "$defs": { "x": { "$id": "other.json" }, "y": { "$id": "other.json" } }, "$ref": "other.json" }""", "two schemas in the same file")]
+    [InlineData("""{ "$id": "https://plans.example/other.json", "$defs": { "x": { "$id": "other.json" } }, "$ref": "other.json" }""", "two schemas in the same file")]
+    [InlineData("""{ "$id": "https://plans.example/a.json", "$defs": { "x": { "$id": "plan.json" } }, "$ref": "plan.json" }""", "a schema in the same file, and of the file")]
+    [InlineData("""{ "$defs": { "x": { "$id": "other.json", "$ref": "other.json" } }, "$ref": "#/$defs/x" }""", "the schema it is in")]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-07/schema#", "definitions": { "x": { "$id": "urn:example:x", "$ref": "#/definitions/n" }, "n": {} }, "$ref": "urn:example:x" }""", "a schema in the same file too")]
+    public void Where_the_schema_an_address_names_is_not_sure_the_declaration_is_not_used(string schema, string why) =>
+        Unread(A(schema, ("other.json", Other), ("a/b.json", Other), ("\u00e9.json", Other)), "the address of " + why);
+
+    /// <summary>What a schema holds as data, or a key of that name, is no address, so the file is read.</summary>
+    [Theory]
+    [InlineData("\"default\": { \"$id\": \"other.json\" }")]
+    [InlineData("\"properties\": { \"$id\": { \"type\": \"string\" } }")]
+    [InlineData("\"$defs\": { \"x\": { \"$id\": \"#other.json\" } }")]
+    [InlineData("\"$defs\": { \"x\": { \"id\": \"other.json\" } }")]
+    public void What_is_no_address_leaves_a_reference_to_the_file(string held) =>
+        Assert.Equal(IrScalarKind.String, A($$"""{ "$defs": { "y": { {{held}} } }, "$ref": "other.json" }""", ("other.json", Other)).A);
+
+    [Theory]
+    [InlineData("""{ "$defs": { "x": { "$id": "part.json" } }, "$ref": "part.json#/$defs/none" }""", "HAR3113")]
+    [InlineData("""{ "$defs": { "x": { "$id": "part.json", "type": "object", "properties": { "a": { "$ref": "part.json" } } } }, "$ref": "part.json" }""", "HAR3114")]
+    [InlineData("""{ "$defs": { "x": { "$id": "part.json", "type": ["object", "null"] } }, "$ref": "part.json" }""", "HAR3115")]
+    [InlineData("""{ "$defs": { "x": { "$id": "part.json" } }, "$ref": "https://plans.example/part.json" }""", "HAR3112")]
+    public void A_schema_found_by_its_address_has_the_errors_of_any_other(string schema, string code) =>
+        Assert.Contains("error " + code, Assert.Single(A(schema).Problems), StringComparison.Ordinal);
+
+    [Fact]
+    public void A_schema_not_found_by_a_url_is_told_it_may_be_put_in_the_file() =>
+        Assert.EndsWith("so keep a copy beside this one and refer to it, or put it in this one with that \"$id\".", Assert.Single(A("""{ "$ref": "https://plans.example/part.json" }""").Problems), StringComparison.Ordinal);
+
+    /// <summary>A copy of the schema held is no news; a file that can't be read isn't either, since it isn't needed.</summary>
+    [Theory]
+    [InlineData($$"""{ "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "https://plans.example/other.json", {{Number}} }""", 0)]
+    [InlineData("not JSON", 0)]
+    [InlineData(Other, 1)]
+    public void A_file_beside_that_is_not_read_is_told_of_where_it_holds_another_schema(string other, int told)
+    {
+        var (a, problems) = A($$"""{ "$defs": { "x": { "$id": "other.json", {{Number}} } }, "$ref": "other.json" }""", ("other.json", other));
+
+        Assert.Equal((IrScalarKind.Number, told), (a, problems.Length));
+        Assert.All(problems, p => Assert.Contains("the address of the schema at $defs.x of the same file, so that is read, and other.json, which holds another, is not", p, StringComparison.Ordinal));
+    }
+
+    /// <summary>The same JSON may be another schema in another draft: <c>const</c> says nothing in draft 4.</summary>
+    [Theory]
+    [InlineData("http://json-schema.org/draft-04/schema#", "is read by draft 4 and not by draft 2020-12")]
+    [InlineData("http://json-schema.org/draft-03/schema#", "is in a dialect of JSON Schema haruspex doesn't read")]
+    public void A_copy_beside_that_another_draft_reads_is_told_of(string draft, string why)
+    {
+        var (a, problems) = A("""{ "$defs": { "x": { "$id": "other.json", "type": "number", "const": 3 } }, "type": "object", "required": ["a"], "properties": { "a": { "$ref": "other.json" } } }""",
+            ("other.json", $$"""{ "$schema": "{{draft}}", "type": "number", "const": 3 }"""));
+
+        Assert.NotNull(a);
+        Assert.Contains($"so that is read, and other.json, which {why}, is not", Assert.Single(problems), StringComparison.Ordinal);
+    }
 
     [Theory]
     [InlineData("""{ "$defs": { "s": { "type": "string" }, "in": { "$id": "in.json", "type": "object", "properties": { "a": { "$ref": "#/$defs/s" } } } }, "$ref": "#/$defs/in" }""", "names nothing there")]
@@ -239,6 +401,8 @@ public class SchemaAddressTests
     [InlineData("""{ "$id": "https://plans.example/plan.json", "$ref": "h.json" }""", $$"""{ "$defs": { "x": {{HeldInFull}} }, "$ref": "other.json" }""", "the same file")]
     [InlineData("""{ "$id": "https://plans.example/other.json", "$defs": { "h": { "$ref": "h.json" } }, "$ref": "#/$defs/h" }""", """{ "$ref": "other.json" }""", "plan.json")]
     [InlineData("""{ "$schema": "http://json-schema.org/draft-07/schema#", "definitions": { "x": { "$id": "other.json", "$ref": "#/definitions/n" }, "n": {} }, "$ref": "h.json" }""", """{ "$ref": "other.json" }""", "plan.json")]
+    [InlineData($$"""{ "$defs": { "x": {{Held}} }, "$ref": "h.json" }""", $$"""{ "$defs": { "x": {{Held}} }, "$ref": "other.json" }""", "plan.json")]
+    [InlineData($$"""{ "$defs": { "x": {{HeldInFull}} }, "$ref": "h.json" }""", """{ "$ref": "https://plans.example/other.json" }""", "plan.json")]
     [InlineData("""{ "$schema": "http://json-schema.org/draft-07/schema#", "definitions": { "x": { "$id": "other.json", "$ref": "#/definitions/n" }, "n": {} }, "$ref": "other.json" }""", "{}", "the same file")]
     [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "definitions": { "x": { "id": "other.json" } }, "$ref": "h.json" }""", """{ "$schema": "http://json-schema.org/draft-04/schema#", "$ref": "other.json" }""", "plan.json")]
     [InlineData("""{ "$defs": { "x": { "$schema": "http://json-schema.org/draft-03/schema#", "id": "other.json" } }, "$ref": "h.json" }""", """{ "$ref": "other.json" }""", "plan.json")]
@@ -257,6 +421,17 @@ public class SchemaAddressTests
         Assert.Equal((IrScalarKind.String, 0), Counted(A(
             $$"""{ {{plan}} "$defs": { "s": { "type": "string" } }, "$ref": "h.json" }""",
             ("h.json", $$"""{ {{h}} "type": "object", "required": ["a"], "properties": { "a": { "$ref": "plan.json#/$defs/s" } } }"""))));
+
+    /// <summary>A schema a second file holds is sure where each address that file may have gives it, and no file on the way has another.</summary>
+    [Theory]
+    [InlineData("", "other.json", "other.json", 1)]
+    [InlineData("\"$id\": \"https://plans.example/plan.json\",", "other.json", "other.json", 1)]
+    [InlineData("\"$id\": \"https://plans.example/plan.json\",", "https://plans.example/other.json", "https://plans.example/other.json", 0)]
+    public void A_schema_held_in_a_second_file_is_read_there(string plan, string address, string reference, int told) =>
+        Assert.Equal((IrScalarKind.Number, told), Counted(A(
+            $$"""{ {{plan}} "$ref": "h.json" }""",
+            ("h.json", $$"""{ "$defs": { "x": { "$id": "{{address}}", {{Number}} } }, "$ref": "{{reference}}" }"""),
+            ("other.json", Other))));
 
     [Fact]
     public void A_file_referred_back_to_is_not_read_where_another_on_the_way_holds_its_address() =>
@@ -295,6 +470,25 @@ public class SchemaAddressTests
 
     // ---- whether a schema allows a value -------------------------------------------------------------------------
 
+    /// <summary>A schema found by its address says that a key is only read, wherever it applies.</summary>
+    [Theory]
+    [InlineData("urn:example:x", IrPresence.Optional)]
+    [InlineData("urn:example:y", IrPresence.Always)]
+    public void A_key_is_only_read_where_a_schema_found_by_its_address_says_so(string reference, IrPresence presence)
+    {
+        using var dir = new TempDirectory();
+        dir.File("p.json", $$"""
+            { "$defs": { "x": { "$id": "urn:example:x", "readOnly": true }, "y": { "$id": "urn:example:y" } }, "patternProperties": { "": { "$ref": "{{reference}}" } } }
+            """);
+        var files = new SchemaFiles(dir.Path, []);
+        var start = files.Load(dir.Path, "p.json", new FileLocation("p.json"), "p.json", byUser: true) ?? throw new InvalidOperationException("The schema doesn't parse.");
+        var applied = SchemaPlace.Applied((_, _) => null, new SchemaAddressBook());
+
+        var keys = applied.OfKey(applied.Applying([new Applied<SchemaPlace>((JsonObjectValue)start.Root, new SchemaPlace(start, SchemaDraft.Draft202012, SchemaHome.Of(start)))]), "k");
+
+        Assert.Equal(presence == IrPresence.Optional, applied.Marked(keys, KeyMarks.ReadOnly));
+    }
+
     private static readonly string[] Names = ["plan.json", "other.json", "h.json"];
 
     private static bool? Allows(string schema, string value)
@@ -326,11 +520,14 @@ public class SchemaAddressTests
 
     [Theory]
     [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "id": "https://plans.example/plan.json", "items": { "$ref": "other.json" } }""", null)]
-    [InlineData("""{ "$defs": { "x": { "$id": "other.json", "type": "number" } }, "items": { "$ref": "other.json" } }""", null)]
+    [InlineData("""{ "$schema": "http://json-schema.org/draft-04/schema#", "definitions": { "x": { "id": "other.json", "type": "number" } }, "items": { "$ref": "other.json" } }""", null)]
+    [InlineData("""{ "$defs": { "x": { "$id": "other.json", "type": "number" } }, "items": { "$ref": "other.json" } }""", false)]
+    [InlineData("""{ "$defs": { "x": { "$id": "urn:example:x", "type": "number" } }, "not": { "items": { "$ref": "urn:example:x" } } }""", true)]
+    [InlineData("""{ "$defs": { "x": { "$id": "urn:example:x", "type": "string" } }, "not": { "items": { "$ref": "urn:example:x" } } }""", false)]
     [InlineData("""{ "items": { "$id": "sub/in.json", "$ref": "other.json" } }""", null)]
     [InlineData("""{ "$defs": { "x": { "$id": "other.json" } }, "items": { "$ref": "h.json" } }""", null)]
     [InlineData("""{ "items": { "$ref": "h.json" } }""", true)]
     [InlineData("""{ "items": { "$ref": "other.json" } }""", true)]
-    public void A_value_is_not_asked_about_by_a_file_that_may_be_another_schema(string schema, bool? expected) =>
+    public void A_value_is_asked_about_by_the_schema_a_reference_surely_names(string schema, bool? expected) =>
         Assert.Equal(expected, Allows(schema, "[\"x\"]"));
 }

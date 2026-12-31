@@ -1088,27 +1088,26 @@ internal sealed class DeclaredSchema
             Report(ConfigCodes.IgnoredBesideReference, sibling, Child(path, sibling.Name), "is ignored beside \"$ref\".");
 
         var (location, fragment) = SchemaAddresses.Split(target);
-        if (IsRemote(location))
-        {
-            Report(ConfigCodes.ForeignReference, reference.Value, refPath, Remote(location));
-            return null;
-        }
-
         var (document, from) = (Current, home);
         var at = new JsonLocation(document.File, refPath, reference.Value.Line, reference.Value.Column);
-        if (location.Length > 0)
+        if (book.Find(from, document, (JsonStringValue)reference.Value, draft, files.Relative) is { } match)
+        {
+            if (match.Held is not { } held)
+                return Doubtful(at, target, match.Doubt, match.Remedy);
+            NoteBeside(at, target, location, document, held);
+            from = held;
+        }
+        else if (IsRemote(location))
+        {
+            Report(ConfigCodes.ForeignReference, reference.Value, refPath, Remote(location, SchemaDialects.IsOpenApi(draft) ? null : SchemaAddresses.Name(draft)));
+            return null;
+        }
+        else if (location.Length > 0)
         {
             var folder = Path.GetDirectoryName(document.File) ?? "";
             var name = Uri.UnescapeDataString(location);
             if (from.Inside)
                 return Doubtful(at, target, $" from a schema with an address of its own (\"{SchemaAddresses.Name(from.Draft)}\"), which a file is found from", "Remove that address, or write the schema where the reference is.");
-            if (!SharePath.Is(name) && SchemaFiles.MayName(name) && !SchemaDialects.IsOpenApi(draft)
-                && from.Way.Holds(reference.Value, location, Path.GetFullPath(Path.Combine(folder, name)), from.Addresses, book) is { } holder)
-            {
-                return ReferenceEquals(holder, from.Way)
-                    ? Doubtful(at, target, ", which is the address of a schema in the same file too", "Refer to that schema by a pointer, such as #/$defs/person, or give the file another name.")
-                    : Doubtful(at, target, $", which is the address of a schema in {files.Relative(holder.File)} too", "Refer to that schema by its file and a pointer, such as plan.json#/$defs/person, or give the file another name.");
-            }
 
             // Relative to the folder of the document it is written in: a schema file's, or the config file's.
             if (files.Load(folder, name, at, location, byUser: false) is not { } loaded)
@@ -1121,7 +1120,7 @@ internal sealed class DeclaredSchema
             return Doubtful(at, target, $" from {doubt}, so where the pointer starts isn't sure", "Correct or remove it.");
         if (JsonPointer.Resolve(from.Value, from.Path, fragment) is not var (value, valuePath))
         {
-            if (from.Inside && JsonPointer.Resolve(document.Root, document.RootPath, fragment) is not null)
+            if (from.Inside && location.Length == 0 && JsonPointer.Resolve(document.Root, document.RootPath, fragment) is not null)
                 return Doubtful(at, target, $" from a schema with an address of its own (\"{SchemaAddresses.Name(from.Draft)}\"), where a pointer starts, and names nothing there, though it does from the file's root", "Remove that address, or write the pointer from that schema.");
             Report(ConfigCodes.MissingReference, reference.Value, refPath, $"refers to \"{target}\", which names nothing: a fragment is a JSON Pointer, such as #/$defs/person.");
             return null;
@@ -1141,6 +1140,29 @@ internal sealed class DeclaredSchema
         return (value, valuePath);
     }
 
+    /// <summary>
+    /// Says that a reference names a schema its own file holds, where a file of the name is beside it and holds another: before, that file was read, and
+    /// whoever wrote the reference may still mean it. A copy of the schema held, as a tool that bundles files leaves one, is no news, unless another draft reads it.
+    /// </summary>
+    private void NoteBeside(JsonLocation at, string target, string location, SchemaDocument document, SchemaHome held)
+    {
+        if (home.Inside || SchemaAddressBook.Beside(document, location) is not { } file || files.Peek(file) is not { Root: var other })
+            return;
+        var (draft, unread) = SchemaDialects.At(other, "");
+        var why = !SameSchema(held.Value, other) ? "holds another" : unread is not null ? $"is in {unread.What}" : draft != held.Draft ? $"is read by {SchemaDialects.Name(draft)} and not by {SchemaDialects.Name(held.Draft)}" : null;
+        if (why is null)
+            return;
+        var problem = ConfigCodes.HeldBesideFile.At(at, $"refers to \"{target}\", the address of the schema at {(held.Path.Length == 0 ? "the root" : held.Path)} of the same file, so that is read, and {files.Relative(file)}, which {why}, is not. To read the file, give the schema another address.");
+        if (!problems.Contains(problem))
+            problems.Add(problem);
+    }
+
+    /// <summary>Whether two schemas are the same JSON but for the address and the <c>$schema</c> each gives itself.</summary>
+    private static bool SameSchema(JsonValue held, JsonValue file) =>
+        held is JsonObjectValue one && file is JsonObjectValue other ? OpenApiSchemas.Same(Unnamed(one), Unnamed(other)) : OpenApiSchemas.Same(held, file);
+
+    private static JsonObjectValue Unnamed(JsonObjectValue schema) => schema with { Members = [.. schema.Members.Where(m => m.Name is not ("$id" or "id" or "$schema"))] };
+
     /// <summary>Marks the declaration unread at a reference that may name either of two schemas, or none (reported). Always null.</summary>
     private (JsonValue Value, string Path)? Doubtful(JsonLocation at, string target, string why, string remedy)
     {
@@ -1153,8 +1175,10 @@ internal sealed class DeclaredSchema
         Uri.TryCreate(location, UriKind.Absolute, out var absolute) && absolute.Scheme != Uri.UriSchemeFile && !Path.IsPathRooted(location);
 
     /// <summary>Why a schema on the network is refused, whether a <c>$ref</c> or a column's <c>json</c> names it.</summary>
-    public static string Remote(string location) =>
-        $"refers to {location}, which is not a local file: haruspex never fetches a schema, so keep a copy beside this one and refer to it.";
+    /// <param name="location">The schema's location.</param>
+    /// <param name="keyword">The keyword that would give a schema in the same file that address; null where none can have it.</param>
+    public static string Remote(string location, string? keyword = null) =>
+        $"refers to {location}, which is not a local file: haruspex never fetches a schema, so keep a copy beside this one and refer to it{(keyword is null ? "" : $", or put it in this one with that \"{keyword}\"")}.";
 
     /// <summary>The schema without one keyword, read again as if it were not written.</summary>
     private static JsonObjectValue Without(JsonObjectValue schema, string keyword) =>

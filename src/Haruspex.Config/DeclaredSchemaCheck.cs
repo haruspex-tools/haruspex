@@ -233,19 +233,19 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             if (reference.Value is not JsonStringValue { Value: var target } written)
                 return null;
             var (location, fragment) = SchemaAddresses.Split(target);
-            if (DeclaredSchema.IsRemote(location))
-                return null;
             var (into, from) = (scope.Document, scope.Home);
-            if (location.Length > 0)
+            if (book.Find(from, into, written, scope.Draft, f => f) is { } match)
+            {
+                if (match.Held is not { } held)
+                    return null;
+                from = held;
+            }
+            else if (location.Length > 0)
             {
                 // A document with an address of its own resolves a relative reference against that, not its file, so it is can't say.
                 if (from.Inside || (into.Root is JsonObjectValue root && SchemaAddresses.Keyword(root, SchemaDialects.Of(root, scope.Draft, root) ?? scope.Draft) is not null))
                     return null;
-                var name = Uri.UnescapeDataString(location);
-                if (!SchemaFiles.MayName(name))
-                    return null;
-                var file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(into.File) ?? "", name));
-                if ((!SchemaDialects.IsOpenApi(scope.Draft) && from.Way.Holds(written, location, file, from.Addresses, book) is not null) || check.Documents.GetValueOrDefault(file) is not { } loaded)
+                if (SchemaAddressBook.Beside(into, location) is not { } file || check.Documents.GetValueOrDefault(file) is not { } loaded)
                     return null;
                 (into, from) = (loaded, from.On(loaded, location, scope.Draft));
             }

@@ -194,6 +194,14 @@ public class OpenApiServiceTests
         Assert.Equal(presence, Code(declared).Presence);
     }
 
+    /// <summary>A service's schema that names one its file holds by a URL stays unknown, and nothing is fetched to say so: no such host exists.</summary>
+    [Fact]
+    public void An_unlisted_schema_that_names_one_it_holds_by_a_url_is_unknown_and_nothing_is_fetched() =>
+        Assert.Contains(
+            "is the address of a schema in the same file too, and haruspex doesn't choose",
+            Unlisted("""{ "$defs": { "x": { "$id": "https://plans.invalid/x.json", "type": "string" } }, "$ref": "https://plans.invalid/x.json" }""").Unknown,
+            StringComparison.Ordinal);
+
     [Theory]
     [InlineData("""{ "$defs": { "x": { "$id": "g.json" } }, "$ref": "h.json" }""", "{ \"$ref\": \"g.json\" }", "gateway.json")]
     [InlineData("""{ "$id": "https://plans.example/gateway.json", "$ref": "h.json" }""", """{ "$defs": { "x": { "$id": "https://plans.example/g.json" } }, "$ref": "g.json" }""", "the same file")]

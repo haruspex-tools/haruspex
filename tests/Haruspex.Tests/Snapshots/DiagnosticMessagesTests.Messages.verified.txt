@@ -284,7 +284,7 @@ HAR3110
 haruspex.json:1:166: error HAR3110: procedures["lib.p"].results.json.properties.a: may be both left out and null, which haruspex can't express yet: FOR JSON leaves a null out, so make the key required, or not nullable.
 
 HAR3112
-haruspex.json:1:135: error HAR3112: procedures["lib.p"].results.json.$ref: refers to https://example.com/order.schema.json, which is not a local file: haruspex never fetches a schema, so keep a copy beside this one and refer to it.
+haruspex.json:1:135: error HAR3112: procedures["lib.p"].results.json.$ref: refers to https://example.com/order.schema.json, which is not a local file: haruspex never fetches a schema, so keep a copy beside this one and refer to it, or put it in this one with that "$id".
 
 HAR3113
 haruspex.json:1:135: error HAR3113: procedures["lib.p"].results.json.$ref: refers to "#/$defs/missing", which names nothing: a fragment is a JSON Pointer, such as #/$defs/person.
@@ -312,6 +312,9 @@ haruspex.json:1:148: warning HAR3152: procedures["lib.p"].results.json.type: is 
 
 HAR3153
 haruspex.json:1:127: warning HAR3153: procedures["lib.p"].results.json.$schema: names https://vocabulary.example/book, a dialect of JSON Schema haruspex doesn't read, so the declaration that reaches it isn't used. It reads drafts 4, 6, 7, 2019-09 and 2020-12, and OpenAPI 3.1's own dialect. Name the draft the schema is written in; without "$schema" it is read as 2020-12.
+
+HAR3154
+extra.json:1:92: warning HAR3154: $ref: refers to "part.json", the address of the schema at $defs.part of the same file, so that is read, and part.json, which holds another, is not. To read the file, give the schema another address.
 
 HAR4001
 haruspex.json:1:75: error HAR4001: schemas.shelf: the project has no procedure in a schema named "shelf". A schema key is the schema's name as it is, without brackets.

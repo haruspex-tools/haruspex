@@ -248,6 +248,21 @@ internal static class SchemaDialects
         _ => held,
     };
 
+    /// <summary>
+    /// Whether <paramref name="keyword"/>, one <see cref="Inside(Held, JsonValue, string, JsonValue)"/> takes to hold a schema or several, does in
+    /// <paramref name="draft"/>, by that draft's own meta-schema. In another draft it is a keyword nothing is known of.
+    /// </summary>
+    public static bool HoldsSchemas(SchemaDraft draft, string keyword, JsonValue value) => keyword switch
+    {
+        "contains" or "propertyNames" => draft >= SchemaDraft.Draft6,
+        "if" or "then" or "else" => draft >= SchemaDraft.Draft7,
+        "$defs" or "dependentSchemas" or "unevaluatedProperties" or "unevaluatedItems" or "contentSchema" => draft >= SchemaDraft.Draft201909,
+        "prefixItems" => draft >= SchemaDraft.Draft202012,
+        "additionalItems" => draft < SchemaDraft.Draft202012,
+        "items" when value is JsonArrayValue => draft < SchemaDraft.Draft202012,
+        _ => true,
+    };
+
     private static SchemaDraft? OfUri(JsonValue value)
     {
         if (value is not JsonStringValue { Value: var uri })

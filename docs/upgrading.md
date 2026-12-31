@@ -229,6 +229,9 @@ examples of what 0.1.0 does, not all of it:
   - **Where a `$ref` may name either of two schemas**, the declaration isn't used ([HAR3153](diagnostics/HAR3153.md)). The case you are most likely to meet is a schema in an OpenAPI 3.1 document's `components` that has an `$id`,
     and `$ref`s that start at `#/components`. Remove the `$id`.
     Another is a draft 4 schema that a tool generated, where each property has an `id` such as `/properties/a`. A `$ref` to `#/definitions/s` under one names nothing by draft 4's rules. Remove each such `id`.
+  - **A `$ref` to the address of a schema in the same file** reads that schema ([decision 0302](decisions/0302-a-file-may-hold-the-schema-an-address-names.md)), so a bundled schema can be declared as it is. Before, a URL was an error (HAR3112), and a
+    file's name was read from the file beside. **So a type may change though none of your files did**, where the two differ. A warning says so then ([HAR3154](diagnostics/HAR3154.md)).
+    **And a run that passed may fail**: a declaration that was left unused with a warning is read now, and what is wrong in it is an error, such as schemas that refer to each other ([HAR3114](diagnostics/HAR3114.md)).
   - **Where files refer to each other**, a `$ref` may name a schema that an earlier file holds. Before, the file of that name was read, with no warning. Now the declaration isn't used, and a service's response is unknown.
   - **In a service's document and its `unlisted`**, a `$ref` with the name of a file makes the response unknown where the same document holds a schema with that address.
 - **A schema you declare from an OpenAPI document is read by that document's version** ([decision 0291](decisions/0291-a-pointer-starts-at-the-nearest-schema-with-an-address.md)). Before, it was read as JSON Schema 2020-12.

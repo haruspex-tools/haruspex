@@ -188,7 +188,7 @@ public partial class ColumnDeclarationTests
         using var dir = new TempDirectory();
 
         Assert.Equal(
-            ["schemas/settings.schema.json:1:11: error HAR3112: $ref: refers to https://example.com/settings.json, which is not a local file: haruspex never fetches a schema, so keep a copy beside this one and refer to it."],
+            ["schemas/settings.schema.json:1:11: error HAR3112: $ref: refers to https://example.com/settings.json, which is not a local file: haruspex never fetches a schema, so keep a copy beside this one and refer to it, or put it in this one with that \"$id\"."],
             Problems(dir, """{ "$ref": "https://example.com/settings.json" }"""));
     }
 

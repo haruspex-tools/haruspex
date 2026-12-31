@@ -379,6 +379,11 @@ public class DiagnosticMessagesTests
         (3151, () => Declares("{ \"json\": { \"type\": \"string\", \"pattern\": \"^a\" } }")),
         (3152, () => Declares("{ \"json\": { \"$ref\": \"#/$defs/a\", \"type\": \"string\", \"$defs\": { \"a\": { \"type\": \"string\" } } } }")),
         (3153, () => Declares("{ \"json\": { \"$schema\": \"https://vocabulary.example/book\", \"type\": \"object\" } }")),
+        (3154, () => Cli([GetBook], $"{{ {Plain}, \"columns\": {{ \"lib.book.extra\": {{ \"jsonSchema\": \"extra.json\" }} }} }}", arrange: f =>
+        {
+            f.File("extra.json", "{ \"$defs\": { \"part\": { \"$id\": \"part.json\", \"type\": \"object\", \"properties\": {} } }, \"$ref\": \"part.json\" }");
+            f.File("part.json", "{ \"type\": \"object\", \"properties\": { \"shelf\": { \"type\": \"string\" } } }");
+        })),
 
         (4001, () => Cli([GetBook], "{ \"source\": \"db\", \"out\": \"out\", \"schemas\": { \"lib\": { \"include\": [\"*\"] }, \"shelf\": { \"include\": [\"*\"] } } }")),
         (4002, () => Cli([GetBook], "{ \"source\": \"db\", \"out\": \"out\", \"schemas\": { \"lib\": { \"include\": [\"get_*\", \"list_*\"] } } }")),

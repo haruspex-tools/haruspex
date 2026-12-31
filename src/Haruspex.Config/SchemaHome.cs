@@ -30,6 +30,18 @@ internal sealed record SchemaHome(JsonValue Value, string Path, EquatableArray<s
     public SchemaHome On(SchemaDocument document, string location, SchemaDraft draft) =>
         Of(document, Way.On(FullPath(document.File), document.Root, location, Addresses), SchemaDialects.IsOpenApi(draft) ? draft : SchemaDraft.Draft202012);
 
+    /// <summary>A schema this one's file holds, which a reference under this names by its address.</summary>
+    /// <param name="document">The file.</param>
+    /// <param name="schema">The schema, or the file's root.</param>
+    /// <param name="addresses">Its address, from each of <see cref="SchemaWay.Places"/>.</param>
+    public SchemaHome At(SchemaDocument document, HeldSchema schema, EquatableArray<string> addresses)
+    {
+        if (ReferenceEquals(schema.Schema, document.Root))
+            return Of(document, Way, SchemaDraft.Draft202012);
+        var path = document.RootPath.Length == 0 || schema.Path.StartsWith('[') ? document.RootPath + schema.Path : document.RootPath + "." + schema.Path;
+        return new SchemaHome(schema.Schema, path, addresses, schema.Draft, Way) { Inside = true };
+    }
+
     private static SchemaHome Of(SchemaDocument document, SchemaWay way, SchemaDraft draft) => new(document.Root, document.RootPath, way.OfRoot(), draft, way);
 
     private static string FullPath(string file) => OpenApiDocuments.IsUrl(file) ? file : System.IO.Path.GetFullPath(file);
@@ -43,7 +55,8 @@ internal sealed record SchemaHome(JsonValue Value, string Path, EquatableArray<s
     /// <param name="known">Whether its place says it is a schema: otherwise it may be data.</param>
     public SchemaHome In(JsonObjectValue schema, string path, SchemaDraft draft, bool known)
     {
-        if (SchemaAddresses.Keyword(schema, draft) is not { } keyword || (!known && keyword.Value is not JsonStringValue))
+        // A schema found by its address is its own home already.
+        if (ReferenceEquals(schema, Value) || SchemaAddresses.Keyword(schema, draft) is not { } keyword || (!known && keyword.Value is not JsonStringValue))
             return this;
         var home = new SchemaHome(schema, path, Addresses, draft, Way) { Inside = true };
         if (keyword.Value is not JsonStringValue { Value: var written })
