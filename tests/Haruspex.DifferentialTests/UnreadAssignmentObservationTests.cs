@@ -185,7 +185,7 @@ public partial class UnreadAssignmentObservationTests(SqlServerFixture server)
             where fault.Error == "207"
             select new Case(string.Format(CultureInfo.InvariantCulture, target, $"lacking = {fault.Value}") + ";", fault.Error, Outcome.Missed));
 
-        await Compared(cases, 170);
+        await Compared(cases, await server.TopLevelAsync());
     }
 
     /// <summary>
@@ -244,10 +244,11 @@ public partial class UnreadAssignmentObservationTests(SqlServerFixture server)
     public async Task A_fault_in_a_trigger_s_set_refuses_it_only_where_the_target_can_take_the_write(string update, string? first)
     {
         var token = TestContext.Current.CancellationToken;
-        await using var scratch = await ScratchAsync(170);
+        var level = await server.TopLevelAsync();
+        await using var scratch = await ScratchAsync(level);
         await using var session = await scratch.SessionAsync(token);
         var triggers = Faults.Select((f, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE TRIGGER dbo.m{i} ON dbo.k AFTER UPDATE AS {string.Format(CultureInfo.InvariantCulture, update, f.Value)};")).ToList();
-        var said = Said([.. triggers, "CREATE PROCEDURE dbo.fires AS UPDATE dbo.k SET b = 1;"], 170);
+        var said = Said([.. triggers, "CREATE PROCEDURE dbo.fires AS UPDATE dbo.k SET b = 1;"], level);
 
         // Without an error of its own for the target, a trigger that is read is refused for the fault.
         foreach (var (i, (_, error)) in Faults.Index())

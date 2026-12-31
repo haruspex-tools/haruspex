@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit.Sdk;
 
 namespace Haruspex.DifferentialTests.Server;
@@ -82,7 +83,7 @@ public sealed class ClrRoomsTests(SqlServerFixture server) : IDisposable
 
         foreach (var (change, undo) in new[]
         {
-            ("ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = 150;", "ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = 170;"),
+            ("ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = 150;", string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {server.Version.TopLevel};")),
             ("ALTER DATABASE CURRENT SET RECURSIVE_TRIGGERS ON;", "ALTER DATABASE CURRENT SET RECURSIVE_TRIGGERS OFF;"),
             ("ALTER DATABASE SCOPED CONFIGURATION SET LEGACY_CARDINALITY_ESTIMATION = ON;", "ALTER DATABASE SCOPED CONFIGURATION SET LEGACY_CARDINALITY_ESTIMATION = OFF;"),
             ("CREATE USER obs_user WITHOUT LOGIN;", "DROP USER obs_user;"),

@@ -94,7 +94,7 @@ public partial class RefusedDocumentObservationTests(SqlServerFixture server) : 
             ("", $"SELECT 5 AS z FROM ({d.Query}) AS d", d.Outcome.Length > 0 ? d.Outcome : "! 8155"),
             ($"WITH c (doc) AS ({d.Query})", "SELECT 5 AS z FROM c", d.Outcome),
         }).ToList();
-        foreach (var level in DocumentLevels)
+        foreach (var level in Server.Levels(DocumentLevels))
             Assert.Equal(forms.Select(f => $"{f.With} {f.Query}: {f.Outcome}"), await EachCreated(level, kind, forms.Select(f => (f.With, f.Query))));
     }
 
@@ -143,14 +143,14 @@ public partial class RefusedDocumentObservationTests(SqlServerFixture server) : 
     [InlineData("trigger", "run ")]
     public async Task A_statement_s_own_document_is_checked_when_it_runs_and_a_view_s_at_create(string kind, string when)
     {
-        foreach (var level in DocumentLevels)
+        foreach (var level in Server.Levels(DocumentLevels))
             Assert.Equal(OwnDocuments.Select(d => $" {d.Query}: {when}! {d.Error}"), await EachCreated(level, kind, OwnDocuments.Select(d => ("", d.Query))));
     }
 
     [Fact]
     public async Task A_document_in_a_procedure_is_refused_in_its_place_or_waits_until_it_runs()
     {
-        foreach (var level in DocumentLevels)
+        foreach (var level in Server.Levels(DocumentLevels))
             Assert.Equal(DocumentsInAProcedure.Select(d => $"{d.Body}: {d.Outcome}"), await BodiesCreated(level, "procedure", DocumentsInAProcedure.Select(d => (d.Body, d.Body))));
     }
 
@@ -160,7 +160,7 @@ public partial class RefusedDocumentObservationTests(SqlServerFixture server) : 
     public async Task A_document_is_refused_before_a_view_s_column_without_a_name(string kind)
     {
         (string Query, int Error)[] documents = [("SELECT (SELECT 1 AS a FOR XML AUTO)", 6800), ("SELECT (SELECT 1 AS a, 2 AS a FOR JSON PATH)", 13601), ("SELECT 1 FOR JSON PATH", 13605), ("SELECT 1 FOR XML AUTO", 6800)];
-        foreach (var level in DocumentLevels)
+        foreach (var level in Server.Levels(DocumentLevels))
             Assert.Equal(documents.Select(d => $" {d.Query}: ! {d.Error}"), await EachCreated(level, kind, documents.Select(d => ("", d.Query))));
     }
 

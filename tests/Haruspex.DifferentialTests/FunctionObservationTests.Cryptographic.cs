@@ -215,9 +215,10 @@ public partial class FunctionObservationTests
 
             // A certificate or an asymmetric key: another key's ciphertext, bytes that are no ciphertext, NULL bytes, and a protected private
             // key's password missing, wrong or not asked for. (A wrong password to an asymmetric key is an error, 15466.)
+            // At 2022's levels, as at 160 on 2025, another key's ciphertext may give bytes (the test below), so b and k aren't compared there.
             Assert.Equal(
                 "a,b,c,d,e,f,g,h,i,j,k,l,m: hello,null,null,null,hello,null,null,null,hello,null,null,hello,null",
-                (await RunWithKeys("""
+                WithoutAnotherKeys((await RunWithKeys("""
                     DECLARE @cert int = CERT_ID(N'obs_cert'), @cert2 int = CERT_ID(N'obs_cert2'), @cert_pw int = CERT_ID(N'obs_cert_pw'), @asymmetric int = ASYMKEY_ID(N'obs_asymmetric'),
                         @asymmetric_pw int = ASYMKEY_ID(N'obs_asymmetric_pw'), @t varchar(10) = 'hello', @nb varbinary(10) = NULL, @nn nvarchar(10) = NULL;
                     DECLARE @cpw nvarchar(100) = (SELECT value FROM dbo.obs_secret WHERE name = N'cert_pw'), @apw nvarchar(100) = (SELECT value FROM dbo.obs_secret WHERE name = N'asymmetric_pw');
@@ -230,7 +231,7 @@ public partial class FunctionObservationTests
                         CONVERT(varchar(10), DECRYPTBYASYMKEY(@asymmetric, @ea)) AS i, IIF(DECRYPTBYASYMKEY(@asymmetric, 0x0102) IS NULL, 'null', 'v') AS j,
                         IIF(DECRYPTBYASYMKEY(@asymmetric, @ea_pw) IS NULL, 'null', 'v') AS k, CONVERT(varchar(10), DECRYPTBYASYMKEY(@asymmetric_pw, @ea_pw, @apw)) AS l,
                         IIF(DECRYPTBYASYMKEY(@asymmetric_pw, @ea_pw) IS NULL, 'null', 'v') AS m;
-                    """)).ToString());
+                    """)).ToString()));
             Assert.Equal(15466, (await RunWithKeys("SELECT DECRYPTBYASYMKEY(ASYMKEY_ID(N'obs_asymmetric_pw'), ENCRYPTBYASYMKEY(ASYMKEY_ID(N'obs_asymmetric_pw'), 'x'), N'wrong') AS v;")).Error);
 
             // The forms that open the key themselves: bytes that are no ciphertext, NULL bytes, a wrong authenticator, a key protected by an
@@ -253,6 +254,17 @@ public partial class FunctionObservationTests
                         IIF(DECRYPTBYKEYAUTOCERT(-5, NULL, @k) IS NULL, 'null', 'v') AS g, CONVERT(varchar(10), DECRYPTBYKEYAUTOASYMKEY(@asymmetric, NULL, @kx)) AS h,
                         IIF(DECRYPTBYKEYAUTOASYMKEY(@asymmetric, NULL, 0x0102) IS NULL, 'null', 'v') AS i, (SELECT COUNT(*) FROM sys.openkeys) AS j;
                     """)).ToString());
+        }
+
+        /// <summary>The result with the values of another key's ciphertext, <c>b</c> and <c>k</c>, as NULL on 2022, which may give bytes for them.</summary>
+        private string WithoutAnotherKeys(string result)
+        {
+            if (server.Version != ServerVersion.V2022)
+                return result;
+            var values = result.Split(',');
+            Assert.Equal(25, values.Length);
+            (values[13], values[22]) = ("null", "null");
+            return string.Join(',', values);
         }
 
         [Fact]
@@ -291,9 +303,13 @@ public partial class FunctionObservationTests
         {
             // With the key open: the ciphertext's length grows with the text's, and is NULL once it would pass 8,000 bytes, before the text
             // does. By a symmetric key, 7,943 bytes give 7,988 and 7,944 give NULL; by a passphrase, 7,959 and 7,960; with an authenticator,
-            // less. By a certificate and an asymmetric key, far less (at 170).
+            // less. By a certificate and an asymmetric key, far less, and 4 bytes shorter on 2022, as at 160 on 2025: there
+            // the asymmetric key takes 200 bytes too.
+            await server.RequireAsync();
+            var (cert, asymmetric) = server.Version == ServerVersion.V2022 ? (384, 256) : (388, 260);
+            var longer = server.Version == ServerVersion.V2022 ? "256" : "null";
             Assert.Equal(
-                "n,key,key_auth,phrase,phrase_auth,cert,asymmetric: 1,52,68,36,52,388,260 | 190,244,260,228,244,388,260 | 200,260,276,244,260,388,null | 7930,7988,null,7972,7988,null,null | "
+                $"n,key,key_auth,phrase,phrase_auth,cert,asymmetric: 1,52,68,36,52,{cert},{asymmetric} | 190,244,260,228,244,{cert},{asymmetric} | 200,260,276,244,260,{cert},{longer} | 7930,7988,null,7972,7988,null,null | "
                 + "7943,7988,null,7972,null,null,null | 7944,null,null,7988,null,null,null | 7959,null,null,7988,null,null,null | 7960,null,null,null,null,null,null | 8000,null,null,null,null,null,null",
                 (await RunWithKeys("""
                     OPEN SYMMETRIC KEY obs_sym DECRYPTION BY CERTIFICATE obs_cert;

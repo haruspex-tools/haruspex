@@ -417,9 +417,9 @@ public partial class GuaranteeObservationTests
     [InlineData("indexed view")]
     public async Task A_columnstore_index_or_an_indexed_view_has_a_key_compared_with_a_variable_scanned(string kind)
     {
-        Assert.Equal(Each([MoreThanPlain], Twice), await Looked([MoreThanPlain], waits: true, setup: Kind(kind, 170)));
-        Assert.Equal(Each([MoreThanPlain], None), await Looked([MoreThanPlain], waits: true, behind: true, setup: Kind(kind, 170)));
-        Assert.Equal(Each([MoreThanPlain], Once), await Looked([MoreThanPlain], waits: false, setup: Kind("neither", 170)));
+        Assert.Equal(Each([MoreThanPlain], Twice), await Looked([MoreThanPlain], waits: true, setup: Kind(kind, await server.TopLevelAsync())));
+        Assert.Equal(Each([MoreThanPlain], None), await Looked([MoreThanPlain], waits: true, behind: true, setup: Kind(kind, await server.TopLevelAsync())));
+        Assert.Equal(Each([MoreThanPlain], Once), await Looked([MoreThanPlain], waits: false, setup: Kind("neither", await server.TopLevelAsync())));
     }
 
     /// <summary>haruspex claims one row at most of each of these over such a table, and rests it on what the server was seen to do alone.</summary>
@@ -581,8 +581,8 @@ public partial class GuaranteeObservationTests
         string[] plain = [$"{one} SELECT c.id, c.qty FROM c", $"WITH b AS ({PlainLookup}), c AS (SELECT b.id, b.qty FROM b) SELECT c.id, c.qty FROM c WHERE c.qty > 0"];
         string[] more = [$"{one} SELECT c.id, c.qty FROM c WHERE (SELECT COUNT(*) FROM dbo.pick) > 0", $"WITH c AS ({MoreThanPlain}) SELECT c.id, c.qty FROM c"];
 
-        Assert.Equal(Each(plain, Once), await Looked(plain, waits: false, setup: Kind(kind, 170)));
-        Assert.Equal(Each(more, Twice), await Looked(more, waits: true, setup: Kind(kind, 170)));
+        Assert.Equal(Each(plain, Once), await Looked(plain, waits: false, setup: Kind(kind, await server.TopLevelAsync())));
+        Assert.Equal(Each(more, Twice), await Looked(more, waits: true, setup: Kind(kind, await server.TopLevelAsync())));
     }
 
     [Theory]
@@ -599,8 +599,8 @@ public partial class GuaranteeObservationTests
         // A scan that holds what it passed waits for the move and the move for it, so the server ends one of them.
         string[] held = ["SELECT s.id, s.qty FROM dbo.stock AS s WITH (HOLDLOCK) WHERE s.code = @key AND (SELECT COUNT(*) FROM dbo.pick) > 0"];
 
-        Assert.Equal(Each(sought, Once), await Looked(sought, waits: false, setup: Kind(kind, 170)));
-        Assert.Equal(Each(held, Ended), await Looked(held, waits: true, setup: Kind(kind, 170)));
+        Assert.Equal(Each(sought, Once), await Looked(sought, waits: false, setup: Kind(kind, await server.TopLevelAsync())));
+        Assert.Equal(Each(held, Ended), await Looked(held, waits: true, setup: Kind(kind, await server.TopLevelAsync())));
     }
 
     [Theory]
@@ -649,7 +649,7 @@ public partial class GuaranteeObservationTests
     {
         string[] bodies = [Valued("(SELECT s.qty FROM dbo.stock AS s WHERE s.code = @key)")];
 
-        Assert.Equal(Each(bodies, "id,qty: 1,10"), await Looked(bodies, waits: true, setup: Kind("columnstore", 170)));
+        Assert.Equal(Each(bodies, "id,qty: 1,10"), await Looked(bodies, waits: true, setup: Kind("columnstore", await server.TopLevelAsync())));
     }
 
     [Fact]
@@ -658,9 +658,9 @@ public partial class GuaranteeObservationTests
         const string sees = "CREATE FUNCTION dbo.sees (@id int) RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 AS ok FROM dbo.other AS o WHERE o.id = @id;";
         const string policy = "CREATE SECURITY POLICY dbo.policy ADD FILTER PREDICATE dbo.sees(id) ON dbo.stock WITH (STATE = ON);";
 
-        Assert.Equal(Each([PlainLookup], Twice), await Looked([PlainLookup], waits: true, setup: Kind("columnstore", 170, sees, policy)));
-        Assert.Equal(Each([PlainLookup], None), await Looked([PlainLookup], waits: true, behind: true, setup: Kind("columnstore", 170, sees, policy)));
-        Assert.Equal(Each([PlainLookup], Once), await Looked([PlainLookup], waits: false, setup: Kind("neither", 170, sees, policy)));
+        Assert.Equal(Each([PlainLookup], Twice), await Looked([PlainLookup], waits: true, setup: Kind("columnstore", await server.TopLevelAsync(), sees, policy)));
+        Assert.Equal(Each([PlainLookup], None), await Looked([PlainLookup], waits: true, behind: true, setup: Kind("columnstore", await server.TopLevelAsync(), sees, policy)));
+        Assert.Equal(Each([PlainLookup], Once), await Looked([PlainLookup], waits: false, setup: Kind("neither", await server.TopLevelAsync(), sees, policy)));
     }
 
     [Fact]
@@ -673,15 +673,15 @@ public partial class GuaranteeObservationTests
             "ALTER TABLE dbo.stock ADD others AS dbo.count_others(code);",
         ];
 
-        Assert.Equal(Each([body], Twice), await Looked([body], waits: true, setup: Kind("columnstore", 170, computed)));
-        Assert.Equal(Each([body], Once), await Looked([body], waits: false, setup: Kind("neither", 170, computed)));
+        Assert.Equal(Each([body], Twice), await Looked([body], waits: true, setup: Kind("columnstore", await server.TopLevelAsync(), computed)));
+        Assert.Equal(Each([body], Once), await Looked([body], waits: false, setup: Kind("neither", await server.TopLevelAsync(), computed)));
     }
 
     [Fact]
     public async Task A_disabled_columnstore_index_or_view_index_leaves_a_lookup_by_key_a_seek()
     {
-        Assert.Equal(Each([MoreThanPlain], Once), await Looked([MoreThanPlain], waits: false, setup: Kind("columnstore", 170, "ALTER INDEX ix_columns ON dbo.stock DISABLE;")));
-        Assert.Equal(Each([MoreThanPlain], Once), await Looked([MoreThanPlain], waits: false, setup: Kind("indexed view", 170, "ALTER INDEX ix_stocked ON dbo.stocked DISABLE;")));
+        Assert.Equal(Each([MoreThanPlain], Once), await Looked([MoreThanPlain], waits: false, setup: Kind("columnstore", await server.TopLevelAsync(), "ALTER INDEX ix_columns ON dbo.stock DISABLE;")));
+        Assert.Equal(Each([MoreThanPlain], Once), await Looked([MoreThanPlain], waits: false, setup: Kind("indexed view", await server.TopLevelAsync(), "ALTER INDEX ix_stocked ON dbo.stocked DISABLE;")));
     }
 
     [Fact]

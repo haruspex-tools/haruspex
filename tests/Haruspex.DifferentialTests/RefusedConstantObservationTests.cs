@@ -147,7 +147,7 @@ public class RefusedConstantObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Over_a_table_that_is_not_there_a_sort_by_a_constant_is_taken()
     {
-        var errors = await RefusedModules.Compared(server, Schema, [.. Few.SelectMany(w => Sorted.Select(p => Statement(p, w).Replace("dbo.g AS g", "dbo.none AS g", StringComparison.Ordinal)))], 170, 1);
+        var errors = await RefusedModules.Compared(server, Schema, [.. Few.SelectMany(w => Sorted.Select(p => Statement(p, w).Replace("dbo.g AS g", "dbo.none AS g", StringComparison.Ordinal)))], await server.TopLevelAsync(), 1);
         Assert.All(errors, Assert.Null);
     }
 
