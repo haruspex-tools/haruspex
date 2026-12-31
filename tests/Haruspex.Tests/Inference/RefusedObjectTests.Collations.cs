@@ -339,6 +339,8 @@ public partial class RefusedObjectTests
     [InlineData("SELECT w.k AS z FROM dbo.w AS w INTERSECT SELECT w.x FROM dbo.w AS w INTERSECT SELECT CAST(NULL AS uniqueidentifier)", "206")]
     [InlineData("SELECT w.x AS z FROM dbo.w AS w UNION ALL SELECT w.k FROM dbo.w AS w UNION ALL SELECT w.on_day FROM dbo.w AS w", "206")]
     [InlineData("SELECT w.x AS z FROM dbo.w AS w UNION ALL SELECT w.a FROM dbo.w AS w UNION ALL SELECT w.on_day FROM dbo.w AS w", "206, unless it finds another error first")]
+    // The server gives 8120 here, since it converts what variables are set to once the select list is gone through.
+    [InlineData("DECLARE @i int, @j int, @n int; SELECT @i = w.on_day, @j = w.id, @n = MAX(w.id) FROM dbo.w AS w", "206, unless it finds another error first")]
     public void The_error_named_is_the_one_the_server_gives_first(string body, string error)
     {
         var (outcome, _) = InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Collated);

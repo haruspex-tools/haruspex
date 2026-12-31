@@ -426,6 +426,34 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
         await RefusedModules.Compared(server, Schema, [.. places.SelectMany(p => items.Select(i => "DECLARE @d date; " + string.Format(CultureInfo.InvariantCulture, p, i)))], level, 0);
     }
 
+    /// <summary>What a query sets its variables to is converted once its select list is gone through, so a conversion written before a column outside every aggregate isn't surely the first error (8120 is).</summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(170)]
+    public async Task A_conversion_to_a_variable_beside_an_ungrouped_column_is_not_said_to_come_first(int level)
+    {
+        string[] lists = ["@i = g.d, @j = g.a, @n = MAX(g.a)", "@j = g.a, @i = g.d, @n = MAX(g.a)", "@i = MAX(g.d), @j = g.a", "@i = CAST('20200101' AS date), @j = g.a + MAX(g.a)"];
+        List<string> statements =
+        [
+            .. lists.Select(l => $"DECLARE @i int, @j int, @n int; SELECT {l} FROM dbo.g AS g;"), "DECLARE @i int, @j int; SELECT @i = g.d, @j = g.a FROM dbo.g AS g GROUP BY g.d;",
+            "DECLARE @i int, @n int; SELECT @i = CAST('20200101' AS date), @n = MAX(g.a) FROM dbo.g AS g;",
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+        await scratch.ExecuteAsync(Schema, token);
+        await using var session = await scratch.SessionAsync(token);
+        var errors = new List<string?>();
+        foreach (var statement in statements)
+            errors.Add(await RefusedModules.FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.many AS {statement}", token));
+        Assert.Equal(["8120", "8120", "8120", "8120", "8120", "206"], errors);
+
+        // The last has no such column, so its error is said without a doubt.
+        var said = statements.Select(s => Assert.Single(RefusedModules.Messages(Schema, [$"CREATE PROCEDURE dbo.p AS {s}"], level))).ToList();
+        Assert.All(said[..^1], m => Assert.True(m.Contains("(error 8120)", StringComparison.Ordinal) || m.Contains("(error 206, unless it finds another error first)", StringComparison.Ordinal), m));
+        Assert.Contains("(error 206)", said[^1], StringComparison.Ordinal);
+    }
+
     /// <summary>Once a query is known to be grouped, a column that a subquery in it reads is refused at the end of its own item in the innermost query with it, before what that query looks at next.</summary>
     [Theory]
     [InlineData(100)]
@@ -438,7 +466,7 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
             "(SELECT CASE WHEN 1 = 0 THEN g.a END)", "(SELECT h.k FROM dbo.h AS h WHERE h.k = 1 UNION SELECT g.a)", "(SELECT 1)",
             "(SELECT ABS(@d) FROM dbo.h AS h WHERE h.k = g.a)", "(SELECT ABS(@d) FROM dbo.h AS h HAVING MAX(h.k) = g.a)", "(SELECT ABS(@d) FROM dbo.h AS h JOIN dbo.h AS r ON r.k = g.a)", "(SELECT g.a FROM dbo.h AS h WHERE h.k = ABS(@d))",
             "(SELECT 1 FROM dbo.h AS h WHERE h.k = g.a AND @d + @d = 1)", "(SELECT 1 FROM dbo.h AS h JOIN dbo.h AS r ON r.k = g.a JOIN dbo.h AS s ON @d + @d = 1)", "(SELECT 1 FROM dbo.h AS h JOIN dbo.h AS r ON @d + @d = 1 WHERE h.k = g.a)",
-            "(SELECT TOP (1) g.a FROM dbo.h AS h ORDER BY @d + @d)", "(SELECT TOP (1) @d + @d FROM dbo.h AS h ORDER BY g.a)", "(SELECT COUNT(*) FROM (SELECT g.a AS a, @d + @d AS b) AS q)", "(SELECT COUNT(*) FROM (SELECT @d + @d AS a, g.a AS b) AS q)",
+            "(SELECT TOP (1) g.a FROM dbo.h AS h ORDER BY @d + @d)", "(SELECT TOP (1) @d + @d FROM dbo.h AS h ORDER BY g.a)", "(SELECT TOP (1) h.k FROM dbo.h AS h ORDER BY g.a, @d + @d)", "(SELECT TOP (1) h.k FROM dbo.h AS h ORDER BY @d + @d, g.a)", "(SELECT COUNT(*) FROM (SELECT g.a AS a, @d + @d AS b) AS q)", "(SELECT COUNT(*) FROM (SELECT @d + @d AS a, g.a AS b) AS q)",
             "(SELECT COUNT(*) FROM (VALUES (g.a, @d + @d)) AS q (a, b))", "(SELECT @d + @d FROM dbo.h AS h WHERE h.k = g.a UNION SELECT 1)", "(SELECT (SELECT ABS(@d) FROM dbo.h AS h WHERE h.k = g.a) + (@d + @d))",
         ];
         string[] items = ["CONCAT({0}, ABS(@d))", "CONCAT(ABS(@d), {0})", "CONCAT(g.a, {0}, ABS(@d))", "CASE WHEN EXISTS {0} THEN ABS(@d) END", "CONCAT(MAX(g.a), {0}, ABS(@d))", "SUM(g.a) OVER (ORDER BY {0}) + ABS(@d)"];

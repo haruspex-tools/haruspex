@@ -206,6 +206,7 @@ internal static class SkippedTests
         ("RefusalCheckTests.A_longer_claim_is_excused_only_of_a_string_cut_out_of_a_computed_column", "the type json"),
         ("RefusalCheckTests.A_wrong_type_in_any_result_set_is_found_from_what_the_driver_reports", "the type json"),
         ("RefusedClauseObservationTests.A_column_that_may_be_another_item_under_its_own_name_is_not_said_to_be_refused", "compatibility level 170"),
+        ("RefusedClauseObservationTests.A_conversion_to_a_variable_beside_an_ungrouped_column_is_not_said_to_come_first", "compatibility level 170"),
         ("RefusedClauseObservationTests.A_number_of_rows_is_refused_as_haruspex_says", "compatibility level 170"),
         ("RefusedClauseObservationTests.Of_two_clauses_that_are_refused_the_one_the_server_refuses_first_is_named", "compatibility level 170"),
         ("RefusedClauseObservationTests.Text_that_is_not_json_is_refused_as_haruspex_says", "compatibility level 170"),
