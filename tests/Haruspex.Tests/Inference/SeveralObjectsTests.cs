@@ -77,6 +77,12 @@ public class SeveralObjectsTests
     [InlineData("SELECT TOP (@n) i.id FROM shop.item AS i ORDER BY i.id")]
     [InlineData("SELECT TOP (1) WITH TIES i.id FROM shop.item AS i ORDER BY i.qty")]
     [InlineData("SELECT 1 AS a UNION ALL SELECT 2")]
+    // FOR JSON writes what these give, or may: a method's text, a hierarchyid, and a value whose type isn't known.
+    [InlineData("SELECT p.g.STAsText() AS b, (p.g).Lat AS c FROM shop.place AS p")]
+    [InlineData("SELECT p.h.GetAncestor(1) AS b FROM shop.place AS p")]
+    [InlineData("SELECT CAST(p.g.STBuffer(1) AS nvarchar(max)) AS b FROM shop.place AS p")]
+    [InlineData("SELECT COALESCE(m.a, 'a') AS b FROM shop.missing AS m")]
+    [InlineData("SELECT m.a.Nearest(1) AS b, m.c.STAsText() AS c FROM shop.missing AS m")]
     public void A_query_that_may_return_several_rows_is_warned_of(string query)
     {
         var warning = Assert.Single(Warnings($"{query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;"));
@@ -245,6 +251,21 @@ public class SeveralObjectsTests
     [InlineData("SELECT m.a, CONVERT(geometry, m.b) AS g FROM shop.missing AS m FOR JSON PATH")]
     [InlineData("SELECT m.a, TRY_CAST(m.b AS sys.geography) AS g FROM shop.missing AS m FOR JSON PATH")]
     [InlineData("SELECT d.g FROM (SELECT CAST(m.b AS geography) AS g FROM shop.missing AS m) AS d FOR JSON PATH")]
+    [InlineData("SELECT p.id, p.g.STBuffer(1) AS b FROM shop.place AS p FOR JSON PATH")]
+    [InlineData("SELECT p.id, g.STBuffer(1) AS b FROM shop.place AS p FOR JSON PATH")]
+    [InlineData("SELECT p.id, (p.m).STEnvelope().STCentroid() AS b FROM shop.place AS p FOR JSON AUTO")]
+    [InlineData("SELECT p.id, geography::[Null] AS b FROM shop.place AS p FOR JSON PATH")]
+    [InlineData("SELECT p.id, COALESCE(p.g, 'POINT(1 1)') AS b FROM shop.place AS p FOR JSON PATH")]
+    [InlineData("SELECT d.b FROM (SELECT p.g.STBuffer(1) AS b FROM shop.place AS p) AS d FOR JSON PATH")]
+    [InlineData("SELECT d.* FROM (SELECT p.g.STBuffer(1) AS b FROM shop.place AS p) AS d FOR JSON PATH")]
+    [InlineData("SELECT v.b FROM shop.place AS p CROSS APPLY (VALUES ('POINT(1 1)'), (p.g)) AS v (b) FOR JSON PATH")]
+    [InlineData("SELECT 'POINT(1 1)' AS b FROM shop.item AS i UNION ALL SELECT p.g FROM shop.place AS p FOR JSON PATH")]
+    [InlineData("SELECT p.g.STBuffer(1) AS b FROM shop.place AS p UNION ALL SELECT p.g FROM shop.place AS p FOR JSON PATH")]
+    // A method that isn't there (6506), and one that gives a spatial value whichever of the two types it is on.
+    [InlineData("SELECT p.id, p.g.stBuffer(1) AS b FROM shop.place AS p FOR JSON PATH")]
+    [InlineData("SELECT p.id, p.h.STBuffer(1) AS b FROM shop.place AS p FOR JSON PATH")]
+    [InlineData("SELECT m.a.STBuffer(1) AS b FROM shop.missing AS m FOR JSON PATH")]
+    [InlineData("SELECT (m.a).STBuffer(1).Reduce(1) AS b FROM shop.missing AS m FOR JSON PATH")]
     [InlineData("SELECT i.nope FROM shop.item AS i FOR JSON PATH")]
     [InlineData("SELECT i.nope FROM shop.item AS i GROUP BY ALL i.nope FOR JSON PATH")]
     [InlineData("SELECT m.a FROM shop.missing AS m JOIN shop.item AS i ON i.nope = m.a FOR JSON PATH")]
@@ -547,6 +568,87 @@ public class SeveralObjectsTests
     [InlineData("SELECT CONVERT(varchar(99), p.g) AS g FROM shop.place AS p")]
     public void One_of_another_query_s_rows_changes_nothing_nor_does_text_made_of_a_spatial_value(string query) =>
         Assert.Single(Warnings($"{query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;"));
+
+    /// <summary>
+    /// A function of another database may be named like a method that gives a spatial value, and what it gives is written (observed: A_function_named_like_a_spatial_method_gives_what_for_json_writes). What a method
+    /// of a CLR type of the project's own gives, whatever its name, may be a value that is refused (observed: What_a_method_of_the_project_s_own_type_gives_may_be_refused_by_for_json).
+    /// </summary>
+    [Theory]
+    [InlineData("other.dbo.Reduce(1)", true)]
+    [InlineData("[other].[dbo].Reduce(p.id)", true)]
+    [InlineData("other.dbo.MakeValid()", true)]
+    [InlineData("other.dbo.STBuffer(1)", true)]
+    [InlineData("other.dbo.Other(1)", true)]
+    [InlineData("p.c.Reduce(1)", false)]
+    [InlineData("p.c.Other(1)", false)]
+    [InlineData("(p.c).Other(1)", false)]
+    [InlineData("(p.c).Rank", false)]
+    [InlineData("@c.Other(1)", false)]
+    [InlineData("p.c.Other(1).Reduce(1)", false)]
+    [InlineData("dbo.own::Make()", false)]
+    [InlineData("dbo.own::[Null]", false)]
+    [InlineData("p.c", false)]
+    [InlineData("CAST(p.c AS nvarchar(9))", true)]
+    public void What_is_not_a_function_s_is_warned_of_only_where_it_is_surely_written(string value, bool warned)
+    {
+        foreach (var query in (string[])[$"SELECT {value} AS a FROM shop.shape AS p FOR JSON PATH", $"SELECT p.id, {value} AS a FROM shop.shape AS p FOR JSON AUTO", $"SELECT d.a FROM (SELECT {value} AS a FROM shop.shape AS p) AS d FOR JSON PATH"])
+        {
+            var outcome = InferProcedure.Inferred(
+                "shop.reads",
+                ("shop.sql", "CREATE SCHEMA shop;"),
+                ("own.sql", "CREATE TYPE dbo.own EXTERNAL NAME parts.Own;"),
+                ("shape.sql", "CREATE TABLE shop.shape (id int NOT NULL PRIMARY KEY, c dbo.own NULL);"),
+                ("reads.sql", $"CREATE PROCEDURE shop.reads AS BEGIN DECLARE @c dbo.own; {query}, WITHOUT_ARRAY_WRAPPER; END;"));
+            Assert.Equal((query, warned), (query, outcome.Diagnostics.Any(d => d.Code.ToString() == "HAR2111")));
+        }
+    }
+
+    /// <summary>
+    /// A temporary table's CLR columns have the system's types, whether or not the project has a type of its own, so what their methods give is known (observed: What_a_method_on_a_temporary_table_s_column_gives_is_written_by_its_type).
+    /// </summary>
+    [Theory]
+    [InlineData("v.gg.STAsText()", true)]
+    [InlineData("v.gg.STArea()", true)]
+    [InlineData("(v.gg).Lat", true)]
+    [InlineData("v.gg.STBuffer(1).STAsText()", true)]
+    [InlineData("v.h.GetLevel()", true)]
+    [InlineData("v.h.ToString()", true)]
+    [InlineData("v.h.GetAncestor(1).ToString()", true)]
+    [InlineData("v.x.value('(/a)[1]', 'int')", true)]
+    [InlineData("v.gg", false)]
+    [InlineData("v.gg.STBuffer(1)", false)]
+    [InlineData("v.gg.Reduce(1).STBuffer(1)", false)]
+    [InlineData("v.gg.Other(1)", false)]
+    public void A_method_on_a_temporary_table_s_column_is_warned_of_by_what_it_gives(string value, bool warned)
+    {
+        foreach (var own in (string[])["", "CREATE TYPE dbo.own EXTERNAL NAME parts.Own;"])
+        {
+            foreach (var query in (string[])[
+                $"SELECT {value} AS a FROM #q AS v FOR JSON PATH",
+                $"SELECT {value} AS a FROM #r AS v FOR JSON PATH",
+                $"SELECT {value} AS a FROM @q AS v FOR JSON PATH",
+                $"SELECT {value} AS a FROM (SELECT q.gg, q.h, q.x FROM #q AS q) AS v FOR JSON PATH",
+                $"WITH v AS (SELECT q.gg, q.h, q.x FROM #r AS q) SELECT {value} AS a FROM v FOR JSON PATH",
+                $"SELECT d.a FROM (SELECT {value} AS a FROM #q AS v) AS d FOR JSON PATH"])
+            {
+                var outcome = InferProcedure.Inferred(
+                    "dbo.reads",
+                    ("own.sql", own),
+                    ("place.sql", "CREATE TABLE dbo.place (gg geography NULL, h hierarchyid NULL, x xml NULL);"),
+                    ("reads.sql", $"""
+                        CREATE PROCEDURE dbo.reads AS BEGIN
+                          DECLARE @q TABLE (gg geography NULL, h hierarchyid NULL, x xml NULL);
+                          CREATE TABLE #q (gg geography NULL, h hierarchyid NULL, x xml NULL);
+                          INSERT @q SELECT p.gg, p.h, p.x FROM dbo.place AS p;
+                          INSERT #q SELECT p.gg, p.h, p.x FROM dbo.place AS p;
+                          SELECT q.gg, q.h, q.x INTO #r FROM #q AS q;
+                          {query}, WITHOUT_ARRAY_WRAPPER;
+                        END;
+                        """));
+                Assert.Equal((own, query, warned), (own, query, outcome.Diagnostics.Any(d => d.Code.ToString() == "HAR2111")));
+            }
+        }
+    }
 
     // In a subquery it is the query's that has the columns it reads. One that may be the subquery's own is left out, though it may be the outer query's, whose rows are then several.
     [Theory]

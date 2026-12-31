@@ -83,6 +83,16 @@ internal sealed class XmlMethodRefusals(XmlMethodReads reads, int? level)
         ArgumentNullException.ThrowIfNull(call);
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(found);
+        if (scope.IsClrMethod(call))
+        {
+            // Which columns an aggregate takes isn't followed, so nothing is said of a module with one.
+            if (!ClrMethodReads.IsAggregate(call))
+                reads.Know(call);
+            if (call.CallTarget is MultiPartIdentifierCallTarget)
+                found.Add(PlacedRefusal.MayBe(call, call.StartOffset));
+            return;
+        }
+
         var refusal = Refusal(call, scope);
         if (refusal is not null)
             reads.Know(call);

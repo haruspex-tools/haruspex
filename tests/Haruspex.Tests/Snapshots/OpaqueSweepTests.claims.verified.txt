@@ -1564,8 +1564,6 @@ NULLIF('zz', {0})
     img -> json text of known content, never null
     h -> json text of known content, never null
     sv -> json text of known content, never null
-    g -> json text of known content, never null
-    gm -> json text of known content, never null
     CAST(sv AS nvarchar(400)) -> json text of known content, never null
 JSON_QUERY((SELECT {0} AS a FOR JSON PATH, WITHOUT_ARRAY_WRAPPER))
     j -> json text of known content, never null
@@ -1583,8 +1581,6 @@ JSON_QUERY((SELECT {0} AS a FOR JSON PATH, WITHOUT_ARRAY_WRAPPER))
     img -> json text of known content, never null
     h -> json text of known content, never null
     sv -> json text of known content, never null
-    g -> json text of known content, never null
-    gm -> json text of known content, never null
     CAST(sv AS nvarchar(400)) -> json text of known content, never null
 JSON_ARRAY({0}, 1)
     j -> json text of known content, never null

@@ -27,6 +27,11 @@ internal sealed class ColumnReads(OperandTypes types, Binder binder) : ICreateCh
             read.Insert(From(column.StartOffset), (column, binder.Resolve(column, scope.Bound)));
         if (node is not FunctionCall call)
             return;
+
+        // A CLR value's method reads the column it is called on, which isn't written as one, in each row. An aggregate of one is left to be one that may take its columns.
+        var clr = scope.IsClrMethod(call) && !ClrMethodReads.IsAggregate(call);
+        if (clr && ClrMethodReads.Column(call) is { } instance)
+            read.Insert(From(instance.StartOffset), (instance, binder.Resolve(instance, scope.Bound)));
         var aggregate = Typer.IsAggregate(call);
         if (aggregate)
         {
@@ -34,7 +39,7 @@ internal sealed class ColumnReads(OperandTypes types, Binder binder) : ICreateCh
             Nested(call, found);
         }
 
-        if (aggregate || Typer.IsGraphPathAggregate(call) || (call.CallTarget is MultiPartIdentifierCallTarget && types.Called(call) is null))
+        if (aggregate || Typer.IsGraphPathAggregate(call) || (!clr && call.CallTarget is MultiPartIdentifierCallTarget && types.Called(call) is null) || ClrMethodReads.IsAggregate(call))
             taking.Add(call);
     }
 

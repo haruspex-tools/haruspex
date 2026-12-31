@@ -112,7 +112,7 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
             return;
         var listed = exists
             ? [.. specification.SelectElements.Where(e => e is not SelectStarExpression { Qualifier: null }).SelectMany(e => OfElement(query, e))]
-            : types.Given(query, binder);
+            : types.Selected(query, binder);
         Compares("SELECT DISTINCT", listed, "421", specification, specification.StartOffset + specification.FragmentLength, found);
     }
 

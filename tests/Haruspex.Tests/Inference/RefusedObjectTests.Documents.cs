@@ -103,7 +103,7 @@ public partial class RefusedObjectTests
     // A type or a name that isn't known may be one the server takes, or refuses for itself.
     [InlineData("SELECT w.id, w.id, dbo.other(w.id) AS o FROM dbo.w AS w FOR XML RAW")]
     [InlineData("SELECT *, w.id FROM dbo.nowhere AS w FOR XML RAW")]
-    [InlineData("SELECT w.id, w.id, hierarchyid::GetRoot() AS h FROM dbo.w AS w FOR XML RAW")]
+    [InlineData("SELECT w.id, w.id, hierarchyid::Nearest() AS h FROM dbo.w AS w FOR XML RAW")]
     [InlineData("SELECT w.id AS [$(name)], w.id AS [$(name)] FROM dbo.w AS w FOR XML RAW")]
     public void A_document_the_server_takes_or_refuses_for_something_else_refuses_nothing(string document)
     {

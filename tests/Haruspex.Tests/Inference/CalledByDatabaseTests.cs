@@ -57,7 +57,7 @@ public class CalledByDatabaseTests
     [InlineData("p.spot.GetLevel()")]
     [InlineData("dbo.twice(p.code)")]
     [InlineData("(SELECT MAX(n.a.value('.', 'int')) FROM p.doc.nodes('/a') AS n (a))")]
-    [InlineData("(SELECT MAX(p.place.STNumPoints()) FROM (VALUES (1)) AS v (n))")]
+    [InlineData("(SELECT TOP (1) p.place.STNumPoints() FROM (VALUES (1)) AS v (n))")]
     [InlineData("(SELECT MAX(d.doc.value('(/a)[1]', 'int')) FROM (SELECT q.doc FROM dbo.pick AS q WHERE q.id = 7) AS d)")]
     public void A_columns_method_and_a_function_that_reads_no_row_keep_the_bound(string call)
     {

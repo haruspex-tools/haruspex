@@ -88,6 +88,9 @@ internal sealed class OperandTypes(Summaries summaries)
     private readonly Dictionary<(ScalarExpression, QueryScope), OperandType?> results = [];
     private readonly HashSet<CommonTableExpression> reading = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>What a recursive CTE's anchor gives, which its other members read of it.</summary>
+    private readonly Dictionary<CommonTableExpression, IReadOnlyList<OperandType?>?> anchors = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>Whether a computed column's expression is being read, in which no other computed column is.</summary>
     private bool inComputedColumn;
 
@@ -112,6 +115,11 @@ internal sealed class OperandTypes(Summaries summaries)
         return call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: [var schema] }
             && model.FindCalled(new ObjectName(schema.Value, call.FunctionName.Value)) is ScalarFunction { Redefinition: null } function ? function : null;
     }
+
+    /// <summary>What finds the calls of the CLR types' methods.</summary>
+    /// <param name="binder">The binder of the module.</param>
+    /// <param name="read">What gives the type of a temporary table's column, where that is known.</param>
+    public ClrMethodReads Clr(Binder binder, Func<ColumnReferenceExpression, BuiltInType?>? read = null) => new(this, model, binder, read);
 
     /// <summary>A declared type, a parameter's or a function's; null where it isn't a built-in type or an alias of one.</summary>
     /// <param name="type">The type.</param>
@@ -256,7 +264,7 @@ internal sealed class OperandTypes(Summaries summaries)
             ConvertCall convert => OfTarget(convert.DataType),
             TryCastCall cast => OfTarget(cast.DataType),
             TryConvertCall convert => OfTarget(convert.DataType),
-            UnaryExpression or BinaryExpression or CoalesceExpression or CaseExpression or IIfCall or NullIfExpression or FunctionCall => Result(expression, scope, binder),
+            UnaryExpression or BinaryExpression or CoalesceExpression or CaseExpression or IIfCall or NullIfExpression or FunctionCall or UserDefinedTypePropertyAccess => Result(expression, scope, binder),
             ScalarSubquery subquery => ForClauses.Of(subquery.QueryExpression) is null && Columns(binder.Bind(subquery.QueryExpression, scope, scope.Names), binder) is [{ } only] ? AsRead(only) : null,
             AtTimeZoneCall => new OperandType(new ScalarType(BuiltInType.DateTimeOffset, Precision: 7), false),
             _ => Called(expression, scope, binder),
@@ -295,6 +303,7 @@ internal sealed class OperandTypes(Summaries summaries)
             IIfCall iif => Chain([iif.ThenExpression, iif.ElseExpression], scope, binder),
             NullIfExpression nullIf => Typer.SmallestInteger(nullIf.FirstExpression) is { } smallest ? new OperandType(smallest, false) : First(nullIf.FirstExpression, scope, binder),
             FunctionCall call when Called(call) is { } function => Declared(function.Returns),
+            FunctionCall { CallTarget: not null } or UserDefinedTypePropertyAccess when Clr(binder).TypeOf((PrimaryExpression)expression, scope) is { } given => new OperandType(given, given is { IsString: false, IsBinary: false }),
             FunctionCall call when new XmlMethodReads(model, binder).TypeOf(call, scope) is { } given => new OperandType(given, given is { IsString: false, IsBinary: false }),
             _ => Called(expression, scope, binder),
         };
@@ -458,28 +467,44 @@ internal sealed class OperandTypes(Summaries summaries)
     }
 
     /// <summary>
-    /// A CTE's column. A recursive one's is its anchor's, whose type the server requires its other members to have (240), but a
-    /// CTE read again while it is being read is unknown.
+    /// A CTE's column. A recursive one's is its anchor's, whose type the server requires its other members to have (240), and which is what they read of it. A
+    /// CTE read again otherwise while it is being read is unknown.
     /// </summary>
     private OperandType? Column(CommonTable common, int ordinal, Binder binder)
     {
-        if (!commonTables.TryGetValue(common.Definition, out var query) || ForClauses.Of(query.Syntax) is not null || !reading.Add(common.Definition))
+        if (!commonTables.TryGetValue(common.Definition, out var query) || ForClauses.Of(query.Syntax) is not null)
             return null;
+        if (!reading.Add(common.Definition))
+            return anchors.GetValueOrDefault(common.Definition)?.ElementAtOrDefault(ordinal);
         try
         {
-            if (common.IsRecursive)
+            if (!common.IsRecursive)
+                return Columns(query, binder)?.ElementAtOrDefault(ordinal);
+            var members = new List<BoundQuery>();
+            while (query is BoundSetOperation { First: var first, Second: var second } && second.Reads(common))
             {
-                while (query is BoundSetOperation { First: var first, Second: var second } && second.Reads(common))
-                    query = first;
+                members.Add(second);
+                query = first;
             }
 
-            var column = Columns(query, binder)?.ElementAtOrDefault(ordinal);
-            return common.IsRecursive ? AsRead(column) : column;
+            anchors[common.Definition] = Columns(query, binder)?.Select(AsRead).ToList();
+            var column = anchors[common.Definition]?.ElementAtOrDefault(ordinal);
+            return Recursive(column, members.Select(m => Columns(m, binder)?.ElementAtOrDefault(ordinal))) ? column : null;
         }
         finally
         {
             reading.Remove(common.Definition);
         }
+    }
+
+    /// <summary>
+    /// Whether a recursive CTE's column is of its anchor's type for sure, where one of its members gives a CLR type or an <c>xml</c>, beside which the server refuses even a string (240; observed:
+    /// <c>ClrValueObservationTests</c>). Each must then be known to have that type. Of other types nothing is asked.
+    /// </summary>
+    private static bool Recursive(OperandType? anchor, IEnumerable<OperandType?> members)
+    {
+        List<OperandType?> all = [anchor, .. members];
+        return !all.Exists(t => t?.Type?.Type is { Family: TypeFamily.Clr or TypeFamily.Xml }) || all.TrueForAll(t => t?.Type?.Type == anchor?.Type?.Type);
     }
 
     /// <summary>The query of a CTE of a statement this has bound, or null.</summary>
@@ -645,8 +670,16 @@ internal sealed class OperandTypes(Summaries summaries)
         if (types.Count == 0 || known.Count < types.Count)
             return null;
         return types.All(t => t == types[0]) ? types[0]
+            : known.Find(t => t.Type.Family == TypeFamily.Clr) is { } clr ? BesideClr(clr, known)
             : TypeChain.Of([.. known.Select(Operand.OfType)]) is { } type ? new OperandType(type, false) : null;
     }
+
+    /// <summary>
+    /// What a value of a CLR type gives together with others: its own type, which a string and a binary value convert to; unknown beside any other, which the server refuses (206) (observed:
+    /// <c>ClrValueObservationTests</c>).
+    /// </summary>
+    private static OperandType? BesideClr(ScalarType clr, List<ScalarType> types) =>
+        types.TrueForAll(t => t.IsString || t.IsBinary || t.Type == clr.Type) ? new OperandType(clr, false) : null;
 
     /// <summary>The type of a value whose own type is its first argument's; unknown for a NULL literal.</summary>
     private OperandType? First(ScalarExpression expression, QueryScope scope, Binder binder) =>
@@ -716,6 +749,9 @@ internal sealed class OperandTypes(Summaries summaries)
                 : null;
         }
 
+        // Of the other types a CHOOSE gives, no operator was seen to take each as a column of it.
+        if (function == ScalarFunctions.Choose)
+            return arguments is { Count: > 1 } && Chain(arguments.Skip(1), scope, binder) is { Type.Family: TypeFamily.Clr } chosen ? chosen : null;
         if (function == ScalarFunctions.Round && arguments is { Count: > 1 } && Of(arguments[1], scope, binder) == OperandType.Null)
             return First(arguments[0], scope, binder) is { Type.IsNumber: true } ? new OperandType(Float, false) : null;
         if (arguments is not { Count: > 0 } || First(arguments[0], scope, binder) is not { Type: { } type } first)

@@ -22,6 +22,9 @@ internal sealed class CreateScope(QueryScope bound, Binder binder, OperandTypes 
     /// <summary>The type of the variable a <c>DECLARE</c> element declares, or null where it isn't known exactly.</summary>
     public OperandType? TypeOfDeclared(DeclareVariableElement element) => bound.Names.Declarations.Declared(element) is LocalVariable { Type: var type } ? types.Of(type) : null;
 
+    /// <summary>Whether a call is surely of a method of a CLR value or type.</summary>
+    public bool IsClrMethod(FunctionCall call) => types.Called(call) is null && types.Clr(binder).TypeOf(call, bound) is not null;
+
     /// <summary>The type of <paramref name="expression"/> here, or null where it isn't known exactly (<see cref="OperandTypes"/>).</summary>
     public OperandType? TypeOf(ScalarExpression? expression) => types.Of(expression, bound, binder);
 }

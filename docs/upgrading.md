@@ -691,6 +691,11 @@ examples of what 0.1.0 does, not all of it:
 - **A `MERGE` that reads a table with no row there**, such as `MERGE dbo.stock AS s USING dbo.delivery AS d ON d.id = s.id WHEN NOT MATCHED THEN INSERT (id, qty) VALUES (d.id, s.qty)`, or a `WHEN NOT MATCHED BY SOURCE` whose `SET` reads the source, was
   given a type, or said to be refused for a value's type (206), though SQL Server refuses to create the module for the name (4104). Now what reads it is unknown, with a warning ([HAR2109](diagnostics/HAR2109.md)). Read the table that has a row: the
   source in an `INSERT`, the target `BY SOURCE`.
+- **A module that uses a `geography`, `geometry` or `hierarchyid` beside a string as no such value can be used**, such as `SELECT DISTINCT COALESCE(place, 'POINT(1 1)')`, was given a type, though SQL Server refuses to create
+  it (421). So was one that uses what a method gives so, such as `ORDER BY place.STBuffer(1)` (249). Now what reads either is unknown, with a warning ([HAR2109](diagnostics/HAR2109.md)). Convert the value to a string first, with
+  `place.STAsText()`. A query `FOR JSON … WITHOUT_ARRAY_WRAPPER` of such a value isn't warned of as several objects any more, since SQL Server refuses to write it (13604).
+  Where the server checks such a document as it creates the module, in a subquery, a derived table, a CTE or a view, the module is warned of (HAR2109)
+  ([decision 0301](decisions/0301-a-value-of-a-clr-type-keeps-its-type.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

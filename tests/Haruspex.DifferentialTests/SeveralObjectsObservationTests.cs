@@ -335,6 +335,15 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     [InlineData("SELECT CONVERT(varchar(99), p.g) AS g FROM (SELECT geography::Point(i.id, 1, 4326) AS g FROM #item AS i) AS p FOR JSON PATH", null)]
     [InlineData("SELECT geography::UnionAggregate(p.g) AS g FROM (SELECT i.id, geography::Point(i.id, 1, 4326) AS g FROM #item AS i) AS p GROUP BY p.id FOR JSON PATH", 13604)]
     [InlineData("SELECT geography::UnionAggregate(p.g) AS g FROM (SELECT i.id, geography::Point(i.id, 1, 4326) AS g FROM #item AS i) AS p GROUP BY ALL p.id FOR JSON PATH", 13604)]
+    [InlineData("SELECT geography::Point(i.id, 1, 4326).STBuffer(1) AS g FROM #item AS i FOR JSON PATH", 13604)]
+    [InlineData("SELECT d.p.STBuffer(1) AS g FROM (SELECT geography::Point(i.id, 1, 4326) AS p FROM #item AS i) AS d FOR JSON AUTO", 13604)]
+    [InlineData("SELECT p.STBuffer(1) AS g FROM (SELECT geography::Point(i.id, 1, 4326) AS p FROM #item AS i) AS d FOR JSON PATH", 13604)]
+    [InlineData("SELECT COALESCE(d.p, 'POINT(1 1)') AS g FROM (SELECT geography::Point(i.id, 1, 4326) AS p FROM #item AS i) AS d FOR JSON PATH", 13604)]
+    [InlineData("SELECT 'POINT(1 1)' AS g FROM #item AS i UNION ALL SELECT geography::Point(i.id, 1, 4326) FROM #item AS i FOR JSON PATH", 13604)]
+    [InlineData("SELECT geography::[Null] AS g FROM #item AS i FOR JSON PATH", 13604)]
+    [InlineData("SELECT geography::Point(i.id, 1, 4326).stBuffer(1) AS g FROM #item AS i FOR JSON PATH", 6506)]
+    [InlineData("SELECT geography::Point(i.id, 1, 4326).STAsText() AS g FROM #item AS i FOR JSON PATH", null)]
+    [InlineData("SELECT hierarchyid::GetRoot().GetDescendant(NULL, NULL) AS h FROM #item AS i FOR JSON PATH", null)]
     [InlineData("SELECT *, 1 AS id FROM #item AS i GROUP BY ALL i.id, i.qty FOR JSON PATH", 13601)]
     [InlineData("SELECT *, 1 AS id FROM #item AS i GROUP BY ALL i.id, i.qty FOR JSON AUTO", null)]
     [InlineData("SELECT * FROM #item AS i JOIN #item AS k ON k.id = i.id GROUP BY ALL i.id, i.qty, k.id, k.qty FOR JSON PATH", 13601)]
@@ -342,6 +351,85 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     [InlineData("SELECT hierarchyid::GetRoot() AS h FROM #item AS i FOR JSON PATH", null)]
     [InlineData("SELECT i.id AS a, i.qty AS b FROM #item AS i UNION ALL SELECT 1 FOR JSON PATH", 205)]
     public async Task For_json_refuses_what_it_can_t_write(string query, int? error) => Assert.Equal(error, (await Run($"{query}, WITHOUT_ARRAY_WRAPPER;")).Error);
+
+    /// <summary>
+    /// A function named like a method that gives a <c>geography</c> or <c>geometry</c> is called with its database's name in front, as such a method is with its source's. What it gives is written, once for each row.
+    /// </summary>
+    [Fact]
+    public async Task A_function_named_like_a_spatial_method_gives_what_for_json_writes()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var other = await server.ScratchAsync();
+        await using var scratch = await server.ScratchAsync();
+        await other.ExecuteAsync("CREATE FUNCTION dbo.Reduce(@a int) RETURNS int AS BEGIN RETURN @a; END;", token);
+        await other.ExecuteAsync("CREATE FUNCTION dbo.STBuffer(@a int) RETURNS int AS BEGIN RETURN @a; END;", token);
+        await other.ExecuteAsync("CREATE FUNCTION dbo.MakeValid() RETURNS int AS BEGIN RETURN 1; END;", token);
+        await scratch.ExecuteAsync("CREATE TABLE dbo.t (id int NOT NULL); INSERT dbo.t VALUES (1), (1);", token);
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var function in (string[])["Reduce(1)", "Reduce(t.id)", "STBuffer(1)", "MakeValid()"])
+        {
+            foreach (var query in (string[])["SELECT {0} AS a FROM dbo.t AS t FOR JSON PATH", "SELECT {0} AS a FROM dbo.t AS t FOR JSON AUTO", "SELECT d.a FROM (SELECT {0} AS a FROM dbo.t AS t) AS d FOR JSON PATH"])
+            {
+                await using var call = session.Command($"{string.Format(null, query, $"[{other.Name}].dbo.{function}")}, WITHOUT_ARRAY_WRAPPER;");
+                var answer = await ObservedCall.Read(call, errorsAsMessages: false, token);
+                Assert.Null(answer.Error);
+                Assert.EndsWith(""": {"a":1},{"a":1}""", Assert.Single(answer.Sets), StringComparison.Ordinal);
+            }
+        }
+    }
+
+    /// <summary>What a method or a property of a CLR type of the project's own gives is written or refused by the type it gives, which only the assembly says.</summary>
+    [Theory]
+    [InlineData("t.c.Twice()", null)]
+    [InlineData("(t.c).Twice()", null)]
+    [InlineData("(t.c).Rank", null)]
+    [InlineData("dbo.spot::Parse(N'3')", 13604)]
+    [InlineData("dbo.spot::[Null]", 13604)]
+    [InlineData("t.c", 13604)]
+    public async Task What_a_method_of_the_project_s_own_type_gives_may_be_refused_by_for_json(string value, int? error)
+    {
+        await using var clr = await server.ClrAsync();
+        await clr.ExecuteAsync("CREATE TYPE dbo.spot EXTERNAL NAME Shelf.Spot;");
+        await clr.ExecuteAsync("CREATE TABLE dbo.t (c dbo.spot NULL); INSERT dbo.t VALUES (N'3'), (N'3');");
+
+        var answer = await clr.CallAsync($"SELECT {value} AS a FROM dbo.t AS t FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;");
+
+        Assert.Equal(error, answer.Error);
+        if (error is null)
+            Assert.Matches("""\{"a":\d\},\{"a":\d\}$""", Assert.Single(answer.Sets));
+    }
+
+    /// <summary>A temporary table's column has the methods of its declared type, and what each gives is written or refused as a table's is.</summary>
+    [Theory]
+    [InlineData("v.gg.STAsText()", null)]
+    [InlineData("v.gg.STArea()", null)]
+    [InlineData("(v.gg).Lat", null)]
+    [InlineData("v.gg.STBuffer(1).STAsText()", null)]
+    [InlineData("v.h.GetLevel()", null)]
+    [InlineData("v.h.ToString()", null)]
+    [InlineData("v.h.GetAncestor(1).ToString()", null)]
+    [InlineData("v.x.value('(/a)[1]', 'int')", null)]
+    [InlineData("v.gg", 13604)]
+    [InlineData("v.gg.STBuffer(1)", 13604)]
+    [InlineData("v.gg.Reduce(1).STBuffer(1)", 13604)]
+    [InlineData("v.gg.Other(1)", 6506)]
+    public async Task What_a_method_on_a_temporary_table_s_column_gives_is_written_by_its_type(string value, int? error)
+    {
+        const string Fill = """
+            CREATE TABLE #q (gg geography NULL, h hierarchyid NULL, x xml NULL);
+            INSERT #q VALUES (geography::Point(1, 1, 4326), '/1/', '<a>1</a>'), (geography::Point(1, 1, 4326), '/2/', '<a>2</a>');
+            SELECT q.gg, q.h, q.x INTO #r FROM #q AS q;
+            """;
+
+        foreach (var source in (string[])["#q", "#r", "(SELECT q.gg, q.h, q.x FROM #q AS q)"])
+        {
+            var answer = await Run($"{Fill} SELECT {value} AS a FROM {source} AS v FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;");
+
+            Assert.Equal((source, error), (source, answer.Error));
+            if (error is null)
+                Assert.Matches("""\{"a":.*\},\{"a":.*\}$""", Assert.Single(answer.Sets));
+        }
+    }
 
     /// <summary>The same of a CLR function's rows, which are no table to <c>AUTO</c>.</summary>
     [Fact]

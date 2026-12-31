@@ -322,9 +322,9 @@ public partial class MaskingTests
     [InlineData("FROM dbo.fills_{0}() AS s", "n", "doc")]
     [InlineData("FROM @{0} AS s", "n", "doc")]
     [InlineData("FROM #{0} AS s", "n", "doc")]
+    [InlineData("FROM #{0} AS s", "n", "place")]
 
     // Its type isn't kept there, which only claims less.
-    [InlineData("FROM #{0} AS s", "place", null)]
     [InlineData("FROM (SELECT {0} AS mis) AS s", "CAST('POINT(1 2)' AS geography)", null)]
     [InlineData("FROM OPENJSON(N'{{}}') WITH (mis {0} '$.mis') AS s", "int", null)]
     [InlineData("FROM c AS s", "n", "doc")]

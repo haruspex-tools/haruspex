@@ -26,4 +26,7 @@ internal sealed record UnknownShape(IrUnknownReason Reason, string Detail, Sourc
     /// makes of it, which gives the same shape as its reason (<see cref="Value.AsOperand"/>).
     /// </summary>
     public string? ClrType { get; init; }
+
+    /// <summary>Whether <c>FOR JSON</c> may refuse the value for the CLR type it is of (<see cref="ClrMethodReads.MayBeRefused"/>). As <see cref="ClrType"/>, it is of the value itself.</summary>
+    public bool MayBeRefused { get; init; }
 }

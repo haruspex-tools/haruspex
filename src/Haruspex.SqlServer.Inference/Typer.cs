@@ -234,7 +234,7 @@ internal sealed partial class Typer(
                 GivesNoRow = givesNoRow,
                 Several = isSeveral,
                 FirstReadsNoTable = HasNoTable(bound.Scope.Sources),
-                Named = [.. Named(query, bound.Scope, byAll)],
+                Named = [.. Named(query, Attach(enclosing.In(bound.Scope)), byAll)],
                 MayRepeatName = MayRepeatName(query, bound.Scope),
             };
         }
@@ -261,8 +261,8 @@ internal sealed partial class Typer(
             {
                 case SelectScalarExpression scalar:
                     var value = Projected(Selected(scalar.Expression, row), scalar.Expression, row, query.FromClause is null);
-                    if (value.Why is { ClrType: null } why && SpatialType(scalar.Expression, row.Bound.Names) is { } spatial)
-                        value = value with { Shape = why with { ClrType = spatial } };
+                    if (value.Why is { ClrType: null } why && OfClr(why, scalar.Expression, row) is var clr && clr != why)
+                        value = value with { Shape = clr };
                     var name = binder.ColumnName(scalar, row.Bound);
                     var pseudo = Binder.NamedAfterAnUnrecordedColumn(Binder.Reference(scalar.Expression));
                     columns.Add(new RowColumn(name, value, At(scalar), Origin(scalar.Expression, scope), scalar.Expression)
@@ -355,26 +355,26 @@ internal sealed partial class Typer(
         var columns = row.Columns.Count > 0 ? row.Columns : row.Named;
         var isRefused = (isAuto && ReadsNoTable(row)) || columns.Any(c => string.IsNullOrEmpty(c.Name) && !c.NameNotKnown)
             || (!isAuto && (row.MayRepeatName || HasNoPlaceFor(columns.Select(c => c.Name).OfType<string>())))
-            || columns.Any(c => c.Value.Why is { Reason: IrUnknownReason.Refused } || (c.Value.Why is { ClrType: "geography" or "geometry" } && !IsMadeText(c.Expression)))
+            || columns.Any(c => c.Value.Why is { Reason: IrUnknownReason.Refused } || (c.Value.Why is { ClrType: "geography" or "geometry" } or { MayBeRefused: true } && !IsMadeText(c.Expression)))
             || shape is UnknownShape { Reason: IrUnknownReason.Refused };
         return isRefused ? null : At(clause);
     }
 
     /// <summary>The columns of a query whose names <c>FOR JSON</c> checks, though their values aren't modelled, for the reason given. A <c>*</c> that can't be expanded gives none.</summary>
-    private IEnumerable<RowColumn> Named(QuerySpecification query, QueryScope scope, UnknownShape why)
+    private IEnumerable<RowColumn> Named(QuerySpecification query, ReadScope scope, UnknownShape why)
     {
         foreach (var element in query.SelectElements)
         {
             switch (element)
             {
                 case SelectScalarExpression scalar:
-                    var name = binder.ColumnName(scalar, scope);
-                    yield return new RowColumn(name, Value.Unknown(why with { ClrType = SpatialType(scalar.Expression, scope.Names) }), At(scalar))
+                    var name = binder.ColumnName(scalar, scope.Bound);
+                    yield return new RowColumn(name, Value.Unknown(OfClr(why, scalar.Expression, scope)), At(scalar))
                     {
                         NameNotKnown = name is null && Binder.NamedAfterAnUnrecordedColumn(Binder.Reference(scalar.Expression)),
                     };
                     break;
-                case SelectStarExpression star when binder.Star(star, scope) is ExpandedStar { Columns: var columns }:
+                case SelectStarExpression star when binder.Star(star, scope.Bound) is ExpandedStar { Columns: var columns }:
                     foreach (var column in columns)
                         yield return new RowColumn(column.Name, Value.Unknown(why), At(star));
                     break;
@@ -387,28 +387,15 @@ internal sealed partial class Typer(
         (query.SelectElements.Count > 1 || scope.Sources.Count > 1) && query.SelectElements.OfType<SelectStarExpression>().Any(s => binder.Star(s, scope) is not ExpandedStar);
 
     /// <summary>
-    /// The type <c>geography</c> or <c>geometry</c> that an expression surely makes a value of: by a conversion, a call on the type itself, or a variable declared so; null for any other.
-    /// A method's result isn't followed. <c>FOR JSON</c> refuses such a value (13604; observed: For_json_refuses_what_it_can_t_write).
+    /// The shape of a value that isn't modelled, with what is known of it for <c>FOR JSON</c>, which refuses a <c>geography</c> and a <c>geometry</c> (13604; observed: For_json_refuses_what_it_can_t_write): that
+    /// an expression surely gives one, or something else that may be refused for its CLR type.
     /// </summary>
-    private static string? SpatialType(ScalarExpression expression, NameEnvironment names)
+    private UnknownShape OfClr(UnknownShape why, ScalarExpression expression, ReadScope scope)
     {
-        return Strip(expression) switch
-        {
-            CastCall cast => Of(cast.DataType),
-            TryCastCall cast => Of(cast.DataType),
-            ConvertCall convert => Of(convert.DataType),
-            TryConvertCall convert => Of(convert.DataType),
-            FunctionCall { CallTarget: UserDefinedTypeCallTarget type } => TypeMethods.Spatial(type.SchemaObjectName),
-            VariableReference variable => Binder.Resolve(variable, names) switch
-            {
-                LocalVariable { Type: var type } => TypeMethods.Spatial(TypeMethods.Of(type)),
-                ParameterVariable { Parameter.Type: var type } => TypeMethods.Spatial(TypeMethods.Of(type)),
-                _ => null,
-            },
-            _ => null,
-        };
-
-        static string? Of(DataTypeReference type) => TypeMethods.Spatial(type.Name);
+        var types = summaries.OperandTypes.Clr(binder, c => binder.Resolve(c, scope.Bound) is RelationColumn && TypeWithMethods(Column(c, scope)) is { } name ? BuiltInType.Named(name) : null);
+        return types.Of(expression, scope.Bound) is { Family: TypeFamily.Clr, Type.Name: var clr } ? why with { ClrType = clr }
+            : types.MayBeRefused(Strip(expression), scope.Bound) ? why with { MayBeRefused = true }
+            : why;
     }
 
     /// <summary>Whether an expression converts its operand to a string, which <c>FOR JSON</c> writes though the operand is spatial (observed: For_json_refuses_what_it_can_t_write).</summary>
