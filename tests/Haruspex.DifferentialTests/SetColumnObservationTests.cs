@@ -82,8 +82,6 @@ public class SetColumnObservationTests(SqlServerFixture server)
         ("UPDATE dbo.plot SET n.WRITE('b'), n = 'c';", "313"),
         ("UPDATE dbo.plot SET n.modify('b'), n = 'c';", "258"),
         ("UPDATE dbo.plot SET x.MODIFY('insert <b/> into (/a)[1]'), x = NULL;", "227"),
-        ("UPDATE dbo.plot SET plot.g.STSrid = 1, plot.h.STSrid = 2;", "4104"),
-        ("UPDATE dbo.plot SET y.STSrid = 1, z.STSrid = 2;", "4104"),
         ("UPDATE dbo.plot SET a.b = 1, a = 2;", "4104"),
         ("UPDATE dbo.doc SET j.a = 1, j = NULL;", "4104"),
         ("UPDATE dbo.doc SET j.modify('$.a', 1), j = NULL;", "264"),
@@ -109,6 +107,13 @@ public class SetColumnObservationTests(SqlServerFixture server)
         ("DECLARE @i date; UPDATE dbo.plot SET @i = g.STSrid = 5;", "107"),
     ];
 
+    /// <summary>What is set isn't a column of the target, whatever its types: the server refuses each with 4104 and haruspex says so.</summary>
+    private static readonly string[] OfNoColumn =
+    [
+        "UPDATE dbo.plot SET plot.g.STSrid = 1, plot.h.STSrid = 2;",
+        "UPDATE dbo.plot SET y.STSrid = 1, z.STSrid = 2;",
+    ];
+
     [Theory]
     [InlineData(100)]
     [InlineData(160)]
@@ -126,6 +131,7 @@ public class SetColumnObservationTests(SqlServerFixture server)
         [
             .. from target in Targets from list in Lists select (string.Format(CultureInfo.InvariantCulture, target.Update, list.Set), list.Error, target.Waits),
             .. Others.Where(o => server.Has(ServerFeature.JsonType) || !o.Update.Contains("SET j.", StringComparison.Ordinal)).Select(o => (o.Update, o.Error, false)),
+            .. OfNoColumn.Select(update => (update, (string?)"4104", false)),
         ];
         var said = Said([.. cases.Select(c => c.Body)], level);
         var differences = new List<string>();
@@ -134,7 +140,7 @@ public class SetColumnObservationTests(SqlServerFixture server)
             var refused = await RefusedModules.FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.many AS {body} SELECT 2 AS after;", token);
             var failed = refused is null ? await RefusedModules.FirstError(session, "EXEC dbo.many;", token) : null;
             var expected = (refused, failed) == (waits ? null : error, waits ? error : null)
-                && said[i] == (error == "264" ? waits ? "no result" : "264" : "its result");
+                && said[i] == (OfNoColumn.Contains(body) ? "4104" : error != "264" ? "its result" : waits ? "no result" : "264");
             if (!expected)
                 differences.Add($"{body} SQL Server {refused ?? "creates it"}, {failed ?? "runs it"}, haruspex {said[i]}");
         }
@@ -209,7 +215,8 @@ public class SetColumnObservationTests(SqlServerFixture server)
             var document = project.Infer(project.Procedures).Expected();
             return [.. bodies.Select((_, i) => document.Objects.Single(o => o.Id == string.Create(CultureInfo.InvariantCulture, $"dbo.m{i}")).Results switch
             {
-                null => document.Unknowns.Single(u => u.Object == string.Create(CultureInfo.InvariantCulture, $"dbo.m{i}")).Detail is var detail && detail.Contains("error 264", StringComparison.Ordinal) ? "264" : detail,
+                null => document.Unknowns.Single(u => u.Object == string.Create(CultureInfo.InvariantCulture, $"dbo.m{i}")).Detail is var detail && detail.Contains("error 264", StringComparison.Ordinal) ? "264"
+                    : detail.Contains("error 4104", StringComparison.Ordinal) ? "4104" : detail,
                 { Count: 0 } => "no result",
                 _ => "its result",
             })];
