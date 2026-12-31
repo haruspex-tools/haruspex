@@ -64,7 +64,7 @@ internal sealed partial class Typer
         ViewRelation { View: var view } => summaries.View(view, ReadAs(scope).With(hinted), source),
         TableFunctionCall { Callee: KnownCallee { Function: InlineFunction } } call => TableFunction(call, scope.In(call.Arguments), hinted),
         TableFunctionCall call => MaskedByArguments(call.Syntax.Parameters, scope.In(call.Arguments), TableFunction(call, scope.In(call.Arguments), hinted), call.Syntax),
-        OpenJsonCall openJson => MaskedByArguments([openJson.Syntax.Variable, openJson.Syntax.RowPattern], scope.In(openJson.Arguments), OpenJsonRelation(openJson, scope.In(openJson.Arguments)), openJson.Syntax),
+        OpenJsonCall openJson => MaskedByArguments([openJson.Syntax.Variable, openJson.Syntax.RowPattern], scope.In(openJson.Arguments), OpenJsonRelation(openJson, scope.In(openJson.Arguments)) with { GivesNoRow = RowsetCalls.HasNoPath(openJson.Syntax.RowPattern) }, openJson.Syntax),
         OpenXmlCall openXml => OpenXmlRelation(openXml),
         SeriesCall series => MaskedByArguments(series.Syntax.Parameters, scope.In(series.Arguments), GenerateSeries(series, scope.In(series.Arguments)), series.Syntax),
         FullTextCall fullText => FullText(fullText),
@@ -349,6 +349,7 @@ internal sealed partial class Typer
                     {
                         Rows = r.Rows,
                         CommittedRows = r.CommittedRows,
+                        GivesNoRow = r.GivesNoRow,
                         CommittedKeys = r.CommittedKeys,
                         SoughtRows = r.SoughtRows,
                         KeylessRows = r.KeylessRows,

@@ -27,9 +27,10 @@ public class SeveralObjectsTests
         GO
         """;
 
-    private static List<Diagnostic> Warnings(string body)
+    private static List<Diagnostic> Warnings(string body, int? level = null)
     {
-        var run = InferProcedure.Inferred("*.*", [("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE shop.p @id int, @n int AS SET NOCOUNT ON; {body}")]);
+        (string, string)[] files = [("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE shop.p @id int, @n int AS SET NOCOUNT ON; {body}")];
+        var run = level is { } at ? InferProcedure.InferredAtLevel(at, files) : InferProcedure.Inferred("*.*", files);
         _ = run.Expected();
         return [.. run.Diagnostics.Where(d => d.Code.ToString() == "HAR2111")];
     }
@@ -285,6 +286,179 @@ public class SeveralObjectsTests
     [InlineData("SELECT m.a FROM shop.missing AS m FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", true)]
     public void A_query_file_is_warned_of_as_a_procedure_is(string text, bool warned) =>
         Assert.Equal(warned, InferQuery.Inferred(Tables, text).Diagnostics.Any(d => d.Code.ToString() == "HAR2111"));
+
+    // ---- a call in FROM that gives no row, or that is refused ----------------------------------------------------------
+
+    /// <summary>
+    /// <c>OPENJSON</c> fails at its first document for a path it can't read, <c>STRING_SPLIT</c> at its first string for a separator that isn't one
+    /// character and a regular expression's function for a flag there isn't, so none ever gives a row (observed: A_call_with_a_path_or_a_separator_it_can_t_take_never_gives_a_row).
+    /// </summary>
+    [Theory]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, 1) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, (-1)) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, 1.5) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, NULL) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'a') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, '$a' COLLATE Latin1_General_BIN2) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, 'LAX $') WITH (a int) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, 'ab') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, '') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, NULL) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(NULL, ',') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT((NULL), ',') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_MATCHES(NULL, 'a') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_SPLIT_TO_TABLE((NULL), 'a') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_MATCHES(t.doc, (NULL)) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'\ta') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, (N',,'), 1) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_MATCHES(t.doc, 'a', 'z') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_MATCHES(t.doc, NULL) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_SPLIT_TO_TABLE(t.doc, 'a', 'I') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_SPLIT_TO_TABLE(t.doc, 'a', NULL) AS j")]
+    [InlineData("SELECT {0} FROM {1} INNER JOIN STRING_SPLIT(@s, 'ab') AS j ON j.value = t.doc")]
+    [InlineData("SELECT {0} FROM {1}, OPENJSON(@s, 1) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, 1) AS j GROUP BY t.id")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, 1) AS j GROUP BY ROLLUP (t.id)")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY (SELECT o.value FROM OPENJSON(t.doc, 1) AS o) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, 1) AS j UNION ALL SELECT 1")]
+    [InlineData("SELECT 1 AS id UNION SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, 1) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, 1) AS j INTERSECT SELECT i.id FROM shop.item AS i")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, 1) AS j EXCEPT SELECT i.id FROM shop.item AS i")]
+    public void A_call_that_never_gives_a_row_leaves_none_to_warn_of(string query) => NeverWarned(query);
+
+    [Theory]
+    [InlineData("WITH c AS (SELECT o.value FROM OPENJSON(@s, 1) AS o) SELECT c.value FROM c")]
+    [InlineData("WITH c AS (SELECT m.a FROM shop.missing AS m CROSS APPLY OPENJSON(m.b, 1) AS o) SELECT 1 AS one FROM c JOIN shop.item AS i ON i.qty = c.a")]
+    [InlineData("SELECT * FROM shop.missing AS m CROSS APPLY OPENJSON(m.b, 1) AS o UNION ALL SELECT 1, 2")]
+    public void Nor_does_one_in_a_name_or_under_a_star(string query) => Assert.Empty(Warnings($"DECLARE @s nvarchar(99); {query} FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;"));
+
+    /// <summary>An outer join keeps the rows a <c>NULL</c> gives nothing for, a path or a separator may be one it takes, and another query's rows are its own.</summary>
+    [Theory]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY OPENJSON(t.doc, 1) AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY STRING_SPLIT(t.doc, 'ab') AS j")]
+    [InlineData("SELECT {0} FROM {1} LEFT JOIN OPENJSON(NULL, 1) AS j ON 1 = 1")]
+    [InlineData("SELECT {0} FROM {1} FULL JOIN OPENJSON(NULL, 1) AS j ON 1 = 1")]
+    [InlineData("SELECT {0} FROM {1} LEFT JOIN (shop.item AS i CROSS JOIN OPENJSON(NULL, 1) AS j) ON 1 = 1")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY (SELECT MAX(o.value) AS m FROM OPENJSON(t.doc, 1) AS o) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, '$') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, ' lax $.a') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'\t$') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'$\n.a') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'lax\t$') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'$.a\t') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'$\r\n.a') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, N'$. a') AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY STRING_SPLIT(NULL, ',') AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY STRING_SPLIT((NULL), ',') AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY REGEXP_MATCHES(NULL, 'a') AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY REGEXP_SPLIT_TO_TABLE((NULL), 'a') AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY REGEXP_MATCHES(t.doc, (NULL)) AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY REGEXP_MATCHES(t.doc, 'a', (NULL)) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', - -1) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', -(-1)) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', -0) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY (SELECT COUNT(*) AS n FROM STRING_SPLIT(t.doc, NULL) AS o) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY (SELECT COUNT(*) AS n FROM STRING_SPLIT(NULL, ',') AS o) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, '$(Path)') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, @s) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, 0x24) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, '$.a[*]') WITH (a int) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ' ') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, '$(Separator)') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, @s) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', 1 - 0) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', 01) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', NULL) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, N'\U0001F600') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_MATCHES(t.doc, 'a', 'is') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_MATCHES(t.doc, 'a', '') AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY REGEXP_MATCHES(t.doc, 'a', 'z') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1, 3, 10) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1.0, 3.0, 0.1) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1.0, CAST(3 AS decimal(5, 2))) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, 1) AS j UNION ALL SELECT i.id FROM shop.item AS i")]
+    [InlineData("SELECT i.id FROM shop.item AS i EXCEPT SELECT {0} FROM {1} CROSS APPLY OPENJSON(t.doc, 1) AS j")]
+    [InlineData("SELECT {0} FROM {1} WHERE EXISTS (SELECT 1 FROM OPENJSON(t.doc) AS j)")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1, 3) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1, t.id) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1.0, 3.00) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(@id, 3, NULL) AS j")]
+    public void One_that_may_give_rows_is_warned_of(string query) => Assert.All(Bodies(query), b => Assert.Single(Warnings(b)));
+
+    /// <summary>
+    /// A call SQL Server refuses for its arguments' types refuses the statement, and most often the procedure, wherever in it the call stands (observed:
+    /// A_call_in_from_is_refused_for_the_types_it_is_given).
+    /// </summary>
+    [Theory]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1, 'x') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1, '3') AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY GENERATE_SERIES(1, 3, '1') AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY GENERATE_SERIES(1, 3, 0) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1.0, 3.0, (0.0)) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', -1) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', - - -1) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', -(+1)) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(t.id, 'x') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1, @s) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1, CAST(3 AS bigint)) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY GENERATE_SERIES(1e0, 3e0) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(@id, ',') AS j")]
+    [InlineData("SELECT {0} FROM {1} OUTER APPLY STRING_SPLIT(t.doc, 1) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, @id) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', 2) AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY STRING_SPLIT(t.doc, ',', '1') AS j")]
+    [InlineData("SELECT {0} FROM {1} CROSS APPLY REGEXP_MATCHES(@id, 'x') AS j")]
+    [InlineData("SELECT {0} FROM {1} WHERE EXISTS (SELECT 1 FROM GENERATE_SERIES(1, 'x') AS j)")]
+    [InlineData("SELECT {0} FROM {1} WHERE t.id IN (SELECT s.value FROM GENERATE_SERIES(1, 'x') AS s)")]
+    public void One_that_is_refused_for_its_types_leaves_no_statement_to_warn_of(string query) => NeverWarned(query);
+
+    /// <summary>A caller's temporary table refuses the call for that caller alone (observed: A_caller_s_table_refuses_a_call_for_that_caller_alone); the procedure's own refuses it for all.</summary>
+    /// <param name="first">What the first caller's table holds.</param>
+    /// <param name="second">What the second's does.</param>
+    /// <param name="call">The call over it.</param>
+    [Theory]
+    [InlineData("int", "bigint", "GENERATE_SERIES(1, n.n)")]
+    [InlineData("bigint", "int", "GENERATE_SERIES(1, n.n)")]
+    [InlineData("nvarchar(9)", "int", "STRING_SPLIT(n.n, ',')")]
+    [InlineData("int", "varchar(9)", "REGEXP_MATCHES(n.n, 'a')")]
+    [InlineData("xml", "int", "n.n.nodes('/a') AS j(x)")]
+    [InlineData("int", "xml", "n.n.nodes('/a') AS j(x)")]
+    public void A_caller_s_table_refuses_a_call_for_that_caller_alone(string first, string second, string call)
+    {
+        var read = $"SELECT t.id FROM shop.item AS t CROSS JOIN #c AS n CROSS APPLY {call}{(call.Contains(" AS j", StringComparison.Ordinal) ? "" : " AS j")} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;";
+        var run = InferProcedure.Inferred("*.*", [
+            ("tables.sql", Tables),
+            ("reads.sql", $"CREATE PROCEDURE shop.reads AS {read}"),
+            ("one.sql", $"CREATE PROCEDURE shop.one AS CREATE TABLE #c (n {first} NOT NULL); EXEC shop.reads;"),
+            ("two.sql", $"CREATE PROCEDURE shop.two AS CREATE TABLE #c (n {second} NOT NULL); EXEC shop.reads;")]);
+
+        Assert.Single(run.Diagnostics, d => d.Code.ToString() == "HAR2111");
+        string[] types = [first, second];
+        Assert.Single(types, t => Warnings($"CREATE TABLE #c (n {t} NOT NULL); {read}").Count == 0);
+    }
+
+    /// <summary>A level without the function doesn't find it, so the statement fails whenever it runs (HAR2113), and one before it is as it was.</summary>
+    [Theory]
+    [InlineData("SELECT 1 AS id FROM GENERATE_SERIES(1, 3) AS s", 150, 0)]
+    [InlineData("SELECT 1 AS id FROM GENERATE_SERIES(1, 3) AS s", 160, 1)]
+    [InlineData("SELECT t.id FROM shop.missing AS t CROSS APPLY OPENJSON(t.doc) AS j", 120, 0)]
+    [InlineData("SELECT t.id FROM shop.missing AS t CROSS APPLY OPENJSON(t.doc) AS j", 130, 1)]
+    [InlineData("SELECT t.id FROM shop.item AS t WHERE EXISTS (SELECT 1 FROM STRING_SPLIT(@s, ',') AS j)", 120, 0)]
+    [InlineData("SELECT t.id FROM shop.item AS t WHERE EXISTS (SELECT 1 FROM STRING_SPLIT(@s, ',') AS j)", 130, 1)]
+    public void One_the_level_lacks_leaves_its_statement_out_alone(string query, int level, int warned)
+    {
+        var body = $"DECLARE @s nvarchar(99); {query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;";
+        Assert.Equal(warned, Warnings(body, level).Count);
+        Assert.Equal(warned + 1, Warnings($"SELECT i.qty FROM shop.item AS i FOR JSON PATH, WITHOUT_ARRAY_WRAPPER; {body}", level).Count);
+    }
+
+    private static readonly string[] Sources = ["shop.box AS t", "shop.missing AS t"];
+
+    /// <summary>The same query over a table of the project and over one it doesn't have, whose types aren't known.</summary>
+    private static string[] Bodies(string query) => [.. Sources
+        .Select(t => $"DECLARE @s nvarchar(99); {query.Replace("{0}", "t.id", StringComparison.Ordinal).Replace("{1}", t, StringComparison.Ordinal)} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")];
+
+    private static void NeverWarned(string query) => Assert.All(Bodies(query), b => Assert.Empty(Warnings(b)));
 
     // An aggregate without a GROUP BY gives one row whatever it reads (observed: An_aggregate_is_one_object_whatever_it_reads).
     [Theory]

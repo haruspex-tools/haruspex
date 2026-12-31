@@ -78,8 +78,11 @@ internal sealed partial class Typer
     /// <param name="relation">The relation's name, as messages give it.</param>
     /// <param name="row">Its query's row.</param>
     /// <param name="at">Where the relation is defined.</param>
-    private static LocalRelationValues Unlisted(string relation, Row row, SourceLocation at) =>
-        LocalRelationValues.Unknown(row.Unlisted is { } why
-            ? why with { Detail = $"{relation}: {why.Detail}" }
-            : Unsupported(IrUnknownReason.Refused, $"{relation}: its columns cannot be listed: a column has no name of its own, or its column list does not match its query, which SQL Server refuses.", at));
+    private static LocalRelationValues Unlisted(string relation, Row row, SourceLocation at)
+    {
+        var why = row.Unlisted is { } known
+            ? known with { Detail = $"{relation}: {known.Detail}" }
+            : Unsupported(IrUnknownReason.Refused, $"{relation}: its columns cannot be listed: a column has no name of its own, or its column list does not match its query, which SQL Server refuses.", at);
+        return LocalRelationValues.Unknown(why) with { GivesNoRow = row.GivesNoRow };
+    }
 }

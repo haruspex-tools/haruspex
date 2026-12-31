@@ -119,6 +119,148 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     public async Task Json_whose_content_is_not_known_is_several_objects_too(string query, string text) =>
         Assert.EndsWith($": {text}", (await Run($"{query};")).ToString(), StringComparison.Ordinal);
 
+    /// <summary>
+    /// <c>OPENJSON</c> with a path it can't read, <c>STRING_SPLIT</c> with a separator that isn't one character and a regular expression's function with a flag there isn't fail at the first text that isn't NULL, and give no row for one
+    /// that is. An outer join keeps the rows they give nothing for, and an aggregate has a row over none.
+    /// </summary>
+    /// <param name="query">The query, over two rows whose text is NULL and then over two that have one.</param>
+    /// <param name="overNulls">What it writes over the first two; empty for nothing.</param>
+    /// <param name="error">The error over the others, or null.</param>
+    [Theory]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, 1) AS j", "", 13607)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, -1) AS j", "", 13607)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, 1.5) AS j", "", 13607)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, N'a') AS j", "", 13607)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, '$a' COLLATE Latin1_General_BIN2) AS j", "", 13607)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, 'LAX $') WITH (a int) AS j", "", 13607)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, 0x24) AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT(t.s, 'ab') AS j", "", 214)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT(t.s, '') AS j", "", 214)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT(t.s, N',,', 1) AS j", "", 214)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT(t.s, ' ') AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT(t.s, N'\U0001F600' COLLATE Latin1_General_100_CI_AS_SC) AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT(t.s, ',', 01) AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY REGEXP_MATCHES(t.s, '1', 'z') AS j", "", 19303)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY REGEXP_MATCHES(t.s, '1', 'I') AS j", "", 19303)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY REGEXP_SPLIT_TO_TABLE(t.s, '1', 'i ') AS j", "", 19303)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY REGEXP_SPLIT_TO_TABLE(t.s, '1', '') AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY REGEXP_MATCHES(t.s, '1', 'z') AS j", """{"id":1},{"id":2}""", 19303)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS JOIN OPENJSON(NULL, 1) AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, 1) AS j GROUP BY t.id", "", 13607)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, 1) AS j GROUP BY ROLLUP (t.id)", "", 13607)]
+    [InlineData("SELECT COUNT(*) AS n FROM #text AS t CROSS APPLY OPENJSON(t.s, 1) AS j GROUP BY GROUPING SETS ((), ())", "", 13607)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY (SELECT o.value FROM OPENJSON(t.s, 1) AS o) AS j", "", 13607)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, 1) AS j UNION ALL SELECT 1", """{"id":1}""", 13607)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY OPENJSON(t.s, 1) AS j", """{"id":1},{"id":2}""", 13607)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY STRING_SPLIT(t.s, 'ab') AS j", """{"id":1},{"id":2}""", 214)]
+    [InlineData("SELECT t.id FROM #text AS t LEFT JOIN OPENJSON(NULL, 1) AS j ON 1 = 1", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t FULL JOIN OPENJSON(NULL, 1) AS j ON 1 = 1", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY (SELECT MAX(o.value) AS m FROM OPENJSON(t.s, 1) AS o) AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, NULL) AS j", null, 8116)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT(t.s, NULL) AS j", null, 214)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY STRING_SPLIT(t.s, NULL) AS j", null, 214)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT(NULL, ',') AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY STRING_SPLIT(NULL, ',') AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT((NULL), ',') AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY STRING_SPLIT((NULL), ',') AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY REGEXP_MATCHES(NULL, '1') AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY REGEXP_MATCHES(NULL, '1') AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY REGEXP_SPLIT_TO_TABLE((NULL), '1') AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY REGEXP_SPLIT_TO_TABLE((NULL), '1') AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY REGEXP_MATCHES(t.s, (NULL)) AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY REGEXP_MATCHES(t.s, (NULL)) AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY REGEXP_MATCHES(t.s, '1', (NULL)) AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t OUTER APPLY REGEXP_MATCHES(t.s, '1', (NULL)) AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY (SELECT COUNT(*) AS n FROM STRING_SPLIT(t.s, NULL) AS o) AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY (SELECT COUNT(*) AS n FROM STRING_SPLIT(NULL, ',') AS o) AS j", """{"id":1},{"id":2}""", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT(t.s, ',', - -1) AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY STRING_SPLIT(t.s, ',', -(-1)) AS j", "", null)]
+    [InlineData("SELECT t.id FROM #text AS t CROSS APPLY OPENJSON(t.s, N'\ta') AS j", "", 13607)]
+    public async Task A_call_with_a_path_or_a_separator_it_can_t_take_never_gives_a_row(string query, string? overNulls, int? error)
+    {
+        const string Create = "CREATE TABLE #text (id int NOT NULL PRIMARY KEY, s nvarchar(99) NULL); INSERT #text VALUES (1, NULL), (2, NULL);";
+        var nulls = await ObservedCall.Run(server, [], $"{Create} {query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", errorsAsMessages: false);
+        if (overNulls is null)
+            Assert.Equal(error, nulls.Error);
+        else if (overNulls.Length == 0)
+            Assert.DoesNotContain("{", nulls.ToString(), StringComparison.Ordinal);
+        else
+            Assert.EndsWith($": {overNulls}", nulls.ToString(), StringComparison.Ordinal);
+
+        var filled = await ObservedCall.Run(server, [], $"{Create} UPDATE #text SET s = N'[1,2]'; {query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", errorsAsMessages: false);
+        Assert.Equal(error, filled.Error);
+    }
+
+    /// <summary>The server takes a tab or the end of a line in a path wherever it takes a blank, and a blank after the dot too.</summary>
+    [Theory]
+    [InlineData("\t$")]
+    [InlineData("lax\t$")]
+    [InlineData("$\n.a")]
+    [InlineData("$\r\n.a")]
+    [InlineData("$.a\t")]
+    [InlineData("$. a")]
+    public async Task White_space_in_a_path_is_no_error(string path)
+    {
+        var observed = await ObservedCall.Run(server, [], $"SELECT i.id FROM (VALUES (1), (2)) AS i (id) CROSS APPLY OPENJSON(N'{{\"a\":{{\"b\":1}}}}', N'{path}') AS j ORDER BY i.id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", errorsAsMessages: false);
+
+        Assert.EndsWith(""": {"id":1},{"id":2}""", observed.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A caller's temporary table refuses the call for that caller alone, by the type it has there.</summary>
+    [Theory]
+    [InlineData("int", null)]
+    [InlineData("bigint", 5373)]
+    public async Task A_caller_s_table_refuses_a_call_for_that_caller_alone(string type, int? error)
+    {
+        var observed = await ObservedCall.Run(
+            server,
+            ["CREATE PROCEDURE dbo.reads AS SELECT i.id FROM (VALUES (1), (2)) AS i (id) CROSS JOIN #c AS n CROSS APPLY GENERATE_SERIES(1, n.n) AS j ORDER BY i.id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;"],
+            $"CREATE TABLE #c (n {type} NOT NULL); INSERT #c VALUES (1); EXEC dbo.reads;",
+            errorsAsMessages: false);
+
+        Assert.Equal(error, observed.Error);
+        if (error is null)
+            Assert.EndsWith(""": {"id":1},{"id":2}""", observed.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A pattern or flags that are NULL match nothing.</summary>
+    [Theory]
+    [InlineData("REGEXP_MATCHES(i.name, NULL)")]
+    [InlineData("REGEXP_MATCHES(i.name, 'a', NULL)")]
+    [InlineData("REGEXP_SPLIT_TO_TABLE(i.name, NULL)")]
+    [InlineData("REGEXP_SPLIT_TO_TABLE(i.name, 'a', NULL)")]
+    public async Task A_null_pattern_or_flags_give_no_row(string call)
+    {
+        var observed = await ObservedCall.Run(server, [], $"SELECT i.id FROM (VALUES (1, N'a'), (2, N'ba')) AS i (id, name) CROSS APPLY {call} AS j FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", errorsAsMessages: false);
+
+        Assert.Null(observed.Error);
+        Assert.DoesNotContain("{", observed.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A call refused for its arguments' types, or a value of one, refuses what holds it, wherever it stands, an <c>OUTER APPLY</c> and an <c>EXISTS</c> too.</summary>
+    [Theory]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY GENERATE_SERIES(1, 'x') AS j")]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY GENERATE_SERIES(1, '3') AS j")]
+    [InlineData("SELECT i.id FROM #item AS i OUTER APPLY GENERATE_SERIES(1, 3, '1') AS j")]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY GENERATE_SERIES(1, CAST(3 AS bigint)) AS j")]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY GENERATE_SERIES(1.0, 3) AS j")]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY GENERATE_SERIES(1e0, 3e0) AS j")]
+    [InlineData("SELECT i.id FROM #item AS i OUTER APPLY GENERATE_SERIES(1, 3, 0) AS j")]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY GENERATE_SERIES(1.0, 3.0, 0.0) AS j")]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY STRING_SPLIT(N'a', ',', -1) AS j")]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY GENERATE_SERIES(CAST(1 AS bit), CAST(1 AS bit)) AS j")]
+    [InlineData("SELECT i.id FROM #item AS i WHERE EXISTS (SELECT 1 FROM GENERATE_SERIES(1, 'x') AS j)")]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY STRING_SPLIT(i.id, ',') AS j")]
+    [InlineData("SELECT i.id FROM #item AS i OUTER APPLY STRING_SPLIT(N'a', 1) AS j")]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY STRING_SPLIT(N'a', ',', 2) AS j")]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY STRING_SPLIT(N'a', ',', '1') AS j")]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY REGEXP_MATCHES(i.id, '1') AS j")]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY REGEXP_MATCHES(N'1', 1) AS j")]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY REGEXP_MATCHES(N'1', '1', N'i') AS j")]
+    [InlineData("SELECT i.id FROM #item AS i CROSS APPLY REGEXP_MATCHES(N'1', '1', 'z') AS j")]
+    public async Task A_call_in_from_is_refused_for_the_types_it_is_given(string query) =>
+        Assert.NotNull((await Run($"{query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;")).Error);
+
     /// <summary>What <c>FOR JSON</c> itself refuses, whose text is never several objects.</summary>
     [Theory]
     [InlineData("SELECT i.qty + 1 FROM #item AS i FOR JSON PATH", 13605)]
