@@ -284,6 +284,27 @@ public class OtherModulesTests
         Assert.Equal(isFiredHere, graph.Edges.Any(e => e.To == "ddl-trigger:own_watch"));
     }
 
+    // The project doesn't say what this database is called, so a database that a name is of may be this one, and its trigger is only possible.
+    [Fact]
+    public void A_trigger_on_this_database_is_possible_for_a_name_that_may_be_of_this_one() =>
+        Assert.Contains("apiary.move fires ddl-trigger:watch? in ddl-trigger", GraphText.From(
+            GraphText.Of("CREATE TRIGGER watch ON DATABASE FOR CREATE_TABLE AS RETURN;\nGO\nCREATE PROCEDURE apiary.move AS CREATE TABLE apiary_db.apiary.fresh (id int NULL);"),
+            "apiary.move"));
+
+    [Fact]
+    public void A_trigger_on_a_third_database_runs_for_what_the_other_does_to_its_objects()
+    {
+        using var dir = new TempDirectory();
+        dir.File("own/own.sqlproj", """<Project Sdk="Microsoft.Build.Sql/2.3.0"><ItemGroup><ProjectReference Include="../ledger/ledger.sqlproj" DatabaseSqlCmdVariable="Ledger" /><ProjectReference Include="../reports/reports.sqlproj" DatabaseVariableLiteralValue="reports" /></ItemGroup></Project>""");
+        dir.File("own/a.sql", Hives);
+        dir.File("ledger/ledger.sqlproj", """<Project Sdk="Microsoft.Build.Sql/2.3.0" />""");
+        dir.File("ledger/a.sql", "CREATE PROCEDURE dbo.post AS CREATE TABLE reports.dbo.fresh (id int NULL);");
+        dir.File("reports/reports.sqlproj", """<Project Sdk="Microsoft.Build.Sql/2.3.0" />""");
+        dir.File("reports/a.sql", "CREATE TRIGGER watch ON DATABASE FOR CREATE_TABLE AS DELETE apiary_db.apiary.hive;");
+
+        Assert.Contains("apiary.move writes (delete) apiary.hive? through [$(Ledger)].dbo.post", GraphText.From(ObjectGraph.Of(Model(dir)), "apiary.move"));
+    }
+
     [Fact]
     public void A_trigger_on_the_other_database_that_is_not_read_may_do_anything() =>
         Assert.Contains(Any, GraphText.From(
