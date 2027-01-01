@@ -263,9 +263,11 @@ examples of what 0.1.0 does, not all of it:
   - a procedure of another database or a linked server, or one the project doesn't have or that several schemas have;
   - a number other than 1 of a numbered procedure (`dbo.get_order;2`);
   - a system procedure haruspex doesn't list, such as `sp_who` or `xp_fixeddrives`. The return codes of `sp_executesql`, `sp_getapplock`, `sp_releaseapplock`, `sp_xml_preparedocument`, `sp_xml_removedocument` and
-    `sp_invoke_external_rest_endpoint` are still never null.
+    `sp_invoke_external_rest_endpoint` are still never null;
+  - a procedure of the project whose name starts `sp_`, called without a schema or in `dbo`, or starts `xp_`, called without one. SQL Server may have a procedure of its own by that name, and would run that;
+  - a procedure that another script of the project defines again or changes.
 
-  Where you know that a procedure runs, return `ISNULL(@r, 0)`, or declare the field `"nullable": false` under `paths` in the config file. A call of a procedure of the project by its own name needs neither.
+  Where you know that a procedure runs, return `ISNULL(@r, 0)`, or declare the field `"nullable": false` under `paths` in the config file. A call of any other procedure of the project by its own name needs neither.
 - **A variable too small for a return code may now be NULL**, such as `DECLARE @r tinyint; EXEC @r = dbo.p;`. Inside a `TRY`, a caller's too, SQL Server drops a code that doesn't fit and leaves the variable as it was. Declare it `int`.
 - **A variable that a `CATCH` reads may now be NULL** where the call in the `TRY` passes it `OUTPUT` and its `WITH RESULT SETS` declares more sets than the procedure sends. SQL Server sets the variable before it refuses the call.
 - **A numbered procedure** is read as its number 1 alone, and each other number (`get_order;2`) gives a warning ([HAR1025](diagnostics/HAR1025.md),

@@ -7,12 +7,12 @@ A null rule, `IrNullRule.FunctionResult` in the IR's model. A value may be null,
 It is a scalar function's result, typed from the declared return type only, so it may be NULL.
 
 `EXEC @r = …` runs a scalar function as well as a procedure, and then `@r` is the function's value. So `@r` has this reason too where the call isn't known to run a procedure: by a synonym or a variable, in another database, or of a
-system procedure haruspex doesn't list, such as `sp_who`. The reason then names the call.
+system procedure haruspex doesn't list, such as `sp_who`. A procedure of the project whose name starts `sp_`, called without a schema or in `dbo`, or starts `xp_`, called without one, may be a system procedure too. The reason then names the call.
 
 ## What to do
 
 To change it, if the data rules it out, declare it in the config file with `"nullable": false` and why. For a return code, `ISNULL(@r, 0)` does it in the SQL, and so does calling
-the procedure by its own name, where it is in the project.
+the procedure by its own name, where it is in the project, no other script changes it and the name can't be a system procedure's.
 
 ## What it rests on
 

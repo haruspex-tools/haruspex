@@ -14,8 +14,8 @@ Everything here was observed on SQL Server 2022 and 2025, with the same answers 
   database has a function of the name. In a case-sensitive database a schema `[DBO]` is another one, and a function there is what runs.
 
 Any other call may run a function: one of the project, a name the project lacks or that several schemas have, a synonym, a name in a variable, a number other than 1 of a numbered procedure (the server ignores the number of a function), another
-database or server, and an `sp_` or `xp_` name that isn't listed. There `@r` is nullable for `function-result`, with a detail that names the call. What it holds as JSON is unknown, and so is a `vector(n)`. The last is by analogy with an
-`OUTPUT` argument: no function that returns a vector of another length was run this way.
+database or server, and an `sp_` or `xp_` name that isn't listed. There `@r` is nullable for `function-result`, with a detail that names the call. What it holds as JSON is unknown, and so is a `vector(n)`. The last is careful rather than needed, and
+follows what is done for an `OUTPUT` argument: a `vector(3)` function run once by hand on SQL Server 2025, outside the tests, for a `vector(2)` variable in a `TRY`, was an error (42204).
 
 ## A return code that doesn't fit
 
@@ -37,7 +37,7 @@ and whatever a procedure set its `OUTPUT` parameter to. The `CATCH` was read onl
 
 ## What is given up
 
-`EXEC @r = sp_who` and a procedure run by a synonym, by a variable or in another database do give a code that is never NULL, and haruspex now says it may be. `ISNULL(@r, 0)` or a declared `"nullable": false` takes that away.
+`EXEC @r = sp_who`, a project's own `dbo.sp_mine`, which may be a system procedure's name, and a procedure run by a synonym, by a variable or in another database do give a code that is never NULL, and haruspex now says it may be. `ISNULL(@r, 0)` or a declared `"nullable": false` takes that away.
 
 **Alternatives.**
 - *Keep the claim where the name begins with `sp_`.* A database may have a function called `sp_…`, and it runs.
