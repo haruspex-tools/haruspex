@@ -156,6 +156,8 @@ internal static class SkippedTests
         ("MaskingObservationTests.A_users_function_is_masked_by_its_argument_as_the_level_inlines_it", "compatibility level 170"),
         ("MaskingObservationTests.Each_mask_is_a_value_of_its_column_s_type_no_longer_than_it_and_null_only_for_null", "the type json"),
         ("MaskingObservationTests.Isnull_is_masked_by_its_second_argument_even_where_the_first_is_json_never_null", "the type json"),
+        ("MergeReadObservationTests.Beside_another_error_such_a_name_is_said_with_a_doubt_whatever_the_columns", "compatibility level 170"),
+        ("MergeReadObservationTests.What_a_merge_s_when_reads_of_the_table_that_has_no_row_there_is_refused", "compatibility level 170"),
         ("MssqlDriverObservationTests.A_json_output_parameter_fails_the_call_whatever_it_is_bound_as", "the type json"),
         ("MssqlDriverObservationTests.Json_in_a_column_of_a_rowset_stays_text_whatever_parse_json_says", "the type json"),
         ("MssqlFunctionTests.A_json_column_s_text_the_check_lets_through_is_refused_by_the_server_with_its_own_error", "the type json"),
