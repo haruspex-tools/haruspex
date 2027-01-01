@@ -162,7 +162,12 @@ public sealed class DatabaseModel
     /// </summary>
     public DatabaseModel WithSettings(DatabaseSettings settings) => With(settings, DefaultCollation, level: null, declared: false);
 
-    private DatabaseModel With(DatabaseSettings? settings, string? collation, int? level, bool declared, string? catalog = null) =>
+    /// <summary>This model, with <paramref name="descriptions"/> as the ones found in its extended properties.</summary>
+    /// <param name="descriptions">The descriptions.</param>
+    public DatabaseModel WithDescriptions(Descriptions descriptions) => With(Settings, DefaultCollation, CompatibilityLevel, LevelIsDeclared, descriptions: descriptions);
+
+    // The one copy of a model, so that what is added to one is in every copy (DatabaseModelCopyTests).
+    private DatabaseModel With(DatabaseSettings? settings, string? collation, int? level, bool declared, string? catalog = null, Descriptions? descriptions = null) =>
         new(Tables, UserTypes, Procedures, Functions, Views, Synonyms, Triggers, CascadingKeys, TableRedefinitions)
         {
             Settings = settings,
@@ -173,7 +178,7 @@ public sealed class DatabaseModel
             CompatibilityLevel = level,
             LevelIsDeclared = declared,
             ExtendedProperties = ExtendedProperties,
-            Descriptions = Descriptions,
+            Descriptions = descriptions ?? Descriptions,
             XmlSchemaCollections = XmlSchemaCollections,
             Sequences = Sequences,
             Schemas = Schemas,
