@@ -196,5 +196,17 @@ public sealed class StringEdgeTests
         Assert.Contains("! apiary.build service-broker any", GraphText.From(graph, "apiary.build"));
     }
 
+    // It parses, and may define any module, so what the string holds isn't known however well it reads.
+    [Theory]
+    [InlineData("EXEC (N'ALTER PROCEDURE apiary.$(Name) AS SELECT 1 AS x');")]
+    [InlineData("CREATE PROCEDURE apiary.build AS EXEC (N'ALTER PROCEDURE apiary.$(Name) AS SELECT 1 AS x');")]
+    public void A_string_that_defines_a_module_named_by_a_variable_keeps_the_doubt_about_every_other(string runs)
+    {
+        const string Twice = "CREATE TABLE apiary.hive (id int);\nGO\nCREATE PROCEDURE apiary.tidy AS DELETE apiary.hive;\nGO\nALTER PROCEDURE apiary.tidy AS TRUNCATE TABLE apiary.hive;\nGO\n";
+
+        Assert.DoesNotContain(GraphText.Of(Twice + "SELECT 1 AS x;").Unresolved, u => u.Reason == "defined-twice");
+        Assert.Contains(GraphText.Of(Twice + runs).Unresolved, u => u is { In: "object:apiary.tidy", Reason: "defined-twice" });
+    }
+
     private static IReadOnlyList<string> Tidy(string sql) => GraphText.From(GraphText.Of(Hives + $"CREATE PROCEDURE apiary.tidy AS {sql};"), "apiary.tidy");
 }

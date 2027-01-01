@@ -55,6 +55,7 @@ public sealed class ScriptEdgeTests
     [InlineData(Key, false, false)]
     [InlineData("IF 1 = 1 " + Key, true, false)]
     [InlineData(Key, true, true)]
+    [InlineData("IF 1 = 1 " + Key, true, true)]
     public void A_key_is_the_tables_wherever_it_is_made(string sql, bool isPossible, bool isDeployed)
     {
         var graph = isDeployed ? Project(sql, Clear) : Of(("key.sql", sql), ("clear.sql", Clear));
