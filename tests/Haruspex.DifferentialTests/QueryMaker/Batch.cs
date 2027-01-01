@@ -202,9 +202,11 @@ internal static partial class Batch
                 Node body;
                 DataSet data;
                 int tries;
+                bool hasTwoFaults;
                 try
                 {
                     (body, data, tries) = await Shrinker.ShrinkAsync(finding.Body, finding.Data, shrink.FailsAsync, options.ShrinkTries, () => clock.Elapsed >= options.Limit).ConfigureAwait(false);
+                    hasTwoFaults = RefusalCheck.IsOfAnotherError(finding.Signature) && await shrink.HasTwoFaultsAsync(body, data, () => clock.Elapsed >= options.Limit).ConfigureAwait(false);
                     _ = await shrink.RestoreAsync().ConfigureAwait(false);
                 }
 #pragma warning disable CA1031 // Whatever the shrinker met, the finding stands, whole; a batch that lost its findings would say nothing of them.
@@ -216,10 +218,18 @@ internal static partial class Batch
                 }
 
                 // The message of the last candidate that failed, which is the case shrunk: the first one's columns and types may be gone.
-                finding = finding with { Body = body, Data = data, Shrunk = true, Tries = tries, Message = shrink.Message ?? finding.Message, CutShort = clock.Elapsed >= options.Limit };
+                finding = finding with { Body = body, Data = data, Shrunk = true, Tries = tries, Message = shrink.Message ?? finding.Message, Signature = shrink.Signature ?? finding.Signature, CutShort = clock.Elapsed >= options.Limit };
                 if (KnownCase.All.FirstOrDefault(k => k.IsOpen && finding.Is(k, seed)) is { } known)
                 {
                     BatchReport.Count(report.SetAside, $"open case {known.Name}; {finding.Signature}");
+                    report.Findings.RemoveAt(i--);
+                    continue;
+                }
+
+                // The error named is then the server's for the fault named, and its first is the other fault's: no claim is broken (docs/decisions/0305).
+                if (hasTwoFaults)
+                {
+                    BatchReport.Count(report.SetAside, $"two faults; {finding.Signature}");
                     report.Findings.RemoveAt(i--);
                     continue;
                 }
@@ -260,9 +270,9 @@ internal static partial class Batch
     {
         // A broken claim of a value is kept from up to three procedures, which shows whether one cause has several shapes; a type
         // the server describes differently from one, since the first batches found many of one cause (the server's folding).
-        // One an open case breaks too is kept from more: the first few may all be that case.
+        // One an open case breaks too is kept from more: the first few may all be that case. So is a module refused for another error than the one named, which may have two faults.
         var most = KnownCase.All.Any(k => k.IsOpen && SameClaim(k.Claim, finding.Signature)) ? 12
-            : finding.Signature.StartsWith("claim", StringComparison.Ordinal) ? 3 : 1;
+            : finding.Signature.StartsWith("claim", StringComparison.Ordinal) || RefusalCheck.IsOfAnotherError(finding.Signature) ? 3 : 1;
         if (!report.Findings.Any(f => f.Signature == finding.Signature && f.Procedure.Name == finding.Procedure.Name)
             && report.Findings.Count(f => f.Signature == finding.Signature) < most)
         {
@@ -542,6 +552,35 @@ internal static partial class Batch
         /// <summary>What the last candidate that failed broke, as the report words it.</summary>
         public string? Message { get; private set; }
 
+        /// <summary>The signature of the last candidate that failed, for a finding of a module's creation: the server's error may be another than the first one's.</summary>
+        public string? Signature { get; private set; }
+
+        /// <summary>Whether the finding, shrunk to <paramref name="body"/>, is a module of two faults (<see cref="RefusalCheck.HasTwoFaultsAsync"/>).</summary>
+        public async Task<bool> HasTwoFaultsAsync(Node body, DataSet data, Func<bool> outOfTime) =>
+            await JudgeAsync(body, data).ConfigureAwait(false) is (var warnings, { } error) && await RefusalCheck.HasTwoFaultsAsync(warnings, error, SmallerAsync(body, data, outOfTime)).ConfigureAwait(false);
+
+        private async IAsyncEnumerable<(IReadOnlyList<string> Warnings, int? Error)> SmallerAsync(Node body, DataSet data, Func<bool> outOfTime)
+        {
+            foreach (var candidate in Shrinker.Smaller(body).TakeWhile(_ => !outOfTime()))
+            {
+                if (await JudgeAsync(candidate, data).ConfigureAwait(false) is { } judged)
+                    yield return judged;
+            }
+        }
+
+        /// <summary>What haruspex warns of a body, and the server's first error as it creates it; null where either can't be asked.</summary>
+        private async Task<(IReadOnlyList<string> Warnings, int? Error)?> JudgeAsync(Node body, DataSet data)
+        {
+            var text = finding.Procedure.Create(body);
+            if (Written.Outside(data.Schema.Script, text) is not null)
+                return null;
+            var inferred = Inference.Infer(text, Path.Combine(scratch, (++attempt).ToString(CultureInfo.InvariantCulture)), data.Schema.Script, finding.Declared);
+            if (inferred is not { Ir: not null, Object: not null } || !await DeployAsync(data.Schema).ConfigureAwait(false))
+                return null;
+            await database.ExecuteAsync($"DROP PROCEDURE IF EXISTS {finding.Procedure.Name};", CancellationToken.None).ConfigureAwait(false);
+            return (inferred.Refusals, (await CreateAsync(database, text, CancellationToken.None).ConfigureAwait(false))?.Errors[0].Number);
+        }
+
         /// <summary>Puts the schema's tables in the database in place of those there, or says the server refuses them.</summary>
         private async Task<bool> DeployAsync(DatabaseSchema schema)
         {
@@ -600,9 +639,9 @@ internal static partial class Batch
             var refusal = await CreateAsync(database, text, CancellationToken.None).ConfigureAwait(false);
             if (finding.Signature.StartsWith("creation", StringComparison.Ordinal))
             {
-                if (RefusalCheck.Finding(inferred.Refusals, refusal?.Errors[0].Number) is not { } wrong || wrong.Signature != finding.Signature)
+                if (RefusalCheck.Finding(inferred.Refusals, refusal?.Errors[0].Number) is not { } wrong || !RefusalCheck.IsSame(finding.Signature, wrong.Signature))
                     return false;
-                Message = wrong.Message;
+                (Signature, Message) = wrong;
                 return true;
             }
 

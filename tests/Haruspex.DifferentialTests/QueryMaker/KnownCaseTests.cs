@@ -65,7 +65,7 @@ public class KnownCaseTests(SqlServerFixture server)
     }
 
     [Fact]
-    public void A_finding_the_time_cut_short_is_not_judged_only_when_an_open_case_breaks_its_claim()
+    public void A_finding_the_time_cut_short_is_not_judged_only_when_an_open_case_breaks_its_claim_or_it_may_have_two_faults()
     {
         var procedure = new Generator(21).Procedure(1);
         Finding Broke(string claim) => new(claim, "broke", procedure, procedure.Body, DataMaker.Sets(21)[1], []);
@@ -77,13 +77,17 @@ public class KnownCaseTests(SqlServerFixture server)
             Broke("claim results[1][].c*: a non-null value") with { Shrunk = true, CutShort = true },
             Broke("claim results[2][].c*: a non-null value"),
             Broke("claim results[0]: at most one row"),
+            // Shrunk, it may turn out to be a procedure of two faults.
+            Broke("creation: warned of 206, and refused for 130"),
+            Broke("creation: warned of 207, and refused for 130") with { Shrunk = true },
+            Broke("creation: warned of 206, and created"),
         ]);
 
         report.SetApartNotJudged([open, open with { IsOpen = false, Claim = "claim results[0]: at most one row" }]);
 
-        Assert.Equal(["claim results[0][].c*: a non-null value", "claim results[0]: at most one row"], report.Findings.Select(f => f.Signature));
-        Assert.Equal(["claim results[1][].c*: a non-null value", "claim results[2][].c*: a non-null value"], report.NotJudged.Select(f => f.Signature));
-        Assert.Contains("not judged, for lack of time (an open case breaks the same claim) 2", report.Summary(), StringComparison.Ordinal);
+        Assert.Equal(["claim results[0][].c*: a non-null value", "claim results[0]: at most one row", "creation: warned of 207, and refused for 130", "creation: warned of 206, and created"], report.Findings.Select(f => f.Signature));
+        Assert.Equal(["claim results[1][].c*: a non-null value", "claim results[2][].c*: a non-null value", "creation: warned of 206, and refused for 130"], report.NotJudged.Select(f => f.Signature));
+        Assert.Contains("not judged, for lack of time (an open case breaks the same claim, or the module may have two faults) 3", report.Summary(), StringComparison.Ordinal);
     }
 
     [Fact]
