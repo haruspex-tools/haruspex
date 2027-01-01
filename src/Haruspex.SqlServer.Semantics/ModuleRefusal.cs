@@ -65,11 +65,13 @@ public sealed partial record ModuleRefusal(string Why, string Remedy)
     public string Reached => RepeatsCte ? "its WITH" : $"the statement at {Statement}";
 
     /// <summary>
-    /// The refusal where the server may give another error before it: its error is said to be the one given unless there is another first, as the reason of a refusal that comes only after
-    /// every other already says.
+    /// The refusal where the server may refuse what it names, a set operation's values, with another error than the one haruspex works out (decision 0305). Another fault of the module is no reason
+    /// for this: every number is the one the server gives for what the message names, and not surely the first it gives.
     /// </summary>
-    public ModuleRefusal AfterAnother() =>
-        Why.Contains("unless it finds another error first", StringComparison.Ordinal) ? this : this with { Why = NamedError().Replace(Why, "(error $1, unless it finds another error first)") };
+    public ModuleRefusal OrAnother() =>
+        Why.Contains(AnotherError, StringComparison.Ordinal) ? this : this with { Why = NamedError().Replace(Why, $"(error $1{AnotherError})") };
+
+    private const string AnotherError = ", or another for the same values";
 
     [GeneratedRegex(@"\(error ([^()]*)\)")]
     private static partial Regex NamedError();

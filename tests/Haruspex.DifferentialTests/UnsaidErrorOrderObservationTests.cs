@@ -6,7 +6,7 @@ namespace Haruspex.DifferentialTests;
 
 /// <summary>
 /// Which error SQL Server gives first where one haruspex doesn't say stands beside one it does: a column of two sources (209), of no source it can name or of one that isn't joined yet (4104), and a
-/// subquery of several columns where one value is wanted (116). What haruspex says after one of these allows for it, and what it says before is said without a doubt (docs/decisions/0234).
+/// subquery of several columns where one value is wanted (116). What haruspex names after one of these is the error of its own fault, which the server gives once the other is taken out (docs/decisions/0234, 0305).
 /// </summary>
 public partial class UnsaidErrorOrderObservationTests(SqlServerFixture server)
 {
@@ -29,11 +29,6 @@ public partial class UnsaidErrorOrderObservationTests(SqlServerFixture server)
     /// <summary>A table of the schema and a table type, which take the columns alone.</summary>
     private static readonly (string Kind, string Head)[] Tables = [("TABLE", ""), ("TYPE", "AS TABLE")];
 
-    /// <summary>What haruspex says a statement is refused with.</summary>
-    /// <param name="Error">The error, or the first of two it may be.</param>
-    /// <param name="Hedged">Whether the message allows for another before it.</param>
-    private sealed record Claim(string Error, bool Hedged);
-
     [Theory]
     [InlineData(100)]
     [InlineData(160)]
@@ -52,10 +47,10 @@ public partial class UnsaidErrorOrderObservationTests(SqlServerFixture server)
             "SELECT ROW_NUMBER() OVER (ORDER BY {1}, {0}) AS z FROM {2}", "SELECT ROW_NUMBER() OVER (PARTITION BY {1} ORDER BY {0}) AS z FROM {2}", "SELECT ROW_NUMBER() OVER (ORDER BY (SELECT {1}), {0}) AS z FROM {2}",
         ];
 
-        await Compared([.. Statements(after, missing)], [.. Statements(before, missing)], level);
+        await Compared([.. Statements(after, missing)], [.. Statements(before, missing).Select(s => s.Statement)], level);
 
-        static IEnumerable<string> Statements(string[] forms, string[] missing) =>
-            from form in forms from column in missing from known in Known select string.Format(CultureInfo.InvariantCulture, form, column, known, Both);
+        static IEnumerable<(string Statement, string Alone)> Statements(string[] forms, string[] missing) =>
+            from form in forms from column in missing from known in Known select (string.Format(CultureInfo.InvariantCulture, form, column, known, Both), string.Format(CultureInfo.InvariantCulture, form, "t.id", known, Both));
     }
 
     [Theory]
@@ -64,13 +59,12 @@ public partial class UnsaidErrorOrderObservationTests(SqlServerFixture server)
     [InlineData(170)]
     public async Task What_follows_a_source_named_before_it_is_joined_is_not_surely_refused_first(int level)
     {
-        string[] early =
+        (string Form, string Early)[] early =
         [
-            "SELECT {0} AS y FROM dbo.tf(u.id) AS f, dbo.u AS u, dbo.t AS t", "SELECT {0} AS y FROM dbo.t AS t CROSS APPLY dbo.tf(u.id) AS f CROSS JOIN dbo.u AS u", "SELECT {0} AS y FROM dbo.t AS t CROSS APPLY (SELECT v.id AS k) AS f CROSS JOIN dbo.u AS v",
-            "SELECT {0} AS y FROM dbo.t AS t JOIN dbo.u AS u ON v.id = 1 JOIN dbo.u AS v ON v.id = t.id", "SELECT {0} AS y FROM dbo.t AS t JOIN dbo.u AS u ON EXISTS (SELECT v.id) JOIN dbo.u AS v ON v.id = t.id",
-            "SELECT {0} AS y FROM dbo.t AS t JOIN dbo.u AS u ON EXISTS (SELECT 1 FROM dbo.t AS p JOIN dbo.t AS r ON v.id = 1) JOIN dbo.u AS v ON v.id = t.id", "SELECT {0} AS y FROM dbo.t AS t, dbo.u AS u JOIN dbo.u AS v ON v.id = t.id",
-            "SELECT {0} AS y FROM dbo.t AS t JOIN (dbo.u AS u JOIN dbo.u AS v ON v.id = t.id) ON u.id = t.id", "SELECT 1 AS y FROM dbo.t AS t JOIN dbo.u AS w ON v.id = {0} JOIN dbo.u AS v ON 1 = 1", "SELECT {0} AS y FROM dbo.t AS t CROSS JOIN dbo.tf(t.id) AS f",
-            "SELECT t.a AS y FROM dbo.t AS t JOIN dbo.u AS u ON SUM(t.a) = 1 AND {0} = 1",
+            ("SELECT {0} AS y FROM dbo.tf({1}) AS f, dbo.u AS u, dbo.t AS t", "u.id"), ("SELECT {0} AS y FROM dbo.t AS t CROSS APPLY dbo.tf({1}) AS f CROSS JOIN dbo.u AS u", "u.id"), ("SELECT {0} AS y FROM dbo.t AS t CROSS APPLY (SELECT {1} AS k) AS f CROSS JOIN dbo.u AS v", "v.id"),
+            ("SELECT {0} AS y FROM dbo.t AS t JOIN dbo.u AS u ON {1} = 1 JOIN dbo.u AS v ON v.id = t.id", "v.id"), ("SELECT {0} AS y FROM dbo.t AS t JOIN dbo.u AS u ON EXISTS (SELECT {1}) JOIN dbo.u AS v ON v.id = t.id", "v.id"), ("SELECT {0} AS y FROM dbo.t AS t JOIN dbo.u AS u ON EXISTS (SELECT 1 FROM dbo.t AS p JOIN dbo.t AS r ON {1} = 1) JOIN dbo.u AS v ON v.id = t.id", "v.id"),
+            ("SELECT {0} AS y FROM dbo.t AS t, dbo.u AS u JOIN dbo.u AS v ON v.id = {1}", "t.id"), ("SELECT {0} AS y FROM dbo.t AS t JOIN (dbo.u AS u JOIN dbo.u AS v ON v.id = {1}) ON u.id = t.id", "t.id"), ("SELECT 1 AS y FROM dbo.t AS t JOIN dbo.u AS w ON {1} = {0} JOIN dbo.u AS v ON 1 = 1", "v.id"),
+            ("SELECT {0} AS y FROM dbo.t AS t CROSS JOIN dbo.tf({1}) AS f", "t.id"), ("SELECT t.a AS y FROM dbo.t AS t JOIN dbo.u AS u ON {1} = 1 AND {0} = 1", "SUM(t.a)"),
         ];
         string[] joined =
         [
@@ -79,9 +73,10 @@ public partial class UnsaidErrorOrderObservationTests(SqlServerFixture server)
             "SELECT {0} AS y FROM dbo.t AS t JOIN dbo.w AS w ON a IS NULL JOIN dbo.u AS u ON u.id = t.id", "SELECT 1 AS y FROM dbo.t AS t JOIN dbo.w AS w ON a IS NULL AND {0} = 1 JOIN dbo.u AS u ON u.id = t.id",
             "SELECT {0} AS y FROM dbo.t AS t JOIN dbo.w AS w ON EXISTS (SELECT a) JOIN dbo.u AS u ON u.id = t.id",
         ];
-        await Compared([.. early.SelectMany(Each)], [.. joined.SelectMany(Each)], level);
-
-        static IEnumerable<string> Each(string form) => Known.Select(k => string.Format(CultureInfo.InvariantCulture, form, k));
+        await Compared(
+            [.. early.SelectMany(e => Known.Select(k => (string.Format(CultureInfo.InvariantCulture, e.Form, k, e.Early), string.Format(CultureInfo.InvariantCulture, e.Form, k, "1"))))],
+            [.. joined.SelectMany(form => Known.Select(k => string.Format(CultureInfo.InvariantCulture, form, k)))],
+            level);
     }
 
     [Theory]
@@ -97,10 +92,10 @@ public partial class UnsaidErrorOrderObservationTests(SqlServerFixture server)
             "SELECT ROW_NUMBER() OVER (PARTITION BY {0} ORDER BY {1}) AS z FROM dbo.t AS t",
         ];
         const string Exists = "SELECT 1 AS y FROM dbo.t AS t WHERE EXISTS {0} AND {1} = 1", First = "SELECT {1} AS y, {0} AS z FROM dbo.t AS t";
-        await Compared([.. Statements(forms, several)], [.. Statements([Exists, First], several), .. Statements(forms, single)], level);
+        await Compared([.. Statements(forms, several)], [.. Statements([Exists, First], several).Concat(Statements(forms, single)).Select(s => s.Statement)], level);
 
-        static IEnumerable<string> Statements(string[] forms, string[] subqueries) =>
-            from form in forms from subquery in subqueries from known in Known select string.Format(CultureInfo.InvariantCulture, form, subquery, known);
+        static IEnumerable<(string Statement, string Alone)> Statements(string[] forms, string[] subqueries) =>
+            from form in forms from subquery in subqueries from known in Known select (string.Format(CultureInfo.InvariantCulture, form, subquery, known), string.Format(CultureInfo.InvariantCulture, form, "(SELECT 1)", known));
     }
 
     /// <summary>A part of a date, the kind <c>ISJSON</c> tests for, a column that is written, one of a <c>TOP</c>'s own query (4115) and a name of the select list are written as a column is, and aren't read as one.</summary>
@@ -123,19 +118,19 @@ public partial class UnsaidErrorOrderObservationTests(SqlServerFixture server)
     [InlineData(170)]
     public async Task What_follows_a_column_a_declared_table_does_not_find_is_not_surely_refused_first(int level)
     {
-        string[] doubted =
+        string[] second =
         [
             "DECLARE @t TABLE (c AS q.x, dd date, n AS ABS(dd))", "DECLARE @t TABLE (e int CHECK (q.x = 1), dd date, n int CHECK (ABS(dd) = 1))", "DECLARE @t TABLE (dd date, n int CHECK (ABS(dd) = 1), c AS q.x)", "DECLARE @t TABLE (n int DEFAULT ABS(GETDATE()), c AS q.x)",
             "DECLARE @t TABLE (a int, c AS q.x); SELECT ABS(t.d) AS y FROM dbo.t AS t",
             "DECLARE @t TABLE (a int, e int CHECK (q.x = 1)); SELECT ABS(t.d) AS y FROM dbo.t AS t",
         ];
-        string[] certain =
+        string[] first =
         [
             "DECLARE @t TABLE (dd date, n AS ABS(dd), c AS q.x)", "DECLARE @t TABLE (n int DEFAULT ABS(GETDATE()), e int CHECK (q.x = 1))", "DECLARE @t TABLE (e int CHECK (q.x = 1), dd date, n AS ABS(dd))",
             "DECLARE @t TABLE (a int, c AS a + 1); SELECT ABS(t.d) AS y FROM dbo.t AS t", "SELECT ABS(t.d) AS y FROM dbo.t AS t; DECLARE @t TABLE (a int, c AS q.x)",
             "DECLARE @u TABLE (dd date, n AS ABS(dd)); DECLARE @t TABLE (a int, c AS q.x)", "DECLARE @u TABLE (n int DEFAULT ABS(GETDATE())); SELECT q.a FROM dbo.t AS t",
         ];
-        await Compared(doubted, certain, level, "PROCEDURE");
+        await Compared([.. second.Select(s => (s, s.Replace("q.x", "1", StringComparison.Ordinal)))], first, level, "PROCEDURE");
     }
 
     [Theory]
@@ -165,18 +160,19 @@ public partial class UnsaidErrorOrderObservationTests(SqlServerFixture server)
     [InlineData(170)]
     public async Task What_follows_a_column_a_table_or_its_type_does_not_find_is_not_surely_refused_first(int level)
     {
-        string[] doubted =
+        string[] second =
         [
             "(c AS q.x, dd date, n AS ABS(dd))", "(c AS q.x, n int DEFAULT ABS(GETDATE()))", "(n int DEFAULT ABS(GETDATE()), c AS q.x)", "(dd date, n int CHECK (ABS(dd) = 1), c AS q.x)", "(e int CHECK (q.x = 1), n int DEFAULT ABS(GETDATE()))",
         ];
-        string[] certain = ["(dd date, n AS ABS(dd), c AS q.x)", "(n int DEFAULT ABS(GETDATE()), e int CHECK (q.x = 1))", "(e int CHECK (q.x = 1), dd date, n AS ABS(dd))"];
-        await Compared(doubted, certain, level, [.. Tables.Select(t => t.Kind)]);
+        string[] first = ["(dd date, n AS ABS(dd), c AS q.x)", "(n int DEFAULT ABS(GETDATE()), e int CHECK (q.x = 1))", "(e int CHECK (q.x = 1), dd date, n AS ABS(dd))"];
+        await Compared([.. second.Select(s => (s, s.Replace("q.x", "1", StringComparison.Ordinal)))], first, level, [.. Tables.Select(t => t.Kind)]);
     }
 
     /// <summary>
-    /// Asserts that the server gives another error first for each of <paramref name="doubted"/>, which haruspex says with a doubt, and the one haruspex says, without any, for each of <paramref name="certain"/>.
+    /// Asserts that haruspex names the server's first error for each of <paramref name="first"/>, and another for each of <paramref name="second"/>, which the server gives once the other fault is
+    /// taken out.
     /// </summary>
-    private async Task<IReadOnlyList<string?>> Compared(string[] doubted, string[] certain, int level, params string[] kinds)
+    private async Task<IReadOnlyList<string?>> Compared((string Statement, string Alone)[] second, string[] first, int level, params string[] kinds)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
@@ -185,27 +181,28 @@ public partial class UnsaidErrorOrderObservationTests(SqlServerFixture server)
             await scratch.ExecuteAsync(batch, token);
         await using var session = await scratch.SessionAsync(token);
 
-        List<string> statements = [.. doubted, .. certain];
+        List<(string Statement, string? Alone)> statements = [.. second.Select(s => (s.Statement, (string?)s.Alone)), .. first.Select(s => (s, (string?)null))];
         List<string?> errors = [];
         foreach (var (kind, head) in kinds.Length == 0 ? Kinds : [.. Kinds.Concat(Tables).Where(k => kinds.Contains(k.Kind))])
         {
-            var of = new List<string?>();
-            foreach (var statement in statements)
-                of.Add(await RefusedModules.FirstError(session, $"CREATE {(Tables.Any(t => t.Kind == kind) ? "" : "OR ALTER ")}{kind} dbo.many_{kind} {head} {statement}", token));
-            var said = RefusedModules.Messages(Schema, statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE {kind} dbo.p{i} {head} {s}")), level).Select(m => Warning().Match(m)).Where(m => m.Success)
-                .ToDictionary(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), m => new Claim(m.Groups[2].Value, m.Groups[3].Success));
-            var wrong = statements.Where((_, i) => !IsRight(said.GetValueOrDefault(i), of[i], isDoubted: i < doubted.Length))
-                .Select(s => $"{kind} {s} haruspex {said.GetValueOrDefault(statements.IndexOf(s))}, SQL Server {of[statements.IndexOf(s)]}").ToList();
+            string Created(string statement) => $"CREATE {(Tables.Any(t => t.Kind == kind) ? "" : "OR ALTER ")}{kind} dbo.many_{kind} {head} {statement}";
+            var said = RefusedModules.Messages(Schema, statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE {kind} dbo.p{i} {head} {s.Statement}")), level).Select(m => Warning().Match(m)).Where(m => m.Success)
+                .ToDictionary(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), m => m.Groups[2].Value);
+            var wrong = await RefusedModules.Untrue(session, statements.Select((s, i) => (Created(s.Statement), said.GetValueOrDefault(i), (IReadOnlyList<string>)(s.Alone is { } alone ? [Created(alone)] : []))), token);
+            foreach (var (i, (statement, alone)) in statements.Index())
+            {
+                var error = await RefusedModules.FirstError(session, Created(statement), token);
+                if (!said.TryGetValue(i, out var named) || error is null || (alone is not null && named == error))
+                    wrong.Add($"{kind} {statement} haruspex {named}, SQL Server {error}");
+                errors.Add(error);
+            }
+
             Assert.True(wrong.Count == 0, $"{wrong.Count} of {statements.Count} at {level}:\n" + string.Join("\n", wrong.Take(40)));
-            errors.AddRange(of);
         }
 
         return errors;
     }
 
-    private static bool IsRight(Claim? claim, string? error, bool isDoubted) =>
-        claim is not null && error is not null && claim.Hedged == isDoubted && (isDoubted ? claim.Error != error : claim.Error == error);
-
-    [GeneratedRegex(@"^dbo\.p(\d+): .*\(error (\d+)(?: or \d+)?(, unless it finds another error first)?\)", RegexOptions.Singleline)]
+    [GeneratedRegex(@"^dbo\.p(\d+): .*\(error (\d+)(?: or \d+)?\)", RegexOptions.Singleline)]
     private static partial Regex Warning();
 }

@@ -38,7 +38,7 @@ either end. `EXPLICIT` takes `ELEMENTS`, `WITH XMLNAMESPACES`, a binary or a spa
 comes, so a query without rows runs, and nothing is said (observed: `A_file_haruspex_warns_of_is_refused_before_it_runs_with_the_error_it_names`).
 
 **A document that isn't read to its end.** The server may refuse the module for that one, and give its error before that of a document around it, beside it or after it. The later refusal is
-still sure, so it is said, and the message says "error 6850, unless it finds another error first" (observed: `A_document_that_isn_t_read_may_be_refused_before_one_that_is`).
+still sure, so it is said (observed: `A_document_that_isn_t_read_may_be_refused_before_one_that_is`).
 
 **Left out,** where nothing is said:
 

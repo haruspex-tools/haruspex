@@ -268,11 +268,11 @@ public class RefusedXmlDocumentObservationTests(SqlServerFixture server)
     }
 
     [Theory]
-    [InlineData("SELECT (SELECT k.b FROM dbo.k AS k FOR XML AUTO) AS [c d] FOR XML PATH, TYPE", "6831")]
-    [InlineData("SELECT (SELECT k.b FROM dbo.k AS k FOR XML AUTO) AS a; SELECT (SELECT 1 AS [c d] FOR XML PATH) AS b", "6831")]
-    [InlineData("WITH XMLNAMESPACES ('u' AS p) SELECT (SELECT k.id AS [xmlns] FROM dbo.k AS k FOR XML AUTO) AS [c d] FOR XML PATH, TYPE", "6867")]
-    [InlineData("SELECT (SELECT 1 AS [c d] FOR XML PATH) AS b, (SELECT k.b FROM dbo.k AS k FOR XML AUTO) AS a", "6850")]
-    public async Task A_document_that_isn_t_read_may_be_refused_before_one_that_is(string body, string error)
+    [InlineData("SELECT (SELECT k.b FROM dbo.k AS k FOR XML AUTO) AS [c d] FOR XML PATH, TYPE", "6831", "SELECT (SELECT k.id FROM dbo.k AS k FOR XML AUTO) AS [c d] FOR XML PATH, TYPE")]
+    [InlineData("SELECT (SELECT k.b FROM dbo.k AS k FOR XML AUTO) AS a; SELECT (SELECT 1 AS [c d] FOR XML PATH) AS b", "6831", "SELECT (SELECT k.id FROM dbo.k AS k FOR XML AUTO) AS a; SELECT (SELECT 1 AS [c d] FOR XML PATH) AS b")]
+    [InlineData("WITH XMLNAMESPACES ('u' AS p) SELECT (SELECT k.id AS [xmlns] FROM dbo.k AS k FOR XML AUTO) AS [c d] FOR XML PATH, TYPE", "6867", "WITH XMLNAMESPACES ('u' AS p) SELECT (SELECT k.id FROM dbo.k AS k FOR XML AUTO) AS [c d] FOR XML PATH, TYPE")]
+    [InlineData("SELECT (SELECT 1 AS [c d] FOR XML PATH) AS b, (SELECT k.b FROM dbo.k AS k FOR XML AUTO) AS a", "6850", null)]
+    public async Task A_document_that_isn_t_read_may_be_refused_before_one_that_is(string body, string error, string? alone)
     {
         var token = TestContext.Current.CancellationToken;
         const string Table = "CREATE TABLE dbo.k (id int NULL, b varbinary(9) NULL);";
@@ -282,7 +282,11 @@ public class RefusedXmlDocumentObservationTests(SqlServerFixture server)
         await using var session = await scratch.SessionAsync(token);
 
         Assert.Equal(error, await RefusedModules.FirstError(session, definition, token));
-        Assert.Contains($"(error 6850{(error == "6850" ? "" : ", unless it finds another error first")})", Assert.Single(RefusedModules.Messages(Table, [definition], 170)), StringComparison.Ordinal);
+
+        // The fault named is given once the other document has none.
+        if (alone is not null)
+            Assert.Equal("6850", await RefusedModules.FirstError(session, $"CREATE PROCEDURE dbo.p AS {alone}", token));
+        Assert.Contains("(error 6850)", Assert.Single(RefusedModules.Messages(Table, [definition], 170)), StringComparison.Ordinal);
     }
 
     /// <summary>Two faults of one document, in each order: the server refuses it for one, and it isn't always the first written.</summary>

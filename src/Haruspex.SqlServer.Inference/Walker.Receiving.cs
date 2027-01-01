@@ -493,7 +493,7 @@ internal sealed partial class Walker
                     if (ModuleRefusal.ObservedAt(model.CompatibilityLevel) && DmlTarget.Recursive(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces, model.Names) is { } itself)
                     {
                         var why = new ModuleRefusal($"the MERGE writes to the recursive CTE {itself.ExpressionName.Value}, which SQL Server refuses (error 4417)", "write to the table itself") { OverMissingFunctions = true };
-                        placed.Add(new PlacedRefusal(merge.MergeSpecification.SearchCondition, 0, why.AfterAnother()));
+                        placed.Add(new PlacedRefusal(merge.MergeSpecification.SearchCondition, 0, why));
                     }
 
                     if (!Temporary(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces))
@@ -510,19 +510,12 @@ internal sealed partial class Walker
                             written = written with { Known = alias, Schema = null, HasAlias = true, FunctionName = null };
                         var columns = Storing.Named(merge.MergeSpecification.Target, null, Bound(merge.WithCtesAndXmlNamespaces), binder);
 
-                        // A column that isn't there is found by its place among those of another source, and an INSERT's before either (207).
-                        var isLater = !merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<InsertMergeAction>().SelectMany(i => i.Columns).All(c => IsThere(c, columns)) || HistoryFinder.IsIn(merge);
                         foreach (var action in actions)
                         {
                             foreach (var clause in action.SetClauses.OfType<AssignmentSetClause>().Where(s => s is { Variable: null, Column: not null }))
                             {
-                                if (OfAnother("MERGE", clause, written, columns, action, action.StartOffset, isLater) is { } another)
+                                if (OfAnother("MERGE", clause, written, columns, action, action.StartOffset) is { } another)
                                     placed.Add(another);
-                                isLater |= !IsThere(clause.Column, columns);
-
-                                // One the target surely lacks is refused (207) before anything the MERGE's values are refused for, and nothing is said of it.
-                                if (columns is not null && Binder.IsNamed(clause.Column) && !IsThere(clause.Column, columns) && !columns.Any(c => SetColumns.OfProperty(clause.Column, null, [c.Name], model.Names) is not null))
-                                    placed.Add(PlacedRefusal.MayBe(action, action.StartOffset));
                             }
 
                             if (SetTwice(action.SetClauses, Setting(merge), Comparing(merge.MergeSpecification.Target, null, merge.WithCtesAndXmlNamespaces)) is { Match: NameMatch.Same } twice)
@@ -543,7 +536,6 @@ internal sealed partial class Walker
                         continue;
                     var isOlder = DmlTarget.Source(spec.Target, spec.FromClause, model.Names) is NamedTableReference { TemporalClause: not null };
                     var writable = Storing.Named(spec.Target, spec.FromClause, Bound(update.WithCtesAndXmlNamespaces), binder);
-                    var isAfterAnother = false;
                     foreach (var clause in spec.SetClauses.OfType<AssignmentSetClause>().Where(s => s.Column is not null))
                     {
                         // The server finds it before anything else of the SET but a name that isn't the target's (107, 207, 4104), wherever the clause is, and through a view that can't take the
@@ -555,20 +547,12 @@ internal sealed partial class Walker
                         {
                             var remedy = refused.Error == 549 ? "set the variable in a statement of its own" : "declare the variable with the column's type";
                             var why = new ModuleRefusal($"{Text(clause)} sets {refused.Why}, which SQL Server refuses (error {refused.Error})", remedy) { OverMissingFunctions = true };
-                            placed.Add(new PlacedRefusal(clause, spec.SetClauses[0].StartOffset, isAfterAnother ? why.AfterAnother() : why) { OfAnUnreadClause = true });
+                            placed.Add(new PlacedRefusal(clause, spec.SetClauses[0].StartOffset, why) { OfAnUnreadClause = true });
                         }
-                        else if (clause.Variable is not null && held is not Accepted)
-                        {
-                            // Beside an expression's column, a computed one, one of a table's history or another name's, the server may refuse it for what isn't worked out here.
-                            placed.Add(PlacedRefusal.MayBe(clause, spec.SetClauses[0].StartOffset) with { OfAnUnreadClause = true });
-                            isAfterAnother = true;
-                        }
-                        else if (OfAnother("UPDATE", clause, target, writable, clause, spec.SetClauses[0].StartOffset, isAfterAnother || HistoryFinder.IsIn(update)) is { } another)
+                        else if ((clause.Variable is null || held is Accepted) && OfAnother("UPDATE", clause, target, writable, clause, spec.SetClauses[0].StartOffset) is { } another)
                         {
                             placed.Add(another with { OfAnUnreadClause = true });
                         }
-
-                        isAfterAnother |= !isKnown;
                     }
 
                     if (target.Unmodelled is not null)
@@ -590,19 +574,16 @@ internal sealed partial class Walker
 
         return (placed, parsed);
 
-        bool IsThere(ColumnReferenceExpression column, IReadOnlyList<(string Name, Column? Column)>? named) =>
-            Binder.IsNamed(column) && Binder.WrittenColumn(column) is var name && named?.Any(c => model.Names.Is(c.Name, name)) == true;
-
         // A clause that sets a column of another source than what the write writes, or of none, whatever else it sets and whether or not the target takes it. Where it only may, as by a name
-        // of four parts, nothing is said of it, and what comes after isn't surely the first error.
-        PlacedRefusal? OfAnother(string what, AssignmentSetClause clause, DmlTarget target, IReadOnlyList<(string Name, Column? Column)>? named, TSqlFragment at, int offset, bool isLater)
+        // of four parts, nothing is said of it.
+        PlacedRefusal? OfAnother(string what, AssignmentSetClause clause, DmlTarget target, IReadOnlyList<(string Name, Column? Column)>? named, TSqlFragment at, int offset)
         {
             if (!ModuleRefusal.ObservedAt(model.CompatibilityLevel) || named is null || !Binder.IsNamed(clause.Column) || target.Holds(clause.Column, model.Names))
                 return null;
             if (!target.SurelyLacks(clause.Column, named.Select(c => c.Name), model.Names))
-                return named.Any(c => SetColumns.OfProperty(clause.Column, null, [c.Name], model.Names) is not null) ? null : PlacedRefusal.MayBe(at, offset);
+                return null;
             var why = new ModuleRefusal($"{Text(clause)} sets {Text(clause.Column)}, not a column of the {what}'s target, which SQL Server refuses (error 4104)", "name a column of the target, alone or by the target's name") { OverMissingFunctions = true };
-            return new PlacedRefusal(at, offset, isLater ? why.AfterAnother() : why);
+            return new PlacedRefusal(at, offset, why);
         }
 
         // The table's column a SET stores a value in through a view or the like, by itself, whatever else the SET stores.

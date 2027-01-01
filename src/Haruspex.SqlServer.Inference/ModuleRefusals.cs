@@ -53,7 +53,7 @@ internal static class ModuleRefusals
             _ => null,
         };
         if (found is null && text is not null)
-            found = binder.RefusedForACastsType(module, text, Created, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs], placed, pass.Methods);
+            found = binder.RefusedForACastsType(module, text, Created, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs], pass.Methods);
         summaries.Refusals[module] = found;
         return found;
     }
@@ -71,7 +71,7 @@ internal static class ModuleRefusals
 
     /// <summary>
     /// The first refusal of <paramref name="file"/>, or null, a statement's own <c>FOR JSON</c> and <c>FOR XML</c> among what may be refused. The server checks those as it compiles a
-    /// file, and as it creates a module it doesn't. Only the warnings say so (<see cref="RefusedFiles"/>, <see cref="NotFoundColumns"/>): the results of such a file are read as they are written.
+    /// file, and as it creates a module it doesn't. Only the warnings say so (<see cref="RefusedFiles"/>): the results of such a file are read as they are written.
     /// </summary>
     /// <param name="summaries">The run's summaries.</param>
     /// <param name="file">A query file.</param>
@@ -88,7 +88,7 @@ internal static class ModuleRefusals
         return Parsed(summaries.Model, file.Statements, parsed, table: null, parameters: null)
             ?? binder.RefusedForADeclaredType(null, file.Statements, summaries.Created.ForAFile, type => IsRefused(summaries, type))
             ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => w.OfAnUnreadClause || !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span, own)], pass.Skipped, own, pass.Methods)
-            ?? binder.RefusedForACastsType(null, file.Statements, summaries.Created.ForAFile, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs], expressions, pass.Methods);
+            ?? binder.RefusedForACastsType(null, file.Statements, summaries.Created.ForAFile, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs], pass.Methods);
     }
 
     /// <summary>Whether SQL Server surely refuses to create <paramref name="type"/>, so that a module that names it is refused as well.</summary>

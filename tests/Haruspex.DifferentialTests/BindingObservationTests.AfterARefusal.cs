@@ -3,7 +3,7 @@ using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
 
-// Whether SQL Server gives the error of a column it can't find after another refusal of the same procedure: HAR2110's "unless it finds another error first".
+// Whether SQL Server gives the error of a column it can't find after another refusal of the same procedure: HAR2110 names the column's own error either way.
 public partial class BindingObservationTests
 {
     private const string LaterColumn = " SELECT id FROM obs_shop.orders WHERE missing = 1;";

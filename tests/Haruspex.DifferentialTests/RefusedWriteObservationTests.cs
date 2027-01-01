@@ -424,7 +424,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
     }
 
     /// <summary>
-    /// A MERGE's two names of one column are found once every value is bound, and what one of them can't store may come first, by no rule found, so the warning says there may be another error.
+    /// A MERGE's two names of one column are found once every value is bound, and what one of them can't store may come first, by no rule found, so the 264 named is the one the server gives once that other fault is taken out.
     /// </summary>
     [Fact]
     public async Task Another_error_may_come_before_a_merge_s_two_names_of_one_column()
@@ -435,6 +435,12 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
             ($"MERGE dbo.two {Matching} v = {Date} WHEN NOT MATCHED THEN INSERT (v2) VALUES (1);", "206"), ($"MERGE dbo.two {Matching} v = 1 WHEN NOT MATCHED THEN INSERT (v2) VALUES ({Date});", "264"), ($"MERGE dbo.two {Missing} (v, v2) VALUES (1);", "109"),
             ($"MERGE dbo.numbered {Matching} id = 1, id2 = 1;", "8102"), ($"MERGE dbo.numbered {Missing} VALUES (1, 1, 1, 1);", "8101"),
         ];
+
+        // Each without its other fault: a value its column can store, one for each column, and columns that can be written.
+        string[] alone =
+        [
+            $"MERGE dbo.two {Matching} v = 1, v2 = 1;", $"MERGE dbo.two {Missing} (v, v2) VALUES (1, 1);", $"MERGE dbo.two {Matching} v = 1 WHEN NOT MATCHED THEN INSERT (v2) VALUES (1);", $"MERGE dbo.twice {Missing} VALUES (1, 1, 1, 1);",
+        ];
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         foreach (var batch in Renamed.Split("\nGO\n"))
@@ -444,8 +450,11 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         {
             var definition = $"CREATE PROCEDURE dbo.p0 AS {merge}";
             Assert.Equal((merge, error), (merge, await RefusedModules.FirstError(session, definition, token)));
-            Assert.Contains("(error 264, unless it finds another error first), so the procedure cannot be created", Assert.Single(RefusedModules.Messages(Renamed, [definition], 170)), StringComparison.Ordinal);
+            Assert.Contains("(error 264), so the procedure cannot be created", Assert.Single(RefusedModules.Messages(Renamed, [definition], 170)), StringComparison.Ordinal);
         }
+
+        foreach (var merge in alone)
+            Assert.Equal((merge, "264"), (merge, await RefusedModules.FirstError(session, $"CREATE PROCEDURE dbo.p0 AS {merge}", token)));
     }
 
     [Fact]

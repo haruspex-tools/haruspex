@@ -86,20 +86,11 @@ public sealed partial class Binder
         foreach (var json in ForQueries.Of(definition, own).Where(q => q.Clause is JsonForClause && ModuleRefusal.ObservedAt(Model.CompatibilityLevel) && IsRead(q.Syntax)))
             checks.Add((Key(json.Syntax, End(json.Syntax), found), () => Placed(JsonNames(json, NamesAt(StatementOf(json.Syntax))), json.Syntax)));
 
-        var unsaid = more?.Any(p => p.Anywhere) == true;
         foreach (var placed in (more ?? []).Where(p => p.OfAnUnreadClause || IsRead(p.At)))
-            checks.Add((Key(placed.At, placed.Offset, found, placed.StoredBy), () => placed.Unsaid ? Pass() : Placed(Alone(placed), placed.At)));
-
-        // A place where the server may refuse the module, which is one of the checks: a refusal after it isn't surely the first, and is said so.
-        ModuleRefusal? Pass()
-        {
-            unsaid = true;
-            return null;
-        }
+            checks.Add((Key(placed.At, placed.Offset, found, placed.StoredBy), () => Placed(Alone(placed), placed.At)));
 
         // Refusals of one place keep the order they were given in: an inner expression's before one around it that ends there too.
-        var first = checks.OrderBy(c => c.Key, Comparer<List<int>>.Create(Compare)).Select(c => c.Check()).FirstOrDefault(r => r is not null);
-        return unsaid ? first?.AfterAnother() : first;
+        return checks.OrderBy(c => c.Key, Comparer<List<int>>.Create(Compare)).Select(c => c.Check()).FirstOrDefault(r => r is not null);
     }
 
     /// <summary>What refuses the CTE at <paramref name="index"/> of <paramref name="with"/> for its columns.</summary>

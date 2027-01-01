@@ -42,10 +42,10 @@ refused for its type (206). Each is now read over the table that has a row, and 
 
 What the server says first, observed over 70 forms of `WHEN` through six kinds of target and source, and over such names beside other errors with the columns varied:
 
-- Beside another error of what an action's values read (an operator's 206, a `CAST`'s 529, a function's 8116), in the same action or another, either may be first. It goes by which columns the actions write, and that order isn't worked out. So the
-  error is said with a doubt.
-- A name comes before any value that its column can't store, and after an error in the `ON` or in a `WHEN`'s condition, or a column set twice. There it is said firmly.
-- A name that no table there has (207), another number of values than of columns (109, 110) and a condition that reads the table with no row (5333, 5334) come before it. Of these haruspex says nothing, and it has a doubt about what comes after them.
+- Beside another error of what an action's values read (an operator's 206, a `CAST`'s 529, a function's 8116), in the same action or another, either may be first. It goes by which columns the actions write, and that order isn't worked out. So
+  the one named may not be the first, though its number is right for what it names ([decision 0305](0305-a-warning-s-number-is-the-error-of-what-it-names.md)).
+- A name comes before any value that its column can't store, and after an error in the `ON` or in a `WHEN`'s condition, or a column set twice. It is named in that order.
+- A name that no table there has (207), another number of values than of columns (109, 110) and a condition that reads the table with no row (5333, 5334) come before it. Of these haruspex says nothing, and it names the error that comes after them.
   So it does after a `SET` of a column that the target lacks and the source has (207).
 
 Nothing is said where the server may create the module:

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Haruspex.DifferentialTests.Server;
 using Haruspex.SqlServer.Semantics;
 
@@ -9,7 +8,7 @@ namespace Haruspex.DifferentialTests;
 /// What SQL Server takes a value of a CLR type for beside another value is what haruspex takes it for, so each module is refused with the error haruspex warns of, and one the
 /// server creates is called refused by none (docs/decisions/0301).
 /// </summary>
-public partial class ClrValueObservationTests(SqlServerFixture server)
+public class ClrValueObservationTests(SqlServerFixture server)
 {
     private static readonly string[] ClrTypes = ["geography", "geometry", "hierarchyid"];
 
@@ -232,7 +231,14 @@ public partial class ClrValueObservationTests(SqlServerFixture server)
         string[] lists = ["p.id + 1 AS a, p.at AS g", "p.id AS a, p.at AS g", "UPPER(p.label) AS a, p.at AS g", "'a' + p.label AS a, p.doc AS g", "CAST(p.id AS int) AS a, p.at AS g", "(SELECT p.id) AS a, p.at AS g", "p.at AS g, p.id AS a", "p.*", "p.id AS a, p.id AS b, p.at AS g", "ROW_NUMBER() OVER (ORDER BY p.id) AS a, p.at AS g", "p.id + 1 AS b, p.*"];
         string[] orders = ["p.id", "p.label", "a", "1", "2", "p.id + 1", "p.id+1", "p.id + 2", "UPPER(p.label)", "'A' + p.label", "'a' + p.label", "(SELECT p.id)", "a, p.id", "a, 1", "p.id, p.id DESC", "g", "a + 1", "b COLLATE Latin1_General_BIN", "dbo.place.id", "ROW_NUMBER() OVER (ORDER BY p.id)", "p.next, p.id + 1", "1, p.next", "p.next, p.id", "p.same, p.id"];
         string[] documents = ["", " FOR XML PATH", " FOR JSON PATH"];
-        await Said([.. from list in lists from order in orders from document in documents select $"PROCEDURE dbo.p{{0}} AS SELECT DISTINCT {list} FROM dbo.place AS p ORDER BY {order}{document};"], 360);
+        await Said([.. from list in lists from order in orders from document in documents select $"PROCEDURE dbo.p{{0}} AS SELECT DISTINCT {list} FROM dbo.place AS p ORDER BY {order}{document};"], 360, Alone);
+
+        // Not sorted, and where a column is sorted by twice (169), sorted by once.
+        string[] Alone(string module) =>
+        [
+            orders.Aggregate(module, (m, o) => m.Replace($" FROM dbo.place AS p ORDER BY {o};", " FROM dbo.place AS p;", StringComparison.Ordinal).Replace($" FROM dbo.place AS p ORDER BY {o} FOR ", " FROM dbo.place AS p FOR ", StringComparison.Ordinal)),
+            module.Replace("p.id, p.id DESC", "p.id", StringComparison.Ordinal),
+        ];
     }
 
     /// <summary>A name the server doesn't find (4104, 209) is refused before what a CLR value is refused for in the same statement or a later one.</summary>
@@ -244,14 +250,19 @@ public partial class ClrValueObservationTests(SqlServerFixture server)
             "SELECT DISTINCT p.at AS g{0} FROM {1}{2} FOR JSON PATH", "SELECT DISTINCT p.at AS g{0} FROM {1}{2} FOR XML PATH", "SELECT DISTINCT COALESCE(p.at, 'x') AS g{0} FROM {1}{2}",
             "SELECT p.at AS g{0} FROM {1}{2} ORDER BY 1 FOR JSON PATH", "SELECT (SELECT w.at FROM dbo.place AS w FOR JSON PATH) AS g{0} FROM {1}{2}",
         ];
-        string[] names = ["z.id", "id"];
-        await Said([.. queries.SelectMany(q => names.SelectMany(n => Each(q, n))).Select(w => $"PROCEDURE dbo.p{{0}} AS {w};")], 40);
+        await Said([.. queries.SelectMany(q => Absent.SelectMany(n => Each(q, n))).Select(w => $"PROCEDURE dbo.p{{0}} AS {w};")], 40, Named);
+
+        // Without the name, or with one that is there.
+        static string[] Named(string module) =>
+            [Absent.Aggregate(module, (m, n) => m.Replace($", {n} AS n", "", StringComparison.Ordinal).Replace($" WHERE {n} = 1", "", StringComparison.Ordinal).Replace($"SELECT {n} AS n", "SELECT p.id AS n", StringComparison.Ordinal))];
 
         static string[] Each(string query, string name) =>
             [In(query, $", {name} AS n", ""), In(query, "", $" WHERE {name} = 1"), $"SELECT {name} AS n FROM {Both}; {In(query, "", "")}", $"{In(query, "", "")}; SELECT {name} AS n FROM {Both}"];
 
         static string In(string query, string listed, string where) => string.Format(CultureInfo.InvariantCulture, query, listed, Both, where);
     }
+
+    private static readonly string[] Absent = ["z.id", "id"];
 
     private const string Both = "dbo.place AS p JOIN dbo.place AS q ON q.id = p.id";
 
@@ -272,13 +283,13 @@ public partial class ClrValueObservationTests(SqlServerFixture server)
             .. tables.Select(t => $"PROCEDURE dbo.p{{0}} AS BEGIN DECLARE @t TABLE ({t}); END;"),
             .. tables.Select(t => $"FUNCTION dbo.p{{0}}() RETURNS @t TABLE ({t}) AS BEGIN RETURN; END;"),
             .. clr.Select(c => $"PROCEDURE dbo.p{{0}} AS BEGIN DECLARE @t TABLE ({c}); SELECT ABS(GETDATE()) AS a; END;"),
-        ], 200);
+        ], 200, m => [m.Replace(clr.First(c => m.Contains(c, StringComparison.Ordinal)), "k int", StringComparison.Ordinal)]);
     }
 
     /// <summary>
-    /// Asserts that each module haruspex warns of is refused, with the error it says unless it says that another may come first. At least <paramref name="least"/> of them are warned of.
+    /// Asserts that each module haruspex warns of is refused, with the error it names, or with that one once the other of its two faults is taken out (<paramref name="alone"/>). At least <paramref name="least"/> of them are warned of.
     /// </summary>
-    private async Task Said(string[] modules, int least)
+    private async Task Said(string[] modules, int least, Func<string, string[]>? alone = null)
     {
         var token = TestContext.Current.CancellationToken;
         const string Schema = "CREATE TABLE dbo.place (id int NOT NULL PRIMARY KEY, label nvarchar(20) NULL, at geography NULL, doc xml NULL, next AS id + 1, same AS id);";
@@ -289,22 +300,12 @@ public partial class ClrValueObservationTests(SqlServerFixture server)
         foreach (var level in new[] { 100, 160 })
         {
             await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
-            var said = RefusedModules.Messages(Schema, definitions, level).Select(m => Claimed().Match(m)).Where(m => m.Success).ToDictionary(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), m => m.Groups[2].Value);
-            var wrong = new List<string>();
-            foreach (var (at, claim) in said)
-            {
-                var error = await RefusedModules.FirstError(session, definitions[at], token);
-                if (error is null || !(claim.Contains("another error first", StringComparison.Ordinal) || claim.Contains(error, StringComparison.Ordinal)))
-                    wrong.Add($"{definitions[at]} haruspex {claim}, SQL Server {error}");
-            }
-
+            var said = RefusedModules.Warned(Schema, definitions, level);
+            var wrong = await RefusedModules.Untrue(session, definitions.Select((d, i) => (d, said.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")), (IReadOnlyList<string>)(alone?.Invoke(d) ?? []))), token);
             Assert.True(wrong.Count == 0, string.Create(CultureInfo.InvariantCulture, $"{wrong.Count} of {said.Count} at {level}:\n") + string.Join("\n", wrong.Take(20)));
             Assert.True(said.Count >= least, string.Create(CultureInfo.InvariantCulture, $"Only {said.Count} are warned of."));
         }
     }
-
-    [GeneratedRegex(@"^dbo\.p(\d+): .*\(error ([^)]*)\)", RegexOptions.Singleline)]
-    private static partial Regex Claimed();
 
     /// <summary>The columns of a document, a spatial one among what else it may be refused for.</summary>
     private static readonly string[] Documents =

@@ -64,12 +64,6 @@ public sealed class QueryScope
     /// <param name="join">A join of this scope's FROM.</param>
     public QueryScope Under(TableReference join) => new(Parent, SourcesUnder(join), Names);
 
-    /// <summary>This scope, or one inside another, with <paramref name="joined"/> in place of <paramref name="from"/> where that is this one or around it.</summary>
-    /// <param name="from">The scope of a FROM.</param>
-    /// <param name="joined">That scope as one of its joins reads it (<see cref="Under"/>).</param>
-    public QueryScope With(QueryScope from, QueryScope joined) => ReferenceEquals(this, from) ? joined
-        : Parent?.With(from, joined) is { } parent && !ReferenceEquals(parent, Parent) ? new(parent, Sources, Names) : this;
-
     /// <summary>The sources of this scope that a table reference binds: those of every table source in it, through its joins.</summary>
     /// <param name="reference">A table reference of this scope's FROM, or one inside it.</param>
     public IReadOnlyList<BoundSource> SourcesUnder(TableReference reference)

@@ -34,9 +34,9 @@ public partial class ColumnNotFoundTests
     [InlineData("SELECT order_id AS a, order_id AS a FROM shop.orders FOR JSON PATH;")]
     [InlineData("SELECT 1 FROM shop.orders AS o FOR XML RAW;")]
     [InlineData("SELECT 1 AS a FOR XML AUTO;")]
-    public void One_in_a_file_after_a_document_the_server_refuses_may_not_be_the_error_given(string document)
+    public void One_in_a_file_beside_a_document_the_server_refuses_is_given_its_own_error(string document)
     {
-        Assert.EndsWith(Late, Assert.Single(Warnings(InferQuery.Inferred(FileTables, document + " " + MissingInAFile))).Message, StringComparison.Ordinal);
+        Assert.EndsWith("(error 207).", Assert.Single(Warnings(InferQuery.Inferred(FileTables, document + " " + MissingInAFile))).Message, StringComparison.Ordinal);
         Assert.EndsWith("(error 207).", Assert.Single(Warnings(InferQuery.Inferred(FileTables, MissingInAFile + " " + document))).Message, StringComparison.Ordinal);
     }
 }

@@ -17,6 +17,9 @@ internal sealed record StringCollation(CollationStrength Strength, string? Name 
     /// </summary>
     public bool? NeedsCollation { get; init; }
 
+    /// <summary>Whether it is a <c>text</c> or an <c>ntext</c>, which decides the error where the server combines it with a string of another collation.</summary>
+    public LongText Long { get; init; }
+
     /// <summary>The two that conflicted where a string without a collation was made; null for any other.</summary>
     public (StringCollation One, StringCollation Other)? MadeOf { get; init; }
 

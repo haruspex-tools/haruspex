@@ -64,6 +64,34 @@ internal static partial class RefusedModules
     }
 
     /// <summary>
+    /// Those of <paramref name="modules"/> whose error haruspex names wrongly, as text. The number is right where it is the first the server gives, and where the module has two faults and the
+    /// server gives it once the other is taken out (docs/decisions/0305). A module haruspex says nothing of isn't looked at.
+    /// </summary>
+    /// <param name="session">A session of a database with what the modules name, and not the modules.</param>
+    /// <param name="modules">Each module's text, the error haruspex names, or two for one of either (<c>257 or 260</c>), and the same module with one of its two faults alone, none for a module of one fault.</param>
+    /// <param name="token">Cancels it.</param>
+    public static async Task<List<string>> Untrue(DatabaseSession session, IEnumerable<(string Definition, string? Said, IReadOnlyList<string> Alone)> modules, CancellationToken token)
+    {
+        var untrue = new List<string>();
+        foreach (var (definition, said, alone) in modules)
+        {
+            if (said is null)
+                continue;
+            var first = await FirstError(session, definition, token);
+            var named = said.Split(" or ");
+            if (named.Contains(first))
+                continue;
+            var others = new List<string?>();
+            foreach (var one in first is null ? [] : alone)
+                others.Add(await FirstError(session, one, token));
+            if (!others.Exists(named.Contains))
+                untrue.Add($"{definition}: haruspex {said}, SQL Server {first ?? "creates it"}{string.Concat(others.Select(o => $", with one fault {o ?? "created"}"))}");
+        }
+
+        return untrue;
+    }
+
+    /// <summary>
     /// The error each definition is refused with, or null for one the server creates, for definitions that have at most one: a <c>CATCH</c>
     /// sees the last. Each is created alone, since some errors, 529 among them, end the server's checking of a body.
     /// </summary>
@@ -177,6 +205,6 @@ internal static partial class RefusedModules
     [GeneratedRegex(@" \+ |\b(CASE|ISNULL|COALESCE|IIF)\b|\(SELECT ")]
     private static partial Regex GivenOn();
 
-    [GeneratedRegex(@"^(\w+\.\w+): .*\(error ([^)]*?)(?:, unless it finds another error first)?\), so ")]
+    [GeneratedRegex(@"^(\w+\.\w+): .*\(error ([^)]*?)(?:, or another for the same values)?\), so ")]
     private static partial Regex Warning();
 }

@@ -30,7 +30,8 @@ a recursive CTE, which can't be written (4417), or where an identity column is l
 - A synonym, by [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md): the module is unknown, without a warning.
 - A view over a `UNION ALL`. A compound assignment through one wasn't observed.
 
-After a variable beside a column that the server may refuse for one of these, an error is said with "unless it finds another error first".
+After a variable beside a column that the server may refuse for one of these, a later error is still said, and the server may give the variable's first
+([decision 0305](0305-a-warning-s-number-is-the-error-of-what-it-names.md)).
 
 **Left out.**
 

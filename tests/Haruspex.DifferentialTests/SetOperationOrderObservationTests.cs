@@ -27,7 +27,7 @@ public partial class SetOperationOrderObservationTests(SqlServerFixture server)
 
     /// <summary>What haruspex says a statement is refused with.</summary>
     /// <param name="Error">The error.</param>
-    /// <param name="Hedged">Whether the message allows for another before it.</param>
+    /// <param name="Hedged">Whether the message says that it may be another for the same values.</param>
     private sealed record Claim(string Error, bool Hedged);
 
     [Theory]
@@ -143,7 +143,7 @@ public partial class SetOperationOrderObservationTests(SqlServerFixture server)
             "SELECT la AS z FROM dbo.k INTERSECT SELECT t FROM dbo.k INTERSECT SELECT vm FROM dbo.k", "SELECT la AS z FROM dbo.k INTERSECT SELECT ge FROM dbo.k INTERSECT SELECT i FROM dbo.k",
         ];
         statements = [.. Read([.. statements])];
-        var (errors, said) = await Compared(statements, level);
+        var (errors, said) = await Compared(statements, level, alone: s => s.Replace("SELECT v4, ge", "SELECT v3, ge", StringComparison.Ordinal));
 
         string? Error(string statement) => errors[statements.IndexOf(statement)];
 
@@ -186,7 +186,7 @@ public partial class SetOperationOrderObservationTests(SqlServerFixture server)
             Assert.Null(errors[statements.IndexOf("SELECT v3 AS z FROM dbo.k EXCEPT SELECT CHOOSE(1, vc) FROM dbo.k")]);
     }
 
-    /// <summary>An operation inside another is refused first, for a type haruspex doesn't work out too, so what the one around it is refused for is said with a doubt.</summary>
+    /// <summary>An operation inside another is refused first, for a type haruspex doesn't work out too, so the error of the one around it may be another for the same values.</summary>
     [Theory]
     [InlineData(100)]
     [InlineData(170)]
@@ -205,7 +205,7 @@ public partial class SetOperationOrderObservationTests(SqlServerFixture server)
                select $"SELECT CHOOSE(1, nv) AS z FROM dbo.k {how} (SELECT {type} FROM dbo.k UNION ALL SELECT CHOOSE(1, nv) FROM dbo.k); SELECT d + d AS y FROM dbo.k",
             .. from how in Operations where how != "UNION ALL" from statement in Read($"SELECT CHOOSE(1, vc) AS z FROM dbo.k {how} (SELECT v3 FROM dbo.k UNION ALL SELECT CHOOSE(1, vc) FROM dbo.k)") select statement,
         ];
-        var (errors, said) = await Compared(statements, level);
+        var (errors, said) = await Compared(statements, level, alone: s => firsts.Aggregate(s, (t, f) => t.Replace($"(SELECT {f} AS z FROM dbo.k UNION ALL SELECT g ", "(SELECT g AS z FROM dbo.k UNION ALL SELECT g ", StringComparison.Ordinal)));
         Assert.Contains(statements.Where((_, i) => said[i] is { Hedged: true } claim && claim.Error != errors[i]), s => s.Contains("CHOOSE(1, sv)", StringComparison.Ordinal));
         Assert.Equal(new Claim("5335", true), said[statements.FindIndex(s => s.Contains("INTERSECT (SELECT x ", StringComparison.Ordinal))]);
         Assert.Contains(statements.Where((_, i) => said[i] is { Hedged: false }), s => !s.Contains("CHOOSE", StringComparison.Ordinal));
@@ -232,8 +232,8 @@ public partial class SetOperationOrderObservationTests(SqlServerFixture server)
     /// <summary>Those of <paramref name="texts"/>, columns or statements, that name no column of a type the server lacks.</summary>
     private string[] Read(params string[] texts) => [.. texts.Where(t => server.CanRead(t, Columns))];
 
-    /// <summary>What the server gives first for each statement and what haruspex says of it, once it is known that haruspex refuses nothing the server takes and says no other error firmly.</summary>
-    private async Task<(IReadOnlyList<string?> Errors, IReadOnlyList<Claim?> Said)> Compared(List<string> statements, int level, string kind = "PROCEDURE")
+    /// <summary>What the server gives first for each statement and what haruspex says of it, once it is known that haruspex refuses nothing the server takes and firmly says no error that the server gives neither first nor, for a statement of two faults, once the other is taken out (<paramref name="alone"/>).</summary>
+    private async Task<(IReadOnlyList<string?> Errors, IReadOnlyList<Claim?> Said)> Compared(List<string> statements, int level, string kind = "PROCEDURE", Func<string, string>? alone = null)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync(Collation);
@@ -248,11 +248,20 @@ public partial class SetOperationOrderObservationTests(SqlServerFixture server)
             .ToDictionary(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), m => new Claim(m.Groups[2].Value, m.Groups[3].Success));
         var said = statements.Select((_, i) => messages.GetValueOrDefault(i)).ToList();
 
-        var untrue = statements.Where((s, i) => said[i] is { } claim && (errors[i] is null || (!claim.Hedged && claim.Error != errors[i]))).Select(s => $"{s} haruspex {said[statements.IndexOf(s)]}, SQL Server {errors[statements.IndexOf(s)] ?? "takes it"}").ToList();
+        var untrue = new List<string>();
+        foreach (var (statement, error, claim) in statements.Zip(errors, said))
+        {
+            if (claim is null || claim.Error == error || (claim.Hedged && error is not null))
+                continue;
+            var other = error is null || alone is null ? null : await RefusedModules.FirstError(session, $"CREATE OR ALTER {kind} dbo.many AS {alone(statement)}", token);
+            if (other != claim.Error)
+                untrue.Add($"{statement} haruspex {claim}, SQL Server {error ?? "takes it"}, with one fault {other}");
+        }
+
         Assert.True(untrue.Count == 0, $"{untrue.Count} of {statements.Count} are untrue at {level}:\n" + string.Join("\n", untrue.Take(60)));
         return (errors, said);
     }
 
-    [GeneratedRegex(@"^dbo\.p(\d+): .*\(error (\d+)(, unless it finds another error first)?\)", RegexOptions.Singleline)]
+    [GeneratedRegex(@"^dbo\.p(\d+): .*\(error (\d+)(, or another for the same values)?\)", RegexOptions.Singleline)]
     private static partial Regex Warning();
 }

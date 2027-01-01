@@ -3,11 +3,11 @@
 **Date:** 31 Dec 2026
 
 **Decision.** Where the columns of a `UNION`, an `INTERSECT` or an `EXCEPT` can't be converted to one type, or can't be compared, the error named is the one SQL Server gives first. It depends on the type
-each column takes, on which operation it is and on whether it is inside another. Where the first error isn't known, the message says "unless it finds another error first".
+each column takes, on which operation it is and on whether it is inside another. Where that isn't known, the message says "or another for the same values".
 
 **Context.** The check looked for a value of a type that can't be compared, and named 5335 for it. But the server compares only once a column has one type, which may be another value's. `text EXCEPT uniqueidentifier`
 is refused with 206, as a `text` doesn't convert to a `uniqueidentifier`, and nothing is compared. Of 5,184 pairs of types and operations, 164 were given another number than the server's. A number the server
-doesn't give is an untrue claim.
+doesn't give for what the warning names is an untrue claim ([decision 0305](0305-a-warning-s-number-is-the-error-of-what-it-names.md)).
 
 **The type a column takes** is that of the highest rank among its values, in all the queries of a chain (observed on SQL Server 2025: `SetOperationOrderObservationTests`, every pair of 36 kinds of value). The rank is the published
 [data type precedence](https://learn.microsoft.com/sql/t-sql/data-types/data-type-precedence-transact-sql), with these differences:
@@ -32,7 +32,7 @@ doesn't give is an untrue claim.
   brackets or without. An `xml` or a `json` inside isn't refused there. It is left to the operation around it, which refuses it once its own conversions are done.
 - **In a `UNION ALL`, a collation conflict (457)** is found as the first query's column is converted. So only a value of that query, in a column before it, can come first.
 
-**What is said with less certainty.** The module is refused in each case, but the message allows for another error first:
+**What is said with less certainty.** The module is refused in each case, but the message says that it may be for another error, as in "error 5335, or another for the same values":
 
 - A column with a value whose type haruspex doesn't know, which may be the one the column takes.
 - An operation with another inside it that has such a column. The inner one is refused first, if it is refused, and before the query after it too. A type inside it that can't be compared, but a `vector`, still refuses the module.
@@ -40,7 +40,7 @@ doesn't give is an untrue claim.
 - A `vector` beside a string and something of another type.
 - Two or more strings beside something of another type, where their collations conflict or one isn't known, though the column takes neither.
 
-**What goes unsaid.** `UNION ALL` refuses vectors of two lengths too (42204), and haruspex doesn't look for that. Where a conversion comes after it, the conversion is said with "unless it finds another error first".
+**What goes unsaid.** `UNION ALL` refuses vectors of two lengths too (42204), and haruspex doesn't look for that. Where a conversion comes after it, the conversion is said, with "or another for the same values".
 
 **Alternatives.** Naming both errors, "206 or 5335", was what was said beside a type that isn't known. It left out the errors of an inner operation, and one phrase for every such doubt is easier to read. Correcting the
 rank for `CASE`, `COALESCE` and `VALUES` as well was left out, since only set operations were observed at this depth.

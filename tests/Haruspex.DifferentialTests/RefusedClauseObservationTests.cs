@@ -426,7 +426,7 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
         await RefusedModules.Compared(server, Schema, [.. places.SelectMany(p => items.Select(i => "DECLARE @d date; " + string.Format(CultureInfo.InvariantCulture, p, i)))], level, 0);
     }
 
-    /// <summary>What a query sets its variables to is converted once its select list is gone through, so a conversion written before a column outside every aggregate isn't surely the first error (8120 is).</summary>
+    /// <summary>What a query sets its variables to is converted once its select list is gone through, so a column outside every aggregate is refused first (8120), and a conversion written before it once that column is taken out.</summary>
     [Theory]
     [InlineData(100)]
     [InlineData(170)]
@@ -448,9 +448,11 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
             errors.Add(await RefusedModules.FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.many AS {statement}", token));
         Assert.Equal(["8120", "8120", "8120", "8120", "8120", "206"], errors);
 
-        // The last has no such column, so its error is said without a doubt.
+        // The last has no such column. The server gives what is named of the others once their column is taken out.
         var said = statements.Select(s => Assert.Single(RefusedModules.Messages(Schema, [$"CREATE PROCEDURE dbo.p AS {s}"], level))).ToList();
-        Assert.All(said[..^1], m => Assert.True(m.Contains("(error 8120)", StringComparison.Ordinal) || m.Contains("(error 206, unless it finds another error first)", StringComparison.Ordinal), m));
+        foreach (var message in said[..^1])
+            Assert.Contains(message.Contains("(error 8120)", StringComparison.Ordinal) ? "(error 8120)" : "(error 206)", message, StringComparison.Ordinal);
+        Assert.Equal("206", await RefusedModules.FirstError(session, "CREATE OR ALTER PROCEDURE dbo.many AS DECLARE @i int, @j int, @n int; SELECT @i = g.d, @n = 1 FROM dbo.g AS g;", token));
         Assert.Contains("(error 206)", said[^1], StringComparison.Ordinal);
     }
 
@@ -484,28 +486,28 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
     }
 
     /// <summary>
-    /// An aggregate is refused for a subquery in it as the subquery starts, and for an aggregate in it as that one ends (130). That goes unsaid, so what follows isn't called the first.
+    /// An aggregate is refused for a subquery in it as the subquery starts, and for an aggregate in it as that one ends (130). That goes unsaid, so what follows is named, with the error the server gives once the other fault is taken out.
     /// </summary>
     [Theory]
     [InlineData(100)]
     [InlineData(170)]
     public async Task What_stands_after_a_subquery_or_an_aggregate_in_an_aggregate_is_not_surely_refused_first(int level)
     {
-        (string Item, string First, bool Hedged)[] items =
+        (string Item, string First, string? Alone)[] items =
         [
-            ("MAX((SELECT ABS(@d)))", "130", true), ("COUNT((SELECT ABS(@d)))", "130", true), ("MAX(MAX(g.id) + ABS(@d))", "130", true), ("MAX(ISNULL((SELECT 1), ABS(@d)))", "130", true), ("ISNULL(MAX((SELECT 1)), ABS(@d))", "130", true),
-            ("MAX(ABS(@d) + MAX(g.id))", "206", false), ("SUM(MAX(ABS(@d)))", "206", false), ("MAX(ISNULL(ABS(@d), (SELECT 1)))", "206", false), ("MAX((SELECT ABS(@d))) OVER ()", "206", false), ("MAX(MAX(ABS(@d))) OVER ()", "206", false), ("MAX(ABS(@d))", "206", false),
+            ("MAX((SELECT ABS(@d)))", "130", "(SELECT ABS(@d))"), ("COUNT((SELECT ABS(@d)))", "130", "(SELECT ABS(@d))"), ("MAX(MAX(g.id) + ABS(@d))", "130", "MAX(g.id + ABS(@d))"), ("MAX(ISNULL((SELECT 1), ABS(@d)))", "130", "MAX(ISNULL(1, ABS(@d)))"), ("ISNULL(MAX((SELECT 1)), ABS(@d))", "130", "ISNULL(MAX(1), ABS(@d))"),
+            ("MAX(ABS(@d) + MAX(g.id))", "206", null), ("SUM(MAX(ABS(@d)))", "206", null), ("MAX(ISNULL(ABS(@d), (SELECT 1)))", "206", null), ("MAX((SELECT ABS(@d))) OVER ()", "206", null), ("MAX(MAX(ABS(@d))) OVER ()", "206", null), ("MAX(ABS(@d))", "206", null),
         ];
-        List<string> statements = [.. items.Select(i => $"DECLARE @d date; SELECT {i.Item} AS z FROM dbo.g AS g;")];
         await using var scratch = await server.ScratchAsync();
         await using var session = await XmlMethodCallObservationTests.Created(scratch, level);
 
-        Assert.Equal(items.Select(i => i.First), await XmlMethodCallObservationTests.First(session, statements));
-        Assert.Equal(items.Select(i => (bool?)i.Hedged), XmlMethodCallObservationTests.Said(statements, level).Select(c => c?.Hedged));
+        await AssertNamed(session, [.. items.Select(i => (Of(i.Item), i.First, i.Alone is { } alone ? Of(alone) : null))], level);
+
+        static string Of(string item) => $"DECLARE @d date; SELECT {item} AS z FROM dbo.g AS g;";
     }
 
     /// <summary>
-    /// The errors that haruspex doesn't say keep their place, so what follows one isn't called the first: a window function in a <c>WHERE</c> or a <c>HAVING</c> (4108, 8121), an aggregate in a
+    /// The errors that haruspex doesn't say keep their place, so what follows one is named for its own fault: a window function in a <c>WHERE</c> or a <c>HAVING</c> (4108, 8121), an aggregate in a
     /// <c>WHERE</c> (147), one over the columns of two queries (8124), and a column that the server works away only once it knows that the query is grouped (8120).
     /// </summary>
     [Theory]
@@ -513,22 +515,31 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
     [InlineData(170)]
     public async Task What_stands_after_an_error_that_goes_unsaid_is_not_surely_refused_first(int level)
     {
-        (string Query, string First, bool Hedged)[] queries =
+        (string Query, string First, string? Alone)[] queries =
         [
-            ("SELECT g.id FROM dbo.g AS g WHERE CONCAT(ROW_NUMBER() OVER (ORDER BY g.id), ABS(@d)) = 'a';", "4108", true), ("SELECT g.id FROM dbo.g AS g WHERE CONCAT(ABS(@d), ROW_NUMBER() OVER (ORDER BY g.id)) = 'a';", "206", false),
-            ("SELECT g.id FROM dbo.g AS g GROUP BY g.id HAVING CONCAT(SUM(g.id) OVER (), ABS(@d)) = 'a';", "4108", true), ("SELECT g.id FROM dbo.g AS g GROUP BY g.id HAVING CONCAT(COUNT(g.d) OVER (), ABS(@d)) = 'a';", "8121", true),
-            ("SELECT g.id FROM dbo.g AS g WHERE CONCAT((SELECT MAX(g.id) FROM dbo.h AS h), ABS(@d)) = 'a';", "147", true), ("SELECT g.id FROM dbo.g AS g WHERE CONCAT(ABS(@d), (SELECT MAX(g.id) FROM dbo.h AS h)) = 'a';", "206", false),
-            ("SELECT CONCAT((SELECT MAX(h.id + g.id) FROM dbo.h AS h), ABS(@d)) AS z FROM dbo.g AS g;", "8124", true), ("SELECT CONCAT(ABS(@d), (SELECT MAX(h.id + g.id) FROM dbo.h AS h)) AS z FROM dbo.g AS g;", "206", false),
-            ("SELECT CONCAT(CASE WHEN 1 = 0 THEN g.id END, MAX(g.id), ABS(@d)) AS z FROM dbo.g AS g;", "8120", true), ("SELECT CONCAT(MAX(g.id), CASE WHEN 1 = 0 THEN g.id END, ABS(@d)) AS z FROM dbo.g AS g;", "206", false),
-            ("SELECT SUM(g.id) OVER (ORDER BY (SELECT (SELECT g.d) + ABS(@d))) AS z FROM dbo.g AS g GROUP BY g.id;", "8120", true),
-            ("SELECT SUM(g.id) OVER (ORDER BY (SELECT ABS(@d) FROM dbo.h AS h WHERE h.id = g.id)) AS z FROM dbo.g AS g GROUP BY g.d;", "8120", true),
+            ("SELECT g.id FROM dbo.g AS g WHERE CONCAT(ROW_NUMBER() OVER (ORDER BY g.id), ABS(@d)) = 'a';", "4108", "SELECT g.id FROM dbo.g AS g WHERE CONCAT(g.id, ABS(@d)) = 'a';"), ("SELECT g.id FROM dbo.g AS g WHERE CONCAT(ABS(@d), ROW_NUMBER() OVER (ORDER BY g.id)) = 'a';", "206", null),
+            ("SELECT g.id FROM dbo.g AS g GROUP BY g.id HAVING CONCAT(SUM(g.id) OVER (), ABS(@d)) = 'a';", "4108", "SELECT g.id FROM dbo.g AS g GROUP BY g.id HAVING CONCAT(SUM(g.id), ABS(@d)) = 'a';"), ("SELECT g.id FROM dbo.g AS g GROUP BY g.id HAVING CONCAT(COUNT(g.d) OVER (), ABS(@d)) = 'a';", "8121", "SELECT g.id FROM dbo.g AS g GROUP BY g.id HAVING CONCAT(COUNT(g.d), ABS(@d)) = 'a';"),
+            ("SELECT g.id FROM dbo.g AS g WHERE CONCAT((SELECT MAX(g.id) FROM dbo.h AS h), ABS(@d)) = 'a';", "147", "SELECT g.id FROM dbo.g AS g WHERE CONCAT((SELECT MAX(h.id) FROM dbo.h AS h), ABS(@d)) = 'a';"), ("SELECT g.id FROM dbo.g AS g WHERE CONCAT(ABS(@d), (SELECT MAX(g.id) FROM dbo.h AS h)) = 'a';", "206", null),
+            ("SELECT CONCAT((SELECT MAX(h.id + g.id) FROM dbo.h AS h), ABS(@d)) AS z FROM dbo.g AS g;", "8124", "SELECT CONCAT((SELECT MAX(h.id) FROM dbo.h AS h), ABS(@d)) AS z FROM dbo.g AS g;"), ("SELECT CONCAT(ABS(@d), (SELECT MAX(h.id + g.id) FROM dbo.h AS h)) AS z FROM dbo.g AS g;", "206", null),
+            ("SELECT CONCAT(CASE WHEN 1 = 0 THEN g.id END, MAX(g.id), ABS(@d)) AS z FROM dbo.g AS g;", "8120", "SELECT CONCAT(CASE WHEN 1 = 0 THEN 1 END, MAX(g.id), ABS(@d)) AS z FROM dbo.g AS g;"), ("SELECT CONCAT(MAX(g.id), CASE WHEN 1 = 0 THEN g.id END, ABS(@d)) AS z FROM dbo.g AS g;", "206", null),
+            ("SELECT SUM(g.id) OVER (ORDER BY (SELECT (SELECT g.d) + ABS(@d))) AS z FROM dbo.g AS g GROUP BY g.id;", "8120", "SELECT SUM(g.id) OVER (ORDER BY (SELECT (SELECT g.id) + ABS(@d))) AS z FROM dbo.g AS g GROUP BY g.id;"),
+            ("SELECT SUM(g.id) OVER (ORDER BY (SELECT ABS(@d) FROM dbo.h AS h WHERE h.id = g.id)) AS z FROM dbo.g AS g GROUP BY g.d;", "8120", "SELECT SUM(g.id) OVER (ORDER BY (SELECT ABS(@d) FROM dbo.h AS h WHERE h.id = g.id)) AS z FROM dbo.g AS g GROUP BY g.id;"),
         ];
-        List<string> statements = [.. queries.Select(q => $"DECLARE @d date; {q.Query}")];
         await using var scratch = await server.ScratchAsync();
         await using var session = await XmlMethodCallObservationTests.Created(scratch, level);
 
-        Assert.Equal(queries.Select(q => q.First), await XmlMethodCallObservationTests.First(session, statements));
-        Assert.Equal(queries.Select(q => (bool?)q.Hedged), XmlMethodCallObservationTests.Said(statements, level).Select(c => c?.Hedged));
+        await AssertNamed(session, [.. queries.Select(q => ($"DECLARE @d date; {q.Query}", q.First, q.Alone is { } alone ? $"DECLARE @d date; {alone}" : null))], level);
+    }
+
+    /// <summary>
+    /// Asserts the server's first error for each statement, and that haruspex names it, or, where the statement has two faults, the one the server gives once the other is taken out.
+    /// </summary>
+    private static async Task AssertNamed(DatabaseSession session, IReadOnlyList<(string Statement, string First, string? Alone)> statements, int level)
+    {
+        Assert.Equal(statements.Select(s => s.First), await XmlMethodCallObservationTests.First(session, [.. statements.Select(s => s.Statement)]));
+        var named = await XmlMethodCallObservationTests.First(session, [.. statements.Select(s => s.Alone ?? s.Statement)]);
+        Assert.Equal(named, XmlMethodCallObservationTests.Said([.. statements.Select(s => s.Statement)], level));
+        Assert.All(statements.Zip(named), s => Assert.Equal(s.First.Alone is null, s.First.First == s.Second));
     }
 
     /// <summary>A call that is refused for itself (302, 9844) is refused for that in a <c>GROUP BY</c> too, where an item without a column is otherwise refused with 164.</summary>

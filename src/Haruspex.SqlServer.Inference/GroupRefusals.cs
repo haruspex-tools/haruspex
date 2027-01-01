@@ -34,7 +34,6 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         if (!observed)
             return;
         var items = Items(query.Query.GroupByClause);
-        Unsaid(query, found);
         foreach (var item in items)
             Item(item, query.Scope, found);
         var another = items.Any(IsCollatedConstant) || RefusesWindow(query.Query) || GroupsAnother(query, items);
@@ -43,19 +42,6 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         if (another)
             return;
         Distinct(query, found);
-    }
-
-    /// <summary>
-    /// Notes where the server refuses a query for what haruspex doesn't say, so that nothing after it is called the first: a window function in its <c>WHERE</c> or <c>HAVING</c> (4108, or 8121 for a
-    /// column in it), before what the window holds; an aggregate in its <c>WHERE</c> or a join (147); and one over the columns of two queries (8124).
-    /// </summary>
-    private void Unsaid(BoundSpecification query, List<PlacedRefusal> found)
-    {
-        foreach (var (call, _) in Windows(query.Query.WhereClause).Concat(Windows(query.Query.HavingClause)))
-            Before(found, PlacedRefusal.MayBe(call, call.StartOffset));
-        TSqlFragment?[] ungrouped = [query.Query.FromClause, query.Query.WhereClause];
-        foreach (var aggregate in ungrouped.OfType<TSqlFragment>().SelectMany(c => reads.AggregatesIn(c, query.Scope)).Concat(reads.OverTwoQueries(query.Scope)))
-            Before(found, PlacedRefusal.MayBe(aggregate, End(aggregate)));
     }
 
     // ---- GROUP BY ----------------------------------------------------------------------------------------------------------
@@ -84,10 +70,7 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
 
         // A call refused for itself, wherever it stands, is refused for that and not for the item (302, 9844; observed: RefusedClauseObservationTests).
         if (parts.Calls.Exists(c => IsRefusedItself(c, scope)))
-        {
-            Before(found, PlacedRefusal.MayBe(item, ClauseRefusals.After(item)));
             return;
-        }
 
         var columns = reads.In(item.Expression);
         if (columns.All(c => ColumnReads.SourceOf(c.To) is { } source && !scope.Sources.Contains(source)) && !parts.OtherColumns)
@@ -151,10 +134,6 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         var first = known ? 0 : clauses.FindIndex(c => reads.AggregatesIn(c.At, query.Scope).Any());
         if (first < 0 || clauses.Any(c => reads.HasOddAggregate(c.At, query.Scope)))
             return refused;
-
-        // Before that aggregate the server doesn't work a column away, but for one it is said of here only where it surely is read (observed: What_stands_before_the_first_aggregate_is_refused_at_it).
-        if (!known && reads.AggregatesIn(clauses[first].At, query.Scope).MinBy(a => a.StartOffset) is { } grouping && clauses.Take(first + 1).Any(c => ReadsAway(query, c.At, grouping)))
-            Before(found, PlacedRefusal.MayBe(grouping, End(grouping)));
         var grouped = items.SelectMany(i => reads.In(i.Expression)).Select(r => r.To).ToList();
         if (grouped.Any(g => ColumnReads.SourceOf(g) is null) || items.Any(i => Parts.Of(i.Expression).OtherColumns))
             return refused;
@@ -198,10 +177,6 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
                 Place(Refused(column));
             }
 
-            // The server converts what a query sets its variables to once it has gone through the select list.
-            foreach (var converted in found.Where(f => f.At is SelectSetVariable set && !(aggregate is null && ReferenceEquals(set, at)) && !f.Unsaid && specification.SelectElements.Contains(set)).ToList())
-                Before(found, PlacedRefusal.MayBe(converted.At, converted.Offset));
-
             ModuleRefusal Refused(string column) => Why(
                 known ? $"its {clause} reads {column}, which is neither in the GROUP BY nor inside an aggregate" : $"its {clause} reads {column} beside an aggregate, without a GROUP BY",
                 clause switch { "HAVING" => "8121", "ORDER BY" => "8127", _ => "8120" },
@@ -211,9 +186,6 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
             {
                 if (call is not null && sorts is not null && over is not null)
                 {
-                    // A window's errors are all said where its function starts, so beside another it isn't told whether a column in a subquery comes first.
-                    if (found.Exists(f => ReferenceEquals(f.At, call) && f.Offset == call.StartOffset) && Nested(sorts, ungrouped, []).Count > 0)
-                        Before(found, PlacedRefusal.MayBe(call, call.StartOffset));
                     found.Add(new PlacedRefusal(call, call.StartOffset, why));
                 }
                 else if (call is null && aggregate is not null)
@@ -234,8 +206,7 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
     /// <summary>
     /// Takes out what is said of the path in a call of one of XML's methods that reads a column in no group: once the server knows that the query is grouped it refuses the column, and doesn't come to
     /// the path (observed: <c>RefusedXmlMethodObservationTests</c>). It doesn't come to it either where it works such a column away, or takes it as only <c>NULL</c>, and then it may refuse nothing at all, so
-    /// nothing is said there. Where the column isn't surely in no group for any other reason, the path's error stays, unless another comes first.
-    /// A window has only its first error said, so with that taken out it isn't told what else it is refused for.
+    /// nothing is said there. Where the column isn't surely in no group for any other reason, the path's error stays. A window has only its first error said, so with that taken out nothing else is said of it.
     /// </summary>
     private void UnreadPaths(BoundSpecification query, List<ExpressionGroupingSpecification> items, HashSet<ColumnReferenceExpression> ungrouped, IReadOnlyDictionary<ModuleRefusal, FunctionCall> paths, List<PlacedRefusal> found)
     {
@@ -259,19 +230,8 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
             var columns = reads.In(paths[path.Why]).Where(r => !reads.IsTaken(r.Column)).Concat(on).Where(r => ColumnReads.SourceOf(r.To) is not { } source || query.Scope.Sources.Contains(source)).ToList();
             var unsure = columns.Where(c => !grouped.Exists(g => ColumnReads.Same(g, c.To))).ToList();
             var away = clauses.Where(c => Holds(c.At, path.At)).SelectMany(c => WorkedAway.In(c.At)).ToList();
-            var unread = columns.Exists(c => ungrouped.Contains(c.Column));
-            if (unread || unsure.Exists(c => away.Exists(a => Holds(a, c.Column)) || types.MayBeOnlyNull(c.To, binder)))
-            {
-                var at = found.FindIndex(f => ReferenceEquals(f, path));
-                if (unread && ReferenceEquals(path.At, paths[path.Why]))
-                    found.RemoveAt(at);
-                else
-                    found[at] = PlacedRefusal.MayBe(path.At, path.Offset);
-            }
-            else if (unsure.Count > 0)
-            {
-                Before(found, PlacedRefusal.MayBe(path.At, path.At.StartOffset));
-            }
+            if (columns.Exists(c => ungrouped.Contains(c.Column)) || unsure.Exists(c => away.Exists(a => Holds(a, c.Column)) || types.MayBeOnlyNull(c.To, binder)))
+                found.Remove(path);
         }
     }
 
@@ -290,14 +250,6 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
                    where item is not null
                    select (Item: item, Column: column);
         return [.. held.DistinctBy(h => h.Item, ReferenceEqualityComparer.Instance)];
-    }
-
-    /// <summary>Whether a column of the query stands before <paramref name="grouping"/> in what may be worked away (<see cref="WorkedAway"/>).</summary>
-    private bool ReadsAway(BoundSpecification query, TSqlFragment part, FunctionCall grouping)
-    {
-        var away = WorkedAway.In(part);
-        return away.Count > 0
-            && reads.In(part).Any(r => r.Column.StartOffset < grouping.StartOffset && ColumnReads.SourceOf(r.To) is { } source && query.Scope.Sources.Contains(source) && !reads.IsTaken(r.Column) && away.Any(a => Holds(a, r.Column)));
     }
 
     /// <summary>
@@ -382,10 +334,7 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         if (specification.UniqueRowFilter != UniqueRowFilter.Distinct || specification.OrderByClause?.OrderByElements is not { } sorted)
             return;
         if (Selected(query) is not var (columns, computed))
-        {
-            Before(found, PlacedRefusal.MayBe(specification, End(specification)));
             return;
-        }
 
         foreach (var item in sorted)
         {
@@ -399,52 +348,9 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
             {
                 Before(found, specification, End(specification), Why(
                     $"its SELECT DISTINCT is sorted by {FragmentText.OneLine(item.Expression)}, which it doesn't select", "145", "select it too, or sort by a column it selects"));
-                if (SortsTwice([.. sorted.Select(s => Bare(s.Expression))]))
-                    Before(found, PlacedRefusal.MayBe(specification, End(specification)));
                 return;
             }
         }
-
-        var sortedBy = sorted.Select(s => Bare(s.Expression)).Where(b => SortConstant.Of(b) is null || b is IntegerLiteral).ToList();
-        var places = sortedBy.Select(b => PlaceOf(b, query)).ToList();
-        if (places.Contains(null) || places.Distinct().Count() < places.Count || (sortedBy.Count > 1 && sortedBy.SelectMany(reads.In).Any(r => IsWorkedOut(r.To, computed.Count > 0))))
-            Before(found, PlacedRefusal.MayBe(specification, End(specification)));
-    }
-
-    /// <summary>
-    /// Whether a column is a computed one that the server may take for another thing the query is sorted by: for an expression it selects, or, where the column is made of another column alone, for that one. What a
-    /// derived table or a view gives is never taken so.
-    /// </summary>
-    private static bool IsWorkedOut(Resolution column, bool besideExpression) =>
-        column is TableColumn { Column.ComputedExpression: { } made } && (besideExpression || Bare(made) is ColumnReferenceExpression);
-
-    /// <summary>Whether two of what a query is sorted by are one column, or are written the same.</summary>
-    private bool SortsTwice(IReadOnlyList<ScalarExpression> sorted) => sorted.Where((by, i) => sorted.Skip(i + 1).Any(other => FragmentText.Normalised(by) == FragmentText.Normalised(other)
-        || (by is ColumnReferenceExpression && other is ColumnReferenceExpression && reads.In(by) is [{ To: var one }] && reads.In(other) is [{ To: var two }] && ColumnReads.Same(one, two)))).Any();
-
-    /// <summary>
-    /// Which column of a select list an <c>ORDER BY</c>'s expression surely is: by its position, by its name, as the same column, or as an expression written the same, which one with a subquery or a window in it never is; null where that isn't sure
-    /// (observed: <c>ClrValueObservationTests.What_a_distinct_is_sorted_by_is_refused_before_what_it_compares</c>).
-    /// </summary>
-    private int? PlaceOf(ScalarExpression by, BoundSpecification query)
-    {
-        if (by is IntegerLiteral position)
-            return int.TryParse(position.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var place) ? place - 1 : null;
-        var elements = query.Query.SelectElements;
-        if (StatementNames.SelectListColumn(query.Query, by, model.Names).Column is { } named)
-            return elements.IndexOf(named);
-        if (!reads.AllBound(by) || Parts.Of(by) is { HasWindow: true } or { Subqueries.Count: > 0 })
-            return null;
-        var given = elements.SelectMany(e => e switch
-        {
-            SelectStarExpression star => binder.Star(star, query.Scope) is ExpandedStar { Columns: var starred } ? starred.Select(c => ((ScalarExpression?)null, (Resolution?)c.Column)) : [],
-            SelectScalarExpression { Expression: var expression } => [(Bare(expression), Bare(expression) is ColumnReferenceExpression { Collation: null } own && reads.In(own) is [{ To: var to }] ? to : null)],
-            _ => [(null, null)],
-        }).ToList();
-        var at = by is ColumnReferenceExpression { Collation: null } column
-            ? reads.In(column) is [{ To: var read }] ? given.FindIndex(g => g.Item2 is { } listed && ColumnReads.Same(listed, read)) : -1
-            : given.FindIndex(g => g.Item1 is { } listed && FragmentText.Normalised(listed) == FragmentText.Normalised(by));
-        return at < 0 ? null : at;
     }
 
     /// <summary>What a select list gives: the columns it has as they are, and what it works out; null where a column of it isn't known.</summary>

@@ -39,7 +39,7 @@ public class FailingStatementObservationTests(SqlServerFixture server)
 
     private const string Table = "CREATE TABLE #t (a int, g geometry); ";
 
-    /// <summary>A write with two faults, the second of which is all a trigger's text tells: the message allows for another error first.</summary>
+    /// <summary>A write with two faults, the second of which is all a trigger's text tells: the message names the error of that one.</summary>
     private const string TwoFaults = "UPDATE #t SET a = NULL, @i = a = NULL;";
 
     private const string Received = "CREATE TABLE #r (a nvarchar(max)); ";

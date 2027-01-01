@@ -179,7 +179,7 @@ HAR2112
 db/p1.sql:1:85: note HAR2112: The query looks up one row by its key and may return two: lib.book may be read by a scan here, which finds a second when another session moves the row or gives its key to another. So it is typed as returning any number of rows. SELECT TOP (1) returns one at most. So does WITH (HOLDLOCK) on the table looked up, which keeps other sessions from changing any row the scan read until the transaction ends.
 
 HAR2113
-db/p1.sql:1:27: warning HAR2113: Every call of lib.p fails, whether or not it reaches this statement: it makes #d with two columns named a, which SQL Server refuses (error 2705, unless it finds another error first).
+db/p1.sql:1:27: warning HAR2113: Every call of lib.p fails, whether or not it reaches this statement: it makes #d with two columns named a, which SQL Server refuses (error 2705).
 
 HAR3001
 haruspex.json:1:134: error HAR3001: procedures["lib.get_book"].results.rowset: cannot read the schema schemas: …

@@ -95,9 +95,8 @@ observed: `XmlMethodCallObservationTests`). Counted as a name that may be missin
   or a node of `nodes()` over one of these. The nearest source of that name decides, and
   must have the column. The path is of a closed list of forms (`UntypedXmlPath`), since any other may have an XQuery error of its own.
 - *It may be a function's.* The server also reads `g.x.value(…)` as the function `value` in the schema `x` of a database `g`. Where there is one, it refuses the call over an `xml` column
-  as ambiguous (327), in the call's place among the other errors. The module is refused either way, so the warning stands, and only its number is in doubt: a refusal the server comes to after
-  such a call says "error 206, unless it finds another error first" (`PlacedRefusal.MayBe`,
-  [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)), a view's or inline function's own columns (4506, 4511, 4514, 8158) among them, since they come after its whole query. One it comes to before stays plain. A variable, an expression, a column in brackets and a `nodes()`
+  as ambiguous (327), in the call's place among the other errors. The module is refused either way, so a warning of a later error stands, and the server may give 327 before it
+  ([decision 0305](0305-a-warning-s-number-is-the-error-of-what-it-names.md)). A variable, an expression, a column in brackets and a `nodes()`
   with its column list are never a function's.
 - *What stays unsure, because a function there is what the server calls:* a method of a column that isn't `xml`, a name in another case, such as `VALUE`, and a source whose name a
   nearer one without the column hides. So neither 258 nor 227 is said of `g.x`.

@@ -156,7 +156,7 @@ public sealed partial class Binder
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(created);
         ArgumentNullException.ThrowIfNull(refused);
-        if (LongVariable(module, text, created, refused) is { } variable)
+        if (LongVariable(module, text, refused) is { } variable)
             return new FoundRefusal(variable, Sure: true);
         var written = new TypesWritten();
         text.Accept(written);
@@ -177,9 +177,8 @@ public sealed partial class Binder
     /// The clauses the server may not read, since their write is through what may not take it: it creates the module whatever type a <c>CAST</c> there is to (observed:
     /// <c>A_module_that_names_a_refused_type_is_refused_where_haruspex_says_so</c>).
     /// </param>
-    /// <param name="more">What else the module may be refused for, which may come first where it goes unsaid.</param>
     /// <param name="methods">The calls of XML's methods in it that the server surely takes, none where it isn't given.</param>
-    public FoundRefusal? RefusedForACastsType(SchemaObject? module, TSqlFragment text, Func<SchemaObject, bool> created, Func<UserType, bool> refused, IReadOnlyCollection<TSqlFragment> unread, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? methods = null)
+    public FoundRefusal? RefusedForACastsType(SchemaObject? module, TSqlFragment text, Func<SchemaObject, bool> created, Func<UserType, bool> refused, IReadOnlyCollection<TSqlFragment> unread, IReadOnlySet<TSqlFragment>? methods = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(created);
@@ -190,11 +189,11 @@ public sealed partial class Binder
         return written.Cast.Select(TypeNamed).OfType<UserType>().FirstOrDefault(refused) is { } type
             && NamesOnlyTheProject(text, module as Trigger, named => (named is UserType other && refused(other)) || created(named), rowsetsFound: module is View or InlineFunction,
                 given: module is TableFunction { Returns: var returns } ? [.. returns.Columns.Select(c => c.Name)] : null, methods: methods)
-            ? OfAType(type, 243, more) : null;
+            ? OfAType(type, 243) : null;
     }
 
     /// <summary>The first variable declared as a type no variable has (2739); null where there is none, or a type before it is refused.</summary>
-    private ModuleRefusal? LongVariable(SchemaObject? module, TSqlFragment text, Func<SchemaObject, bool> created, Func<UserType, bool> refused)
+    private ModuleRefusal? LongVariable(SchemaObject? module, TSqlFragment text, Func<UserType, bool> refused)
     {
         var declared = new VariablesDeclared();
         text.Accept(declared);
@@ -205,19 +204,13 @@ public sealed partial class Binder
         List<SqlType?> before = module is null ? [] : [.. TypesOf(module).Take(module is TableFunction { Parameters.Count: var parameters } ? parameters : int.MaxValue)];
         if (before.Any(IsRefused))
             return null;
-        var isAfterAnother = !before.All(IsTaken) || (module is ScalarFunction scalar && IsLong(scalar.Returns));
         foreach (var element in declared.Elements)
         {
             var type = SyntaxReader.Type(element.DataType, search.Own);
             if (IsRefused(type))
                 return null;
             if (IsLong(type))
-            {
-                var why = ModuleRefusal.LongVariable(element.VariableName.Value, FragmentText.OneLine(element.DataType));
-                return isAfterAnother ? why.AfterAnother() : why;
-            }
-
-            isAfterAnother |= !IsTaken(type);
+                return ModuleRefusal.LongVariable(element.VariableName.Value, FragmentText.OneLine(element.DataType));
         }
 
         return null;
@@ -226,9 +219,6 @@ public sealed partial class Binder
 
         bool IsLong(SqlType? type) => type is not null && ScalarType.Of(type is { Kind: SqlTypeKind.Named } && SchemaRules.FindUserType(Model, type) is AliasType alias ? alias.BaseType : type) is { Type: var one }
             && one.IsAnyOf(BuiltInType.Text, BuiltInType.NText, BuiltInType.Image);
-
-        // One that isn't there, or whose length, precision or XML schema collection may be wrong, is refused where it stands.
-        bool IsTaken(SqlType? type) => TypesCreated([type], created) && type is not { Collection: not null } && (type is null || ScalarType.Of(type) is not { } known || SurelyCreatedTable.HasValidArguments(known));
     }
 
     /// <summary>Each variable a text declares, but for a table variable, in its order.</summary>
@@ -239,8 +229,8 @@ public sealed partial class Binder
         public override void Visit(DeclareVariableElement node) => Elements.Add(node);
     }
 
-    private static FoundRefusal OfAType(UserType type, int error, IReadOnlyList<PlacedRefusal>? more = null) => new(
-        AfterAny(new ModuleRefusal($"it names the type {type.Name}, which SQL Server refuses to create, so it refuses this too (error {error})", $"correct {type.Name}"), more), Sure: true)
+    private static FoundRefusal OfAType(UserType type, int error) => new(
+        new ModuleRefusal($"it names the type {type.Name}, which SQL Server refuses to create, so it refuses this too (error {error})", $"correct {type.Name}"), Sure: true)
     {
         IsForAnother = true,
     };
@@ -297,7 +287,7 @@ public sealed partial class Binder
         if (select.QueryExpression is not { } query || ForClauses.OfWhole(query) is not null || CommonTables.Repeated(select.WithCtesAndXmlNamespaces, Model.Names) is not null)
             return null;
         var names = BindWith(select.WithCtesAndXmlNamespaces, NameEnvironment.Empty).Names;
-        return Sure(ModuleRefusal.OfColumns(view.Columns, Bind(query, null, names).Names, Model.Names, view: true), select, created, more, methods: methods);
+        return Sure(ModuleRefusal.OfColumns(view.Columns, Bind(query, null, names).Names, Model.Names, view: true), select, created, methods: methods);
     }
 
     private FoundRefusal? Decided(Function function, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more, IReadOnlySet<TSqlFragment>? unread, IReadOnlySet<TSqlFragment>? methods)
@@ -320,7 +310,7 @@ public sealed partial class Binder
         if (inline.Query.QueryExpression is not { } query || ForClauses.OfWhole(query) is not null || CommonTables.Repeated(inline.Query.WithCtesAndXmlNamespaces, Model.Names) is not null)
             return null;
         var names = BindWith(inline.Query.WithCtesAndXmlNamespaces, NameEnvironment.Empty.WithDeclarations(declarations)).Names;
-        return Sure(ModuleRefusal.OfColumns([], Bind(query, null, names).Names, Model.Names, view: false), inline.Query, created, more, of: inline, methods: methods);
+        return Sure(ModuleRefusal.OfColumns([], Bind(query, null, names).Names, Model.Names, view: false), inline.Query, created, of: inline, methods: methods);
     }
 
     /// <summary>
@@ -346,10 +336,7 @@ public sealed partial class Binder
             var named = new NamesWritten();
             definition.Accept(named);
             if (named.Types.All(t => Model.FindUserType(t) is { } type && created(type)))
-            {
-                // The server gives it where it stands, so only a doubt before it counts, or one that may be anywhere.
-                return new FoundRefusal(AfterAny(always.Why, [.. more.Where(p => p.Anywhere || p.At.StartOffset <= always.At.StartOffset)]), true);
-            }
+                return new FoundRefusal(always.Why, true);
         }
 
         return new FoundRefusal(refused, false);
@@ -376,12 +363,9 @@ public sealed partial class Binder
     /// fewer warnings is the price of claiming none that is untrue.
     /// </para>
     /// </remarks>
-    private FoundRefusal? Sure(ModuleRefusal? refused, TSqlFragment definition, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more, SchemaObject? of = null, IReadOnlySet<TSqlFragment>? methods = null) =>
+    private FoundRefusal? Sure(ModuleRefusal? refused, TSqlFragment definition, Func<SchemaObject, bool> created, SchemaObject? of = null, IReadOnlySet<TSqlFragment>? methods = null) =>
         refused is not null && (of is null || TypesCreated(TypesOf(of), created)) && NamesOnlyTheProject(definition, null, created, rowsetsFound: true, methods: methods)
-            ? new FoundRefusal(AfterAny(refused, more), true) : null;
-
-    /// <summary>A refusal the server comes to after the whole of a module, or in a place that isn't told, which isn't surely the first where one of <paramref name="more"/> goes unsaid.</summary>
-    private static ModuleRefusal AfterAny(ModuleRefusal refused, IReadOnlyList<PlacedRefusal>? more) => more?.Any(p => p.Unsaid) == true ? refused.AfterAnother() : refused;
+            ? new FoundRefusal(refused, true) : null;
 
     /// <param name="definition">A module's or query file's text.</param>
     /// <param name="trigger">The trigger it is, or null.</param>
