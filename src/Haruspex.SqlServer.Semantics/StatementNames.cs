@@ -170,7 +170,7 @@ public static class StatementNames
 
     /// <summary>
     /// Whether an <c>ORDER BY</c> expression of a query is a column of its select list rather than of a source, or may be: a one-part
-    /// name the select list may give a column, or any one-part name where the select list has a star (SQL Server's rule).
+    /// name, in parentheses or after a plus sign or not, the select list may give a column, or any one-part name where the select list has a star (SQL Server's rule).
     /// </summary>
     /// <param name="query">The query.</param>
     /// <param name="expression">The ORDER BY expression.</param>
@@ -179,7 +179,7 @@ public static class StatementNames
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(names);
-        if (expression is not ColumnReferenceExpression { MultiPartIdentifier.Identifiers: [var one] })
+        if (Sorting(expression) is not { } one)
             return false;
         return query.SelectElements.Any(e => e is SelectStarExpression)
             || query.SelectElements.Select(Listed).OfType<string>().Any(n => names.May(n, one.Value));
@@ -196,11 +196,23 @@ public static class StatementNames
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(names);
-        if (expression is not ColumnReferenceExpression { MultiPartIdentifier.Identifiers: [var one] })
+        if (Sorting(expression) is not { } one)
             return (false, null);
         List<SelectScalarExpression> listed = [.. query.SelectElements.OfType<SelectScalarExpression>().Where(e => Listed(e) is { } name && names.May(name, one.Value))];
         return (listed.Count > 0, listed is [var only] && names.Is(Listed(only) ?? "", one.Value) && !query.SelectElements.Any(e => e is SelectStarExpression) ? only : null);
     }
+
+    /// <summary>
+    /// The name an <c>ORDER BY</c>'s expression is, if it is one that may be the select list's: of one part, in parentheses or after a plus sign or not. Under a <c>COLLATE</c>, as in any other expression, a name is only a source's
+    /// (observed: <c>BindingObservationTests.A_query_is_sorted_by_a_name_of_its_select_list_only_where_it_stands_alone</c>).
+    /// </summary>
+    private static Identifier? Sorting(ScalarExpression expression) => expression switch
+    {
+        ParenthesisExpression { Collation: null, Expression: var inner } => Sorting(inner),
+        UnaryExpression { UnaryExpressionType: UnaryExpressionType.Positive, Expression: var inner } => Sorting(inner),
+        ColumnReferenceExpression { Collation: null, MultiPartIdentifier.Identifiers: [var one] } => one,
+        _ => null,
+    };
 
     private static string? Listed(SelectElement element) => element switch
     {

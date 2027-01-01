@@ -39,7 +39,23 @@ public partial class BindingObservationTests
         await using var scratch = await server.ScratchAsync();
         foreach (var batch in NotFoundTables)
             await scratch.ExecuteAsync(batch, token);
-        var refused = await Assert.ThrowsAsync<SqlException>(() => scratch.ExecuteAsync(procedure, token));
-        return string.Join(' ', refused.Errors.Cast<SqlError>().Where(e => e.Class > 10).Select(e => e.Number.ToString(CultureInfo.InvariantCulture)));
+        return Errors(await Assert.ThrowsAsync<SqlException>(() => scratch.ExecuteAsync(procedure, token)));
     }
+
+    /// <summary><c>ok</c>, or the number of each error the server gives, in its order.</summary>
+    private static async Task<string> Created(Func<Task> create)
+    {
+        try
+        {
+            await create();
+            return "ok";
+        }
+        catch (SqlException refused)
+        {
+            return Errors(refused);
+        }
+    }
+
+    private static string Errors(SqlException refused) =>
+        string.Join(' ', refused.Errors.Cast<SqlError>().Where(e => e.Class > 10).Select(e => e.Number.ToString(CultureInfo.InvariantCulture)));
 }

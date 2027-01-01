@@ -189,7 +189,7 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
         _ => [],
     };
 
-    private static ScalarExpression Bare(ScalarExpression expression) => expression is ParenthesisExpression inner ? Bare(inner.Expression) : expression;
+    private static ScalarExpression Bare(ScalarExpression expression) => expression is ParenthesisExpression { Collation: null } inner ? Bare(inner.Expression) : expression;
 
     private static int? Position(IntegerLiteral literal) => int.TryParse(literal.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var position) ? position - 1 : null;
 

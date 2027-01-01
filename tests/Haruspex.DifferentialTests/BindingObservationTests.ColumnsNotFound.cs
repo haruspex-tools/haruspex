@@ -66,6 +66,43 @@ public partial class BindingObservationTests
     public async Task A_procedure_reading_a_column_its_table_lacks_is_refused_at_create(string body) =>
         Assert.Equal("! 207", await NotFound($"CREATE PROCEDURE obs_shop.p @n int = NULL OUTPUT AS {body}"));
 
+    // A name that is the whole of an ORDER BY's expression, in parentheses or after a plus sign or not, is the select list's. Under a COLLATE, or in a longer expression, it is a source's.
+    [Theory]
+    [InlineData("SELECT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY r", "ok")]
+    [InlineData("SELECT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY (r)", "ok")]
+    [InlineData("SELECT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY ((r)) DESC", "ok")]
+    [InlineData("SELECT TOP (1) CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY (r)", "ok")]
+    [InlineData("SELECT TOP (1) CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY ((r)) DESC", "ok")]
+    [InlineData("SELECT DISTINCT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY (r)", "ok")]
+    [InlineData("SELECT DISTINCT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY ((r)) DESC", "ok")]
+    [InlineData("SELECT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY +r", "ok")]
+    [InlineData("SELECT DISTINCT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY (+(r))", "ok")]
+    [InlineData("SELECT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY r COLLATE Latin1_General_BIN2", "207")]
+    [InlineData("SELECT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY (r COLLATE Latin1_General_BIN2)", "207")]
+    [InlineData("SELECT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY ((r)) COLLATE Latin1_General_BIN2 DESC", "207")]
+    [InlineData("SELECT TOP (1) CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY r COLLATE Latin1_General_BIN2", "207")]
+    [InlineData("SELECT DISTINCT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY r COLLATE Latin1_General_BIN2", "207 145")]
+    [InlineData("SELECT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY -(r)", "207")]
+    [InlineData("SELECT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o ORDER BY (missing)", "207")]
+    [InlineData("SELECT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o UNION SELECT N'z' ORDER BY (r)", "ok")]
+    [InlineData("SELECT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o UNION ALL SELECT N'z' ORDER BY ((r)) DESC", "ok")]
+    [InlineData("SELECT CAST(o.qty AS nvarchar(9)) AS r FROM obs_shop.orders AS o UNION SELECT N'z' ORDER BY r COLLATE Latin1_General_BIN2", "207 104")]
+    // A source has the column.
+    [InlineData("SELECT CAST(o.id AS nvarchar(9)) AS note FROM (SELECT x.id, CAST(x.qty AS nvarchar(9)) AS note FROM obs_shop.orders AS x) AS o ORDER BY note COLLATE Latin1_General_BIN2", "ok")]
+    [InlineData("SELECT DISTINCT CAST(o.id AS nvarchar(9)) AS note FROM (SELECT x.id, CAST(x.qty AS nvarchar(9)) AS note FROM obs_shop.orders AS x) AS o ORDER BY note COLLATE Latin1_General_BIN2", "145")]
+    [InlineData("SELECT CAST('<a/>' AS xml) AS note FROM (SELECT x.id, CAST(x.qty AS nvarchar(9)) AS note FROM obs_shop.orders AS x) AS o ORDER BY (note) COLLATE Latin1_General_BIN2", "ok")]
+    [InlineData("SELECT CAST('<a/>' AS xml) AS note FROM (SELECT x.id, CAST(x.qty AS nvarchar(9)) AS note FROM obs_shop.orders AS x) AS o ORDER BY (note)", "305")]
+    [InlineData("SELECT CAST('<a/>' AS xml) AS note FROM (SELECT x.id, CAST(x.qty AS nvarchar(9)) AS note FROM obs_shop.orders AS x) AS o ORDER BY +note", "305")]
+    [InlineData("SELECT o.id AS note FROM (SELECT x.id, CAST(x.qty AS nvarchar(9)) AS note FROM obs_shop.orders AS x) AS o GROUP BY o.id ORDER BY note COLLATE Latin1_General_BIN2", "8127")]
+    public async Task A_query_is_sorted_by_a_name_of_its_select_list_only_where_it_stands_alone(string query, string answer)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        foreach (var batch in NotFoundTables)
+            await scratch.ExecuteAsync(batch, token);
+        Assert.Equal(answer, await Created(() => scratch.ExecuteAsync($"CREATE PROCEDURE obs_shop.p AS {query};", token)));
+    }
+
     [Fact]
     public async Task A_procedure_reading_a_name_two_tables_have_unqualified_is_refused_at_create() =>
         Assert.Equal("! 209", await NotFound("CREATE PROCEDURE obs_shop.p AS SELECT o.id FROM obs_shop.orders AS o JOIN obs_shop.lines AS l ON l.order_id = o.id WHERE qty = 1;"));

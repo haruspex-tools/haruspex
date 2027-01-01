@@ -406,7 +406,7 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         if (by is IntegerLiteral position)
             return int.TryParse(position.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var place) ? place - 1 : null;
         var elements = query.Query.SelectElements;
-        if (by is not ColumnReferenceExpression { Collation: not null } && StatementNames.SelectListColumn(query.Query, by, model.Names).Column is { } named)
+        if (StatementNames.SelectListColumn(query.Query, by, model.Names).Column is { } named)
             return elements.IndexOf(named);
         if (!reads.AllBound(by) || Parts.Of(by) is { HasWindow: true } or { Subqueries.Count: > 0 })
             return null;
