@@ -6,4 +6,5 @@ namespace Haruspex.SqlServer.Graph;
 /// <param name="Body">The body.</param>
 /// <param name="Event">The event.</param>
 /// <param name="At">Where the statement is.</param>
-internal sealed record RaisedElsewhere(ReadBody Body, RaisedEvent Event, SourceLocation At);
+/// <param name="IsDynamic">Whether the statement is in SQL that is run from a string.</param>
+internal sealed record RaisedElsewhere(ReadBody Body, RaisedEvent Event, SourceLocation At, bool IsDynamic);

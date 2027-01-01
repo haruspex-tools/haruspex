@@ -12,7 +12,7 @@ Both may change until haruspex 1.0, and the README doesn't show the command yet.
 **What can't be told is no failure.** Most real sources have some, and a command that failed for them would be run with its exit code ignored. So the counts say it every time, the zeros too, and the exit code is 0.
 A source with an error is a failure, with nothing on standard output: a graph without the file that didn't parse looks whole.
 
-**The text counts by how far each doubt goes, then by why.** The three scopes are what a reader acts on. A reason's words are true of every use that they count. A procedure or a function that nothing in the project has is apart
+**The text counts by how far each doubt goes, then by why.** The three scopes are what a reader acts on. A reason's words are true of every use that they count. A procedure or a function that nothing in the project surely has is apart
 from other missing names, since running it may do anything. A name that may be a constraint's has its own words, because the graph has no constraints: `OBJECT_ID(N'apiary.frame_hive')` is one.
 
 **The schema is open.** The other schemas in `schemas/` refuse a field that they lack, and this one passes it, so a later version of haruspex can add columns without a new version of the format. A new kind of edge

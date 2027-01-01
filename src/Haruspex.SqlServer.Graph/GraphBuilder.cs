@@ -23,7 +23,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     private readonly List<Script> scripts = [];
 
     // What each script does, whose events may fire a trigger.
-    private readonly List<(ReadBody Body, StatementList Statements, SourceSpan Span)> deeds = [];
+    private readonly List<(ReadBody Body, StatementList Statements, SourceSpan Span, bool IsDynamic)> deeds = [];
     private readonly List<RanText> ran = [];
     private readonly List<Module> inStrings = [];
     private readonly List<DdlTrigger> ddlInStrings = [];
@@ -32,7 +32,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     private readonly NodeList nodes = new();
     private readonly EdgeList edges = new();
     private readonly List<ReadBody> bodies = [];
-    private readonly List<(ReadBody Body, StatementList Statements, SourceSpan Span)> texts = [];
+    private readonly List<(ReadBody Body, StatementList Statements, SourceSpan Span, bool IsDynamic)> texts = [];
     private UnwrittenEdges? unwritten;
 
     // What bodies make and share by name, and which bodies do.
@@ -58,22 +58,22 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     {
         Connect();
         var others = new OtherModules(model);
-        foreach (var (body, raised, at) in Raised)
+        foreach (var (body, raised, at, isDynamic) in Raised)
         {
             if (raised.On.Database is { } on && model.Databases.GetValueOrDefault(on) is { Kept: not null } held)
-                Fired.AddRange(held.DdlTriggers.Where(raised.Fires).Select(t => new FiredElsewhere(body, on, t, at)));
+                Fired.AddRange(held.DdlTriggers.Where(raised.Fires).Select(t => new FiredElsewhere(body, on, t, at, isDynamic)));
         }
 
-        foreach (var (body, database, trigger, at) in Fired.Distinct())
+        foreach (var (body, database, trigger, at, isDynamic) in Fired.Distinct())
         {
             if (database is null)
                 continue;
             var id = trigger.OnServer ? NodeIds.Of(WantedSet.ServerTriggers, trigger.Name) : NodeIds.Of(WantedSet.DatabaseTriggers, NodeIds.Written(new NameParts(null, database, null, trigger.Name)));
             nodes.Name(new GraphNode(id, trigger.Name) { Kind = "ddl-trigger", Database = database });
-            edges.Add(body.Id, GraphEdgeKind.Fires, id, at, new GraphSite(NodeList.Place(at), false) { In = "ddl-trigger" });
+            edges.Add(body.Id, GraphEdgeKind.Fires, id, at, new GraphSite(NodeList.Place(at), false) { In = "ddl-trigger", IsDynamic = isDynamic });
             edges.Unresolved(body.Id, at, at, UnresolvedReasons.OtherDatabase, GraphScope.Outside, []);
             var followed = others.From(database, trigger);
-            Back(body, new WrittenName(new NameParts(null, database, null, trigger.Name), NameUse.Executes, WriteOperations.None, new NameMeaning(MeaningKind.Elsewhere), at, at), id, followed);
+            Back(body, new WrittenName(new NameParts(null, database, null, trigger.Name), NameUse.Executes, WriteOperations.None, new NameMeaning(MeaningKind.Elsewhere), at, at) { IsDynamic = isDynamic }, id, followed);
             if (!followed.IsRead)
                 edges.Unresolved(body.Id, at, at, UnresolvedReasons.RunsElsewhere, GraphScope.Any, []);
         }
@@ -104,11 +104,22 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     private DependencyGraph Document()
     {
         Scripts();
+        foreach (var module in kept.Modules.Where(m => IsChange(m.Statements.Statements[0])))
+            nodes.Changes(module.Span.Start);
+        foreach (var (text, span, _, _) in ran)
+        {
+            foreach (var definition in text.Definitions.Where(IsChange))
+                nodes.Changes(span.At(definition.StartLine, definition.StartColumn));
+        }
+
         return new(ObjectGraph.Engine, [.. nodes.All], edges.Edges(nodes), edges.Entries(nodes), [.. Unread()])
         {
             NameCollation = model.CatalogCollation ?? model.DefaultCollation,
         };
     }
+
+    private static bool IsChange(TSqlStatement definition) =>
+        definition is AlterProcedureStatement or AlterFunctionStatement or AlterViewStatement or AlterTriggerStatement;
 
     private void Connect()
     {
@@ -136,7 +147,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
 
         // Creating a module does no more by itself than raise its event.
         foreach (var module in kept.Modules)
-            deeds.Add((new ReadBody(NodeIds.OfScript(module.Span.File), module.IsDeployed, new WrittenNames([], [])), module.Statements, module.Span));
+            deeds.Add((new ReadBody(NodeIds.OfScript(module.Span.File), module.IsDeployed && !scripts.Any(s => s.IsDeployed && s.File == module.Span.File && s.IsAway(module.Span.Start)), new WrittenNames([], [])), module.Statements, module.Span, false));
         List<Trigger> triggers = [.. model.Triggers, .. model.TriggersThroughVariable, .. inStrings.OfType<Trigger>()];
         foreach (var trigger in triggers)
             Parent(trigger);
@@ -150,10 +161,10 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
         unwritten.Declared(declared);
         foreach (var trigger in triggers)
             unwritten.Trigger(trigger, Stands(trigger));
-        foreach (var (body, statements, span) in texts.Concat(deeds))
+        foreach (var (body, statements, span, isDynamic) in texts.Concat(deeds))
         {
-            unwritten.DdlTriggers(body, statements, span, Raised);
-            Fired.AddRange(UnwrittenEdges.Fired(body, statements, span, onServer));
+            unwritten.DdlTriggers(body, statements, span, isDynamic, Raised);
+            Fired.AddRange(UnwrittenEdges.Fired(body, statements, span, isDynamic, onServer));
         }
 
         foreach (var body in bodies)
@@ -396,10 +407,10 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     {
         var read = new ReadBody(id, stands, names.In(statements, new NamePlace(span, search, inDmlTrigger)));
         bodies.Add(read);
-        texts.Add((read, statements, span));
+        texts.Add((read, statements, span, false));
 
         // What a module's own text does is the module's, which is read by itself.
-        texts.AddRange(read.Names.Texts.Where(t => t.Database is null).Select(t => (read, t.Statements, span)));
+        texts.AddRange(read.Names.Texts.Where(t => t.Database is null).Select(t => (read, t.Statements, span, true)));
         Ran(read.Names, span, inBody: true, isDeployed: false);
     }
 
@@ -540,15 +551,25 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     {
         var (own, declaring) = script.Apart();
         HashSet<SourceLocation> apart = [.. declaring.Select(d => d.Span.Start)];
-        var body = new ReadBody(
-            NodeIds.OfScript(script.File),
-            true,
-            new WrittenNames([.. script.Names.Names.Where(n => !apart.Contains(n.Statement))], [.. script.Names.Unfollowed.Where(u => !apart.Contains(u.Statement))]));
-        bodies.Add(body);
-        if (own.Count > 0)
-            deeds.Add((body, Script.ListOf(own.Select(o => o.Statements.Statements[0])), own[0].Span));
-        deeds.AddRange(script.Names.Texts.Where(t => t.Database is null).Select(t => (body, t.Statements, script.Kept[0].Span)));
-        deeds.AddRange(declaring.Select(d => (body with { Stands = false }, d.Statements, d.Span)));
+
+        // What may run in another database has the names of this one only perhaps.
+        foreach (var isAway in script.Away.Count > 0 ? [false, true] : new[] { false })
+        {
+            var body = new ReadBody(
+                NodeIds.OfScript(script.File),
+                !isAway,
+                new WrittenNames(
+                    [.. script.Names.Names.Where(n => !apart.Contains(n.Statement) && script.IsAway(n.At) == isAway)],
+                    [.. script.Names.Unfollowed.Where(u => !apart.Contains(u.Statement) && script.IsAway(u.At) == isAway)]));
+            bodies.Add(body);
+            List<KeptStatement> done = [.. own.Where(o => script.IsAway(o.Span.Start) == isAway)];
+            if (done.Count > 0)
+                deeds.Add((body, Script.ListOf(done.Select(o => o.Statements.Statements[0])), done[0].Span, false));
+            deeds.AddRange(script.Names.Texts.Where(t => t.Database is null && script.IsAway(script.Kept[0].Span.At(t.Statements.Statements[0].StartLine, t.Statements.Statements[0].StartColumn)) == isAway)
+                .Select(t => (body, t.Statements, script.Kept[0].Span, true)));
+        }
+
+        deeds.AddRange(declaring.Select(d => (new ReadBody(NodeIds.OfScript(script.File), false, new WrittenNames([], [])), d.Statements, d.Span, false)));
     }
 
     /// <summary>The node of each script that does something, or may.</summary>

@@ -22,6 +22,8 @@ notification for the event. The event that a module's definition raises isn't he
 
 **A query file is always a node**, since it is there to be run. Its statements are read as the caller's, and its parameters' declared types are references.
 
+**After a `USE`, a deployment script may be in another database.** Until `USE [$(DatabaseName)]` brings it back, what it does here is `possible`. The deployment scripts of a project run in one session and may include each other, so one that leaves the database puts the others in doubt as well, each until its own `USE [$(DatabaseName)]`. In a folder's scripts `USE [apiary]` is mostly the database's own name, and they are read so.
+
 **Alternatives.**
 
 - *A node for every script.* It says each foreign key twice, and a count of scripts would be a count of files.

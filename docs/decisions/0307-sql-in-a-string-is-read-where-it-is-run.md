@@ -33,7 +33,7 @@ its procedure already. Where the service or the queue may be changed, or is anot
 
 - *Read a string's names by searching it for words.* It would miss what a parser sees, such as an alias or a name without a schema, with nothing said.
 - *Leave every string as an entry.* A question about any table would then name each body that runs a string, however plain the string.
-- *Mark every other string that is an object's name as sure.* `'order'` is mostly a value. One without a schema counts only in a statement that reads the system's views.
+- *Mark every other string that is an object's name as sure.* `'order'` is mostly a value. One without a schema counts only in a module or a script that reads the system's views in some statement, since the word may reach that statement in a variable.
 
 **Limits.** A notification on the server may name trace events, which no statement shows; the statement that makes one keeps its entry. A body in another database that adds a key to a table of this one gives
 the table no edge.

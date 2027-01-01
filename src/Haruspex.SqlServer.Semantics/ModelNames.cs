@@ -75,6 +75,10 @@ public sealed class ModelNames(DatabaseModel model)
         return resolver.Written(name);
     }
 
+    /// <summary>Whether the name of a database surely is this one's: the variable that a deployment gives the name in.</summary>
+    /// <param name="database">The name.</param>
+    public bool IsThisDatabase(string database) => resolver.Here(new NameParts(null, database, "dbo", "any")).Database is null;
+
     /// <summary>
     /// What a synonym stands for, and the name it writes: without a schema, it is looked for in the synonym's and then in <c>dbo</c>. A name the server keeps is its own there too, as where a
     /// statement writes it (observed), and one of its views is under <c>sys</c> (<see cref="OfServer"/>).

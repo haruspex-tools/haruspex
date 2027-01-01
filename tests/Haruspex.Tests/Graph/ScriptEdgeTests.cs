@@ -104,6 +104,71 @@ public sealed class ScriptEdgeTests
         Assert.Single(Assert.Single(graph.Nodes, n => n.Name == "apiary.hive").Definitions);
     }
 
+    // After a USE of any other database, what the script names here is only perhaps this one's.
+    [Theory]
+    [InlineData("DELETE apiary.hive;", false)]
+    [InlineData("USE [$(DatabaseName)];\nGO\nDELETE apiary.hive;", false)]
+    [InlineData("USE $(databaseName);\nGO\nDELETE apiary.hive;", false)]
+    [InlineData("DELETE [$(DatabaseName)].apiary.hive;", false)]
+    [InlineData("EXEC (N'DELETE $(DatabaseName).apiary.hive;');", true)]
+    [InlineData("USE [$(Other)];\nGO\nDELETE apiary.hive;", true)]
+    [InlineData(":setvar DatabaseName other\nUSE [$(DatabaseName)];\nGO\nDELETE apiary.hive;", true)]
+    [InlineData("USE master;\nGO\nDELETE apiary.hive;", true)]
+    [InlineData("USE master;\nGO\nEXEC (N'DELETE apiary.hive;');", true)]
+    [InlineData("USE master;\nGO\nUSE [$(DatabaseName)];\nGO\nDELETE apiary.hive;", false)]
+    [InlineData("IF 1 = 1 USE master;\nDELETE apiary.hive;", true)]
+    [InlineData("USE master;\nIF 1 = 1 USE [$(DatabaseName)];\nDELETE apiary.hive;", true)]
+    public void A_deployment_script_that_leaves_the_database_may_write_this_ones_table(string sql, bool isPossible) =>
+        Assert.Contains($"script:after.sql writes (delete) apiary.hive{(isPossible ? "?" : "")}", GraphText.From(Project(sql), "script:after.sql").Select(l => l.Replace(" dynamic", "", StringComparison.Ordinal)));
+
+    [Theory]
+    [InlineData("USE master;\nGO\nCREATE TABLE apiary.comb (id int);", true)]
+    [InlineData("USE master;\nGO\nCREATE PROCEDURE apiary.tidy AS RETURN;", true)]
+    [InlineData("CREATE TABLE apiary.comb (id int);", false)]
+    public void A_deployment_script_that_leaves_the_database_may_fire_this_ones_trigger(string sql, bool isPossible)
+    {
+        var graph = Project(sql, "CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE, CREATE_PROCEDURE AS PRINT 'made';");
+
+        var edge = Assert.Single(graph.Edges, e => e.From == "script:after.sql" && e.To == "ddl-trigger:made");
+        Assert.Equal(!isPossible, edge.Sites.Any(s => s.IsSure));
+    }
+
+    // The two run in one session, and one may include the other.
+    [Fact]
+    public void A_deployment_script_that_leaves_the_database_leaves_it_for_the_next()
+    {
+        using var dir = new TempDirectory();
+        dir.File("schema.sql", Hives);
+        dir.File("before.sql", "USE master;");
+        dir.File("after.sql", "DELETE apiary.hive;\nGO\nUSE [$(DatabaseName)];\nGO\nDELETE apiary.frame;");
+        dir.File("apiary.sqlproj", """<Project Sdk="Microsoft.Build.Sql/2.3.0"><ItemGroup><Build Remove="before.sql;after.sql" /><PreDeploy Include="before.sql" /><PostDeploy Include="after.sql" /></ItemGroup></Project>""");
+
+        var lines = GraphText.From(ObjectGraph.Of(SqlProjectReader.Read(Path.Combine(dir.Path, "apiary.sqlproj"), statements: true).Model), "script:after.sql");
+
+        Assert.Contains("script:after.sql writes (delete) apiary.hive?", lines);
+        Assert.Contains("script:after.sql writes (delete) apiary.frame", lines);
+    }
+
+    [Fact]
+    public void What_a_statement_in_a_string_sets_off_says_that_it_is_in_one()
+    {
+        var graph = Of(
+            ("more.sql", "EXEC (N'CREATE TABLE apiary.comb (id int);');\nGO\nCREATE TABLE apiary.wax (id int);"),
+            ("triggers.sql", "CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS PRINT 'made';"),
+            ("notes.sql", "CREATE QUEUE apiary.post;\nGO\nCREATE SERVICE post ON QUEUE apiary.post;\nGO\nCREATE EVENT NOTIFICATION told ON DATABASE FOR CREATE_TABLE TO SERVICE 'post', 'current database';"));
+
+        foreach (var to in new[] { "ddl-trigger:made", "object:apiary.post" })
+            Assert.Equal([(1, true), (3, false)], Assert.Single(graph.Edges, e => e.From == "script:more.sql" && e.To == to).Sites.Select(s => (s.At.Line, s.IsDynamic)).Order());
+    }
+
+    [Theory]
+    [InlineData("EXEC (N'ALTER PROCEDURE apiary.tidy AS RETURN 1;');", "0.sql:1:9")]
+    [InlineData("ALTER PROCEDURE apiary.tidy AS RETURN 1;", "0.sql:1:1")]
+    [InlineData("CREATE PROCEDURE apiary.build AS EXEC (N'ALTER PROCEDURE apiary.tidy AS RETURN 1;');", "0.sql:1:42")]
+    public void The_statement_that_creates_a_module_comes_first(string changes, string at) => Assert.Equal(
+        ["tidy.sql:1:1", at],
+        Assert.Single(Of(("0.sql", changes), ("tidy.sql", "CREATE PROCEDURE apiary.tidy AS RETURN 0;")).Nodes, n => n.Name == "apiary.tidy").Definitions.Select(d => d.ToString()));
+
     [Theory]
     [InlineData("CREATE TABLE apiary.comb (id int NOT NULL);", "made", true)]
     // Which event a module raises isn't held, so each trigger may be fired.

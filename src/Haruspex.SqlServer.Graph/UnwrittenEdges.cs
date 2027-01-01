@@ -79,8 +79,9 @@ internal sealed class UnwrittenEdges(
     /// <param name="body">The module's body.</param>
     /// <param name="statements">Its statements.</param>
     /// <param name="source">Where the module is.</param>
+    /// <param name="isDynamic">Whether they are in SQL that is run from a string.</param>
     /// <param name="raisedElsewhere">Where each event that a statement raises in another database is added.</param>
-    public void DdlTriggers(ReadBody body, StatementList statements, SourceSpan source, List<RaisedElsewhere> raisedElsewhere)
+    public void DdlTriggers(ReadBody body, StatementList statements, SourceSpan source, bool isDynamic, List<RaisedElsewhere> raisedElsewhere)
     {
         foreach (var statement in Statements.In(statements))
         {
@@ -91,12 +92,12 @@ internal sealed class UnwrittenEdges(
 
             // A trigger on a database runs for an event of an object of that database, whichever one the statement is in (observed).
             List<NameParts> about = [.. (raised?.Objects ?? NamesOf.In(statement)).Select(names.Written).OfType<NameParts>()];
-            raisedElsewhere.AddRange(about.Where(o => o is { Server: null, Database: not null }).Select(o => new RaisedElsewhere(body, new RaisedEvent(o, raised?.Events), at)).Distinct());
+            raisedElsewhere.AddRange(about.Where(o => o is { Server: null, Database: not null }).Select(o => new RaisedElsewhere(body, new RaisedEvent(o, raised?.Events), at, isDynamic)).Distinct());
             var isHere = raised is null || about.Count == 0 || about.Any(o => o.Database is null);
             var mayBeHere = isHere || about.Any(o => !names.ObjectNamed(o).IsSure);
             List<DdlTrigger> fired = [.. ddlTriggers.Where(t => (t.OnServer || mayBeHere) && (raised is null || (t.Events & raised.Value.Events) != 0))];
             foreach (var trigger in fired)
-                edges.Add(body.Id, GraphEdgeKind.Fires, Id(trigger), at, new GraphSite(NodeList.Place(at), raised is not null && (trigger.OnServer || isHere) && body.Stands && stands(trigger)) { In = "ddl-trigger" });
+                edges.Add(body.Id, GraphEdgeKind.Fires, Id(trigger), at, new GraphSite(NodeList.Place(at), raised is not null && (trigger.OnServer || isHere) && body.Stands && stands(trigger)) { In = "ddl-trigger", IsDynamic = isDynamic });
             if (raised is null && fired.Count > 0)
                 edges.Unresolved(body.Id, at, at, UnresolvedReasons.DdlEvent, GraphScope.Names, fired.Select(t => new GraphName(NodeIds.Prefix(Set(t)), null, t.Name)));
             if (notifications.For(raised?.Events, mayBeHere) is not var (queues, mayBeOthers))
@@ -106,6 +107,7 @@ internal sealed class UnwrittenEdges(
                 edges.Add(body.Id, GraphEdgeKind.Writes, queue, at, new GraphSite(NodeList.Place(at), false)
                 {
                     In = "event-notification",
+                    IsDynamic = isDynamic,
                     Operations = [GraphOperation.Insert],
                     Fires = false,
                 });
@@ -120,8 +122,9 @@ internal sealed class UnwrittenEdges(
     /// <param name="body">The module's body.</param>
     /// <param name="statements">Its statements.</param>
     /// <param name="source">Where the module is.</param>
+    /// <param name="isDynamic">Whether they are in SQL that is run from a string.</param>
     /// <param name="onServer">Those triggers, with the database each is in.</param>
-    public static IEnumerable<FiredElsewhere> Fired(ReadBody body, StatementList statements, SourceSpan source, IReadOnlyList<(string? Database, DdlTrigger Trigger)> onServer)
+    public static IEnumerable<FiredElsewhere> Fired(ReadBody body, StatementList statements, SourceSpan source, bool isDynamic, IReadOnlyList<(string? Database, DdlTrigger Trigger)> onServer)
     {
         if (onServer.Count == 0)
             return [];
@@ -131,7 +134,7 @@ internal sealed class UnwrittenEdges(
                let raised = DdlStatements.RaisedWithCalls(statement)
                from one in onServer
                where raised is null || (one.Trigger.Events & raised.Value.Events) != 0
-               select new FiredElsewhere(body, one.Database, one.Trigger, source.At(statement.StartLine, statement.StartColumn)),
+               select new FiredElsewhere(body, one.Database, one.Trigger, source.At(statement.StartLine, statement.StartColumn), isDynamic),
         ];
     }
 
@@ -334,22 +337,5 @@ internal sealed class UnwrittenEdges(
         }
 
         public override void Visit(SchemaObjectName node) => found.Add(node);
-    }
-
-    private sealed class Statements : TSqlFragmentVisitor
-    {
-        private readonly List<TSqlStatement> found = [];
-
-        /// <summary>Every statement of a list, at any depth, but those in the body of a module that it defines.</summary>
-        public static List<TSqlStatement> In(StatementList list)
-        {
-            if (new RunText(list, null, false).IsDefinition)
-                return [list.Statements[0]];
-            var finder = new Statements();
-            list.Accept(finder);
-            return finder.found;
-        }
-
-        public override void Visit(TSqlStatement node) => found.Add(node);
     }
 }

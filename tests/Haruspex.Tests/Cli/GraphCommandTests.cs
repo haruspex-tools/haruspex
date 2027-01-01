@@ -22,9 +22,9 @@ public sealed class GraphCommandTests
             3 uses can't be told (--json lists each):
               2 may reach any object
                 1  SQL in a string that can't be read in full
-                1  a procedure or a function that nothing in the project has
+                1  a procedure or a function that nothing in the project surely has
               1 may reach only an object of a name it gives
-                1  a name that nothing in the project has, which may be of a kind the graph doesn't have
+                1  a name that nothing in the project surely has, which may be of a kind the graph doesn't have
               0 lead outside the database
             0 parts of the source weren't read.
 

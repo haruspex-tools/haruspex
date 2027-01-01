@@ -48,8 +48,8 @@ internal static class GraphSummary
     /// <summary>A reason in words that are true of every use that has it; one that isn't known here is given as it is.</summary>
     internal static string Plain(GraphUnresolved use) => use.Reason switch
     {
-        UnresolvedReasons.MissingObject => use.IsCall ? "a procedure or a function that nothing in the project has" : "a name that nothing in the project has",
-        UnresolvedReasons.KindNotHeld => "a name that nothing in the project has, which may be of a kind the graph doesn't have",
+        UnresolvedReasons.MissingObject => use.IsCall ? "a procedure or a function that nothing in the project surely has" : "a name that nothing in the project surely has",
+        UnresolvedReasons.KindNotHeld => "a name that nothing in the project surely has, which may be of a kind the graph doesn't have",
         UnresolvedReasons.NameMayChange => "a name that may come to mean another object",
         UnresolvedReasons.WholeSchema => "whatever else a schema has",
         UnresolvedReasons.MaybeThisDatabase => "a name in a database that may be this one",

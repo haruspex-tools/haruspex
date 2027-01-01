@@ -113,7 +113,7 @@
           "items": { "type": ["string", "null"] }
         },
         "allColumns": { "description": "True where it depends on the object's whole list of columns, as `SELECT *` does; left out otherwise.", "const": true },
-        "dynamic": { "description": "True where the statement is in SQL that is run from a string; left out otherwise.", "const": true },
+        "dynamic": { "description": "True where the statement is in SQL that is run from a string; left out otherwise. A module that a string defines is as any other, so the string is no mark of the sites that are the module's own.", "const": true },
         "how": { "description": "The statement, where the operations don't say which.", "type": "string", "minLength": 1 }
       }
     },

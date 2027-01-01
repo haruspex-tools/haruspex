@@ -15,13 +15,19 @@ internal sealed class NodeList
     private readonly Dictionary<string, GraphNode> others = new(NameComparison.Folded);
     private readonly Dictionary<string, HashSet<GraphPlace>> also = new(StringComparer.Ordinal);
 
+    private readonly HashSet<GraphPlace> changes = [];
+
     /// <summary>Every node.</summary>
     public IEnumerable<GraphNode> All => own.Values.Select(n => n with { Definitions = Places(n) }).Concat(others.Values);
 
-    /// <summary>Where an object is defined, then where more of it is declared, such as an index in a script of its own.</summary>
+    /// <summary>Records that the statement at a place only changes what another creates, so that it isn't an object's first place.</summary>
+    /// <param name="at">Where it is.</param>
+    public void Changes(SourceLocation at) => changes.Add(Place(at));
+
+    /// <summary>Where an object is defined, the statement that creates it first, then where more of it is declared, such as an index in a script of its own.</summary>
     private EquatableArray<GraphPlace> Places(GraphNode node) =>
     [
-        .. node.Definitions.Order(GraphPlace.InSourceOrder).OfType<GraphPlace>(),
+        .. node.Definitions.OrderBy(changes.Contains).ThenBy(p => p, GraphPlace.InSourceOrder),
         .. also.GetValueOrDefault(node.Id, []).Except(node.Definitions).Order(GraphPlace.InSourceOrder).OfType<GraphPlace>(),
     ];
 

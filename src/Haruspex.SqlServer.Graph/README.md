@@ -75,8 +75,8 @@ SQL that is run from literals, by `EXEC (…)` or `sp_executesql`, is read as an
 `EXEC other.sys.sp_executesql` they are the other database's. What it declares, such as a key, is its table's, and `possible`. A module that it defines is read too.
 
 The server's own procedures and functions that take a name, such as `sp_rename`, `sp_recompile` and `OBJECT_ID`, name what their argument says. `SystemProcedureNames` and `NamingFunctions` list them, and
-one that isn't listed has an entry. Any other string that is the name of an object here gives a `possible` edge with `in` `string`, since it may be data: one with its schema anywhere, and one without where the
-statement reads the system's views.
+one that isn't listed has an entry. Any other string that is the name of an object here gives a `possible` edge with `in` `string`, since it may be data: one with its schema anywhere, and one without where
+any statement of the same module or script reads the system's views.
 
 Why is in [decision 0307](../../docs/decisions/0307-sql-in-a-string-is-read-where-it-is-run.md).
 
@@ -136,6 +136,9 @@ Why there are three scopes is in [decision 0280](../../docs/decisions/0280-the-g
 ## What it deliberately doesn't do
 
 A notification on the server may be for trace events, which no statement shows: the statement that makes one has the entry. A body in another database that adds a key to a table of this one gives the table no edge.
+
+**A `USE` in a script of a folder, or in a query file, is taken to name this database**, since that is mostly what it names there, so what follows it may be `sure` and run elsewhere. The `USE` has its `any` entry.
+In a deployment script only `$(DatabaseName)` names this one, and what follows any other `USE` is `possible`.
 
 **No edge to an object isn't "nothing uses it".** An application's own SQL is there only where it is in a query file, and an entry may be about the object.
 
