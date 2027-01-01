@@ -85,7 +85,7 @@ internal sealed class UnwrittenEdges(
     {
         foreach (var statement in Statements.In(statements))
         {
-            var raised = DdlStatements.RaisedWithCalls(statement);
+            var raised = DdlStatements.Raised(statement);
             if (raised is { Events: DdlEvents.None })
                 continue;
             var at = source.At(statement.StartLine, statement.StartColumn);
@@ -131,7 +131,7 @@ internal sealed class UnwrittenEdges(
         return
         [
             .. from statement in Statements.In(statements)
-               let raised = DdlStatements.RaisedWithCalls(statement)
+               let raised = DdlStatements.Raised(statement)
                from one in onServer
                where raised is null || (one.Trigger.Events & raised.Value.Events) != 0
                select new FiredElsewhere(body, one.Database, one.Trigger, source.At(statement.StartLine, statement.StartColumn), isDynamic),
