@@ -9,10 +9,13 @@ public sealed record GraphSite(GraphPlace At, bool IsSure)
 {
     /// <summary>
     /// What the two share where it isn't the object's name (<c>temporary-table</c>, <c>temporary-procedure</c> or <c>cursor</c>), or what sets it off where no statement does it
-    /// (<c>trigger</c>, <c>ddl-trigger</c>, <c>foreign-key</c>, <c>edge-constraint</c>, <c>history</c>, <c>indexed-view</c> or <c>security-policy</c>). Null where the statement names the
-    /// object and does it.
+    /// (<c>trigger</c>, <c>ddl-trigger</c>, <c>event-notification</c>, <c>foreign-key</c>, <c>edge-constraint</c>, <c>history</c>, <c>indexed-view</c> or <c>security-policy</c>). It is
+    /// <c>string</c> where only a string says so that is the object's name, or has it, and may be data. Null where the statement names the object and does it.
     /// </summary>
     public string? In { get; init; }
+
+    /// <summary>Whether the statement is in SQL that is run from a string.</summary>
+    public bool IsDynamic { get; init; }
 
     /// <summary>For a write, what it does; empty for any other kind.</summary>
     public EquatableArray<GraphOperation> Operations { get; init; } = [];

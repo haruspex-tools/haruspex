@@ -286,7 +286,7 @@ public sealed class UnwrittenEdgeTests
     [InlineData("SELECT o.id FROM {0} AS o", "sysobjects", "apiary.run references sys.sysobjects | apiary.direct reads sys.sysobjects | apiary.tidy reads apiary.run | apiary.tidy reads sys.sysobjects through apiary.run")]
     [InlineData("SELECT o.id FROM {0} AS o", "ledger.dbo.sysobjects", "apiary.run references ledger.sys.sysobjects? | ! apiary.run other-database outside | apiary.direct reads ledger.sys.sysobjects? | ! apiary.direct other-database outside | apiary.tidy reads apiary.run | apiary.tidy reads ledger.sys.sysobjects? through apiary.run | ! apiary.tidy other-database outside")]
     [InlineData("SELECT o.id FROM {0} AS o", "apiary.sysobjects", "apiary.run references apiary.sysobjects | apiary.direct reads apiary.sysobjects | apiary.tidy reads apiary.run | apiary.tidy reads apiary.sysobjects through apiary.run")]
-    [InlineData("EXEC {0}", "dbo.sp_who", "apiary.run references dbo.sp_who? | apiary.direct executes dbo.sp_who? | ! apiary.direct system-procedure any | apiary.tidy executes apiary.run | apiary.tidy executes dbo.sp_who? through apiary.run | ! apiary.tidy system-procedure any")]
+    [InlineData("EXEC {0}", "dbo.sp_who", "apiary.run references dbo.sp_who? | apiary.direct executes dbo.sp_who? | apiary.tidy executes apiary.run | apiary.tidy executes dbo.sp_who? through apiary.run | ! apiary.tidy system-procedure any")]
     public void A_synonym_for_a_name_the_server_keeps_is_followed_as_the_name_is(string statement, string target, string expected)
     {
         var graph = GraphText.Of($"""

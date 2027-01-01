@@ -565,6 +565,18 @@
       ]
     },
     {
+      "from": "object:depot.get_order",
+      "kind": "references",
+      "to": "object:depot.get_order",
+      "sites": [
+        {
+          "at": "procedures/get_order.sql:21:26",
+          "certainty": "possible",
+          "in": "string"
+        }
+      ]
+    },
+    {
       "from": "object:depot.legacy_note",
       "kind": "fires",
       "to": "object:depot.legacy_note_echo",
@@ -632,6 +644,18 @@
         {
           "at": "procedures/list_parts.sql:10:15",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.list_parts",
+      "kind": "references",
+      "to": "object:depot.list_parts",
+      "sites": [
+        {
+          "at": "procedures/list_parts.sql:16:26",
+          "certainty": "possible",
+          "in": "string"
         }
       ]
     },
@@ -855,6 +879,18 @@
     },
     {
       "from": "object:depot.place_order",
+      "kind": "references",
+      "to": "object:depot.place_order",
+      "sites": [
+        {
+          "at": "procedures/place_order.sql:38:26",
+          "certainty": "possible",
+          "in": "string"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.place_order",
       "kind": "writes",
       "to": "object:depot.pick_line",
       "sites": [
@@ -1034,6 +1070,18 @@
         {
           "at": "procedures/recent_note.sql:5:88",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "object:depot.recent_note",
+      "kind": "references",
+      "to": "object:depot.purge",
+      "sites": [
+        {
+          "at": "procedures/recent_note.sql:5:13",
+          "certainty": "possible",
+          "in": "string"
         }
       ]
     },

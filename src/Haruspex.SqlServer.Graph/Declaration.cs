@@ -16,6 +16,9 @@ namespace Haruspex.SqlServer.Graph;
 /// <param name="InBody">Whether it is in a module's body, which may never run.</param>
 internal sealed record Declaration(TSqlStatement Statement, KeptStatement From, NameParts Owner, string? Kind, bool IsType, bool Runs, bool InBody)
 {
+    /// <summary>Whether it is in SQL that is run from a string, so that it may never run.</summary>
+    public bool IsDynamic { get; init; }
+
     /// <summary>The object's name, as one of this database.</summary>
     public ObjectName Name => new(Owner.Schema ?? "dbo", Owner.Name);
 }

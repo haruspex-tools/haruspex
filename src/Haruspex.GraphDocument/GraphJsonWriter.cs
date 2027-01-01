@@ -83,7 +83,7 @@ public static class GraphJsonWriter
         json.WriteString("kind", Text(edge.Kind));
         json.WriteString("to", edge.To);
         Array(json, "sites", edge.Sites.OrderBy(s => s.At, GraphPlace.InSourceOrder).ThenBy(s => s.In, StringComparer.Ordinal).ThenBy(s => s.Through, StringComparer.Ordinal)
-            .ThenBy(s => s.IsSure).ThenBy(s => Key(s.On), StringComparer.Ordinal), Site);
+            .ThenBy(s => s.IsSure).ThenBy(s => s.IsDynamic).ThenBy(s => Key(s.On), StringComparer.Ordinal), Site);
     }
 
     private static void Site(Utf8JsonWriter json, GraphSite site)
@@ -104,6 +104,8 @@ public static class GraphJsonWriter
             Strings(json, "searched", searched);
         if (site.AllColumns)
             json.WriteBoolean("allColumns", true);
+        if (site.IsDynamic)
+            json.WriteBoolean("dynamic", true);
         Optional(json, "how", site.How);
     }
 

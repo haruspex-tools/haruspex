@@ -2,6 +2,7 @@ using Haruspex.Diagnostics;
 using Haruspex.GraphDocument;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Graph;
@@ -16,6 +17,13 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
 {
     private readonly KeptSource kept = model.Kept ?? throw new ArgumentException("The model was read without its statements.", nameof(model));
     private bool? runsStrings;
+
+    // What a script's statement names, the SQL that scripts and bodies run from strings, and the modules that it defines.
+    private readonly List<(KeptStatement Statement, WrittenNames Names)> scripts = [];
+    private readonly List<RanText> ran = [];
+    private readonly List<Module> inStrings = [];
+    private readonly List<DdlTrigger> ddlInStrings = [];
+    private readonly List<(Module Module, Redefinition Why)> changed = [];
     private readonly ModelNames names = new(model);
     private readonly NodeList nodes = new();
     private readonly EdgeList edges = new();
@@ -37,6 +45,9 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
 
     /// <summary>The DDL events that the bodies' statements raise in other databases, once they are read.</summary>
     public List<RaisedElsewhere> Raised { get; } = [];
+
+    /// <summary>The triggers on the database and the server, those that a string defines included.</summary>
+    public IReadOnlyList<DdlTrigger> DdlTriggers => [.. model.DdlTriggers, .. ddlInStrings];
 
     /// <summary>The graph, with what the code of the other databases that the project holds does here.</summary>
     public DependencyGraph Build()
@@ -94,8 +105,19 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     private void Connect()
     {
         Objects();
+        foreach (var statement in kept.Statements)
+        {
+            var read = names.In(statement.Statements, new NamePlace(statement.Span, SchemaSearch.Caller));
+            scripts.Add((statement, read));
+            Ran(read, statement.Span, inBody: false, statement.IsDeployed);
+        }
+
+        foreach (var (module, why) in changed.Where(c => !IsRead(c.Module, c.Why)))
+            Entry(NodeIds.Of(module), module.Span, UnresolvedReasons.DefinedTwice);
+        Bound();
         List<ReadDeclaration> declared = [.. Declared()];
-        foreach (var trigger in model.Triggers.Concat(model.TriggersThroughVariable))
+        List<Trigger> triggers = [.. model.Triggers, .. model.TriggersThroughVariable, .. inStrings.OfType<Trigger>()];
+        foreach (var trigger in triggers)
             Parent(trigger);
         foreach (var body in bodies)
         {
@@ -103,10 +125,10 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
                 Named(body, name);
         }
 
-        unwritten = new UnwrittenEdges(model, names, edges, bodies.ToLookup(b => b.Id, StringComparer.Ordinal));
+        unwritten = new UnwrittenEdges(model, names, edges, bodies.ToLookup(b => b.Id, StringComparer.Ordinal), DdlTriggers, t => !IsInString(t.Span), Notifications());
         unwritten.Declared(declared);
-        foreach (var trigger in model.Triggers.Concat(model.TriggersThroughVariable))
-            unwritten.Trigger(trigger, !model.TriggersThroughVariable.Contains(trigger));
+        foreach (var trigger in triggers)
+            unwritten.Trigger(trigger, Stands(trigger));
         foreach (var (body, statements, span) in texts)
         {
             unwritten.DdlTriggers(body, statements, span, Raised);
@@ -128,17 +150,16 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     /// <summary>What the code of another database does here, by a name that a body gives it.</summary>
     private void Back(ReadBody body, WrittenName by, string through, OtherModules.Followed followed)
     {
+        var fires = new GraphSite(NodeList.Place(by.At), false) { In = "ddl-trigger", Through = through, IsDynamic = by.IsDynamic };
         foreach (var trigger in followed.Triggers)
-        {
-            edges.Add(body.Id, GraphEdgeKind.Fires, NodeIds.Of(WantedSet.ServerTriggers, trigger.Name), by.Statement, new GraphSite(NodeList.Place(by.At), false) { In = "ddl-trigger", Through = through });
-        }
+            edges.Add(body.Id, GraphEdgeKind.Fires, NodeIds.Of(WantedSet.ServerTriggers, trigger.Name), by.Statement, fires);
 
-        foreach (var trigger in followed.Raised.Where(r => !names.FromElsewhere(r.On).IsSure).SelectMany(r => model.DdlTriggers.Where(r.Fires)).Distinct())
-            edges.Add(body.Id, GraphEdgeKind.Fires, NodeIds.Of(WantedSet.DatabaseTriggers, trigger.Name), by.Statement, new GraphSite(NodeList.Place(by.At), false) { In = "ddl-trigger", Through = through });
+        foreach (var trigger in followed.Raised.Where(r => !names.FromElsewhere(r.On).IsSure).SelectMany(r => DdlTriggers.Where(r.Fires)).Distinct())
+            edges.Add(body.Id, GraphEdgeKind.Fires, NodeIds.Of(WantedSet.DatabaseTriggers, trigger.Name), by.Statement, fires);
 
         foreach (var found in followed.Names)
         {
-            var name = found with { At = by.At, Statement = by.Statement, Meaning = names.FromElsewhere(found.Parts) };
+            var name = found with { At = by.At, Statement = by.Statement, IsDynamic = by.IsDynamic, Meaning = names.FromElsewhere(found.Parts) };
             foreach (var one in name.Meaning.Objects)
             {
                 edges.Add(body, name, NodeIds.Of(one), isSure: false, through: through, isWritten: true);
@@ -253,22 +274,28 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     /// </summary>
     private void OtherDefinitions()
     {
-        HashSet<SourceSpan> held = [.. model.Views.Select(v => v.Span), .. model.Functions.Select(f => f.Span), .. model.Procedures.Select(p => p.Span)];
-        HashSet<string> defined = [.. model.Views.Concat<SchemaObject>(model.Functions).Concat(model.Procedures).Select(NodeIds.Of)];
-        foreach (var other in kept.Definitions.Where(d => !held.Contains(d.Span)))
-        {
-            var id = NodeIds.Of(other);
-            Define(other, Kind(other));
-            if (!defined.Contains(id))
-                made.Add((WantedSet.Objects, other.Name.Schema, other.Name.Name, id));
-            ReadOne(other, id, stands: false);
-        }
+        foreach (var other in kept.Definitions.Where(d => !Held.Contains(d.Span)))
+            OtherDefinition(other, []);
+    }
+
+    /// <summary>Where each module that the model holds is defined.</summary>
+    private HashSet<SourceSpan> Held => field ??=
+        [.. model.Views.Concat<Module>(model.Functions).Concat(model.Procedures).Concat(model.Triggers).Concat(model.TriggersThroughVariable).Select(m => m.Span)];
+
+    private void OtherDefinition(Module other, IEnumerable<string> others)
+    {
+        var id = NodeIds.Of(other);
+        Define(other, Kind(other));
+        if (!model.Views.Concat<SchemaObject>(model.Functions).Concat(model.Procedures).Select(NodeIds.Of).Concat(others).Contains(id, StringComparer.Ordinal))
+            made.Add((WantedSet.Objects, other.Name.Schema, other.Name.Name, id));
+        ReadOne(other, id, stands: false);
     }
 
     private static string Kind(Module module) => module switch
     {
         View => "view",
         Function => "function",
+        Trigger => "trigger",
         _ => "procedure",
     };
 
@@ -312,6 +339,10 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
                 var read = new ReadBody(id, stands, names.In(statements, new NamePlace(span, search, inDmlTrigger)));
                 bodies.Add(read);
                 texts.Add((read, statements, span));
+
+                // What a module's own text does is the module's, which is read by itself.
+                texts.AddRange(read.Names.Texts.Where(t => t.Database is null).Select(t => (read, t.Statements, span)));
+                Ran(read.Names, span, inBody: true, isDeployed: false);
                 break;
             case EncryptedBody:
                 Entry(id, span, UnresolvedReasons.Encrypted);
@@ -369,7 +400,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     /// </summary>
     private IEnumerable<ReadDeclaration> Declared()
     {
-        var (found, reduced) = Declarations.In(kept, texts.Select(t => (t.Statements, t.Span)), names);
+        var (found, reduced) = Declarations.In(kept, texts.Where(t => !ran.Any(r => ReferenceEquals(r.Text.Statements, t.Statements))).Select(t => (t.Statements, t.Span)), ran, names);
         foreach (var table in model.Tables)
         {
             if (model.FindTableRedefinition(table.Name) is { } why && !(IsOfTable(why) && found.Any(d => !d.InBody && d.Name.Equals(table.Name) && d.From.Span.At(d.Statement.StartLine, d.Statement.StartColumn) == why.At)))
@@ -385,7 +416,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
             // An object of a database that the project has beside its own.
             if (meaning is { Kind: MeaningKind.Elsewhere, IsSure: true })
                 continue;
-            var written = names.In(what.Statement, new NamePlace(what.From.Span, SchemaSearch.Caller));
+            var written = names.In(what.Statement, new NamePlace(what.From.Span, SchemaSearch.Caller) { IsDynamic = what.IsDynamic });
             List<(string Id, ObjectName Name)> about = [.. meaning.Objects.Select(o => (NodeIds.Of(o), o.Name))];
             if (about.Count == 0 && what.InBody)
                 about.AddRange(made.Where(m => meaning.Wanted.Any(w => MayBe(m, w))).Select(m => m.Id).Distinct(StringComparer.Ordinal).Select(id => (id, what.Name)));
@@ -433,12 +464,15 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     /// </summary>
     private void Changed(Module module, Redefinition? redefinition)
     {
-        if (redefinition is not null && !IsRead(module, redefinition))
-            Entry(NodeIds.Of(module), module.Span, UnresolvedReasons.DefinedTwice);
+        // What the strings define is known once every body is read.
+        if (redefinition is not null)
+            changed.Add((module, redefinition));
     }
 
     private bool IsRead(Module module, Redefinition why) =>
-        (IsDefinition(why) ? kept.Definitions.Any(d => d.Span.Start == why.At && d.Name.Equals(module.Name)) : IsDrop(why) && kept.Statements.Any(s => s.Span.Start == why.At))
+        (IsDefinition(why) ? kept.Definitions.Concat(inStrings).Any(d => d.Span.Start == why.At && d.Name.Equals(module.Name))
+            : IsDrop(why) && (kept.Statements.Any(s => s.Span.Start == why.At)
+                || ran.Any(r => r.Text is { Database: null, IsDoubted: false } && r.Text.Statements.Statements.Any(s => r.Span.At(s.StartLine, s.StartColumn) == why.At))))
         && model.Replaced(NameSet.Objects, module.Name) is null
         && !RunsStrings;
 
@@ -449,21 +483,11 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
             or RedefiningStatement.CreateFunction or RedefiningStatement.CreateOrAlterFunction or RedefiningStatement.AlterFunction
             or RedefiningStatement.CreateView or RedefiningStatement.CreateOrAlterView or RedefiningStatement.AlterView;
 
-    // Only the first change of a module is recorded, and what a string holds isn't always known, so any that is run may define one again.
-    private bool RunsStrings => runsStrings ??= kept.Statements.Select(s => (s.Span, s.Statements))
-        .Concat(kept.Definitions.OfType<Procedure>().Select(p => (p.Span, p.Body)).Concat(model.Triggers.Concat(model.TriggersThroughVariable).Select(t => (t.Span, t.Body)))
-            .Concat(model.DdlTriggers.Select(t => (t.Span, t.Body))).Where(m => m.Body is SqlBody).Select(m => (m.Span, ((SqlBody)m.Body).Statements)))
-        .Select(text => names.In(text.Statements, new NamePlace(text.Span, SchemaSearch.Caller)))
-        .Any(written => written.Unfollowed.Any(u => RunsString(u.Reason, u.What))
+    // Only the first change of a module is recorded, so any string that is run and isn't read may define one again, and so may one whose definition doesn't say whose the module is.
+    private bool RunsStrings => runsStrings ??= ran.Any(r => r.Text is { IsDefinition: true, Definitions.Count: 0 })
+        || scripts.Select(s => s.Names).Concat(bodies.Select(b => b.Names)).Any(written => written.Unfollowed.Any(u => names.MayRunSql(u.Reason, u.What))
             || written.Names.Where(n => n.Use == NameUse.Executes).SelectMany(n => n.Meaning.Objects.OfType<Synonym>()).Select(names.Target)
-                .Any(target => names.SystemProcedure(target) is { } reason && RunsString(reason, target.Parts.Name)));
-
-    // Many of the server's own procedures run a string, sp_prepexec among them (observed), and no list has them all: so any but these may.
-    private bool RunsString(UnfollowedReason reason, string name) =>
-        reason is UnfollowedReason.DynamicSql or UnfollowedReason.ProcedureVariable
-        || (reason == UnfollowedReason.SystemProcedure && SystemProcedures.Find(name, model.Names, inSys: false) is null && !RunNothing.Any(n => NameComparison.Folds(n, name)));
-
-    private static readonly string[] RunNothing = ["sp_addextendedproperty", "sp_updateextendedproperty", "sp_dropextendedproperty"];
+                .Any(target => names.SystemProcedure(target) is { } reason && names.MayRunSql(reason, target.Parts.Name)));
 
     /// <summary>That an object may do anything, for a reason that is of the whole of it.</summary>
     private void Entry(string id, SourceSpan span, string reason) => edges.Unresolved(id, span.Start, span.Start, reason, GraphScope.Any, []);
@@ -473,6 +497,91 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     {
         var on = new WrittenName(new NameParts(null, null, trigger.Parent.Schema, trigger.Parent.Name), NameUse.References, WriteOperations.None, names.Named(trigger.Parent), trigger.Span.Start, trigger.Span.Start);
         bodies.Add(new ReadBody(NodeIds.Of(trigger), !model.TriggersThroughVariable.Contains(trigger), new WrittenNames([on], [])));
+    }
+
+    /// <summary>Whether a trigger is surely there. The model has each that a string makes, since it may be there, and the string may never run.</summary>
+    private bool Stands(Trigger trigger) => !model.TriggersThroughVariable.Contains(trigger) && !IsInString(trigger.Span);
+
+    private bool IsInString(SourceSpan definition) =>
+        ran.Any(r => r.Span.File == definition.File && r.Text.Definitions.Any(d => r.Span.At(d.StartLine, d.StartColumn) == definition.Start));
+
+    // ---- What strings hold ----
+
+    /// <summary>Keeps the SQL that a script or a body runs from strings, and reads each module that it defines. Whether it runs isn't known, so what such a module does is possible.</summary>
+    private void Ran(WrittenNames read, SourceSpan span, bool inBody, bool isDeployed)
+    {
+        foreach (var text in read.Texts)
+        {
+            ran.Add(new RanText(text, span, inBody, isDeployed));
+            foreach (var definition in text.Definitions)
+                InString(definition, span);
+        }
+    }
+
+    private void InString(TSqlStatement definition, SourceSpan span)
+    {
+        if (definition is TriggerStatementBody { TriggerObject.TriggerScope: not TriggerScope.Normal } onDatabase)
+        {
+            // The model has one that a script surely runs, as it has one that the script defines without a string.
+            if (ModuleReader.DdlTrigger(onDatabase, span.File) is not { } ddl || model.DdlTriggers.Any(t => t.Span == ddl.Span))
+                return;
+            ddlInStrings.Add(ddl);
+            var set = ddl.OnServer ? WantedSet.ServerTriggers : WantedSet.DatabaseTriggers;
+            var own = NodeIds.Of(set, ddl.Name);
+            nodes.Define(own, ddl.Name, "ddl-trigger", ddl.Span, kept.IsReferred(ddl.Span));
+            made.Add((set, null, ddl.Name, own));
+            Body(own, ddl.Span, ddl.Body, SchemaSearch.Caller, stands: false, inDmlTrigger: false);
+            return;
+        }
+
+        Module? module = definition switch
+        {
+            ProcedureStatementBody procedure => ModuleReader.Procedure(procedure, span.File),
+            FunctionStatementBody function => ModuleReader.Function(function, span.File),
+            ViewStatementBody view => ModuleReader.View(view, span.File),
+            TriggerStatementBody trigger => ModuleReader.Trigger(trigger, span.File),
+            _ => null,
+        };
+        if (module is null || Held.Contains(module.Span))
+            return;
+        OwnRowsetFunctions.Settle(module, model);
+        inStrings.Add(module);
+        OtherDefinition(module, model.Triggers.Select(NodeIds.Of));
+    }
+
+    /// <summary>
+    /// The default or the rule that a procedure of the server's gives a column or a type: whoever then writes the table or makes a value of the type has it. It surely has it where a script always binds it
+    /// and no other statement binds or takes away one.
+    /// </summary>
+    private void Bound()
+    {
+        List<(BoundName Bound, bool Runs)> each =
+        [
+            .. scripts.SelectMany(s => s.Names.Bound.Select(b => (b, !s.Statement.IsDeployed && b.Name is { IsDynamic: false } && s.Statement.Statements.Statements[0] is ExecuteStatement))),
+            .. bodies.SelectMany(b => b.Names.Bound.Select(one => (one, false))),
+        ];
+        foreach (var (one, runs) in each)
+        {
+            if (one.Name is not { } name)
+                continue;
+            foreach (var to in one.To.Objects)
+            {
+                var isOnly = each.Count(e => e.Bound.To.Objects.Contains(to)) == 1;
+                bodies.Add(new ReadBody(NodeIds.Of(to), runs && isOnly && one.To.IsSure, new WrittenNames([name], [])));
+            }
+        }
+    }
+
+    /// <summary>What the source's event notifications send a message for, and where to.</summary>
+    private EventNotifications Notifications()
+    {
+        IEnumerable<(StatementList Statements, SourceSpan Span)> each =
+        [
+            .. kept.Statements.Select(s => (s.Statements, s.Span)),
+            .. texts.Select(t => (t.Statements, t.Span)),
+            .. ran.Where(r => !r.InBody && r.Text is { Database: null, IsDefinition: false }).Select(r => (r.Text.Statements, r.Span)),
+        ];
+        return new EventNotifications(model, names, each.Select(e => e.Statements), () => RunsStrings);
     }
 
     // ---- What the names of every body say before any is followed ----

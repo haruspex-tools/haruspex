@@ -15,14 +15,22 @@ internal sealed class OwnNames
 
     /// <summary>Reads <paramref name="fragment"/>.</summary>
     /// <param name="fragment">A body's statements; anything else makes nothing.</param>
-    public OwnNames(TSqlFragment fragment)
+    /// <param name="before">What whoever runs the statements has made already (<see cref="ForText"/>).</param>
+    public OwnNames(TSqlFragment fragment, IReadOnlySet<string>? before = null)
     {
         // A GOTO may jump over what makes a name, and SET NOEXEC ON or SET FMTONLY ON passes over it (observed: A_body_that_makes_a_temporary_table_may_still_read_its_callers).
         var skips = new SkipFinder();
         fragment.Accept(skips);
         if (!skips.Found && fragment is StatementList { Statements: var statements })
-            Run(statements, []);
+            Run(statements, [.. before ?? (HashSet<string>)[]]);
     }
+
+    /// <summary>What SQL that is run from a string at <paramref name="statement"/> has from the body that runs it: its temporary tables, and its cursors that are surely <c>GLOBAL</c> (observed: 16916 for a local one).</summary>
+    /// <param name="statement">The innermost statement that runs it.</param>
+    public HashSet<string> ForText(TSqlStatement? statement) =>
+        statement is not null && at.TryGetValue(statement, out var made)
+            ? [.. made.Where(n => !n.StartsWith(Local, StringComparison.Ordinal) && !n.StartsWith(Unsaid, StringComparison.Ordinal))]
+            : [];
 
     /// <summary>Whether the temporary table <paramref name="name"/> is the body's own at <paramref name="statement"/>.</summary>
     /// <param name="name">Its name, with its <c>#</c>. One in another case may be another table, so it isn't taken for it.</param>

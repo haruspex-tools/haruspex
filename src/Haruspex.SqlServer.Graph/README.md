@@ -58,6 +58,19 @@ What a module's body adds to an object, such as a key by `ALTER TABLE`, stays on
 | a synonym | whoever uses it has an edge to it and one to its target, `through` the synonym |
 | a write to a view or an inline function | an edge to it and one to each table under it, `possible` where there are several or an `INSTEAD OF` trigger covers the event |
 
+| an event notification | whatever raises the event `writes` a message to the service's queue, which `executes` its procedure. Where the source doesn't have the service, or may change it, there is an entry too |
+
+## What a string holds
+
+SQL that is run from literals, by `EXEC (…)` or `sp_executesql`, is read as any other, at any depth, and each site says `dynamic`. Its names are the caller's, and after a `USE` or in
+`EXEC other.sys.sp_executesql` they are the other database's. What it declares, such as a key, is its table's, and `possible`. A module that it defines is read too.
+
+The server's own procedures and functions that take a name, such as `sp_rename`, `sp_recompile` and `OBJECT_ID`, name what their argument says. `SystemProcedureNames` and `NamingFunctions` list them, and
+one that isn't listed has an entry. Any other string that is the name of an object here gives a `possible` edge with `in` `string`, since it may be data: one with its schema anywhere, and one without where the
+statement reads the system's views.
+
+Why is in [decision 0307](../../docs/decisions/0307-sql-in-a-string-is-read-where-it-is-run.md).
+
 ## What another database's code does here
 
 Where the project refers to another database's project or package, that database's own graph is built and followed: from the procedure that a body calls, the view it reads or the table it writes, through what
@@ -89,17 +102,17 @@ A call that goes on to a third database is followed where this project holds tha
 | `clr-body` | `any` | The code of the module or the type is in an assembly |
 | `type-method` | `any` | A method or a property of a value, whose type may be a CLR one |
 | `no-body` | `any` | The source lists the module without its text |
-| `defined-twice` | `any` | Another statement defines, changes or drops the object too, so the definition that stands may not be the one that was read. The edges of the one that was read are `possible`. Where every other definition is in a script and nothing runs SQL from a string, each is read too, with `possible` edges, and there is no entry |
+| `defined-twice` | `any` | Another statement defines, changes or drops the object too, so the definition that stands may not be the one that was read. The edges of the one that was read are `possible`. Where every other definition is in a script or in a string that is read, and no string is run that isn't, each is read too, with `possible` edges, and there is no entry |
 | `procedure-number` | `any` | A number of a numbered procedure other than the first, which isn't read |
 | `statement-not-handled` | `any` | A kind of statement or table source that no rule reads |
 | `name-not-handled` | `any` | A name that no rule reads |
-| `dynamic-sql` | `any` | SQL that is run from a string |
+| `dynamic-sql` | `any` | SQL that is run from a string and isn't known: a variable is in it, or it doesn't parse |
 | `procedure-variable` | `any` | `EXEC @name` |
-| `system-procedure` | `any` | A procedure that may be the server's own, and act on what its arguments name. Where the project has one of the name, the edge to it is `possible` |
-| `function-takes-name` | `any` | A function that takes an object's name or SQL as a string |
+| `system-procedure` | `any` | A procedure that may be the server's own and isn't listed, or an argument that gives no name to read. Where the project has one of the name, the edge to it is `possible` |
+| `function-takes-name` | `any` | A function that takes an object's name or SQL as a string, which isn't listed or whose argument isn't a literal |
 | `runs-elsewhere` | `any` | A call or a query that another database or server runs, whose code may name this database, where the project doesn't hold that code or can't read all that it leads to |
 | `reads-elsewhere` | `outside` | Rows read from outside the database, by a source that runs nothing here. `OPENDATASOURCE` may name this server, and no edge says what it then reads |
-| `service-broker` | `any` | A Service Broker statement, which may start a queue's procedure |
+| `service-broker` | `any` | A Service Broker statement, or an event that one is notified of, which may start a procedure that the source doesn't show |
 | `partition-function` | `any` | A change to a partition function or scheme, which changes each table on it |
 
 Why there are three scopes is in [decision 0280](../../docs/decisions/0280-the-graph-says-how-far-each-doubt-goes.md).
@@ -113,6 +126,8 @@ Why there are three scopes is in [decision 0280](../../docs/decisions/0280-the-g
 
 ## What it deliberately doesn't do
 
-A name inside a string isn't followed yet, and neither is what deployment scripts and query files do. **So no edge to an object isn't yet "nothing uses it"**, and no command writes the graph until it is.
+A notification on the server may be for trace events, which no statement shows: the statement that makes one has the entry. A body in another database that adds a key to a table of this one gives the table no edge.
 
-How haruspex works, layer by layer, is in [the guide](../../docs/internals/README.md). Tested in `ObjectGraphTests`, and over every fixture in `GraphSnapshotTests`.
+What deployment scripts and query files do isn't followed yet. **So no edge to an object isn't yet "nothing uses it"**, and no command writes the graph until it is.
+
+How haruspex works, layer by layer, is in [the guide](../../docs/internals/README.md). Tested in `ObjectGraphTests` and `StringEdgeTests`, and over every fixture in `GraphSnapshotTests`.

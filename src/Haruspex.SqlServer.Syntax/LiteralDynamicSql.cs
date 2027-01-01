@@ -27,9 +27,35 @@ public static partial class LiteralDynamicSql
     {
         if (Run(statement) is not { } run || Literals(run, surely ? NameComparison.Folds : SystemNames.May) is not { Count: > 0 } literals)
             return null;
-        var first = literals[0];
-        var quote = first is StringLiteral { IsNational: true } ? 2 : 1;
-        return Parsed(string.Concat(literals.Select(TextOf)), first.StartOffset + quote, first.StartLine, first.StartColumn + quote);
+        return ParsedFrom(literals);
+    }
+
+    /// <summary>The batches that <paramref name="literals"/> hold together, parsed and placed in the file that they are in; null when they don't parse.</summary>
+    /// <param name="literals">The literals that the SQL is written as, in order; at least one.</param>
+    public static TSqlScript? ParsedFrom(IReadOnlyList<Literal> literals)
+    {
+        ArgumentNullException.ThrowIfNull(literals);
+        var (offset, line, column) = Start(literals[0]);
+        return Parsed(string.Concat(literals.Select(TextOf)), offset, line, column);
+    }
+
+    /// <summary>The parameters that the second argument of <c>sp_executesql</c> declares, placed in the file that it is in; null when it doesn't parse.</summary>
+    /// <param name="literal">The argument.</param>
+    public static IReadOnlyList<ProcedureParameter>? Parameters(Literal literal)
+    {
+        ArgumentNullException.ThrowIfNull(literal);
+        const string Before = "CREATE PROCEDURE p ";
+        var (offset, line, column) = Start(literal);
+        return Parsed($"{Before}{TextOf(literal)}\nAS RETURN", offset - Before.Length, line, column - Before.Length) is { Batches: [{ Statements: [CreateProcedureStatement { StatementList.Statements.Count: 1 } procedure] }] }
+            ? [.. procedure.Parameters]
+            : null;
+    }
+
+    /// <summary>Where the first character that a literal holds is.</summary>
+    private static (int Offset, int Line, int Column) Start(Literal literal)
+    {
+        var quote = literal is StringLiteral { IsNational: true } ? 2 : 1;
+        return (literal.StartOffset + quote, literal.StartLine, literal.StartColumn + quote);
     }
 
     /// <summary>The text <paramref name="statement"/> runs as dynamic SQL where it is written as literals, whether or not it parses; null for any other.</summary>

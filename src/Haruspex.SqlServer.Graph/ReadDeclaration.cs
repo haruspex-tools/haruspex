@@ -11,5 +11,5 @@ namespace Haruspex.SqlServer.Graph;
 internal sealed record ReadDeclaration(Declaration What, string Id, ObjectName Name, bool Stands)
 {
     /// <summary>Where its names are given, and looked for: in the schema of whoever runs the script, which isn't known.</summary>
-    public NamePlace Place => new(What.From.Span, SchemaSearch.Caller);
+    public NamePlace Place => new(What.From.Span, SchemaSearch.Caller) { IsDynamic = What.IsDynamic };
 }

@@ -38,7 +38,8 @@ internal sealed class EdgeList
     public void Add(ReadBody body, WrittenName name, string to, bool isSure, GraphEdgeKind? kind = null, string? shared = null, string? through = null, bool isWritten = false) =>
         Add(body.Id, kind ?? Kind(name.Use), to, name.Statement, new GraphSite(NodeList.Place(name.At), isSure && body.Stands)
         {
-            In = shared,
+            In = shared ?? (name.IsString ? "string" : null),
+            IsDynamic = name.IsDynamic,
             Through = through,
             Operations = shared is null && (kind ?? GraphEdgeKind.Writes) == GraphEdgeKind.Writes ? Operations(name.Operations) : [],
             Searched = through is null || isWritten ? name.Meaning.Searched : null,
@@ -62,7 +63,7 @@ internal sealed class EdgeList
             edges[key] = sites = [];
 
         // What each operation sets off is a site of its own, since a reader follows one by its operations.
-        var use = new SiteKey(statement, site.In, site.Through, string.Join(' ', site.On.Concat(site.In is null ? [] : site.Operations).Select(o => (int)o)), site.InsteadOf, site.IsSure);
+        var use = new SiteKey(statement, site.In, site.Through, string.Join(' ', site.On.Concat(site.In is null ? [] : site.Operations).Select(o => (int)o)), site.InsteadOf, site.IsDynamic, site.IsSure);
         sites[use] = sites.TryGetValue(use, out var held) ? Joined(held, site) : site;
     }
 
@@ -122,5 +123,5 @@ internal sealed class EdgeList
     ];
 
     /// <summary>What sets one site of an edge apart from another.</summary>
-    private readonly record struct SiteKey(SourceLocation Statement, string? In, string? Through, string Operations, bool? InsteadOf, bool IsSure);
+    private readonly record struct SiteKey(SourceLocation Statement, string? In, string? Through, string Operations, bool? InsteadOf, bool IsDynamic, bool IsSure);
 }

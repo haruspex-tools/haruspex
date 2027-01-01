@@ -53,7 +53,8 @@ Console.WriteLine(GraphJsonWriter.Write(graph));
 | `to` | an edge | The id of the object it is done to |
 | `sites` | an edge | Each statement that does it, at the first place that names the object. A statement that surely does one thing and may do more has two |
 | `certainty` | a site | `sure`, or `possible` where it may be another object |
-| `in` | a site, an entry | In a site, what the two share where it isn't the object's name (`temporary-table`, `temporary-procedure` or `cursor`), or what sets it off where no statement does it: `trigger`, `ddl-trigger`, `foreign-key`, `edge-constraint`, `history`, `indexed-view` or `security-policy`. In an entry, the id of the object that has the doubt |
+| `in` | a site, an entry | In a site, what the two share where it isn't the object's name (`temporary-table`, `temporary-procedure` or `cursor`), or what sets it off where no statement does it: `trigger`, `ddl-trigger`, `event-notification`, `foreign-key`, `edge-constraint`, `history`, `indexed-view` or `security-policy`. It is `string` where only a string has the object's name, which may be data. In an entry, the id of the object that has the doubt |
+| `dynamic` | a site | `true` where the statement is in SQL that is run from a string; left out otherwise |
 | `on` | a site | The operations on the object it is `from` that set it off, of those `operations` has |
 | `through` | a site | The id of the synonym, view, function or table that the statement names, or of any object of another database, where it reaches this object through that |
 | `insteadOf` | a site of `fires` | For a table's or a view's trigger, whether it runs in place of the write |

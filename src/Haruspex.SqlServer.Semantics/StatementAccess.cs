@@ -215,7 +215,11 @@ internal static class StatementAccess
         Caller<AlterServiceStatement>("names a queue", (n, s) => n.Object(s.QueueName, NameUse.References, mayBeOfAnotherKind: true)),
         Caller<CreateMessageTypeStatement>("may name an XML schema collection", (n, s) => n.XmlSchemaCollection(s.XmlSchemaCollectionName, NameUse.References)),
         Caller<AlterMessageTypeStatement>("may name an XML schema collection", (n, s) => n.XmlSchemaCollection(s.XmlSchemaCollectionName, NameUse.References)),
-        Caller<CreateEventNotificationStatement>("may name a queue", (n, s) => n.Object(s.Scope?.QueueName, NameUse.References, mayBeOfAnotherKind: true)),
+        Caller<CreateEventNotificationStatement>("may name a queue, and sends a message to one for each event", (n, s) =>
+        {
+            n.Object(s.Scope?.QueueName, NameUse.References, mayBeOfAnotherKind: true);
+            n.Unfollowed(UnfollowedReason.ServiceBroker, "CREATE EVENT NOTIFICATION", s);
+        }),
         .. Broker(
             (typeof(BeginDialogStatement), "BEGIN DIALOG"), (typeof(SendStatement), "SEND"), (typeof(EndConversationStatement), "END CONVERSATION"),
             (typeof(MoveConversationStatement), "MOVE CONVERSATION"), (typeof(BeginConversationTimerStatement), "BEGIN CONVERSATION TIMER")),
@@ -288,7 +292,7 @@ internal static class StatementAccess
         Module<ChangeTableChangesTableReference>("reads a table's changes", (n, s) => n.Object(s.Target, NameUse.Reads)),
         Module<ChangeTableVersionTableReference>("reads a table's changes", (n, s) => n.Object(s.Target, NameUse.Reads)),
         Module<OpenXmlTableReference>("may take its columns from a table", (n, s) => n.Object(s.TableName, NameUse.References, allColumns: true)),
-        Module<BuiltInFunctionTableReference>("runs one of the server's functions", (n, s) => n.BuiltIn(s.Name)),
+        Module<BuiltInFunctionTableReference>("runs one of the server's functions", (n, s) => n.BuiltIn(s.Name, s.Parameters)),
         Module<GlobalFunctionTableReference>("runs one of the server's functions, or below the level that has it another of its name", (n, s) => n.Source(s, s.Name)),
         Module<OpenJsonTableReference>("runs one of the server's functions, or below the level that has it another of its name", (n, s) => n.Source(s, null)),
         Module<OpenQueryTableReference>("runs a query on another server", (n, s) => n.Unfollowed(UnfollowedReason.RunsElsewhere, "OPENQUERY", s, s.LinkedServer)),

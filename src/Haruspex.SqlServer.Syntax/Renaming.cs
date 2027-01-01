@@ -144,9 +144,9 @@ public sealed record Renaming(RedefiningStatement Statement, EquatableArray<stri
             // A name without quotation marks, and one in double quotes, is passed as its text (observed: Sp_rename_reads_an_argument_without_quotation_marks).
             arguments[place] = given[i].ParameterValue switch
             {
-                NullLiteral or DefaultLiteral or null => new CallArgument(null, true),
-                StringLiteral or IdentifierLiteral or IntegerLiteral => new CallArgument(((Literal)given[i].ParameterValue).Value, false),
-                _ => new CallArgument(null, false),
+                NullLiteral or DefaultLiteral or null => new CallArgument(null, true, given[i].ParameterValue),
+                StringLiteral or IdentifierLiteral or IntegerLiteral => new CallArgument(((Literal)given[i].ParameterValue).Value, false, given[i].ParameterValue),
+                _ => new CallArgument(null, false, given[i].ParameterValue),
             };
         }
 

@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Haruspex.Tests" />
+    <InternalsVisibleTo Include="Haruspex.DifferentialTests" />
   </ItemGroup>
   <ItemGroup>
     <!-- Each proven collation's fold, observed from the server (CollationFold, CollationFoldGridTests). -->

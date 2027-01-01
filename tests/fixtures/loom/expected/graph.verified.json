@@ -318,19 +318,6 @@
       ]
     }
   ],
-  "unresolved": [
-    {
-      "in": "object:loom.read_card",
-      "at": "procedures/read_card.sql:3:6",
-      "reason": "system-procedure",
-      "scope": "any"
-    },
-    {
-      "in": "object:loom.read_card",
-      "at": "procedures/read_card.sql:14:6",
-      "reason": "system-procedure",
-      "scope": "any"
-    }
-  ],
+  "unresolved": [],
   "unread": []
 }
