@@ -226,8 +226,10 @@ internal sealed partial class WrittenNamesFinder(
                 return;
             }
 
-            isSure = !ctes.Contains(NameMatch.Unsure);
-            if (place.InDmlTrigger && isSure && (NameComparison.Folds(one, "inserted") || NameComparison.Folds(one, "deleted")))
+            // A CTE named through a variable may be it. Neither that nor the trigger's own rows is an object.
+            var isNoCte = !ctes.Contains(NameMatch.Unsure);
+            isSure = isNoCte && !Ctes.Any(NameResolver.IsOpen);
+            if (place.InDmlTrigger && isNoCte && (NameComparison.Folds(one, "inserted") || NameComparison.Folds(one, "deleted")))
             {
                 Claim(name);
                 Add(new NameParts(null, null, null, one), name, NameUse.Reads, WriteOperations.None, new NameMeaning(MeaningKind.ChangedRows) { IsSure = true });
@@ -913,8 +915,8 @@ internal sealed partial class WrittenNamesFinder(
         targets.Add(target);
         if (target is NamedTableReference { SchemaObject: { } written })
             Claim(written);
-        var aim = DmlTarget.Of(target, from, with, Model.Names);
-        var source = DmlTarget.Source(target, from, Model.Names);
+        var aim = DmlTarget.Of(target, from, with, Model.Names, throughVariables: true);
+        var source = DmlTarget.Source(target, from, Model.Names, throughVariables: true);
         List<SchemaObjectFunctionTableReference> functions = [];
         var others = 0;
         var isFunction = source is SchemaObjectFunctionTableReference;

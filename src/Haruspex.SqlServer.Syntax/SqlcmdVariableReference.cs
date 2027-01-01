@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using Haruspex.SqlServer.Model;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -17,30 +20,91 @@ namespace Haruspex.SqlServer.Syntax;
 public static partial class SqlcmdVariableReference
 {
     /// <summary>
-    /// What a reference to a SQLCMD variable that no <c>:setvar</c> before it sets is read as: a name no object has, so that a
+    /// What a reference to a SQLCMD variable that no <c>:setvar</c> before it sets is read as begins with: a name no object has, so that a
     /// statement through one is found by its name afterwards by whoever reads the script. The deployment gives the value, and
     /// a project's <c>SqlCmdVariable</c> default is only a default, so the name isn't known.
     /// </summary>
-    public const string Unset = "haruspex_sqlcmd_variable_unset";
+    /// <remarks>
+    /// Each variable has a name of its own (<see cref="UnsetFor"/>), so that an object named through one isn't taken for an object named through another. Two variables may still
+    /// hold one value, and either may hold the name of an object that the source has, so that the names differ never says that the objects do.
+    /// </remarks>
+    public const string Unset = "haruspex_unset_";
 
     /// <summary>
-    /// What <c>$(DatabaseName)</c> is read as where <see cref="Unset"/> is read for any other: a deployment gives it the name of the database it deploys to, so a reader may know which one it is.
-    /// It holds <see cref="Unset"/>, so whoever looks for that finds both.
+    /// What <c>$(DatabaseName)</c> is read as: a deployment gives it the name of the database it deploys to, so a reader may know which one it is.
     /// </summary>
-    public const string UnsetDatabaseName = Unset + "_database";
+    public static string UnsetDatabaseName { get; } = UnsetFor(DatabaseName);
 
     private const string DatabaseName = "DatabaseName";
 
-    /// <summary>What a variable that nothing sets is read as: <see cref="Unset"/>, or <see cref="UnsetDatabaseName"/>.</summary>
+    /// <summary>The longest variable whose name is in what it is read as. One reading is then no longer than 30 characters, and several fit in the 128 that the server lets a name have.</summary>
+    private const int LongestShown = 12;
+
+    /// <summary>How much of its hash stands for a longer name, or one with a character that a name without brackets can't hold.</summary>
+    private const int HashLength = 12;
+
+    /// <summary>
+    /// What a variable that nothing sets is read as, the same for each way to write its name, since sqlcmd ignores case: <c>haruspex_unset_6_REGION</c> for <c>$(Region)</c>. The
+    /// name's length says where it ends, so that <c>$(Log)_old</c> isn't read as <c>$(Log_old)</c> is.
+    /// </summary>
     /// <param name="variable">The variable's name.</param>
-    public static string UnsetFor(string variable) => IsDatabaseName($"$({variable})") ? UnsetDatabaseName : Unset;
+    public static string UnsetFor(string variable)
+    {
+        ArgumentNullException.ThrowIfNull(variable);
+        var name = variable.ToUpperInvariant();
+        return name.Length <= LongestShown && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')
+            ? string.Create(CultureInfo.InvariantCulture, $"{Unset}{name.Length}_{name}")
+            : $"{Unset}h_{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(name)))[..HashLength]}";
+    }
 
     /// <summary>Whether a text is what a variable that nothing sets is read as, and nothing else.</summary>
     /// <param name="text">The text.</param>
     public static bool IsUnset(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return text.Equals(Unset, StringComparison.OrdinalIgnoreCase) || text.Equals(UnsetDatabaseName, StringComparison.OrdinalIgnoreCase);
+        return UnsetAt(text, 0) is { } unset && unset.Length == text.Length;
+    }
+
+    /// <summary>Whether a text holds what a variable that nothing sets is read as.</summary>
+    /// <param name="text">The text.</param>
+    public static bool HoldsUnset(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Contains(Unset, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// A name with a reference again for each variable that nothing sets, for whoever finds by <see cref="IsIn(string)"/> a name that may be another's. A variable whose name isn't
+    /// in what it is read as gets what is there.
+    /// </summary>
+    /// <param name="name">The name, as a deployment script's is read.</param>
+    public static string AsReference(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var written = new StringBuilder();
+        var from = 0;
+        for (var at = Next(0); at >= 0; at = Next(at + 1))
+        {
+            if (UnsetAt(name, at) is not { } unset)
+                continue;
+            written.Append(name, from, at - from).Append("$(").Append(unset.Variable).Append(')');
+            from = at + unset.Length;
+            at = from - 1;
+        }
+
+        return written.Append(name, from, name.Length - from).ToString();
+
+        int Next(int start) => name.IndexOf(Unset, start, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The variable, as it is read, that starts at <paramref name="start"/>, and how long that is; null where none does.</summary>
+    private static (string Variable, int Length)? UnsetAt(string text, int start)
+    {
+        if (UnsetStart().Match(text, start) is not { Success: true } match)
+            return null;
+        var length = match.Groups["length"] is { Success: true } shown ? int.Parse(shown.Value, CultureInfo.InvariantCulture) : HashLength;
+        var end = match.Index + match.Length + length;
+        return end <= text.Length ? (text[(end - length)..end], end - start) : null;
     }
 
     /// <summary>Whether a name is <c>$(DatabaseName)</c> and nothing else, as written or as a deployment script's is read.</summary>
@@ -114,6 +178,9 @@ public static partial class SqlcmdVariableReference
         ArgumentNullException.ThrowIfNull(text);
         return Anchored().Match(text, start);
     }
+
+    [GeneratedRegex(@"\G" + Unset + "(?:(?<length>[0-9]{1,2})|h)_", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex UnsetStart();
 
     [GeneratedRegex("""\$\((?<name>[^\s"()$]+)\)""", RegexOptions.CultureInvariant)]
     private static partial Regex Anywhere();

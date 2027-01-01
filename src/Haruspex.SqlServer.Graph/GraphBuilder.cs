@@ -35,6 +35,9 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     private readonly List<(ReadBody Body, StatementList Statements, SourceSpan Span, bool IsDynamic)> texts = [];
     private UnwrittenEdges? unwritten;
 
+    // The triggers that another definition may replace (Replaced).
+    private readonly HashSet<string> replaced = new(StringComparer.Ordinal);
+
     // What bodies make and share by name, and which bodies do.
     private readonly List<(MeaningKind Kind, string Name, string By)> shared = [];
 
@@ -151,13 +154,14 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
         List<Trigger> triggers = [.. model.Triggers, .. model.TriggersThroughVariable, .. inStrings.OfType<Trigger>()];
         foreach (var trigger in triggers)
             Parent(trigger);
+        Replaced(triggers);
         foreach (var body in bodies)
         {
             foreach (var name in body.Names.Names)
                 Named(body, name);
         }
 
-        unwritten = new UnwrittenEdges(model, names, edges, bodies.ToLookup(b => b.Id, StringComparer.Ordinal), DdlTriggers, t => !IsInString(t.Span), Notifications());
+        unwritten = new UnwrittenEdges(model, names, edges, bodies.ToLookup(b => b.Id, StringComparer.Ordinal), DdlTriggers, t => !IsInString(t.Span) && !replaced.Contains(IdOf(t)), Notifications());
         unwritten.Declared(declared);
         foreach (var trigger in triggers)
             unwritten.Trigger(trigger, Stands(trigger));
@@ -539,7 +543,54 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     }
 
     /// <summary>Whether a trigger is surely there. The model has each that a string makes, since it may be there, and the string may never run.</summary>
-    private bool Stands(Trigger trigger) => !model.TriggersThroughVariable.Contains(trigger) && !IsInString(trigger.Span);
+    private bool Stands(Trigger trigger) => !model.TriggersThroughVariable.Contains(trigger) && !IsInString(trigger.Span) && !replaced.Contains(NodeIds.Of(trigger));
+
+    private static string IdOf(DdlTrigger trigger) => NodeIds.Of(trigger.OnServer ? WantedSet.ServerTriggers : WantedSet.DatabaseTriggers, trigger.Name);
+
+    /// <summary>
+    /// Finds each trigger that may have another definition under a name that isn't its own as written: one named through a SQLCMD variable, or one in a script that can't be read.
+    /// What it does is then possible, as it is for a procedure, whose <see cref="Redefinition"/> says so.
+    /// </summary>
+    private void Replaced(IReadOnlyCollection<Trigger> triggers)
+    {
+        foreach (var trigger in triggers)
+        {
+            if (model.UnreadScripts.Any(u => u.MayName(trigger.Name, model.Names))
+                || triggers.Any(t => MayBeOne(t.Name.Schema, trigger.Name.Schema) && MayBeOne(t.Name.Name, trigger.Name.Name) && IsThroughVariable(NodeIds.Of(t), NodeIds.Of(trigger))))
+            {
+                Is(NodeIds.Of(trigger), trigger.Span);
+            }
+        }
+
+        foreach (var trigger in DdlTriggers)
+        {
+            if (model.UnreadScripts.Any(u => u.MayCreateTriggers && u.MayName(new ObjectName("", trigger.Name), model.Names))
+                || DdlTriggers.Any(t => t.OnServer == trigger.OnServer && MayBeOne(t.Name, trigger.Name) && IsThroughVariable(IdOf(t), IdOf(trigger))))
+            {
+                Is(IdOf(trigger), trigger.Span);
+            }
+        }
+
+        for (var i = 0; i < bodies.Count; i++)
+            bodies[i] = Doubted(bodies[i]);
+        for (var i = 0; i < texts.Count; i++)
+            texts[i] = texts[i] with { Body = Doubted(texts[i].Body) };
+
+        // Two that are written alike are two definitions of one object, which are read as such.
+        static bool IsThroughVariable(string one, string other) => one != other && (HoldsVariable(one) || HoldsVariable(other));
+
+        static bool HoldsVariable(string id) => SqlcmdVariableReference.IsIn(SqlcmdVariableReference.AsReference(id));
+
+        bool MayBeOne(string one, string other) => SqlcmdVariableReference.MayBe(SqlcmdVariableReference.AsReference(one), SqlcmdVariableReference.AsReference(other), model.Names);
+
+        void Is(string id, SourceSpan span)
+        {
+            if (replaced.Add(id))
+                Entry(id, span, UnresolvedReasons.DefinedTwice);
+        }
+
+        ReadBody Doubted(ReadBody body) => body.Stands && replaced.Contains(body.Id) ? body with { Stands = false } : body;
+    }
 
     private bool IsInString(SourceSpan definition) =>
         ran.Any(r => r.Span.File == definition.File && r.Text.Definitions.Any(d => r.Span.At(d.StartLine, d.StartColumn) == definition.Start));

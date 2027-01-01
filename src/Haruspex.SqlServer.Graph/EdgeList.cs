@@ -2,6 +2,7 @@ using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.GraphDocument;
 using Haruspex.SqlServer.Semantics;
+using Haruspex.SqlServer.Syntax;
 
 namespace Haruspex.SqlServer.Graph;
 
@@ -58,6 +59,9 @@ internal sealed class EdgeList
     /// <param name="site">The site.</param>
     public void Add(string from, GraphEdgeKind kind, string to, SourceLocation statement, GraphSite site)
     {
+        // An object that a deployment script names through a variable may have the name of any other, which then has another definition.
+        if (site.IsSure && (SqlcmdVariableReference.HoldsUnset(from) || SqlcmdVariableReference.HoldsUnset(to)))
+            site = site with { IsSure = false };
         var key = (from, kind, to);
         if (!edges.TryGetValue(key, out var sites))
             edges[key] = sites = [];

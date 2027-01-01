@@ -4,6 +4,7 @@ using Haruspex.SqlServer.Graph;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Sources;
 using Haruspex.SqlServer.Sources.Projects;
+using Haruspex.SqlServer.Syntax;
 
 namespace Haruspex.Tests.Graph;
 
@@ -217,6 +218,99 @@ public sealed class ScriptEdgeTests
 
         QueryFile Query(string path) => Assert.IsType<Succeeded<QueryFile>>(QueryFileReader.Read(Path.Combine(dir.Path, path), path)).Value;
     }
+
+    // An insert into the hive sets off nothing that has to do with the frame, unless the two variables hold one name.
+    [Fact]
+    public void Two_objects_that_a_deployment_script_names_through_two_variables_are_two_nodes()
+    {
+        var graph = Project("CREATE TRIGGER apiary.[$(First)] ON apiary.hive AFTER INSERT AS DELETE apiary.hive;\nGO\nCREATE SYNONYM apiary.[$(Second)] FOR apiary.frame;");
+
+        var first = Named(graph, "First");
+        var second = Named(graph, "Second");
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal(("trigger", "synonym"), (first.Kind, second.Kind));
+        Assert.Contains($"apiary.hive fires {first.Name}? in trigger on insert", GraphText.Lines(graph));
+        Assert.Contains($"{second.Name} references apiary.frame?", GraphText.Lines(graph));
+    }
+
+    // Each may have the other's name, or that of an object of the project's, and then another definition.
+    [Theory]
+    [InlineData("CREATE SYNONYM apiary.[$(First)] FOR apiary.hive;")]
+    [InlineData("CREATE SYNONYM apiary.[$(First)] FOR apiary.hive;\nGO\nCREATE SYNONYM apiary.[$(Second)] FOR apiary.frame;")]
+    [InlineData("CREATE SYNONYM [$(First)].nest FOR apiary.hive;\nGO\nCREATE SYNONYM [$(Second)].nest FOR apiary.frame;")]
+    [InlineData("CREATE TRIGGER apiary.[$(First)] ON apiary.hive AFTER INSERT AS DELETE apiary.hive;\nGO\nCREATE TRIGGER apiary.[$(Second)] ON apiary.frame AFTER INSERT AS DELETE apiary.frame;")]
+    [InlineData("CREATE TRIGGER [$(First)] ON DATABASE FOR CREATE_TABLE AS DELETE apiary.hive;\nGO\nCREATE TABLE apiary.comb (id int);")]
+    public void No_edge_of_an_object_named_through_a_variable_is_sure(string sql)
+    {
+        var graph = Project(sql);
+
+        var unset = graph.Edges.Where(e => (e.From + e.To).Contains(SqlcmdVariableReference.Unset, StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(unset);
+        Assert.All(unset.SelectMany(e => e.Sites), s => Assert.False(s.IsSure));
+    }
+
+    // A name without a schema may be one of the script's own, and through another variable it surely isn't.
+    [Theory]
+    [InlineData("WITH [$(First)] AS (SELECT id FROM apiary.hive) DELETE [$(FIRST)];", true)]
+    [InlineData("WITH [$(First)] AS (SELECT id FROM apiary.hive) DELETE [$(Second)];", false)]
+    [InlineData("UPDATE [$(Second)] SET yard = N'x' FROM apiary.hive AS [$(First)];", false)]
+    public void A_name_through_another_variable_is_not_surely_the_scripts_own(string sql, bool isOwn)
+    {
+        var lines = GraphText.From(Project(sql), "script:after.sql");
+
+        Assert.Equal(isOwn, lines.Any(l => l.Contains(" writes ", StringComparison.Ordinal) && !l.EndsWith('?')));
+        Assert.Equal(!isOwn, lines.Any(l => l.StartsWith("! ", StringComparison.Ordinal) && l.Contains(" any", StringComparison.Ordinal)));
+    }
+
+    // The variable may hold the name, which is then the script's own, or another.
+    [Theory]
+    [InlineData("WITH [$(First)] AS (SELECT id FROM apiary.frame) DELETE hive;", "writes (delete) apiary.frame?")]
+    [InlineData("DELETE hive FROM apiary.frame AS [$(First)];", "writes (delete) apiary.frame?")]
+    [InlineData("WITH nest AS (SELECT id FROM apiary.frame) DELETE [$(First)];", "writes (delete) apiary.frame?")]
+    [InlineData("WITH [$(First)] AS (SELECT id FROM apiary.hive) DELETE [$(Second)];", "writes (delete) apiary.hive?")]
+    [InlineData("WITH [$(First)] AS (SELECT id FROM apiary.frame) INSERT apiary.frame (id) SELECT id FROM dwelling;", "reads dbo.dwelling?")]
+    public void A_name_beside_one_through_a_variable_may_be_it(string sql, string edge)
+    {
+        var graph = Project(sql, "CREATE TABLE dbo.dwelling (id int);\nGO\nCREATE TABLE dbo.hive (id int);");
+
+        Assert.Contains("script:after.sql " + edge, GraphText.From(graph, "script:after.sql"));
+        Assert.DoesNotContain("script:after.sql writes (delete) dbo.hive", GraphText.From(graph, "script:after.sql"));
+    }
+
+    // The variable may hold the trigger's name, and the script's definition then stands.
+    [Theory]
+    [InlineData("ALTER TRIGGER dbo.[$(First)] ON apiary.hive AFTER DELETE AS DELETE apiary.frame;")]
+    [InlineData("DROP TRIGGER dbo.[$(First)];\nGO\nCREATE TRIGGER dbo.[$(First)] ON apiary.hive AFTER DELETE AS DELETE apiary.frame;")]
+    [InlineData("EXEC (N'ALTER TRIGGER dbo.[$(First)] ON apiary.hive AFTER DELETE AS DELETE apiary.frame;');")]
+    public void A_trigger_replaced_through_a_variable_surely_does_nothing(string sql) =>
+        Possible(Project(sql, "CREATE TABLE dbo.diary (id int);\nGO\nCREATE TRIGGER dbo.smoke ON dbo.diary AFTER INSERT AS DELETE dbo.diary;"), "object:dbo.smoke", "writes (delete) dbo.diary?");
+
+    [Theory]
+    [InlineData("ALTER TRIGGER [$(First)] ON DATABASE FOR CREATE_TABLE AS DELETE apiary.frame;")]
+    [InlineData("DROP TRIGGER [$(First)] ON DATABASE;\nGO\nCREATE TRIGGER [$(First)] ON DATABASE FOR CREATE_TABLE AS DELETE apiary.frame;")]
+    [InlineData("EXEC (N'ALTER TRIGGER [$(First)] ON DATABASE FOR CREATE_TABLE AS DELETE apiary.frame;');")]
+    public void A_trigger_on_the_database_replaced_through_a_variable_surely_does_nothing(string sql) =>
+        Possible(Project(sql, "CREATE TABLE dbo.diary (id int);\nGO\nCREATE TRIGGER smoke ON DATABASE FOR DROP_TABLE AS DELETE dbo.diary;"), "ddl-trigger:smoke", "writes (delete) dbo.diary?");
+
+    // What it names is the variable's CTE or the trigger's own rows, and no object.
+    [Fact]
+    public void A_trigger_s_own_rows_beside_a_cte_through_a_variable_are_no_object()
+    {
+        var graph = Project("PRINT 1;", "CREATE TRIGGER dbo.smoke ON apiary.frame AFTER INSERT AS WITH [$(First)] AS (SELECT id FROM apiary.frame) DELETE apiary.hive WHERE id IN (SELECT id FROM inserted);");
+
+        Assert.DoesNotContain(graph.Unresolved, u => u.In == "object:dbo.smoke");
+    }
+
+    private static void Possible(DependencyGraph graph, string trigger, string edge)
+    {
+        var lines = GraphText.From(graph, GraphText.Id(trigger));
+        Assert.Contains(lines, l => l.EndsWith($"smoke {edge}", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, l => l.EndsWith($"smoke {edge.TrimEnd('?')}", StringComparison.Ordinal));
+        Assert.Contains(graph.Unresolved, u => u.In == trigger && u.Reason == "defined-twice");
+    }
+
+    private static GraphNode Named(DependencyGraph graph, string variable) =>
+        Assert.Single(graph.Nodes, n => n.Id.Contains(SqlcmdVariableReference.UnsetFor(variable), StringComparison.Ordinal));
 
     private static DependencyGraph Of(params (string Path, string Sql)[] files) => ObjectGraph.Of(GraphText.Model([("schema.sql", Hives), .. files]));
 
