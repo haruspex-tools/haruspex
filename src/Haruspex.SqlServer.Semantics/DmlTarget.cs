@@ -97,7 +97,8 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
     /// <param name="from">The write's FROM, if it has one.</param>
     /// <param name="with">The write's CTEs, if it has any.</param>
     /// <param name="names">How the database compares names.</param>
-    public static DmlTarget Of(TableReference target, FromClause? from, WithCtesAndXmlNamespaces? with, NameComparison names)
+    /// <param name="throughVariables">Whether a name with a SQLCMD variable in it may be any other (<see cref="NameResolver.IsOpen"/>), as the values may make it.</param>
+    public static DmlTarget Of(TableReference target, FromClause? from, WithCtesAndXmlNamespaces? with, NameComparison names, bool throughVariables = false)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(names);
@@ -117,8 +118,8 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
         // The CTEs a name surely means, or else every one it may mean, and whether it may mean none of them.
         (List<CommonTableExpression> Ctes, bool OrNone) CtesNamed(string one)
         {
-            var same = ctes.Where(c => names.Compare(c.ExpressionName.Value, one) == NameMatch.Same).ToList();
-            return same.Count > 0 ? (same, false) : ([.. ctes.Where(c => names.Compare(c.ExpressionName.Value, one) == NameMatch.Unsure)], true);
+            var same = ctes.Where(c => Compare(c.ExpressionName.Value, one, names, throughVariables) == NameMatch.Same).ToList();
+            return same.Count > 0 ? (same, false) : ([.. ctes.Where(c => Compare(c.ExpressionName.Value, one, names, throughVariables) == NameMatch.Unsure)], true);
         }
 
         void ReadCtes(List<CommonTableExpression> named, HashSet<CommonTableExpression> seen)
@@ -151,13 +152,13 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
                     if (aliases && from is not null)
                     {
                         var sources = Sources(from.TableReferences).Where(s => !ReferenceEquals(s, named)).ToList();
-                        if (sources.FirstOrDefault(s => Alias(s) is { } alias && names.Compare(alias, one) == NameMatch.Same) is { } aliased)
+                        if (sources.FirstOrDefault(s => Alias(s) is { } alias && Compare(alias, one, names, throughVariables) == NameMatch.Same) is { } aliased)
                         {
                             Resolve(aliased, aliases: false, seen);
                             break;
                         }
 
-                        foreach (var mayBe in sources.Where(s => Alias(s) is { } alias && names.Compare(alias, one) == NameMatch.Unsure))
+                        foreach (var mayBe in sources.Where(s => Alias(s) is { } alias && Compare(alias, one, names, throughVariables) == NameMatch.Unsure))
                         {
                             isMaybeAlias = true;
                             Resolve(mayBe, aliases: false, seen);
@@ -268,12 +269,13 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
     /// <param name="target">The target as written.</param>
     /// <param name="from">The write's FROM, if it has one.</param>
     /// <param name="names">How the database compares names.</param>
-    public static TableReference? Source(TableReference target, FromClause? from, NameComparison names)
+    /// <param name="throughVariables">Whether a name with a SQLCMD variable in it may be any other, as for <see cref="Of"/>.</param>
+    public static TableReference? Source(TableReference target, FromClause? from, NameComparison names, bool throughVariables = false)
     {
         ArgumentNullException.ThrowIfNull(names);
         if (from is null || target is not NamedTableReference { SchemaObject: { SchemaIdentifier: null, DatabaseIdentifier: null, ServerIdentifier: null, BaseIdentifier.Value: var one } })
             return target;
-        var sources = Sources(from.TableReferences).Select(s => (Source: s, Match: Alias(s) is { } alias ? names.Compare(alias, one) : NameMatch.Different)).Where(s => s.Match != NameMatch.Different).ToList();
+        var sources = Sources(from.TableReferences).Select(s => (Source: s, Match: Alias(s) is { } alias ? Compare(alias, one, names, throughVariables) : NameMatch.Different)).Where(s => s.Match != NameMatch.Different).ToList();
         return sources switch
         {
             [] => target,
@@ -281,6 +283,9 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
             _ => null,
         };
     }
+
+    private static NameMatch Compare(string a, string b, NameComparison names, bool throughVariables) =>
+        names.Compare(a, b) is var match && match == NameMatch.Different && throughVariables && (NameResolver.IsOpen(a) || NameResolver.IsOpen(b)) ? NameMatch.Unsure : match;
 
     /// <summary>The name a write's target is known by in it: the alias it has there, or its own name without one; null where it has none, or which it is isn't sure.</summary>
     /// <param name="target">The target as written.</param>

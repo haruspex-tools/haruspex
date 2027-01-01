@@ -154,6 +154,37 @@ public class VariableNamesTests
         Assert.All(SqlProjectReader.Read(Path.Combine(folder.Path, "db.sqlproj")).Model.Views, v => Assert.NotNull(v.Redefinition));
     }
 
+    // Any value of a variable may be the name of the project's own synonym, and two variables may hold one value.
+    [Theory]
+    [InlineData("CREATE SYNONYM dbo.[$(First)] FOR dbo.tray;\nGO\nCREATE SYNONYM dbo.[$(Second)] FOR dbo.bin;", false)]
+    [InlineData("DROP SYNONYM dbo.[$(First)];\nGO\nCREATE SYNONYM dbo.[$(First)] FOR dbo.tray;", true)]
+    [InlineData("DROP SYNONYM dbo.[$(First)];\nGO\nCREATE SYNONYM dbo.[$(Second)] FOR dbo.tray;", true)]
+    [InlineData("DROP SYNONYM dbo.s;\nGO\nCREATE SYNONYM dbo.[$(First)] FOR dbo.tray;", true)]
+    [InlineData("DROP SYNONYM far.[$(First)];\nGO\nCREATE SYNONYM far.[$(First)] FOR dbo.tray;", false)]
+    [InlineData("EXEC (N'DROP SYNONYM dbo.[$(First)]; CREATE SYNONYM dbo.[$(Second)] FOR dbo.tray;');", true)]
+    public void A_deployment_script_s_synonyms_through_variables_stop_no_run_and_leave_only_a_synonym_in_doubt(string after, bool doubted)
+    {
+        var read = Deployed(after);
+
+        Assert.DoesNotContain(read.Diagnostics, d => d.Code == SourceCodes.DefinedTwice);
+        Assert.Equal(doubted, read.Model.Replaced(NameSet.Objects, new ObjectName("dbo", "s")) is not null);
+        Assert.Null(read.Model.Replaced(NameSet.Objects, new ObjectName("dbo", "bin")));
+    }
+
+    [Fact]
+    public void One_variable_s_synonym_for_two_targets_is_an_error_whatever_its_case() => Assert.Contains(
+        Deployed("CREATE SYNONYM dbo.[$(First)] FOR dbo.tray;\nGO\nCREATE SYNONYM dbo.[$(FIRST)] FOR dbo.bin;").Diagnostics,
+        d => d.Code == SourceCodes.DefinedTwice);
+
+    private static SqlProjectReadResult Deployed(string after)
+    {
+        using var folder = new TempDirectory();
+        folder.File("schema.sql", "CREATE TABLE dbo.bin (qty int);\nGO\nCREATE TABLE dbo.tray (qty nvarchar(9));\nGO\nCREATE SYNONYM dbo.s FOR dbo.bin;");
+        folder.File("after.sql", after);
+        folder.File("db.sqlproj", """<Project Sdk="Microsoft.Build.Sql/1.0.0"><ItemGroup><Build Remove="after.sql" /><PostDeploy Include="after.sql" /></ItemGroup></Project>""");
+        return SqlProjectReader.Read(Path.Combine(folder.Path, "db.sqlproj"));
+    }
+
     [Theory]
     [InlineData("[$(S)].bin.qty", "table")]
     [InlineData("$(S).bin.qty", "table")]

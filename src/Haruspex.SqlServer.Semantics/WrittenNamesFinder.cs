@@ -226,7 +226,7 @@ internal sealed partial class WrittenNamesFinder(
                 return;
             }
 
-            isSure = !ctes.Contains(NameMatch.Unsure);
+            isSure = !ctes.Contains(NameMatch.Unsure) && !Ctes.Any(NameResolver.IsOpen);
             if (place.InDmlTrigger && isSure && (NameComparison.Folds(one, "inserted") || NameComparison.Folds(one, "deleted")))
             {
                 Claim(name);
@@ -913,8 +913,8 @@ internal sealed partial class WrittenNamesFinder(
         targets.Add(target);
         if (target is NamedTableReference { SchemaObject: { } written })
             Claim(written);
-        var aim = DmlTarget.Of(target, from, with, Model.Names);
-        var source = DmlTarget.Source(target, from, Model.Names);
+        var aim = DmlTarget.Of(target, from, with, Model.Names, throughVariables: true);
+        var source = DmlTarget.Source(target, from, Model.Names, throughVariables: true);
         List<SchemaObjectFunctionTableReference> functions = [];
         var others = 0;
         var isFunction = source is SchemaObjectFunctionTableReference;

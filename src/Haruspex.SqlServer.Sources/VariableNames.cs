@@ -127,6 +127,9 @@ internal sealed class VariableNames
         ArgumentNullException.ThrowIfNull(named);
         ArgumentNullException.ThrowIfNull(schemas);
         ArgumentNullException.ThrowIfNull(unread);
+
+        // A deployment script's are read with a name of its own for each variable. Found by the variable, each may be of any object here.
+        found = [.. found.Select(AsReferences)];
         foreach (var change in found)
             yield return change;
 
@@ -167,7 +170,12 @@ internal sealed class VariableNames
         foreach (var change in WithoutSchema([.. found, .. changes], objects, names, schemas, unread, comparison))
             yield return change;
 
-        bool MayBe(NameChange change, NameSet space, SchemaObject target) => change.At != target.Span.Start && MayBeOf(change, space, target.Name, comparison);
+        bool MayBe(NameChange change, NameSet space, SchemaObject target) => change.At != target.Span.Start && MayBeOf(change, space, target.Name, comparison) && !IsOfAnotherKind(change, target);
+
+        // Through a variable, a deployment script's DROP SYNONYM may name every synonym, and no table.
+        static bool IsOfAnotherKind(NameChange change, SchemaObject target) =>
+            change is { Timing: RedefinitionTiming.Deployment } && HoldsVariable(change)
+            && ((change.Statement == "DROP SYNONYM" && target is not Synonym) || (change.Statement == "DROP SEQUENCE" && target is not Sequence));
 
         // A script's own rename or transfer through a variable, before the object's definition, leaves the name to it.
         bool IsSetAside(NameChange change, SchemaObject target) =>
@@ -218,6 +226,24 @@ internal sealed class VariableNames
 
             yield return On(taken, target.Name);
         }
+    }
+
+    /// <summary>
+    /// A change with each variable that nothing sets written as a reference to it (<see cref="SqlcmdVariableReference.AsReference"/>). A rename or a transfer stays as it is: a deployment script
+    /// with one through a variable isn't read, and every object is in doubt for that (<see cref="DeploymentScripts"/>).
+    /// </summary>
+    private static NameChange AsReferences(NameChange change)
+    {
+        return change.Move is null && (Holds(change.Schema) || Holds(change.Name) || Holds(change.From?.Schema) || Holds(change.From?.Name))
+            ? change with
+            {
+                Schema = change.Schema is { } schema ? SqlcmdVariableReference.AsReference(schema) : null,
+                Name = change.Name is { } name ? SqlcmdVariableReference.AsReference(name) : null,
+                From = change.From is { } old ? old with { Schema = SqlcmdVariableReference.AsReference(old.Schema), Name = SqlcmdVariableReference.AsReference(old.Name) } : null,
+            }
+            : change;
+
+        static bool Holds(string? name) => name is not null && SqlcmdVariableReference.HoldsUnset(name);
     }
 
     /// <summary>A change as one of the object <paramref name="name"/>, which it may be of.</summary>
