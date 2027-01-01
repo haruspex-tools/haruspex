@@ -14,4 +14,10 @@ public abstract record CallTarget
 
     /// <summary>Where the <c>EXEC</c> is.</summary>
     public SourceLocation At { get; }
+
+    /// <summary>
+    /// Whether what runs surely is a procedure, whose return code is never NULL. An <c>EXEC</c> may run a scalar function too, whose value, which may be NULL, is then what
+    /// <c>EXEC @r = …</c> assigns (docs/decisions/0306-a-return-code-is-never-null-only-where-a-procedure-surely-runs.md).
+    /// </summary>
+    public bool IsSurelyProcedure { get; init; }
 }

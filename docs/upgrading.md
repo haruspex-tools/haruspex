@@ -256,6 +256,20 @@ examples of what 0.1.0 does, not all of it:
     counts, in 3.0 and 3.1. If the key is always there, declare a copy of the schema without the mark.
   - **`const` in OpenAPI 3.0 or Swagger 2.0**, and `anyOf` and `oneOf` in Swagger 2.0, are no longer checked, with a warning (HAR3151), since that version doesn't have them.
   - **In OpenAPI 3.1**, `jsonSchemaDialect` names the draft the schemas are read by. One haruspex doesn't read leaves the declaration unused ([HAR3153](diagnostics/HAR3153.md)). So does any other version of OpenAPI, 3.2 included.
+- **The variable that `EXEC @r = …` sets may now be NULL** where it was never null, since `EXEC` may run a scalar function, whose value may be NULL
+  ([decision 0306](decisions/0306-a-return-code-is-never-null-only-where-a-procedure-surely-runs.md)). The type changes where a result returns `@r`, after one of these calls:
+  - a scalar function;
+  - a synonym, also one for a procedure, or a name in a variable (`EXEC @r = @name`);
+  - a procedure of another database or a linked server, or one the project doesn't have or that several schemas have;
+  - a number other than 1 of a numbered procedure (`dbo.get_order;2`);
+  - a system procedure haruspex doesn't list, such as `sp_who` or `xp_fixeddrives`. The return codes of `sp_executesql`, `sp_getapplock`, `sp_releaseapplock`, `sp_xml_preparedocument`, `sp_xml_removedocument` and
+    `sp_invoke_external_rest_endpoint` are still never null;
+  - a procedure of the project whose name starts `sp_`, called without a schema or in `dbo`, or starts `xp_`, called without one. SQL Server may have a procedure of its own by that name, and would run that;
+  - a procedure that another script of the project defines again or changes.
+
+  Where you know that a procedure runs, return `ISNULL(@r, 0)`, or declare the field `"nullable": false` under `paths` in the config file. A call of any other procedure of the project by its own name needs neither.
+- **A variable too small for a return code may now be NULL**, such as `DECLARE @r tinyint; EXEC @r = dbo.p;`. Inside a `TRY`, a caller's too, SQL Server drops a code that doesn't fit and leaves the variable as it was. Declare it `int`.
+- **A variable that a `CATCH` reads may now be NULL** where the call in the `TRY` passes it `OUTPUT` and its `WITH RESULT SETS` declares more sets than the procedure sends. SQL Server sets the variable before it refuses the call.
 - **A numbered procedure** is read as its number 1 alone, and each other number (`get_order;2`) gives a warning ([HAR1025](diagnostics/HAR1025.md),
   [decision 0213](decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md)).
   - **One whose number 1 isn't in the source** has no function now. It had one with another number's parameters and results. Add the script that creates number 1.

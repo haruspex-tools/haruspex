@@ -69,6 +69,22 @@ public partial class ExecObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task The_return_code_of_a_clr_procedure_is_never_null()
+    {
+        // A method that returns a null SqlInt32 gives 0, one that returns nothing 0, and an int its value.
+        await using var clr = await server.ClrAsync();
+        await clr.ExecuteAsync("CREATE PROCEDURE dbo.gives_null @a int AS EXTERNAL NAME Shelf.Shelf.Nothing;");
+        await clr.ExecuteAsync("CREATE PROCEDURE dbo.gives_nothing @group nvarchar(64) AS EXTERNAL NAME Shelf.Shelf.Apply;");
+        await clr.ExecuteAsync("CREATE PROCEDURE dbo.gives_eight @a int AS EXTERNAL NAME Shelf.Shelf.Plain;");
+
+        Assert.Equal("r1,r2,r3: 0,0,8", (await clr.CallAsync("""
+            DECLARE @r1 int = -1, @r2 int = -1, @r3 int = -1;
+            EXEC @r1 = dbo.gives_null 1; EXEC @r2 = dbo.gives_nothing N'a'; EXEC @r3 = dbo.gives_eight 1;
+            SELECT @r1 AS r1, @r2 AS r2, @r3 AS r3;
+            """)).ToString());
+    }
+
+    [Fact]
     public async Task An_output_parameter_the_callee_does_not_set_keeps_the_value_passed_in()
     {
         // So after a call a variable passed as OUTPUT holds whatever it held or whatever the callee set: its declared type,

@@ -237,11 +237,16 @@ internal sealed partial class Walker
 
         // A multi-statement function's body is walked with no procedures to follow. SQL Server creates a function that calls a
         // procedure, and refuses the call when the function runs (557, observed:
-        // A_function_that_calls_a_procedure_is_created_and_every_call_of_it_fails), so no call of it returns; an extended
-        // stored procedure (xp_…) may be called there, and is not followed either. The walk stops at the call, so the function's
-        // table is as declared, which claims nothing a call could contradict.
+        // A_function_that_calls_a_procedure_is_created_and_every_call_of_it_fails), so no call of it returns. It runs an extended
+        // stored procedure (xp_…) and a scalar function there (observed: A_function_may_run_a_scalar_function_by_exec), and neither is followed.
+        // The walk stops at the call, so the function's table is as declared, which claims nothing a call could contradict.
         if (!followsCalls)
-            return new Called(null, ResultTrack.None, new UnknownShape(IrUnknownReason.Refused, $"{Text(execute)} calls a procedure from a function's body, which SQL Server refuses when the function runs (557); it is not followed.", at));
+        {
+            return new Called(null, ResultTrack.None, target is ProcedureCall { IsSurelyProcedure: true }
+                ? new UnknownShape(IrUnknownReason.Refused, $"{Text(execute)} calls a procedure from a function's body, which SQL Server refuses when the function runs (557); it is not followed.", at)
+                : new UnknownShape(target is UnknowableCall { Kind: var kind } ? Reason(kind) : IrUnknownReason.SystemProcedure, $"{Text(execute)} is a call from a function's body, and haruspex follows none there.", at));
+        }
+
         var temps = state.Temps;
         var needEscapes = catchEntries.Count > 0 || escapes is not null;
 
@@ -286,7 +291,7 @@ internal sealed partial class Walker
         declaredUsed = Walked.Union(declaredUsed, walked.Declared);
         var own = target is ProcedureCall call ? Created(call.Procedure) : [];
         if (declared is not null)
-            return CallDeclared(walked, declared, IsPartlyRead(walked), state, own, undone, needEscapes, Text(execute), name?.ToString() ?? Text(execute), at);
+            return CallDeclared(execute, walked, declared, IsPartlyRead(walked), state, own, undone, needEscapes, name?.ToString() ?? Text(execute), at);
         if (needEscapes)
         {
             Escaped([.. walked.Escapes.Select(e =>
@@ -503,8 +508,7 @@ internal sealed partial class Walker
     }
 
     /// <summary>
-    /// The variables a call sets: its return code (<c>EXEC @rc = …</c>), never null after a call that succeeds (observed:
-    /// RETURN NULL gives 0), and each argument passed <c>OUTPUT</c>, which holds what the callee set or what was passed in
+    /// The variables a call sets: its return code (<c>EXEC @rc = …</c>, <see cref="ReturnCode"/>), and each argument passed <c>OUTPUT</c>, which holds what the callee set or what was passed in
     /// (observed), so its declared type, and null as far as is known. A <c>vector(n)</c> one holds the vector the callee left, as it is
     /// (<see cref="Handed"/>).
     /// </summary>
@@ -515,7 +519,7 @@ internal sealed partial class Walker
     {
         var at = At(execute);
         if (execute.Variable is { } returned)
-            state = Assign(state, Resolved(returned).Name, Nulls(Resolved(returned).Name, []), definitely: true, at);
+            state = Assign(state, Resolved(returned).Name, ReturnCode(execute, Resolved(returned).Name), definitely: variableShapes.TryGetValue(Resolved(returned).Name, out var held) && SqlTypes.HoldsEveryInt(held), at);
 
         // The REST procedure's @response is what it writes there (Walker.Rest.cs), read in the state its arguments were.
         var before = state;
@@ -530,16 +534,44 @@ internal sealed partial class Walker
                 var (value, surely) = rest is not null && ReferenceEquals(parameter, response)
                     ? RestResponse(execute, rest, variable, before)
                     : Handed(execute, parameter, variable, called) is { } passed ? (Value.Unknown(passed), true)
-                    : (Nulls(variable, [new IrNullReason(IrNullRule.Parameter, FragmentText.OneLine((TSqlFragment?)parameter.Variable ?? execute))]), true);
+                    : (Nulls(variable, at, [new IrNullReason(IrNullRule.Parameter, FragmentText.OneLine((TSqlFragment?)parameter.Variable ?? execute))]), true);
                 state = Assign(state, variable, value, definitely: surely, at);
             }
         }
 
         return state;
+    }
 
-        // Assign keeps the variable's declared type, which the value is converted to; only why it may be null is taken.
-        Value Nulls(LocalName name, EquatableArray<IrNullReason> because) =>
-            Value.Computed(variableShapes.TryGetValue(name, out var shape) ? SqlTypes.AtMostWherePassedShort(shape) : new NeverShape(at), because);
+    /// <summary>
+    /// What a call assigns a variable, where only why it may be null is known: Assign keeps the variable's declared type, which the value is converted to.
+    /// </summary>
+    private Value Nulls(LocalName name, SourceLocation at, EquatableArray<IrNullReason> because) =>
+        Value.Computed(variableShapes.TryGetValue(name, out var shape) ? SqlTypes.AtMostWherePassedShort(shape) : new NeverShape(at), because);
+
+    /// <summary>
+    /// What <c>EXEC @r = …</c> assigns <paramref name="variable"/>. A procedure's return code is never null (observed: The_return_code_is_never_null,
+    /// RETURN NULL gives 0). Anything else may be a scalar function, and then it is the function's value, which may be NULL (observed:
+    /// An_exec_of_a_scalar_function_assigns_its_value_which_may_be_null), JSON or a vector of any length. Following the function for its value is left out
+    /// (docs/decisions/0306-a-return-code-is-never-null-only-where-a-procedure-surely-runs.md).
+    /// </summary>
+    /// <remarks>
+    /// Inside a <c>TRY</c>, a caller's too, one that doesn't fit the variable's type leaves the variable as it was, without an error (observed:
+    /// A_return_code_that_does_not_fit_leaves_its_variable_in_a_try_where_an_output_value_is_an_error). So the assignment is sure only where the type holds every
+    /// <c>int</c> (<see cref="SqlTypes.HoldsEveryInt"/>). A function's value may not fit such a type either, and what the variable then keeps is of its type or NULL, which is claimed already.
+    /// </remarks>
+    private Value ReturnCode(ExecuteSpecification execute, LocalName variable)
+    {
+        var at = At(execute);
+        var target = binder.BindCall(execute);
+        if (target.IsSurelyProcedure)
+            return Nulls(variable, at, []);
+        var what = target is UnknowableCall { Function: { } function }
+            ? $"{Text(execute)} runs the scalar function {function}, whose value is assigned to {variable} and may be NULL"
+            : $"{Text(execute)} isn't known to run a procedure: a scalar function's value, which may be NULL, would be assigned to {variable}";
+        if (variableShapes.TryGetValue(variable, out var shape) && IsVector(shape))
+            return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedStatement, $"{what}, or be a vector of another length than its type's.", at));
+        var value = Nulls(variable, at, [new IrNullReason(IrNullRule.FunctionResult, at.ToString()) { Detail = what }]);
+        return value with { JsonWhy = Unsupported(IrUnknownReason.JsonShapeUnknown, $"{what}, and it is not JSON built here.", at), Digits = value.Digits };
     }
 
     /// <summary>

@@ -41,18 +41,22 @@ internal sealed partial class Walker
     /// What a call whose result sets are declared gave, when its callee was walked: the declared sets on every path the callee
     /// returns from, unless its results never match them (<see cref="NeverMatches"/>), less those the server may have refused, the callee taking the error
     /// (<see cref="Held"/>). An error the call raises, the callee's own or the declaration's, leaves after any number of the declared sets, so each path the
-    /// callee leaves or returns from reaches a CATCH that way.
+    /// callee leaves or returns from reaches a CATCH that way. One that only returns reaches it with the variables the call sets assigned (<see cref="Assigned"/>), since the
+    /// server counts the sets after it assigns them (observed: A_call_that_fails_after_it_assigned_leaves_what_it_assigned).
     /// </summary>
     /// <param name="partly">Whether the callee isn't all read, so that what it sends is known only in part (<see cref="IsPartlyRead"/>).</param>
     /// <param name="undone">Whether the call is an <c>INSERT … EXEC</c>'s own, whose rows an error takes with it.</param>
-    private Called CallDeclared(Walked walked, ResultTrack declared, bool partly, FlowState state, ImmutableHashSet<LocalName> own, bool undone, bool needEscapes, string call, string callee, SourceLocation at)
+    private Called CallDeclared(ExecuteSpecification execute, Walked walked, ResultTrack declared, bool partly, FlowState state, ImmutableHashSet<LocalName> own, bool undone, bool needEscapes, string callee, SourceLocation at)
     {
+        var call = Typer.Text(execute);
         var end = walked.End;
 
         // The callee's own columns say which NULLs the declaration lets through, on the paths that fail too, whose rows were sent before the error.
         var returned = walked.Escapes.Concat(end is null ? [] : [end]).Select(e => e.Results).ToList();
         // Where a part of it isn't read, which column lands in which declared one isn't known either.
         var given = partly ? DeclaredUnread(declared, call, at) : declared.Changed((i, set) => LettingThrough(set, field => Reasons(returned.SelectMany(r => i < r.Positions.Count ? r.Positions[i] : ProducedList.Empty), field, set, call, at)));
+        // The state the callee ends in where the call then fails whatever it sent.
+        var refused = end is not null && NeverMatches(end.Results, partly, declared, call, callee, at) ? end : null;
         if (needEscapes)
         {
             var sent = Sent(state, (partly ? given : Held(given, returned.Aggregate(ResultTrack.None, (all, r) => all.Join(r)), returns: false, call, callee, at)).Prefixes());
@@ -61,9 +65,16 @@ internal sealed partial class Walker
                 var back = Returned(state, e, own, at);
                 return undone ? back : back.WithResults(sent);
             })]);
+
+            // A call that may go on reaches the CATCH from the state after it too, as every statement does.
+            if (refused is not null)
+            {
+                var back = Assigned(execute, Returned(state, refused, own, at), new Called(null, ResultTrack.None, null) { Left = refused.Variables });
+                Escaped([undone ? back : back.WithResults(sent)]);
+            }
         }
 
-        if (end is null || NeverMatches(end.Results, partly, declared, call, callee, at))
+        if (end is null || refused is not null)
             return new Called(null, ResultTrack.None, null);
         return new Called(Returned(state, end, own, at), partly ? given : Held(given, end.Results, returns: true, call, callee, at), null) { Left = end.Variables };
     }

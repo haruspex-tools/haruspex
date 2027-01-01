@@ -150,6 +150,16 @@ internal static class SqlTypes
         _ => shape,
     };
 
+    /// <summary>
+    /// Whether a variable of this type takes every <c>int</c> a procedure returns, as <c>EXEC @r = …</c> assigns it. Each of them was run with the least <c>int</c> and the
+    /// greatest (observed: These_types_hold_every_return_code); a type that wasn't is taken not to.
+    /// </summary>
+    public static bool HoldsEveryInt(Shape shape) => shape is ScalarShape { BuiltIn: { } type }
+        && (type.Type.IsAnyOf(BuiltInType.Bit, BuiltInType.Int, BuiltInType.BigInt, BuiltInType.Real, BuiltInType.Float, BuiltInType.Money, BuiltInType.SqlVariant,
+                BuiltInType.Char, BuiltInType.VarChar, BuiltInType.Binary, BuiltInType.VarBinary)
+            || (type.Type.IsAnyOf(BuiltInType.Decimal, BuiltInType.Numeric) && BuiltInType.Int.Digits is var (digits, _) && type.Precision - type.Scale >= digits)
+            || (type.Type.IsAnyOf(BuiltInType.NChar, BuiltInType.NVarChar) && (type.IsMax || type.Length >= BuiltInType.Int.LongestText)));
+
     private static bool IsOfTheType(IrMinLength? length) => length is { From.Kind: IrFactSourceKind.Type };
 
     /// <summary>

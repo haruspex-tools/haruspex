@@ -234,8 +234,18 @@ public sealed partial class Binder
         var inOther = name.SchemaIdentifier is { Value: { Length: > 0 } and var written } && Model.Names.Compare(written, "dbo") == NameMatch.Different
             && Model.Names.Compare(written, "sys") == NameMatch.Different;
         var isHere = name.ServerIdentifier is null && name.DatabaseIdentifier is null;
+
+        // Whether a name of the server's surely means its own there, and not a function of the database's in a schema that only looks like dbo, or anything of another
+        // server's (observed: The_servers_own_procedures_run_where_the_database_has_a_function_of_the_name). Another database may compare names by other rules.
+        var there = isHere ? Model.Names : NameComparison.Server;
+        var isSurelySystems = name.ServerIdentifier is null && (name.SchemaIdentifier is not { Value: { Length: > 0 } and var schema } || there.Is(schema, "dbo") || there.Is(schema, "sys"));
         if (!inOther && SystemNames.May(own, "sp_executesql"))
-            return new UnknowableCall(UnknowableCallKind.DynamicSql, null, $"{text} runs dynamic SQL, a string built when the procedure runs, so its result sets are not known.", at);
+        {
+            return new UnknowableCall(UnknowableCallKind.DynamicSql, null, $"{text} runs dynamic SQL, a string built when the procedure runs, so its result sets are not known.", at)
+            {
+                IsSurelyProcedure = isSurelySystems && other is null && there.Is(own, "sp_executesql"),
+            };
+        }
 
         // Any number but 1 is a procedure of its own, never the one its name alone means, and none is read (decision 0213). No name is
         // given, so that what is declared of the procedure's results isn't taken for this one's.
@@ -245,11 +255,11 @@ public sealed partial class Binder
             return new UnknowableCall(UnknowableCallKind.MissingProcedure, null, $"{text} runs number {other} of the numbered procedure {group}, and haruspex reads only number 1 of one.", at);
         }
 
-        // A schema that only may be dbo may be the project's own.
+        // A schema that only may be dbo may be the project's own, and hold a procedure, a function or a synonym that EXEC runs.
         var isSystems = !inOther && (name.SchemaIdentifier is not { Value: { Length: > 0 } and var where } || Model.Names.Is(where, "dbo") || Model.Names.Is(where, "sys")
-            || Model.FindProcedure(SyntaxReader.Name(name)) is null);
+            || (Model.FindProcedure(SyntaxReader.Name(name)) is null && Model.FindReadable(SyntaxReader.Name(name)) is not (ScalarFunction or Synonym)));
         if (isSystems && SystemProcedures.Find(own, isHere ? Model.Names : NameComparison.Server, name.SchemaIdentifier is { Value: var sys } && Model.Names.Is(sys, "sys")) is { } known)
-            return new SystemProcedureCall(known, at);
+            return new SystemProcedureCall(known, at) { IsSurelyProcedure = isSurelySystems };
 
         var servers = isHere ? Model.ServerNames.Taking(name.SchemaIdentifier?.Value, own) : null;
         if (servers is { Kind: ServerNameKind.View })
@@ -285,8 +295,8 @@ public sealed partial class Binder
             if (!IsDefinedByOthers(procedure?.Redefinition) && Model.Replaced(NameSet.Objects, objectName) is { } replaced)
                 return new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(objectName.ToString(), replaced)}", at) { Change = replaced };
             return procedure is not null
-                ? new ProcedureCall(procedure, at)
-                : new UnknowableCall(UnknowableCallKind.MissingProcedure, objectName, Missing(objectName, text), at);
+                ? Runs(procedure, at)
+                : new UnknowableCall(UnknowableCallKind.MissingProcedure, objectName, Missing(objectName, text), at) { Function = (Model.FindReadable(objectName) as ScalarFunction)?.Name };
         }
 
         // Observed: An_exec_or_dynamic_sql_in_a_procedure_follows_the_caller. The module's own schema is passed over. The name is
@@ -295,14 +305,17 @@ public sealed partial class Binder
         return SchemaNames.Resolve(Readable().Concat(Model.Procedures), own, SchemaSearch.Caller, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
         {
             ChangedName changed => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(own, changed.Changes[0])}", at) { Change = changed.Changes[0] },
-            OneObject { Named: Procedure procedure } => new ProcedureCall(procedure, at),
-            OneObject { Named: var found } => new UnknowableCall(UnknowableCallKind.MissingProcedure, found.Name, NotAProcedure(found, text), at),
+            OneObject { Named: Procedure procedure } => Runs(procedure, at),
+            OneObject { Named: var found } => new UnknowableCall(UnknowableCallKind.MissingProcedure, found.Name, NotAProcedure(found, text), at) { Function = (found as ScalarFunction)?.Name },
             SeveralObjects several => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null,
                 $"{text} names {own} without a schema, and {Candidates(several.Candidates)} have that name: which runs depends on the caller's default schema.", at),
             UnsureObjects unsure => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {unsure.Why(own)}", at),
             NoObject none => new UnknowableCall(UnknowableCallKind.MissingProcedure, none.InDbo, Missing(none.InDbo, text), at),
         };
     }
+
+    /// <summary>The call of a procedure of the project. One that another statement redefines may have given its name to a function.</summary>
+    private static ProcedureCall Runs(Procedure procedure, SourceLocation at) => new(procedure, at) { IsSurelyProcedure = procedure.Redefinition is null };
 
     /// <summary>
     /// Why an EXEC of an object that is no procedure has no results the project can say: a synonym runs what it stands for, which
@@ -325,7 +338,7 @@ public sealed partial class Binder
         return string.Join(" and ", all.All(c => c is Procedure) ? all.Select(c => c.Name.ToString()) : all.Select(c => $"the {SchemaNames.Kind(c)} {c.Name}"));
     }
 
-    private string Missing(ObjectName name, string text) => Model.FindReadable(name) is Synonym
-        ? $"{text} runs the synonym {name}, which is not modelled yet."
+    private string Missing(ObjectName name, string text) => Model.FindReadable(name) is { } named
+        ? NotAProcedure(named, text)
         : $"{text} runs {name}, which is not a procedure of the project.{SchemaGaps.MayBeIn(Model)}";
 }
