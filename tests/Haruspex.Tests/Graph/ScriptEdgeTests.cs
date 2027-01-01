@@ -111,6 +111,9 @@ public sealed class ScriptEdgeTests
     [InlineData("USE $(databaseName);\nGO\nDELETE apiary.hive;", false)]
     [InlineData("DELETE [$(DatabaseName)].apiary.hive;", false)]
     [InlineData("EXEC (N'DELETE $(DatabaseName).apiary.hive;');", true)]
+    [InlineData("EXEC (N'USE [$(DatabaseName)]; DELETE apiary.hive;');", true)]
+    [InlineData("EXEC (N'USE $(DatabaseName); DELETE [$(DatabaseName)].apiary.hive;');", true)]
+    [InlineData("EXEC sp_executesql N'USE [$(DatabaseName)]; DELETE apiary.hive;';", true)]
     [InlineData("USE [$(Other)];\nGO\nDELETE apiary.hive;", true)]
     [InlineData(":setvar DatabaseName other\nUSE [$(DatabaseName)];\nGO\nDELETE apiary.hive;", true)]
     [InlineData("USE master;\nGO\nDELETE apiary.hive;", true)]
@@ -120,6 +123,18 @@ public sealed class ScriptEdgeTests
     [InlineData("USE master;\nIF 1 = 1 USE [$(DatabaseName)];\nDELETE apiary.hive;", true)]
     public void A_deployment_script_that_leaves_the_database_may_write_this_ones_table(string sql, bool isPossible) =>
         Assert.Contains($"script:after.sql writes (delete) apiary.hive{(isPossible ? "?" : "")}", GraphText.From(Project(sql), "script:after.sql").Select(l => l.Replace(" dynamic", "", StringComparison.Ordinal)));
+
+    // A string that leaves the database, or goes to it by name from a module's body.
+    [Theory]
+    [InlineData("USE [$(DatabaseName)]; DELETE apiary.hive;", true)]
+    [InlineData("USE master; USE [$(DatabaseName)]; DELETE apiary.hive;", true)]
+    [InlineData("USE [$(DatabaseName)]; USE master; DELETE apiary.hive;", false)]
+    public void A_string_in_a_body_that_names_this_database_may_write_its_table(string text, bool writes)
+    {
+        var graph = Project("PRINT 'done';", $"CREATE PROCEDURE apiary.tidy AS EXEC (N'{text}');");
+
+        Assert.Equal(writes, GraphText.From(graph, "apiary.tidy").Any(l => l.StartsWith("apiary.tidy writes (delete) apiary.hive?", StringComparison.Ordinal)));
+    }
 
     [Theory]
     [InlineData("USE master;\nGO\nCREATE TABLE apiary.comb (id int);", true)]

@@ -41,10 +41,12 @@ internal sealed class NameResolver(DatabaseModel model)
     /// </summary>
     /// <param name="parts">The name as written.</param>
     public NameParts Here(NameParts parts) =>
-        parts is { Server: null, Database: { } database, Schema: not null } && model.Kept is { NamesItsDatabase: true } && !model.Databases.ContainsKey(database)
-            && SqlcmdVariableReference.IsDatabaseName(database)
-            ? parts with { Database = null }
-            : parts;
+        parts is { Server: null, Database: { } database, Schema: not null } && IsHere(database) ? parts with { Database = null } : parts;
+
+    /// <summary>Whether the name of a database surely is this one's: the variable that a deployment gives the name in.</summary>
+    /// <param name="database">The name.</param>
+    public bool IsHere(string database) =>
+        model.Kept is { NamesItsDatabase: true } && !model.Databases.ContainsKey(database) && SqlcmdVariableReference.IsDatabaseName(database);
 
     /// <summary>A name's parts, as <see cref="Here"/> gives them; null for one without a last part.</summary>
     /// <param name="name">The name as written.</param>

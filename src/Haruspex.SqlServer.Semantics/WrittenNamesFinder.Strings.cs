@@ -91,7 +91,7 @@ internal sealed partial class WrittenNamesFinder
             if (i > from)
                 ReadStatements([.. batch.Statements.Skip(from).Take(i - from)], at, isDescribed);
             if (i < batch.Statements.Count && ((UseStatement)batch.Statements[i]).DatabaseName is { Value: var other })
-                database = other;
+                database = resolver.IsHere(other) ? null : other;
             from = i + 1;
         }
 
