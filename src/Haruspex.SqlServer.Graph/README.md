@@ -47,7 +47,7 @@ What a module's body adds to an object, such as a key by `ALTER TABLE`, stays on
 
 | In the source | What the graph has |
 |---|---|
-| a trigger on a table or a view | the table `fires` it, a disabled one too, since any statement may enable it |
+| a trigger on a table or a view | the table `fires` it. One that some statement disables has a `possible` edge, since another may enable it |
 | a trigger on the database or the server | each module with a statement of its event `fires` it. A statement whose event isn't known may fire any of them |
 | a foreign key or an edge constraint | the child `references` the parent. The parent `writes` the child on an event with an action, and `reads` it on any other, since a row there refuses the change |
 | a temporal table | it `writes` its history. A query `FOR SYSTEM_TIME` reads the history too |
@@ -143,6 +143,19 @@ In a deployment script only `$(DatabaseName)` names this one, and what follows a
 **An object that a deployment script names through a SQLCMD variable nothing sets isn't said to be another than the rest.** Each variable gives a node of its own, such as `dbo.haruspex_unset_6_REGION` for
 `dbo.[$(Region)]`, and a name over 12 characters a hash in place of its own. Two variables may hold one value, and either may hold the name of an object of the project's, so two nodes may be one object. Every edge to or from
 such a node is `possible`. So is what a trigger does where a script changes or creates a trigger through a variable, which may be that one: it has a `defined-twice` entry.
+
+**An edge of a definition is `possible` where a statement may undo what it says.** That holds wherever the statement is: in a script, in a module's body or in a string that either runs. Whether it runs, and whether
+another puts back what it takes away, isn't known. It is so of:
+
+- a trigger that is dropped, renamed or disabled, or that another definition puts on another table or event
+- a synonym that is dropped, renamed or moved
+- a foreign key or a check under `NOCHECK CONSTRAINT`
+- the history of a table whose system versioning is set off
+- a security policy whose state is off, or one of whose predicates is dropped or altered
+- the clustered index of a view, when it is dropped or disabled
+- the procedure of a queue that is dropped, turned off or given another
+
+A `DROP` before the definition in the same script of a folder takes nothing away, since the script makes the object again.
 
 **No edge to an object isn't "nothing uses it".** An application's own SQL is there only where it is in a query file, and an entry may be about the object.
 

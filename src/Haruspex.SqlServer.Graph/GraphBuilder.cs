@@ -38,6 +38,10 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     // The triggers that another definition may replace (Replaced).
     private readonly HashSet<string> replaced = new(StringComparer.Ordinal);
 
+    // The triggers that a statement may drop, rename or turn off, so that nothing surely fires them (TakenAway).
+    private readonly HashSet<string> off = new(StringComparer.Ordinal);
+    private Undone undone = new();
+
     // What bodies make and share by name, and which bodies do.
     private readonly List<(MeaningKind Kind, string Name, string By)> shared = [];
 
@@ -153,18 +157,19 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
             deeds.Add((new ReadBody(NodeIds.OfScript(module.Span.File), module.IsDeployed && !scripts.Any(s => s.IsDeployed && s.File == module.Span.File && s.IsAway(module.Span.Start)), new WrittenNames([], [])), module.Statements, module.Span, false));
         List<Trigger> triggers = [.. model.Triggers, .. model.TriggersThroughVariable, .. inStrings.OfType<Trigger>()];
         foreach (var trigger in triggers)
-            Parent(trigger);
+            Parent(trigger, triggers.All(o => NodeIds.Of(o) != NodeIds.Of(trigger) || o.Parent.Equals(trigger.Parent)));
         Replaced(triggers);
+        TakenAway(triggers);
         foreach (var body in bodies)
         {
             foreach (var name in body.Names.Names)
                 Named(body, name);
         }
 
-        unwritten = new UnwrittenEdges(model, names, edges, bodies.ToLookup(b => b.Id, StringComparer.Ordinal), DdlTriggers, t => !IsInString(t.Span) && !replaced.Contains(IdOf(t)), Notifications());
+        unwritten = new UnwrittenEdges(model, names, edges, bodies.ToLookup(b => b.Id, StringComparer.Ordinal), DdlTriggers, t => !IsInString(t.Span) && !off.Contains(IdOf(t)) && !replaced.Contains(IdOf(t)) && DdlTriggers.All(o => IdOf(o) != IdOf(t) || (t.Events & ~o.Events) == 0), Notifications());
         unwritten.Declared(declared);
         foreach (var trigger in triggers)
-            unwritten.Trigger(trigger, Stands(trigger));
+            unwritten.Trigger(trigger, Stands(trigger) && triggers.All(o => NodeIds.Of(o) != NodeIds.Of(trigger) || IsFiredAs(o, trigger)));
         foreach (var (body, statements, span, isDynamic) in texts.Concat(deeds))
         {
             unwritten.DdlTriggers(body, statements, span, isDynamic, Raised);
@@ -441,7 +446,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     /// </summary>
     private IEnumerable<ReadDeclaration> Declared()
     {
-        var (found, reduced) = Declarations.In(kept, texts.Where(t => !ran.Any(r => ReferenceEquals(r.Text.Statements, t.Statements))).Select(t => (t.Statements, t.Span)), ran, names);
+        (var found, undone) = Declarations.In(kept, texts.Where(t => !ran.Any(r => ReferenceEquals(r.Text.Statements, t.Statements))).Select(t => (t.Statements, t.Span)), ran, names);
         foreach (var table in model.Tables)
         {
             if (model.FindTableRedefinition(table.Name) is { } why && !(IsOfTable(why) && found.Any(d => !d.InBody && d.Name.Equals(table.Name) && d.From.Span.At(d.Statement.StartLine, d.Statement.StartColumn) == why.At)))
@@ -466,15 +471,36 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
             foreach (var (id, name) in about)
             {
                 var stands = what.Runs && (meaning.IsSure || meaning.Objects.Count == 0) && what.Owner.Database is null
-                    && (what.IsType || (!reduced.Contains(name) && model.FindTableRedefinition(name) is null));
+                    && (what.IsType || (!undone.Reduced.Contains(name) && model.FindTableRedefinition(name) is null));
 
                 // The object it makes or changes is its own, and a queue's procedure is run by the queue.
-                bodies.Add(new ReadBody(id, stands, new WrittenNames([.. written.Names.Where(n => n.Use != NameUse.Writes)], [.. written.Unfollowed.Where(u => u.Reason != UnfollowedReason.ServiceBroker)])));
+                var off = Off(what, name);
+                List<WrittenName> own = [.. written.Names.Where(n => n.Use != NameUse.Writes)];
+                if (off.Count > 0)
+                    bodies.Add(new ReadBody(id, false, new WrittenNames([.. own.Where(IsOff)], [])));
+                bodies.Add(new ReadBody(id, stands, new WrittenNames([.. own.Where(n => !IsOff(n))], [.. written.Unfollowed.Where(u => u.Reason != UnfollowedReason.ServiceBroker)])));
                 if (what.Runs && Script.IsDeclaration(what.Statement))
                     nodes.Declare(id, what.From.Span.Start);
-                yield return new ReadDeclaration(what, id, name, stands);
+                yield return new ReadDeclaration(what, id, name, stands) { Off = [.. off] };
+
+                // A key that isn't checked still names its table, and a policy that is off its function, and then does nothing (UnwrittenEdges).
+                bool IsOff(WrittenName n) => off.Contains(n.At) && !undone.OffPolicies.Contains(name) && (n.Use != NameUse.References || undone.Unversioned.Contains(name));
             }
         }
+    }
+
+    /// <summary>Where a declaration names something in a part of the object that a statement turns off.</summary>
+    private HashSet<SourceLocation> Off(Declaration what, ObjectName name)
+    {
+        var parts = new SwitchedParts(what.Statement);
+        var place = new NamePlace(what.From.Span, SchemaSearch.Caller) { IsDynamic = what.IsDynamic };
+        return
+        [
+            .. parts.Constraints.Where(c => undone.Unchecked.Any(u => u.Table.Equals(name) && (u.Constraint is null || c.ConstraintIdentifier is not { Value: var own } || MayBeOne(own, u.Constraint))))
+                .Concat<TSqlFragment>(undone.Unversioned.Contains(name) ? parts.Versioning : [])
+                .Concat(undone.OffPolicies.Contains(name) ? parts.Predicates : [])
+                .SelectMany(p => names.In(p, place).Names).Select(n => n.At),
+        ];
     }
 
     /// <summary>The id of an object that no definition of the model's gives: one that a statement makes where it may not run, or only changes.</summary>
@@ -536,14 +562,82 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     private void Entry(string id, SourceSpan span, string reason) => edges.Unresolved(id, span.Start, span.Start, reason, GraphScope.Any, []);
 
     /// <summary>The table or view a trigger is on, which its definition names.</summary>
-    private void Parent(Trigger trigger)
+    /// <param name="trigger">The trigger.</param>
+    /// <param name="isOnly">Whether no other definition of it is on another.</param>
+    private void Parent(Trigger trigger, bool isOnly)
     {
         var on = new WrittenName(new NameParts(null, null, trigger.Parent.Schema, trigger.Parent.Name), NameUse.References, WriteOperations.None, names.Named(trigger.Parent), trigger.Span.Start, trigger.Span.Start);
-        bodies.Add(new ReadBody(NodeIds.Of(trigger), !model.TriggersThroughVariable.Contains(trigger), new WrittenNames([on], [])));
+        bodies.Add(new ReadBody(NodeIds.Of(trigger), isOnly && !model.TriggersThroughVariable.Contains(trigger) && !IsInString(trigger.Span), new WrittenNames([on], [])));
     }
 
     /// <summary>Whether a trigger is surely there. The model has each that a string makes, since it may be there, and the string may never run.</summary>
-    private bool Stands(Trigger trigger) => !model.TriggersThroughVariable.Contains(trigger) && !IsInString(trigger.Span) && !replaced.Contains(NodeIds.Of(trigger));
+    private bool Stands(Trigger trigger) => !model.TriggersThroughVariable.Contains(trigger) && !IsInString(trigger.Span) && !off.Contains(NodeIds.Of(trigger)) && !replaced.Contains(NodeIds.Of(trigger));
+
+    /// <summary>Whether another definition of a trigger is fired by all that fires <paramref name="trigger"/>, so that whichever stands is.</summary>
+    private static bool IsFiredAs(Trigger other, Trigger trigger) => other.Parent.Equals(trigger.Parent) && other.InsteadOf == trigger.InsteadOf && (trigger.Events & ~other.Events) == 0;
+
+    /// <summary>
+    /// Finds each trigger and each synonym that a statement may drop, rename or move, and each trigger that one may turn off. Nothing then surely fires the trigger, and what one that is gone did, or what
+    /// the synonym is of, is only possible. A drop in the script that then makes it, as a guard before it, is no such statement.
+    /// </summary>
+    private void TakenAway(IReadOnlyCollection<Trigger> triggers)
+    {
+        var gone = new HashSet<string>(StringComparer.Ordinal);
+        List<SchemaObject> each = [.. triggers, .. model.Synonyms];
+        HashSet<string> ofScripts = [.. scripts.Select(s => NodeIds.OfScript(s.File))];
+        foreach (var (name, isOfFolder) in scripts.SelectMany(s => s.Names.Names.Select(n => (n, !s.IsDeployed))).Concat(bodies.Where(b => !ofScripts.Contains(b.Id)).SelectMany(b => b.Names.Names.Select(n => (n, false)))))
+        {
+            if (name.Use != NameUse.Writes || !name.Operations.HasFlag(WriteOperations.Define) || !undone.Statements.TryGetValue(name.Statement, out var statement) || IsOrder(statement))
+                continue;
+            foreach (var one in name.Meaning.MayBeAny ? each.Where(o => MayTake(statement, o)) : name.Meaning.Objects.Where(o => o is Trigger or Synonym))
+            {
+                if (isOfFolder && IsBefore(name.Statement, one.Span))
+                    continue;
+                off.Add(NodeIds.Of(one));
+                if (statement is not (EnableDisableTriggerStatement or AlterTableTriggerModificationStatement))
+                    gone.Add(NodeIds.Of(one));
+            }
+        }
+
+        foreach (var trigger in DdlTriggers)
+        {
+            foreach (var by in undone.DdlTriggers.Where(u => u.OnServer == trigger.OnServer && (u.Name is null || MayBeOne(u.Name, trigger.Name)) && !(u.IsOfFolder && IsBefore(u.At, trigger.Span))))
+            {
+                off.Add(IdOf(trigger));
+                if (by.IsDrop)
+                    gone.Add(IdOf(trigger));
+            }
+        }
+
+        Doubt(gone);
+
+        static bool IsBefore(SourceLocation at, SourceSpan span) => at.File == span.File && (at.Line, at.Column).CompareTo((span.Line, span.Column)) < 0;
+
+        static bool MayTake(TSqlStatement statement, SchemaObject one) => statement switch
+        {
+            DropSynonymStatement => one is Synonym,
+            DropTriggerStatement or EnableDisableTriggerStatement or AlterTableTriggerModificationStatement => one is Trigger,
+            _ => true,
+        };
+
+        static bool IsOrder(TSqlStatement statement) =>
+            statement is ExecuteStatement { ExecuteSpecification.ExecutableEntity: ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name.BaseIdentifier.Value: var called } }
+            && NameComparison.Folds(called, "sp_settriggerorder");
+    }
+
+    /// <summary>Makes what each of some objects does possible.</summary>
+    private void Doubt(HashSet<string> ids)
+    {
+        for (var i = 0; i < bodies.Count; i++)
+            bodies[i] = Doubted(bodies[i]);
+        for (var i = 0; i < texts.Count; i++)
+            texts[i] = texts[i] with { Body = Doubted(texts[i].Body) };
+
+        ReadBody Doubted(ReadBody body) => body.Stands && ids.Contains(body.Id) ? body with { Stands = false } : body;
+    }
+
+    /// <summary>Whether two parts of names may be one, by some value of a SQLCMD variable in either.</summary>
+    private bool MayBeOne(string one, string other) => SqlcmdVariableReference.MayBe(SqlcmdVariableReference.AsReference(one), SqlcmdVariableReference.AsReference(other), model.Names);
 
     private static string IdOf(DdlTrigger trigger) => NodeIds.Of(trigger.OnServer ? WantedSet.ServerTriggers : WantedSet.DatabaseTriggers, trigger.Name);
 
@@ -571,25 +665,18 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
             }
         }
 
-        for (var i = 0; i < bodies.Count; i++)
-            bodies[i] = Doubted(bodies[i]);
-        for (var i = 0; i < texts.Count; i++)
-            texts[i] = texts[i] with { Body = Doubted(texts[i].Body) };
+        Doubt(replaced);
 
         // Two that are written alike are two definitions of one object, which are read as such.
         static bool IsThroughVariable(string one, string other) => one != other && (HoldsVariable(one) || HoldsVariable(other));
 
         static bool HoldsVariable(string id) => SqlcmdVariableReference.IsIn(SqlcmdVariableReference.AsReference(id));
 
-        bool MayBeOne(string one, string other) => SqlcmdVariableReference.MayBe(SqlcmdVariableReference.AsReference(one), SqlcmdVariableReference.AsReference(other), model.Names);
-
         void Is(string id, SourceSpan span)
         {
             if (replaced.Add(id))
                 Entry(id, span, UnresolvedReasons.DefinedTwice);
         }
-
-        ReadBody Doubted(ReadBody body) => body.Stands && replaced.Contains(body.Id) ? body with { Stands = false } : body;
     }
 
     private bool IsInString(SourceSpan definition) =>

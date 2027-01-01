@@ -309,6 +309,112 @@ public sealed class ScriptEdgeTests
         Assert.Contains(graph.Unresolved, u => u.In == trigger && u.Reason == "defined-twice");
     }
 
+    private const string Kept = """
+        CREATE TABLE dbo.diary (id int);
+        GO
+        CREATE TABLE dbo.nest (id int NOT NULL PRIMARY KEY);
+        GO
+        CREATE FUNCTION dbo.seen (@id int) RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 AS ok;
+        GO
+        CREATE FUNCTION dbo.fit (@id int) RETURNS int AS BEGIN RETURN 1; END;
+        GO
+        CREATE TABLE dbo.egg (id int CONSTRAINT good CHECK (dbo.fit(id) > 0), nest_id int CONSTRAINT held FOREIGN KEY REFERENCES dbo.nest (id) ON DELETE CASCADE);
+        GO
+        CREATE TABLE dbo.past (id int NOT NULL, f datetime2 NOT NULL, t datetime2 NOT NULL);
+        GO
+        CREATE TABLE dbo.now (id int NOT NULL PRIMARY KEY, f datetime2 GENERATED ALWAYS AS ROW START NOT NULL, t datetime2 GENERATED ALWAYS AS ROW END NOT NULL, PERIOD FOR SYSTEM_TIME (f, t)) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.past));
+        GO
+        CREATE SECURITY POLICY dbo.guard ADD FILTER PREDICATE dbo.seen(id) ON dbo.diary WITH (STATE = ON);
+        GO
+        CREATE VIEW dbo.nests WITH SCHEMABINDING AS SELECT id FROM dbo.nest;
+        GO
+        CREATE UNIQUE CLUSTERED INDEX ix ON dbo.nests (id);
+        GO
+        CREATE SYNONYM dbo.home FOR dbo.nest;
+        GO
+        CREATE PROCEDURE dbo.act AS DELETE dbo.diary;
+        GO
+        CREATE QUEUE dbo.post WITH ACTIVATION (STATUS = ON, PROCEDURE_NAME = dbo.act, MAX_QUEUE_READERS = 1, EXECUTE AS SELF);
+        GO
+        CREATE TRIGGER dbo.smoke ON dbo.nest AFTER DELETE AS DELETE dbo.diary;
+        GO
+        CREATE TRIGGER watch ON DATABASE FOR DROP_TABLE AS DELETE dbo.diary;
+        GO
+        CREATE PROCEDURE dbo.clear AS DROP TABLE dbo.gone;
+        """;
+
+    // Nothing in the script says that what the project defines still stands.
+    [Theory]
+    [InlineData("DROP TRIGGER dbo.smoke;", "dbo.nest fires dbo.smoke", "dbo.smoke references dbo.nest", "dbo.smoke writes (delete) dbo.diary")]
+    [InlineData("DROP TRIGGER dbo.smoke;\nGO\nCREATE TRIGGER dbo.smoke ON dbo.diary AFTER DELETE AS DELETE dbo.diary;", "dbo.nest fires dbo.smoke", "dbo.smoke references dbo.nest")]
+    [InlineData("DROP TRIGGER dbo.[$(First)];", "dbo.nest fires dbo.smoke", "dbo.smoke writes (delete) dbo.diary")]
+    [InlineData("DROP TRIGGER [$(First)];", "dbo.nest fires dbo.smoke", "dbo.smoke writes (delete) dbo.diary")]
+    [InlineData("ALTER TRIGGER dbo.smoke ON dbo.nest AFTER INSERT AS DELETE dbo.diary;", "dbo.nest fires dbo.smoke")]
+    [InlineData("DISABLE TRIGGER dbo.smoke ON dbo.nest;", "dbo.nest fires dbo.smoke")]
+    [InlineData("DISABLE TRIGGER ALL ON dbo.nest;", "dbo.nest fires dbo.smoke")]
+    [InlineData("ALTER TABLE dbo.nest DISABLE TRIGGER smoke;", "dbo.nest fires dbo.smoke")]
+    [InlineData("EXEC (N'DISABLE TRIGGER dbo.smoke ON dbo.nest;');", "dbo.nest fires dbo.smoke")]
+    [InlineData("CREATE PROCEDURE dbo.still AS ALTER TABLE dbo.nest DISABLE TRIGGER ALL;", "dbo.nest fires dbo.smoke")]
+    [InlineData("EXEC sp_rename 'dbo.smoke', 'haze';", "dbo.nest fires dbo.smoke", "dbo.smoke references dbo.nest")]
+    [InlineData("DROP TRIGGER watch ON DATABASE;", "dbo.clear fires ddl-trigger:watch", "ddl-trigger:watch writes (delete) dbo.diary")]
+    [InlineData("DROP TRIGGER [$(First)] ON DATABASE;", "dbo.clear fires ddl-trigger:watch", "ddl-trigger:watch writes (delete) dbo.diary")]
+    [InlineData("ALTER TRIGGER watch ON DATABASE FOR CREATE_TABLE AS DELETE dbo.diary;", "dbo.clear fires ddl-trigger:watch")]
+    [InlineData("DISABLE TRIGGER watch ON DATABASE;", "dbo.clear fires ddl-trigger:watch")]
+    [InlineData("DISABLE TRIGGER ALL ON DATABASE;", "dbo.clear fires ddl-trigger:watch")]
+    [InlineData("DROP SYNONYM dbo.home;", "dbo.home references dbo.nest")]
+    [InlineData("ALTER TABLE dbo.egg NOCHECK CONSTRAINT held;", "dbo.nest writes (delete) dbo.egg")]
+    [InlineData("ALTER TABLE dbo.egg NOCHECK CONSTRAINT ALL;", "dbo.nest writes (delete) dbo.egg", "dbo.egg executes dbo.fit")]
+    [InlineData("ALTER TABLE dbo.now SET (SYSTEM_VERSIONING = OFF);", "dbo.now writes (insert) dbo.past", "dbo.now references dbo.past")]
+    [InlineData("ALTER SECURITY POLICY dbo.guard WITH (STATE = OFF);", "dbo.diary executes dbo.seen")]
+    [InlineData("ALTER SECURITY POLICY dbo.guard DROP FILTER PREDICATE ON dbo.diary;", "dbo.diary executes dbo.seen", "dbo.guard executes dbo.seen")]
+    [InlineData("ALTER INDEX ix ON dbo.nests DISABLE;", "dbo.nest writes (delete, insert, update) dbo.nests")]
+    [InlineData("ALTER QUEUE dbo.post WITH ACTIVATION (STATUS = OFF);", "dbo.post executes dbo.act")]
+    [InlineData("ALTER QUEUE dbo.post WITH ACTIVATION (DROP);", "dbo.post executes dbo.act")]
+    [InlineData("DROP QUEUE dbo.post;", "dbo.post executes dbo.act")]
+    public void What_a_script_may_take_away_or_turn_off_is_only_possible(string sql, params string[] edges)
+    {
+        var before = GraphText.Lines(Project("PRINT 1;", Kept));
+        var after = GraphText.Lines(Project(sql, Kept));
+        foreach (var edge in edges)
+        {
+            Assert.Contains(before, l => IsOf(l, edge));
+            Assert.DoesNotContain(after, l => IsOf(l, edge));
+            Assert.Contains(after, l => IsOf(l, edge + "?"));
+        }
+    }
+
+    [Theory]
+    [InlineData("ENABLE TRIGGER dbo.smoke ON dbo.nest;")]
+    [InlineData("EXEC sp_settriggerorder 'dbo.smoke', 'First', 'DELETE';")]
+    [InlineData("DISABLE TRIGGER watch ON ALL SERVER;")]
+    [InlineData("ALTER TABLE dbo.egg NOCHECK CONSTRAINT other;")]
+    [InlineData("ALTER TABLE dbo.egg WITH CHECK CHECK CONSTRAINT ALL;")]
+    [InlineData("ALTER QUEUE dbo.post WITH STATUS = ON;")]
+    public void A_change_that_takes_nothing_away_leaves_every_edge_as_it_was(string sql) =>
+        Assert.Empty(GraphText.Lines(Project("PRINT 1;", Kept)).Except(GraphText.Lines(Project(sql, Kept))));
+
+    // The script makes it again each time, so the drop before it takes nothing away.
+    [Fact]
+    public void A_drop_before_a_definition_in_the_same_script_of_the_project_leaves_it_sure()
+    {
+        var graph = GraphText.Lines(GraphText.Of("""
+            CREATE TABLE dbo.nest (id int);
+            GO
+            DROP SYNONYM IF EXISTS dbo.home;
+            GO
+            CREATE SYNONYM dbo.home FOR dbo.nest;
+            GO
+            IF OBJECT_ID('dbo.smoke') IS NOT NULL DROP TRIGGER dbo.smoke;
+            GO
+            CREATE TRIGGER dbo.smoke ON dbo.nest AFTER DELETE AS PRINT 'smoke';
+            """));
+
+        Assert.Contains("dbo.home references dbo.nest", graph);
+        Assert.Contains("dbo.nest fires dbo.smoke in trigger on delete", graph);
+    }
+
+    private static bool IsOf(string line, string edge) => line == edge || line.StartsWith(edge + " ", StringComparison.Ordinal);
+
     private static GraphNode Named(DependencyGraph graph, string variable) =>
         Assert.Single(graph.Nodes, n => n.Id.Contains(SqlcmdVariableReference.UnsetFor(variable), StringComparison.Ordinal));
 

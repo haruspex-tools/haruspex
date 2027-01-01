@@ -211,7 +211,7 @@ internal sealed class UnwrittenEdges(
         {
             foreach (var parent in name.Meaning.Objects.Select(NodeIds.Of))
             {
-                var isSure = name.Meaning.IsSure && declaration.Stands;
+                var isSure = name.Meaning.IsSure && declaration.StandsAt(name);
                 Act(parent, GraphOperation.Delete, onDelete, isSure, name.At);
                 Act(parent, GraphOperation.Update, onUpdate, isSure, name.At);
                 Act(parent, GraphOperation.Truncate, DeleteUpdateAction.NoAction, isSure, name.At);
@@ -252,7 +252,7 @@ internal sealed class UnwrittenEdges(
         {
             foreach (var history in name.Meaning.Objects)
             {
-                var isSure = name.Meaning.IsSure && declaration.Stands;
+                var isSure = name.Meaning.IsSure && declaration.StandsAt(name);
                 histories.Add((declaration.Id, history, isSure));
                 edges.Add(declaration.Id, GraphEdgeKind.Writes, NodeIds.Of(history), at, new GraphSite(NodeList.Place(name.At), isSure)
                 {
@@ -293,7 +293,7 @@ internal sealed class UnwrittenEdges(
             {
                 foreach (var (table, run) in on.Meaning.Objects.SelectMany(t => function.Meaning.Objects.Select(f => (t, f))))
                 {
-                    edges.Add(NodeIds.Of(table), GraphEdgeKind.Executes, NodeIds.Of(run), function.Statement, new GraphSite(NodeList.Place(function.At), on.Meaning.IsSure && function.Meaning.IsSure && declaration.Stands)
+                    edges.Add(NodeIds.Of(table), GraphEdgeKind.Executes, NodeIds.Of(run), function.Statement, new GraphSite(NodeList.Place(function.At), on.Meaning.IsSure && function.Meaning.IsSure && declaration.StandsAt(function))
                     {
                         In = "security-policy",
                         IsDynamic = declaration.What.IsDynamic,
