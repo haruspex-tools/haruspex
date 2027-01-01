@@ -33,7 +33,7 @@ namespace Haruspex.SqlServer.Sources;
 internal static partial class SqlcmdVariables
 {
     /// <summary>The script as the server would receive it: commands removed and defined variables replaced.</summary>
-    public static string Substitute(string script) => Substitute(script, Values(), null, null);
+    public static string Substitute(string script) => Substitute(script, Values(), null, namesUnset: false);
 
     /// <summary>A set of variables, matched without regard to case, as sqlcmd matches them.</summary>
     public static Dictionary<string, string> Values() => new(StringComparer.OrdinalIgnoreCase);
@@ -46,14 +46,14 @@ internal static partial class SqlcmdVariables
     /// <param name="script">The script.</param>
     /// <param name="values">The variables set when the script starts; on return, those set when it ends.</param>
     /// <param name="atLine">Called with the offset of each line's start, before the line is read, with the values then set.</param>
-    /// <param name="undefined">What a reference to a variable not set is replaced by; null leaves it as written.</param>
-    public static string Substitute(string script, Dictionary<string, string> values, Action<int>? atLine, string? undefined)
+    /// <param name="namesUnset">Whether a reference to a variable not set is replaced by a name that says so (<see cref="SqlcmdVariableReference.Unset"/>); otherwise it is left as written.</param>
+    public static string Substitute(string script, Dictionary<string, string> values, Action<int>? atLine, bool namesUnset)
     {
         ArgumentNullException.ThrowIfNull(script);
         ArgumentNullException.ThrowIfNull(values);
 
         // Without a :setvar, a value or anything else to do there is nothing to replace, and the script is returned as it is.
-        if (values.Count == 0 && atLine is null && undefined is null && !script.Contains(":setvar", StringComparison.OrdinalIgnoreCase))
+        if (values.Count == 0 && atLine is null && !namesUnset && !script.Contains(":setvar", StringComparison.OrdinalIgnoreCase))
             return script;
 
         var output = new StringBuilder(script.Length);
@@ -107,7 +107,7 @@ internal static partial class SqlcmdVariables
                     i += 2;
                     state = Lexical.Code;
                     continue;
-                case Lexical.Code or Lexical.Quoted when c == '$' && next == '(' && Reference(script, i, values, undefined) is { } reference:
+                case Lexical.Code or Lexical.Quoted when c == '$' && next == '(' && Reference(script, i, values, namesUnset) is { } reference:
                     output.Append(reference.Value);
                     i = reference.End;
                     continue;
@@ -139,15 +139,15 @@ internal static partial class SqlcmdVariables
 
     /// <summary>
     /// The value of the <c>$(name)</c> at <paramref name="start"/>, and where it ends, when the variable is defined, or
-    /// <paramref name="undefined"/> when it isn't and that is given.
+    /// the name that says it isn't set when it isn't and <paramref name="namesUnset"/> is true.
     /// </summary>
-    private static (string Value, int End)? Reference(string script, int start, Dictionary<string, string> values, string? undefined)
+    private static (string Value, int End)? Reference(string script, int start, Dictionary<string, string> values, bool namesUnset)
     {
         var match = SqlcmdVariableReference.At(script, start);
         if (!match.Success)
             return null;
         return values.TryGetValue(match.Groups["name"].Value, out var value) ? (value, start + match.Length)
-            : undefined is not null ? (undefined, start + match.Length)
+            : namesUnset ? (SqlcmdVariableReference.UnsetFor(match.Groups["name"].Value), start + match.Length)
             : null;
     }
 

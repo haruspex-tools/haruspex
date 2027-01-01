@@ -216,7 +216,7 @@ public static partial class LiteralDynamicSql
     }
 
     /// <summary>A name with a variable in it, as the group <c>name</c>; or a comment, a string or a name already in brackets or quotation marks, passed over whole.</summary>
-    [GeneratedRegex("""--[^\r\n]*|/\*.*?\*/|'[^']*'|"[^"]*"|\[[^\]]*\]|(?<name>(?>[\w@#]*(?:\$\([^\s"()$]+\)[\w@#]*)+)|\b""" + SqlcmdVariableReference.Unset + """\b)""", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    [GeneratedRegex("""--[^\r\n]*|/\*.*?\*/|'[^']*'|"[^"]*"|\[[^\]]*\]|(?<name>(?>[\w@#]*(?:\$\([^\s"()$]+\)[\w@#]*)+)|\b""" + SqlcmdVariableReference.Unset + """(?:_database)?\b)""", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
     private static partial Regex NameWithVariable();
 
     /// <summary><paramref name="text"/> with each name that holds a SQLCMD variable in brackets, but for one already in them or in quotation marks.</summary>

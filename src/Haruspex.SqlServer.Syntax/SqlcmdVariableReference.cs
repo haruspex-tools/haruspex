@@ -23,6 +23,26 @@ public static partial class SqlcmdVariableReference
     /// </summary>
     public const string Unset = "haruspex_sqlcmd_variable_unset";
 
+    /// <summary>
+    /// What <c>$(DatabaseName)</c> is read as where <see cref="Unset"/> is read for any other: a deployment gives it the name of the database it deploys to, so a reader may know which one it is.
+    /// It holds <see cref="Unset"/>, so whoever looks for that finds both.
+    /// </summary>
+    public const string UnsetDatabaseName = Unset + "_database";
+
+    private const string DatabaseName = "DatabaseName";
+
+    /// <summary>What a variable that nothing sets is read as: <see cref="Unset"/>, or <see cref="UnsetDatabaseName"/>.</summary>
+    /// <param name="variable">The variable's name.</param>
+    public static string UnsetFor(string variable) => IsDatabaseName($"$({variable})") ? UnsetDatabaseName : Unset;
+
+    /// <summary>Whether a name is <c>$(DatabaseName)</c> and nothing else, as written or as a deployment script's is read.</summary>
+    /// <param name="name">The name.</param>
+    public static bool IsDatabaseName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return name == UnsetDatabaseName || name.Equals($"$({DatabaseName})", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>The first reference in <paramref name="text"/>, such as <c>$(Region)</c>; null when there is none.</summary>
     public static string? FirstIn(string text)
     {

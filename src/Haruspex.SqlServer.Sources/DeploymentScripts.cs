@@ -46,7 +46,7 @@ internal static class DeploymentScripts
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(into);
         var values = SqlcmdVariables.Values();
-        var sent = SqlcmdVariables.Substitute(text, values, null, SqlcmdVariableReference.Unset);
+        var sent = SqlcmdVariables.Substitute(text, values, null, namesUnset: true);
         into.Keeper?.Variables(values);
         Sent(SqlcmdIncludes.Without(sent), file, into);
     }
@@ -117,7 +117,7 @@ internal static class DeploymentScripts
                 later.Add((file, new Dictionary<string, string>(values, values.Comparer)));
                 Advance(file, values, including.Add(file), listings);
             }
-        }, SqlcmdVariableReference.Unset);
+        }, namesUnset: true);
         into.Keeper?.Variables(values);
         Sent(SqlcmdIncludes.Without(sent), relative, into);
         foreach (var (file, set) in later)
@@ -147,7 +147,7 @@ internal static class DeploymentScripts
                     Advance(file, values, including.Add(file), listings);
                 }
             }
-        }, null);
+        }, namesUnset: false);
     }
 
     private static int LineEnd(string text, int start) => text.IndexOf('\n', start) is var end and >= 0 ? end : text.Length;

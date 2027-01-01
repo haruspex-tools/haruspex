@@ -42,7 +42,7 @@ internal sealed class NameResolver(DatabaseModel model)
     /// <param name="parts">The name as written.</param>
     public NameParts Here(NameParts parts) =>
         parts is { Server: null, Database: { } database, Schema: not null } && model.Kept is { NamesItsDatabase: true } && !model.Databases.ContainsKey(database)
-            && database.Equals("$(DatabaseName)", StringComparison.OrdinalIgnoreCase)
+            && SqlcmdVariableReference.IsDatabaseName(database)
             ? parts with { Database = null }
             : parts;
 
