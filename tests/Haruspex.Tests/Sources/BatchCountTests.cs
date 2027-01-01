@@ -79,6 +79,12 @@ public class BatchCountTests
     public void A_deployment_script_with_anything_else_after_a_separator_is_not_read(string separator) =>
         Assert.Contains(Deployed($"SELECT 1 AS a\n{separator}\n").Diagnostics, d => d.Code.ToString() == "HAR1021" && d.Message.Contains("isn't a count", StringComparison.Ordinal));
 
+    // The deployment gives each its value.
+    [Theory]
+    [InlineData("GO $(times)")]
+    [InlineData("GO $(DatabaseName)")]
+    public void A_deployment_script_s_count_may_be_any_variable(string separator) => Assert.DoesNotContain(Deployed($"SELECT 1 AS a\n{separator}\n").Diagnostics, d => d.Code.ToString() == "HAR1021");
+
     [Theory]
     [InlineData("GO 0", "Delete the batch, or the 0.")]
     [InlineData("GO 00 -- none", "Delete the batch, or the 00.")]
@@ -143,6 +149,7 @@ public class BatchCountTests
     [InlineData($"{N}\nGO\n{V}\nGO\n", true)]
     [InlineData($"{N}\nGO\n{V}\nGO 0\n", false)]
     [InlineData($"{N}\nGO\n{V}\nGO $(times)\n", false)]
+    [InlineData($"{N}\nGO\n{V}\nGO $(DatabaseName)\n", false)]
     [InlineData($"{N}\nGO\n{V}\nGO 2\n", false)]
     [InlineData($"{N}\nGO\nEXEC ('{V}')\nGO 0\n", false)]
     [InlineData($"{N}\nGO\nBEGIN TRAN\nGO\n{V}\nGO\nCOMMIT\nGO\n", true)]

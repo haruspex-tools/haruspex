@@ -35,6 +35,14 @@ public static partial class SqlcmdVariableReference
     /// <param name="variable">The variable's name.</param>
     public static string UnsetFor(string variable) => IsDatabaseName($"$({variable})") ? UnsetDatabaseName : Unset;
 
+    /// <summary>Whether a text is what a variable that nothing sets is read as, and nothing else.</summary>
+    /// <param name="text">The text.</param>
+    public static bool IsUnset(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Equals(Unset, StringComparison.OrdinalIgnoreCase) || text.Equals(UnsetDatabaseName, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>Whether a name is <c>$(DatabaseName)</c> and nothing else, as written or as a deployment script's is read.</summary>
     /// <param name="name">The name.</param>
     public static bool IsDatabaseName(string name)

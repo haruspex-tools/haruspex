@@ -198,7 +198,7 @@ public static partial class LiteralDynamicSql
 
     /// <summary>Whether a name is one variable and nothing else, so that its value may be a number.</summary>
     private static bool WholeVariable(string name) =>
-        name.Equals(SqlcmdVariableReference.Unset, StringComparison.OrdinalIgnoreCase) || (SqlcmdVariableReference.At(name, 0) is { Success: true } whole && whole.Length == name.Length);
+        SqlcmdVariableReference.IsUnset(name) || (SqlcmdVariableReference.At(name, 0) is { Success: true } whole && whole.Length == name.Length);
 
     /// <summary>
     /// The text parsed with <c>QUOTED_IDENTIFIER</c> on, and where it then doesn't parse, off: a string that is run takes the setting of what runs it
