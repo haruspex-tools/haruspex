@@ -70,6 +70,10 @@ internal sealed class ColumnReads(OperandTypes types, Binder binder) : ICreateCh
     /// <param name="column">A column that is read.</param>
     public bool IsTaken(ColumnReferenceExpression column) => taking.Any(c => Holds(c, column));
 
+    /// <summary>Whether a call is inside an aggregate, or another call that may be one.</summary>
+    /// <param name="call">A call that has been gone through.</param>
+    public bool IsTaken(FunctionCall call) => taking.Any(c => !ReferenceEquals(c, call) && Holds(c, call));
+
     /// <summary>
     /// The aggregates inside <paramref name="part"/> that are over the rows of <paramref name="query"/>, in its subqueries too: an aggregate is of the innermost query that has a column
     /// in it, or of the one it stands in where it has none (observed: <c>RefusedClauseObservationTests</c>).

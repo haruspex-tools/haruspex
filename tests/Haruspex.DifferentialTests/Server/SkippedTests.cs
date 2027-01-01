@@ -268,6 +268,7 @@ internal static class SkippedTests
         ("RefusedVariableTypeObservationTests.A_variable_of_a_type_no_variable_has_is_refused_by_its_place_among_the_variables", "compatibility level 170"),
         ("RefusedWriteObservationTests.A_merge_s_insert_that_names_a_column_twice_is_refused_by_the_names_alone", "compatibility level 170"),
         ("RefusedXmlMethodObservationTests.A_column_in_no_group_is_refused_before_the_path_of_the_method_that_reads_it", "compatibility level 170"),
+        ("RefusedXmlMethodObservationTests.A_path_is_taken_where_the_column_its_method_reads_is_in_no_group_and_worked_away", "compatibility level 170"),
         ("RefusedXmlMethodObservationTests.What_a_call_of_an_xml_method_is_refused_for_is_named_as_the_server_names_it", "compatibility level 170"),
         ("RefusedXmlMethodObservationTests.What_an_argument_holds_is_refused_in_its_place", "compatibility level 170"),
         ("RefusedXmlMethodObservationTests.What_an_xml_method_is_refused_for_takes_its_place_among_the_other_errors", "compatibility level 170"),

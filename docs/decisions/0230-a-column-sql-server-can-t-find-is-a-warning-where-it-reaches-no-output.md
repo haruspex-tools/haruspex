@@ -64,6 +64,12 @@ HAR2109 doesn't name the other refusal there, as it is given only where every na
 A refusal haruspex doesn't look for isn't allowed for, so the 207 stands alone there though the server gives the other error: an `INSERT`'s count of values (109, 110, 120, 121), a variable
 declared twice (134) and a function given the wrong number of arguments (174) are among them.
 
+**A name in an `ORDER BY`** (1 Jan 2027). A name that the select list gives is the select list's column only where it is the whole of the expression, in parentheses or
+after a plus sign or not: `r`, `(r)`, `((r)) DESC` and `+r`, with `TOP`, `DISTINCT` or a `UNION` too. Under a `COLLATE`, or in a longer expression such as `-(r)`, it is a column of a source, so the
+server gives 207 where no source has it. What else is asked of a sort follows the same rule: `SELECT t.doc AS note … ORDER BY note COLLATE …` sorts by the table's `note`, and isn't refused for
+`doc` being `xml` (305). Until then `(r)` and `+r` were warned of though the server creates them, and `r COLLATE …` wasn't (observed:
+`A_query_is_sorted_by_a_name_of_its_select_list_only_where_it_stands_alone`).
+
 **What an `UPDATE` sets** (27 Dec 2026). The server reads the `SET` only where the target can take the write. Through a view, an inline function or a CTE that
 can't, a `DISTINCT` one for example, it creates the module and each call fails for the target (4403, 4406, 4426, 4427). Through a derived table
 that can't, or a table read `FOR SYSTEM_TIME`, it refuses the module for that (4418, 4421, 4417). A column it can't find in the `SET` has no
