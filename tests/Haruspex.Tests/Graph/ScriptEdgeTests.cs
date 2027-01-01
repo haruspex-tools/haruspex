@@ -277,6 +277,38 @@ public sealed class ScriptEdgeTests
         Assert.DoesNotContain("script:after.sql writes (delete) dbo.hive", GraphText.From(graph, "script:after.sql"));
     }
 
+    // The variable may hold the trigger's name, and the script's definition then stands.
+    [Theory]
+    [InlineData("ALTER TRIGGER dbo.[$(First)] ON apiary.hive AFTER DELETE AS DELETE apiary.frame;")]
+    [InlineData("DROP TRIGGER dbo.[$(First)];\nGO\nCREATE TRIGGER dbo.[$(First)] ON apiary.hive AFTER DELETE AS DELETE apiary.frame;")]
+    [InlineData("EXEC (N'ALTER TRIGGER dbo.[$(First)] ON apiary.hive AFTER DELETE AS DELETE apiary.frame;');")]
+    public void A_trigger_replaced_through_a_variable_surely_does_nothing(string sql) =>
+        Possible(Project(sql, "CREATE TABLE dbo.diary (id int);\nGO\nCREATE TRIGGER dbo.smoke ON dbo.diary AFTER INSERT AS DELETE dbo.diary;"), "object:dbo.smoke", "writes (delete) dbo.diary?");
+
+    [Theory]
+    [InlineData("ALTER TRIGGER [$(First)] ON DATABASE FOR CREATE_TABLE AS DELETE apiary.frame;")]
+    [InlineData("DROP TRIGGER [$(First)] ON DATABASE;\nGO\nCREATE TRIGGER [$(First)] ON DATABASE FOR CREATE_TABLE AS DELETE apiary.frame;")]
+    [InlineData("EXEC (N'ALTER TRIGGER [$(First)] ON DATABASE FOR CREATE_TABLE AS DELETE apiary.frame;');")]
+    public void A_trigger_on_the_database_replaced_through_a_variable_surely_does_nothing(string sql) =>
+        Possible(Project(sql, "CREATE TABLE dbo.diary (id int);\nGO\nCREATE TRIGGER smoke ON DATABASE FOR DROP_TABLE AS DELETE dbo.diary;"), "ddl-trigger:smoke", "writes (delete) dbo.diary?");
+
+    // What it names is the variable's CTE or the trigger's own rows, and no object.
+    [Fact]
+    public void A_trigger_s_own_rows_beside_a_cte_through_a_variable_are_no_object()
+    {
+        var graph = Project("PRINT 1;", "CREATE TRIGGER dbo.smoke ON apiary.frame AFTER INSERT AS WITH [$(First)] AS (SELECT id FROM apiary.frame) DELETE apiary.hive WHERE id IN (SELECT id FROM inserted);");
+
+        Assert.DoesNotContain(graph.Unresolved, u => u.In == "object:dbo.smoke");
+    }
+
+    private static void Possible(DependencyGraph graph, string trigger, string edge)
+    {
+        var lines = GraphText.From(graph, GraphText.Id(trigger));
+        Assert.Contains(lines, l => l.EndsWith($"smoke {edge}", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, l => l.EndsWith($"smoke {edge.TrimEnd('?')}", StringComparison.Ordinal));
+        Assert.Contains(graph.Unresolved, u => u.In == trigger && u.Reason == "defined-twice");
+    }
+
     private static GraphNode Named(DependencyGraph graph, string variable) =>
         Assert.Single(graph.Nodes, n => n.Id.Contains(SqlcmdVariableReference.UnsetFor(variable), StringComparison.Ordinal));
 

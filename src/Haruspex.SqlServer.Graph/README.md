@@ -142,7 +142,7 @@ In a deployment script only `$(DatabaseName)` names this one, and what follows a
 
 **An object that a deployment script names through a SQLCMD variable nothing sets isn't said to be another than the rest.** Each variable gives a node of its own, such as `dbo.haruspex_unset_6_REGION` for
 `dbo.[$(Region)]`, and a name over 12 characters a hash in place of its own. Two variables may hold one value, and either may hold the name of an object of the project's, so two nodes may be one object. Every edge to or from
-such a node is `possible`.
+such a node is `possible`. So is what a trigger does where a script changes or creates a trigger through a variable, which may be that one: it has a `defined-twice` entry.
 
 **No edge to an object isn't "nothing uses it".** An application's own SQL is there only where it is in a query file, and an entry may be about the object.
 

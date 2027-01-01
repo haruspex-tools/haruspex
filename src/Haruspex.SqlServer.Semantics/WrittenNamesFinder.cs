@@ -226,8 +226,10 @@ internal sealed partial class WrittenNamesFinder(
                 return;
             }
 
-            isSure = !ctes.Contains(NameMatch.Unsure) && !Ctes.Any(NameResolver.IsOpen);
-            if (place.InDmlTrigger && isSure && (NameComparison.Folds(one, "inserted") || NameComparison.Folds(one, "deleted")))
+            // A CTE named through a variable may be it. Neither that nor the trigger's own rows is an object.
+            var isNoCte = !ctes.Contains(NameMatch.Unsure);
+            isSure = isNoCte && !Ctes.Any(NameResolver.IsOpen);
+            if (place.InDmlTrigger && isNoCte && (NameComparison.Folds(one, "inserted") || NameComparison.Folds(one, "deleted")))
             {
                 Claim(name);
                 Add(new NameParts(null, null, null, one), name, NameUse.Reads, WriteOperations.None, new NameMeaning(MeaningKind.ChangedRows) { IsSure = true });
