@@ -25,8 +25,8 @@ public sealed class UnwrittenEdgeTests
             GraphEdgeKind.Fires));
 
     [Fact]
-    public void A_disabled_trigger_counts_since_any_statement_may_enable_it() => Assert.Equal(
-        ["apiary.hive fires apiary.counted in trigger on insert"],
+    public void A_disabled_trigger_is_possible_since_any_statement_may_enable_it() => Assert.Equal(
+        ["apiary.hive fires apiary.counted? in trigger on insert"],
         Edges(Hives + "CREATE TRIGGER apiary.counted ON apiary.hive AFTER INSERT AS PRINT 'counted';\nGO\nDISABLE TRIGGER apiary.counted ON apiary.hive;", GraphEdgeKind.Fires));
 
     [Fact]
@@ -373,17 +373,19 @@ public sealed class UnwrittenEdgeTests
         Assert.Contains("type:apiary.weights executes apiary.checked", GraphText.From(graph, "type:apiary.weights"));
     }
 
-    [Fact]
-    public void A_policy_names_its_table_and_both_run_its_function()
+    [Theory]
+    [InlineData("ON", "")]
+    [InlineData("OFF", "?")]
+    public void A_policy_names_its_table_and_both_run_its_function(string state, string mark)
     {
         var graph = GraphText.Of(Hives + """
             CREATE FUNCTION apiary.seen (@id int) RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 AS ok WHERE @id > 0;
             GO
-            CREATE SECURITY POLICY apiary.guard ADD FILTER PREDICATE apiary.seen(id) ON apiary.hive WITH (STATE = OFF);
-            """);
+            CREATE SECURITY POLICY apiary.guard ADD FILTER PREDICATE apiary.seen(id) ON apiary.hive WITH (STATE = $STATE);
+            """.Replace("$STATE", state, StringComparison.Ordinal));
 
         Assert.Equal(["apiary.guard executes apiary.seen", "apiary.guard references apiary.hive"], GraphText.From(graph, "apiary.guard"));
-        Assert.Equal(["apiary.hive executes apiary.seen in security-policy"], GraphText.From(graph, "apiary.hive"));
+        Assert.Equal([$"apiary.hive executes apiary.seen{mark} in security-policy"], GraphText.From(graph, "apiary.hive"));
     }
 
     // A name written in another case, or with the variable that gives this database's name, is the table's. A database that the source doesn't declare may be this one.

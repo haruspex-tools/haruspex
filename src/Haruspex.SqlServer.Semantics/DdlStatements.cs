@@ -23,11 +23,13 @@ public static class DdlStatements
 {
     /// <summary>
     /// The events a statement raises itself, apart from those of the statements in it, with the permanent objects it names; no
-    /// event for one known to raise none, and null for one that isn't known.
+    /// event for one known to raise none, and null for one that isn't known. That is so of a call of one of the server's own procedures that raises one (<see cref="SystemProcedureNames"/>):
+    /// <c>sp_rename</c> raises <c>RENAME</c> and <c>sp_bindefault</c> <c>BIND_DEFAULT</c> (observed), of which <see cref="DdlEvents"/> has neither.
     /// </summary>
     /// <param name="statement">The statement.</param>
     public static (DdlEvents Events, IReadOnlyList<SchemaObjectName> Objects)? Raised(TSqlStatement statement) => statement switch
     {
+        _ when SystemProcedureNames.MayRaiseEvent(statement) => null,
         SelectStatement { Into: null } => None,
         SelectStatement { Into: { } made } => Of(DdlEvents.CreateTable, made),
         CreateTableStatement create => Of(DdlEvents.CreateTable, create.SchemaObjectName),
@@ -54,14 +56,6 @@ public static class DdlStatements
             or IndexDefinition => None,
         _ => null,
     };
-
-    /// <summary>
-    /// As <see cref="Raised"/>, with the event that a call of one of the server's own procedures raises (<see cref="SystemProcedureNames"/>): <c>sp_rename</c> raises <c>RENAME</c> and
-    /// <c>sp_bindefault</c> <c>BIND_DEFAULT</c> (observed), of which <see cref="DdlEvents"/> has neither.
-    /// </summary>
-    /// <param name="statement">The statement.</param>
-    public static (DdlEvents Events, IReadOnlyList<SchemaObjectName> Objects)? RaisedWithCalls(TSqlStatement statement) =>
-        SystemProcedureNames.MayRaiseEvent(statement) ? null : Raised(statement);
 
     private static (DdlEvents, IReadOnlyList<SchemaObjectName>) None => (DdlEvents.None, []);
 

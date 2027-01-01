@@ -18,7 +18,7 @@ namespace Haruspex.SqlServer.Graph;
 /// <param name="stands">Whether one of them is surely there: one that a string defines may never be.</param>
 /// <param name="notifications">The source's event notifications.</param>
 internal sealed class UnwrittenEdges(
-    DatabaseModel model, ModelNames names, EdgeList edges, ILookup<string, ReadBody> modules, IReadOnlyList<DdlTrigger> ddlTriggers, Func<DdlTrigger, bool> stands, EventNotifications notifications)
+    DatabaseModel model, ModelNames names, EdgeList edges, ILookup<string, ReadBody> modules, IReadOnlyList<DdlTrigger> ddlTriggers, Func<DdlTrigger, bool> stands, EventNotifications notifications, Undone undone)
 {
     private static readonly GraphOperation[] Every = [GraphOperation.Insert, GraphOperation.Update, GraphOperation.Delete, GraphOperation.Truncate];
 
@@ -85,7 +85,7 @@ internal sealed class UnwrittenEdges(
     {
         foreach (var statement in Statements.In(statements))
         {
-            var raised = DdlStatements.RaisedWithCalls(statement);
+            var raised = DdlStatements.Raised(statement);
             if (raised is { Events: DdlEvents.None })
                 continue;
             var at = source.At(statement.StartLine, statement.StartColumn);
@@ -131,7 +131,7 @@ internal sealed class UnwrittenEdges(
         return
         [
             .. from statement in Statements.In(statements)
-               let raised = DdlStatements.RaisedWithCalls(statement)
+               let raised = DdlStatements.Raised(statement)
                from one in onServer
                where raised is null || (one.Trigger.Events & raised.Value.Events) != 0
                select new FiredElsewhere(body, one.Database, one.Trigger, source.At(statement.StartLine, statement.StartColumn), isDynamic),
@@ -209,9 +209,10 @@ internal sealed class UnwrittenEdges(
     {
         foreach (var name in names.In(key, declaration.Place).Names)
         {
-            foreach (var parent in name.Meaning.Objects.Select(NodeIds.Of))
+            foreach (var one in name.Meaning.Objects)
             {
-                var isSure = name.Meaning.IsSure && declaration.Stands;
+                var parent = NodeIds.Of(one);
+                var isSure = name.Meaning.IsSure && declaration.StandsAt(name) && !undone.IsKeyOff(one.Name, model.Names);
                 Act(parent, GraphOperation.Delete, onDelete, isSure, name.At);
                 Act(parent, GraphOperation.Update, onUpdate, isSure, name.At);
                 Act(parent, GraphOperation.Truncate, DeleteUpdateAction.NoAction, isSure, name.At);
@@ -252,7 +253,7 @@ internal sealed class UnwrittenEdges(
         {
             foreach (var history in name.Meaning.Objects)
             {
-                var isSure = name.Meaning.IsSure && declaration.Stands;
+                var isSure = name.Meaning.IsSure && declaration.StandsAt(name);
                 histories.Add((declaration.Id, history, isSure));
                 edges.Add(declaration.Id, GraphEdgeKind.Writes, NodeIds.Of(history), at, new GraphSite(NodeList.Place(name.At), isSure)
                 {
@@ -270,9 +271,11 @@ internal sealed class UnwrittenEdges(
     private void Indexed(ReadDeclaration declaration, View view)
     {
         var at = declaration.What.From.Span.At(declaration.What.Statement.StartLine, declaration.What.Statement.StartColumn);
-        foreach (var (table, isSure) in Under(view).Where(u => u.Object is Table))
+        List<(SchemaObject Object, bool IsSure)> under = [.. Under(view).Where(u => u.Object is Table)];
+        var isOn = !under.Any(u => undone.IsViewOff(u.Object.Name, model.Names));
+        foreach (var (table, isSure) in under)
         {
-            edges.Add(NodeIds.Of(table), GraphEdgeKind.Writes, NodeIds.Of(view), at, new GraphSite(NodeList.Place(at), isSure && declaration.Stands)
+            edges.Add(NodeIds.Of(table), GraphEdgeKind.Writes, NodeIds.Of(view), at, new GraphSite(NodeList.Place(at), isSure && isOn && declaration.Stands)
             {
                 In = "indexed-view",
                 IsDynamic = declaration.What.IsDynamic,
@@ -293,7 +296,7 @@ internal sealed class UnwrittenEdges(
             {
                 foreach (var (table, run) in on.Meaning.Objects.SelectMany(t => function.Meaning.Objects.Select(f => (t, f))))
                 {
-                    edges.Add(NodeIds.Of(table), GraphEdgeKind.Executes, NodeIds.Of(run), function.Statement, new GraphSite(NodeList.Place(function.At), on.Meaning.IsSure && function.Meaning.IsSure && declaration.Stands)
+                    edges.Add(NodeIds.Of(table), GraphEdgeKind.Executes, NodeIds.Of(run), function.Statement, new GraphSite(NodeList.Place(function.At), on.Meaning.IsSure && function.Meaning.IsSure && declaration.StandsAt(function))
                     {
                         In = "security-policy",
                         IsDynamic = declaration.What.IsDynamic,

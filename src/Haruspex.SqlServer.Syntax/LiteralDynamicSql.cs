@@ -211,7 +211,10 @@ public static partial class LiteralDynamicSql
         TSqlScript? With(bool quotedIdentifiers, out IList<ParseError> found)
         {
             using var reader = new StringReader(sql);
-            return ServerReading.AsServer(new SqlParser(quotedIdentifiers).Parse(reader, out found, offset, line, column)) is TSqlScript script && found.Count == 0 ? script : null;
+            if (ServerReading.AsServer(new SqlParser(quotedIdentifiers).Parse(reader, out found, offset, line, column)) is not TSqlScript script || found.Count > 0)
+                return null;
+            SqlcmdVariableReference.PlaceAsWritten(script.ScriptTokenStream);
+            return script;
         }
     }
 
@@ -250,15 +253,15 @@ public static partial class LiteralDynamicSql
     };
 
     /// <summary>
-    /// The literals the SQL is written as: every string of <c>EXEC (…)</c>, or the statement argument of <c>sp_executesql</c>, by
-    /// position or as <c>@stmt</c>; null when any of it isn't a literal.
+    /// The literals the SQL is written as: every string of <c>EXEC (…)</c>, or the first argument of <c>sp_executesql</c>, which
+    /// the server takes for the text whatever name it is given (observed: A_call_of_sp_executesql_takes_its_text_by_its_place); null when any of it isn't a literal.
     /// </summary>
     private static List<Literal>? Literals(ExecutableEntity entity, Func<string, string, bool> isNamed) => entity switch
     {
         ExecutableStringList list when list.Strings.All(s => s is StringLiteral) => [.. list.Strings.Cast<Literal>()],
         ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called } call
             when isNamed(called.BaseIdentifier.Value, "sp_executesql")
-            && call.Parameters.FirstOrDefault(p => p.Variable is null || isNamed(p.Variable.Name, "@stmt")) is { ParameterValue: StringLiteral or IdentifierLiteral } statement =>
+            && call.Parameters is [{ ParameterValue: StringLiteral or IdentifierLiteral } statement, ..] =>
             [(Literal)statement.ParameterValue],
         _ => null,
     };
