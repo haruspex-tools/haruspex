@@ -150,12 +150,13 @@ another puts back what it takes away, isn't known. It is so of:
 - a trigger that is dropped, renamed or disabled, or that another definition puts on another table or event
 - a synonym that is dropped, renamed or moved
 - a foreign key or a check under `NOCHECK CONSTRAINT`
+- a foreign key to a table, when an index of that table is disabled which the key may go by. Turning the index on again leaves the key off
 - the history of a table whose system versioning is set off
 - a security policy whose state is off, or one of whose predicates is dropped or altered
-- the clustered index of a view, when it is dropped or disabled
+- the clustered index of a view, when it is dropped or disabled, or the clustered index of a table under it is
 - the procedure of a queue that is dropped, turned off or given another
 
-A `DROP` before the definition in the same script of a folder takes nothing away, since the script makes the object again.
+In a script of a folder, a `DROP` takes nothing away from what the same script says of the object after it, since the script makes that again. What another script says of it is `possible`.
 
 **No edge to an object isn't "nothing uses it".** An application's own SQL is there only where it is in a query file, and an entry may be about the object.
 

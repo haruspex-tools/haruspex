@@ -312,7 +312,7 @@ public sealed class ScriptEdgeTests
     private const string Kept = """
         CREATE TABLE dbo.diary (id int);
         GO
-        CREATE TABLE dbo.nest (id int NOT NULL PRIMARY KEY);
+        CREATE TABLE dbo.nest (id int NOT NULL CONSTRAINT pk PRIMARY KEY);
         GO
         CREATE FUNCTION dbo.seen (@id int) RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 AS ok;
         GO
@@ -371,6 +371,11 @@ public sealed class ScriptEdgeTests
     [InlineData("ALTER QUEUE dbo.post WITH ACTIVATION (STATUS = OFF);", "dbo.post executes dbo.act")]
     [InlineData("ALTER QUEUE dbo.post WITH ACTIVATION (DROP);", "dbo.post executes dbo.act")]
     [InlineData("DROP QUEUE dbo.post;", "dbo.post executes dbo.act")]
+    [InlineData("ALTER INDEX ALL ON dbo.nest DISABLE;", "dbo.nest writes (delete) dbo.egg", "dbo.nest writes (delete, insert, update) dbo.nests")]
+    [InlineData("ALTER INDEX pk ON dbo.nest DISABLE;\nGO\nALTER INDEX pk ON dbo.nest REBUILD;", "dbo.nest writes (delete) dbo.egg", "dbo.nest writes (delete, insert, update) dbo.nests")]
+    [InlineData("CREATE UNIQUE INDEX uq ON dbo.nest (id);\nGO\nALTER INDEX uq ON dbo.nest DISABLE;", "dbo.nest writes (delete) dbo.egg")]
+    [InlineData("DECLARE @t TABLE (n int); INSERT @t EXEC sp_rename 'dbo.smoke', 'haze';", "dbo.nest fires dbo.smoke", "dbo.smoke references dbo.nest")]
+    [InlineData("DECLARE @t TABLE (n int); INSERT @t EXEC ('DISABLE TRIGGER dbo.smoke ON dbo.nest;');", "dbo.nest fires dbo.smoke")]
     public void What_a_script_may_take_away_or_turn_off_is_only_possible(string sql, params string[] edges)
     {
         var before = GraphText.Lines(Project("PRINT 1;", Kept));
@@ -386,6 +391,8 @@ public sealed class ScriptEdgeTests
     [Theory]
     [InlineData("ENABLE TRIGGER dbo.smoke ON dbo.nest;")]
     [InlineData("EXEC sp_settriggerorder 'dbo.smoke', 'First', 'DELETE';")]
+    [InlineData("DECLARE @t TABLE (n int); INSERT @t EXEC sp_settriggerorder 'dbo.smoke', 'First', 'DELETE';")]
+    [InlineData("CREATE INDEX plain ON dbo.nest (id);\nGO\nALTER INDEX plain ON dbo.nest DISABLE;")]
     [InlineData("DISABLE TRIGGER watch ON ALL SERVER;")]
     [InlineData("ALTER TABLE dbo.egg NOCHECK CONSTRAINT other;")]
     [InlineData("ALTER TABLE dbo.egg WITH CHECK CHECK CONSTRAINT ALL;")]
@@ -411,6 +418,29 @@ public sealed class ScriptEdgeTests
 
         Assert.Contains("dbo.home references dbo.nest", graph);
         Assert.Contains("dbo.nest fires dbo.smoke in trigger on delete", graph);
+    }
+
+    [Theory]
+    [InlineData("dbo.post executes dbo.act in activation", "IF OBJECT_ID('dbo.post') IS NOT NULL DROP QUEUE dbo.post;", "CREATE QUEUE dbo.post WITH ACTIVATION (STATUS = ON, PROCEDURE_NAME = dbo.act, MAX_QUEUE_READERS = 1, EXECUTE AS SELF);")]
+    [InlineData("dbo.diary executes dbo.seen in security-policy", "DROP SECURITY POLICY IF EXISTS dbo.guard;", "CREATE SECURITY POLICY dbo.guard ADD FILTER PREDICATE dbo.seen(id) ON dbo.diary WITH (STATE = ON);")]
+    [InlineData("dbo.diary writes (delete, insert, update) dbo.diaries in indexed-view", "DROP INDEX IF EXISTS ix ON dbo.diaries;", "CREATE UNIQUE CLUSTERED INDEX ix ON dbo.diaries (id);")]
+    public void A_drop_takes_nothing_from_what_its_script_says_after_it_but_does_from_what_it_says_before(string edge, string drop, string made)
+    {
+        const string Objects = """
+            CREATE TABLE dbo.diary (id int NOT NULL);
+            GO
+            CREATE FUNCTION dbo.seen (@id int) RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 AS ok;
+            GO
+            CREATE VIEW dbo.diaries WITH SCHEMABINDING AS SELECT id FROM dbo.diary;
+            GO
+            CREATE PROCEDURE dbo.act AS DELETE dbo.diary;
+            GO
+
+            """;
+        var start = edge[..edge.IndexOf(" in ", StringComparison.Ordinal)];
+
+        Assert.Contains(GraphText.Lines(GraphText.Of($"{Objects}{drop}\nGO\n{made}")), l => IsOf(l, start));
+        Assert.Contains(GraphText.Lines(GraphText.Of($"{Objects}{made}\nGO\n{drop}")), l => IsOf(l, start + "?"));
     }
 
     private static bool IsOf(string line, string edge) => line == edge || line.StartsWith(edge + " ", StringComparison.Ordinal);

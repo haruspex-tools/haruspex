@@ -73,7 +73,7 @@ internal sealed class Declarations : TSqlFragmentVisitor
                 Add(table, table.SchemaObjectName, "table");
                 break;
             case AlterTableDropTableElementStatement drop:
-                Reduce(drop.SchemaObjectName, IsTable);
+                Reduce(drop.SchemaObjectName, IsTable, node);
                 break;
             case AlterTableStatement table:
                 Add(table, table.SchemaObjectName);
@@ -84,8 +84,14 @@ internal sealed class Declarations : TSqlFragmentVisitor
                 break;
             case IndexStatement index:
                 Add(index, index.OnName);
-                if (index is AlterIndexStatement { AlterIndexType: AlterIndexType.Disable } && Named(index.OnName) is { } indexed && names.ObjectNamed(indexed).Objects.Any(o => o is View))
-                    Reduce(index.OnName, IsIndexed);
+                if (index is AlterIndexStatement { AlterIndexType: AlterIndexType.Disable } off)
+                {
+                    Reduce(index.OnName, o => o is View, node, orNamed: false);
+                    undone.DisabledIndexes.AddRange(Meant(index.OnName, IsTable).Select(t => (t, off.All ? null : off.Name.Value)));
+                }
+
+                if (index is CreateIndexStatement { Clustered: not true } made)
+                    undone.Nonclustered.AddRange(Meant(index.OnName, IsTable).Select(t => (t, made.Name.Value, made.Unique)));
                 break;
             case CreateColumnStoreIndexStatement index:
                 Add(index, index.OnName);
@@ -95,7 +101,7 @@ internal sealed class Declarations : TSqlFragmentVisitor
                 break;
             case DropIndexStatement drop:
                 foreach (var clause in drop.DropIndexClauses)
-                    Reduce(clause switch { DropIndexClause { Object: var on } => on, BackwardsCompatibleDropIndexClause { Index: var on } => on, _ => null }, IsIndexed);
+                    Reduce(clause switch { DropIndexClause { Object: var on } => on, BackwardsCompatibleDropIndexClause { Index: var on } => on, _ => null }, IsIndexed, node);
                 break;
             case DropTriggerStatement { TriggerScope: not TriggerScope.Normal } drop:
                 foreach (var one in drop.Objects)
@@ -108,13 +114,14 @@ internal sealed class Declarations : TSqlFragmentVisitor
             case EnableDisableTriggerStatement { TriggerEnforcement: TriggerEnforcement.Disable }:
             case AlterSchemaStatement:
             case ExecuteStatement:
+            case InsertStatement { InsertSpecification.InsertSource: ExecuteInsertSource }:
                 Changes(node);
                 break;
             case DropObjectsStatement drop:
                 if (drop is DropTriggerStatement or DropSynonymStatement)
                     Changes(drop);
                 foreach (var one in drop.Objects)
-                    Reduce(one, o => IsOf(drop, o));
+                    Reduce(one, o => IsOf(drop, o), node);
                 break;
             case CreateTypeTableStatement type:
                 Add(type, type.Name, "type", isType: true);
@@ -124,15 +131,15 @@ internal sealed class Declarations : TSqlFragmentVisitor
                 if (policy.SecurityPolicyOptions.Any(o => o is { OptionKind: SecurityPolicyOptionKind.State, OptionState: OptionState.Off }))
                     undone.OffPolicies.UnionWith(Meant(policy.Name, IsPolicy));
                 if (policy.SecurityPredicateActions.Any(a => a.ActionType != SecurityPredicateActionType.Create))
-                    Reduce(policy.Name, IsPolicy);
+                    Reduce(policy.Name, IsPolicy, node);
                 break;
             case QueueStatement queue:
                 Add(queue, queue.Name, queue is CreateQueueStatement ? "queue" : null);
                 if (queue.QueueOptions.Any(o => IsOff(o) || (queue is AlterQueueStatement && o.OptionKind is QueueOptionKind.ActivationProcedureName or QueueOptionKind.ActivationDrop)))
-                    Reduce(queue.Name, IsQueue);
+                    Reduce(queue.Name, IsQueue, node);
                 break;
             case DropQueueStatement drop:
-                Reduce(drop.Name, IsQueue);
+                Reduce(drop.Name, IsQueue, node);
                 break;
             case CreateAggregateStatement aggregate:
                 Add(aggregate, aggregate.Name, "aggregate");
@@ -152,15 +159,27 @@ internal sealed class Declarations : TSqlFragmentVisitor
             found.Add(new Declaration(statement, from, owner, kind, isType, !inBody && !isDynamic && !from.IsDeployed && ReferenceEquals(from.Statements.Statements[0], statement), inBody) { IsDynamic = isDynamic });
     }
 
-    private void Reduce(SchemaObjectName? name, Func<SchemaObject, bool> isOfKind) => undone.Reduced.UnionWith(Meant(name, isOfKind));
+    /// <summary>Notes that a statement takes a part of an object away.</summary>
+    private void Reduce(SchemaObjectName? name, Func<SchemaObject, bool> isOfKind, TSqlStatement by, bool orNamed = true)
+    {
+        foreach (var one in Meant(name, isOfKind, orNamed))
+        {
+            if (!undone.Reduced.TryGetValue(one, out var each))
+                undone.Reduced.Add(one, each = []);
+            each.Add((from.Span.At(by.StartLine, by.StartColumn), IsOfFolder));
+        }
+    }
 
-    /// <summary>The objects of a statement's kind that its name may be of. Without a schema, in a body, it may be each of the name.</summary>
-    private IEnumerable<ObjectName> Meant(SchemaObjectName? name, Func<SchemaObject, bool> isOfKind)
+    /// <summary>Whether what is read is in a script of a folder itself, which runs in the order it is written.</summary>
+    private bool IsOfFolder => !inBody && !from.IsDeployed;
+
+    /// <summary>The objects of a statement's kind that its name may be of. Without a schema, in a body, it may be each of the name. With <paramref name="orNamed"/>, so is one the project doesn't have.</summary>
+    private IEnumerable<ObjectName> Meant(SchemaObjectName? name, Func<SchemaObject, bool> isOfKind, bool orNamed = true)
     {
         if (Named(name) is not { } one)
             return [];
         var meant = names.ObjectNamed(one).Objects.Where(isOfKind).Select(o => o.Name);
-        return one.Schema is { } schema ? meant.Append(new ObjectName(schema, one.Name)) : meant;
+        return orNamed && one.Schema is { } schema ? meant.Append(new ObjectName(schema, one.Name)) : meant;
     }
 
     private static bool IsTable(SchemaObject one) => one is Table;
@@ -203,5 +222,5 @@ internal sealed class Declarations : TSqlFragmentVisitor
     private void Changes(TSqlStatement statement) => undone.Statements[from.Span.At(statement.StartLine, statement.StartColumn)] = statement;
 
     private void DdlTrigger(TriggerScope scope, string? name, bool isDrop, TSqlStatement statement) =>
-        undone.DdlTriggers.Add((scope == TriggerScope.AllServer, name, isDrop, from.Span.At(statement.StartLine, statement.StartColumn), !inBody && !from.IsDeployed));
+        undone.DdlTriggers.Add((scope == TriggerScope.AllServer, name, isDrop, from.Span.At(statement.StartLine, statement.StartColumn), IsOfFolder));
 }

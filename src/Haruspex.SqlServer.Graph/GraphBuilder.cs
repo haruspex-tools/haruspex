@@ -166,7 +166,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
                 Named(body, name);
         }
 
-        unwritten = new UnwrittenEdges(model, names, edges, bodies.ToLookup(b => b.Id, StringComparer.Ordinal), DdlTriggers, t => !IsInString(t.Span) && !off.Contains(IdOf(t)) && !replaced.Contains(IdOf(t)) && DdlTriggers.All(o => IdOf(o) != IdOf(t) || (t.Events & ~o.Events) == 0), Notifications());
+        unwritten = new UnwrittenEdges(model, names, edges, bodies.ToLookup(b => b.Id, StringComparer.Ordinal), DdlTriggers, t => !IsInString(t.Span) && !off.Contains(IdOf(t)) && !replaced.Contains(IdOf(t)) && DdlTriggers.All(o => IdOf(o) != IdOf(t) || (t.Events & ~o.Events) == 0), Notifications(), undone);
         unwritten.Declared(declared);
         foreach (var trigger in triggers)
             unwritten.Trigger(trigger, Stands(trigger) && triggers.All(o => NodeIds.Of(o) != NodeIds.Of(trigger) || IsFiredAs(o, trigger)));
@@ -471,7 +471,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
             foreach (var (id, name) in about)
             {
                 var stands = what.Runs && (meaning.IsSure || meaning.Objects.Count == 0) && what.Owner.Database is null
-                    && (what.IsType || (!undone.Reduced.Contains(name) && model.FindTableRedefinition(name) is null));
+                    && (what.IsType || (!undone.IsReduced(name, what.From.Span.At(what.Statement.StartLine, what.Statement.StartColumn)) && model.FindTableRedefinition(name) is null));
 
                 // The object it makes or changes is its own, and a queue's procedure is run by the queue.
                 var off = Off(what, name);
@@ -591,7 +591,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
                 continue;
             foreach (var one in name.Meaning.MayBeAny ? each.Where(o => MayTake(statement, o)) : name.Meaning.Objects.Where(o => o is Trigger or Synonym))
             {
-                if (isOfFolder && IsBefore(name.Statement, one.Span))
+                if (isOfFolder && Undone.IsBefore(name.Statement, one.Span.Start))
                     continue;
                 off.Add(NodeIds.Of(one));
                 if (statement is not (EnableDisableTriggerStatement or AlterTableTriggerModificationStatement))
@@ -601,7 +601,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
 
         foreach (var trigger in DdlTriggers)
         {
-            foreach (var by in undone.DdlTriggers.Where(u => u.OnServer == trigger.OnServer && (u.Name is null || MayBeOne(u.Name, trigger.Name)) && !(u.IsOfFolder && IsBefore(u.At, trigger.Span))))
+            foreach (var by in undone.DdlTriggers.Where(u => u.OnServer == trigger.OnServer && (u.Name is null || MayBeOne(u.Name, trigger.Name)) && !(u.IsOfFolder && Undone.IsBefore(u.At, trigger.Span.Start))))
             {
                 off.Add(IdOf(trigger));
                 if (by.IsDrop)
@@ -611,8 +611,6 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
 
         Doubt(gone);
 
-        static bool IsBefore(SourceLocation at, SourceSpan span) => at.File == span.File && (at.Line, at.Column).CompareTo((span.Line, span.Column)) < 0;
-
         static bool MayTake(TSqlStatement statement, SchemaObject one) => statement switch
         {
             DropSynonymStatement => one is Synonym,
@@ -621,8 +619,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
         };
 
         static bool IsOrder(TSqlStatement statement) =>
-            statement is ExecuteStatement { ExecuteSpecification.ExecutableEntity: ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name.BaseIdentifier.Value: var called } }
-            && NameComparison.Folds(called, "sp_settriggerorder");
+            Renaming.Called(statement) is var (called, _) && NameComparison.Folds(called.BaseIdentifier.Value, "sp_settriggerorder");
     }
 
     /// <summary>Makes what each of some objects does possible.</summary>
