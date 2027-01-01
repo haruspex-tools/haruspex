@@ -40,6 +40,10 @@ public class UnseenWeakeningTests
     [InlineData("EXEC ('DROP TABLE dbo.bin');", true, true, false)]
     [InlineData("EXEC ('CREATE PROCEDURE dbo.load AS ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL');", false, true, true)]
 
+    // The server takes the first argument for the text, whatever name it is given.
+    [InlineData("EXEC sp_executesql @statement = N'ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL';", false, true, true)]
+    [InlineData("EXEC sp_executesql @params = N'ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL', @stmt = N'@p int', @p = 1;", false, true, true)]
+
     // The text in quotation marks or brackets, which the parser gives as a name; and the rows of what runs taken by an INSERT.
     [InlineData("EXEC sp_executesql \"ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL\";", false, true, true)]
     [InlineData("EXEC sp_executesql [ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL];", false, true, true)]
