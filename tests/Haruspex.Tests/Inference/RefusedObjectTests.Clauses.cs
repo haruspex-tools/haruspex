@@ -178,4 +178,18 @@ public partial class RefusedObjectTests
     [InlineData(180, 0)]
     public void A_clause_is_refused_at_every_level_it_was_observed_at(int? level, int refused) =>
         Assert.Equal(refused, Refusals(InKind("procedure", "", "SELECT TOP (2.5) w.id FROM dbo.w AS w", "Latin1_General_100_CI_AS", level, Typed).Outcome).Count);
+
+    /// <summary>A call the server refuses for itself is refused for that, which goes unsaid, and not for a <c>GROUP BY</c> item without a column.</summary>
+    [Theory]
+    [InlineData("NEWSEQUENTIALID()", false)]
+    [InlineData("UPPER(UNISTR('a'))", false)]
+    [InlineData("UNISTR(N'a')", true)]
+    [InlineData("UNISTR(NULL)", true)]
+    public void A_grouped_call_that_is_refused_for_itself_is_not_said_to_have_no_column(string item, bool warned)
+    {
+        var refusals = Refusals(InKind("procedure", "", $"SELECT 5 AS z FROM dbo.w AS w GROUP BY {item}", "Latin1_General_100_CI_AS", 170, Typed).Outcome);
+
+        Assert.Equal(warned, refusals.Any(d => d.Message.Contains("(error 164)", StringComparison.Ordinal)));
+        Assert.Equal(warned ? 1 : 0, refusals.Count);
+    }
 }

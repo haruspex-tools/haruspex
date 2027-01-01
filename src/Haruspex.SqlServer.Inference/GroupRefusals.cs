@@ -81,6 +81,14 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         // A window function and a method of an xml are refused for what they are (4108, 4148), a method of a CLR value isn't, and a number with a COLLATE for that (447).
         if (parts.Subqueries.Count > 0 || parts.Aggregates.Count > 0 || parts.HasWindow || parts.Methods.Exists(m => types.Clr(binder).TypeOf(m, scope) is null) || item.Expression is PrimaryExpression { Collation: not null })
             return;
+
+        // A call refused for itself, wherever it stands, is refused for that and not for the item (302, 9844; observed: RefusedClauseObservationTests).
+        if (parts.Calls.Exists(c => IsRefusedItself(c, scope)))
+        {
+            Before(found, PlacedRefusal.MayBe(item, ClauseRefusals.After(item)));
+            return;
+        }
+
         var columns = reads.In(item.Expression);
         if (columns.All(c => ColumnReads.SourceOf(c.To) is { } source && !scope.Sources.Contains(source)) && !parts.OtherColumns)
         {
@@ -90,6 +98,11 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
                 SortConstant.Of(item.Expression) is { Position: not null } ? "name the column to group by, since a number is no position there" : "group by a column of the query, or leave the item out"));
         }
     }
+
+    /// <summary>Whether a call is one the server takes only in a column's default, a <c>NEWSEQUENTIALID</c>, or may be a <c>UNISTR</c> of a string that isn't national, which its collation decides.</summary>
+    private bool IsRefusedItself(FunctionCall call, QueryScope scope) => Typer.TypingOf(call)?.Function is { } function
+        && (function == ScalarFunctions.NewSequentialId
+            || (function == ScalarFunctions.Unistr && call.Parameters is [var text, ..] && Bare(text) is not NullLiteral && types.Of(text, scope, binder) is not { Type.IsNational: true }));
 
     /// <summary>Whether an item is a constant with a <c>COLLATE</c>, which the server refuses for what it is (447, 164) before a column beside it.</summary>
     private bool IsCollatedConstant(ExpressionGroupingSpecification item) => item.Expression is PrimaryExpression { Collation: not null } && reads.In(item.Expression).Count == 0;

@@ -531,6 +531,30 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
         Assert.Equal(queries.Select(q => (bool?)q.Hedged), XmlMethodCallObservationTests.Said(statements, level).Select(c => c?.Hedged));
     }
 
+    /// <summary>A call that is refused for itself (302, 9844) is refused for that in a <c>GROUP BY</c> too, where an item without a column is otherwise refused with 164.</summary>
+    [Fact]
+    public async Task A_grouped_call_that_is_refused_for_itself_is_not_said_to_have_no_column()
+    {
+        (string Item, string Error, string? Said)[] items =
+        [
+            ("NEWSEQUENTIALID()", "302", null), ("CAST(NEWSEQUENTIALID() AS varchar(40))", "302", null), ("NEWID()", "164", "164"),
+            ("UNISTR('a')", "9844", null), ("UNISTR(('a'))", "9844", null), ("UPPER(UNISTR('a'))", "9844", null), ("UNISTR(CHAR(65))", "9844", null),
+            ("UNISTR(N'a')", "164", "164"), ("UNISTR(N'a', '$')", "164", "164"), ("UNISTR(NULL)", "164", "164"),
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(Schema, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        foreach (var (item, error, said) in items.Where(i => server.HasAllIn(i.Item)))
+        {
+            var definition = $"CREATE PROCEDURE dbo.m AS SELECT 1 AS z FROM dbo.g AS g GROUP BY {item};";
+
+            Assert.Equal((item, error), (item, await RefusedModules.FirstError(session, definition, token)));
+            Assert.Equal((item, said), (item, RefusedModules.Warned(Schema, [definition], 170).GetValueOrDefault("dbo.m")));
+        }
+    }
+
     [Theory]
     [InlineData("CREATE FUNCTION dbo.m() RETURNS @r TABLE (a int, a int) AS BEGIN RETURN END;", "2705")]
     [InlineData("CREATE FUNCTION dbo.m() RETURNS @r TABLE (a int, [a ] int) AS BEGIN INSERT @r SELECT m.a, 1 FROM dbo.missing AS m; RETURN END;", "2705")]

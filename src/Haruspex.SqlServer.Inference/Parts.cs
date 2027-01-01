@@ -16,6 +16,9 @@ internal sealed class Parts : TSqlFragmentVisitor
     /// <summary>The aggregates that aren't over a window.</summary>
     public List<FunctionCall> Aggregates { get; } = [];
 
+    /// <summary>The calls of a function or a method, aggregates among them.</summary>
+    public List<FunctionCall> Calls { get; } = [];
+
     /// <summary>The columns read by name.</summary>
     public List<ColumnReferenceExpression> Columns { get; } = [];
 
@@ -45,6 +48,8 @@ internal sealed class Parts : TSqlFragmentVisitor
     public override void Visit(FunctionCall node)
     {
         HasWindow |= node?.OverClause is not null;
+        if (node is not null)
+            Calls.Add(node);
         if (node is not null && (node.CallTarget is ExpressionCallTarget or UserDefinedTypeCallTarget || (node.CallTarget is MultiPartIdentifierCallTarget && XmlMethods.Named(node.FunctionName.Value) is not null)))
             Methods.Add(node);
         if (node is not null && Typer.IsAggregate(node))
