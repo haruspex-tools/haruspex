@@ -111,6 +111,46 @@ public class RefusedXmlMethodObservationTests(SqlServerFixture server)
             ["8120", "8121", "8127", "2389", "2396", "9500", "8172", "174", "227"]);
     }
 
+    /// <summary>
+    /// A grouped query whose column in no group is worked away, or is only <c>NULL</c>, isn't refused for that column, and the server doesn't come to the path either, so the module is created. It does come to
+    /// the path before it knows that the query is grouped, and where the call reads no such column.
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(170)]
+    public async Task A_path_is_taken_where_the_column_its_method_reads_is_in_no_group_and_worked_away(int level)
+    {
+        string[] away = ["CASE WHEN 1 = 0 THEN {0} END", "CASE WHEN 1 = 1 THEN NULL ELSE {0} END", "CASE 1 WHEN 0 THEN {0} END", "IIF(1 = 0, {0}, NULL)", "COALESCE('1', {0})"];
+        string[] grouped = ["SELECT {0} AS z FROM dbo.g AS g GROUP BY g.id;", "SELECT {0} AS z FROM dbo.g AS g HAVING 1 = 1;", "SELECT g.id FROM dbo.g AS g GROUP BY g.id HAVING {0} IS NULL;", "SELECT MAX(g.id) AS y, {0} AS z FROM dbo.g AS g;"];
+        string[] ungrouped = ["SELECT {0} AS z FROM dbo.g AS g;", "SELECT {0} AS z, MAX(g.id) AS y FROM dbo.g AS g;", "SELECT 1 AS z FROM dbo.g AS g WHERE {0} IS NULL GROUP BY g.id;", "SELECT DISTINCT {0} AS z FROM dbo.g AS g;"];
+        string[] ofAColumn = ["(g.x).value('/a', 'int')", "g.x.value('/a', 'int')", "CAST(g.n AS xml).value('/a', 'int')"];
+        List<string> created =
+        [
+            .. Written(grouped, away, ofAColumn), .. Written(grouped[..2], away, ["(g.x).query('/a[1]/@k')"]),
+            .. Written(["SELECT {0} AS z FROM (SELECT k.id, NULL AS n FROM dbo.g AS k) AS g GROUP BY g.id;"], [.. away, "{0}"], ["CAST(g.n AS xml).value('/a', 'int')"]),
+        ];
+        List<string> refused =
+        [
+            .. Written(ungrouped, away, ["(g.x).value('/a', 'int')"]), .. Written(grouped[..1], away, ["@x.value('/a', 'int')", "CAST(CAST(g.id AS nvarchar(9)) AS xml).value('/a', 'int')"]),
+            .. Written(["SELECT {0} AS z FROM dbo.g AS g GROUP BY g.id, g.n;"], away, ["CAST(g.n AS xml).value('/a', 'int')"]),
+        ];
+
+        await using (var scratch = await server.ScratchAsync())
+        {
+            await using var session = await Created(scratch, level);
+            await using (var create = session.Command(Collection))
+                await create.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            Assert.All(await First(session, created), Assert.Null);
+        }
+
+        Assert.All(Said(created, level, Collection), Assert.Null);
+        await Compare(refused, level, ["2389"]);
+        Assert.All(Said(refused, level, Collection), c => Assert.Equal("2389", c?.Error));
+
+        static IEnumerable<string> Written(string[] places, string[] items, string[] calls) =>
+            from place in places from item in items from call in calls select Declared + place.Replace("{0}", item.Replace("{0}", call, StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
     /// <summary>What an argument holds is refused before the call is (8120, 206), but for a <c>nodes()</c>, whose number of arguments and instance come first.</summary>
     [Theory]
     [InlineData(100)]

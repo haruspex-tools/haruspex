@@ -368,6 +368,9 @@ arguments hold, then in this order at:
 
 - A `nodes()` in a `FROM` is looked at for its number of arguments (174) and then its instance (9506) before what its argument holds.
 - Where the call reads a column that its query, already known to be grouped, has in no group, the server refuses the column (8120, 8121, 8127) and doesn't come to the path.
+  Where it works that column away, as in `CASE WHEN 1 = 0 THEN g.x.value('/a', 'int') END`, or the column is only `NULL`, it doesn't come to the path either, and creates the module. So since 1 Jan 2027 nothing is
+  said of the path there; before that, haruspex said 2389 or 2396, which was untrue
+  (`A_path_is_taken_where_the_column_its_method_reads_is_in_no_group_and_worked_away`).
 - After an argument with a function over a window, a function's call or a subquery of anything but one column, which may have an error of its own (4108, 174, 116), a call's error is said as "unless it finds another error first".
 - Each takes its place in the text among the other errors, as an operator's does. A `PRINT` takes no method either (2722), and says so after whatever its expression is refused for.
 - A call written `g.x.value(…)` may be a function's in a database `g` ([decision 0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)). Over an `xml` column

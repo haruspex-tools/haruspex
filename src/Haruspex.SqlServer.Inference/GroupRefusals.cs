@@ -220,7 +220,8 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
 
     /// <summary>
     /// Takes out what is said of the path in a call of one of XML's methods that reads a column in no group: once the server knows that the query is grouped it refuses the column, and doesn't come to
-    /// the path (observed: <c>RefusedXmlMethodObservationTests</c>). Where the column isn't surely in no group, the path's error stays, unless another comes first.
+    /// the path (observed: <c>RefusedXmlMethodObservationTests</c>). It doesn't come to it either where it works such a column away, or takes it as only <c>NULL</c>, and then it may refuse nothing at all, so
+    /// nothing is said there. Where the column isn't surely in no group for any other reason, the path's error stays, unless another comes first.
     /// A window has only its first error said, so with that taken out it isn't told what else it is refused for.
     /// </summary>
     private void UnreadPaths(BoundSpecification query, List<ExpressionGroupingSpecification> items, HashSet<ColumnReferenceExpression> ungrouped, IReadOnlyDictionary<ModuleRefusal, FunctionCall> paths, List<PlacedRefusal> found)
@@ -234,16 +235,27 @@ internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binde
         var grouped = items.SelectMany(i => reads.In(i.Expression)).Select(r => r.To).ToList();
         foreach (var path in said.Where(f => known || first <= End(paths[f.Why])))
         {
-            var columns = reads.In(paths[path.Why]).Where(r => (ColumnReads.SourceOf(r.To) is not { } source || query.Scope.Sources.Contains(source)) && !reads.IsTaken(r.Column)).ToList();
-            if (columns.Exists(c => ungrouped.Contains(c.Column)))
+            // One a method is written on, g.x in g.x.value(…), isn't parsed as a column. It is read in this query's scope, so a subquery's source of the same name only leaves more unsaid.
+            var on = from call in Parts.Of(paths[path.Why]).Methods
+                     where !reads.IsTaken(call)
+                     let column = ClrMethodReads.Column(call)
+                     where column is not null
+                     let to = binder.Resolve(column, query.Scope)
+                     where ColumnReads.SourceOf(to) is not null
+                     select (Column: column, To: to);
+            var columns = reads.In(paths[path.Why]).Where(r => !reads.IsTaken(r.Column)).Concat(on).Where(r => ColumnReads.SourceOf(r.To) is not { } source || query.Scope.Sources.Contains(source)).ToList();
+            var unsure = columns.Where(c => !grouped.Exists(g => ColumnReads.Same(g, c.To))).ToList();
+            var away = clauses.Where(c => Holds(c.At, path.At)).SelectMany(c => WorkedAway.In(c.At)).ToList();
+            var unread = columns.Exists(c => ungrouped.Contains(c.Column));
+            if (unread || unsure.Exists(c => away.Exists(a => Holds(a, c.Column)) || types.MayBeOnlyNull(c.To, binder)))
             {
                 var at = found.FindIndex(f => ReferenceEquals(f, path));
-                if (ReferenceEquals(path.At, paths[path.Why]))
+                if (unread && ReferenceEquals(path.At, paths[path.Why]))
                     found.RemoveAt(at);
                 else
                     found[at] = PlacedRefusal.MayBe(path.At, path.Offset);
             }
-            else if (columns.Exists(c => !grouped.Exists(g => ColumnReads.Same(g, c.To))))
+            else if (unsure.Count > 0)
             {
                 Before(found, PlacedRefusal.MayBe(path.At, path.At.StartOffset));
             }
