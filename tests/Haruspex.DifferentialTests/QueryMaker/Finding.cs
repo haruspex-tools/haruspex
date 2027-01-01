@@ -29,9 +29,10 @@ internal sealed record Finding(string Signature, string Message, GeneratedProced
 
     /// <summary>
     /// Whether nothing can say if the finding is one of <paramref name="cases"/>: the time was over before it was shrunk, so its shape
-    /// isn't a case's yet, and an open case breaks the same claim. One whose claim no open case breaks is new whatever its shape.
+    /// isn't a case's yet, and an open case breaks the same claim. One whose claim no open case breaks is new whatever its shape, but for a module
+    /// refused for another error than the one named: until it is shrunk, that may be a second fault of it.
     /// </summary>
-    public bool IsNotJudged(IEnumerable<KnownCase> cases) => CutShort && cases.Any(k => k.IsOpen && Batch.SameClaim(k.Claim, Signature));
+    public bool IsNotJudged(IEnumerable<KnownCase> cases) => CutShort && (RefusalCheck.IsOfAnotherError(Signature) || cases.Any(k => k.IsOpen && Batch.SameClaim(k.Claim, Signature)));
 
     /// <summary>The finding as one script that makes the schema and the rows, creates the procedure and calls it, laid out as a case is kept.</summary>
     public string Script(int seed)

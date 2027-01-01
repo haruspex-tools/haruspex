@@ -66,24 +66,6 @@ internal sealed class RowsetRefusals(DatabaseModel model)
                 ? call : null;
     }
 
-    /// <summary>
-    /// The call a source is where it isn't read (<see cref="Of"/>) and the server may refuse it: of a number of arguments the function doesn't take, in a project with a function of its name, or
-    /// where no level is declared. Null for any other source, and below the level that has the function, where its name is one that isn't there.
-    /// </summary>
-    /// <param name="relation">A source.</param>
-    public TableReference? Unread(RelationSymbol? relation)
-    {
-        (BuiltInFunction Function, TableReference At)? call = relation switch
-        {
-            SplitCall split => (RowsetFunctions.StringSplit, split.Syntax),
-            SeriesCall series => (RowsetFunctions.GenerateSeries, series.Syntax),
-            RegexpTableCall regexp => (regexp.Function, regexp.Syntax),
-            OpenJsonCall json => (RowsetFunctions.OpenJson, json.Syntax),
-            _ => null,
-        };
-        return call is var (function, at) && Of(relation) is null && !(model.CompatibilityLevel < RowsetFunctions.LevelOf(function)) ? at : null;
-    }
-
     /// <summary>Adds to <paramref name="found"/> what the server surely refuses <paramref name="call"/> for, after what its arguments hold.</summary>
     /// <param name="call">The call.</param>
     /// <param name="scope">Where its arguments stand.</param>
@@ -97,15 +79,9 @@ internal sealed class RowsetRefusals(DatabaseModel model)
             : call.Function == RowsetFunctions.GenerateSeries ? Series(call, scope)
             : call.Function == RowsetFunctions.OpenJson ? Each(call, scope, Json)
             : Each(call, scope, Regexp);
-        if (refused is not var (what, error, remedy))
+        if (refused is not var (what, error, remedy) || ReferenceEquals(refused, Refused.Unsaid))
             return;
         var last = call.Arguments[^1];
-        if (ReferenceEquals(refused, Refused.Unsaid))
-        {
-            found.Add(PlacedRefusal.MayBe(call.At, last.StartOffset + last.FragmentLength + 1));
-            return;
-        }
-
         found.Add(new PlacedRefusal(
             call.At, last.StartOffset + last.FragmentLength + 1, new ModuleRefusal($"{call.Name}({string.Join(", ", call.Arguments.Select(FragmentText.OneLine))}) {what}, which SQL Server refuses (error {error})", remedy)));
     }

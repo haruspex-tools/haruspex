@@ -78,7 +78,7 @@ public partial class RefusedObjectTests
     [InlineData("INSERT dbo.k2n (p, q) VALUES (1, 2)", "the INSERT stores values in p and q, which are both the column a of one table, which SQL Server refuses (error 264), so the procedure cannot be created; store one value in it.")]
     [InlineData("INSERT dbo.k2n VALUES (1, 2)", "the INSERT stores values in p and q, which are both the column a of one table, which SQL Server refuses (error 264), so the procedure cannot be created; store one value in it.")]
     [InlineData("UPDATE dbo.k2n SET p = 1, q = 2", "p = 1 and q = 2 both set the column a of one table, which SQL Server refuses (error 264), so the procedure cannot be created; set the column once.")]
-    [InlineData("MERGE dbo.k2n AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET q = 1 WHEN NOT MATCHED THEN INSERT (p) VALUES (2);", "the MERGE stores values in q and p, which are both the column a of one table, which SQL Server refuses (error 264, unless it finds another error first), so the procedure cannot be created; store one value in it.")]
+    [InlineData("MERGE dbo.k2n AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET q = 1 WHEN NOT MATCHED THEN INSERT (p) VALUES (2);", "the MERGE stores values in q and p, which are both the column a of one table, which SQL Server refuses (error 264), so the procedure cannot be created; store one value in it.")]
     [InlineData($"MERGE dbo.kv AS w USING dbo.o AS s ON s.id = w.key_id WHEN MATCHED THEN UPDATE SET amount = {Date} WHEN NOT MATCHED THEN INSERT (amount, amount) VALUES (1, 2);", "the MERGE's INSERT names the column amount twice, which SQL Server refuses (error 264), so the procedure cannot be created; name each column once.")]
     [InlineData("UPDATE dbo.kf(1) SET a = 1, a = 2", "a = 1 and a = 2 both set the column a of one table, which SQL Server refuses (error 264), so the procedure cannot be created; set the column once.")]
     [InlineData("WITH q AS (SELECT 1 AS x) INSERT dbo.o (z, z) VALUES (1, 2)", "the INSERT names the column z twice, which SQL Server refuses (error 264), so the procedure cannot be created; name each column once.")]
@@ -246,8 +246,8 @@ public partial class RefusedObjectTests
     [InlineData("UPDATE dbo.summed_v SET @i = c = 1, @v = a = 1", 425)]
     [InlineData("WITH q AS (SELECT * FROM dbo.summed) UPDATE q SET @i = c = 1, @v = a = 1", 425)]
     [InlineData($"UPDATE dbo.summed SET @i = c = 1, a += {Date}", 206)]
-    public void What_comes_after_a_clause_of_a_set_the_server_may_refuse_is_said_with_a_doubt(string update, int error) =>
-        Assert.Contains($"(error {error}, unless it finds another error first)", Assert.Single(Refusals(InKind("procedure", "", $"DECLARE @i int, @v bigint; {update}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome)).Message, StringComparison.Ordinal);
+    public void What_comes_after_a_clause_of_a_set_the_server_may_refuse_is_named(string update, int error) =>
+        Assert.Contains($"(error {error})", Assert.Single(Refusals(InKind("procedure", "", $"DECLARE @i int, @v bigint; {update}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome)).Message, StringComparison.Ordinal);
 
     [Fact]
     public void A_variable_beside_a_column_before_one_that_may_be_refused_is_said_firmly() =>

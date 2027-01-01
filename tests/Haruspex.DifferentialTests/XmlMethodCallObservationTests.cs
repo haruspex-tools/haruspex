@@ -69,7 +69,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         await using var session = await Created(scratch, level);
         var errors = await First(session, statements);
         var said = Said(statements, level);
-        var untrue = statements.Where((s, i) => said[i] is { } claim && !Holds(claim, errors[i])).ToList();
+        var untrue = statements.Where((s, i) => said[i] is { } error && error != errors[i]).ToList();
         Assert.True(untrue.Count == 0, string.Join('\n', untrue));
 
         // Everything the server gives 206 for has only the second fault, so its call is taken: those are the ones to be read.
@@ -93,7 +93,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync();
         await using var session = await Created(scratch, level);
         await using var name = session.Command("SELECT DB_NAME();");
-        var alias = "[" + (string)(await name.ExecuteScalarAsync(TestContext.Current.CancellationToken))! + "]";
+        var alias = $"[{await name.ExecuteScalarAsync(TestContext.Current.CancellationToken)}]";
         var statements = Places.Select(p => p.Replace("{0}", "g.x.value('(/a)[1]', 'int')", StringComparison.Ordinal))
             .Select(s => s.Replace("AS g", $"AS {alias}", StringComparison.Ordinal).Replace("g.x", $"{alias}.x", StringComparison.Ordinal).Replace("g.d", $"{alias}.d", StringComparison.Ordinal)
                 .Replace("UPDATE g ", $"UPDATE {alias} ", StringComparison.Ordinal).Replace("DELETE g ", $"DELETE {alias} ", StringComparison.Ordinal)).ToList();
@@ -105,10 +105,10 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
 
         // Without such a function, each error said is the first.
         var alone = await First(session, statements);
-        Assert.Empty(statements.Where((s, i) => said[i] is { } claim && claim.Error != alone[i]));
+        Assert.Empty(statements.Where((s, i) => said[i] is { } error && error != alone[i]));
         Assert.Empty(statements.Where((s, i) => said[i] is null));
 
-        // With one, a plain error is still the first, and the module is refused either way.
+        // With one, the call may be refused first as ambiguous (327), and the error named is the one that was given without it.
         foreach (var batch in new[] { "CREATE SCHEMA x;", "CREATE FUNCTION x.value (@p nvarchar(50), @t nvarchar(50)) RETURNS int AS BEGIN RETURN 42; END;" })
         {
             await using var create = session.Command(batch);
@@ -116,9 +116,9 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         }
 
         var beside = await First(session, statements);
-        Assert.Empty(statements.Where((s, i) => beside[i] is null || !Holds(said[i]!, beside[i])));
+        Assert.Empty(statements.Where((s, i) => beside[i] != "327" && beside[i] != said[i]));
         Assert.Contains("327", beside);
-        Assert.Contains(said, c => c is { Hedged: false });
+        Assert.Contains(said, beside.Contains);
     }
 
     [Fact]
@@ -143,28 +143,26 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         var alias = "[" + (string)await name.ExecuteScalarAsync(token) + "]";
         definitions = [.. definitions.Select(d => d.Replace("AS g", $"AS {alias}", StringComparison.Ordinal).Replace("g.x", $"{alias}.x", StringComparison.Ordinal).Replace("g.d", $"{alias}.d", StringComparison.Ordinal))];
         var said = RefusedModules.Warned(Schema, definitions, level);
-        var hedged = RefusedModules.Messages(Schema, definitions, level).Where(m => m.Contains("unless it finds another error first", StringComparison.Ordinal)).Select(m => m[..m.IndexOf(':', StringComparison.Ordinal)]).ToHashSet();
         Assert.Equal(definitions.Length - 1, said.Count);
-        Assert.Subset(hedged, new HashSet<string> { "dbo.m6", "dbo.m7", "dbo.m8", "dbo.m9", "dbo.m10" });
-        await Compare(_ => false);
+        await Compare(null);
 
-        // With a function the calls may be of, a plain error is still the first.
+        // With a function the calls may be of, one may be refused first as ambiguous.
         foreach (var batch in new[] { "CREATE SCHEMA x;", "CREATE FUNCTION x.value (@p nvarchar(50), @t nvarchar(50)) RETURNS int AS BEGIN RETURN 42; END;" })
         {
             await using var create = session.Command(batch);
             await create.ExecuteNonQueryAsync(token);
         }
 
-        await Compare(hedged.Contains);
+        await Compare("327");
 
-        async Task Compare(Func<string, bool> another)
+        async Task Compare(string? another)
         {
             foreach (var (i, definition) in definitions.Index())
             {
                 var error = await RefusedModules.FirstError(session, definition, token);
                 Assert.NotNull(error);
                 var module = string.Create(CultureInfo.InvariantCulture, $"dbo.m{i}");
-                if (!another(module))
+                if (error != another)
                     Assert.Equal(i == 4 ? null : error, said.GetValueOrDefault(module));
             }
         }
@@ -237,7 +235,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         Assert.Equal(Refused.Select(r => r.Error), await First(session, refused));
         Assert.All(Said(refused, level), Assert.Null);
         Assert.Equal(Typed.Select(t => t.Error), await First(session, typed));
-        Assert.Equal(Typed.Select(t => new Claim(t.Error, false)), Said(typed, level));
+        Assert.Equal(Typed.Select(t => t.Error), Said(typed, level));
     }
 
     [Fact]
@@ -253,7 +251,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
 
         var errors = await First(session, statements);
         Assert.True(errors is ["8159", null, "206"], string.Join(' ', errors));
-        Assert.True(Said(statements, level) is [{ Error: "8159", Hedged: false }, null, { Error: "206", Hedged: false }]);
+        Assert.True(Said(statements, level) is ["8159", null, "206"]);
     }
 
     [Fact]
@@ -272,7 +270,7 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         ];
 
         Assert.Equal(["206", "206", "206", "206"], await First(session, statements));
-        Assert.Equal([new Claim("206", false), new Claim("206", false), new Claim("206", false), new Claim("206", false)], Said(statements, level));
+        Assert.Equal(["206", "206", "206", "206"], Said(statements, level));
     }
 
     [Theory]
@@ -295,26 +293,16 @@ public class XmlMethodCallObservationTests(SqlServerFixture server)
         Assert.Equal(1934, (await Assert.ThrowsAsync<SqlException>(() => run.ExecuteNonQueryAsync(token))).Number);
     }
 
-    /// <summary>What haruspex says a module is refused with, and whether it allows for another error first.</summary>
-    internal sealed record Claim(string Error, bool Hedged);
-
-    internal static bool Holds(Claim claim, string? error) => claim.Hedged ? error is not null : claim.Error == error;
-
-    /// <summary>What haruspex says of each statement in a procedure of its own.</summary>
+    /// <summary>The error haruspex says each statement is refused with, in a procedure of its own.</summary>
     /// <param name="statements">The statements.</param>
     /// <param name="level">The compatibility level.</param>
     /// <param name="more">A batch the project has beside its tables, or null.</param>
-    internal static List<Claim?> Said(IReadOnlyList<string> statements, int level, string? more = null)
+    internal static List<string?> Said(IReadOnlyList<string> statements, int level, string? more = null)
     {
         var definitions = statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")).ToList();
         var schema = more is null ? Schema : $"{Schema}\nGO\n{more}";
-        var messages = RefusedModules.Messages(schema, definitions, level).ToDictionary(m => m[..m.IndexOf(':', StringComparison.Ordinal)]);
         var errors = RefusedModules.Warned(schema, definitions, level);
-        return
-        [
-            .. statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")).Select(name =>
-                errors.TryGetValue(name, out var error) ? new Claim(error, messages[name].Contains("unless it finds another error first", StringComparison.Ordinal)) : null),
-        ];
+        return [.. statements.Select((s, i) => errors.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")))];
     }
 
     internal static async Task<DatabaseSession> Created(ScratchDatabase scratch, int level)

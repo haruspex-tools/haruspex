@@ -21,7 +21,6 @@ public partial class RefusedObjectTests
 
     private const string Into = "MERGE dbo.k AS q USING dbo.o AS o ON o.id = q.id ", Inserts = "WHEN NOT MATCHED THEN INSERT (id, v) VALUES ", BySource = "WHEN NOT MATCHED BY SOURCE THEN UPDATE SET ";
     private const string OfTarget = ", a column of its target, which has no row there, and SQL Server refuses it (error 4104)", OfSource = ", a column of its source, which has no row there, and SQL Server refuses it (error 4104)";
-    private const string First = ", unless it finds another error first";
 
     [Theory]
     [InlineData($"{Into}{Inserts}(q.id, 1);", $"the MERGE's INSERT reads q.id{OfTarget}")]
@@ -30,13 +29,8 @@ public partial class RefusedObjectTests
     [InlineData($"MERGE dbo.k USING dbo.o ON o.id = k.id {Inserts}(dbo.k.id, 1);", $"the MERGE's INSERT reads dbo.k.id{OfTarget}")]
     [InlineData($"{Into}{BySource}v = o.v;", $"the MERGE's WHEN NOT MATCHED BY SOURCE reads o.v{OfSource}")]
     [InlineData($"{Into}{BySource}w = {Date}, v = o.v;", $"the MERGE's WHEN NOT MATCHED BY SOURCE reads o.v{OfSource}")]
-    public void What_a_when_reads_of_the_table_with_no_row_there_refuses_the_module(string merge, string why)
-    {
-        var message = Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", Merged, merge))).Message;
-
-        Assert.Contains(why, message, StringComparison.Ordinal);
-        Assert.DoesNotContain(First, message, StringComparison.Ordinal);
-    }
+    public void What_a_when_reads_of_the_table_with_no_row_there_refuses_the_module(string merge, string why) =>
+        Assert.Contains(why, Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", Merged, merge))).Message, StringComparison.Ordinal);
 
     [Theory]
     [InlineData($"{Into}{Inserts}(o.v + {Date}, q.id);")]
@@ -53,8 +47,8 @@ public partial class RefusedObjectTests
     [InlineData($"{Into}{BySource}w = q.w + {Date}, v = o.v;")]
     // A column the target lacks, which the source has.
     [InlineData($"{Into}WHEN MATCHED THEN UPDATE SET w += {Date}, z = 1;")]
-    public void Beside_what_the_server_may_refuse_first_it_is_said_with_a_doubt(string merge) =>
-        Assert.Contains(First, Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", Merged, merge))).Message, StringComparison.Ordinal);
+    public void Beside_what_the_server_may_refuse_first_one_error_is_named(string merge) =>
+        Assert.Matches(@"\(error \d+\)", Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", Merged, merge))).Message);
 
     [Theory]
     [InlineData($"{Into}{Inserts}(o.id, o.v);")]

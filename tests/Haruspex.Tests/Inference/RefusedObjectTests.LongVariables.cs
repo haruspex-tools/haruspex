@@ -13,8 +13,8 @@ public partial class RefusedObjectTests
         {
             var given = string.Join(" and ", Errors($"{LongVariables.Schema}\nGO\n{LongVariables.Refused}\nGO\n{module}", "dbo.p"));
 
-            // A module refused for a type the server refuses isn't warned of: the type is.
-            if (given != (error is null or 2715 ? "" : error.Value.ToString(CultureInfo.InvariantCulture)))
+            // Beside a type that isn't there (2715) the variable's own error is named, which the server gives where that type is there.
+            if (given != (error is null ? "" : error is 2715 ? "2739" : error.Value.ToString(CultureInfo.InvariantCulture)))
                 wrong.Add($"{module}: {given} for {error}");
         }
 
@@ -33,6 +33,6 @@ public partial class RefusedObjectTests
     [InlineData("DECLARE @e dbo.gone; DECLARE @d text")]
     [InlineData("DECLARE @x xml(dbo.gone); DECLARE @d text")]
     [InlineData("DECLARE @x decimal(99); DECLARE @d text")]
-    public void After_a_type_the_server_may_refuse_a_variable_s_is_said_with_a_doubt(string body) =>
-        Assert.Contains("(error 2739, unless it finds another error first)", Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", "CREATE TABLE dbo.k (id int);", body))).Message, StringComparison.Ordinal);
+    public void After_a_type_the_server_may_refuse_a_variable_s_is_named(string body) =>
+        Assert.Contains("(error 2739)", Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", "CREATE TABLE dbo.k (id int);", body))).Message, StringComparison.Ordinal);
 }

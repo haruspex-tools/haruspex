@@ -17,7 +17,8 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
 3. **Deploys** the schema and the procedures into a database of the batch's own, named `hxqm1_` with the seed
    ([`QueryMakerServer`](../Server/QueryMakerServer.cs)), and dropped at the end. A warning that the server refuses to create a
    procedure (HAR2109) is a claim ([`RefusalCheck`](RefusalCheck.cs)): it fails when the server creates the procedure, or refuses it
-   first for an error the warning doesn't name. A procedure haruspex types and the server refuses is counted, by error, and doesn't
+   first for an error the warning doesn't name, unless the procedure has two faults and the error named is right for one of them
+   ([decision 0305](../../../docs/decisions/0305-a-warning-s-number-is-the-error-of-what-it-names.md)). A procedure haruspex types and the server refuses is counted, by error, and doesn't
    fail the run yet: haruspex doesn't warn of every expression the server refuses. Once it does, make that count a finding.
 4. **Compares** the SQL type the IR gives each column of a procedure's first result set with the one
    `sys.dm_exec_describe_first_result_set_for_object` describes, as `DescribedTypeTests` does for the fixtures, and counts, by
@@ -39,7 +40,10 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
    a warning are a finding. A set that either of two statements may return is set aside when the text is all it breaks of one of them.
 6. **Shrinks** the first few failures ([`Shrinker`](Shrinker.cs)): the body first, then the data, then the schema's tables,
    constraints and columns ([`DatabaseSchema`](DatabaseSchema.cs)), keeping each change while
-   the case still breaks the same claim at the same place. The finding's message is then the shrunk case's, not the first
+   the case still breaks the same claim at the same place. A procedure refused for another error than the one named is shrunk while haruspex
+   names that error and the server gives another. It is no finding where two forms one step smaller show its two faults: one for which
+   both give the error named, and one for which the server still gives its own and haruspex no longer names that error. It is then
+   counted among what is set aside. One whose other fault no single step takes out is still reported, such as a `VALUES` list named with a column too many. The finding's message is then the shrunk case's, not the first
    procedure's.
 
 The report counts what was generated, created, inferred and run, the errors by kind, the claims checked by kind and the forms

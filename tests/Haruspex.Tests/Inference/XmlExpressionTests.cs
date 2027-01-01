@@ -162,7 +162,7 @@ public class XmlExpressionTests
         // Another error may come first: a function called query, in a schema spec of a database p.
         var doc = Procedure("DECLARE @path nvarchar(20) = N'/spec'; SELECT p.spec.query(@path) AS a FROM shop.product AS p;");
 
-        Assert.Contains(doc.Unknowns, u => u.Detail.StartsWith("shop.p: p.spec.query(@path) gives query() @path, no string literal, which SQL Server refuses (error 8172, unless it finds another error first)", StringComparison.Ordinal));
+        Assert.Contains(doc.Unknowns, u => u.Detail.StartsWith("shop.p: p.spec.query(@path) gives query() @path, no string literal, which SQL Server refuses (error 8172)", StringComparison.Ordinal));
     }
 
     [Fact]

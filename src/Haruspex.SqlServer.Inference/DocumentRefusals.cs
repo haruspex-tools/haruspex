@@ -28,9 +28,6 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
     private readonly Dictionary<QueryExpression, ForQuery> documents = [];
     private readonly Inserts inserts = new();
 
-    /// <summary>Whether a document gone through so far wasn't read to its end, so that the server may refuse the module for that one first.</summary>
-    private bool passed;
-
     /// <summary>Notes which queries of a module's text have a document the server checks at CREATE.</summary>
     /// <param name="definition">A module's statements, or a view's or inline function's query.</param>
     /// <param name="own">Whether to note a statement's own document too, as in a query file.</param>
@@ -58,19 +55,17 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
             return;
         }
 
-        var before = passed;
         if (Binder.KnownNames(query) is not { } names || types.Selected(query, binder) is not { } given || given.Count != names.Count
             || names.Any(n => n is not null && SqlcmdVariableReference.FirstIn(n) is not null))
         {
-            passed = true;
             return;
         }
 
         List<Column> columns = [.. names.Zip(given, (name, type) => new Column(name, type))];
-        if ((columns.All(c => c.Type is not null) ? Of(document, columns) : Unread()) is var (what, error, remedy))
+        if ((columns.All(c => c.Type is not null) ? Of(document, columns) : null) is var (what, error, remedy))
         {
             found.Add(new PlacedRefusal(query.Syntax, query.Syntax.StartOffset + query.Syntax.FragmentLength, new ModuleRefusal(
-                $"{document.Shown(span.At(query.Syntax))} {what}, which SQL Server refuses (error {error}{(before ? ", unless it finds another error first" : "")})", remedy)));
+                $"{document.Shown(span.At(query.Syntax))} {what}, which SQL Server refuses (error {error})", remedy)));
         }
     }
 
@@ -94,10 +89,7 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
 
         // What an INSERT with a list of columns selects is counted before its documents are looked at (120, 121), and so is whether a set operation's first query has a table for AUTO (13600).
         if ((auto && document.Combined) || inserts.MayBeMiscounted(query.Syntax) || Binder.KnownNames(query) is not { } names || types.Selected(query, binder) is not { } given || given.Count != names.Count)
-        {
-            found.Add(PlacedRefusal.MayBe(query.Syntax, at));
             return;
-        }
 
         var written = document is { Combined: false, Query.SelectElements: var elements } && elements.All(e => e is SelectScalarExpression) ? elements.Cast<SelectScalarExpression>().Select(e => e.Expression).ToList() : null;
         for (var i = 0; i < given.Count && !string.IsNullOrEmpty(names[i]); i++)
@@ -111,10 +103,7 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
             }
 
             if (given[i] is null && (written is null || (MayBeSpatial(written[i]) && !IsOfNoSource(written[i]))))
-            {
-                found.Add(PlacedRefusal.MayBe(query.Syntax, at));
                 return;
-            }
         }
 
         // A column of what isn't there is refused for that, or the statement waits for it, whichever type it would be of.
@@ -138,14 +127,7 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
         ScalarFunctions.IsNull, ScalarFunctions.Choose, ScalarFunctions.Greatest, ScalarFunctions.Least, WindowFunctions.Lag, WindowFunctions.Lead, WindowFunctions.FirstValue, WindowFunctions.LastValue,
     ];
 
-    /// <summary>Gives no refusal for a document, which may have one that isn't read here.</summary>
-    private (string What, int Error, string Remedy)? Unread()
-    {
-        passed = true;
-        return null;
-    }
-
-    private (string What, int Error, string Remedy)? Of(ForQuery document, List<Column> columns)
+    private static (string What, int Error, string Remedy)? Of(ForQuery document, List<Column> columns)
     {
         var options = ((XmlForClause)document.Clause).Options;
         bool Has(params ReadOnlySpan<XmlForClauseOptions> kinds)
@@ -164,7 +146,7 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
         var root = Named(XmlForClauseOptions.Root);
         var names = new XmlNames(document.Namespaces, Has(XmlForClauseOptions.ElementsXsiNil));
         if (IsUnread(row, names) || IsUnread(root, names) || (Has(XmlForClauseOptions.XmlData) && (row ?? root) is not null))
-            return Unread();
+            return null;
 
         var elements = Has(XmlForClauseOptions.Elements, XmlForClauseOptions.ElementsXsiNil, XmlForClauseOptions.ElementsAbsent);
         var binary = !Has(XmlForClauseOptions.BinaryBase64);
@@ -172,13 +154,13 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
         // An inline schema is refused in PATH (6855) and with RAW('') (6863), and has no type for a sql_variant (6847), each in a place of its own among these.
         var schema = Has(XmlForClauseOptions.XmlSchema);
         if (schema && columns.Any(c => c.Type?.Type?.Type == BuiltInType.SqlVariant))
-            return Unread();
+            return null;
         if (Has(XmlForClauseOptions.Path))
         {
             // The one mode that looks at every column's type before a name.
             if (columns.FindIndex(c => c.IsSpatial) is >= 0 and var spatial)
                 return Spatial("PATH", columns[spatial], spatial);
-            return schema || Has(XmlForClauseOptions.XmlData) ? Unread() : Element("row", row, names) ?? Root(root, names) ?? Path(columns, row, names);
+            return schema || Has(XmlForClauseOptions.XmlData) ? null : Element("row", row, names) ?? Root(root, names) ?? Path(columns, row, names);
         }
 
         if (Has(XmlForClauseOptions.Explicit))
@@ -204,7 +186,7 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
         _ => null,
     };
 
-    private (string What, int Error, string Remedy)? Raw(ForQuery document, List<Column> columns, bool elements, bool binary, string? row, string? root, XmlNames names, bool schema)
+    private static (string What, int Error, string Remedy)? Raw(ForQuery document, List<Column> columns, bool elements, bool binary, string? row, string? root, XmlNames names, bool schema)
     {
         for (var i = 0; i < columns.Count; i++)
         {
@@ -217,7 +199,7 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
         }
 
         if (row is "" && schema)
-            return Unread();
+            return null;
         if (row is "" && !elements)
             return ("has RAW('') without ELEMENTS, which gives its rows no element", 6864, "add ELEMENTS, or name the rows' element");
         if ((Element("row", row, names) ?? Root(root, names)) is { } refused)
@@ -225,14 +207,14 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
 
         // The server may refuse a name with a prefix, or xmlns (6846, 6867): with a WITH XMLNAMESPACES before one named twice, and otherwise after.
         var prefixed = HasPrefix(columns);
-        return document.Namespaces && prefixed ? Unread() : (elements ? null : Twice(columns)) ?? (prefixed ? Unread() : null);
+        return (document.Namespaces && prefixed) || elements ? null : Twice(columns);
     }
 
     /// <summary>
     /// <c>AUTO</c> gives each table's columns an element of their own, so a name twice counts only where one table is read, or a set operation, which reads none as <c>AUTO</c> sees it.
     /// A binary column it may refuse for its table's key, or for having no table (6831, 6830), so one ends the reading.
     /// </summary>
-    private (string What, int Error, string Remedy)? Auto(ForQuery document, List<Column> columns, bool elements, bool binary, string? root, XmlNames names)
+    private static (string What, int Error, string Remedy)? Auto(ForQuery document, List<Column> columns, bool elements, bool binary, string? root, XmlNames names)
     {
         for (var i = 0; i < columns.Count; i++)
         {
@@ -241,7 +223,7 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
             if (!elements && columns[i] is { Name: null, IsXml: false })
                 return Unnamed(i);
             if (binary && columns[i].IsBinary)
-                return Unread();
+                return null;
         }
 
         if (Root(root, names) is { } refused)
@@ -250,10 +232,10 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
 
         // As in Raw, but with a WITH XMLNAMESPACES it looks at the tables' names too.
         var twice = elements ? null : Twice(columns);
-        return document.Namespaces || (twice is not null && !(single || document.Combined)) ? Unread() : twice ?? (HasPrefix(columns) ? Unread() : null);
+        return document.Namespaces || (twice is not null && !(single || document.Combined)) ? null : twice;
     }
 
-    private (string What, int Error, string Remedy)? Explicit(ForQuery document, List<Column> columns, bool elements, bool binary, string? root, XmlNames names)
+    private static (string What, int Error, string Remedy)? Explicit(ForQuery document, List<Column> columns, bool elements, bool binary, string? root, XmlNames names)
     {
         if (elements)
             return ("is EXPLICIT with ELEMENTS", 6825, "leave ELEMENTS out, and end a column's name in !element to write it as one");
@@ -285,7 +267,7 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
                 case ExplicitName.OtherElement:
                     return ($"is EXPLICIT, and its column {columns[i].Shown} names another element than a column before it does for the same tag", 6812, "name one element for each tag, or give this one a tag of its own");
                 case ExplicitName.Unknown:
-                    return Unread();
+                    return null;
             }
         }
 
@@ -294,7 +276,7 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
         static bool Is(Column column, string name) => name.Equals(column.Name, StringComparison.OrdinalIgnoreCase);
     }
 
-    private (string What, int Error, string Remedy)? Path(List<Column> columns, string? row, XmlNames names)
+    private static (string What, int Error, string Remedy)? Path(List<Column> columns, string? row, XmlNames names)
     {
         var written = new XmlPathElements(names);
         foreach (var column in columns)
@@ -320,7 +302,7 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
                 case XmlPathName.IsXmlns:
                     return ($"names its column {column.Shown}, and xmlns is reserved", 6867, "give the column another name");
                 case XmlPathName.NotRead:
-                    return Unread();
+                    return null;
             }
         }
 

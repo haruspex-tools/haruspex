@@ -718,6 +718,11 @@ examples of what 0.1.0 does, not all of it:
   `place.STAsText()`. A query `FOR JSON … WITHOUT_ARRAY_WRAPPER` of such a value isn't warned of as several objects any more, since SQL Server refuses to write it (13604).
   Where the server checks such a document as it creates the module, in a subquery, a derived table, a CTE or a view, the module is warned of (HAR2109)
   ([decision 0301](decisions/0301-a-value-of-a-clr-type-keeps-its-type.md)).
+- **A module that combines strings of two collations with a `text` or an `ntext`**, such as `SELECT DATALENGTH(COALESCE(note, title))`, where `note` is an `ntext` and `title` a string with another `COLLATE`, was given a type, though SQL
+  Server refuses to create it (4189, or 457 for a `text`). So was one that casts a string made of two such strings to a `text` or an `ntext` (446, 4189). Now what reads it is unknown, with a warning ([HAR2109](diagnostics/HAR2109.md)). Give one of them the other's collation with `COLLATE`, or convert the `ntext` to
+  `nvarchar(max)` with a `COLLATE` ([decision 0257](decisions/0257-strings-whose-collations-conflict-refuse-their-module.md)).
+- **A warning that SQL Server refuses an object** no longer says "unless it finds another error first". The number in it is the error SQL Server gives for what the warning names, and if the object has other errors, SQL Server may report one of those
+  first. A script that compares a warning's text sees the change; its code is the same ([decision 0305](decisions/0305-a-warning-s-number-is-the-error-of-what-it-names.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

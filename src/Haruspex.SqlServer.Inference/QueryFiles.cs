@@ -51,12 +51,8 @@ internal sealed class QueryFiles(DatabaseModel model, Summaries summaries)
         UnknownShape Unknown(string detail) => new(IrUnknownReason.Refused, detail, file.Span.Start);
         IReadOnlyList<Parameter> decided = [.. parameters.Where(p => !undecided.ContainsKey(new LocalName(p.Name)))];
         var found = ModuleRefusals.Of(summaries, file, decided);
-        if (ModuleRefusals.WithItsDocuments(summaries, file, decided) is { } first)
-        {
-            summaries.FirstInFiles[file] = first;
-            if (RefusedFiles.Of(summaries, file, decided, first) is { } surely)
-                summaries.RefusedFiles[file] = surely;
-        }
+        if (ModuleRefusals.WithItsDocuments(summaries, file, decided) is { } first && RefusedFiles.Of(summaries, file, decided, first) is { } surely)
+            summaries.RefusedFiles[file] = surely;
 
         if (found is { Why.RepeatsCte: false } || (found is not null && walked.Blocker is null))
             walked = new Walked(null, [], Unknown(found.Sure ? found.Why.Detail(file.Path, "file") : found.Why.Either(file.Path, "file", resolvedAtCreate: false)), walked.Declared);

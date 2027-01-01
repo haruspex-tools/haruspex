@@ -24,6 +24,10 @@ public class RefusedVariableTypeObservationTests(SqlServerFixture server)
             var given = await RefusedModules.FirstError(session, module, token);
             if (given != error?.ToString(CultureInfo.InvariantCulture))
                 wrong.Add($"{module}: {given ?? "created"}");
+
+            // haruspex names the variable's error beside a type that isn't there, and the server gives it where that type is.
+            if (given == "2715" && await RefusedModules.FirstError(session, module.Replace("dbo.broken", "dbo.whole", StringComparison.Ordinal), token) is var alone and not "2739")
+                wrong.Add($"{module}: {alone} where its other type is there");
             foreach (var kind in given is null ? new[] { "PROCEDURE", "FUNCTION", "TRIGGER" } : [])
                 await RefusedModules.FirstError(session, $"DROP {kind} IF EXISTS dbo.p", token);
         }

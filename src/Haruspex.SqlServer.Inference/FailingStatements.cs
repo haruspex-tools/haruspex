@@ -94,7 +94,7 @@ internal sealed class FailingStatements(Summaries summaries)
 
     /// <summary>An error the server gives, as a message ends with it.</summary>
     /// <param name="number">Its number.</param>
-    public static string Error(string number) => $"(error {number}, unless it finds another error first)";
+    public static string Error(string number) => $"(error {number})";
 
     /// <summary>What a statement does that the server refuses as it compiles it: a table made with a column twice (2705), and variables set by a query with FOR XML or FOR JSON (6819).</summary>
     private string? AsItIsCompiled(TSqlStatement statement) => statement switch

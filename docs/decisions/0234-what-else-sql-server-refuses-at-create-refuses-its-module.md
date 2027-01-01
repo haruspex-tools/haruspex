@@ -195,9 +195,9 @@ many as its values (120, 213), the columns from one that can't be written on (27
 | the same | a column of their own query, in a subquery of them too | 4115 |
 | `ORDER BY` | a position the select list doesn't have; any other constant; a variable | 108, 408, 1008 |
 | the `ORDER BY` of a window, of `WITHIN GROUP` and of `JSON_ARRAYAGG` | a whole number from 1; any other constant | 5308, 5309 |
-| `GROUP BY` | an item without a column of its own query; one with a subquery or an aggregate | 164, 144 |
+| `GROUP BY` | an item without a column of its own query, but for one with a call that is refused for itself, `NEWSEQUENTIALID()` (302) or `UNISTR('a')` (9844); one with a subquery or an aggregate | 164, 144 |
 | the select list, `HAVING` and `ORDER BY` of a grouped query | a column of that query that no item has, outside every aggregate, but for one that may be an item under its own name (decision 0269) | 8120, 8121, 8127 |
-| `SELECT DISTINCT … ORDER BY` | a column or an expression that isn't selected, with the same exception. Where that isn't sure, or a column is sorted by twice (169), what the `DISTINCT` compares (421) is said with "unless it finds another error first" | 145 |
+| `SELECT DISTINCT … ORDER BY` | a column or an expression that isn't selected, with the same exception. Where that isn't sure, or a column is sorted by twice (169), what the `DISTINCT` compares (421) is still said | 145 |
 | the `ORDER BY` of a statement's own set operation | an expression | 104 |
 | a set operation | queries of different numbers of columns | 205 |
 | `SELECT … INTO` | a column without a name | 1038 |
@@ -235,14 +235,12 @@ They come in the order the server binds a query: the `FROM`, the `WHERE`, the `G
 - An error that goes unsaid keeps its place too: a window function in a `WHERE` or a `HAVING` (4108, 8121), an aggregate in a `WHERE` or a join (147), and one over the columns of two queries (8124).
   So does a column that the server would work away in a grouped query, where it stands before the first aggregate of one without a `GROUP BY`.
 - So do a column that two sources have (209), a column of a source that isn't there, or isn't joined yet (4104), and a subquery of several columns where one value is wanted (116; observed:
-  `UnsaidErrorOrderObservationTests`). Each is found where it stands, so what comes before it is still said without a doubt. In `t JOIN u ON v.id = 1 JOIN v ON …` the first `ON` is refused, since `v` isn't
+  `UnsaidErrorOrderObservationTests`). Each comes where it stands, after the errors before it. In `t JOIN u ON v.id = 1 JOIN v ON …` the first `ON` is refused, since `v` isn't
   joined until after it. A subquery has its own errors before 116. What isn't read as a column has none: the kind `ISJSON` tests for, or a column that a `SET` writes.
   A table, a table type and a table declared in a body are refused for their computed columns before their defaults and checks.
 - A rowset function that the level lacks (208), in the window of a view's or an inline function's query, is refused where it stands in that window, and before what the function is given.
-- Two are hedged without need. Where a subquery in a window holds a refusal and a doubt, which of its clauses comes first isn't worked out. A name that both tables of a `MERGE` have is taken for one of two
-  sources (209) in a condition of `WHEN NOT MATCHED`, though only one table is read there.
-- What a `SELECT` sets its variables to is converted after the columns before the first aggregate are looked at, so a conversion beside one is hedged.
-- An aggregate with a subquery or another aggregate in it (130) is refused where the subquery starts or the inner aggregate ends. That error goes unsaid, and what follows it is said as "unless it finds another error first".
+- What a `SELECT` sets its variables to is converted after the columns before the first aggregate are looked at, so the server may give a column's error before a conversion's there.
+- An aggregate with a subquery or another aggregate in it (130) is refused where the subquery starts or the inner aggregate ends. That error goes unsaid, and the server gives it before what follows.
 - A column in a window's `PARTITION BY` or `ORDER BY` is found before the function's arguments are looked at, and one in those arguments before their types are.
 
 A set operation's widths come after both of its queries and before the types of its columns. What comes first
@@ -284,11 +282,10 @@ without `N` that starts outside ASCII: it is changed to the database's code page
 - A step of 0 is found only among constants. `GENERATE_SERIES(@a, 5, 0)` is created, and fails when it runs. So is one that starts at a written `NULL`, though not one that starts at `CAST(NULL AS int)`.
 - Below the level that has the function, or where the project has a function of its name, nothing is said: the server looks for an object, and not at the arguments.
 - Left out are a flag or an end that the server works out and haruspex doesn't, such as `ABS(2)`, a step of 0 with a fraction, `0.0`, a `decimal` beside a `numeric`, which are two types (5373), and two `decimal`s that no `decimal` of 38 digits holds (8116). Any other two `decimal`s are one type.
-- A call that may be refused so and goes unsaid still has its place in the order. So has one whose argument's type isn't known. An error the server would come to after it isn't surely the first, and is said as "error 206, unless it finds another error first" (`PlacedRefusal.Unsaid`, `ModuleRefusal.AfterAnother`; observed:
-  `A_fault_after_a_call_that_goes_unsaid_is_named_unless_another_comes_first`). One before it stays plain. The server gives the error of a call with a wrong number of arguments (313, 8144)
-  before any other of the module, so beside one every error is said so, and beside a call in a project with a function of its name, or where no level is declared, whose place isn't known. A view's or inline function's own columns (4506) come after its whole query. The place of a `CAST` to a refused type (243) isn't told, so it is
-  said so wherever there is such a call.
-  In a window, a subquery's clauses aren't checked in the order they are written, so an error there is said so too where the subquery holds such a call, or an error of its own beside another.
+- A call that may be refused so and goes unsaid may still come first, before an error haruspex names. The server gives the error of a call with a wrong number of arguments (313, 8144)
+  before any other of the module. The number named is the one of its own fault all the same ([decision 0305](0305-a-warning-s-number-is-the-error-of-what-it-names.md); observed:
+  `A_fault_after_a_call_that_goes_unsaid_is_named_unless_another_comes_first`).
+  In a window, a subquery's clauses aren't checked in the order they are written, so which of its errors comes first isn't worked out.
 - A call is refused over a table that isn't there, where the table comes after it. Nothing is said over a missing name.
 
 **The order of conversions.** One is found where its expression ends, among decision 0233's operators, but for what a write stores:
@@ -323,7 +320,7 @@ is (264; observed: `A_column_stored_twice_through_another_source_is_refused_unle
 - it is taken where an `INSTEAD OF` trigger for that write runs on the view, or on one it reads, and the two are different columns of that view. With more than one such view, the first on the way decides. So a view that names a
   column twice, over one with a trigger that has it once, is refused, and so is one name written twice, whatever the trigger. A trigger of the table changes nothing;
 - it is found where a name written twice is, but in a `MERGE`: there it comes after every value is bound, and a value of the wrong type for the column may be found before it or after. No rule was found for
-  which, so the warning says that there may be another error first (observed: `Another_error_may_come_before_a_merge_s_two_names_of_one_column`).
+  which, so the server may give another error before the 264 the warning names (observed: `Another_error_may_come_before_a_merge_s_two_names_of_one_column`).
 
 It is said only where every column stored is a plain column of one table. Through a `DISTINCT` or a `GROUP BY` the server creates the module, but for a `MERGE` whose `INSERT` names a column twice, which is warned of
 ([decision 0292](0292-a-write-through-another-source-is-refused-as-one-of-its-table.md)). Through a
@@ -371,10 +368,10 @@ arguments hold, then in this order at:
   Where it works that column away, as in `CASE WHEN 1 = 0 THEN g.x.value('/a', 'int') END`, or the column is only `NULL`, it doesn't come to the path either, and creates the module. So since 1 Jan 2027 nothing is
   said of the path there; before that, haruspex said 2389 or 2396, which was untrue
   (`A_path_is_taken_where_the_column_its_method_reads_is_in_no_group_and_worked_away`).
-- After an argument with a function over a window, a function's call or a subquery of anything but one column, which may have an error of its own (4108, 174, 116), a call's error is said as "unless it finds another error first".
+- After an argument with a function over a window, a function's call or a subquery of anything but one column, which may have an error of its own (4108, 174, 116), a call's error is still said, and the server may give the argument's first.
 - Each takes its place in the text among the other errors, as an operator's does. A `PRINT` takes no method either (2722), and says so after whatever its expression is refused for.
 - A call written `g.x.value(…)` may be a function's in a database `g` ([decision 0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)). Over an `xml` column
-  `value`, `exist` and `query` are refused there too, whatever their arguments (327), so their errors are said and hedged. `modify`, any other name and a column of another type reach the function, so
+  `value`, `exist` and `query` are refused there too, whatever their arguments (327), so their errors are said. `modify`, any other name and a column of another type reach the function, so
   258, 227 and 8137 are said only of a variable, an expression or a column in brackets.
 - The server takes `CASE WHEN 1 = 1 THEN '/a' END` for a literal, so 8172 is said only of a variable, a column, a number, a binary, `NULL`, a subquery, a `+` and a literal with a `COLLATE`.
 - Left out are `xml` with a schema collection, whose paths are read by its types; a path of a form haruspex doesn't read, which may have a syntax error of its own (2209); a method of a CLR type (6506);
@@ -385,7 +382,7 @@ twice in `AUTO` over two tables whose columns stand in one element (6810), and `
 checked: a value or a view's own query with one is typed.
 
 So are these, whose module is typed: in a table variable, a table type or the table a function returns, a `DEFAULT`, whatever it is, on a `geography`, `geometry` or `hierarchyid` column, and any expression with such a value in it
-(1750, 2785), after which another refusal is said with "unless it finds another error first"; a constant the server works out that isn't on decision 0271's list, such as `LEN('a')` (408, 5308, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
+(1750, 2785), which come before another refusal; a constant the server works out that isn't on decision 0271's list, such as `LEN('a')` (408, 5308, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
 10744); an aggregate or a window function in a `TOP` (162, 4108); a column twice in an `ORDER BY` (169); a separator worked out from literals alone, or by a call that isn't typed, such as `UPPER(',')` and
   `REPLACE(@s, 'a', 'b')` (8733); a percentile below level 110 (10762), which comes before a column beside its group;
   JSON worked out from literals, such as `'a' + 'b'` (13609), a path that isn't one (13607) and a `strict` path that finds nothing (13608), beside JSON in a literal; an aggregate over the columns of two queries (8124); a `GROUPING` of a column that isn't grouped by (8161); a number with a `COLLATE` in a `GROUP BY` (447); and a temporary table made in a

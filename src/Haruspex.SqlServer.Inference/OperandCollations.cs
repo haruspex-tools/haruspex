@@ -183,7 +183,7 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types,
     /// <param name="scope">The scope they are read in.</param>
     /// <param name="binder">The binder of the module.</param>
     public CollationMeeting Chain(IEnumerable<ScalarExpression?> values, QueryScope scope, Binder binder) =>
-        Together([.. values.Where(v => v is not null && !IsNull(v, scope, binder)).Select(v => Of(v, scope, binder))]);
+        CollationMeeting.Combining(Together([.. values.Where(v => v is not null && !IsNull(v, scope, binder)).Select(v => Of(v, scope, binder))]));
 
     /// <summary>As <see cref="Chain"/>, of what a column has in each query of a chain (<see cref="QueryChain"/>).</summary>
     /// <param name="given">The collation of each.</param>
@@ -237,7 +237,7 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types,
     private StringCollation? Tested(IList<ScalarExpression> values, QueryScope scope, Binder binder)
     {
         var given = values.Where(v => !IsNull(v, scope, binder)).Select(v => (Value: v, Collation: Of(v, scope, binder))).ToList();
-        return given.Any(g => IsNone(g.Collation) && !ReferenceEquals(g.Value, values[^1])) ? null : Combined(Together([.. given.Select(g => g.Collation)]));
+        return given.Any(g => IsNone(g.Collation) && !ReferenceEquals(g.Value, values[^1])) ? null : Combined(CollationMeeting.Combining(Together([.. given.Select(g => g.Collation)])));
     }
 
     /// <summary>What <c>+</c>, a <c>CASE</c> or a <c>UNION ALL</c> gives: a national string without a collation where columns of two meet, and nothing known where they are refused there.</summary>
@@ -246,7 +246,7 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types,
     private StringCollation? Uncollated(ScalarExpression? expression, QueryScope scope, Binder binder) =>
         expression is null || Made(expression, scope, binder) is not { } made ? null
         : types.Of(expression, scope, binder) is { } type ? AsTyped(made, type)
-        : made.Strength != CollationStrength.NoString && Typer.TypingOf(expression)?.Function is { } function && GiveText.Contains(function) ? made
+        : made.Strength != CollationStrength.NoString && Typer.TypingOf(expression)?.Function is { } function && GiveText.Contains(function) ? made with { Long = LongText.None }
         : null;
 
     /// <summary>
@@ -402,7 +402,7 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types,
     {
         var together = Together(met);
         if (set.Operation.All)
-            return Combined(together);
+            return Combined(CollationMeeting.Combining(together));
         if (met.Any(IsNone) || together.Conflict is not null || together.Result is not { } settled)
             return null;
         if (set.Operation.BinaryQueryExpressionType == BinaryQueryExpressionType.Union || settled.Strength is CollationStrength.NoString or CollationStrength.Default || met[0] is not { } first)
@@ -562,7 +562,9 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types,
     /// but for what the functions of <see cref="GiveText"/> give, and what isn't known leaves all it meets unknown (<see cref="CollationMeeting.Of"/>).
     /// </summary>
     private static StringCollation? AsTyped(StringCollation made, OperandType type) =>
-        made.Strength == CollationStrength.NoString || type.Type is not { } known || IsText(known) ? made : NoStringOf(type);
+        made.Strength == CollationStrength.NoString || type.Type is not { } known ? made
+        : IsText(known) ? made with { Long = known.Type == BuiltInType.NText ? LongText.NText : known.Type == BuiltInType.Text ? LongText.Text : LongText.None }
+        : NoStringOf(type);
 
     private static IEnumerable<KeyValuePair<BuiltInFunction, CollationRule>> Each(CollationRule rule, params BuiltInFunction[] functions) =>
         functions.Select(f => KeyValuePair.Create(f, rule));

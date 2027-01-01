@@ -211,7 +211,7 @@ public class XmlTests
     [InlineData("(p.spec).VALUE('(/a)[1]', 'int')", "(p.spec).VALUE('…', '…') calls VALUE(), no method of xml, which SQL Server refuses (error 227)")]
     [InlineData("@draft.Exist('/a')", "@draft.Exist('…') calls Exist(), no method of xml, which SQL Server refuses (error 227)")]
     [InlineData("CAST(N'<a/>' AS xml).Query('/a')", "CAST(N'…' AS xml).Query('…') calls Query(), no method of xml, which SQL Server refuses (error 227)")]
-    [InlineData("p.spec.value('(/a)[1]', @draft)", "p.spec.value('…', @draft) gives value() @draft, no string literal, which SQL Server refuses (error 8172, unless it finds another error first)")]
+    [InlineData("p.spec.value('(/a)[1]', @draft)", "p.spec.value('…', @draft) gives value() @draft, no string literal, which SQL Server refuses (error 8172)")]
     [InlineData("CAST(p.name AS nvarchar(40)).value('(/a)[1]', 'int')", "CAST(p.name AS nvarchar(40)).value('…', '…') calls a method of nvarchar(40), a type with none, which SQL Server refuses (error 258)")]
     public void A_method_the_server_refuses_refuses_its_procedure(string call, string why)
     {

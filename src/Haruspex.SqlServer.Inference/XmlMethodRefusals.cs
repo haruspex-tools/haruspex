@@ -20,7 +20,7 @@ namespace Haruspex.SqlServer.Inference;
 /// </para>
 /// <para>
 /// A call written <c>g.x.value(…)</c> may be a function's in a database <c>g</c>. Over an <c>xml</c> column <c>value</c>, <c>exist</c> and <c>query</c> are refused even so, whatever their
-/// arguments (327), so their errors are said and hedged. Any other name, and any other column, reaches that function, so nothing is said of those.
+/// arguments (327), so their errors are said. Any other name, and any other column, reaches that function, so nothing is said of those.
 /// </para>
 /// </remarks>
 /// <param name="reads">What finds the calls the server takes.</param>
@@ -67,10 +67,6 @@ internal sealed class XmlMethodRefusals(XmlMethodReads reads, int? level)
         print.Accept(calls);
         if (!calls.Found.Exists(c => reads.IsTaken(c, scope.Bound)))
             return;
-
-        // A value that doesn't become text by itself is refused for that first (257, 206).
-        if (scope.TypeOf(print.Expression) is not { } given || (given.Type is { } type && ConversionChart.Of(type.Type, BuiltInType.NVarChar) != ConversionKind.Implicit))
-            found.Add(PlacedRefusal.MayBe(print, End(print) - 1));
         found.Add(new PlacedRefusal(print, End(print), Why($"{FragmentText.OneLine(print.Expression)} in a PRINT calls a method of xml", "2722", "set a variable to it first, and print that")));
     }
 
@@ -88,22 +84,15 @@ internal sealed class XmlMethodRefusals(XmlMethodReads reads, int? level)
             // Which columns an aggregate takes isn't followed, so nothing is said of a module with one.
             if (!ClrMethodReads.IsAggregate(call))
                 reads.Know(call);
-            if (call.CallTarget is MultiPartIdentifierCallTarget)
-                found.Add(PlacedRefusal.MayBe(call, call.StartOffset));
             return;
         }
 
         var refusal = Refusal(call, scope);
         if (refusal is not null)
             reads.Know(call);
-
-        // One that may be a function's is refused in its place where there is such a function, before any other refusal there (327).
-        if (reads.Read(call, scope.Bound) || (refusal is not null && (call.CallTarget is MultiPartIdentifierCallTarget || HoldsAnother(call))))
-            found.Add(PlacedRefusal.MayBe(call, call.StartOffset));
+        reads.Read(call, scope.Bound);
         if (refusal is not var (why, ofPath))
             return;
-        if (call.Parameters.Any(HoldsAFunction))
-            found.Add(PlacedRefusal.MayBe(call, End(call)));
         found.Add(new PlacedRefusal(call, End(call), why));
         if (ofPath)
             paths.Add(why, call);
@@ -131,14 +120,10 @@ internal sealed class XmlMethodRefusals(XmlMethodReads reads, int? level)
         var early = Count(shown, "nodes", call.Path.Count, 1) ?? (type is null ? null : Why($"{shown} calls nodes() on {type}", "9506", "call it on an `xml` value, such as a variable set to the text"));
         if (early is not null)
         {
-            if (call.Path.Any(HoldsAFunction))
-                found.Add(PlacedRefusal.MayBe(call.Syntax, call.Syntax.StartOffset));
             Refused(call.Syntax.StartOffset, early);
             return false;
         }
 
-        if (HoldsAnother(call.Path[0]))
-            found.Add(PlacedRefusal.MayBe(call.Syntax, call.Syntax.StartOffset));
         var late = NoLiteral(shown, "nodes", [.. call.Path])
             ?? (columns > 1 && call.Path is [StringLiteral path] && reads.Nodes(path) != XmlPathNodes.Unread
                 ? Why(string.Create(CultureInfo.InvariantCulture, $"{shown} names {columns} columns, and nodes() gives one"), "8159", "name one column, and read each value from it with value()")
@@ -187,24 +172,6 @@ internal sealed class XmlMethodRefusals(XmlMethodReads reads, int? level)
         };
 
         static (ModuleRefusal, bool)? As(ModuleRefusal? before, ModuleRefusal? ofPath) => (before ?? ofPath) is { } why ? (why, before is null) : null;
-    }
-
-    /// <summary>
-    /// Whether a call or an argument holds what may be refused by an error of another kind, before the call is: a subquery of anything but one column (116, 205), or a function over a window, which not
-    /// every clause may hold (4108, 5308, 8121).
-    /// </summary>
-    private static bool HoldsAnother(TSqlFragment part)
-    {
-        var parts = Parts.Of(part);
-        return parts.HasWindow || parts.Subqueries.Exists(s => s.QueryExpression is not QuerySpecification { SelectElements: [SelectScalarExpression] });
-    }
-
-    /// <summary>Whether an argument holds a call of a function, whose wrong number of arguments or name the server refuses before anything around it (174, 189, 195).</summary>
-    private static bool HoldsAFunction(ScalarExpression argument)
-    {
-        var functions = new Functions();
-        argument.Accept(functions);
-        return functions.Any;
     }
 
     /// <summary>Whether a call holds a variable that isn't declared, which is refused before the call is (137).</summary>
@@ -276,17 +243,6 @@ internal sealed class XmlMethodRefusals(XmlMethodReads reads, int? level)
     private static int End(TSqlFragment fragment) => fragment.StartOffset + fragment.FragmentLength;
 
     private static ModuleRefusal Why(string what, string error, string remedy) => new($"{what}, which SQL Server refuses (error {error})", remedy);
-
-    private sealed class Functions : TSqlFragmentVisitor
-    {
-        public bool Any { get; private set; }
-
-        public override void Visit(FunctionCall node) => Any |= node.CallTarget is null && !Typer.IsAggregate(node);
-
-        public override void Visit(LeftFunctionCall node) => Any = true;
-
-        public override void Visit(RightFunctionCall node) => Any = true;
-    }
 
     private sealed class Variables : TSqlFragmentVisitor
     {

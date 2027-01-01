@@ -36,7 +36,7 @@ stand (`RefusedFiles`): a query, a write of a table named outright, a call, and 
 - **With a `SET SHOWPLAN_ALL`, `SHOWPLAN_TEXT` or `SHOWPLAN_XML`.** The server refuses that first (1067).
 - **After a `USE`.** The names are looked for in another database, as the statement runs. A statement before the `USE` is warned of.
 - **Where a parameter's type may be missing or isn't valid.** The server looks at the parameters before the text (2715, 131).
-- **Where the file names a column the server can't find.** Its error (207) may come first; HAR2110 or the unknown says so. After a statement whose own `FOR JSON` or `FOR XML` is refused, the server gives that error alone, so HAR2110 says "error 207, unless it finds another error first".
+- **Where the file names a column the server can't find.** Its error (207) may come first; HAR2110 or the unknown says so. After a statement whose own `FOR JSON` or `FOR XML` is refused, the server gives that error alone, and 207 once it is corrected.
 - **Where the statement names something that may not be there.** The server leaves that statement until it runs, in a file as in a procedure.
 
 `SET NOEXEC ON` and `SET FMTONLY ON` change nothing: they take effect as they run, after the file is compiled.

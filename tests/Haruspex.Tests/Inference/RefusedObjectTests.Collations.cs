@@ -13,6 +13,7 @@ public partial class RefusedObjectTests
             n nvarchar(20) COLLATE Latin1_General_CS_AS NULL,
             d varchar(20) NULL,
             x text COLLATE Latin1_General_CS_AS NULL,
+            nx ntext COLLATE Latin1_General_100_CI_AS NULL,
             on_day date NULL,
             u varchar(20) COLLATE Latin1_General_100_CI_AI_SC_UTF8 NULL,
             u0 varchar(20) COLLATE Latin1_General_100_CI_AI_SC NULL,
@@ -47,6 +48,32 @@ public partial class RefusedObjectTests
         var (outcome, reader) = InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Collated);
 
         Assert.Equal($"{reader}: {message}", Assert.Single(Refusals(outcome)).Message);
+    }
+
+    /// <summary>The server refuses the conflict where the strings meet, whatever becomes of the value.</summary>
+    [Theory]
+    [InlineData("SELECT CASE WHEN w.id = 1 THEN w.a ELSE w.nx END AS z FROM dbo.w AS w", "4189")]
+    [InlineData("SELECT w.nx AS z FROM dbo.w AS w UNION ALL SELECT w.n FROM dbo.w AS w", "4189")]
+    [InlineData("SELECT COALESCE(w.x, w.a, w.nx) AS z FROM dbo.w AS w", "4189")]
+    [InlineData("SELECT CHOOSE(w.id, w.x, w.un) AS z FROM dbo.w AS w", "457")]
+    [InlineData("SELECT q.c AS z FROM dbo.w AS w CROSS APPLY (VALUES (w.x), (w.un)) AS q (c)", "457")]
+    [InlineData("SELECT IIF(w.id = 1, w.un + w.n, w.nx) AS z FROM dbo.w AS w", "4189")]
+    [InlineData("SELECT w.id AS z FROM dbo.w AS w WHERE IIF(w.id = 1, w.a, w.nx) IS NULL", "4189")]
+    [InlineData("SELECT DATALENGTH(IIF(w.id = 1, w.un, w.x)) AS z FROM dbo.w AS w", "457")]
+    [InlineData("SELECT q.id AS z FROM (SELECT w.id, IIF(w.id = 1, w.a, w.nx) AS c FROM dbo.w AS w) AS q", "4189")]
+    [InlineData("SELECT IIF(w.id = 1, w.d, w.nx) AS z FROM dbo.w AS w", null)]
+    [InlineData("SELECT IIF(w.id = 1, w.k, w.x) AS z FROM dbo.w AS w", null)]
+    [InlineData("SELECT IIF(w.id = 1, w.a COLLATE Latin1_General_CS_AS, w.nx) AS z FROM dbo.w AS w", null)]
+    [InlineData("SELECT ISNULL(w.a, w.nx) AS z FROM dbo.w AS w", null)]
+    [InlineData("SELECT IIF(w.id = 1, w.a, w.nx) AS z FROM dbo.w AS w CROSS JOIN dbo.missing AS m", null)]
+    public void Strings_of_two_collations_combined_with_a_text_refuse_the_module_where_they_meet(string body, string? error)
+    {
+        var refusals = Refusals(InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Collated).Outcome).Select(d => d.Message).ToList();
+
+        if (error is null)
+            Assert.Empty(refusals);
+        else
+            Assert.Contains($"(error {error}), so the procedure cannot be created", Assert.Single(refusals), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -177,6 +204,15 @@ public partial class RefusedObjectTests
     [InlineData("SELECT w.a + w.n AS z FROM dbo.w AS w UNION SELECT 'x'", "5335")]
     // What makes it varchar, or tells its rows apart.
     [InlineData("SELECT CAST(w.a + w.n AS varchar(9)) AS z FROM dbo.w AS w", "446")]
+    [InlineData("SELECT CAST(w.a + w.n AS text) AS z FROM dbo.w AS w", "446")]
+    [InlineData("SELECT CAST(w.a + w.n AS ntext) AS z FROM dbo.w AS w", "4189")]
+    [InlineData("SELECT TRY_CONVERT(ntext, CONCAT(w.a, w.k)) AS z FROM dbo.w AS w", "4189")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE CAST(CONCAT(w.a, w.k) AS ntext) IS NULL", "4189")]
+    [InlineData("SELECT CASE w.id WHEN 1 THEN N'x' WHEN 2 THEN CONCAT(w.a, w.k) ELSE CAST('x' AS text) END AS z FROM dbo.w AS w", "457")]
+    [InlineData("SELECT CASE w.id WHEN 1 THEN N'x' WHEN 2 THEN CONCAT(w.a, w.k) ELSE CAST('x' AS ntext) END AS z FROM dbo.w AS w", "4189")]
+    [InlineData("SELECT CASE w.id WHEN 1 THEN CONCAT(w.a, w.k) WHEN 2 THEN N'x' ELSE CAST('x' AS text) END AS z FROM dbo.w AS w", "456")]
+    [InlineData("SELECT CASE w.id WHEN 1 THEN 'x' WHEN 2 THEN CONCAT(w.a, w.k) ELSE 'y' COLLATE Latin1_General_BIN2 END AS z FROM dbo.w AS w", "456")]
+    [InlineData("SELECT ISNULL(CONCAT(w.a, w.k), CONCAT(w.a, w.k)) AS z FROM dbo.w AS w", "456")]
     [InlineData("SELECT DISTINCT CONCAT(w.a, w.k) AS z FROM dbo.w AS w", "446")]
     [InlineData("SELECT COUNT(DISTINCT CONCAT(w.a, w.k)) AS z FROM dbo.w AS w", "446")]
     [InlineData("SELECT CHECKSUM(CONCAT(w.a, w.k)) AS z FROM dbo.w AS w", "446")]
@@ -209,7 +245,7 @@ public partial class RefusedObjectTests
     {
         var (outcome, _) = InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Collated);
 
-        Assert.Contains($"(error {error}{(error == "451" || body.Contains("SELECT DISTINCT", StringComparison.Ordinal) || body.Contains(" INTERSECT ", StringComparison.Ordinal) || body.Contains(" UNION SELECT", StringComparison.Ordinal) ? ", unless it finds another error first" : "")})", Assert.Single(Refusals(outcome)).Message, StringComparison.Ordinal);
+        Assert.Contains($"(error {error})", Assert.Single(Refusals(outcome)).Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -218,7 +254,7 @@ public partial class RefusedObjectTests
         var (outcome, _) = InKind("procedure", "", "SELECT CONCAT(w.a, w.k) AS z FROM dbo.w AS w", "Latin1_General_100_CI_AS", 170, Collated);
 
         Assert.Equal(
-            $"dbo.p1: CONCAT(w.a, w.k) reads a string made of {Two}, which SQL Server refuses (error 451, unless it finds another error first), so the procedure cannot be created; give one of them the other's collation with `COLLATE`.",
+            $"dbo.p1: CONCAT(w.a, w.k) reads a string made of {Two}, which SQL Server refuses (error 451), so the procedure cannot be created; give one of them the other's collation with `COLLATE`.",
             Assert.Single(Refusals(outcome)).Message);
     }
 
@@ -324,46 +360,46 @@ public partial class RefusedObjectTests
     [InlineData("SELECT w.k AS z FROM dbo.w AS w EXCEPT SELECT CAST(w.a AS varchar(90)) COLLATE Latin1_General_CS_AS FROM dbo.w AS w UNION SELECT w.a FROM dbo.w AS w", "468")]
     [InlineData("SELECT 'x' AS z EXCEPT SELECT w.k FROM dbo.w AS w UNION SELECT w.a FROM dbo.w AS w", "468")]
     [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a IN (SELECT 'x' UNION SELECT v.d FROM dbo.w AS v)", "468")]
-    [InlineData("SELECT $PARTITION.missing(1) AS y FROM dbo.w AS w; SELECT CONCAT(w.a, w.k) AS z FROM dbo.w AS w", "451, unless it finds another error first")]
+    [InlineData("SELECT $PARTITION.missing(1) AS y FROM dbo.w AS w; SELECT CONCAT(w.a, w.k) AS z FROM dbo.w AS w", "451")]
     // Vectors of two lengths come first here (42204), which goes unsaid.
-    [InlineData("SELECT CAST(NULL AS vector(2)) AS z, w.id AS y FROM dbo.w AS w UNION ALL SELECT CAST(NULL AS vector(3)), w.on_day FROM dbo.w AS w", "206, unless it finds another error first")]
+    [InlineData("SELECT CAST(NULL AS vector(2)) AS z, w.id AS y FROM dbo.w AS w UNION ALL SELECT CAST(NULL AS vector(3)), w.on_day FROM dbo.w AS w", "206, or another for the same values")]
     // An operation inside another is refused first, which one with a type that isn't known may be.
-    [InlineData("SELECT w.x AS z, w.id AS y FROM dbo.w AS w UNION (SELECT w.x, CHOOSE(1, w.id) FROM dbo.w AS w UNION ALL SELECT w.x, w.id FROM dbo.w AS w)", "5335, unless it finds another error first")]
+    [InlineData("SELECT w.x AS z, w.id AS y FROM dbo.w AS w UNION (SELECT w.x, CHOOSE(1, w.id) FROM dbo.w AS w UNION ALL SELECT w.x, w.id FROM dbo.w AS w)", "5335, or another for the same values")]
     [InlineData("SELECT w.x AS z, w.id AS y FROM dbo.w AS w UNION (SELECT w.x, w.id FROM dbo.w AS w UNION ALL SELECT w.x, w.id FROM dbo.w AS w)", "5335")]
     // A type that can't be compared is seen inside an operation whose own type isn't known. What comes after it isn't the first error.
-    [InlineData("DECLARE @d date; SELECT CHOOSE(1, w.n) AS z FROM dbo.w AS w INTERSECT (SELECT CAST(NULL AS xml) UNION ALL SELECT CHOOSE(1, w.n) FROM dbo.w AS w); SELECT @d + @d AS y", "5335, unless it finds another error first")]
+    [InlineData("DECLARE @d date; SELECT CHOOSE(1, w.n) AS z FROM dbo.w AS w INTERSECT (SELECT CAST(NULL AS xml) UNION ALL SELECT CHOOSE(1, w.n) FROM dbo.w AS w); SELECT @d + @d AS y", "5335, or another for the same values")]
     // The first of two operations inside another is refused before the second one.
-    [InlineData("(SELECT CHOOSE(1, w.id) AS z FROM dbo.w AS w UNION ALL SELECT CAST(NULL AS geography)) EXCEPT (SELECT CAST(NULL AS geography) EXCEPT SELECT CAST(NULL AS geography))", "403, unless it finds another error first")]
+    [InlineData("(SELECT CHOOSE(1, w.id) AS z FROM dbo.w AS w UNION ALL SELECT CAST(NULL AS geography)) EXCEPT (SELECT CAST(NULL AS geography) EXCEPT SELECT CAST(NULL AS geography))", "403")]
     [InlineData("(SELECT CAST(NULL AS geography) AS z UNION ALL SELECT CAST(NULL AS geography)) EXCEPT (SELECT CAST(NULL AS geography) EXCEPT SELECT CAST(NULL AS geography))", "403")]
     // Two strings beside another type leave a doubt only where their collations may conflict.
     [InlineData("SELECT w.k AS z FROM dbo.w AS w INTERSECT SELECT w.x FROM dbo.w AS w INTERSECT SELECT CAST(NULL AS uniqueidentifier)", "206")]
     [InlineData("SELECT w.x AS z FROM dbo.w AS w UNION ALL SELECT w.k FROM dbo.w AS w UNION ALL SELECT w.on_day FROM dbo.w AS w", "206")]
-    [InlineData("SELECT w.x AS z FROM dbo.w AS w UNION ALL SELECT w.a FROM dbo.w AS w UNION ALL SELECT w.on_day FROM dbo.w AS w", "206, unless it finds another error first")]
+    [InlineData("SELECT w.x AS z FROM dbo.w AS w UNION ALL SELECT w.a FROM dbo.w AS w UNION ALL SELECT w.on_day FROM dbo.w AS w", "206, or another for the same values")]
     // The server gives 8120 here, since it converts what variables are set to once the select list is gone through.
-    [InlineData("DECLARE @i int, @j int, @n int; SELECT @i = w.on_day, @j = w.id, @n = MAX(w.id) FROM dbo.w AS w", "206, unless it finds another error first")]
+    [InlineData("DECLARE @i int, @j int, @n int; SELECT @i = w.on_day, @j = w.id, @n = MAX(w.id) FROM dbo.w AS w", "206")]
     // What goes unsaid leaves what follows it in doubt, and what stands before it certain: 209, 4104 and 116. What isn't read as a column has no error.
-    [InlineData("SELECT id AS z, ABS(w.on_day) AS y FROM dbo.w AS w JOIN dbo.w AS v ON v.id = w.id", "206, unless it finds another error first")]
+    [InlineData("SELECT id AS z, ABS(w.on_day) AS y FROM dbo.w AS w JOIN dbo.w AS v ON v.id = w.id", "206")]
     [InlineData("SELECT ABS(w.on_day) AS y, id AS z FROM dbo.w AS w JOIN dbo.w AS v ON v.id = w.id", "206")]
-    [InlineData("SELECT q.id AS z, ABS(w.on_day) AS y FROM dbo.w AS w", "206, unless it finds another error first")]
-    [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w JOIN dbo.w AS v ON u.id = 1 JOIN dbo.w AS u ON u.id = v.id", "206, unless it finds another error first")]
+    [InlineData("SELECT q.id AS z, ABS(w.on_day) AS y FROM dbo.w AS w", "206")]
+    [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w JOIN dbo.w AS v ON u.id = 1 JOIN dbo.w AS u ON u.id = v.id", "206")]
     [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w JOIN dbo.w AS v JOIN dbo.w AS u ON u.id = v.id ON v.id = w.id", "206")]
-    [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w CROSS APPLY (SELECT u.id AS k) AS f CROSS JOIN dbo.w AS u", "206, unless it finds another error first")]
-    [InlineData("SELECT (SELECT 1, 2) AS z, ABS(w.on_day) AS y FROM dbo.w AS w", "206, unless it finds another error first")]
+    [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w CROSS APPLY (SELECT u.id AS k) AS f CROSS JOIN dbo.w AS u", "206")]
+    [InlineData("SELECT (SELECT 1, 2) AS z, ABS(w.on_day) AS y FROM dbo.w AS w", "206")]
     [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w WHERE EXISTS (SELECT 1, 2)", "206")]
-    [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w JOIN dbo.w AS v ON EXISTS (SELECT 1 FROM dbo.w AS p JOIN dbo.w AS r ON u.id = 1) JOIN dbo.w AS u ON u.id = v.id", "206, unless it finds another error first")]
+    [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w JOIN dbo.w AS v ON EXISTS (SELECT 1 FROM dbo.w AS p JOIN dbo.w AS r ON u.id = 1) JOIN dbo.w AS u ON u.id = v.id", "206")]
     [InlineData("SELECT ROW_NUMBER() OVER (ORDER BY ABS(w.on_day), q.id) AS z FROM dbo.w AS w", "206")]
-    [InlineData("SELECT ROW_NUMBER() OVER (ORDER BY q.id, ABS(w.on_day)) AS z FROM dbo.w AS w", "206, unless it finds another error first")]
+    [InlineData("SELECT ROW_NUMBER() OVER (ORDER BY q.id, ABS(w.on_day)) AS z FROM dbo.w AS w", "206")]
     [InlineData("SELECT ROW_NUMBER() OVER (ORDER BY (SELECT ABS(w.on_day)), q.id) AS z FROM dbo.w AS w", "206")]
-    [InlineData("SELECT ROW_NUMBER() OVER (ORDER BY (SELECT q.id WHERE ABS(w.on_day) = 1)) AS z FROM dbo.w AS w", "206, unless it finds another error first")]
+    [InlineData("SELECT ROW_NUMBER() OVER (ORDER BY (SELECT q.id WHERE ABS(w.on_day) = 1)) AS z FROM dbo.w AS w", "206")]
     [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w JOIN (SELECT 1 AS one) AS o ON id IS NULL JOIN dbo.w AS v ON v.id = w.id", "206")]
     [InlineData("SELECT ABS(w.on_day) AS y FROM dbo.w AS w JOIN (SELECT 1 AS one) AS o ON EXISTS (SELECT id) JOIN dbo.w AS v ON v.id = w.id", "206")]
-    [InlineData("SELECT w.id AS y FROM dbo.w AS w JOIN dbo.w AS v ON SUM(w.id) = 1 AND ABS(w.on_day) = 1", "206, unless it finds another error first")]
+    [InlineData("SELECT w.id AS y FROM dbo.w AS w JOIN dbo.w AS v ON SUM(w.id) = 1 AND ABS(w.on_day) = 1", "206")]
     [InlineData("DECLARE @u TABLE (dd date, n AS ABS(dd)); DECLARE @t TABLE (a int, c AS q.x)", "206")]
-    [InlineData("DECLARE @t TABLE (c AS q.x, dd date, n AS ABS(dd))", "206, unless it finds another error first")]
+    [InlineData("DECLARE @t TABLE (c AS q.x, dd date, n AS ABS(dd))", "206")]
     [InlineData("DECLARE @t TABLE (dd date, n AS ABS(dd), c AS q.x)", "206")]
-    [InlineData("DECLARE @t TABLE (dd date, n int CHECK (ABS(dd) = 1), c AS q.x)", "206, unless it finds another error first")]
+    [InlineData("DECLARE @t TABLE (dd date, n int CHECK (ABS(dd) = 1), c AS q.x)", "206")]
     [InlineData("DECLARE @t TABLE (e int CHECK (q.x = 1), dd date, n AS ABS(dd))", "206")]
-    [InlineData("DECLARE @t TABLE (a int, c AS q.x); SELECT ABS(w.on_day) AS y FROM dbo.w AS w", "206, unless it finds another error first")]
+    [InlineData("DECLARE @t TABLE (a int, c AS q.x); SELECT ABS(w.on_day) AS y FROM dbo.w AS w", "206")]
     [InlineData("SELECT DATEADD(day, 1, w.on_day) AS z, ABS(w.on_day) AS y FROM dbo.w AS w", "206")]
     [InlineData("UPDATE w SET id = 1, k = ABS(w.on_day) FROM dbo.w AS w JOIN dbo.w AS v ON v.id = w.id", "206")]
     public void The_error_named_is_the_one_the_server_gives_first(string body, string error)

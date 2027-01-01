@@ -4,7 +4,7 @@ namespace Haruspex.Tests.Inference;
 public partial class RefusedObjectTests
 {
     [Theory]
-    [InlineData("SELECT w.x.value('(/a)[1]', 'int') AS z, ABS(w.x) AS y FROM dbo.w AS w", "206, unless it finds another error first")]
+    [InlineData("SELECT w.x.value('(/a)[1]', 'int') AS z, ABS(w.x) AS y FROM dbo.w AS w", "206")]
     [InlineData("SELECT ABS(w.x) AS y, w.x.value('(/a)[1]', 'int') AS z FROM dbo.w AS w", "206")]
     [InlineData("SELECT CAST(w.vm AS xml).value('/a[1]', 'int') AS z, ABS(w.x) AS y FROM dbo.w AS w", "206")]
     [InlineData("SELECT ABS(w.x) AS y FROM dbo.w AS w CROSS APPLY w.x.nodes('/a/b') AS t(c)", "206")]
@@ -22,16 +22,16 @@ public partial class RefusedObjectTests
     [InlineData("SELECT MAX((w.x).exist('/a')) AS z FROM dbo.w AS w", "8117")]
     [InlineData("SELECT (w.x).value('(/a)[1]', 'image') AS z, ABS(w.x) AS y FROM dbo.w AS w", "9500")]
     [InlineData("SELECT t.c.exist('@k') AS z FROM dbo.w AS w CROSS APPLY w.x.nodes('/a/b') AS t(c) WHERE ABS(w.x) = 1", null)]
-    [InlineData("SELECT t.c.exist('b') AS z, ABS(w.x) AS y FROM dbo.w AS w CROSS APPLY w.x.nodes('/a/b') AS t(c)", "206, unless it finds another error first")]
-    [InlineData("SELECT w.x.query('/a').value('(/a)[1]', 'int') AS z, ABS(w.x) AS y FROM dbo.w AS w", "206, unless it finds another error first")]
-    [InlineData("SELECT w.x.value('/a', 'int') AS z, ABS(w.x) AS y FROM dbo.w AS w", "2389, unless it finds another error first")]
+    [InlineData("SELECT t.c.exist('b') AS z, ABS(w.x) AS y FROM dbo.w AS w CROSS APPLY w.x.nodes('/a/b') AS t(c)", "206")]
+    [InlineData("SELECT w.x.query('/a').value('(/a)[1]', 'int') AS z, ABS(w.x) AS y FROM dbo.w AS w", "206")]
+    [InlineData("SELECT w.x.value('/a', 'int') AS z, ABS(w.x) AS y FROM dbo.w AS w", "2389")]
     [InlineData("SELECT ABS(w.x) AS y, w.x.value('/a/@k', 'int') AS z FROM dbo.w AS w", null)]
     [InlineData("SELECT ABS(w.x) AS y, w.x.value('/a[1]/@k', 'int') AS z FROM dbo.w AS w", "206")]
     [InlineData("CREATE TABLE #t (id int NULL); SELECT ABS(w.x) AS y, w.x.value('(/a)[1]', 'int') AS z FROM dbo.w AS w", null)]
     [InlineData("CREATE TABLE #t (id int NULL); SELECT ABS(w.x) AS y FROM dbo.w AS w", "206")]
-    [InlineData("SELECT w.x.value('(/a)[1]', 'xml') AS z, ABS(w.x) AS y FROM dbo.w AS w", "9500, unless it finds another error first")]
-    [InlineData("SELECT w.x.value('(/a)[1]', 'varchar(9000)') AS z, ABS(w.x) AS y FROM dbo.w AS w", "9500, unless it finds another error first")]
-    [InlineData("SELECT w.x.query('(/a/@k)[1]') AS z, ABS(w.x) AS y FROM dbo.w AS w", "2396, unless it finds another error first")]
+    [InlineData("SELECT w.x.value('(/a)[1]', 'xml') AS z, ABS(w.x) AS y FROM dbo.w AS w", "9500")]
+    [InlineData("SELECT w.x.value('(/a)[1]', 'varchar(9000)') AS z, ABS(w.x) AS y FROM dbo.w AS w", "9500")]
+    [InlineData("SELECT w.x.query('(/a/@k)[1]') AS z, ABS(w.x) AS y FROM dbo.w AS w", "2396")]
     [InlineData("SELECT w.x.VALUE('(/a)[1]', 'int') AS z, ABS(w.x) AS y FROM dbo.w AS w", null)]
     [InlineData("SELECT w.vm.value('(/a)[1]', 'int') AS z, ABS(w.x) AS y FROM dbo.w AS w", null)]
     [InlineData("SELECT x.value('(/a)[1]', 'int') AS z, ABS(x) AS y FROM dbo.w", null)]
@@ -62,7 +62,7 @@ public partial class RefusedObjectTests
     [InlineData("SELECT COALESCE('1', (w.x).query('/a[1]/@k')) AS z FROM dbo.w AS w HAVING 1 = 1", null)]
     [InlineData("SELECT MAX(w.id) AS y, IIF(1 = 0, w.x.value('/a', 'int'), 1) AS z FROM dbo.w AS w", null)]
     [InlineData("SELECT CASE WHEN 1 = 0 THEN w.x.query('/a').value('/b', 'int') END AS z FROM dbo.w AS w GROUP BY w.id", null)]
-    [InlineData("SELECT CASE WHEN 1 = 0 THEN (SELECT MAX(k.x.value('/a', 'int')) FROM dbo.w AS k) END AS z FROM dbo.w AS w GROUP BY w.id", "2389, unless it finds another error first")]
+    [InlineData("SELECT CASE WHEN 1 = 0 THEN (SELECT MAX(k.x.value('/a', 'int')) FROM dbo.w AS k) END AS z FROM dbo.w AS w GROUP BY w.id", "2389")]
     [InlineData("SELECT CASE WHEN 1 = 0 THEN (SELECT (w.x).value('/a', 'int')) END AS z FROM dbo.w AS w GROUP BY w.id", null)]
     [InlineData("SELECT CAST(q.n AS xml).value('/a', 'int') AS z FROM (SELECT w.id, NULL AS n FROM dbo.w AS w) AS q GROUP BY q.id", null)]
     [InlineData("SELECT IIF(1 = 0, (w.x).value('/a', 'int'), 1) AS z, MAX(w.id) AS y FROM dbo.w AS w", "2389")]
@@ -76,7 +76,7 @@ public partial class RefusedObjectTests
     [InlineData("SELECT (w.x).value('/a', 'nonesuch') AS z FROM dbo.w AS w", null)]
     [InlineData("SELECT 1 AS z FROM dbo.w AS w GROUP BY (SELECT (w.x).exist('/a'))", null)]
     [InlineData("DECLARE @x xml; PRINT @x.exist('/a'); PRINT 1 + @x", "2722")]
-    [InlineData("DECLARE @x xml; PRINT @x.query('/a')", "2722, unless it finds another error first")]
+    [InlineData("DECLARE @x xml; PRINT @x.query('/a')", "2722")]
     [InlineData("DECLARE @x xml; PRINT @x.value('/a', 'int')", "2389")]
     [InlineData("SELECT q.c.value('/a', 'int') AS z FROM dbo.w AS w CROSS APPLY w.x.nodes() AS q(c)", "174")]
     [InlineData("SELECT 1 AS z FROM dbo.w AS w CROSS APPLY w.id.nodes('/a') AS q(c)", "9506")]
@@ -92,15 +92,10 @@ public partial class RefusedObjectTests
     }
 
     [Theory]
-    [InlineData("SELECT w.x.value('(/a)[1]', 'int') AS z, 1 AS z FROM dbo.w AS w", true)]
-    [InlineData("SELECT CAST(w.vm AS xml).value('(/a)[1]', 'int') AS z, 1 AS z FROM dbo.w AS w", false)]
-    public void A_view_s_own_column_error_is_hedged_beside_a_method_that_may_be_a_function(string query, bool hedged)
-    {
-        var refusal = Assert.Single(Refusals(InKind("view", "", query, "Latin1_General_100_CI_AS", 170, Typed).Outcome)).Message;
-
-        Assert.Contains("4506", refusal, StringComparison.Ordinal);
-        Assert.Equal(hedged, refusal.Contains("unless it finds another error first", StringComparison.Ordinal));
-    }
+    [InlineData("SELECT w.x.value('(/a)[1]', 'int') AS z, 1 AS z FROM dbo.w AS w")]
+    [InlineData("SELECT CAST(w.vm AS xml).value('(/a)[1]', 'int') AS z, 1 AS z FROM dbo.w AS w")]
+    public void A_view_s_own_column_error_is_named_beside_a_method_that_may_be_a_function(string query) =>
+        Assert.Contains("(error 4506", Assert.Single(Refusals(InKind("view", "", query, "Latin1_General_100_CI_AS", 170, Typed).Outcome)).Message, StringComparison.Ordinal);
 
     [Theory]
     [InlineData("xml(dbo.sc)", false)]

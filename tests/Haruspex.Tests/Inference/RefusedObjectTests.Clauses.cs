@@ -53,7 +53,7 @@ public partial class RefusedObjectTests
     // A line break in the literal isn't printed, since it would break the warning's own line.
     [InlineData("SELECT JSON_QUERY('\nab') AS z", "JSON_QUERY of a literal reads text that starts with a, which isn't JSON of an object or an array, which SQL Server refuses (error 13609), so the procedure cannot be created; give it text that starts with `{` or `[`.")]
     // What CHOOSE gives isn't known here: a date has no type in common with an int (206), and an int does. SQL Server gives that before 5335.
-    [InlineData("SELECT w.x, CHOOSE(1, w.id) FROM dbo.w AS w EXCEPT SELECT w.x, w.id FROM dbo.w AS w", "EXCEPT compares values of xml in column 1, which SQL Server refuses (error 5335, unless it finds another error first), so the procedure cannot be created; convert them to `nvarchar(max)`.")]
+    [InlineData("SELECT w.x, CHOOSE(1, w.id) FROM dbo.w AS w EXCEPT SELECT w.x, w.id FROM dbo.w AS w", "EXCEPT compares values of xml in column 1, which SQL Server refuses (error 5335, or another for the same values), so the procedure cannot be created; convert them to `nvarchar(max)`.")]
     [InlineData("PRINT (SELECT MAX(w.id) FROM dbo.w AS w); SELECT 5 AS z", "its PRINT has a subquery, which SQL Server refuses (error 1046), so the procedure cannot be created; set a variable to it, and print the variable.")]
     [InlineData("DELETE dbo.w OUTPUT (SELECT 1) AS z", "its OUTPUT has a subquery, which SQL Server refuses (error 10705), so the procedure cannot be created; give the rows to a table variable with OUTPUT … INTO, and read that beside the subquery.")]
     [InlineData("DECLARE @t TABLE (z int); DELETE dbo.w OUTPUT (SELECT 1) INTO @t; SELECT 5 AS z", "its OUTPUT has a subquery, which SQL Server refuses (error 10705), so the procedure cannot be created; give the rows to the table without it, and read that beside the subquery.")]
@@ -178,4 +178,18 @@ public partial class RefusedObjectTests
     [InlineData(180, 0)]
     public void A_clause_is_refused_at_every_level_it_was_observed_at(int? level, int refused) =>
         Assert.Equal(refused, Refusals(InKind("procedure", "", "SELECT TOP (2.5) w.id FROM dbo.w AS w", "Latin1_General_100_CI_AS", level, Typed).Outcome).Count);
+
+    /// <summary>A call the server refuses for itself is refused for that, which goes unsaid, and not for a <c>GROUP BY</c> item without a column.</summary>
+    [Theory]
+    [InlineData("NEWSEQUENTIALID()", false)]
+    [InlineData("UPPER(UNISTR('a'))", false)]
+    [InlineData("UNISTR(N'a')", true)]
+    [InlineData("UNISTR(NULL)", true)]
+    public void A_grouped_call_that_is_refused_for_itself_is_not_said_to_have_no_column(string item, bool warned)
+    {
+        var refusals = Refusals(InKind("procedure", "", $"SELECT 5 AS z FROM dbo.w AS w GROUP BY {item}", "Latin1_General_100_CI_AS", 170, Typed).Outcome);
+
+        Assert.Equal(warned, refusals.Any(d => d.Message.Contains("(error 164)", StringComparison.Ordinal)));
+        Assert.Equal(warned ? 1 : 0, refusals.Count);
+    }
 }

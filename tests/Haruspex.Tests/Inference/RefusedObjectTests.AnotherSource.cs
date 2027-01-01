@@ -66,10 +66,10 @@ public partial class RefusedObjectTests
     [InlineData("UPDATE q SET o.v = 1 FROM dbo.k AS q WHERE EXISTS (SELECT 1 FROM dbo.o FOR SYSTEM_TIME ALL)")]
     [InlineData("WITH c AS (SELECT id FROM dbo.o FOR SYSTEM_TIME ALL) UPDATE q SET o.v = 1 FROM dbo.k AS q JOIN c ON c.id = q.id")]
     [InlineData("MERGE dbo.k AS q USING (SELECT id FROM dbo.o FOR SYSTEM_TIME ALL) AS o ON o.id = q.id WHEN MATCHED THEN UPDATE SET o.v = 1;")]
-    public void Beside_a_table_read_for_system_time_which_may_have_no_history_the_error_is_said_with_a_doubt(string write) =>
-        Assert.Contains("(error 4104, unless it finds another error first)", Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", Sourced, write))).Message, StringComparison.Ordinal);
+    public void Beside_a_table_read_for_system_time_which_may_have_no_history_the_error_is_named(string write) =>
+        Assert.Contains("(error 4104)", Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", Sourced, write))).Message, StringComparison.Ordinal);
 
     [Fact]
-    public void After_a_name_of_four_parts_an_error_of_the_set_is_said_with_a_doubt() =>
-        Assert.Contains("(error 206, unless it finds another error first)", Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", Sourced, $"UPDATE dbo.k SET shop.dbo.k.v = {Date}"))).Message, StringComparison.Ordinal);
+    public void After_a_name_of_four_parts_an_error_of_the_set_is_named() =>
+        Assert.Contains("(error 206)", Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", Sourced, $"UPDATE dbo.k SET shop.dbo.k.v = {Date}"))).Message, StringComparison.Ordinal);
 }

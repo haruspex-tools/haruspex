@@ -52,7 +52,7 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public bool HoldsNullColumns { get; set; }
 
     /// <summary>The columns SQL Server can't find, wherever a walk binds them, which the warning HAR2110 reports (<see cref="NotFoundColumns"/>).</summary>
-    public NotFoundColumns NotFound => field ??= new(model, () => procedures.Walking, Created, Bindings, OperandTypes, new WrittenColumns(this, OperandTypes), Refusal);
+    public NotFoundColumns NotFound => field ??= new(model, () => procedures.Walking, Created, Bindings, OperandTypes, new WrittenColumns(this, OperandTypes));
 
     /// <summary>The statements that fail whenever they run, which the warning HAR2113 reports.</summary>
     public FailingStatements Failing => field ??= new(this);
@@ -140,17 +140,6 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
 
     /// <summary>The first error SQL Server surely refuses each query file with, for those it does (<see cref="RefusedFiles"/>).</summary>
     public Dictionary<QueryFile, ModuleRefusal> RefusedFiles { get; } = new(ReferenceEqualityComparer.Instance);
-
-    /// <summary>The first refusal of each query file walked, sure or not and its own documents among what may be refused (<see cref="ModuleRefusals.WithItsDocuments"/>), for those with one.</summary>
-    public Dictionary<QueryFile, FoundRefusal> FirstInFiles { get; } = new(ReferenceEqualityComparer.Instance);
-
-    /// <summary>The first refusal of a module, or of a query file already walked; null where nothing refuses it.</summary>
-    private FoundRefusal? Refusal(object text) => text switch
-    {
-        SchemaObject module => ModuleRefusals.Of(this, module),
-        QueryFile file => FirstInFiles.GetValueOrDefault(file),
-        _ => null,
-    };
 
     /// <summary>
     /// The scalar function's body the typer is reading as the server inlines it (<c>Typer.InlinedFunctions.cs</c>); null while it reads

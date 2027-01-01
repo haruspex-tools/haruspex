@@ -131,28 +131,15 @@ public class RefusedRowsetObservationTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync(Schema, TestContext.Current.CancellationToken);
         await using var session = await scratch.SessionAsync(TestContext.Current.CancellationToken);
-        var messages = RefusedModules.Messages(Schema, definitions, 170).ToDictionary(m => m[..m.IndexOf(':', StringComparison.Ordinal)]);
         var warned = RefusedModules.Warned(Schema, definitions, 170);
-        var (plain, hedged, untrue) = (0, 0, new List<string>());
-        foreach (var (i, definition) in definitions.Index())
-        {
-            var module = string.Create(CultureInfo.InvariantCulture, $"dbo.m{i}");
-            var error = await RefusedModules.FirstError(session, definition, TestContext.Current.CancellationToken);
-            var isHedged = messages.TryGetValue(module, out var message) && message.Contains("unless it finds another error first", StringComparison.Ordinal);
-            if (error is null || !warned.TryGetValue(module, out var said) || (!isHedged && said != error))
-                untrue.Add($"{definition}: the server gives {error}, haruspex {message}");
-            else if (isHedged)
-                hedged++;
-            else
-                plain++;
-        }
-
+        var unread = unsaid.Concat(server.Those(Miscounted)).Concat(Refused.Where(c => server.HasAllIn(c.Call)).Select(c => c.Call)).ToList();
+        List<(string, string?, IReadOnlyList<string>)> modules =
+        [
+            .. definitions.Select((d, i) => (d, warned.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.m{i}")), (IReadOnlyList<string>)[.. unread.Where(c => d.Contains(c, StringComparison.Ordinal)).Select(c => d.Replace(c, "STRING_SPLIT(g.n, ',')", StringComparison.Ordinal))])),
+        ];
+        Assert.Equal(definitions.Count, warned.Count);
+        var untrue = await RefusedModules.Untrue(session, modules, TestContext.Current.CancellationToken);
         Assert.True(untrue.Count == 0, string.Join('\n', untrue));
-
-        // The three places before a call that goes unsaid are plain, the last of them in the call's own window. They aren't beside a call with a wrong number of arguments, whose error is the first of all.
-        // In a window with a call that is refused, whichever of the two stands first is plain.
-        Assert.Equal((3 * unsaid.Length) + (Windows.Length * Refused.Count(c => server.HasAllIn(c.Call))), plain);
-        Assert.Equal(definitions.Count - plain, hedged);
     }
 
     [Theory]

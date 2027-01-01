@@ -32,18 +32,19 @@ internal sealed class XmlMethodReads(DatabaseModel model, Binder binder)
     public IReadOnlySet<TSqlFragment> Found => there;
 
     /// <summary>
-    /// Takes <paramref name="call"/> for one of them where it surely is, and tells whether it is written as a column's, <c>g.x.value(…)</c>. In a server with a database <c>g</c> that has a function
-    /// <c>x.value</c>, that call is refused as ambiguous (327) in its place among the other refusals, so one after it isn't surely the first (observed: <c>XmlMethodCallObservationTests</c>).
+    /// Takes <paramref name="call"/> for one of them where it surely is. In a server with a database <c>g</c> that has a function <c>x.value</c>, <c>g.x.value(…)</c> is refused as ambiguous (327), which isn't said
+    /// (observed: <c>XmlMethodCallObservationTests</c>).
     /// </summary>
     /// <param name="call">A call.</param>
     /// <param name="scope">The scope it stands in.</param>
-    public bool Read(FunctionCall call, QueryScope scope)
+    public void Read(FunctionCall call, QueryScope scope)
     {
         ArgumentNullException.ThrowIfNull(call);
         ArgumentNullException.ThrowIfNull(scope);
         if (call.CallTarget is ExpressionCallTarget { Expression: var instance } && XmlMethods.Named(call.FunctionName.Value) is not null)
             instances.Add(Bare(instance));
-        return !refused.Contains(call) && IsTaken(call, scope) && there.Add(call) && call.CallTarget is MultiPartIdentifierCallTarget;
+        if (!refused.Contains(call) && IsTaken(call, scope))
+            there.Add(call);
     }
 
     /// <summary>Takes a call the server surely refuses, by its own error, for one that names nothing that may be missing.</summary>

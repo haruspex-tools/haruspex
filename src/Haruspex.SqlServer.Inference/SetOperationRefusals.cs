@@ -31,7 +31,7 @@ internal sealed class SetOperationRefusals(OperandTypes types, OperandCollations
 
     // What is worked out of each operation is kept, since every one around it asks again: a long list of EXCEPTs is one inside another (SetOperationGrowthTests).
     private readonly Dictionary<BoundSetOperation, List<Column>?> listed = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<BoundSetOperation, BoundSetOperation?> unsettled = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<BoundSetOperation, bool> unsettled = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<BoundSetOperation, Dictionary<int, OperandType?>> within = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Adds what a chain of set operations is refused for, once its queries are bound.</summary>
@@ -55,44 +55,40 @@ internal sealed class SetOperationRefusals(OperandTypes types, OperandCollations
 
         // Vectors of two lengths are refused in a UNION ALL too, which goes unsaid. A conversion after them is said with a doubt.
         var isUnsaid = operation.All && why.Error == ImplicitConversion.Dimensions;
-        if (!isFirst || isUnsaid)
-            found.Add(PlacedRefusal.MayBe(operation, offset));
         if ((isUnsaid ? NotConverted(columns, name, isKnown, ofLengths: false)?.Why : why) is var (_, said))
-            found.Add(new PlacedRefusal(operation, offset, said));
+            found.Add(new PlacedRefusal(operation, offset, isFirst && !isUnsaid ? said : said.OrAnother()));
     }
 
     /// <summary>
-    /// The first operation in <paramref name="query"/> that may be refused for a column whose type isn't known or isn't settled, or null. Nothing is said of that by itself, and the server gives it before
-    /// anything of the query after it, and of the operation around the two (observed: <c>SetOperationOrderObservationTests</c>).
+    /// Whether an operation in <paramref name="query"/> may be refused for a column whose type isn't known or isn't settled. Nothing is said of that by itself, and the server gives it before
+    /// anything of the operation around the two (observed: <c>SetOperationOrderObservationTests</c>).
     /// </summary>
     /// <param name="outer">The operation it is a query of. One that is combined with it at once isn't refused by itself.</param>
     /// <param name="query">One of its two queries.</param>
-    public BoundSetOperation? MayBeRefused(BoundSetOperation outer, BoundQuery query)
+    public bool MayBeRefused(BoundSetOperation outer, BoundQuery query)
     {
         ArgumentNullException.ThrowIfNull(outer);
         if (QueryChain.OperationIn(query) is not { } inner)
-            return null;
+            return false;
         if (!unsettled.TryGetValue(inner, out var inside))
-            unsettled[inner] = inside = MayBeRefused(inner, inner.First) ?? MayBeRefused(inner, inner.Second);
-        return inside ?? (QueryChain.Continues(outer, query) is null && (Columns(inner) is not { } columns || columns.Exists(c => c.HasUnknown || c.IsUnsettled)) ? inner : null);
+            unsettled[inner] = inside = MayBeRefused(inner, inner.First) || MayBeRefused(inner, inner.Second);
+        return inside || (QueryChain.Continues(outer, query) is null && (Columns(inner) is not { } columns || columns.Exists(c => c.HasUnknown || c.IsUnsettled)));
     }
 
     /// <summary>
-    /// Whether what a column before the one whose collations conflict is refused for comes before that conflict, or null where it may. A <c>UNION ALL</c> finds the conflict as it converts its first
+    /// Whether what a column before the one whose collations conflict is refused for surely comes before that conflict. A <c>UNION ALL</c> finds the conflict as it converts its first
     /// query's column, so only a value of that query before it comes first. A <c>UNION</c> compares column by column, and the others find a conflict before anything here.
     /// </summary>
     /// <param name="set">The outermost operation of the chain.</param>
     /// <param name="column">The number of the column whose collations conflict, from 1.</param>
-    public bool? ComesBefore(BoundSetOperation set, int column)
+    public bool ComesBefore(BoundSetOperation set, int column)
     {
         ArgumentNullException.ThrowIfNull(set);
         if (set.Operation is { All: false, BinaryQueryExpressionType: not BinaryQueryExpressionType.Union })
             return false;
         if (Columns(set)?.Take(column - 1).ToList() is not { } before)
-            return null;
-        if (set.Operation.All && before.Exists(c => c is { Refused: not null, RefusedIn: 0 }))
-            return true;
-        return before.Exists(c => c.HasUnknown || c.IsUnsettled) ? null : false;
+            return false;
+        return set.Operation.All && before.Exists(c => c is { Refused: not null, RefusedIn: 0 });
     }
 
     /// <summary>The columns of a chain's queries, or null where none can be listed or they differ in number (205). A query whose columns can't be listed has none whose type is known.</summary>

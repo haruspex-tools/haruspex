@@ -247,7 +247,7 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
     [InlineData("SELECT {0} AS r, 1 AS s FROM dbo.t AS t EXCEPT SELECT 'x', 1;", "4191", "4191")]
     [InlineData("SELECT {0} AS r, 1 AS s FROM dbo.t AS t UNION SELECT 'x', LEN('x', 1);", "5335", "174")]
     [InlineData("SELECT {0} AS r, 1 AS s FROM dbo.t AS t UNION SELECT 'x', 1;", "5335", "5335")]
-    public async Task Another_error_comes_before_a_late_one_as_the_message_says(string statement, string named, string first)
+    public async Task Another_error_comes_before_a_late_one_which_is_given_without_it(string statement, string named, string first)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync(Collation);
@@ -257,8 +257,10 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
         var definition = "CREATE PROCEDURE dbo.p0 AS " + string.Format(CultureInfo.InvariantCulture, statement, "CONCAT(t.a, t.k)");
 
         Assert.Equal(first, await RefusedModules.FirstError(session, definition, token));
+        var alone = definition.Replace("LEN(t.a, 1)", "LEN(t.a)", StringComparison.Ordinal).Replace("LEN('x', 1)", "LEN('x')", StringComparison.Ordinal).Replace("1 COLLATE Latin1_General_BIN", "1", StringComparison.Ordinal);
+        Assert.Equal(named, await RefusedModules.FirstError(session, alone, token));
         Assert.Contains(
-            $"which SQL Server refuses (error {named}, unless it finds another error first), so the procedure cannot be created",
+            $"which SQL Server refuses (error {named}), so the procedure cannot be created",
             Assert.Single(RefusedModules.Messages(Schema, [definition], 170)),
             StringComparison.Ordinal);
     }
@@ -842,5 +844,128 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
             .Select(c => $"{c.Statement} haruspex {c.Said}, SQL Server {c.Error ?? "takes it"}")
             .ToList();
         Assert.True(wrong.Count == 0, $"Of {statements.Count}, {wrong.Count} are wrong:\n{string.Join('\n', wrong)}");
+    }
+
+    private const string LongTexts = """
+        CREATE TABLE dbo.t (
+            id int NOT NULL, d varchar(20) NULL, nd nvarchar(20) NULL,
+            a varchar(20) COLLATE Latin1_General_CI_AI NULL, k varchar(20) COLLATE Latin1_General_CS_AS NULL,
+            na nvarchar(20) COLLATE Latin1_General_CI_AI NULL, nk nvarchar(20) COLLATE Latin1_General_CS_AS NULL,
+            x text NULL, nx ntext NULL, on_day date NULL);
+        GO
+        CREATE TABLE dbo.h (s nvarchar(50) NULL);
+        GO
+        CREATE VIEW dbo.v AS SELECT id, nx, x, a, na FROM dbo.t;
+        """;
+
+    /// <summary>
+    /// Strings whose collations conflict, combined with a <c>text</c> or an <c>ntext</c>, are refused where they meet: with 4189 where any is an <c>ntext</c>, and with 457 otherwise. So they are wherever the
+    /// value goes, and before what reads it. A call that doesn't combine them, and a statement that isn't checked when it is created, aren't. Nothing is said of a <c>LEAD</c>,
+    /// nor of a string without a collation beside two others that conflict, though the server refuses those.
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task Strings_of_two_collations_combined_with_a_text_are_refused_where_they_meet(int level)
+    {
+        string[] strings = ["t.d", "t.nd", "t.a", "t.k", "t.na", "t.nk", "(t.na + t.nk)", "t.x", "t.nx"];
+        string[] combining =
+        [
+            "CASE WHEN t.id = 1 THEN {0} ELSE {1} END", "IIF(t.id = 1, {0}, {1})", "COALESCE({0}, {1})", "CHOOSE(t.id, {0}, {1})", "(SELECT TOP (1) q.z FROM (SELECT {0} AS z UNION ALL SELECT {1}) AS q)",
+            "(SELECT TOP (1) q.z FROM (VALUES ({0}), ({1})) AS q (z))",
+        ];
+        string[] others = ["CONCAT({0}, {1})", "ISNULL({0}, {1})", "LEAD({0}, 1, {1}) OVER (ORDER BY t.id)"];
+        (string One, string Other)[] met = [("t.a", "t.nx"), ("t.nx", "t.nk"), ("t.na", "t.x"), ("t.x", "t.k"), ("(t.na + t.nk)", "t.nx"), ("t.x", "(t.na + t.nk)")];
+        string[] places =
+        [
+            "SELECT DATALENGTH({0}) AS r FROM dbo.t AS t;", "SELECT 1 AS r FROM dbo.t AS t WHERE {0} IS NULL;", "SELECT 1 AS r FROM dbo.t AS t WHERE {0} LIKE 'a';", "SELECT STRING_AGG(CAST({0} AS nvarchar(9)), ',') AS r FROM dbo.t AS t;",
+            "INSERT INTO dbo.h (s) SELECT {0} FROM dbo.t AS t;", "SELECT q.id AS r FROM (SELECT t.id, {0} AS z FROM dbo.t AS t) AS q;", "SELECT CASE WHEN 1 = 0 THEN {0} END AS r FROM dbo.t AS t;",
+            "SELECT 1 AS r FROM dbo.t AS t WHERE EXISTS (SELECT {0});", "SELECT LEFT(CONVERT(nvarchar(9), {0}), 1) AS r FROM dbo.t AS t;", "DELETE t FROM dbo.t AS t WHERE {0} IS NULL;",
+            "SELECT {0} AS r, ABS(t.on_day) AS e FROM dbo.t AS t;", "SELECT ABS(t.on_day) AS e, {0} AS r FROM dbo.t AS t;", "SELECT {0} AS r FROM dbo.t AS t WHERE t.on_day = 1;",
+        ];
+        List<string> statements =
+        [
+            .. from one in strings from other in strings from way in combining select $"SELECT {Written(way, one, other)} AS r FROM dbo.t AS t;",
+            .. from one in strings from other in strings from third in strings select $"SELECT CASE t.id WHEN 1 THEN {one} WHEN 2 THEN {other} ELSE {third} END AS r FROM dbo.t AS t;",
+            .. from place in places from way in combining where !(place.Contains("_AGG", StringComparison.Ordinal) && way.Contains("SELECT", StringComparison.Ordinal)) from pair in met select Written(place, Written(way, pair.One, pair.Other)),
+            .. from pair in met from call in others select $"SELECT {Written(call, pair.One, pair.Other)} AS r FROM dbo.t AS t;",
+            "SELECT CASE WHEN v.id = 1 THEN v.a ELSE v.nx END AS r FROM dbo.v AS v;", "SELECT CASE WHEN v.id = 1 THEN v.x ELSE v.na END AS r FROM dbo.v AS v;",
+        ];
+        List<string> notChecked =
+        [
+            .. from way in combining from pair in met select $"SELECT {Written(way, pair.One, pair.Other)} AS r FROM dbo.t AS t CROSS JOIN dbo.missing AS m;",
+            .. from way in combining from pair in met select $"SELECT dbo.missing_of(1) AS m, {Written(way, pair.One, pair.Other)} AS r FROM dbo.t AS t;",
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(Collation);
+        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+        foreach (var batch in LongTexts.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        var errors = await RefusedModules.EachStatement(session, statements, token);
+        var warned = Warned(statements);
+        var wrong = statements.Select((s, i) => (Statement: s, Said: warned[i], Error: errors[i])).Where(c => c.Said != c.Error && (c.Said is not null || (c.Error is "4189" or "457" && !MayGoUnsaid(c.Statement))))
+            .Select(c => $"{c.Statement} haruspex {c.Said ?? "says nothing"}, SQL Server {c.Error ?? "takes it"}").ToList();
+        Assert.True(wrong.Count == 0, $"Of {statements.Count} at {level}, {wrong.Count} are wrong:\n{string.Join('\n', wrong)}");
+        foreach (var error in new[] { "4189", "457" })
+            Assert.True(warned.Count(w => w == error) >= 300, $"{warned.Count(w => w == error)} are warned of for {error} at {level}.");
+
+        Assert.All(await RefusedModules.EachStatement(session, notChecked, token), Assert.Null);
+        Assert.All(Warned(notChecked), Assert.Null);
+
+        List<string?> Warned(List<string> asked)
+        {
+            var said = RefusedModules.Warned(LongTexts, asked.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")), level);
+            return [.. asked.Select((_, i) => said.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")))];
+        }
+
+        static bool MayGoUnsaid(string statement) => statement.Contains("LEAD(", StringComparison.Ordinal) || (statement.Contains(" WHEN 2 ", StringComparison.Ordinal) && statement.Contains("(t.na + t.nk)", StringComparison.Ordinal));
+
+        static string Written(string form, params object[] of) => string.Format(CultureInfo.InvariantCulture, form, of);
+    }
+
+    /// <summary>
+    /// A string without a collation is refused as it is cast to an <c>ntext</c> (4189), or to a <c>text</c> or a <c>varchar</c> (446), before what reads the cast. One that isn't national is refused where it is combined: with 4189
+    /// after another string beside an <c>ntext</c>, with 457 after one beside a <c>text</c> or where none is national, and otherwise with 456. An <c>ISNULL</c> of two such strings is refused with 456.
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_string_without_a_collation_is_refused_as_it_is_cast_or_combined_with_a_text(int level)
+    {
+        const string None = "CONCAT(t.a, t.k)", From = " AS r FROM dbo.t AS t;";
+        string[] beside = ["t.d", "t.nd", "'a'", "N'a'", "t.x", "t.nx", "t.d COLLATE Latin1_General_BIN2", "t.nd COLLATE Latin1_General_BIN2"];
+        string[] casts = ["CAST({0} AS {1})", "CONVERT({1}, {0})", "TRY_CAST({0} AS {1})", "TRY_CONVERT({1}, {0})"];
+        string[] places =
+        [
+            "SELECT {0}" + From, "SELECT DATALENGTH({0})" + From, "SELECT COALESCE({0}, NULL)" + From, "SELECT SUBSTRING({0}, 1, 2)" + From, "SELECT 1 AS r FROM dbo.t AS t WHERE {0} IS NULL;", "SELECT 1 AS r FROM dbo.t AS t WHERE {0} LIKE 'a';",
+            "INSERT INTO dbo.h (s) SELECT {0} FROM dbo.t AS t;", "SELECT CASE WHEN t.id = 1 THEN {0} ELSE 'a' END" + From, "SELECT 1 AS r FROM dbo.t AS t WHERE EXISTS (SELECT {0});", "SELECT t.id FROM dbo.t AS t ORDER BY {0};",
+        ];
+        string[] uncollated = [None, "(t.na + t.nk)", "CASE WHEN t.id = 1 THEN t.na ELSE t.nk END"];
+        List<string> statements =
+        [
+            .. from place in places from cast in casts from type in (string[])["ntext", "text", "varchar(9)"] from value in uncollated select Written(place, Written(cast, value, type)),
+            .. from one in beside from other in beside from order in (string[])["{0}|{1}|{2}", "{1}|{0}|{2}", "{1}|{2}|{0}"] select Written(order, None, one, other).Split('|') into values from way in (string[])["SELECT CASE t.id WHEN 1 THEN {0} WHEN 2 THEN {1} ELSE {2} END" + From, "SELECT {0} AS r FROM dbo.t AS t UNION ALL SELECT {1} FROM dbo.t AS t UNION ALL SELECT {2} FROM dbo.t AS t;"] select Written(way, values[0], values[1], values[2]),
+            .. from one in beside from way in (string[])["IIF(t.id = 1, {0}, {1})", "ISNULL({0}, {1})"] from pair in (string[][])[[None, one], [one, None], [None, None]] select "SELECT " + Written(way, pair[0], pair[1]) + From,
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(Collation);
+        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+        foreach (var batch in LongTexts.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        var errors = await RefusedModules.EachStatement(session, statements, token);
+        var said = RefusedModules.Warned(LongTexts, statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")), level);
+        var wrong = statements.Select((s, i) => (Statement: s, Said: said.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")), Error: errors[i])).Where(c => c.Said != c.Error)
+            .Select(c => $"{c.Statement} haruspex {c.Said ?? "says nothing"}, SQL Server {c.Error ?? "takes it"}").ToList();
+        Assert.True(wrong.Count == 0, $"Of {statements.Count} at {level}, {wrong.Count} are wrong:\n{string.Join('\n', wrong)}");
+        foreach (var error in new[] { "4189", "446", "456", "457" })
+            Assert.Contains(error, errors);
+
+        static string Written(string form, params object[] of) => string.Format(CultureInfo.InvariantCulture, form, of);
     }
 }

@@ -32,7 +32,7 @@ public class FailingStatementTests
         var warning = Assert.Single(run.Diagnostics, d => d.Code.ToString() == "HAR2113");
         Assert.Equal(DiagnosticSeverity.Warning, warning.Code.Severity);
         Assert.Equal(
-            "p0.sql:1:28: Every call of shop.p fails, whether or not it reaches this statement: it makes #d with two columns named a, which SQL Server refuses (error 2705, unless it finds another error first).",
+            "p0.sql:1:28: Every call of shop.p fails, whether or not it reaches this statement: it makes #d with two columns named a, which SQL Server refuses (error 2705).",
             $"{warning.At}: {warning.Message}");
         Assert.Empty(run.Expected().Objects.Single(o => o.Id == "shop.p").Results!);
     }
@@ -73,24 +73,24 @@ public class FailingStatementTests
         Assert.Empty(Said($"CREATE PROCEDURE shop.p AS {body}"));
 
     [Theory]
-    [InlineData("a int", "@v tinyint", "whose values @v can't hold, which SQL Server refuses (error 425,")]
-    [InlineData("a varchar(10)", "@v varchar(5)", "whose values @v can't hold, which SQL Server refuses (error 426,")]
-    [InlineData("a decimal(9,2)", "@v decimal(5,2)", "whose values @v can't hold, which SQL Server refuses (error 4187,")]
-    [InlineData("a nvarchar(max)", "@v json", "whose values @v can't hold, which SQL Server refuses (error 425,")]
-    [InlineData("a json", "@v nvarchar(max)", "whose values @v can't hold, which SQL Server refuses (error 425,")]
-    [InlineData("a vector(3)", "@v int", "whose values @v can't hold, which SQL Server refuses (error 425,")]
-    [InlineData("a json", "@v vector(3)", "whose values @v can't hold, which SQL Server refuses (error 425,")]
-    [InlineData("a vector(4)", "@v vector(3)", "whose values @v can't hold, which SQL Server refuses (error 42204,")]
-    [InlineData("a xml", "@v json", "whose values @v can't hold, which SQL Server refuses (error 425,")]
-    [InlineData("a sql_variant", "@v int", "whose values @v can't hold, which SQL Server refuses (error 425,")]
-    [InlineData("a geometry", "@v geography", "whose values @v can't hold, which SQL Server refuses (error 425,")]
-    [InlineData("a varchar(10), b int", "@v varchar(5)", "whose values @v can't hold, which SQL Server refuses (error 426,")]
+    [InlineData("a int", "@v tinyint", "whose values @v can't hold, which SQL Server refuses (error 425)")]
+    [InlineData("a varchar(10)", "@v varchar(5)", "whose values @v can't hold, which SQL Server refuses (error 426)")]
+    [InlineData("a decimal(9,2)", "@v decimal(5,2)", "whose values @v can't hold, which SQL Server refuses (error 4187)")]
+    [InlineData("a nvarchar(max)", "@v json", "whose values @v can't hold, which SQL Server refuses (error 425)")]
+    [InlineData("a json", "@v nvarchar(max)", "whose values @v can't hold, which SQL Server refuses (error 425)")]
+    [InlineData("a vector(3)", "@v int", "whose values @v can't hold, which SQL Server refuses (error 425)")]
+    [InlineData("a json", "@v vector(3)", "whose values @v can't hold, which SQL Server refuses (error 425)")]
+    [InlineData("a vector(4)", "@v vector(3)", "whose values @v can't hold, which SQL Server refuses (error 42204)")]
+    [InlineData("a xml", "@v json", "whose values @v can't hold, which SQL Server refuses (error 425)")]
+    [InlineData("a sql_variant", "@v int", "whose values @v can't hold, which SQL Server refuses (error 425)")]
+    [InlineData("a geometry", "@v geography", "whose values @v can't hold, which SQL Server refuses (error 425)")]
+    [InlineData("a varchar(10), b int", "@v varchar(5)", "whose values @v can't hold, which SQL Server refuses (error 426)")]
     public void A_variable_beside_a_column_it_is_refused_with_is_given_the_error_of_that_pair(string column, string variable, string says) =>
         Assert.Contains($"it sets @v beside the column a of #t, {says}", Assert.Single(Said($"CREATE PROCEDURE shop.p AS CREATE TABLE #t ({column}); DECLARE {variable}; UPDATE #t SET @v = a = NULL;")), StringComparison.Ordinal);
 
     [Fact]
     public void A_variable_the_column_can_t_be_set_beside_is_named_before_a_column_set_twice() =>
-        Assert.Contains("(error 426,", Assert.Single(Said("CREATE PROCEDURE shop.p AS CREATE TABLE #t (a varchar(10)); DECLARE @v varchar(5); UPDATE #t SET a = NULL, @v = a = NULL;")), StringComparison.Ordinal);
+        Assert.Contains("(error 426)", Assert.Single(Said("CREATE PROCEDURE shop.p AS CREATE TABLE #t (a varchar(10)); DECLARE @v varchar(5); UPDATE #t SET a = NULL, @v = a = NULL;")), StringComparison.Ordinal);
 
     [Theory]
     [InlineData("a vector(3)", "@v vector(3)")]
@@ -109,7 +109,7 @@ public class FailingStatementTests
         dir.File("p.sql", "CREATE PROCEDURE dbo.p AS CREATE TABLE #t (a varchar(10) COLLATE Latin1_General_BIN2); DECLARE @v varchar(10); UPDATE #t SET @v = a = NULL;");
         var project = SqlProject.Load(dir.Path, "Latin1_General_100_CI_AS");
         Assert.Contains(
-            "it sets @v beside the column a of #t, whose collation is not @v's, which SQL Server refuses (error 549,",
+            "it sets @v beside the column a of #t, whose collation is not @v's, which SQL Server refuses (error 549)",
             Assert.Single(project.Infer(project.Procedures).Diagnostics, d => d.Code.ToString() == "HAR2113").Message,
             StringComparison.Ordinal);
     }

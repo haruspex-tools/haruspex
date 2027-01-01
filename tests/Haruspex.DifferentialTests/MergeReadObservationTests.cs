@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Haruspex.DifferentialTests.Server;
 
 namespace Haruspex.DifferentialTests;
@@ -6,7 +7,7 @@ namespace Haruspex.DifferentialTests;
 /// <summary>
 /// What SQL Server says of a <c>MERGE</c> whose <c>INSERT</c> reads its target, or whose <c>WHEN NOT MATCHED BY SOURCE</c> reads its source (4104), is what haruspex warns of (docs/decisions/0304).
 /// </summary>
-public class MergeReadObservationTests(SqlServerFixture server)
+public partial class MergeReadObservationTests(SqlServerFixture server)
 {
     private const string Date = "CAST('2020-01-01' AS date)", Insert = "WHEN NOT MATCHED THEN INSERT (id, v) VALUES ", Update = "WHEN MATCHED THEN UPDATE SET ", BySource = "WHEN NOT MATCHED BY SOURCE THEN UPDATE SET ";
 
@@ -85,6 +86,15 @@ public class MergeReadObservationTests(SqlServerFixture server)
     /// </summary>
     private static readonly string[] Unsaid = ["207", "209", "109", "110", "5333", "5334", "5318", "13544"];
 
+    /// <summary>What a merge has beside another fault, and what it has without that one.</summary>
+    private static readonly (string Fault, string Without)[] Faults =
+    [
+        ("(q.id, w)", "(q.id, 1)"), ("(q.id, 1, 2)", "(q.id, 1)"), ("(q.id)", "(q.id, 1)"), (" AND q.v = 1", ""), (" AND o.v = 1", ""), (", q.id)", ", 1)"), ("BY SOURCE THEN UPDATE SET v = o.v", "BY SOURCE THEN UPDATE SET v = 1"),
+        ("z = 1, ", ""), (", z = 1", ""), ("SET z = 1", "SET v = 1"), ("zz.v", "1"), (" FOR SYSTEM_TIME ALL", ""),
+    ];
+
+    private static string[] Alone(string merge) => [.. Faults.Where(f => merge.Contains(f.Fault, StringComparison.Ordinal)).Select(f => merge.Replace(f.Fault, f.Without, StringComparison.Ordinal))];
+
     [Theory]
     [InlineData(100)]
     [InlineData(160)]
@@ -92,15 +102,16 @@ public class MergeReadObservationTests(SqlServerFixture server)
     public async Task What_a_merge_s_when_reads_of_the_table_that_has_no_row_there_is_refused(int level)
     {
         var (created, sure) = await Compared(
-            [.. Merges.SelectMany(m => Whens.Select(w => m.Replace("{0}", w, StringComparison.Ordinal))), .. Statements],
+            [.. Merges.SelectMany(m => Whens.Select(w => m.Replace("{0}", w, StringComparison.Ordinal))).Concat(Statements).Select(m => (m, Alone(m)))],
             level);
         Assert.True(created >= 40 && sure >= 150, string.Create(CultureInfo.InvariantCulture, $"{created} are created, and {sure} surely refused for the name"));
     }
 
     /// <summary>
-    /// Such a name beside another error, each in every action that may have it, with the columns they are given to varied: which the server finds first goes by the columns.
+    /// Such a name beside another error, each in every action that may have it, with the columns they are given to varied: which the server finds first goes by the columns. Each comes with the same
+    /// merge without the name, and without the other error.
     /// </summary>
-    private static IEnumerable<string> Beside()
+    private static IEnumerable<(string Merge, string[] Alone)> Beside()
     {
         const string Head = "MERGE dbo.kd AS q USING dbo.od AS o ON o.id = q.id ";
         string[] columns = ["v", "w", "z"];
@@ -112,51 +123,54 @@ public class MergeReadObservationTests(SqlServerFixture server)
                 foreach (var error in new[] { "{0}.v + {0}.d", "CAST({0}.d AS int)", "LEN({0}.tx)", "{0}.d" })
                 {
                     var (ofSource, ofTarget) = (error.Replace("{0}", "o", StringComparison.Ordinal), error.Replace("{0}", "q", StringComparison.Ordinal));
-                    var (matched, insertsOther, setsOther) = ($"{Update}{other} = {ofSource} ", $"WHEN NOT MATCHED THEN INSERT (id, {other}) VALUES (o.id, {ofSource}) ", $"{BySource}{other} = {ofTarget} ");
-                    foreach (var reads in new[] { $"WHEN NOT MATCHED THEN INSERT (id, {name}) VALUES (o.id, q.v) ", $"WHEN NOT MATCHED THEN INSERT ({name}, id) VALUES (o.v, q.id) " })
+                    var (matched, insertsOther, setsOther) = ($"{Update}{other} = {{1}} ", $"WHEN NOT MATCHED THEN INSERT (id, {other}) VALUES (o.id, {{1}}) ", $"{BySource}{other} = {{1}} ");
+                    foreach (var (reads, read) in new[] { ($"WHEN NOT MATCHED THEN INSERT (id, {name}) VALUES (o.id, {{0}}) ", "q.v"), ($"WHEN NOT MATCHED THEN INSERT ({name}, id) VALUES (o.v, {{0}}) ", "q.id") })
                     {
-                        yield return $"{Head}{matched}{reads};";
-                        yield return $"{Head}{reads}{matched};";
-                        yield return $"{Head}{setsOther}{reads};";
+                        yield return Of($"{Head}{matched}{reads};", read, ofSource);
+                        yield return Of($"{Head}{reads}{matched};", read, ofSource);
+                        yield return Of($"{Head}{setsOther}{reads};", read, ofTarget);
                     }
 
-                    yield return $"{Head}{matched}{BySource}{name} = o.v;";
-                    yield return $"{Head}{matched}{BySource}{other} = 1, {name} = o.{other};";
-                    yield return $"{Head}{BySource}{name} = o.v {matched};";
-                    yield return $"{Head}{insertsOther}{BySource}{name} = o.v;";
-                    yield return $"{Head}{BySource}{name} = o.v, {other} = {ofTarget};";
-                    yield return $"{Head}{BySource}{other} = {ofTarget}, {name} = o.v;";
-                    yield return $"{Head}WHEN NOT MATCHED THEN INSERT (id, {name}, {other}) VALUES (o.id, q.v, {ofSource});";
-                    yield return $"{Head}WHEN NOT MATCHED THEN INSERT ({other}, {name}, id) VALUES ({ofSource}, q.v, o.id);";
+                    yield return Of($"{Head}{matched}{BySource}{name} = {{0}};", "o.v", ofSource);
+                    yield return Of($"{Head}{matched}{BySource}{other} = 1, {name} = {{0}};", $"o.{other}", ofSource);
+                    yield return Of($"{Head}{BySource}{name} = {{0}} {matched};", "o.v", ofSource);
+                    yield return Of($"{Head}{insertsOther}{BySource}{name} = {{0}};", "o.v", ofSource);
+                    yield return Of($"{Head}{BySource}{name} = {{0}}, {other} = {{1}};", "o.v", ofTarget);
+                    yield return Of($"{Head}{BySource}{other} = {{1}}, {name} = {{0}};", "o.v", ofTarget);
+                    yield return Of($"{Head}WHEN NOT MATCHED THEN INSERT (id, {name}, {other}) VALUES (o.id, {{0}}, {{1}});", "q.v", ofSource);
+                    yield return Of($"{Head}WHEN NOT MATCHED THEN INSERT ({other}, {name}, id) VALUES ({{1}}, {{0}}, o.id);", "q.v", ofSource);
                 }
 
                 // A column set twice or of another source, and an error of a condition or of the OUTPUT.
-                foreach (var reads in new[] { $"WHEN NOT MATCHED THEN INSERT (id, {name}) VALUES (o.id, q.v)", $"{BySource}{name} = o.v" })
+                foreach (var (reads, read) in new[] { ($"WHEN NOT MATCHED THEN INSERT (id, {name}) VALUES (o.id, {{0}})", "q.v"), ($"{BySource}{name} = {{0}}", "o.v") })
                 {
-                    yield return $"{Head}{Update}{other} = 1, {other} = 2 {reads};";
-                    yield return $"{Head}{Update}{other} = 1, {other} = o.v + o.d {reads};";
-                    yield return $"{Head}{Update}o.{other} = 1 {reads};";
-                    yield return $"{Head}WHEN MATCHED AND o.{other} = o.d THEN DELETE {reads};";
-                    yield return $"{Head}{reads} WHEN MATCHED AND o.v + o.d = 1 THEN UPDATE SET {other} = 1;";
-                    yield return $"MERGE dbo.kd AS q USING dbo.od AS o ON o.{other} = q.d {reads};";
-                    yield return $"{Head}{reads} OUTPUT inserted.{other} + inserted.d AS e;";
+                    yield return Of($"{Head}{Update}{other} = 1{{1}} {reads};", read, $", {other} = 2", "");
+                    yield return Of($"{Head}{Update}{other} = 1{{1}} {reads};", read, $", {other} = o.v + o.d", "");
+                    yield return Of($"{Head}{Update}{{1}}{other} = 1 {reads};", read, "o.", "");
+                    yield return Of($"{Head}WHEN MATCHED AND o.{other} = {{1}} THEN DELETE {reads};", read, "o.d");
+                    yield return Of($"{Head}{reads} WHEN MATCHED AND {{1}} = 1 THEN UPDATE SET {other} = 1;", read, "o.v + o.d");
+                    yield return Of($"MERGE dbo.kd AS q USING dbo.od AS o ON o.{other} = {{1}} {reads};", read, "q.d");
+                    yield return Of($"{Head}{reads} OUTPUT {{1}} AS e;", read, $"inserted.{other} + inserted.d");
                 }
             }
         }
+
+        static (string Merge, string[] Alone) Of(string form, string read, string fault, string right = "1") =>
+            (string.Format(CultureInfo.InvariantCulture, form, read, fault), [string.Format(CultureInfo.InvariantCulture, form, "1", fault), string.Format(CultureInfo.InvariantCulture, form, read, right)]);
     }
 
     [Theory]
     [InlineData(100)]
     [InlineData(160)]
     [InlineData(170)]
-    public async Task Beside_another_error_such_a_name_is_said_with_a_doubt_whatever_the_columns(int level)
+    public async Task Beside_another_error_such_a_name_or_the_other_is_named_whatever_the_columns(int level)
     {
-        var (created, sure) = await Compared([.. Beside()], level);
-        Assert.True(created == 0 && sure >= 100, string.Create(CultureInfo.InvariantCulture, $"{created} are created, and {sure} surely refused for the name"));
+        var (created, named) = await Compared([.. Beside()], level);
+        Assert.True(created == 0 && named >= 100, string.Create(CultureInfo.InvariantCulture, $"{created} are created, and {named} refused for the name"));
     }
 
-    /// <summary>Asserts that haruspex warns of each merge the server refuses and of no other, and of the server's own error unless with a doubt. Gives how many the server creates, and how many are surely refused for such a name.</summary>
-    private async Task<(int Created, int Sure)> Compared(List<string> merges, int level)
+    /// <summary>Asserts that haruspex warns of each merge the server refuses and of no other, and names the server's first error, or the one it gives once the other of two faults is taken out. Gives how many the server creates, and how many are refused for such a name first.</summary>
+    private async Task<(int Created, int Sure)> Compared(List<(string Merge, string[] Alone)> merges, int level)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
@@ -165,22 +179,25 @@ public class MergeReadObservationTests(SqlServerFixture server)
         foreach (var batch in Schema.Split("\nGO\n"))
             Assert.Null(await RefusedModules.FirstError(session, batch, token));
 
-        var messages = RefusedModules.Messages(Schema, merges.Select((m, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {m}")), level);
+        var messages = RefusedModules.Messages(Schema, merges.Select((m, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {m.Merge}")), level);
         var wrong = new List<string>();
         var (created, sure) = (0, 0);
         for (var i = 0; i < merges.Count; i++)
         {
-            var error = await RefusedModules.FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.many AS {merges[i]}", token);
+            var (merge, alone) = merges[i];
+            var error = await RefusedModules.FirstError(session, Created(merge), token);
             var said = messages.SingleOrDefault(m => m.Contains(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}: "), StringComparison.Ordinal));
-            var isSure = said?.Contains("unless it finds another error first", StringComparison.Ordinal) == false;
+            var named = said is null ? null : Error().Match(said).Groups[1].Value;
             created += error is null ? 1 : 0;
-            sure += isSure && error == "4104" ? 1 : 0;
+            sure += named == "4104" && error == "4104" ? 1 : 0;
 
-            // Said with a doubt, it is refused all the same, and firmly for that error. Of one that also names a column that isn't there, haruspex says why its results are unknown and gives no warning (HAR6016).
-            if (said is null ? error is not null && !Unsaid.Contains(error) && !merges[i].Contains("nope", StringComparison.Ordinal) : error is null || (isSure && !said.Contains($"(error {error})", StringComparison.Ordinal)))
-                wrong.Add($"{merges[i]}: SQL Server {error ?? "takes it"}, haruspex {said ?? "says nothing"}");
+            // Of one that also names a column that isn't there, haruspex says why its results are unknown and gives no warning (HAR6016).
+            if (named is null && error is not null && !Unsaid.Contains(error) && !merge.Contains("nope", StringComparison.Ordinal))
+                wrong.Add($"{merge}: SQL Server {error}, haruspex says nothing");
+            wrong.AddRange(await RefusedModules.Untrue(session, [(Created(merge), named, alone.Select(Created).ToList())], token));
         }
 
+        static string Created(string merge) => $"CREATE OR ALTER PROCEDURE dbo.many AS {merge}";
         Assert.True(wrong.Count == 0, $"{wrong.Count} of {merges.Count} differ at {level}:\n" + string.Join("\n", wrong));
         return (created, sure);
     }
@@ -212,4 +229,7 @@ public class MergeReadObservationTests(SqlServerFixture server)
 
         Assert.Equal(error, await RefusedModules.FirstError(session, $"CREATE PROCEDURE dbo.p AS {merge}", token));
     }
+
+    [GeneratedRegex(@"\(error (\d+)")]
+    private static partial Regex Error();
 }

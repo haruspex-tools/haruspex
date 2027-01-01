@@ -68,7 +68,8 @@ public class RefusedXmlMethodObservationTests(SqlServerFixture server)
         await Compare(
             [.. Placed.Concat(OfAColumn).SelectMany(c => Places.Select(p => Declared + p.Replace("{0}", c, StringComparison.Ordinal))), .. Placed.SelectMany(c => Prints.Select(p => Declared + p.Replace("{0}", c, StringComparison.Ordinal)))],
             level,
-            ["4148", "2722", "258", "227", "8137", "174", "8172", "9500", "2389", "2396"]);
+            ["4148", "2722", "258", "227", "8137", "174", "8172", "9500", "2389", "2396"],
+            s => [s.Replace("COUNT(*) AS c, ", "", StringComparison.Ordinal), s.Replace("'rowversion'", "'int'", StringComparison.Ordinal).Replace(".query('/a')", ".exist('/a')", StringComparison.Ordinal)]);
 
     [Theory]
     [InlineData(100)]
@@ -108,7 +109,8 @@ public class RefusedXmlMethodObservationTests(SqlServerFixture server)
         await Compare(
             [.. from place in places from item in items from call in calls select Declared + place.Replace("{0}", item.Replace("{0}", call, StringComparison.Ordinal), StringComparison.Ordinal)],
             level,
-            ["8120", "8121", "8127", "2389", "2396", "9500", "8172", "174", "227"]);
+            ["8120", "8121", "8127", "2389", "2396", "9500", "8172", "174", "227"],
+            s => calls.Where(c => s.Contains(c, StringComparison.Ordinal)).SelectMany(c => new[] { $"{Declared}SELECT {c} AS z FROM dbo.g AS g;", $"{Declared}SELECT MAX(g.id) AS y, {c} AS z FROM dbo.g AS g;" }));
     }
 
     /// <summary>
@@ -145,7 +147,7 @@ public class RefusedXmlMethodObservationTests(SqlServerFixture server)
 
         Assert.All(Said(created, level, Collection), Assert.Null);
         await Compare(refused, level, ["2389"]);
-        Assert.All(Said(refused, level, Collection), c => Assert.Equal("2389", c?.Error));
+        Assert.All(Said(refused, level, Collection), c => Assert.Equal("2389", c));
 
         static IEnumerable<string> Written(string[] places, string[] items, string[] calls) =>
             from place in places from item in items from call in calls select Declared + place.Replace("{0}", item.Replace("{0}", call, StringComparison.Ordinal), StringComparison.Ordinal);
@@ -173,14 +175,24 @@ public class RefusedXmlMethodObservationTests(SqlServerFixture server)
                 .. from source in sources from argument in arguments.Where(a => !a.Contains("g.", StringComparison.Ordinal) && a[0] != 'D') from second in seconds select $"{Declared}SELECT ABS(@d) AS z FROM {source}.nodes({argument}{second}) AS q(c);",
             ],
             level,
-            ["8120", "206", "402", "8117", "174", "8172", "227", "258", "9506"]);
+            ["8120", "206", "402", "8117", "174", "8172", "227", "258", "9506"],
+            Alone);
+
+        // The call where any column may be read, and given what has no fault of its own in place of an aggregate, a window function, a query of two columns and a call with too many arguments.
+        static IEnumerable<string> Alone(string statement)
+        {
+            string[] faults = ["MAX(g.n) OVER ()", "ROW_NUMBER() OVER (ORDER BY g.d)", "MAX(g.n)", "COUNT(*)", "(SELECT 1, 2)", "ABS(1, 2)"];
+            var argued = faults.Aggregate(statement, (s, f) => s.Replace(f, "@p", StringComparison.Ordinal)).Replace("MAX(g.d)", "@d", StringComparison.Ordinal);
+            yield return argued;
+            yield return argued.Replace("SELECT 1 AS z FROM dbo.g AS g WHERE ", "SELECT ", StringComparison.Ordinal).Replace("SELECT g.id FROM dbo.g AS g GROUP BY g.id HAVING ", "SELECT ", StringComparison.Ordinal).Replace(" IS NULL;", " AS z FROM dbo.g AS g;", StringComparison.Ordinal);
+        }
     }
 
-    /// <summary>An aggregate or a window function that is refused for where it stands or what it is over, which haruspex doesn't say, comes before a method's error after it.</summary>
+    /// <summary>An aggregate or a window function that is refused for where it stands or what it is over, which haruspex doesn't say, comes before a method's error, which the server gives for the call alone.</summary>
     [Theory]
     [InlineData(100)]
     [InlineData(170)]
-    public async Task What_goes_unsaid_before_a_method_leaves_its_error_unsure(int level)
+    public async Task What_goes_unsaid_before_a_method_hides_its_error(int level)
     {
         string[] calls = ["@x.value('/a', 'int')", "@x.other()"];
         string[] queries =
@@ -189,7 +201,7 @@ public class RefusedXmlMethodObservationTests(SqlServerFixture server)
             "SELECT g.id FROM dbo.g AS g WHERE CONCAT((SELECT MAX(g.id) FROM dbo.h AS h), {0}) = 'a';", "SELECT g.id FROM dbo.g AS g WHERE CONCAT(ROW_NUMBER() OVER (ORDER BY g.id), {0}) = 'a';", "SELECT g.id FROM dbo.g AS g GROUP BY g.id HAVING CONCAT(SUM(g.id) OVER (), {0}) = 'a';",
             "SELECT g.id FROM dbo.g AS g WHERE CONCAT({0}, ROW_NUMBER() OVER (ORDER BY g.id)) = 'a';", "SELECT MAX({0} + MAX(g.id)) AS z FROM dbo.g AS g;",
         ];
-        await Compare([.. from call in calls from query in queries select Declared + query.Replace("{0}", call, StringComparison.Ordinal)], level, ["2389", "227"]);
+        await Compare([.. from call in calls from query in queries select Declared + query.Replace("{0}", call, StringComparison.Ordinal)], level, ["2389", "227"], s => calls.Where(c => s.Contains(c, StringComparison.Ordinal)).Select(c => $"{Declared}SELECT {c} AS z FROM dbo.g AS g;"));
     }
 
     [Fact]
@@ -219,12 +231,13 @@ public class RefusedXmlMethodObservationTests(SqlServerFixture server)
         var said = Said(statements, level);
 
         Assert.Equal([.. Enumerable.Repeat("327", 8), null, null, null], errors);
-        Assert.All(said.Take(8), c => Assert.True(c is { Hedged: true }));
         Assert.All(said.Skip(8), Assert.Null);
 
-        // One that needs no name but the column's own is the method's.
+        // One that needs no name but the column's own is the method's, and is refused for the fault that is named of each.
         List<string> bracketed = [.. calls.Take(8).Select(c => $"SELECT ({alias}.x){c[1..]} AS z FROM dbo.g AS {alias};")];
-        Assert.Equal(await First(session, bracketed), Said(bracketed, level).Select(c => c is { Hedged: false } ? c.Error : null));
+        var faults = await First(session, bracketed);
+        Assert.Equal(faults, said.Take(8));
+        Assert.Equal(faults, Said(bracketed, level));
     }
 
     /// <summary>Whether the type a <c>value()</c> names is one that the server lacks, 2022 being asked, which refuses the name before the path (9500).</summary>
@@ -232,10 +245,13 @@ public class RefusedXmlMethodObservationTests(SqlServerFixture server)
         (!server.Has(ServerFeature.JsonType) && statement.Contains("'json'", StringComparison.Ordinal)) || (!server.Has(ServerFeature.VectorType) && statement.Contains("'vector(", StringComparison.Ordinal));
 
     /// <summary>
-    /// Compares each statement in a procedure of its own: a plain error is the first the server gives, a hedged one is of a module it refuses, and each of <paramref name="expected"/> is said
-    /// plainly of one at least.
+    /// Compares each statement in a procedure of its own: the error named is the first the server gives, and each of <paramref name="expected"/> is named of one at least.
     /// </summary>
-    private async Task Compare(List<string> statements, int level, string[] expected)
+    /// <param name="statements">The statements, each after <see cref="Declared"/>.</param>
+    /// <param name="level">The compatibility level.</param>
+    /// <param name="expected">The errors haruspex names of some of them.</param>
+    /// <param name="alone">Forms of a statement with one of its two faults alone: the error named is right where the server gives it for one of those.</param>
+    private async Task Compare(List<string> statements, int level, string[] expected, Func<string, IEnumerable<string>>? alone = null)
     {
         await using var scratch = await server.ScratchAsync();
         await using var session = await Created(scratch, level);
@@ -245,9 +261,16 @@ public class RefusedXmlMethodObservationTests(SqlServerFixture server)
         var errors = await First(session, statements);
         var said = Said(statements, level, Collection);
 
-        var wrong = statements.Select((s, i) => (Statement: s[Declared.Length..], Said: said[i], First: errors[i])).Where(c => c.Said is { } claim && !Holds(claim, c.First) && !(IsOfNewerType(c.Statement) && c.First == "9500"))
-            .Select(c => $"{c.First} but said {c.Said!.Error}: {c.Statement}").ToList();
+        var unlike = statements.Select((s, i) => (Statement: s, Said: said[i], First: errors[i])).Where(c => c.Said is { } said && said != c.First && !(IsOfNewerType(c.Statement[Declared.Length..]) && c.First == "9500")).ToList();
+        var wrong = new List<string>();
+        foreach (var (statement, named, first) in unlike)
+        {
+            var others = first is null || alone is null ? [] : await First(session, [.. alone(statement)]);
+            if (!others.Contains(named))
+                wrong.Add($"{first} but said {named}, with one fault {string.Join(", ", others)}: {statement[Declared.Length..]}");
+        }
+
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));
-        Assert.Empty(expected.Except(said.OfType<Claim>().Where(c => !c.Hedged).Select(c => c.Error)));
+        Assert.Empty(expected.Except(said));
     }
 }

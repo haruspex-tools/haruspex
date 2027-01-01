@@ -80,7 +80,7 @@ internal sealed class BatchReport(int seed)
     public List<Finding> Findings { get; } = [];
 
     /// <summary>
-    /// Findings that may be an open case or may be new, since the time was over before they were shrunk (<see cref="Finding.IsNotJudged"/>).
+    /// Findings that may be an open case, or a module of two faults, or may be new, since the time was over before they were shrunk (<see cref="Finding.IsNotJudged"/>).
     /// They are printed and kept like any other, and don't fail the run.
     /// </summary>
     public List<Finding> NotJudged { get; } = [];
@@ -140,7 +140,7 @@ internal sealed class BatchReport(int seed)
         text.Append(CultureInfo.InvariantCulture, $"findings {Findings.Count}\n");
         foreach (var finding in Findings)
             text.Append("  ").Append(finding.Signature).Append('\n');
-        text.Append(CultureInfo.InvariantCulture, $"not judged, for lack of time (an open case breaks the same claim) {NotJudged.Count}\n");
+        text.Append(CultureInfo.InvariantCulture, $"not judged, for lack of time (an open case breaks the same claim, or the module may have two faults) {NotJudged.Count}\n");
         foreach (var finding in NotJudged)
             text.Append("  ").Append(finding.Signature).Append('\n');
         text.Append("the first procedure of each error of a CREATE meant to work, or typed though refused:");

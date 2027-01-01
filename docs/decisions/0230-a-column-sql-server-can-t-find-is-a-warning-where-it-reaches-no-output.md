@@ -58,11 +58,8 @@ itself, and a missing column isn't reported, so nothing is said there (observed:
 
 **After another refusal** (28 Dec 2026). The server stops at some errors and gives none after them: a variable set beside a column it can't hold (425, 426, 4187, 42204), any
 error inside a CTE or a `MERGE`, and 109, 205 and 529. After a 264, and most others, it goes on and gives the column's 207 too (observed:
-`Some_refusals_hide_the_error_of_a_later_column`). The warning says "error 207, unless it finds another error first" wherever haruspex finds a refusal of the module
-at or before the column's statement (`ModuleRefusals`), or anywhere in it where that statement may wait until it runs, since the server then passes over it. It does so without telling the two kinds apart: which errors end the check is observed for some only, and the sentence is true of both.
+`Some_refusals_hide_the_error_of_a_later_column`). The warning says "error 207" either way, since a number is the error of what the warning names and not surely the first ([decision 0305](0305-a-warning-s-number-is-the-error-of-what-it-names.md)).
 HAR2109 doesn't name the other refusal there, as it is given only where every name is there.
-A refusal haruspex doesn't look for isn't allowed for, so the 207 stands alone there though the server gives the other error: an `INSERT`'s count of values (109, 110, 120, 121), a variable
-declared twice (134) and a function given the wrong number of arguments (174) are among them.
 
 **A name in an `ORDER BY`** (1 Jan 2027). A name that the select list gives is the select list's column only where it is the whole of the expression, in parentheses or
 after a plus sign or not: `r`, `(r)`, `((r)) DESC` and `+r`, with `TOP`, `DISTINCT` or a `UNION` too. Under a `COLLATE`, or in a longer expression such as `-(r)`, it is a column of a source, so the

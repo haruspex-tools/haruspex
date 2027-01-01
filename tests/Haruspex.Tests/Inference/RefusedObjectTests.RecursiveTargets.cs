@@ -11,7 +11,7 @@ public partial class RefusedObjectTests
     [InlineData($"{Itself} MERGE q USING dbo.o AS o ON o.id = 1 WHEN NOT MATCHED THEN INSERT (v, v) VALUES (1, 1);")]
     [InlineData($"{Itself} MERGE q USING dbo.o AS o ON o.id = 1 WHEN MATCHED THEN DELETE; SELECT dbo.gone(1) AS z")]
     public void A_merge_into_a_recursive_cte_refuses_the_module(string write) =>
-        Assert.Contains("the MERGE writes to the recursive CTE q, which SQL Server refuses (error 4417, unless it finds another error first), so the procedure cannot be created; write to the table itself", Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", Sourced, write))).Message, StringComparison.Ordinal);
+        Assert.Contains("the MERGE writes to the recursive CTE q, which SQL Server refuses (error 4417), so the procedure cannot be created; write to the table itself", Assert.Single(Refusals(Inferred("Latin1_General_100_CI_AS", Sourced, write))).Message, StringComparison.Ordinal);
 
     [Fact]
     public void A_fault_of_what_the_merge_reads_comes_before_its_recursive_target() =>

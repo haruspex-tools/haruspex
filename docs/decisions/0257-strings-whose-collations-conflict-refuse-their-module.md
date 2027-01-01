@@ -25,12 +25,18 @@ Two explicit collations that differ are refused with 468 wherever they meet. Two
 `CASE`, `COALESCE`, `IIF`, `CHOOSE`, `UNION ALL` or a `VALUES` list, they are refused with 457 if neither is national. If one is, the server makes a string without a
 collation. `CONCAT` and `CONCAT_WS` make one whether or not either is national.
 
+**A `text` or an `ntext` can't be a string without a collation**, so where what those make of the strings is one, they are refused where they meet: with 4189 if any is an
+`ntext`, and with 457 otherwise. This is so whatever reads the value, and if nothing does (observed: `RefusedCollationObservationTests`). Before, haruspex named the error
+of what reads it, such as 451 for a column of the result, and said nothing where nothing read it.
+
 **What reads a string without a collation** decides the error, or whether there is one:
 
 - **4191** where it is compared, as an `IS NULL` does too, or given to a function that reads its characters: `UPPER`, `LEN`, `REPLACE`, `MAX` and others.
-- **446** where it is made `varchar`, counted with `DISTINCT` or given to `CHECKSUM`, and for a `SELECT DISTINCT` that has it.
+- **446** where it is made `varchar` or `text`, counted with `DISTINCT` or given to `CHECKSUM`, and for a `SELECT DISTINCT` that has it.
+- **4189** where it is made `ntext`.
 - **456** where one that isn't national is combined, set in a variable or given to a function that converts it, and **457** where a `varchar` string
   comes first and none is national: `CONCAT(t.a, t.k) + 'x'` is refused with 456, and `'x' + CONCAT(t.a, t.k)` with 457.
+  After another string beside a `text` it is 457 too, national or not, and beside an `ntext` 4189. With a `COLLATE` or a number among them it is 456.
 - **451** for a string the statement returns, sorts by or groups by. The server gives it last, after any other error in the statement.
 - **None** for `COUNT`, `DATALENGTH`, `HASHBYTES`, a cast to a number or a date, and a column that nothing reads. A national one also takes the collation of a `COLLATE`
   beside it, and may be stored.
@@ -64,7 +70,7 @@ either would give a warning for every module that compares such a column, and th
   `INTERSECT` or an `EXCEPT` beside a `COLLATE` or a number; a `UNION` whose first query doesn't give it, where the first error depends on more than was observed; and a `CASE` of two columns that
   conflict before it. The module is still typed.
 - **What comes before a late error.** The server gives 451 after every other error in the statement, 446 for a `SELECT DISTINCT` after every other in its query, and 4191 or 5335 for an `INTERSECT`,
-  an `EXCEPT` or a `UNION` after every other in its queries. One haruspex doesn't look for may be among them, so the message says "error 451, unless it finds another error first". Such an error is a function given too many arguments (174) or a column
+  an `EXCEPT` or a `UNION` after every other in its queries. One haruspex doesn't look for may be among them, and then the server gives that one first ([decision 0305](0305-a-warning-s-number-is-the-error-of-what-it-names.md)). Such an error is a function given too many arguments (174) or a column
   that two sources have (209). The module is refused either way.
 - **A statement with a `$PARTITION`** gets no 451, since the server creates the module where that function isn't there.
 - **A query with a window function in its `WHERE`, its `HAVING` or an `ON`, and a write with one.** The server refuses it for that (4108) or for the conflict, whichever stands first, so no collation in it is said to conflict.
