@@ -77,13 +77,14 @@ internal sealed class EdgeList
     /// <param name="reason">Why (<see cref="UnresolvedReasons"/>).</param>
     /// <param name="scope">How far the doubt goes.</param>
     /// <param name="about">The names it is about.</param>
-    public void Unresolved(string from, SourceLocation at, SourceLocation statement, string reason, GraphScope scope, IEnumerable<GraphName> about)
+    /// <param name="isCall">Whether the name is one that is run.</param>
+    public void Unresolved(string from, SourceLocation at, SourceLocation statement, string reason, GraphScope scope, IEnumerable<GraphName> about, bool isCall = false)
     {
         var key = (from, statement, reason, scope);
         var place = NodeList.Place(at);
         entries[key] = entries.TryGetValue(key, out var held)
-            ? held with { At = First(held.At, place), Names = [.. held.Names.Union(about)] }
-            : new GraphUnresolved(from, place, reason, scope, [.. about.Distinct()]);
+            ? held with { At = First(held.At, place), Names = [.. held.Names.Union(about)], IsCall = held.IsCall && isCall }
+            : new GraphUnresolved(from, place, reason, scope, [.. about.Distinct()]) { IsCall = isCall };
     }
 
     /// <summary>The sites of an edge, without each possible one that says no more than the sure one of its statement.</summary>

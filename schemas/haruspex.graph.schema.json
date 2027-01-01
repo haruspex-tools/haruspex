@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://haruspex.tools/schemas/main/haruspex.graph.schema.json",
+  "title": "What haruspex graph writes with --json",
+  "description": "The graph of a database's objects: which object, script or query file reads, writes, runs or names which, where, and what of that can't be told. Version 1, which may change until haruspex 1.0. A field, a node's kind, a reason or a value of `in` may be added without a new version, so a reader ignores a field it doesn't know and goes by `scope` for a reason it doesn't know; a new kind of edge or scope, or another meaning for a field, needs one.\n\nWhat depends on an object is every edge `to` it, each entry of `unresolved` and each part of `unread` whose `scope` is `any` or `outside`, and each whose `names` may be its name. The edges alone don't show that nothing uses it.\n\nA place is a file, a line and a column. Its file is relative to the config file's folder where it is a query file, which is where the file is the `name` of a node of kind `query-file`. Every other file is relative to the source: to the folder of scripts, or to the folder that holds the project file or the package; where the config file or the command line gives several folders, to the config file's folder, or to the working directory without one. A file of a referenced package begins with that package's name. So an edge `from` a query file, and an entry of `unresolved` whose `in` is a query file, have places relative to the config file's folder, and so has an edge from an object that a statement in a query file declares something of. Where a script of the source has the same path as a query file, what is `from` or `in` the query file is in the query file, and any other place may be in either. A place in `unread` is in the source, never in a query file.\n\nNo node stands for a column, an index, a key, a constraint, a partition function or scheme, a schema, a role, a user, an external table or data source, or a temporary table or procedure.",
+  "type": "object",
+  "required": ["$schema", "version", "engine", "detail", "nameComparison", "nodes", "edges", "unresolved", "unread"],
+  "properties": {
+    "$schema": { "description": "This schema's address.", "type": "string" },
+    "version": { "description": "The version of this format.", "const": 1 },
+    "engine": { "description": "The database engine, whose words the kinds, the reasons and `in` are: `sql-server`.", "type": "string", "minLength": 1 },
+    "detail": { "description": "What the graph is of: `objects`.", "type": "string", "minLength": 1 },
+    "nameComparison": {
+      "description": "How the database compares names, which is how two graphs' ids are matched; null where the source doesn't say.",
+      "type": ["object", "null"],
+      "required": ["collation"],
+      "properties": { "collation": {"description": "The collation that compares them.", "type": "string", "minLength": 1} }
+    },
+    "nodes": { "description": "The objects, scripts and query files, by id.", "type": "array", "items": {"$ref": "#/$defs/node"} },
+    "edges": { "description": "What each does to another, by the two ids and the kind.", "type": "array", "items": {"$ref": "#/$defs/edge"} },
+    "unresolved": { "description": "What can't be told of what each does.", "type": "array", "items": {"$ref": "#/$defs/unresolved"} },
+    "unread": { "description": "What of the source wasn't read.", "type": "array", "items": {"$ref": "#/$defs/unread"} }
+  },
+  "$defs": {
+    "place": {
+      "description": "A place in the SQL: a file, a line and a column, each of the last two from 1, with colons between.",
+      "type": "string",
+      "pattern": "^.+:[1-9][0-9]*:[1-9][0-9]*$"
+    },
+    "id": {
+      "description": "The set of names that it is in, a colon and its name, such as `object:apiary.hive`, `type:apiary.weight`, `script:seed.sql` or `query:queries/hives.sql`.",
+      "type": "string",
+      "pattern": "^[a-z][a-z-]*:"
+    },
+    "at": { "type": "object", "required": ["at"], "properties": {"at": {"$ref": "#/$defs/place"}} },
+    "node": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": {
+          "description": "What it is, left out where the source doesn't say: `table`, `view`, `function`, `aggregate`, `procedure`, `trigger`, `ddl-trigger`, `synonym`, `sequence`, `type`, `xml-schema-collection`, `assembly`, `security-policy`, `queue`, `rule`, `default`, `script` or `query-file`. A script is a node only where it does something itself, and not where it only declares objects.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": { "description": "Its name; a script's or a query file's is its path.", "type": "string", "minLength": 1 },
+        "server": { "description": "The linked server that a name gives.", "type": "string", "minLength": 1 },
+        "database": { "description": "The database that a name gives, where it isn't the one that was read.", "type": "string", "minLength": 1 },
+        "origin": {
+          "description": "`source` for what the source has, `reference` for what another project or package of the same database has, `system` for the server's own, or `statement` for an object that only a statement in a body, a script or a string makes. Left out where it isn't told.",
+          "type": "string",
+          "minLength": 1
+        },
+        "schemaBound": { "description": "True where a definition of it is `WITH SCHEMABINDING`; left out otherwise.", "const": true },
+        "definitions": {
+          "description": "Where it is defined, and then each place where another statement declares something more of it, such as an index or a key in a statement of its own. The statement that creates it comes first, where there is one. More than one place doesn't mean that it is defined twice: an entry of `unresolved` with the reason `defined-twice` says that.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/at" }
+        }
+      }
+    },
+    "operation": { "enum": ["create", "define", "delete", "insert", "truncate", "update"] },
+    "edge": {
+      "type": "object",
+      "required": ["from", "kind", "to", "sites"],
+      "properties": {
+        "from": { "description": "The id of what does it.", "$ref": "#/$defs/id" },
+        "kind": {
+          "description": "What is done. A table that `fires` a trigger runs it on the operations its sites have in `on`.",
+          "enum": ["executes", "fires", "reads", "references", "writes"]
+        },
+        "to": { "description": "The id of what it is done to.", "$ref": "#/$defs/id" },
+        "sites": {
+          "description": "Each statement that does it, at the first place that names the object.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/site" }
+        }
+      }
+    },
+    "site": {
+      "type": "object",
+      "required": ["at", "certainty"],
+      "properties": {
+        "at": { "$ref": "#/$defs/place" },
+        "certainty": {
+          "description": "`sure`, or `possible` where the name may mean another object, or where the source doesn't say that what it rests on is so.",
+          "enum": ["possible", "sure"]
+        },
+        "in": {
+          "description": "What sets it off, where no statement names the object: `trigger`, `ddl-trigger`, `event-notification`, `foreign-key`, `edge-constraint`, `history`, `indexed-view` or `security-policy`; what the two share: `temporary-table`, `temporary-procedure` or `cursor`; or `string`, where only a string has the object's name, which may be data.",
+          "type": "string",
+          "minLength": 1
+        },
+        "through": {
+          "description": "The id of what the statement names, such as a synonym or a view, where it reaches this object through that.",
+          "$ref": "#/$defs/id"
+        },
+        "on": {
+          "description": "The operations on the object it is `from` that set it off.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/operation" }
+        },
+        "insteadOf": { "description": "Whether a trigger runs in place of the write.", "type": "boolean" },
+        "operations": { "description": "What a write does.", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/operation"} },
+        "fires": { "description": "False where the write is known to set off none of the object's triggers; left out otherwise.", "const": false },
+        "searched": {
+          "description": "The schemas looked in for a name written without one, null for any: an object added to one of them may be found instead.",
+          "type": "array",
+          "items": { "type": ["string", "null"] }
+        },
+        "allColumns": { "description": "True where it depends on the object's whole list of columns, as `SELECT *` does; left out otherwise.", "const": true },
+        "dynamic": { "description": "True where the statement is in SQL that is run from a string; left out otherwise.", "const": true },
+        "how": { "description": "The statement, where the operations don't say which.", "type": "string", "minLength": 1 }
+      }
+    },
+    "scope": {
+      "description": "How far the doubt goes. `any`: any object may be concerned. `names`: only one that may have one of the names. `outside`: another server or database is named, and what that does here isn't known.",
+      "enum": ["any", "names", "outside"]
+    },
+    "names": {
+      "description": "The names it is about, where they are known.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["schema", "name"],
+        "properties": {
+          "set": { "description": "The set of names that it is in, as an id begins; left out where it may be any.", "type": "string", "minLength": 1 },
+          "schema": { "description": "Its schema; null where it may be any.", "type": ["string", "null"] },
+          "name": { "description": "Its name; null where it may be any.", "type": ["string", "null"] }
+        }
+      }
+    },
+    "unresolved": {
+      "type": "object",
+      "required": ["in", "at", "reason", "scope"],
+      "properties": {
+        "in": { "description": "The id of what has the doubt.", "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/place" },
+        "reason": {
+          "description": "Why it can't be told, such as `dynamic-sql`. The README of Haruspex.SqlServer.Graph lists the reasons.",
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": { "$ref": "#/$defs/scope" },
+        "names": { "$ref": "#/$defs/names" }
+      },
+      "if": { "properties": {"scope": {"const": "names"}} },
+      "then": { "properties": { "names": true }, "required": ["names"] }
+    },
+    "unread": {
+      "type": "object",
+      "required": ["kind", "scope"],
+      "properties": {
+        "kind": { "description": "What wasn't read: `element`, `package`, `script` or `string`.", "type": "string", "minLength": 1 },
+        "name": { "description": "The package's name, or the element's type.", "type": "string", "minLength": 1 },
+        "at": { "$ref": "#/$defs/place" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "names": { "$ref": "#/$defs/names" }
+      },
+      "if": { "properties": {"scope": {"const": "names"}} },
+      "then": { "properties": { "names": true }, "required": ["names"] }
+    }
+  }
+}

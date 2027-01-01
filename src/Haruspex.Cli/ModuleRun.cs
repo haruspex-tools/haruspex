@@ -8,6 +8,7 @@ using Haruspex.Emit.Types;
 using Haruspex.Emit.TypeScript;
 using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
+using Haruspex.GraphDocument;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference;
 using Haruspex.SqlServer.Model;
@@ -65,6 +66,18 @@ internal static class ModuleRun
             .Then(selection => Said(progress, Inferring(selection), selection).Then(Infer))
             .Select(inferred => (inferred.Database, inferred.Project.LeftOutOfBaseline));
 
+    /// <summary>
+    /// The graph of the objects of what the request names, read as a module's is, with the query files that the config file names, or why there is none. It needs no output folder and nothing selected, since
+    /// it is of the whole source.
+    /// </summary>
+    /// <param name="request">What the run is asked.</param>
+    /// <param name="progress">Where to say which step the run is at.</param>
+    public static Outcome<DependencyGraph> Graphed(RunRequest request, Progress progress) =>
+        ReadConfig(request)
+            .Then(settings => Sources(request, settings).Select(read => new Plan(settings, read.Full, "", [], request.Build) { Named = read.Named, KeepsStatements = true }))
+            .Then(plan => Said(progress, Reading(request, plan), plan).Then(ReadProject))
+            .Then(loaded => loaded.Queries.Then(queries => Said(progress, "following what each object uses", queries).Select(loaded.Project.Graph)));
+
     /// <summary>The value, once <paramref name="what"/> has been said as the run's step.</summary>
     private static Succeeded<T> Said<T>(Progress progress, string what, T value)
     {
@@ -112,7 +125,11 @@ internal static class ModuleRun
         /// </summary>
         public EquatableArray<string> Shown => [.. Sources.Select(s => Path.GetRelativePath(Config.Directory, s).Replace('\\', '/'))];
 
+        /// <summary>The folder to write to; empty for a run that writes none.</summary>
         public string Out { get; } = @out;
+
+        /// <summary>Whether to keep the statements that only the graph of objects needs.</summary>
+        public bool KeepsStatements { get; init; }
 
         public EquatableArray<ObjectPattern> Include { get; } = include;
 
@@ -294,10 +311,10 @@ internal static class ModuleRun
         var descriptions = plan.Config.Descriptions;
         var level = plan.Config.CompatibilityLevel;
         var catalog = plan.Config.CatalogCollation;
-        var project = plan.Folders ? SqlProject.LoadFolders(plan.Config.Directory, plan.Shown, collation, plan.Named.Count == plan.Sources.Count ? plan.Named : null, descriptions, level, read, catalog)
-            : package ? SqlProject.LoadPackage(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level, read, catalog)
-            : projectFile ? SqlProject.LoadProject(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level, read, catalog)
-            : SqlProject.Load(plan.Source, collation, descriptions, level, read, catalog);
+        var project = plan.Folders ? SqlProject.LoadFolders(plan.Config.Directory, plan.Shown, collation, plan.Named.Count == plan.Sources.Count ? plan.Named : null, descriptions, level, read, catalog, plan.KeepsStatements)
+            : package ? SqlProject.LoadPackage(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level, read, catalog, plan.KeepsStatements)
+            : projectFile ? SqlProject.LoadProject(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level, read, catalog, plan.KeepsStatements)
+            : SqlProject.Load(plan.Source, collation, descriptions, level, read, catalog, plan.KeepsStatements);
         IEnumerable<Diagnostic> unused = package || projectFile || plan.Config.References.Count == 0
             ? []
             : [CliCodes.ReferencesUnused.At(plan.Config.Location, plan.Folders

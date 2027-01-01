@@ -169,6 +169,12 @@ otherwise the reference alone. `check` ends a message about a changed field with
 and the JSON's shape, are in [the command line's page](../../docs/command-line.md#explain); why it reads the IR alone is
 [decision 0078](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0078-the-ir-says-where-each-field-came-from.md).
 
+## What each object uses: `graph`
+
+`haruspex graph` (`Graph`) reads the source by the same steps as a module's run, up to the project (`ModuleRun.Graphed`), and builds the graph of its objects, scripts and query files
+([`Haruspex.SqlServer.Graph`](../Haruspex.SqlServer.Graph/README.md)) in place of inferring. It prints the counts (`GraphSummary`), or with `--json` the document. Both are in
+[the command line's page](../../docs/command-line.md#graph).
+
 ## What it guarantees
 
 - **Every unknown is reported**, as a note with its code, its place in the SQL and its reason, except one only a
@@ -193,7 +199,7 @@ and the JSON's shape, are in [the command line's page](../../docs/command-line.m
   that fails before writing removes nothing, and so does one narrowed by `--include`. The rule for a path the list may name is
   one, `OutputPath.Refusal`: the reader holds the last run's entries to it, and the list is built only from paths that meet it.
 - **No file that breaks its schema.** The IR, the list of files, the config file `init` writes, the JSON report and what
-  `explain --json` writes are each checked against their schema in `schemas/` before they are written, and one that breaks it
+  `explain --json` and `graph --json` write are each checked against their schema in `schemas/` before they are written, and one that breaks it
   is not written at all: the run reports [HAR6045](../../docs/diagnostics/HAR6045.md) and exits with 3, a fault in haruspex
   ([decision 0164](../../docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md)). The list of files
   goes further: it is built from types that can't hold a list its schema refuses (`OutputPath`, a path `generate` writes, and

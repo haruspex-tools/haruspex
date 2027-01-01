@@ -1,7 +1,9 @@
 using Haruspex.Collections;
 using Haruspex.Config;
 using Haruspex.Diagnostics;
+using Haruspex.GraphDocument;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Graph;
 using Haruspex.SqlServer.Inference;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
@@ -56,6 +58,10 @@ internal sealed class SqlProject
         return new SqlProject(model, Diagnostics, file => paths.Contains(file) ? directory : folderOf(file), recorded) { Queries = queries };
     }
 
+    /// <summary>The graph of the project's objects, and of what <paramref name="queries"/> use of them. The project must be loaded with its statements.</summary>
+    /// <param name="queries">The application's query files, whose places are relative to the config file's folder.</param>
+    public DependencyGraph Graph(IReadOnlyList<QueryFile> queries) => ObjectGraph.Of(model, queries);
+
     /// <summary>
     /// The project with <paramref name="settings"/> as its database's (<see cref="DatabaseModel.WithSettings"/>), for a test that
     /// reads a folder as the package built from it says the database is.
@@ -87,9 +93,10 @@ internal sealed class SqlProject
     /// <param name="compatibilityLevel">The config file's <c>compatibilityLevel</c>, used only when the source records none.</param>
     /// <param name="queries">The application's query files, read with the project for what they may change; none by default.</param>
     /// <param name="catalogCollation">The config file's <c>catalogCollation</c>, used only when the source records none.</param>
-    public static SqlProject Load(string directory, string? collation = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null, string? catalogCollation = null)
+    /// <param name="statements">Whether to keep the statements that the graph of objects needs (<see cref="Graph"/>).</param>
+    public static SqlProject Load(string directory, string? collation = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null, string? catalogCollation = null, bool statements = false)
     {
-        var read = SqlScriptFolder.Read(directory, queries, collation, catalogCollation);
+        var read = SqlScriptFolder.Read(directory, queries, collation, catalogCollation, statements);
         var (model, diagnostics) = Described(Declared(read.Model, collation, compatibilityLevel, catalogCollation), read.Diagnostics, descriptions);
         return new SqlProject(model, diagnostics, _ => directory, source => WithDeclaredLevel(source, read.Model, compatibilityLevel));
     }
@@ -106,9 +113,10 @@ internal sealed class SqlProject
     /// <param name="compatibilityLevel">The config file's <c>compatibilityLevel</c>, used only when the source records none.</param>
     /// <param name="queries">The application's query files, read with the project for what they may change; none by default.</param>
     /// <param name="catalogCollation">The config file's <c>catalogCollation</c>, used only when the source records none.</param>
-    public static SqlProject LoadFolders(string directory, IReadOnlyList<string> folders, string? collation = null, IReadOnlyList<string>? named = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null, string? catalogCollation = null)
+    /// <param name="statements">Whether to keep the statements that the graph of objects needs (<see cref="Graph"/>).</param>
+    public static SqlProject LoadFolders(string directory, IReadOnlyList<string> folders, string? collation = null, IReadOnlyList<string>? named = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null, string? catalogCollation = null, bool statements = false)
     {
-        var read = SqlScriptFolder.ReadFolders(directory, folders, named, queries, collation, catalogCollation);
+        var read = SqlScriptFolder.ReadFolders(directory, folders, named, queries, collation, catalogCollation, statements);
         var (model, diagnostics) = Described(Declared(read.Model, collation, compatibilityLevel, catalogCollation), read.Diagnostics, descriptions);
 
         // The folders as found on disk, as the locations name them, so that a change of case alone in the list changes nothing.
@@ -173,8 +181,9 @@ internal sealed class SqlProject
     /// <param name="compatibilityLevel">The config file's <c>compatibilityLevel</c>, used only when the source records none.</param>
     /// <param name="queries">The application's query files, read with the project for what they may change; none by default.</param>
     /// <param name="catalogCollation">The config file's <c>catalogCollation</c>, used only when the source records none.</param>
-    public static SqlProject LoadProject(string project, IReadOnlyList<string> references, string? collation = null, IReadOnlyCollection<string>? builds = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null, string? catalogCollation = null) =>
-        LoadProject(project, SqlProjectReader.Read(project, references, builds, queries, collation, catalogCollation), collation, descriptions, compatibilityLevel, catalogCollation);
+    /// <param name="statements">Whether to keep the statements that the graph of objects needs (<see cref="Graph"/>).</param>
+    public static SqlProject LoadProject(string project, IReadOnlyList<string> references, string? collation = null, IReadOnlyCollection<string>? builds = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null, string? catalogCollation = null, bool statements = false) =>
+        LoadProject(project, SqlProjectReader.Read(project, references, builds, queries, collation, catalogCollation, statements), collation, descriptions, compatibilityLevel, catalogCollation);
 
     /// <summary>The project at <paramref name="project"/>, from what reading it found.</summary>
     /// <param name="project">The <c>.sqlproj</c>.</param>
@@ -207,9 +216,10 @@ internal sealed class SqlProject
     /// <param name="compatibilityLevel">The config file's <c>compatibilityLevel</c>, used only when the source records none.</param>
     /// <param name="queries">The application's query files, read with the project for what they may change; none by default.</param>
     /// <param name="catalogCollation">The config file's <c>catalogCollation</c>, used only when the source records none.</param>
-    public static SqlProject LoadPackage(string package, IReadOnlyList<string> references, string? collation = null, IReadOnlyCollection<string>? builds = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null, string? catalogCollation = null)
+    /// <param name="statements">Whether to keep the statements that the graph of objects needs (<see cref="Graph"/>).</param>
+    public static SqlProject LoadPackage(string package, IReadOnlyList<string> references, string? collation = null, IReadOnlyCollection<string>? builds = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null, string? catalogCollation = null, bool statements = false)
     {
-        var read = DacpacReader.Read(package, references, builds, queries, collation, catalogCollation);
+        var read = DacpacReader.Read(package, references, builds, queries, collation, catalogCollation, statements);
         var folders = Folders(read.References.Select(r => r.Found).Prepend(read.Package).OfType<LoadedPackage>());
         var beside = Path.GetDirectoryName(Path.GetFullPath(package)) ?? ".";
         var (model, diagnostics) = Described(Declared(read.Model, collation, compatibilityLevel, catalogCollation), read.Diagnostics, descriptions);

@@ -15,6 +15,7 @@ It holds the committed files in [`schemas/`](../../schemas), embedded as they ar
 | `schemas/haruspex.output.schema.json` | the report `--format json` writes, at version 1, whose rule lets a property be added without a new version: so `warnings`, the run's warnings about the command line, was added, written only when there is one ([decision 0171](../../docs/decisions/0171-a-name-is-deprecated-before-it-is-removed.md)) | `generate`, `check` |
 | `schemas/haruspex.files.schema.json` | `haruspex.files.json`, the files `generate` wrote | `generate` |
 | `schemas/haruspex.explain.schema.json` | what `explain --json` writes to standard output | `explain` |
+| `schemas/haruspex.graph.schema.json` | what `graph --json` writes to standard output. It passes a field that it doesn't have ([decision 0309](../../docs/decisions/0309-the-graph-has-a-command-of-its-own.md)) | `graph` |
 
 The schema of each IR version the reader reads is held, since haruspex writes each of them and checks a document against the
 schema of its own label. The project file names those versions, and `HaruspexSchemaTests` fails until they are the ones the

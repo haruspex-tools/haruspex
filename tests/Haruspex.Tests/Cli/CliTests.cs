@@ -203,7 +203,7 @@ public partial class CliTests
     [InlineData("generated is not a command of haruspex; the nearest is generate.", "generated", "db")]
     [InlineData("generated is not a command of haruspex; the nearest is generate.", "generated", "db", "--verbose", "--verse")]
     [InlineData("Check is not a command of haruspex; the nearest is check.", "Check")]
-    [InlineData("deploy is not a command of haruspex; its commands are init, generate, check and explain.", "deploy")]
+    [InlineData("deploy is not a command of haruspex; its commands are init, generate, check, explain and graph.", "deploy")]
     [InlineData("help is not a command of haruspex: write haruspex --help.", "help")]
     [InlineData("version is not a command of haruspex: write haruspex --version.", "version")]
     public void An_option_haruspex_does_not_know_is_named_not_read_as_a_source(string message, params string[] args)

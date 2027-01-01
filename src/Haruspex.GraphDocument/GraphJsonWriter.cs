@@ -11,7 +11,7 @@ namespace Haruspex.GraphDocument;
 /// </summary>
 public static class GraphJsonWriter
 {
-    /// <summary>Where the format's schema is.</summary>
+    /// <summary>Where the format's schema is, as it is on the main branch.</summary>
     public const string SchemaAddress = "https://haruspex.tools/schemas/main/haruspex.graph.schema.json";
 
     private static readonly JsonWriterOptions Options = new()
@@ -24,14 +24,15 @@ public static class GraphJsonWriter
 
     /// <summary>The graph as the text of a JSON file.</summary>
     /// <param name="graph">The graph.</param>
-    public static string Write(DependencyGraph graph)
+    /// <param name="schema">The address that the file gives its schema, such as a release's own.</param>
+    public static string Write(DependencyGraph graph, string schema = SchemaAddress)
     {
         ArgumentNullException.ThrowIfNull(graph);
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer, Options))
         {
             json.WriteStartObject();
-            json.WriteString("$schema", SchemaAddress);
+            json.WriteString("$schema", schema);
             json.WriteNumber("version", DependencyGraph.CurrentVersion);
             json.WriteString("engine", graph.Engine);
             json.WriteString("detail", graph.Detail);

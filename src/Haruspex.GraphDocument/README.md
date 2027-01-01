@@ -3,7 +3,7 @@
 The graph of a database's objects as a document: which object reads, writes, runs or names which, and where. It answers "what depends on this table?", so a use that can't be seen
 in the source is said too, with how far the doubt goes. It knows no SQL and no engine:
 [`Haruspex.SqlServer.Graph`](../Haruspex.SqlServer.Graph/README.md) builds one from a SQL Server project
-([decision 0279](../../docs/decisions/0279-the-graph-is-a-document-and-a-builder.md)). No command writes the document yet, and its format may change until one does.
+([decision 0279](../../docs/decisions/0279-the-graph-is-a-document-and-a-builder.md)). [`haruspex graph --json`](../../docs/command-line.md#graph) writes the document, whose schema is `schemas/haruspex.graph.schema.json`. The format may change until haruspex 1.0.
 
 ## How data flows through it
 

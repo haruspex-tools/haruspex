@@ -158,7 +158,7 @@ internal static class HaruspexCli
         streams.Warnings.AddRange(variables);
         streams.Warnings.AddRange(renamed);
 
-        // generate and check put the warnings in their report, in its format; init and explain write them first, as text. So do
+        // generate and check put the warnings in their report, in its format; init, explain and graph write them first, as text. So do
         // --help and --version, which run no command's own action.
         if (parsed.Action != parsed.CommandResult.Command.Action || parsed.CommandResult.Command is RootCommand)
             streams.WriteWarnings();
@@ -217,6 +217,7 @@ internal static class HaruspexCli
                 Check.Run,
                 streams),
             ExplainCommand(streams),
+            GraphCommand(streams),
         });
 
     /// <summary>
@@ -274,6 +275,63 @@ internal static class HaruspexCli
             streams.WorkingDirectory,
             streams.Terminal)));
         return explain;
+    }
+
+    /// <summary><c>haruspex graph</c>, which says what each object of the database uses.</summary>
+    private static Command GraphCommand(Streams streams)
+    {
+        var source = new Argument<string[]>("source")
+        {
+            Description = "A folder of .sql files, a .sqlproj or a .dacpac; or several folders of .sql files, read as one database. Overrides \"source\" in the config file.",
+            Arity = ArgumentArity.ZeroOrMore,
+        };
+        var config = new Option<string?>("--config", "-c")
+        {
+            Description = $"The config file, whose query files are read too; by default, {HaruspexConfig.FileName} here or in the nearest folder above.",
+            HelpName = "file",
+        };
+        var json = new Option<bool>("--json")
+        {
+            Description = "Write the whole graph as one JSON document for tools (version 1).",
+        };
+        var quiet = new Option<bool>("--quiet", "-q")
+        {
+            Description = "Print errors only, and with --json the document.",
+        };
+        var colour = ColourOption();
+        var graph = new Command("graph", "Say what each object, script and query file reads, writes, runs and names, and what of that can't be told, from the source alone. Its output may change until haruspex 1.0.")
+        {
+            source,
+            config,
+            json,
+            quiet,
+            colour,
+        };
+        graph.SetAction(parsed => streams.WriteWarnings(() => Graph.Run(
+            new RunRequest([.. parsed.GetValue(source) ?? []], parsed.GetValue(config), [], null, streams.WorkingDirectory)
+            {
+                Build = streams.Terminal.Build,
+                Deprecations = streams.Terminal.Deprecations,
+                ReadsDocuments = false,
+            },
+            parsed.GetValue(json),
+            OutputSettings.Settle(parsed.GetValue(quiet) ? OutputDetail.Quiet : OutputDetail.Normal, Colour(parsed.GetValue(colour)), streams.Terminal),
+            streams.Output,
+            streams.Error,
+            streams.Terminal)));
+        return graph;
+    }
+
+    /// <summary><c>--color</c>, which each command that styles its output takes.</summary>
+    private static Option<string> ColourOption()
+    {
+        var colour = new Option<string>("--color")
+        {
+            Description = "Colour on a terminal (auto, unless NO_COLOR is set), always or never.",
+            DefaultValueFactory = _ => "auto",
+        };
+        colour.AcceptOnlyFromAmong("auto", "always", "never");
+        return colour;
     }
 
     /// <summary><c>haruspex init</c>, which writes a starter config file.</summary>
@@ -426,12 +484,7 @@ internal static class HaruspexCli
         {
             Description = "Print errors only.",
         };
-        var colour = new Option<string>("--color")
-        {
-            Description = "Colour on a terminal (auto, unless NO_COLOR is set), always or never.",
-            DefaultValueFactory = _ => "auto",
-        };
-        colour.AcceptOnlyFromAmong("auto", "always", "never");
+        var colour = ColourOption();
         var format = new Option<string?>("--format")
         {
             Description = "text; json for tools; sarif for code scanning; github, the default in GitHub Actions, for annotations.",

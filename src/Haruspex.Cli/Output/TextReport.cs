@@ -43,6 +43,15 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
         }
     }
 
+    /// <summary>Writes what a run with no module found, a line each.</summary>
+    /// <param name="found">What it found.</param>
+    /// <param name="error">Standard error.</param>
+    public void Write(IEnumerable<Diagnostic> found, TextWriter error)
+    {
+        foreach (var diagnostic in found.Where(Shows))
+            error.WriteLine(Line(diagnostic));
+    }
+
     private void Write(ModuleReport module, TextWriter output, TextWriter error)
     {
         if (module.Succeeded && detail != OutputDetail.Quiet && module.Document is { } document)

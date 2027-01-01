@@ -192,7 +192,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
             foreach (var one in made.Where(m => name.Meaning.Wanted.Any(w => MayBe(m, w))).Select(m => m.Id).Distinct(StringComparer.Ordinal))
                 edges.Add(body, name, one, isSure: false, through: through, isWritten: true);
             if (name.Meaning.Wanted.Count > 0 || name.Meaning.MayBeAny)
-                edges.Unresolved(body.Id, name.At, name.Statement, Reason(name.Meaning.Kind), Scope(name), name.Meaning.Wanted.Select(w => new GraphName(NodeIds.Prefix(w.Set), w.Schema, w.Name)));
+                edges.Unresolved(body.Id, name.At, name.Statement, Reason(name.Meaning.Kind), Scope(name), name.Meaning.Wanted.Select(w => new GraphName(NodeIds.Prefix(w.Set), w.Schema, w.Name)), name.Use == NameUse.Executes);
         }
     }
 
@@ -740,7 +740,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
         foreach (var one in made.Where(m => meaning.Wanted.Any(w => MayBe(m, w))).Select(m => m.Id).Distinct(StringComparer.Ordinal))
             edges.Add(body, name, one, isSure: false);
         if (meaning.Wanted.Count > 0 || meaning.MayBeAny)
-            edges.Unresolved(body.Id, name.At, name.Statement, Reason(meaning.Kind), Scope(name), meaning.Wanted.Select(w => new GraphName(NodeIds.Prefix(w.Set), w.Schema, w.Name)));
+            edges.Unresolved(body.Id, name.At, name.Statement, Reason(meaning.Kind), Scope(name), meaning.Wanted.Select(w => new GraphName(NodeIds.Prefix(w.Set), w.Schema, w.Name)), name.Use == NameUse.Executes);
     }
 
     /// <summary>
@@ -825,7 +825,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
         foreach (var one in made.Where(m => meaning.Wanted.Any(w => MayBe(m, w))).Select(m => m.Id).Distinct(StringComparer.Ordinal))
             edges.Add(body, name, one, isSure: false, through: through);
         if (meaning.Wanted.Count > 0 || meaning.MayBeAny)
-            edges.Unresolved(body.Id, name.At, name.Statement, Reason(meaning.Kind), Scope(name with { Meaning = meaning }), meaning.Wanted.Select(w => new GraphName(NodeIds.Prefix(w.Set), w.Schema, w.Name)));
+            edges.Unresolved(body.Id, name.At, name.Statement, Reason(meaning.Kind), Scope(name with { Meaning = meaning }), meaning.Wanted.Select(w => new GraphName(NodeIds.Prefix(w.Set), w.Schema, w.Name)), name.Use == NameUse.Executes);
     }
 
     /// <summary>What a body may share with another: each body that makes one of the name, since the source may not show that it calls this one, and any that isn't here.</summary>
