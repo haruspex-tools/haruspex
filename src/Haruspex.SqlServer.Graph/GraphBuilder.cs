@@ -13,13 +13,17 @@ namespace Haruspex.SqlServer.Graph;
 /// </summary>
 /// <param name="model">The project's model.</param>
 /// <param name="onServer">The triggers on the server that other databases define, with the database each is in (<see cref="OtherModules.OnServer"/>).</param>
-internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? Database, DdlTrigger Trigger)> onServer)
+/// <param name="queries">The query files that run against it.</param>
+internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? Database, DdlTrigger Trigger)> onServer, IReadOnlyList<QueryFile> queries)
 {
     private readonly KeptSource kept = model.Kept ?? throw new ArgumentException("The model was read without its statements.", nameof(model));
     private bool? runsStrings;
 
     // What a script's statement names, the SQL that scripts and bodies run from strings, and the modules that it defines.
-    private readonly List<(KeptStatement Statement, WrittenNames Names)> scripts = [];
+    private readonly List<Script> scripts = [];
+
+    // What each script does, whose events may fire a trigger.
+    private readonly List<(ReadBody Body, StatementList Statements, SourceSpan Span)> deeds = [];
     private readonly List<RanText> ran = [];
     private readonly List<Module> inStrings = [];
     private readonly List<DdlTrigger> ddlInStrings = [];
@@ -97,25 +101,42 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
         return Document();
     }
 
-    private DependencyGraph Document() => new(ObjectGraph.Engine, [.. nodes.All], edges.Edges(nodes), edges.Entries(nodes), [.. Unread()])
+    private DependencyGraph Document()
     {
-        NameCollation = model.CatalogCollation ?? model.DefaultCollation,
-    };
+        Scripts();
+        return new(ObjectGraph.Engine, [.. nodes.All], edges.Edges(nodes), edges.Entries(nodes), [.. Unread()])
+        {
+            NameCollation = model.CatalogCollation ?? model.DefaultCollation,
+        };
+    }
 
     private void Connect()
     {
         Objects();
-        foreach (var statement in kept.Statements)
+        foreach (var query in queries)
         {
-            var read = names.In(statement.Statements, new NamePlace(statement.Span, SchemaSearch.Caller));
-            scripts.Add((statement, read));
-            Ran(read, statement.Span, inBody: false, statement.IsDeployed);
+            var id = NodeIds.OfQuery(query.Path);
+            nodes.Define(id, query.Path, "query-file", query.Span, isReferred: false);
+            Types(id, true, query.Declared.Select(p => ((SqlType?)p.Type, query.Span.Start)));
+            Body(id, query.Span, query.Statements, SchemaSearch.Caller, stands: true, inDmlTrigger: false);
+        }
+
+        foreach (var script in Script.In(kept, names))
+        {
+            scripts.Add(script);
+            Ran(script.Names, script.Kept[0].Span, inBody: false, script.IsDeployed);
         }
 
         foreach (var (module, why) in changed.Where(c => !IsRead(c.Module, c.Why)))
             Entry(NodeIds.Of(module), module.Span, UnresolvedReasons.DefinedTwice);
         Bound();
         List<ReadDeclaration> declared = [.. Declared()];
+        foreach (var script in scripts.Where(s => !s.IsElement))
+            Does(script);
+
+        // Creating a module does no more by itself than raise its event.
+        foreach (var module in kept.Modules)
+            deeds.Add((new ReadBody(NodeIds.OfScript(module.Span.File), module.IsDeployed, new WrittenNames([], [])), module.Statements, module.Span));
         List<Trigger> triggers = [.. model.Triggers, .. model.TriggersThroughVariable, .. inStrings.OfType<Trigger>()];
         foreach (var trigger in triggers)
             Parent(trigger);
@@ -129,7 +150,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
         unwritten.Declared(declared);
         foreach (var trigger in triggers)
             unwritten.Trigger(trigger, Stands(trigger));
-        foreach (var (body, statements, span) in texts)
+        foreach (var (body, statements, span) in texts.Concat(deeds))
         {
             unwritten.DdlTriggers(body, statements, span, Raised);
             Fired.AddRange(UnwrittenEdges.Fired(body, statements, span, onServer));
@@ -336,13 +357,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
         switch (body)
         {
             case SqlBody { Statements: var statements }:
-                var read = new ReadBody(id, stands, names.In(statements, new NamePlace(span, search, inDmlTrigger)));
-                bodies.Add(read);
-                texts.Add((read, statements, span));
-
-                // What a module's own text does is the module's, which is read by itself.
-                texts.AddRange(read.Names.Texts.Where(t => t.Database is null).Select(t => (read, t.Statements, span)));
-                Ran(read.Names, span, inBody: true, isDeployed: false);
+                Body(id, span, statements, search, stands, inDmlTrigger);
                 break;
             case EncryptedBody:
                 Entry(id, span, UnresolvedReasons.Encrypted);
@@ -375,6 +390,17 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
             Types(id, stands, [(returned, module.Span.Start)]);
         else if (module is TableFunction { Returns: var table })
             Rows(id, table, table.Columns.Select(c => c.Default).OfType<ScalarExpression>(), stands);
+    }
+
+    private void Body(string id, SourceSpan span, StatementList statements, SchemaSearch search, bool stands, bool inDmlTrigger)
+    {
+        var read = new ReadBody(id, stands, names.In(statements, new NamePlace(span, search, inDmlTrigger)));
+        bodies.Add(read);
+        texts.Add((read, statements, span));
+
+        // What a module's own text does is the module's, which is read by itself.
+        texts.AddRange(read.Names.Texts.Where(t => t.Database is null).Select(t => (read, t.Statements, span)));
+        Ran(read.Names, span, inBody: true, isDeployed: false);
     }
 
     private void Types(string id, bool stands, IEnumerable<(SqlType? Type, SourceLocation At)> types)
@@ -429,6 +455,8 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
 
                 // The object it makes or changes is its own, and a queue's procedure is run by the queue.
                 bodies.Add(new ReadBody(id, stands, new WrittenNames([.. written.Names.Where(n => n.Use != NameUse.Writes)], [.. written.Unfollowed.Where(u => u.Reason != UnfollowedReason.ServiceBroker)])));
+                if (what.Runs && Script.IsDeclaration(what.Statement))
+                    nodes.Declare(id, what.From.Span.Start);
                 yield return new ReadDeclaration(what, id, name, stands);
             }
         }
@@ -505,6 +533,36 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     private bool IsInString(SourceSpan definition) =>
         ran.Any(r => r.Span.File == definition.File && r.Text.Definitions.Any(d => r.Span.At(d.StartLine, d.StartColumn) == definition.Start));
 
+    // ---- What scripts do ----
+
+    /// <summary>What a script does: all that it says but what only declares an object, which is the object's. Each of those may still fire a trigger for its event, where it is run and not compared.</summary>
+    private void Does(Script script)
+    {
+        var (own, declaring) = script.Apart();
+        HashSet<SourceLocation> apart = [.. declaring.Select(d => d.Span.Start)];
+        var body = new ReadBody(
+            NodeIds.OfScript(script.File),
+            true,
+            new WrittenNames([.. script.Names.Names.Where(n => !apart.Contains(n.Statement))], [.. script.Names.Unfollowed.Where(u => !apart.Contains(u.Statement))]));
+        bodies.Add(body);
+        if (own.Count > 0)
+            deeds.Add((body, Script.ListOf(own.Select(o => o.Statements.Statements[0])), own[0].Span));
+        deeds.AddRange(script.Names.Texts.Where(t => t.Database is null).Select(t => (body, t.Statements, script.Kept[0].Span)));
+        deeds.AddRange(declaring.Select(d => (body with { Stands = false }, d.Statements, d.Span)));
+    }
+
+    /// <summary>The node of each script that does something, or may.</summary>
+    private void Scripts()
+    {
+        var doers = edges.Doers();
+        foreach (var file in kept.Statements.Where(s => !s.IsElement).Concat(kept.Modules).Select(s => s.Span.File).Distinct(StringComparer.Ordinal))
+        {
+            var (id, start) = (NodeIds.OfScript(file), new SourceSpan(file, 1, 1, 1, 1));
+            if (doers.Contains(id))
+                nodes.Define(id, file, "script", start, kept.IsReferred(start));
+        }
+    }
+
     // ---- What strings hold ----
 
     /// <summary>Keeps the SQL that a script or a body runs from strings, and reads each module that it defines. Whether it runs isn't known, so what such a module does is possible.</summary>
@@ -557,7 +615,7 @@ internal sealed class GraphBuilder(DatabaseModel model, IReadOnlyList<(string? D
     {
         List<(BoundName Bound, bool Runs)> each =
         [
-            .. scripts.SelectMany(s => s.Names.Bound.Select(b => (b, !s.Statement.IsDeployed && b.Name is { IsDynamic: false } && s.Statement.Statements.Statements[0] is ExecuteStatement))),
+            .. scripts.SelectMany(s => s.Names.Bound.Select(b => (b, !s.IsDeployed && b.Name is { IsDynamic: false } name && s.Kept.Any(k => k.Statements.Statements[0] is ExecuteStatement && k.Span.Start == name.Statement)))),
             .. bodies.SelectMany(b => b.Names.Bound.Select(one => (one, false))),
         ];
         foreach (var (one, runs) in each)

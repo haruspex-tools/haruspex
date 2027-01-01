@@ -270,6 +270,7 @@ no record was deleted to make them.
 | [0303](0303-a-table-row-s-text-is-sent-as-nvarchar.md) | 31 Dec 2026 | A table row's text is sent as nvarchar |
 | [0304](0304-a-claim-covers-only-the-strings-calls-and-names-that-meet.md) | 31 Dec 2026 | A claim covers only the strings, calls and names that meet |
 | [0307](0307-sql-in-a-string-is-read-where-it-is-run.md) | 1 Jan 2027 | SQL in a string is read where it is run |
+| [0308](0308-a-script-has-what-it-does-and-an-object-what-it-is.md) | 1 Jan 2027 | A script has what it does, and an object what it is |
 
 ## Writing a record
 

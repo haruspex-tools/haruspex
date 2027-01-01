@@ -88,7 +88,7 @@ internal sealed class OtherModules(DatabaseModel model)
     {
         public Held(DatabaseModel model, IReadOnlyList<(string? Database, DdlTrigger Trigger)> onServer)
         {
-            var builder = new GraphBuilder(model, onServer);
+            var builder = new GraphBuilder(model, onServer, []);
             Graph = builder.Read();
             Names = new ModelNames(model);
             Triggers = builder.DdlTriggers;

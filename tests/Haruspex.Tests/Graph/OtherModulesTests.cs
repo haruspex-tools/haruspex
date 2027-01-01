@@ -319,7 +319,7 @@ public class OtherModulesTests
 
         Assert.Equal(isFiredThere, moves.Contains("apiary.move fires ddl-trigger:[$(Ledger)].[].watch? in ddl-trigger"));
         Assert.Equal(isFiredThere, moves.Contains("apiary.move writes (delete) apiary.hive? through ddl-trigger:[$(Ledger)].[].watch"));
-        Assert.Equal(isFiredHere, graph.Edges.Any(e => e.To == "ddl-trigger:own_watch"));
+        Assert.Equal(isFiredHere, moves.Any(m => m.Contains("ddl-trigger:own_watch", StringComparison.Ordinal)));
     }
 
     // The project doesn't say what this database is called, so a database that a name is of may be this one, and its trigger is only possible.

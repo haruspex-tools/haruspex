@@ -178,6 +178,9 @@
       "definitions": [
         {
           "at": "tables/pick_line.sql:1:1"
+        },
+        {
+          "at": "tables/pick_line.sql:10:1"
         }
       ]
     },

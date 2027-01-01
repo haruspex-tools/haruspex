@@ -84,7 +84,7 @@ public class ObjectGraphTests
 
         Assert.Equal([$"{from} references type:dbo.json?"], With("CREATE TYPE dbo.json FROM nvarchar(40);"));
         Assert.Equal([$"{from} references type:dbo.JSON?"], With("CREATE TYPE dbo.JSON FROM nvarchar(40);"));
-        Assert.Equal([$"! {from} missing-object any: type:any.json"], With("EXEC sp_addtype 'json', 'nvarchar(40)';"));
+        Assert.Equal([$"{from} references type:dbo.json?", $"! {from} missing-object any: type:any.json"], With("EXEC sp_addtype 'json', 'nvarchar(40)';"));
         Assert.Empty(With("CREATE TYPE dbo.label FROM nvarchar(40);"));
     }
 
@@ -101,7 +101,7 @@ public class ObjectGraphTests
 
         Assert.Equal([$"{from} references type:dbo.vector?"], With("CREATE TYPE dbo.vector FROM int;", "vector"));
         Assert.Equal([$"{from} references type:dbo.Vector?"], With("CREATE TYPE dbo.Vector FROM int;", "[vector]"));
-        Assert.Equal([$"! {from} missing-object any: type:any.vector"], With("EXEC sp_addtype 'vector', 'int';", "vector"));
+        Assert.Equal([$"{from} references type:dbo.vector?", $"! {from} missing-object any: type:any.vector"], With("EXEC sp_addtype 'vector', 'int';", "vector"));
         Assert.Empty(With("CREATE TYPE dbo.vector FROM int;", "vector(3)"));
         Assert.Empty(With("CREATE TYPE dbo.json FROM int;", "vector"));
         Assert.Empty(With("CREATE TYPE dbo.vector FROM int;", "json"));

@@ -1,6 +1,6 @@
 # Haruspex.SqlServer.Graph
 
-Builds the graph of a SQL Server project's objects from its model: what the body of each view, function, procedure and trigger reads, writes, runs and names. The gravest fault a graph
+Builds the graph of a SQL Server project's objects from its model: what the body of each view, function, procedure and trigger reads, writes, runs and names, and what each script and query file does. The gravest fault a graph
 can have is an edge that is missing with nothing said, so whatever can't be followed is an entry with a reason. The document it makes is in
 [`Haruspex.GraphDocument`](../Haruspex.GraphDocument/README.md), and why the two are apart is in
 [decision 0279](../../docs/decisions/0279-the-graph-is-a-document-and-a-builder.md).
@@ -57,8 +57,17 @@ What a module's body adds to an object, such as a key by `ALTER TABLE`, stays on
 | the type of a column, a parameter or a returned value | what declares it `references` the type |
 | a synonym | whoever uses it has an edge to it and one to its target, `through` the synonym |
 | a write to a view or an inline function | an edge to it and one to each table under it, `possible` where there are several or an `INSTEAD OF` trigger covers the event |
-
 | an event notification | whatever raises the event `writes` a message to the service's queue, which `executes` its procedure. Where the source doesn't have the service, or may change it, there is an entry too |
+
+## What a script and a query file do
+
+Each script, a deployment script too, is a node where it does something, and each query file is one always. A script's batches are read together, since a later one has the temporary tables of an earlier.
+
+A statement that only declares an object, such as `CREATE TABLE`, `ALTER TABLE … ADD` or `CREATE INDEX`, is the object's, and its place is one of the object's `definitions`. So a script that only declares is no
+node, unless a trigger on the database or a notification is for what it does. Under an `IF`, and in a deployment script, such a statement is the script's as well: the script `writes` the object, and what the
+statement declares is the object's, `possible`.
+
+What a package lists isn't a script, so it is nothing's but the object's. Why is in [decision 0308](../../docs/decisions/0308-a-script-has-what-it-does-and-an-object-what-it-is.md).
 
 ## What a string holds
 
@@ -128,6 +137,6 @@ Why there are three scopes is in [decision 0280](../../docs/decisions/0280-the-g
 
 A notification on the server may be for trace events, which no statement shows: the statement that makes one has the entry. A body in another database that adds a key to a table of this one gives the table no edge.
 
-What deployment scripts and query files do isn't followed yet. **So no edge to an object isn't yet "nothing uses it"**, and no command writes the graph until it is.
+**No edge to an object isn't "nothing uses it".** An application's own SQL is there only where it is in a query file, and an entry may be about the object.
 
-How haruspex works, layer by layer, is in [the guide](../../docs/internals/README.md). Tested in `ObjectGraphTests` and `StringEdgeTests`, and over every fixture in `GraphSnapshotTests`.
+How haruspex works, layer by layer, is in [the guide](../../docs/internals/README.md). Tested in `ObjectGraphTests`, `StringEdgeTests` and `ScriptEdgeTests`, and over every fixture in `GraphSnapshotTests`.

@@ -66,9 +66,14 @@ internal sealed partial class WrittenNamesFinder(
 
     public override void Visit(TSqlStatement node)
     {
+        Enter(node);
+        Row(node);
+    }
+
+    private void Enter(TSqlStatement node)
+    {
         if (statements.Count == 0 || !ReferenceEquals(statements[^1], node))
             statements.Add(node);
-        Row(node);
     }
 
     public override void Visit(TableReference node) => Row(node);
@@ -699,9 +704,10 @@ internal sealed partial class WrittenNamesFinder(
     // The view the server makes of a ledger table, by the name the table gives.
     public override void Visit(LedgerViewOption node) => Define(node.ViewName, makes: true, mayBeOfAnotherKind: true);
 
-    // ScriptDom's own visitor passes over these, and they call the policy's function.
+    // ScriptDom's own visitor passes over these, and they call the policy's function. It comes here before it says that this is a statement.
     public override void Visit(SecurityPolicyStatement node)
     {
+        Enter(node);
         foreach (var action in node.SecurityPredicateActions)
             action.Accept(this);
     }

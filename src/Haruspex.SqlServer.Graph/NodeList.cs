@@ -1,3 +1,4 @@
+using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.GraphDocument;
 using Haruspex.SqlServer.Model;
@@ -12,9 +13,17 @@ internal sealed class NodeList
 {
     private readonly Dictionary<string, GraphNode> own = new(StringComparer.Ordinal);
     private readonly Dictionary<string, GraphNode> others = new(NameComparison.Folded);
+    private readonly Dictionary<string, HashSet<GraphPlace>> also = new(StringComparer.Ordinal);
 
     /// <summary>Every node.</summary>
-    public IEnumerable<GraphNode> All => own.Values.Concat(others.Values);
+    public IEnumerable<GraphNode> All => own.Values.Select(n => n with { Definitions = Places(n) }).Concat(others.Values);
+
+    /// <summary>Where an object is defined, then where more of it is declared, such as an index in a script of its own.</summary>
+    private EquatableArray<GraphPlace> Places(GraphNode node) =>
+    [
+        .. node.Definitions.Order(GraphPlace.InSourceOrder).OfType<GraphPlace>(),
+        .. also.GetValueOrDefault(node.Id, []).Except(node.Definitions).Order(GraphPlace.InSourceOrder).OfType<GraphPlace>(),
+    ];
 
     /// <summary>Adds an object that the project defines; one of a name that another has is a second definition of it.</summary>
     /// <param name="id">Its id.</param>
@@ -34,6 +43,16 @@ internal sealed class NodeList
                 IsSchemaBound = held.IsSchemaBound || isSchemaBound,
             }
             : new GraphNode(id, name) { Kind = kind, Origin = isReferred ? "reference" : "source", Definitions = [place], IsSchemaBound = isSchemaBound };
+    }
+
+    /// <summary>Adds a place where a statement declares something more of an object that the project defines.</summary>
+    /// <param name="id">Its id.</param>
+    /// <param name="at">Where the statement is.</param>
+    public void Declare(string id, SourceLocation at)
+    {
+        if (!also.TryGetValue(id, out var places))
+            also[id] = places = [];
+        places.Add(Place(at));
     }
 
     /// <summary>Adds an object that the project doesn't define, or another spelling of one.</summary>

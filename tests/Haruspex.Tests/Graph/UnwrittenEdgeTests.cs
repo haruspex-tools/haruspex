@@ -50,7 +50,7 @@ public sealed class UnwrittenEdgeTests
                 "apiary.measure fires ddl-trigger:gone? in ddl-trigger",
                 "apiary.measure fires ddl-trigger:made? in ddl-trigger",
             ],
-            Edges(graph, GraphEdgeKind.Fires));
+            Edges(graph, GraphEdgeKind.Fires).Where(e => !e.StartsWith("script:", StringComparison.Ordinal)));
         Assert.Contains(GraphText.From(graph, "apiary.measure"), l => l.StartsWith("! apiary.measure ddl-event names", StringComparison.Ordinal));
     }
 

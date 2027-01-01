@@ -14,6 +14,7 @@ internal sealed class StatementKeeper(string? own = null)
 
     private readonly List<KeptStatement> statements = [];
     private readonly List<Module> definitions = [];
+    private readonly List<KeptStatement> modules = [];
     private readonly List<UnkeptElement> notRead = [];
     private readonly List<OtherObject> others = [];
     private readonly List<string> references = [];
@@ -23,14 +24,17 @@ internal sealed class StatementKeeper(string? own = null)
     public bool IsProject { get; set; }
 
     /// <summary>What was kept.</summary>
-    public KeptSource Kept => new([.. statements], [.. notRead]) { Definitions = [.. definitions], Others = [.. others], References = [.. references], NamesItsDatabase = IsProject && !setsDatabaseName };
+    public KeptSource Kept => new([.. statements], [.. notRead]) { Definitions = [.. definitions], Modules = [.. modules], Others = [.. others], References = [.. references], NamesItsDatabase = IsProject && !setsDatabaseName };
 
     /// <summary>Keeps a statement of a script's batch, or of a package's element.</summary>
     /// <param name="statement">The statement.</param>
     /// <param name="file">Its file.</param>
     /// <param name="isDeployed">Whether it is in a deployment script.</param>
-    public void Add(TSqlStatement statement, string file, bool isDeployed = false)
+    /// <param name="isElement">Whether it says what an element of a package is, and no script has it.</param>
+    public void Add(TSqlStatement statement, string file, bool isDeployed = false, bool isElement = false)
     {
+        if (statement is ProcedureStatementBody or FunctionStatementBody or ViewStatementBody or TriggerStatementBody)
+            modules.Add(Alone());
         switch (statement)
         {
             case ProcedureStatementBody procedure:
@@ -48,10 +52,8 @@ internal sealed class StatementKeeper(string? own = null)
                 return;
         }
 
-        var span = SyntaxReader.Span(file, statement);
-        var alone = new StatementList { ScriptTokenStream = statement.ScriptTokenStream, FirstTokenIndex = statement.FirstTokenIndex, LastTokenIndex = statement.LastTokenIndex };
-        alone.Statements.Add(statement);
-        statements.Add(new KeptStatement(span, alone, isDeployed));
+        var kept = Alone();
+        statements.Add(kept);
         (SchemaObjectName Name, OtherObjectKind Kind)? other = statement switch
         {
             CreateAggregateStatement aggregate => (aggregate.Name, OtherObjectKind.Aggregate),
@@ -62,7 +64,14 @@ internal sealed class StatementKeeper(string? own = null)
             _ => null,
         };
         if (!isDeployed && other is { } made)
-            others.Add(new OtherObject(SyntaxReader.Name(made.Name), span, made.Kind));
+            others.Add(new OtherObject(SyntaxReader.Name(made.Name), kept.Span, made.Kind));
+
+        KeptStatement Alone()
+        {
+            var alone = new StatementList { ScriptTokenStream = statement.ScriptTokenStream, FirstTokenIndex = statement.FirstTokenIndex, LastTokenIndex = statement.LastTokenIndex };
+            alone.Statements.Add(statement);
+            return new KeptStatement(SyntaxReader.Span(file, statement), alone, isDeployed) { IsElement = isElement };
+        }
     }
 
     /// <summary>Records an element that no statement can be given for.</summary>

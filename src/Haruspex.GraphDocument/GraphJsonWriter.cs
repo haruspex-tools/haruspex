@@ -7,7 +7,7 @@ namespace Haruspex.GraphDocument;
 
 /// <summary>
 /// Writes a <see cref="DependencyGraph"/> as JSON that is the same byte for byte on every machine: keys in a fixed order, lists sorted ordinally, LF line endings and
-/// nothing that varies between runs. The order the graph's lists are in changes nothing.
+/// nothing that varies between runs. The order the graph's lists are in changes nothing, but for a node's <see cref="GraphNode.Definitions"/>, which has an order of its own.
 /// </summary>
 public static class GraphJsonWriter
 {
@@ -74,7 +74,7 @@ public static class GraphJsonWriter
         if (node.IsSchemaBound)
             json.WriteBoolean("schemaBound", true);
         if (node.Definitions.Count > 0)
-            Array(json, "definitions", node.Definitions.Distinct().Order(GraphPlace.InSourceOrder), static (json, at) => json.WriteString("at", at.ToString()));
+            Array(json, "definitions", node.Definitions.Distinct(), static (json, at) => json.WriteString("at", at.ToString()));
     }
 
     private static void Edge(Utf8JsonWriter json, GraphEdge edge)

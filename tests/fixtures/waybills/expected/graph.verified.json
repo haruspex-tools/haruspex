@@ -290,6 +290,17 @@
           "at": "procedures/weigh.sql:2:1"
         }
       ]
+    },
+    {
+      "id": "script:procedures/place_lines.sql",
+      "kind": "script",
+      "name": "procedures/place_lines.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "procedures/place_lines.sql:1:1"
+        }
+      ]
     }
   ],
   "edges": [
@@ -300,6 +311,17 @@
       "sites": [
         {
           "at": "procedures/dispatch.sql:3:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "script:procedures/place_lines.sql",
+      "kind": "references",
+      "to": "object:ship.place_lines",
+      "sites": [
+        {
+          "at": "procedures/place_lines.sql:6:193",
           "certainty": "sure"
         }
       ]

@@ -57,6 +57,9 @@
       "definitions": [
         {
           "at": "tables/note.sql:2:1"
+        },
+        {
+          "at": "tables/note.sql:9:1"
         }
       ]
     },
@@ -101,6 +104,50 @@
       "definitions": [
         {
           "at": "procedures/search_notes.sql:3:1"
+        }
+      ]
+    },
+    {
+      "id": "script:tables/archive_entry.sql",
+      "kind": "script",
+      "name": "tables/archive_entry.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "tables/archive_entry.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "script:tables/entry.sql",
+      "kind": "script",
+      "name": "tables/entry.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "tables/entry.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "script:tables/label.sql",
+      "kind": "script",
+      "name": "tables/label.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "tables/label.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "script:tables/note.sql",
+      "kind": "script",
+      "name": "tables/note.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "tables/note.sql:1:1"
         }
       ]
     },
@@ -192,6 +239,50 @@
           "at": "procedures/search_notes.sql:5:20",
           "certainty": "sure",
           "allColumns": true
+        }
+      ]
+    },
+    {
+      "from": "script:tables/archive_entry.sql",
+      "kind": "references",
+      "to": "object:archive.entry",
+      "sites": [
+        {
+          "at": "tables/archive_entry.sql:9:26",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "script:tables/entry.sql",
+      "kind": "references",
+      "to": "object:lex.entry",
+      "sites": [
+        {
+          "at": "tables/entry.sql:9:26",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "script:tables/label.sql",
+      "kind": "references",
+      "to": "object:lex.label",
+      "sites": [
+        {
+          "at": "tables/label.sql:8:26",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "script:tables/note.sql",
+      "kind": "references",
+      "to": "object:lex.note",
+      "sites": [
+        {
+          "at": "tables/note.sql:11:26",
+          "certainty": "sure"
         }
       ]
     }

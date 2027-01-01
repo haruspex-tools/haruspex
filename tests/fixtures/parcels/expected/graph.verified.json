@@ -169,6 +169,28 @@
           "at": "procedures/staged_routes.sql:2:1"
         }
       ]
+    },
+    {
+      "id": "script:procedures/quote_options.sql",
+      "kind": "script",
+      "name": "procedures/quote_options.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "procedures/quote_options.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "script:tables/parcel.sql",
+      "kind": "script",
+      "name": "tables/parcel.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "tables/parcel.sql:1:1"
+        }
+      ]
     }
   ],
   "edges": [
@@ -361,6 +383,28 @@
           "at": "procedures/staged_routes.sql:6:55",
           "certainty": "possible",
           "in": "temporary-table"
+        }
+      ]
+    },
+    {
+      "from": "script:procedures/quote_options.sql",
+      "kind": "references",
+      "to": "object:parcels.quote_options",
+      "sites": [
+        {
+          "at": "procedures/quote_options.sql:7:198",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "script:tables/parcel.sql",
+      "kind": "references",
+      "to": "object:parcels.parcel",
+      "sites": [
+        {
+          "at": "tables/parcel.sql:14:205",
+          "certainty": "sure"
         }
       ]
     }

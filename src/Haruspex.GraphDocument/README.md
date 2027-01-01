@@ -47,7 +47,7 @@ Console.WriteLine(GraphJsonWriter.Write(graph));
 | `database` | a node | The database that a name gives, where it isn't the one that was read |
 | `origin` | a node | `source` for an object of the project, `reference` for one of another project or package of the same database, `system` for the server's own, or `statement` for an object that only a statement in a body makes. Left out where it isn't told |
 | `schemaBound` | a node | `true` where a definition of the module is `WITH SCHEMABINDING`; left out otherwise |
-| `definitions` | a node | Where it is defined |
+| `definitions` | a node | Where it is defined, then each place where another statement declares something more of it, such as an index. More than one place doesn't mean that it is defined twice: a `defined-twice` entry says that |
 | `at` | a definition, a site, an entry, a script, an element | A place: file, line and column |
 | `from` | an edge | The id of the object that does it |
 | `to` | an edge | The id of the object it is done to |
@@ -74,7 +74,7 @@ edges says "nothing uses this" of an object that SQL built at run time may use, 
 
 ## What it guarantees
 
-- **The same graph gives the same bytes**, whatever order its lists are in: each is sorted ordinally, a path has `/` on every platform, and there is no date or machine's name.
+- **The same graph gives the same bytes**, whatever order its lists are in: each is sorted ordinally, but `definitions` and `searched`, whose order means something, a path has `/` on every platform, and there is no date or machine's name.
 - **Every field written is in the table above** (`GraphJsonWriterTests`). A reader ignores a field it doesn't know. One that is absent wasn't recorded, which isn't "none".
 
 ## What it deliberately doesn't do

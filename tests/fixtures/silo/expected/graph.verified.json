@@ -24,6 +24,9 @@
       "definitions": [
         {
           "at": "tables/delivery.sql:2:1"
+        },
+        {
+          "at": "tables/delivery.sql:10:1"
         }
       ]
     },
@@ -124,6 +127,9 @@
       "definitions": [
         {
           "at": "views/sale_by_weight.sql:1:1"
+        },
+        {
+          "at": "views/sale_by_weight.sql:7:1"
         }
       ]
     }

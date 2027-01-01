@@ -67,6 +67,9 @@ internal sealed class EdgeList
         sites[use] = sites.TryGetValue(use, out var held) ? Joined(held, site) : site;
     }
 
+    /// <summary>The ids of all that does anything, or may.</summary>
+    public IReadOnlySet<string> Doers() => edges.Keys.Select(k => k.From).Concat(entries.Keys.Select(k => k.In)).ToHashSet(StringComparer.Ordinal);
+
     /// <summary>Adds what the edges can't show.</summary>
     /// <param name="from">The id of the object that does it.</param>
     /// <param name="at">Where.</param>
