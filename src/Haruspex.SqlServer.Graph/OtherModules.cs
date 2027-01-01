@@ -88,10 +88,10 @@ internal sealed class OtherModules(DatabaseModel model)
     {
         public Held(DatabaseModel model, IReadOnlyList<(string? Database, DdlTrigger Trigger)> onServer)
         {
-            var builder = new GraphBuilder(model, onServer);
+            var builder = new GraphBuilder(model, onServer, []);
             Graph = builder.Read();
             Names = new ModelNames(model);
-            Triggers = model.DdlTriggers;
+            Triggers = builder.DdlTriggers;
             Kinds = Graph.Nodes.ToDictionary(n => n.Id, n => n.Kind, StringComparer.Ordinal);
             Edges = Graph.Edges.ToLookup(e => e.From, StringComparer.Ordinal);
             Unread = [.. Graph.Unresolved.Where(u => u.Scope == GraphScope.Any).Select(u => u.In)];

@@ -26,6 +26,7 @@ charindex
 checkident
 clob
 collationproperty
+columnname
 columnstore
 columnproperty
 connectionproperty
@@ -53,6 +54,7 @@ decryptbykey
 decryptbykeyautoasymkey
 decryptbykeyautocert
 decryptbypassphrase
+defname
 dflt
 dirtree
 dropextendedproperty
@@ -84,12 +86,14 @@ fromparts
 fulltext
 fulltextcatalogproperty
 fulltextserviceproperty
+futureonly
 getansinull
 getapplock
 getdate
 getutcdate
 hashbytes
 helpcollations
+helptext
 hierarchyid
 holdlock
 identitycol
@@ -109,6 +113,7 @@ keyset
 langid
 listextendedproperty
 localname
+logevent
 loginproperty
 ltrim
 maxdop
@@ -140,6 +145,7 @@ objectpropertyex
 objectsigned
 objname
 objtype
+oneresultset
 opendatasource
 openjson
 openkeys
@@ -185,6 +191,7 @@ rowsets
 rowstat
 rowversion
 rtrim
+rulename
 savepoint
 schemabinding
 semantickeyphrasetable
@@ -193,6 +200,7 @@ semanticsimilaritytable
 serverproperty
 sessionproperty
 SETERROR
+settriggerorder
 setuser
 showplan
 signbyasymkey
@@ -202,11 +210,14 @@ smalldatetimefromparts
 smallint
 smallmoney
 sname
+spaceused
 spid
 sqlaudit
 srvrolemember
 stdev
 stdevp
+stmttype
+stoplist
 stoplists
 switchoffset
 symkeyproperty
@@ -218,6 +229,7 @@ sysname
 sysobjects
 sysusers
 sysutcdatetime
+tableoption
 tablesample
 Tamazight
 tablock
@@ -238,10 +250,13 @@ todatetimeoffset
 tran
 trancount
 typeproperty
+unbindefault
+unbindrule
 unistr
 unpivot
 unpivoted
 updateextendedproperty
+updateusage
 updlock
 userdatatype
 varbinary
@@ -251,6 +266,7 @@ varp
 vectorproperty
 verifysignedbyasymkey
 verifysignedbycert
+viewname
 virtualfilestats
 wansung
 whereand

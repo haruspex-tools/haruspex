@@ -118,7 +118,7 @@ internal sealed class PackageStatements(StatementKeeper keeper, string package)
         IList<ParseError> errors = [];
         var script = sql is null ? null : new SqlParser(quotedIdentifier: true).Parse(new StringReader(new string('\n', at.Line - 1) + sql), out errors) as TSqlScript;
         if (errors.Count == 0 && ServerReading.AsServer(script) is { Batches: [{ Statements: [var statement] }] })
-            keeper.Add(statement, at.File);
+            keeper.Add(statement, at.File, isElement: true);
         else
             keeper.Miss(ModelXml.TypeOf(element), at);
     }

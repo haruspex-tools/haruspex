@@ -37,7 +37,7 @@ public static class OwnRowsetFunctions
             foreach (var other in model.Databases.Values)
                 Settle(other);
 
-            List<SchemaObject> objects = [.. model.Tables, .. model.Readable, .. model.Procedures];
+            var objects = Objects(model);
             foreach (var view in model.Views)
                 Within(Body(view), view);
             foreach (var function in model.Functions)
@@ -65,17 +65,39 @@ public static class OwnRowsetFunctions
 
             void In(TSqlFragment? body, SchemaSearch search, SchemaObject? module)
             {
-                if (body is null)
-                    return;
-                var finder = new Finder();
-                body.Accept(finder);
-                foreach (var place in finder.Found)
-                {
-                    // Putting back what is there would still be a change to a list that another reader may be going through.
-                    if (Settled(place, model, objects, search, module) is var settled && !ReferenceEquals(settled, place.Call))
-                        place.Put(settled);
-                }
+                if (body is not null)
+                    Settle(body, model, objects, search, module);
             }
+        }
+    }
+
+    /// <summary>Settles each such call in SQL that is run from a string, which is in no list of the model's: whoever parses it does this before anything reads it.</summary>
+    /// <param name="text">The statements.</param>
+    /// <param name="model">The database that they run in.</param>
+    internal static void Settle(StatementList text, DatabaseModel model) => Settle(text, model, Objects(model), SchemaSearch.Caller, null);
+
+    /// <summary>Settles each such call in the body of a module that a string defines, as <see cref="Settle(DatabaseModel, IEnumerable{QueryFile}?)"/> does in those of the model.</summary>
+    /// <param name="definition">The module.</param>
+    /// <param name="model">The project.</param>
+    public static void Settle(Module definition, DatabaseModel model)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(model);
+        if (Body(definition) is { } body)
+            Settle(body, model, Objects(model), SchemaSearch.Within(definition), definition);
+    }
+
+    private static List<SchemaObject> Objects(DatabaseModel model) => [.. model.Tables, .. model.Readable, .. model.Procedures];
+
+    private static void Settle(TSqlFragment body, DatabaseModel model, List<SchemaObject> objects, SchemaSearch search, SchemaObject? module)
+    {
+        var finder = new Finder();
+        body.Accept(finder);
+        foreach (var place in finder.Found)
+        {
+            // Putting back what is there would still be a change to a list that another reader may be going through.
+            if (Settled(place, model, objects, search, module) is var settled && !ReferenceEquals(settled, place.Call))
+                place.Put(settled);
         }
     }
 

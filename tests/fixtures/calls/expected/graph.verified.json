@@ -729,6 +729,30 @@
       ]
     },
     {
+      "from": "object:calls.search_batches",
+      "kind": "references",
+      "to": "object:calls.batch",
+      "sites": [
+        {
+          "at": "procedures/search_batches.sql:4:30",
+          "certainty": "possible",
+          "in": "string"
+        }
+      ]
+    },
+    {
+      "from": "object:calls.search_declared",
+      "kind": "references",
+      "to": "object:calls.batch",
+      "sites": [
+        {
+          "at": "procedures/search_declared.sql:6:30",
+          "certainty": "possible",
+          "in": "string"
+        }
+      ]
+    },
+    {
       "from": "object:calls.search_with_ovens",
       "kind": "executes",
       "to": "object:calls.oven_list",

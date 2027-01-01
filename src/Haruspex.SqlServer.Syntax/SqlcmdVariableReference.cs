@@ -16,6 +16,41 @@ namespace Haruspex.SqlServer.Syntax;
 /// </remarks>
 public static partial class SqlcmdVariableReference
 {
+    /// <summary>
+    /// What a reference to a SQLCMD variable that no <c>:setvar</c> before it sets is read as: a name no object has, so that a
+    /// statement through one is found by its name afterwards by whoever reads the script. The deployment gives the value, and
+    /// a project's <c>SqlCmdVariable</c> default is only a default, so the name isn't known.
+    /// </summary>
+    public const string Unset = "haruspex_sqlcmd_variable_unset";
+
+    /// <summary>
+    /// What <c>$(DatabaseName)</c> is read as where <see cref="Unset"/> is read for any other: a deployment gives it the name of the database it deploys to, so a reader may know which one it is.
+    /// It holds <see cref="Unset"/>, so whoever looks for that finds both.
+    /// </summary>
+    public const string UnsetDatabaseName = Unset + "_database";
+
+    private const string DatabaseName = "DatabaseName";
+
+    /// <summary>What a variable that nothing sets is read as: <see cref="Unset"/>, or <see cref="UnsetDatabaseName"/>.</summary>
+    /// <param name="variable">The variable's name.</param>
+    public static string UnsetFor(string variable) => IsDatabaseName($"$({variable})") ? UnsetDatabaseName : Unset;
+
+    /// <summary>Whether a text is what a variable that nothing sets is read as, and nothing else.</summary>
+    /// <param name="text">The text.</param>
+    public static bool IsUnset(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Equals(Unset, StringComparison.OrdinalIgnoreCase) || text.Equals(UnsetDatabaseName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Whether a name is <c>$(DatabaseName)</c> and nothing else, as written or as a deployment script's is read.</summary>
+    /// <param name="name">The name.</param>
+    public static bool IsDatabaseName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return name == UnsetDatabaseName || name.Equals($"$({DatabaseName})", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>The first reference in <paramref name="text"/>, such as <c>$(Region)</c>; null when there is none.</summary>
     public static string? FirstIn(string text)
     {

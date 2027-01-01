@@ -62,6 +62,7 @@ public class StringsWithVariablesTests
 
     [Theory]
     [InlineData("dbo.bin", "SET ROWCOUNT $(N)", "off")]
+    [InlineData("dbo.bin", "SET ROWCOUNT $(DatabaseName)", "off")]
     [InlineData("dbo.bin", "SET $(O) ON", "unknown")]
     [InlineData("dbo.$(T)", "SET $(O) ON", "unknown")]
     [InlineData("dbo.tray", "SET $(O) ON", "")]

@@ -1,6 +1,6 @@
 # Haruspex.SqlServer.Graph
 
-Builds the graph of a SQL Server project's objects from its model: what the body of each view, function, procedure and trigger reads, writes, runs and names. The gravest fault a graph
+Builds the graph of a SQL Server project's objects from its model: what the body of each view, function, procedure and trigger reads, writes, runs and names, and what each script and query file does. The gravest fault a graph
 can have is an edge that is missing with nothing said, so whatever can't be followed is an entry with a reason. The document it makes is in
 [`Haruspex.GraphDocument`](../Haruspex.GraphDocument/README.md), and why the two are apart is in
 [decision 0279](../../docs/decisions/0279-the-graph-is-a-document-and-a-builder.md).
@@ -57,6 +57,28 @@ What a module's body adds to an object, such as a key by `ALTER TABLE`, stays on
 | the type of a column, a parameter or a returned value | what declares it `references` the type |
 | a synonym | whoever uses it has an edge to it and one to its target, `through` the synonym |
 | a write to a view or an inline function | an edge to it and one to each table under it, `possible` where there are several or an `INSTEAD OF` trigger covers the event |
+| an event notification | whatever raises the event `writes` a message to the service's queue, which `executes` its procedure. Where the source doesn't have the service, or may change it, there is an entry too |
+
+## What a script and a query file do
+
+Each script, a deployment script too, is a node where it does something, and each query file is one always. A script's batches are read together, since a later one has the temporary tables of an earlier.
+
+A statement that only declares an object, such as `CREATE TABLE`, `ALTER TABLE … ADD` or `CREATE INDEX`, is the object's, and its place is one of the object's `definitions`. So a script that only declares is no
+node, unless a trigger on the database or a notification is for what it does. Under an `IF`, and in a deployment script, such a statement is the script's as well: the script `writes` the object, and what the
+statement declares is the object's, `possible`.
+
+What a package lists isn't a script, so it is nothing's but the object's. Why is in [decision 0308](../../docs/decisions/0308-a-script-has-what-it-does-and-an-object-what-it-is.md).
+
+## What a string holds
+
+SQL that is run from literals, by `EXEC (…)` or `sp_executesql`, is read as any other, at any depth, and each site says `dynamic`. Its names are the caller's, and after a `USE` or in
+`EXEC other.sys.sp_executesql` they are the other database's. What it declares, such as a key, is its table's, and `possible`. A module that it defines is read too.
+
+The server's own procedures and functions that take a name, such as `sp_rename`, `sp_recompile` and `OBJECT_ID`, name what their argument says. `SystemProcedureNames` and `NamingFunctions` list them, and
+one that isn't listed has an entry. Any other string that is the name of an object here gives a `possible` edge with `in` `string`, since it may be data: one with its schema anywhere, and one without where
+any statement of the same module or script reads the system's views.
+
+Why is in [decision 0307](../../docs/decisions/0307-sql-in-a-string-is-read-where-it-is-run.md).
 
 ## What another database's code does here
 
@@ -89,17 +111,17 @@ A call that goes on to a third database is followed where this project holds tha
 | `clr-body` | `any` | The code of the module or the type is in an assembly |
 | `type-method` | `any` | A method or a property of a value, whose type may be a CLR one |
 | `no-body` | `any` | The source lists the module without its text |
-| `defined-twice` | `any` | Another statement defines, changes or drops the object too, so the definition that stands may not be the one that was read. The edges of the one that was read are `possible`. Where every other definition is in a script and nothing runs SQL from a string, each is read too, with `possible` edges, and there is no entry |
+| `defined-twice` | `any` | Another statement defines, changes or drops the object too, so the definition that stands may not be the one that was read. The edges of the one that was read are `possible`. Where every other definition is in a script or in a string that is read, and no string is run that isn't, each is read too, with `possible` edges, and there is no entry |
 | `procedure-number` | `any` | A number of a numbered procedure other than the first, which isn't read |
 | `statement-not-handled` | `any` | A kind of statement or table source that no rule reads |
 | `name-not-handled` | `any` | A name that no rule reads |
-| `dynamic-sql` | `any` | SQL that is run from a string |
+| `dynamic-sql` | `any` | SQL that is run from a string and isn't known: a variable is in it, or it doesn't parse |
 | `procedure-variable` | `any` | `EXEC @name` |
-| `system-procedure` | `any` | A procedure that may be the server's own, and act on what its arguments name. Where the project has one of the name, the edge to it is `possible` |
-| `function-takes-name` | `any` | A function that takes an object's name or SQL as a string |
+| `system-procedure` | `any` | A procedure that may be the server's own and isn't listed, or an argument that gives no name to read. Where the project has one of the name, the edge to it is `possible` |
+| `function-takes-name` | `any` | A function that takes an object's name or SQL as a string, which isn't listed or whose argument isn't a literal |
 | `runs-elsewhere` | `any` | A call or a query that another database or server runs, whose code may name this database, where the project doesn't hold that code or can't read all that it leads to |
 | `reads-elsewhere` | `outside` | Rows read from outside the database, by a source that runs nothing here. `OPENDATASOURCE` may name this server, and no edge says what it then reads |
-| `service-broker` | `any` | A Service Broker statement, which may start a queue's procedure |
+| `service-broker` | `any` | A Service Broker statement, or an event that one is notified of, which may start a procedure that the source doesn't show |
 | `partition-function` | `any` | A change to a partition function or scheme, which changes each table on it |
 
 Why there are three scopes is in [decision 0280](../../docs/decisions/0280-the-graph-says-how-far-each-doubt-goes.md).
@@ -113,6 +135,11 @@ Why there are three scopes is in [decision 0280](../../docs/decisions/0280-the-g
 
 ## What it deliberately doesn't do
 
-A name inside a string isn't followed yet, and neither is what deployment scripts and query files do. **So no edge to an object isn't yet "nothing uses it"**, and no command writes the graph until it is.
+A notification on the server may be for trace events, which no statement shows: the statement that makes one has the entry. A body in another database that adds a key to a table of this one gives the table no edge.
 
-How haruspex works, layer by layer, is in [the guide](../../docs/internals/README.md). Tested in `ObjectGraphTests`, and over every fixture in `GraphSnapshotTests`.
+**A `USE` in a script of a folder, or in a query file, is taken to name this database**, since that is mostly what it names there, so what follows it may be `sure` and run elsewhere. The `USE` has its `any` entry.
+In a deployment script only `$(DatabaseName)` names this one, and what follows any other `USE` is `possible`.
+
+**No edge to an object isn't "nothing uses it".** An application's own SQL is there only where it is in a query file, and an entry may be about the object.
+
+How haruspex works, layer by layer, is in [the guide](../../docs/internals/README.md). Tested in `ObjectGraphTests`, `StringEdgeTests` and `ScriptEdgeTests`, and over every fixture in `GraphSnapshotTests`.

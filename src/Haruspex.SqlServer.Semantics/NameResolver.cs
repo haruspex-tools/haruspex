@@ -1,4 +1,5 @@
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Semantics;
@@ -40,10 +41,12 @@ internal sealed class NameResolver(DatabaseModel model)
     /// </summary>
     /// <param name="parts">The name as written.</param>
     public NameParts Here(NameParts parts) =>
-        parts is { Server: null, Database: { } database, Schema: not null } && model.Kept is { NamesItsDatabase: true } && !model.Databases.ContainsKey(database)
-            && database.Equals("$(DatabaseName)", StringComparison.OrdinalIgnoreCase)
-            ? parts with { Database = null }
-            : parts;
+        parts is { Server: null, Database: { } database, Schema: not null } && IsHere(database) ? parts with { Database = null } : parts;
+
+    /// <summary>Whether the name of a database surely is this one's: the variable that a deployment gives the name in.</summary>
+    /// <param name="database">The name.</param>
+    public bool IsHere(string database) =>
+        model.Kept is { NamesItsDatabase: true } && !model.Databases.ContainsKey(database) && SqlcmdVariableReference.IsDatabaseName(database);
 
     /// <summary>A name's parts, as <see cref="Here"/> gives them; null for one without a last part.</summary>
     /// <param name="name">The name as written.</param>
@@ -217,9 +220,9 @@ internal sealed class NameResolver(DatabaseModel model)
         return new NameMeaning(may.Count > 0 ? MeaningKind.Defined : MeaningKind.Missing) { Objects = [.. may], Wanted = [.. wanted], MayBeAny = mayBeAny };
     }
 
-    /// <summary>Whether a part of a name holds a SQLCMD variable.</summary>
+    /// <summary>Whether a part of a name holds a SQLCMD variable, as written or as a deployment script's is read.</summary>
     /// <param name="part">The part.</param>
-    public static bool IsOpen(string part) => part.Contains("$(", StringComparison.Ordinal);
+    public static bool IsOpen(string part) => part.Contains("$(", StringComparison.Ordinal) || part.Contains(SqlcmdVariableReference.Unset, StringComparison.Ordinal);
 
     private static NameSet Space(WantedSet set) => set switch
     {

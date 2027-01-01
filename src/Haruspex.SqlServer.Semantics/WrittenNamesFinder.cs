@@ -11,12 +11,13 @@ namespace Haruspex.SqlServer.Semantics;
 /// these the visitor meets that no rule has taken (<see cref="Claim"/>) is <see cref="UnfollowedReason.NameNotHandled"/>. The rest, in plain identifiers and
 /// strings, are held by a test to a list that says of each property who reads it or why it names no object (<c>tests/coverage/names.txt</c>).
 /// </summary>
-internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver resolver, DatabaseModel model, NamePlace place, IReadOnlyDictionary<Type, AccessRow> rows)
+internal sealed partial class WrittenNamesFinder(
+    TSqlFragment fragment, NameResolver resolver, DatabaseModel model, NamePlace place, IReadOnlyDictionary<Type, AccessRow> rows, IReadOnlySet<string>? before = null)
     : ScopedFinder(model, place.Search, TableVariables(fragment))
 {
     private readonly List<WrittenName> names = [];
     private readonly List<UnfollowedUse> unfollowed = [];
-    private readonly OwnNames own = new(fragment);
+    private readonly OwnNames own = new(fragment, before);
     private readonly HashSet<TSqlFragment> claimed = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<TableReference> targets = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<TableReference> whole = new(ReferenceEqualityComparer.Instance);
@@ -36,7 +37,8 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         // A star may take a source's columns after the source was read: that of an outer query, in a subquery.
         foreach (var (name, _) in ofSources.Where(s => whole.Contains(s.Source)))
             names[name] = names[name] with { AllColumns = true };
-        return new WrittenNames([.. names], [.. unfollowed]);
+        OtherStrings();
+        return new WrittenNames([.. names], [.. unfollowed]) { Texts = [.. texts], Bound = [.. bound] };
     }
 
     /// <summary>Whether <paramref name="node"/>, which is no plain identifier or literal, has been visited.</summary>
@@ -49,6 +51,8 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
     {
         if (node is MultiPartIdentifier name)
             met.Add((name, Holding(visited, name), StatementOf(name)));
+        else if (node is StringLiteral literal)
+            strings.Add(literal);
         else if (node is not (Identifier or Literal))
             visited.Add(node);
     }
@@ -62,9 +66,14 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
 
     public override void Visit(TSqlStatement node)
     {
+        Enter(node);
+        Row(node);
+    }
+
+    private void Enter(TSqlStatement node)
+    {
         if (statements.Count == 0 || !ReferenceEquals(statements[^1], node))
             statements.Add(node);
-        Row(node);
     }
 
     public override void Visit(TableReference node) => Row(node);
@@ -260,7 +269,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
             && (parts.Schema is { } schema ? SystemViews.IsSystemSchema(schema, Model.Names) : NamingFunctions.IsListed(parts.Name) || IsServersFunction(parts));
         if (isSystems)
         {
-            BuiltIn(name.BaseIdentifier);
+            BuiltIn(name.BaseIdentifier, call.Parameters);
 
             // Without a schema, one the project defines may be what is called.
             if (parts.Schema is null && meaning.Kind != MeaningKind.Defined && NamingFunctions.IsListed(parts.Name))
@@ -283,22 +292,24 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
     /// <param name="function">The function's name, where the parser keeps it.</param>
     public void Source(TableReference call, Identifier? function)
     {
-        if (OwnRowsetFunctions.Called(call) is not { } builtIn || !(Model.CompatibilityLevel < RowsetFunctions.LevelOf(builtIn)))
+        // Where nothing says the level of another database that a string is run in, either may run.
+        if (OwnRowsetFunctions.Called(call) is not { } builtIn || !(Running?.CompatibilityLevel < RowsetFunctions.LevelOf(builtIn) || (database is not null && Running?.CompatibilityLevel is null)))
         {
-            BuiltIn(function);
+            BuiltIn(function, call is GlobalFunctionTableReference { Parameters: var arguments } ? arguments : null);
             return;
         }
 
         var parts = new NameParts(null, null, null, OwnRowsetFunctions.Written(call));
         ofSources.Add((names.Count, call));
-        Add(parts, call, NameUse.Executes, WriteOperations.None, Meaning(parts, call));
+        Add(parts, call, NameUse.Executes, WriteOperations.None, Meaning(parts, call), isSure: Running?.CompatibilityLevel is not null);
     }
 
     /// <summary>One of the server's own functions, which may take a name or SQL in a string.</summary>
     /// <param name="function">Its name, without a schema.</param>
-    public void BuiltIn(Identifier? function)
+    /// <param name="given">Its arguments; null where the parser doesn't keep them.</param>
+    public void BuiltIn(Identifier? function, IEnumerable<ScalarExpression>? given)
     {
-        if (function is { Value: var name } && NamingFunctions.MayName(name))
+        if (function is { Value: var name } && NamingFunctions.MayName(name) && !(given is not null && NamingFunctions.ArgumentOf(name) is { } argument && ReadFunction(argument, [.. given])))
             Unfollowed(UnfollowedReason.FunctionTakesName, name, function);
     }
 
@@ -310,7 +321,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
             return;
         Claim(name);
         if (name.Identifiers.Count == 1)
-            BuiltIn(name.Identifiers[0]);
+            BuiltIn(name.Identifiers[0], null);
         else if (Parts([.. name.Identifiers.Select(i => i.Value)]) is { } parts)
             Call(parts, name);
         else
@@ -355,7 +366,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
             return;
         var meant = Meaning(on, table);
         List<SchemaObject> each = [.. Model.Triggers.Concat(Model.TriggersThroughVariable).Where(t => meant.Objects.Any(o => Model.Names.Compare(o.Name.Schema, t.Parent.Schema) != NameMatch.Different && Model.Names.Compare(o.Name.Name, t.Parent.Name) != NameMatch.Different))];
-        if (each.Count > 0)
+        if (each.Count > 0 && database is null)
             names.Add(new WrittenName(new NameParts(null, null, null, "ALL"), NameUse.Writes, WriteOperations.Define, new NameMeaning(MeaningKind.Defined) { Objects = [.. each], IsSure = meant.IsSure }, place.Source.At(table), At(StatementOf(table), table)));
     }
 
@@ -372,7 +383,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         var onServer = statement.TriggerObject?.TriggerScope == TriggerScope.AllServer;
         foreach (var name in statement.TriggerNames)
             DdlTrigger(name, onServer);
-        if (!statement.All)
+        if (!statement.All || database is not null)
             return;
         foreach (var trigger in Model.DdlTriggers.Where(t => t.OnServer == onServer))
             names.Add(new WrittenName(new NameParts(null, null, null, "ALL"), NameUse.Writes, WriteOperations.Define, resolver.DdlTrigger(trigger.Name, onServer), place.Source.At(statement), place.Source.At(statement)));
@@ -441,7 +452,10 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
             Define(name, makes);
         if (statement is TriggerStatementBody { TriggerObject: { TriggerScope: TriggerScope.Normal, Name: var table } })
             Object(table, NameUse.References);
-        Unfollowed(UnfollowedReason.StatementNotHandled, statement.GetType().Name, statement);
+
+        // Whoever reads definitions reads one that a string holds whole (RunText.Definitions).
+        if (!place.IsDynamic || place.IsDescribed || database is not null || isDoubted || !RunText.IsWhole(statement))
+            Unfollowed(UnfollowedReason.StatementNotHandled, statement.GetType().Name, statement);
     }
 
     /// <summary><c>ADD SIGNATURE</c> and <c>DROP SIGNATURE</c>, of a module, an assembly or the database.</summary>
@@ -498,16 +512,18 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         var values = statement.Literals.Select(l => l.Value).ToList();
         if (values.Count <= first)
             return;
-        var database = first == 1 ? values[0] : null;
+        var inArgument = first == 1 ? values[0] : null;
         if (values[first] is not Literal { LiteralType: LiteralType.String or LiteralType.Identifier, Value: { } text }
-            || database is not (null or Literal)
-            || InString(text) is not { } parts)
+            || inArgument is not (null or Literal)
+            || InString(text) is not { } parts
+            || LiteralDynamicSql.HoldsVariable(text))
         {
             Unfollowed(UnfollowedReason.NameNotHandled, command, values[first]);
             return;
         }
 
-        if (parts.Database is null && database is Literal { LiteralType: LiteralType.String or LiteralType.Identifier, Value: { Length: > 0 } inDatabase })
+        readStrings.Add(values[first]);
+        if (parts.Database is null && inArgument is Literal { LiteralType: LiteralType.String or LiteralType.Identifier, Value: { Length: > 0 } inDatabase })
             parts = parts with { Database = inDatabase };
 
         // CHECKCONSTRAINTS takes a constraint's name too.
@@ -611,7 +627,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         switch (node.CallTarget)
         {
             case null:
-                BuiltIn(node.FunctionName);
+                BuiltIn(node.FunctionName, node.Parameters);
 
                 // CHECKSUM(*) reads every column, and COUNT(*) none.
                 foreach (var star in CountsRows(node.FunctionName) ? [] : Wildcards(node.Parameters))
@@ -639,7 +655,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
 
                 Call(parts, name);
                 if (parts.Schema is { } schema && SystemViews.IsSystemSchema(schema, Model.Names))
-                    BuiltIn(node.FunctionName);
+                    BuiltIn(node.FunctionName, node.Parameters);
                 break;
         }
     }
@@ -651,7 +667,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
             Unfollowed(UnfollowedReason.TypeMethod, node.PropertyName.Value, node);
     }
 
-    public override void Visit(OdbcFunctionCall node) => BuiltIn(node.Name);
+    public override void Visit(OdbcFunctionCall node) => BuiltIn(node.Name, null);
 
     // clr_type::Parse(…), whose method runs the assembly's code.
     public override void Visit(UserDefinedTypeCallTarget node) => Type(node.SchemaObjectName, NameUse.References, mayRun: true);
@@ -688,9 +704,10 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
     // The view the server makes of a ledger table, by the name the table gives.
     public override void Visit(LedgerViewOption node) => Define(node.ViewName, makes: true, mayBeOfAnotherKind: true);
 
-    // ScriptDom's own visitor passes over these, and they call the policy's function.
+    // ScriptDom's own visitor passes over these, and they call the policy's function. It comes here before it says that this is a statement.
     public override void Visit(SecurityPolicyStatement node)
     {
+        Enter(node);
         foreach (var action in node.SecurityPredicateActions)
             action.Accept(this);
     }
@@ -773,8 +790,8 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
             Unfollowed(UnfollowedReason.RunsElsewhere, node.LinkedServer is null ? "EXECUTE of OPENDATASOURCE" : "EXECUTE AT", node);
         switch (node.ExecutableEntity)
         {
-            case ExecutableStringList when !isElsewhere:
-                Unfollowed(UnfollowedReason.DynamicSql, "EXECUTE", node);
+            case ExecutableStringList list when !isElsewhere:
+                RunStrings(list, node);
                 break;
             case ExecutableProcedureReference { ProcedureReference.ProcedureVariable: not null }:
                 Unfollowed(UnfollowedReason.ProcedureVariable, "EXECUTE", node);
@@ -783,7 +800,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
                 if (isElsewhere)
                     Claim(name);
                 else
-                    Procedure(name, reference);
+                    Procedure(name, reference, node.ExecutableEntity.Parameters);
                 break;
         }
     }
@@ -811,7 +828,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
     /// <summary>Whether a method or property may be of a CLR type of the project's: always, but where only a type of the system's can have it, since the project has no CLR type.</summary>
     private bool MayBeProjects(bool isSystems) => !isSystems || Model.UserTypes.OfType<ClrType>().Any();
 
-    private void Procedure(SchemaObjectName name, ProcedureReference reference)
+    private void Procedure(SchemaObjectName name, ProcedureReference reference, IList<ExecuteParameter> given)
     {
         Claim(name);
         if (Parts(name) is not { } parts)
@@ -828,14 +845,33 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         var found = Meaning(parts, name, ofCaller: true);
         var meaning = Used(parts, found);
         var maySystems = MayBeSystems(parts, found, Model.Names);
-        if (maySystems)
+        if (maySystems && !(ReadSystems(parts, found, name, given) && !(found.Kind == MeaningKind.Missing && found.MayBeAny)))
             Unfollowed(SystemNames.May(parts.Name, "sp_executesql") ? UnfollowedReason.DynamicSql : UnfollowedReason.SystemProcedure, parts.Name, name);
         if (IsServersFunction(parts))
-            BuiltIn(name.BaseIdentifier);
+            BuiltIn(name.BaseIdentifier, null);
         if (maySystems && meaning.Kind == MeaningKind.Missing)
             return;
         Add(parts, name, NameUse.Executes, WriteOperations.None, meaning, isSure: !isNumbered && !maySystems);
         Elsewhere(parts, name);
+    }
+
+    /// <summary>
+    /// Reads what a call does where one of the server's own procedures runs, in the database that the name gives. Where the project has one of the name too, which of them runs isn't settled, so what
+    /// the server's would do is only possible.
+    /// </summary>
+    /// <returns>Whether all of it was read.</returns>
+    private bool ReadSystems(NameParts parts, NameMeaning found, SchemaObjectName name, IList<ExecuteParameter> given)
+    {
+        var isText = NameComparison.Folds(parts.Name, "sp_executesql");
+        var listed = SystemProcedureNames.Find(parts.Name);
+        if (parts.Server is not null || (!isText && listed is null))
+            return false;
+        var outer = (database, isDoubted);
+        database = parts.Database ?? database;
+        isDoubted |= found.Objects.Count > 0;
+        var isRead = isText ? ReadExecutesql(given, name) : listed is not null && ReadProcedure(listed, given, name);
+        (database, isDoubted) = outer;
+        return isRead && parts.Database is null;
     }
 
     /// <summary>Whether a name may be of one of the server's own procedures, which any database's <c>dbo</c> and <c>sys</c> seem to have.</summary>
@@ -935,7 +971,7 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
     private NameMeaning Meaning(NameParts parts, TSqlFragment at, bool mayBeOfAnotherKind = false, bool ofCaller = false) =>
         parts.Server is null && parts.Name.StartsWith('#')
             ? Temporary(parts.Name, at)
-            : resolver.Object(parts, ofCaller ? SchemaSearch.Caller : SearchAt(at), mayBeOfAnotherKind);
+            : resolver.Object(InForce(parts), ofCaller ? SchemaSearch.Caller : SearchAt(at), mayBeOfAnotherKind);
 
     /// <summary>
     /// What a name means where it is read, written or run, given what it means among the project's objects: the server's own where it surely is one of the
@@ -962,20 +998,37 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
 
     private void Add(
         NameParts parts, TSqlFragment at, NameUse use, WriteOperations operations, NameMeaning meaning, string? how = null, bool makes = false, bool allColumns = false,
-        bool isSure = true, bool mayBePart = false, bool mayRun = false)
+        bool isSure = true, bool mayBePart = false, bool mayRun = false, MadeKind? made = null)
     {
+        if (database is not null)
+        {
+            // A type, an assembly or a trigger of another database has no node: whoever runs the string has an entry that any object may be concerned by.
+            if (meaning.Kind is not (MeaningKind.Elsewhere or MeaningKind.System or MeaningKind.TemporaryTable or MeaningKind.TemporaryProcedure or MeaningKind.Cursor or MeaningKind.ChangedRows))
+                return;
+            parts = meaning.Kind == MeaningKind.Elsewhere ? InForce(parts) : parts;
+        }
+
+        // What is only described isn't done.
+        if (place.IsDescribed)
+            (use, operations, how, makes) = (NameUse.References, WriteOperations.None, null, false);
+
         // A procedure that is called or made by such a name is one.
         if (meaning.Kind == MeaningKind.TemporaryTable && (use == NameUse.Executes || StatementOf(at) is ProcedureStatementBody or DropProcedureStatement))
             meaning = meaning with { Kind = MeaningKind.TemporaryProcedure, IsOwn = false };
-        names.Add(new WrittenName(parts, use, operations, isSure ? meaning : meaning with { IsSure = false }, place.Source.At(at), At(StatementOf(at), at))
+        names.Add(new WrittenName(parts, use, operations, isSure && !isDoubted ? meaning : meaning with { IsSure = false }, place.Source.At(at), At(StatementOf(at), at))
         {
             AllColumns = allColumns,
             How = how,
-            Made = makes ? MadeBy(StatementOf(at)) : null,
+            Made = makes ? made ?? MadeBy(StatementOf(at)) : null,
             MayBePart = mayBePart,
             MayRun = mayRun,
+            IsDynamic = place.IsDynamic,
         });
     }
+
+    /// <summary>A name as the database that the text runs in takes it: one that writes no database is of that one.</summary>
+    private NameParts InForce(NameParts parts) =>
+        database is not null && parts is { Server: null, Database: null } && !parts.Name.StartsWith('#') ? resolver.Here(parts with { Database = database }) : parts;
 
     private static MadeKind MadeBy(TSqlStatement? statement) => statement switch
     {
@@ -1051,11 +1104,16 @@ internal sealed class WrittenNamesFinder(TSqlFragment fragment, NameResolver res
         _ => null,
     };
 
-    /// <summary>The name in a string, read as the server reads one; null where it isn't a name.</summary>
+    /// <summary>
+    /// The name in a string, read as the server reads one: a part may be a word that SQL keeps, without brackets. Null where it isn't a name. A temporary object's may be given with its database.
+    /// </summary>
     private NameParts? InString(string text)
     {
         var name = new SqlParser(quotedIdentifier: true).ParseSchemaObjectName(new StringReader(text), out var errors);
-        return errors.Count == 0 && name is not null ? Parts(name) : null;
+        var parts = errors.Count == 0 && name is not null ? Parts(name)
+            : ObjectNameText.Parts(text) is { } split ? Parts([.. split.Select(p => p ?? "")])
+            : null;
+        return parts is { Server: null, Database: { } database } && parts.Name.StartsWith('#') && NameComparison.Folds(database, "tempdb") ? new NameParts(null, null, null, parts.Name) : parts;
     }
 
     private static string? Blank(string? part) => string.IsNullOrEmpty(part) ? null : part;

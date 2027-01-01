@@ -23,6 +23,24 @@ public sealed class ModelNames(DatabaseModel model)
         return WrittenNames.In(fragment, resolver, model, place, StatementAccess.All);
     }
 
+    /// <summary>
+    /// Whether what a fragment does and names can't show may be SQL from a string, which may define a module again. Many of the server's own procedures run a string, <c>sp_prepexec</c> among them
+    /// (observed), and no list has them all: so any may but those that are known to run none. A name that <c>sp_rename</c> gives may also be a module's.
+    /// </summary>
+    /// <param name="reason">Why it can't be shown.</param>
+    /// <param name="what">What it is (<see cref="UnfollowedUse.What"/>).</param>
+    public bool MayRunSql(UnfollowedReason reason, string what)
+    {
+        ArgumentNullException.ThrowIfNull(what);
+        return reason switch
+        {
+            UnfollowedReason.DynamicSql or UnfollowedReason.ProcedureVariable => true,
+            UnfollowedReason.RunsElsewhere => what.StartsWith("EXECUTE ", StringComparison.Ordinal),
+            UnfollowedReason.SystemProcedure => SystemProcedures.Find(what, model.Names, inSys: false) is null && SystemProcedureNames.Find(what) is null or { Arguments: ArgumentNames.Renames },
+            _ => false,
+        };
+    }
+
     /// <summary>What an object's name means, as a script writes it.</summary>
     /// <param name="parts">The name; without a schema, it is looked for in each.</param>
     public NameMeaning ObjectNamed(NameParts parts)
@@ -56,6 +74,10 @@ public sealed class ModelNames(DatabaseModel model)
         ArgumentNullException.ThrowIfNull(name);
         return resolver.Written(name);
     }
+
+    /// <summary>Whether the name of a database surely is this one's: the variable that a deployment gives the name in.</summary>
+    /// <param name="database">The name.</param>
+    public bool IsThisDatabase(string database) => resolver.IsHere(database);
 
     /// <summary>
     /// What a synonym stands for, and the name it writes: without a schema, it is looked for in the synonym's and then in <c>dbo</c>. A name the server keeps is its own there too, as where a

@@ -38,7 +38,8 @@ internal sealed class EdgeList
     public void Add(ReadBody body, WrittenName name, string to, bool isSure, GraphEdgeKind? kind = null, string? shared = null, string? through = null, bool isWritten = false) =>
         Add(body.Id, kind ?? Kind(name.Use), to, name.Statement, new GraphSite(NodeList.Place(name.At), isSure && body.Stands)
         {
-            In = shared,
+            In = shared ?? (name.IsString ? "string" : null),
+            IsDynamic = name.IsDynamic,
             Through = through,
             Operations = shared is null && (kind ?? GraphEdgeKind.Writes) == GraphEdgeKind.Writes ? Operations(name.Operations) : [],
             Searched = through is null || isWritten ? name.Meaning.Searched : null,
@@ -62,9 +63,12 @@ internal sealed class EdgeList
             edges[key] = sites = [];
 
         // What each operation sets off is a site of its own, since a reader follows one by its operations.
-        var use = new SiteKey(statement, site.In, site.Through, string.Join(' ', site.On.Concat(site.In is null ? [] : site.Operations).Select(o => (int)o)), site.InsteadOf, site.IsSure);
+        var use = new SiteKey(statement, site.In, site.Through, string.Join(' ', site.On.Concat(site.In is null ? [] : site.Operations).Select(o => (int)o)), site.InsteadOf, site.IsDynamic, site.IsSure);
         sites[use] = sites.TryGetValue(use, out var held) ? Joined(held, site) : site;
     }
+
+    /// <summary>The ids of all that does anything, or may.</summary>
+    public IReadOnlySet<string> Doers() => edges.Keys.Select(k => k.From).Concat(entries.Keys.Select(k => k.In)).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>Adds what the edges can't show.</summary>
     /// <param name="from">The id of the object that does it.</param>
@@ -73,13 +77,14 @@ internal sealed class EdgeList
     /// <param name="reason">Why (<see cref="UnresolvedReasons"/>).</param>
     /// <param name="scope">How far the doubt goes.</param>
     /// <param name="about">The names it is about.</param>
-    public void Unresolved(string from, SourceLocation at, SourceLocation statement, string reason, GraphScope scope, IEnumerable<GraphName> about)
+    /// <param name="isCall">Whether the name is one that is run.</param>
+    public void Unresolved(string from, SourceLocation at, SourceLocation statement, string reason, GraphScope scope, IEnumerable<GraphName> about, bool isCall = false)
     {
         var key = (from, statement, reason, scope);
         var place = NodeList.Place(at);
         entries[key] = entries.TryGetValue(key, out var held)
-            ? held with { At = First(held.At, place), Names = [.. held.Names.Union(about)] }
-            : new GraphUnresolved(from, place, reason, scope, [.. about.Distinct()]);
+            ? held with { At = First(held.At, place), Names = [.. held.Names.Union(about)], IsCall = held.IsCall && isCall }
+            : new GraphUnresolved(from, place, reason, scope, [.. about.Distinct()]) { IsCall = isCall };
     }
 
     /// <summary>The sites of an edge, without each possible one that says no more than the sure one of its statement.</summary>
@@ -122,5 +127,5 @@ internal sealed class EdgeList
     ];
 
     /// <summary>What sets one site of an edge apart from another.</summary>
-    private readonly record struct SiteKey(SourceLocation Statement, string? In, string? Through, string Operations, bool? InsteadOf, bool IsSure);
+    private readonly record struct SiteKey(SourceLocation Statement, string? In, string? Through, string Operations, bool? InsteadOf, bool IsDynamic, bool IsSure);
 }

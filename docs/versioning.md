@@ -44,7 +44,7 @@ uses it warns, naming its replacement and the version that removes it. A name no
 | An environment variable haruspex reads | The old one is still read, unless the new one is set too, which is then read instead. | [HAR6047](diagnostics/HAR6047.md) |
 | An exit code | Never: its meaning never changes. | |
 | A diagnostic code | Never: one no longer reported is retired, keeping its page and its number ([decision 0036](decisions/0036-diagnostics-have-stable-codes.md)). | |
-| The JSON report, `explain --json`, `haruspex.files.json`, SARIF | Each has its own schema and version: a property may be added, and anything else needs a new version. | |
+| The JSON report, `explain --json`, `graph --json`, `haruspex.files.json`, SARIF | Each has its own schema and version: a property may be added, and anything else needs a new version. | |
 | The IR, and the names haruspex generates | As the rest of this page says. | |
 
 The warnings never change a run's exit code. Each code's page lists the names it warns of. The rule and why are

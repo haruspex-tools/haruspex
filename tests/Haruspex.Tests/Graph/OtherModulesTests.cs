@@ -76,19 +76,31 @@ public class OtherModulesTests
 
     // Whatever can't be read, at any depth, may name anything here.
     [Theory]
-    [InlineData("CREATE PROCEDURE dbo.post AS EXEC (N'DELETE apiary_db.apiary.hive;');")]
+    [InlineData("CREATE PROCEDURE dbo.post @sql nvarchar(max) = N'' AS EXEC (@sql);")]
     [InlineData("CREATE PROCEDURE dbo.post AS EXTERNAL NAME books.Post.Run;")]
     [InlineData("CREATE PROCEDURE dbo.post AS EXEC dbo.missing;")]
     [InlineData("CREATE PROCEDURE dbo.post AS SELECT m.id FROM dbo.missing AS m;")]
     [InlineData("CREATE PROCEDURE dbo.post AS SELECT w.id FROM #work AS w;")]
     [InlineData("CREATE PROCEDURE dbo.post AS EXEC apiary_db.apiary.tidy;")]
     [InlineData("CREATE PROCEDURE dbo.post AS EXEC far.apiary_db.apiary.tidy;")]
-    [InlineData("CREATE PROCEDURE dbo.next AS EXEC (N'DELETE apiary_db.apiary.hive;');\nGO\nCREATE PROCEDURE dbo.post AS EXEC dbo.next;")]
+    [InlineData("CREATE PROCEDURE dbo.next @sql nvarchar(max) = N'' AS EXEC (@sql);\nGO\nCREATE PROCEDURE dbo.post AS EXEC dbo.next;")]
     [InlineData("CREATE SYNONYM dbo.next FOR apiary_db.apiary.tidy;\nGO\nCREATE PROCEDURE dbo.post AS EXEC dbo.next;")]
-    [InlineData("CREATE PROCEDURE dbo.post AS RETURN;\nGO\nEXEC (N'ALTER PROCEDURE dbo.post AS DELETE apiary_db.apiary.hive;');")]
+    [InlineData("CREATE PROCEDURE dbo.post AS RETURN;\nGO\nEXEC sp_MSforeachtable N'ALTER PROCEDURE dbo.post AS DELETE apiary_db.apiary.hive;';")]
     [InlineData("CREATE PROCEDURE dbo.other AS RETURN;")]
     [InlineData("CREATE PROCEDURE dbo.post AS THIS IS NOT SQL;")]
     public void A_call_that_leads_to_what_is_not_read_may_do_anything(string ledger) => Assert.Contains(Any, Moves(ledger));
+
+    [Theory]
+    [InlineData("CREATE PROCEDURE dbo.post AS EXEC (N'DELETE apiary_db.apiary.hive;');")]
+    [InlineData("CREATE PROCEDURE dbo.next AS EXEC (N'DELETE apiary_db.apiary.hive;');\nGO\nCREATE PROCEDURE dbo.post AS EXEC dbo.next;")]
+    [InlineData("CREATE PROCEDURE dbo.post AS RETURN;\nGO\nEXEC (N'ALTER PROCEDURE dbo.post AS DELETE apiary_db.apiary.hive;');")]
+    public void A_string_that_the_other_database_runs_is_followed(string ledger)
+    {
+        var moves = Moves(ledger);
+
+        Assert.Contains("apiary.move writes (delete) apiary.hive? through [$(Ledger)].dbo.post", moves);
+        Assert.DoesNotContain(Any, moves);
+    }
 
     [Fact]
     public void A_call_whose_schema_is_not_written_may_be_of_the_caller_s() =>
@@ -260,7 +272,7 @@ public class OtherModulesTests
         Assert.Contains(Any, GraphText.From(
             Graph(
                 "CREATE PROCEDURE apiary.move AS CREATE TABLE apiary.fresh (id int NULL);",
-                "CREATE TRIGGER watch ON ALL SERVER FOR CREATE_TABLE AS EXEC (N'DELETE apiary_db.apiary.hive;');"),
+                "CREATE TRIGGER watch ON ALL SERVER FOR CREATE_TABLE AS DECLARE @sql nvarchar(99) = N'DELETE apiary_db.apiary.hive;'; EXEC (@sql);"),
             "apiary.move"));
 
     [Fact]
@@ -307,8 +319,15 @@ public class OtherModulesTests
 
         Assert.Equal(isFiredThere, moves.Contains("apiary.move fires ddl-trigger:[$(Ledger)].[].watch? in ddl-trigger"));
         Assert.Equal(isFiredThere, moves.Contains("apiary.move writes (delete) apiary.hive? through ddl-trigger:[$(Ledger)].[].watch"));
-        Assert.Equal(isFiredHere, graph.Edges.Any(e => e.To == "ddl-trigger:own_watch"));
+        Assert.Equal(isFiredHere, moves.Any(m => m.Contains("ddl-trigger:own_watch", StringComparison.Ordinal)));
     }
+
+    [Fact]
+    public void A_script_that_calls_the_other_database_does_what_its_code_does_here() => Assert.Contains(
+        "script:a.sql writes (delete) apiary.hive? through [$(Ledger)].dbo.post",
+        GraphText.From(
+            Graph("CREATE TABLE apiary.hive (id int NOT NULL);\nGO\nEXEC [$(Ledger)].dbo.post;", "CREATE PROCEDURE dbo.post AS DELETE apiary_db.apiary.hive;"),
+            "script:a.sql"));
 
     // The project doesn't say what this database is called, so a database that a name is of may be this one, and its trigger is only possible.
     [Fact]
@@ -336,7 +355,7 @@ public class OtherModulesTests
         Assert.Contains(Any, GraphText.From(
             Graph(
                 "CREATE PROCEDURE apiary.move AS CREATE TABLE [$(Ledger)].dbo.fresh (id int NULL);",
-                "CREATE TRIGGER watch ON DATABASE FOR CREATE_TABLE AS EXEC (N'DELETE apiary_db.apiary.hive;');"),
+                "CREATE TRIGGER watch ON DATABASE FOR CREATE_TABLE AS DECLARE @sql nvarchar(99) = N'DELETE apiary_db.apiary.hive;'; EXEC (@sql);"),
             "apiary.move"));
 
     // The rows of an earlier time come from the history of each table that a view is made of, in whichever database the view is.

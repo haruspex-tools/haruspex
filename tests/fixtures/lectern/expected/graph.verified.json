@@ -92,6 +92,55 @@
           "at": "procedures/title_or_name.sql:1:1"
         }
       ]
+    },
+    {
+      "id": "object:sys.sp_addextendedproperty",
+      "name": "sys.sp_addextendedproperty",
+      "origin": "system"
+    },
+    {
+      "id": "script:procedures/find_book.sql",
+      "kind": "script",
+      "name": "procedures/find_book.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "procedures/find_book.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "script:tables/book.sql",
+      "kind": "script",
+      "name": "tables/book.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "tables/book.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "script:tables/reader.sql",
+      "kind": "script",
+      "name": "tables/reader.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "tables/reader.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "script:views/shelf.sql",
+      "kind": "script",
+      "name": "views/shelf.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "views/shelf.sql:1:1"
+        }
+      ]
     }
   ],
   "edges": [
@@ -169,6 +218,81 @@
       "sites": [
         {
           "at": "procedures/title_or_name.sql:5:33",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "script:procedures/find_book.sql",
+      "kind": "references",
+      "to": "object:library.find_book",
+      "sites": [
+        {
+          "at": "procedures/find_book.sql:8:122",
+          "certainty": "sure"
+        },
+        {
+          "at": "procedures/find_book.sql:10:120",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "script:tables/book.sql",
+      "kind": "references",
+      "to": "object:library.book",
+      "sites": [
+        {
+          "at": "tables/book.sql:8:192",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/book.sql:10:238",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/book.sql:12:231",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/book.sql:15:126",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/book.sql:17:188",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "script:tables/reader.sql",
+      "kind": "executes",
+      "to": "object:sys.sp_addextendedproperty",
+      "sites": [
+        {
+          "at": "tables/reader.sql:6:6",
+          "certainty": "possible"
+        }
+      ]
+    },
+    {
+      "from": "script:tables/reader.sql",
+      "kind": "references",
+      "to": "object:library.reader",
+      "sites": [
+        {
+          "at": "tables/reader.sql:6:126",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "script:views/shelf.sql",
+      "kind": "references",
+      "to": "object:library.shelf",
+      "sites": [
+        {
+          "at": "views/shelf.sql:4:128",
           "certainty": "sure"
         }
       ]

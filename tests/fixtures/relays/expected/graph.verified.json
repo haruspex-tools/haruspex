@@ -81,6 +81,17 @@
           "at": "procedures/stock_lines.sql:2:1"
         }
       ]
+    },
+    {
+      "id": "script:functions/read_lines.sql",
+      "kind": "script",
+      "name": "functions/read_lines.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "functions/read_lines.sql:1:1"
+        }
+      ]
     }
   ],
   "edges": [
@@ -157,6 +168,17 @@
       "sites": [
         {
           "at": "procedures/stock_lines.sql:4:6",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "script:functions/read_lines.sql",
+      "kind": "references",
+      "to": "object:io.read_lines",
+      "sites": [
+        {
+          "at": "functions/read_lines.sql:6:36",
           "certainty": "sure"
         }
       ]

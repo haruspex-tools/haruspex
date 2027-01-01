@@ -41,6 +41,8 @@ var procedure = ModuleReader.Procedure(definition, "procedures/get_order.sql");
 - **Text to show holds no string.** `FragmentText.OneLine` gives a fragment's source for a message, with `'…'` in place of what each string or binary
   literal holds, and `SyntaxErrors` gives the parser's errors so. `FragmentText.Normalised` gives the whole text, only to compare
   ([decision 0267](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0267-a-message-shows-no-string-the-sql-holds.md)).
+- **One reading of what a string runs.** `LiteralDynamicSql` parses the SQL that an `EXEC (…)` or `sp_executesql` runs from a literal, and `Renaming` reads the arguments of `sp_rename` and
+  `sp_changeobjectowner`, for Sources and for the graph alike.
 - **No SQL overflows the stack.** `SqlDepth` counts how deep SQL is from its tokens, and `SqlParser`, which every parse in haruspex is made with, refuses SQL that is
   deeper than haruspex reads ([decision 0274](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0274-sql-that-is-too-deep-is-an-error.md)).
 - **Only code stays ScriptDom's.** What it reads into the model keeps ScriptDom's types only for bodies and expressions; a

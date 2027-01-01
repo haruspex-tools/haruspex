@@ -14,14 +14,16 @@ internal sealed class Declarations : TSqlFragmentVisitor
 {
     private readonly KeptStatement from;
     private readonly bool inBody;
+    private readonly bool isDynamic;
     private readonly List<Declaration> found = [];
     private readonly HashSet<ObjectName> reduced;
     private readonly ModelNames names;
 
-    private Declarations(KeptStatement from, bool inBody, ModelNames names, HashSet<ObjectName> reduced)
+    private Declarations(KeptStatement from, bool inBody, bool isDynamic, ModelNames names, HashSet<ObjectName> reduced)
     {
         this.from = from;
         this.inBody = inBody;
+        this.isDynamic = isDynamic;
         this.names = names;
         this.reduced = reduced;
     }
@@ -29,14 +31,24 @@ internal sealed class Declarations : TSqlFragmentVisitor
     /// <summary>The declarations of a source, in the order read, and the tables that some statement of it takes a part away from.</summary>
     /// <param name="kept">The source.</param>
     /// <param name="bodies">The statements of each module's body, and where the module is.</param>
+    /// <param name="ran">The SQL that scripts and bodies run from strings.</param>
     /// <param name="names">What names mean in it.</param>
-    public static (IReadOnlyList<Declaration> Found, IReadOnlySet<ObjectName> Reduced) In(KeptSource kept, IEnumerable<(StatementList Statements, SourceSpan Span)> bodies, ModelNames names)
+    public static (IReadOnlyList<Declaration> Found, IReadOnlySet<ObjectName> Reduced) In(
+        KeptSource kept, IEnumerable<(StatementList Statements, SourceSpan Span)> bodies, IEnumerable<RanText> ran, ModelNames names)
     {
         var found = new List<Declaration>();
         var reduced = new HashSet<ObjectName>();
-        foreach (var (statement, inBody) in kept.Statements.Select(s => (s, false)).Concat(bodies.Select(b => (new KeptStatement(b.Span, b.Statements, IsDeployed: false), true))))
+        List<(KeptStatement Statement, bool InBody, bool IsDynamic)> each =
+        [
+            .. kept.Statements.Select(s => (s, false, false)),
+            .. bodies.Select(b => (new KeptStatement(b.Span, b.Statements, IsDeployed: false), true, false)),
+
+            // One of another database is no object's here, and a module's body is among the bodies.
+            .. ran.Where(r => r.Text.Database is null && !r.Text.IsDefinition).Select(r => (new KeptStatement(r.Span, r.Text.Statements, r.IsDeployed), r.InBody, true)),
+        ];
+        foreach (var (statement, inBody, isDynamic) in each)
         {
-            var finder = new Declarations(statement, inBody, names, reduced);
+            var finder = new Declarations(statement, inBody, isDynamic, names, reduced);
             statement.Statements.Accept(finder);
             found.AddRange(finder.found);
         }
@@ -110,7 +122,7 @@ internal sealed class Declarations : TSqlFragmentVisitor
     private void Add(TSqlStatement statement, SchemaObjectName? name, string? kind = null, bool isType = false)
     {
         if (Named(name) is { } owner)
-            found.Add(new Declaration(statement, from, owner, kind, isType, !inBody && !from.IsDeployed && ReferenceEquals(from.Statements.Statements[0], statement), inBody));
+            found.Add(new Declaration(statement, from, owner, kind, isType, !inBody && !isDynamic && !from.IsDeployed && ReferenceEquals(from.Statements.Statements[0], statement), inBody) { IsDynamic = isDynamic });
     }
 
     private void Reduce(SchemaObjectName? name)

@@ -84,6 +84,12 @@
           "Haruspex.Ir": "[0.0.0-preview, )"
         }
       },
+      "haruspex.graphdocument": {
+        "type": "Project",
+        "dependencies": {
+          "Haruspex.Collections": "[0.0.0-preview, )"
+        }
+      },
       "haruspex.ir": {
         "type": "Project",
         "dependencies": {
@@ -95,6 +101,17 @@
         "dependencies": {
           "Corvus.Text.Json": "[5.8.12, )",
           "Corvus.Text.Json.Validator": "[5.8.12, )"
+        }
+      },
+      "haruspex.sqlserver.graph": {
+        "type": "Project",
+        "dependencies": {
+          "Haruspex.Collections": "[0.0.0-preview, )",
+          "Haruspex.Diagnostics": "[0.0.0-preview, )",
+          "Haruspex.GraphDocument": "[0.0.0-preview, )",
+          "Haruspex.SqlServer.Model": "[0.0.0-preview, )",
+          "Haruspex.SqlServer.Semantics": "[0.0.0-preview, )",
+          "Microsoft.SqlServer.TransactSql.ScriptDom": "[180.140.0, )"
         }
       },
       "haruspex.sqlserver.inference": {

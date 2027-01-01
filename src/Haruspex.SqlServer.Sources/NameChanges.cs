@@ -164,7 +164,7 @@ internal static class NameChanges
     /// <summary>The sets of names a rename of <paramref name="kinds"/> may change.</summary>
     private static IEnumerable<NameSet> Sets(RenamedKinds kinds)
     {
-        if (kinds.HasFlag(RenamedKinds.Object))
+        if (kinds.HasFlag(RenamedKinds.Listed))
             yield return NameSet.Objects;
         if (kinds.HasFlag(RenamedKinds.Type))
             yield return NameSet.Types;

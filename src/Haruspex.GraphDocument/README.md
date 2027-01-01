@@ -3,7 +3,7 @@
 The graph of a database's objects as a document: which object reads, writes, runs or names which, and where. It answers "what depends on this table?", so a use that can't be seen
 in the source is said too, with how far the doubt goes. It knows no SQL and no engine:
 [`Haruspex.SqlServer.Graph`](../Haruspex.SqlServer.Graph/README.md) builds one from a SQL Server project
-([decision 0279](../../docs/decisions/0279-the-graph-is-a-document-and-a-builder.md)). No command writes the document yet, and its format may change until one does.
+([decision 0279](../../docs/decisions/0279-the-graph-is-a-document-and-a-builder.md)). [`haruspex graph --json`](../../docs/command-line.md#graph) writes the document, whose schema is `schemas/haruspex.graph.schema.json`. The format may change until haruspex 1.0.
 
 ## How data flows through it
 
@@ -47,13 +47,14 @@ Console.WriteLine(GraphJsonWriter.Write(graph));
 | `database` | a node | The database that a name gives, where it isn't the one that was read |
 | `origin` | a node | `source` for an object of the project, `reference` for one of another project or package of the same database, `system` for the server's own, or `statement` for an object that only a statement in a body makes. Left out where it isn't told |
 | `schemaBound` | a node | `true` where a definition of the module is `WITH SCHEMABINDING`; left out otherwise |
-| `definitions` | a node | Where it is defined |
+| `definitions` | a node | Where it is defined, then each place where another statement declares something more of it, such as an index. More than one place doesn't mean that it is defined twice: a `defined-twice` entry says that |
 | `at` | a definition, a site, an entry, a script, an element | A place: file, line and column |
 | `from` | an edge | The id of the object that does it |
 | `to` | an edge | The id of the object it is done to |
 | `sites` | an edge | Each statement that does it, at the first place that names the object. A statement that surely does one thing and may do more has two |
 | `certainty` | a site | `sure`, or `possible` where it may be another object |
-| `in` | a site, an entry | In a site, what the two share where it isn't the object's name (`temporary-table`, `temporary-procedure` or `cursor`), or what sets it off where no statement does it: `trigger`, `ddl-trigger`, `foreign-key`, `edge-constraint`, `history`, `indexed-view` or `security-policy`. In an entry, the id of the object that has the doubt |
+| `in` | a site, an entry | In a site, what the two share where it isn't the object's name (`temporary-table`, `temporary-procedure` or `cursor`), or what sets it off where no statement does it: `trigger`, `ddl-trigger`, `event-notification`, `foreign-key`, `edge-constraint`, `history`, `indexed-view` or `security-policy`. It is `string` where only a string has the object's name, which may be data. In an entry, the id of the object that has the doubt |
+| `dynamic` | a site | `true` where the statement is in SQL that is run from a string; left out otherwise |
 | `on` | a site | The operations on the object it is `from` that set it off, of those `operations` has |
 | `through` | a site | The id of the synonym, view, function or table that the statement names, or of any object of another database, where it reaches this object through that |
 | `insteadOf` | a site of `fires` | For a table's or a view's trigger, whether it runs in place of the write |
@@ -73,7 +74,7 @@ edges says "nothing uses this" of an object that SQL built at run time may use, 
 
 ## What it guarantees
 
-- **The same graph gives the same bytes**, whatever order its lists are in: each is sorted ordinally, a path has `/` on every platform, and there is no date or machine's name.
+- **The same graph gives the same bytes**, whatever order its lists are in: each is sorted ordinally, but `definitions` and `searched`, whose order means something, a path has `/` on every platform, and there is no date or machine's name.
 - **Every field written is in the table above** (`GraphJsonWriterTests`). A reader ignores a field it doesn't know. One that is absent wasn't recorded, which isn't "none".
 
 ## What it deliberately doesn't do

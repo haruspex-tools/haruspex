@@ -26,7 +26,7 @@ internal sealed class UnreadDeployment(IReadOnlySet<string>? identifiers, Source
     };
 
     private bool MaySay(string word) =>
-        text is null || text.Contains(word, StringComparison.OrdinalIgnoreCase) || text.Contains(DeploymentScripts.Unset, StringComparison.OrdinalIgnoreCase);
+        text is null || text.Contains(word, StringComparison.OrdinalIgnoreCase) || text.Contains(SqlcmdVariableReference.Unset, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The names it holds, each as written; null for every name.</summary>
     public IReadOnlySet<string>? Identifiers { get; } = identifiers;

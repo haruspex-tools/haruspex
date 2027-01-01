@@ -46,6 +46,9 @@
       "definitions": [
         {
           "at": "tables/owner.sql:1:1"
+        },
+        {
+          "at": "tables/owner.sql:13:1"
         }
       ]
     },
@@ -68,6 +71,9 @@
       "definitions": [
         {
           "at": "tables/ticket.sql:7:1"
+        },
+        {
+          "at": "tables/ticket_late.sql:5:1"
         }
       ]
     },
@@ -90,6 +96,39 @@
       "definitions": [
         {
           "at": "procedures/ticket_rows.sql:2:1"
+        }
+      ]
+    },
+    {
+      "id": "script:tables/ticket_late.sql",
+      "kind": "script",
+      "name": "tables/ticket_late.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "tables/ticket_late.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "script:tables/ticket_nocheck.sql",
+      "kind": "script",
+      "name": "tables/ticket_nocheck.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "tables/ticket_nocheck.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "script:tables/ticket_restored.sql",
+      "kind": "script",
+      "name": "tables/ticket_restored.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "tables/ticket_restored.sql:1:1"
         }
       ]
     },
@@ -297,6 +336,55 @@
         {
           "at": "procedures/ticket_rows.sql:28:6",
           "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "script:tables/ticket_late.sql",
+      "kind": "writes",
+      "to": "object:chk.ticket",
+      "sites": [
+        {
+          "at": "tables/ticket_late.sql:4:13",
+          "certainty": "sure",
+          "operations": [
+            "insert"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "script:tables/ticket_nocheck.sql",
+      "kind": "writes",
+      "to": "object:chk.ticket",
+      "sites": [
+        {
+          "at": "tables/ticket_nocheck.sql:3:13",
+          "certainty": "sure",
+          "operations": [
+            "define"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "script:tables/ticket_restored.sql",
+      "kind": "writes",
+      "to": "object:chk.ticket",
+      "sites": [
+        {
+          "at": "tables/ticket_restored.sql:3:13",
+          "certainty": "sure",
+          "operations": [
+            "define"
+          ]
+        },
+        {
+          "at": "tables/ticket_restored.sql:5:13",
+          "certainty": "sure",
+          "operations": [
+            "define"
+          ]
         }
       ]
     }

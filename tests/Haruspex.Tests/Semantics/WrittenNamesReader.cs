@@ -10,7 +10,8 @@ namespace Haruspex.Tests.Semantics;
 /// <summary>
 /// Reads a script's names against a small invented project, and writes each on a line: what is done, to what, and what isn't sure. <c>reads apiary.hive</c> is a
 /// sure read of the object; <c>reads apiary.hive?</c> a possible one; <c>reads dbo.lost: missing</c> a name that finds nothing; <c>! DynamicSql EXECUTE</c> what
-/// can't be followed. A <c>*</c> says it depends on the whole list of columns.
+/// can't be followed. A <c>*</c> says it depends on the whole list of columns, <c>dynamic</c> that the statement is in SQL run from a string, and <c>in string</c> that only a string
+/// has the name.
 /// </summary>
 internal static class WrittenNamesReader
 {
@@ -113,7 +114,7 @@ internal static class WrittenNamesReader
                 $"{name.Text}: {(meaning.IsOwn ? "own" : "caller's")} {meaning.Kind}{(meaning.Kind == MeaningKind.Cursor ? $" {meaning.Cursor}" : "")}",
             _ => $"{name.Text}: {meaning.Kind}",
         };
-        return $"{use} {what}{(name.AllColumns ? " *" : "")}{(name.Makes ? " made" : "")}{(name.How is { } how ? $" by {how}" : "")}{(meaning.MayBeAny ? " or any" : "")}";
+        return $"{use} {what}{(name.AllColumns ? " *" : "")}{(name.Makes ? " made" : "")}{(name.How is { } how ? $" by {how}" : "")}{(meaning.MayBeAny ? " or any" : "")}{(name.IsDynamic ? " dynamic" : "")}{(name.IsString ? " in string" : "")}";
     }
 
     private static string Wanted(NameMeaning meaning) => string.Join(", ", meaning.Wanted.Select(w => $"{w.Schema ?? "any"}.{w.Name ?? "any"}{(w.Set == WantedSet.Objects ? "" : $" of {w.Set}")}"));

@@ -64,6 +64,9 @@ public class PackageDependencyTests
         [("object:flow.part_counts", GraphEdgeKind.Reads)] = "the query of CREATE TABLE … AS SELECT",
         [("object:cat.category_contents", GraphEdgeKind.Reads)] = "a subquery inside a JSON constructor",
         [("object:cat.category_contents", GraphEdgeKind.Executes)] = "a subquery inside a JSON constructor",
+        [("object:Application.Configuration_ApplyFullTextIndexing", GraphEdgeKind.References)] = "the name in OBJECT_ID's argument",
+        [("object:apiary.yard", GraphEdgeKind.References)] = "the default that sp_bindefault gives a column, which it records as what the default is bound to",
+        [("type:apiary.weight", GraphEdgeKind.References)] = "the rule that sp_bindrule gives a type, which it records as what the rule is bound to",
     };
 
     /// <summary>Why a package records nothing for an edge; null where nothing says.</summary>

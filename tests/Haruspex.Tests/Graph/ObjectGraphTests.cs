@@ -84,7 +84,7 @@ public class ObjectGraphTests
 
         Assert.Equal([$"{from} references type:dbo.json?"], With("CREATE TYPE dbo.json FROM nvarchar(40);"));
         Assert.Equal([$"{from} references type:dbo.JSON?"], With("CREATE TYPE dbo.JSON FROM nvarchar(40);"));
-        Assert.Equal([$"! {from} missing-object any: type:any.json"], With("EXEC sp_addtype 'json', 'nvarchar(40)';"));
+        Assert.Equal([$"{from} references type:dbo.json?", $"! {from} missing-object any: type:any.json"], With("EXEC sp_addtype 'json', 'nvarchar(40)';"));
         Assert.Empty(With("CREATE TYPE dbo.label FROM nvarchar(40);"));
     }
 
@@ -101,7 +101,7 @@ public class ObjectGraphTests
 
         Assert.Equal([$"{from} references type:dbo.vector?"], With("CREATE TYPE dbo.vector FROM int;", "vector"));
         Assert.Equal([$"{from} references type:dbo.Vector?"], With("CREATE TYPE dbo.Vector FROM int;", "[vector]"));
-        Assert.Equal([$"! {from} missing-object any: type:any.vector"], With("EXEC sp_addtype 'vector', 'int';", "vector"));
+        Assert.Equal([$"{from} references type:dbo.vector?", $"! {from} missing-object any: type:any.vector"], With("EXEC sp_addtype 'vector', 'int';", "vector"));
         Assert.Empty(With("CREATE TYPE dbo.vector FROM int;", "vector(3)"));
         Assert.Empty(With("CREATE TYPE dbo.json FROM int;", "vector"));
         Assert.Empty(With("CREATE TYPE dbo.vector FROM int;", "json"));
@@ -577,12 +577,13 @@ public class ObjectGraphTests
             """), "apiary.open").Where(l => l.Contains(" writes ", StringComparison.Ordinal)));
 
     // A folder doesn't say which of the two scripts runs last. Two that both create it are refused when they are read, so no graph is made of them.
-    // Every definition is read, but SQL that is run from a string may hold one more, whatever the string says of the name.
+    // Every definition is read, those in strings included, but SQL that isn't in the source may hold one more.
     [Theory]
-    [InlineData("EXEC ('ALTER PROCEDURE apiary.mo' + 've AS DELETE apiary.hive;');")]
+    [InlineData("EXEC ('ALTER PROCEDURE apiary.mo' + 've AS DELETE apiary.hive;');", false)]
     [InlineData("DECLARE @sql nvarchar(max) = (SELECT TOP (1) t.sql FROM apiary.text AS t); EXEC sp_executesql @sql;")]
     [InlineData("EXEC sp_MSforeachtable N'ALTER PROCEDURE apiary.move AS DELETE apiary.hive;';")]
-    [InlineData("GO\nCREATE TRIGGER apiary.kept ON apiary.hive AFTER INSERT AS EXEC (N'ALTER PROCEDURE apiary.[mo' + N've] AS DELETE apiary.hive;');")]
+    [InlineData("GO\nCREATE TRIGGER apiary.kept ON apiary.hive AFTER INSERT AS EXEC (N'ALTER PROCEDURE apiary.[mo' + N've] AS DELETE apiary.hive;');", false)]
+    [InlineData("GO\nCREATE TRIGGER apiary.kept ON apiary.hive AFTER INSERT AS DECLARE @n sysname = N've'; EXEC (N'ALTER PROCEDURE apiary.mo' + @n + N' AS DELETE apiary.hive;');")]
     [InlineData("CREATE SYNONYM apiary.run FOR sys.sp_executesql;\nGO\nCREATE PROCEDURE apiary.tidy @sql nvarchar(max) AS EXEC apiary.run @sql;")]
     [InlineData("PRINT 'apiary.move';", false)]
     public void A_definition_that_a_string_may_hold_is_not_read(string sql, bool isDoubted = true)
@@ -608,8 +609,8 @@ public class ObjectGraphTests
 
     [Theory]
     [InlineData("DROP PROCEDURE apiary.move;", false)]
-    [InlineData("EXEC (N'ALTER PROCEDURE apiary.move AS DELETE apiary.swarm;');", true)]
-    [InlineData("DROP PROCEDURE apiary.move;\nGO\nEXEC (N'CREATE PROCEDURE apiary.Move AS DELETE apiary.swarm;');", true)]
+    [InlineData("EXEC (N'ALTER PROCEDURE apiary.move AS RETURN;');", false)]
+    [InlineData("DROP PROCEDURE apiary.move;\nGO\nEXEC (N'CREATE PROCEDURE apiary.move AS RETURN;');", true)]
     [InlineData("EXEC sp_rename N'apiary.tidy', N'move';", true)]
     [InlineData("DROP PROCEDURE apiary.move;\nGO\nDECLARE @h int; EXEC sp_prepexec @h OUTPUT, NULL, N'CREATE PROCEDURE apiary.Move AS DELETE apiary.swarm;';", true)]
     [InlineData("DROP PROCEDURE apiary.move;\nGO\nEXEC sp_addextendedproperty N'note', N'x';", false)]

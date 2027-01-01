@@ -19,6 +19,9 @@ public sealed record KeptSource(EquatableArray<KeptStatement> Statements, Equata
     /// </summary>
     public EquatableArray<Module> Definitions { get; init; } = [];
 
+    /// <summary>Each script's statements that define a procedure, a function, a view or a trigger, in the order read: what creating the module sets off is the script's.</summary>
+    public EquatableArray<KeptStatement> Modules { get; init; } = [];
+
     /// <summary>The objects of the kinds the model doesn't hold, in the order read.</summary>
     public EquatableArray<OtherObject> Others { get; init; } = [];
 

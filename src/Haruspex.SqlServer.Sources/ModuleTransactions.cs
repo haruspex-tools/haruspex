@@ -100,7 +100,7 @@ internal sealed class ModuleTransactions
 
     /// <summary>Whether a text may say a word: a SQLCMD variable in it may stand for any.</summary>
     private static bool May(string? text, string word) =>
-        text is null || text.Contains(word, StringComparison.OrdinalIgnoreCase) || SqlcmdVariableReference.IsIn(text) || text.Contains(DeploymentScripts.Unset, StringComparison.OrdinalIgnoreCase);
+        text is null || text.Contains(word, StringComparison.OrdinalIgnoreCase) || SqlcmdVariableReference.IsIn(text) || text.Contains(SqlcmdVariableReference.Unset, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>What one statement of a body does; a string it runs is read as statements of the body's own.</summary>
     /// <param name="statement">The statement.</param>

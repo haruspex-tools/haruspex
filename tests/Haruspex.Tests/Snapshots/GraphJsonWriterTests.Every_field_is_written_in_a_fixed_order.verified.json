@@ -15,10 +15,10 @@
       "schemaBound": true,
       "definitions": [
         {
-          "at": "a.sql:2:9"
+          "at": "a.sql:10:1"
         },
         {
-          "at": "a.sql:10:1"
+          "at": "a.sql:2:9"
         }
       ]
     },
@@ -70,6 +70,7 @@
             "dbo"
           ],
           "allColumns": true,
+          "dynamic": true,
           "how": "MERGE"
         }
       ]

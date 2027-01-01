@@ -13,6 +13,12 @@
       "definitions": [
         {
           "at": "tables/BillOfMaterials.sql:5:1"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:24:1"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:31:1"
         }
       ]
     },
@@ -46,6 +52,36 @@
       "definitions": [
         {
           "at": "tables/Product.sql:4:1"
+        },
+        {
+          "at": "tables/Product.sql:43:1"
+        }
+      ]
+    },
+    {
+      "id": "object:sys.sp_addextendedproperty",
+      "name": "sys.sp_addextendedproperty",
+      "origin": "system"
+    },
+    {
+      "id": "script:tables/BillOfMaterials.sql",
+      "kind": "script",
+      "name": "tables/BillOfMaterials.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "tables/BillOfMaterials.sql:1:1"
+        }
+      ]
+    },
+    {
+      "id": "script:tables/Product.sql",
+      "kind": "script",
+      "name": "tables/Product.sql",
+      "origin": "source",
+      "definitions": [
+        {
+          "at": "tables/Product.sql:1:1"
         }
       ]
     },
@@ -219,6 +255,322 @@
           "searched": [
             null
           ]
+        }
+      ]
+    },
+    {
+      "from": "script:tables/BillOfMaterials.sql",
+      "kind": "executes",
+      "to": "object:sys.sp_addextendedproperty",
+      "sites": [
+        {
+          "at": "tables/BillOfMaterials.sql:45:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:46:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:47:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:48:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:49:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:50:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:51:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:52:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:53:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:54:9",
+          "certainty": "possible"
+        }
+      ]
+    },
+    {
+      "from": "script:tables/BillOfMaterials.sql",
+      "kind": "references",
+      "to": "object:Production.BillOfMaterials",
+      "sites": [
+        {
+          "at": "tables/BillOfMaterials.sql:45:246",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:46:139",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:47:170",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:48:165",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:49:158",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:50:158",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:51:162",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:52:165",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:53:155",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/BillOfMaterials.sql:54:141",
+          "certainty": "sure"
+        }
+      ]
+    },
+    {
+      "from": "script:tables/Product.sql",
+      "kind": "executes",
+      "to": "object:sys.sp_addextendedproperty",
+      "sites": [
+        {
+          "at": "tables/Product.sql:49:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:50:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:51:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:52:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:53:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:54:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:55:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:56:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:57:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:58:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:59:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:60:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:61:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:62:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:63:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:64:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:65:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:66:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:67:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:68:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:69:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:70:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:71:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:72:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:73:9",
+          "certainty": "possible"
+        },
+        {
+          "at": "tables/Product.sql:74:9",
+          "certainty": "possible"
+        }
+      ]
+    },
+    {
+      "from": "script:tables/Product.sql",
+      "kind": "references",
+      "to": "object:Production.Product",
+      "sites": [
+        {
+          "at": "tables/Product.sql:49:158",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:50:131",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:51:119",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:52:136",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:53:162",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:54:157",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:55:113",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:56:127",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:57:161",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:58:128",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:59:113",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:60:112",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:61:131",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:62:133",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:63:114",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:64:150",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:65:148",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:66:128",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:67:134",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:68:204",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:69:185",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:70:139",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:71:149",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:72:133",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:73:193",
+          "certainty": "sure"
+        },
+        {
+          "at": "tables/Product.sql:74:141",
+          "certainty": "sure"
         }
       ]
     }

@@ -108,10 +108,12 @@ argument check <source> (0 or more)
 argument explain <field> (0 to 1)
 argument explain <object> (1 to 1)
 argument generate <source> (0 or more)
+argument graph <source> (0 or more)
 argument init <source> (0 to 1)
 command check
 command explain
 command generate
+command graph
 command init
 option --help
 option --version
@@ -156,6 +158,12 @@ option generate -i (alias of --include)
 option generate -o (alias of --out)
 option generate -q (alias of --quiet)
 option generate -v (alias of --verbose)
+option graph --color
+option graph --config
+option graph --json
+option graph --quiet
+option graph -c (alias of --config)
+option graph -q (alias of --quiet)
 option value check --color "always"
 option value check --color "auto"
 option value check --color "never"
@@ -170,6 +178,9 @@ option value generate --format "github"
 option value generate --format "json"
 option value generate --format "sarif"
 option value generate --format "text"
+option value graph --color "always"
+option value graph --color "auto"
+option value graph --color "never"
 variable CI (third party)
 variable DOMTERM (third party)
 variable FORCE_COLOR (third party)

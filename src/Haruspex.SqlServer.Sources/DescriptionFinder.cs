@@ -102,32 +102,8 @@ public static class DescriptionFinder
                 objects.Add(new(target.Object, text));
         }
 
-        return (WithDescriptions(model, new Descriptions(objects, parts)), diagnostics);
+        return (model.WithDescriptions(new Descriptions(objects, parts)), diagnostics);
     }
-
-    private static DatabaseModel WithDescriptions(DatabaseModel model, Descriptions descriptions) =>
-        new(model.Tables, model.UserTypes, model.Procedures, model.Functions, model.Views, model.Synonyms, model.Triggers, model.CascadingKeys, model.TableRedefinitions)
-        {
-            Settings = model.Settings,
-            Unread = model.Unread,
-            Databases = model.Databases,
-            DefaultCollation = model.DefaultCollation,
-            CatalogCollation = model.CatalogCollation,
-            CompatibilityLevel = model.CompatibilityLevel,
-            LevelIsDeclared = model.LevelIsDeclared,
-            ExtendedProperties = model.ExtendedProperties,
-            XmlSchemaCollections = model.XmlSchemaCollections,
-            Sequences = model.Sequences,
-            Assemblies = model.Assemblies,
-            DdlTriggers = model.DdlTriggers,
-            Schemas = model.Schemas,
-            OtherNames = model.OtherNames,
-            GivenKeys = model.GivenKeys,
-            NameChanges = model.NameChanges,
-            UnreadScripts = model.UnreadScripts,
-            TriggersThroughVariable = model.TriggersThroughVariable,
-            Descriptions = descriptions,
-        };
 
     /// <summary>
     /// What a property's levels name, when it is one a description is read on; null for any other (a schema, an index, a

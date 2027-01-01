@@ -25,6 +25,9 @@ public sealed record GraphNode(string Id, string Name)
     /// <summary>The linked server a name gives; null where it gives none.</summary>
     public string? Server { get; init; }
 
-    /// <summary>Where it is defined; empty for one the source doesn't define.</summary>
+    /// <summary>
+    /// Where it is defined, then each place where another statement declares something more of it, such as an index or a key. So more than one place doesn't mean that it is defined twice: an
+    /// entry says that (<c>defined-twice</c>). Empty for one the source doesn't define.
+    /// </summary>
     public EquatableArray<GraphPlace> Definitions { get; init; } = [];
 }

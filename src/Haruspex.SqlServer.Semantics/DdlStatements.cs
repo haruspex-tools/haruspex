@@ -55,6 +55,14 @@ public static class DdlStatements
         _ => null,
     };
 
+    /// <summary>
+    /// As <see cref="Raised"/>, with the event that a call of one of the server's own procedures raises (<see cref="SystemProcedureNames"/>): <c>sp_rename</c> raises <c>RENAME</c> and
+    /// <c>sp_bindefault</c> <c>BIND_DEFAULT</c> (observed), of which <see cref="DdlEvents"/> has neither.
+    /// </summary>
+    /// <param name="statement">The statement.</param>
+    public static (DdlEvents Events, IReadOnlyList<SchemaObjectName> Objects)? RaisedWithCalls(TSqlStatement statement) =>
+        SystemProcedureNames.MayRaiseEvent(statement) ? null : Raised(statement);
+
     private static (DdlEvents, IReadOnlyList<SchemaObjectName>) None => (DdlEvents.None, []);
 
     private static (DdlEvents, IReadOnlyList<SchemaObjectName>) Of(DdlEvents events, params IReadOnlyList<SchemaObjectName> objects)

@@ -4,15 +4,19 @@
 # NamePropertiesTests fails when ScriptDom has a property that isn't here, or one that is here isn't ScriptDom's.
 # A line in brackets is the reason for those under it.
 
-[Read by the graph: a rule of WrittenNamesFinder or a row of StatementAccess takes it]
+[Read by the graph: a rule of WrittenNamesFinder or of EventNotifications, or a row of StatementAccess, takes it]
+AlterCreateServiceStatementBase.Name
 AlterSchemaStatement.Name
 AlterTableTriggerModificationStatement.TriggerNames
 AssemblyEncryptionSource.Assembly
 AssemblyName.Name
 AssemblyStatement.Name
 BuiltInFunctionTableReference.Name
+CreateEventNotificationStatement.BrokerInstanceSpecifier
+CreateEventNotificationStatement.BrokerService
 CursorId.Name
 DeclareCursorStatement.Name
+ExecutableStringList.Strings
 FunctionCall.FunctionName
 GlobalFunctionTableReference.Name
 MethodSpecifier.AssemblyName
@@ -22,6 +26,7 @@ ReadTextStatement.Column
 SensitivityClassificationStatement.Columns
 TextModificationStatement.Column
 UpdateTextStatement.SourceColumn
+UseStatement.DatabaseName
 
 [Part of what is said not to be followed, and never shown]
 AdHocDataSource.InitString
@@ -31,7 +36,6 @@ BulkInsertStatement.From
 BulkOpenRowset.DataFiles
 CopyStatement.From
 DbccStatement.DllName
-ExecutableStringList.Strings
 ExecuteSpecification.LinkedServer
 ExternalStreamingJobStatement.Name
 ExternalStreamingJobStatement.Statement
@@ -56,7 +60,6 @@ TSqlFragmentSnippet.Script
 TSqlStatementSnippet.Script
 UseFederationStatement.DistributionName
 UseFederationStatement.FederationName
-UseStatement.DatabaseName
 
 [A part of a name or a value, which the node that holds it reads]
 ChildObjectName.BaseIdentifier
@@ -371,7 +374,6 @@ SearchPropertyListFullTextIndexOption.PropertyListName
 StopListFullTextIndexOption.StopListName
 
 [A part of Service Broker other than a queue, which is no node of the graph]
-AlterCreateServiceStatementBase.Name
 BeginDialogStatement.ContractName
 BeginDialogStatement.InitiatorServiceName
 BeginDialogStatement.InstanceSpec
@@ -380,8 +382,6 @@ BrokerPriorityParameter.ParameterValue
 BrokerPriorityStatement.Name
 ContractMessage.Name
 CreateContractStatement.Name
-CreateEventNotificationStatement.BrokerInstanceSpecifier
-CreateEventNotificationStatement.BrokerService
 CreateEventNotificationStatement.Name
 CreateRemoteServiceBindingStatement.Service
 DropEventNotificationStatement.Notifications

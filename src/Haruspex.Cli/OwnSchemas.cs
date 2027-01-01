@@ -32,6 +32,9 @@ internal sealed class OwnSchemas
     /// <summary>What <c>explain --json</c> writes.</summary>
     public HaruspexSchema Explain { get; init; } = HaruspexSchema.Explain;
 
+    /// <summary>What <c>graph --json</c> writes.</summary>
+    public HaruspexSchema Graph { get; init; } = HaruspexSchema.Graph;
+
     /// <summary>
     /// Why <paramref name="text"/>, about to be written as <paramref name="file"/>, can't be (<see cref="CliCodes.NotConformant"/>),
     /// with what was done instead; null when it conforms to <paramref name="schema"/>.

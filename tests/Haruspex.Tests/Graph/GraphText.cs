@@ -39,7 +39,7 @@ internal static class GraphText
     /// <param name="graph">The graph.</param>
     public static IReadOnlyList<string> Lines(DependencyGraph graph) =>
     [
-        .. graph.Edges.SelectMany(e => e.Sites.Select(s => $"{Id(e.From)} {Word(e.Kind)}{Operations(s)} {Id(e.To)}{(s.IsSure ? "" : "?")}{(s.AllColumns ? " *" : "")}{Said(" in", s.In)}{Said(" through", s.Through is { } by ? Id(by) : null)}{Said(" on", s.On.Count == 0 ? null : string.Join(", ", s.On.Select(Word).Order(StringComparer.Ordinal)))}{(s.InsteadOf == true ? " instead" : "")}{(s.Fires ? "" : " firing nothing")}{Said(" by", s.How)}")).Order(StringComparer.Ordinal),
+        .. graph.Edges.SelectMany(e => e.Sites.Select(s => $"{Id(e.From)} {Word(e.Kind)}{Operations(s)} {Id(e.To)}{(s.IsSure ? "" : "?")}{(s.AllColumns ? " *" : "")}{Said(" in", s.In)}{Said(" through", s.Through is { } by ? Id(by) : null)}{Said(" on", s.On.Count == 0 ? null : string.Join(", ", s.On.Select(Word).Order(StringComparer.Ordinal)))}{(s.InsteadOf == true ? " instead" : "")}{(s.Fires ? "" : " firing nothing")}{Said(" by", s.How)}{(s.IsDynamic ? " dynamic" : "")}")).Order(StringComparer.Ordinal),
         .. graph.Unresolved.Select(u => $"! {Id(u.In)} {u.Reason} {Word(u.Scope)}{(u.Names.Count > 0 ? ": " + string.Join(", ", u.Names.Select(Name)) : "")}").Order(StringComparer.Ordinal),
     ];
 

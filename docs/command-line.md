@@ -1,12 +1,12 @@
 # The command line
 
-The command `haruspex` has four subcommands. `init` writes a starter config file, `generate` writes the module and says
+The command `haruspex` has five subcommands. `init` writes a starter config file, `generate` writes the module and says
 what changed since the last run, `check` fails in CI when the module in the output folder (in CI, the committed one) would change,
-and `explain` says why a field is what it is. The command is run many
+`explain` says why a field is what it is, and `graph` says what each object of the database uses. The command is run many
 times a day, so by default it says what it did and what needs attention, and counts the rest. Everything else is a flag away.
 This page says what each prints, the options, the machine formats, the environment variables it reads and its exit codes. The
 essentials come first, from [what a run prints](#what-a-run-prints) to [colour](#colour-links-and-progress); the
-[advanced features](#advanced-features) follow: the formats for tools and CI, `explain`, and a baseline.
+[advanced features](#advanced-features) follow: the formats for tools and CI, `explain`, `graph`, and a baseline.
 
 No package is published yet, so a build from source puts no `haruspex` on the `PATH`. Run it from your project's folder
 through the clone you built ([Install](../README.md#install)), as `dotnet run --project <clone>/src/Haruspex.Cli -- init`, and
@@ -25,6 +25,7 @@ haruspex check --all                                    # in CI: fail if a modul
 haruspex generate --baseline release/Shop.dacpac        # types that work before and after the change is deployed
 haruspex check --baseline release/Shop.dacpac           # and fail if the application already running would break
 haruspex explain shop.order_summary last_shipped        # why a field is what it is, from the committed IR
+haruspex graph db --json                                # what each object uses, for a script to read
 ```
 
 ## What a run prints
@@ -452,6 +453,45 @@ with the first use that stops it, its line and what to change
 
 `check` points here: a change of a field's claim ends with the `explain` command for it, once `generate` has written the new
 IR, and with a baseline given as an IR file, the command that explains the field there too (`--ir`).
+
+## `graph`
+
+`haruspex graph` reads the database's source, as `check` does, and says which object, script and query file reads, writes, runs or names which. It types nothing and writes no file, so it needs neither an output
+folder nor a selection. It takes the source from the command line or the config file, and the config file also gives the query files, the references and the collation. **Its output may change until haruspex 1.0.**
+
+By itself it prints how much there is and what can't be told:
+
+```text
+haruspex: 4 objects, 1 script, 1 query file and 9 edges.
+3 uses can't be told (--json lists each):
+  2 may reach any object
+    1  SQL in a string that can't be read in full
+    1  a procedure or a function that nothing in the project surely has
+  1 may reach only an object of a name it gives
+    1  a name that nothing in the project surely has, which may be of a kind the graph doesn't have
+  0 lead outside the database
+0 parts of the source weren't read.
+```
+
+The objects are those of the source and those that only a statement makes, not the server's own nor another database's. A script is counted where it does something itself: one that only creates objects isn't.
+
+**`--json`** writes the graph to standard output as one document, specified by [`schemas/haruspex.graph.schema.json`](../schemas/haruspex.graph.schema.json), which it names in `$schema` and is checked against before it is
+written (one that breaks it is [HAR6045](diagnostics/HAR6045.md), exit code 3, and nothing is written). To find what depends on a table, take every edge `to` it, and then each entry of `unresolved` and each part of
+`unread` that may be about it: one whose `scope` is `any` or `outside`, or whose `names` has its name. **No edge isn't "nothing uses it"**, since SQL that is put together when it runs may use any table. What each
+field means is in [the document's README](../src/Haruspex.GraphDocument/README.md), and each reason in [the graph's](../src/Haruspex.SqlServer.Graph/README.md#what-cant-be-told).
+
+A place (`at`) in the source is relative to the source, and one in a query file to the config file's folder, as in the IR.
+
+| Option | What it does |
+|---|---|
+| `source` | What to read: a folder of `.sql` files, a `.sqlproj` or a `.dacpac`, or several folders read as one database. Overrides the config file's `source`. |
+| `--config`, `-c` | The config file; by default, the nearest `haruspex.json`. |
+| `--json` | Write the document instead of the counts. |
+| `--quiet`, `-q` | Print errors only, and with `--json` the document. |
+| `--color` | [As for the other commands](#colour-links-and-progress). |
+
+Errors and warnings go to standard error. What can't be told is no failure: the exit code is 0. A source with an error gives no graph, since one without the file at fault would look whole, and the exit code is 1.
+Why the command is so is [decision 0309](decisions/0309-the-graph-has-a-command-of-its-own.md).
 
 ## Generating against a baseline
 

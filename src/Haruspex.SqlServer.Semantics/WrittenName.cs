@@ -36,4 +36,10 @@ public sealed record WrittenName(NameParts Parts, NameUse Use, WriteOperations O
     /// Whether it may be the name of a part of an object, such as a constraint, instead of an object's: the statement then acts on an object whose name it doesn't write.
     /// </summary>
     public bool MayBePart { get; init; }
+
+    /// <summary>Whether it is in SQL that is run from a string.</summary>
+    public bool IsDynamic { get; init; }
+
+    /// <summary>Whether only a string that is an object's name says so, which may be data: <c>WHERE name = N'dbo.hive'</c>.</summary>
+    public bool IsString { get; init; }
 }

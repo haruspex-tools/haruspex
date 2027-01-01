@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Globalization;
 using Haruspex.SqlServer.Sources;
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.Tests.Sources;

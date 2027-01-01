@@ -127,7 +127,7 @@ internal sealed record BatchSeparators(string Text, EquatableArray<CountedBatch>
     /// <summary>How often a batch runs by its count; null for what is no whole number.</summary>
     private static (bool MayRepeat, bool MayNotRun)? Times(TSqlParserToken count, bool deployment)
     {
-        if (deployment && count.Text.Equals(DeploymentScripts.Unset, StringComparison.OrdinalIgnoreCase))
+        if (deployment && SqlcmdVariableReference.IsUnset(count.Text))
             return (true, true);
         if (!count.Text.All(char.IsAsciiDigit))
             return null;

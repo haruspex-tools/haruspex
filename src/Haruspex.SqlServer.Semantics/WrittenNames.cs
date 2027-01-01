@@ -16,6 +16,15 @@ namespace Haruspex.SqlServer.Semantics;
 /// <param name="Unfollowed">What the names can't show, in the order it is met.</param>
 public sealed record WrittenNames(EquatableArray<WrittenName> Names, EquatableArray<UnfollowedUse> Unfollowed)
 {
+    /// <summary>
+    /// The SQL it runs from strings, at any depth, that is read whole: its names are among <see cref="Names"/>, and <see cref="Unfollowed"/> doesn't say that it isn't known. A module that one of them
+    /// defines is named and not read, which is for whoever reads definitions.
+    /// </summary>
+    public EquatableArray<RunText> Texts { get; init; } = [];
+
+    /// <summary>The defaults and rules it binds to a column or a type.</summary>
+    public EquatableArray<BoundName> Bound { get; init; } = [];
+
     /// <summary>The names in <paramref name="fragment"/>.</summary>
     /// <param name="fragment">A body's statements, a query, or any other part of a definition.</param>
     /// <param name="model">The project's model.</param>

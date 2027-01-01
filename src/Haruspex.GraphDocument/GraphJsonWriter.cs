@@ -7,11 +7,11 @@ namespace Haruspex.GraphDocument;
 
 /// <summary>
 /// Writes a <see cref="DependencyGraph"/> as JSON that is the same byte for byte on every machine: keys in a fixed order, lists sorted ordinally, LF line endings and
-/// nothing that varies between runs. The order the graph's lists are in changes nothing.
+/// nothing that varies between runs. The order the graph's lists are in changes nothing, but for a node's <see cref="GraphNode.Definitions"/>, which has an order of its own.
 /// </summary>
 public static class GraphJsonWriter
 {
-    /// <summary>Where the format's schema is.</summary>
+    /// <summary>Where the format's schema is, as it is on the main branch.</summary>
     public const string SchemaAddress = "https://haruspex.tools/schemas/main/haruspex.graph.schema.json";
 
     private static readonly JsonWriterOptions Options = new()
@@ -24,14 +24,15 @@ public static class GraphJsonWriter
 
     /// <summary>The graph as the text of a JSON file.</summary>
     /// <param name="graph">The graph.</param>
-    public static string Write(DependencyGraph graph)
+    /// <param name="schema">The address that the file gives its schema, such as a release's own.</param>
+    public static string Write(DependencyGraph graph, string schema = SchemaAddress)
     {
         ArgumentNullException.ThrowIfNull(graph);
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer, Options))
         {
             json.WriteStartObject();
-            json.WriteString("$schema", SchemaAddress);
+            json.WriteString("$schema", schema);
             json.WriteNumber("version", DependencyGraph.CurrentVersion);
             json.WriteString("engine", graph.Engine);
             json.WriteString("detail", graph.Detail);
@@ -74,7 +75,7 @@ public static class GraphJsonWriter
         if (node.IsSchemaBound)
             json.WriteBoolean("schemaBound", true);
         if (node.Definitions.Count > 0)
-            Array(json, "definitions", node.Definitions.Distinct().Order(GraphPlace.InSourceOrder), static (json, at) => json.WriteString("at", at.ToString()));
+            Array(json, "definitions", node.Definitions.Distinct(), static (json, at) => json.WriteString("at", at.ToString()));
     }
 
     private static void Edge(Utf8JsonWriter json, GraphEdge edge)
@@ -83,7 +84,7 @@ public static class GraphJsonWriter
         json.WriteString("kind", Text(edge.Kind));
         json.WriteString("to", edge.To);
         Array(json, "sites", edge.Sites.OrderBy(s => s.At, GraphPlace.InSourceOrder).ThenBy(s => s.In, StringComparer.Ordinal).ThenBy(s => s.Through, StringComparer.Ordinal)
-            .ThenBy(s => s.IsSure).ThenBy(s => Key(s.On), StringComparer.Ordinal), Site);
+            .ThenBy(s => s.IsSure).ThenBy(s => s.IsDynamic).ThenBy(s => Key(s.On), StringComparer.Ordinal), Site);
     }
 
     private static void Site(Utf8JsonWriter json, GraphSite site)
@@ -104,6 +105,8 @@ public static class GraphJsonWriter
             Strings(json, "searched", searched);
         if (site.AllColumns)
             json.WriteBoolean("allColumns", true);
+        if (site.IsDynamic)
+            json.WriteBoolean("dynamic", true);
         Optional(json, "how", site.How);
     }
 

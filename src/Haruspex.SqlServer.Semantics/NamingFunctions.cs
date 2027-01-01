@@ -10,12 +10,29 @@ namespace Haruspex.SqlServer.Semantics;
 /// </remarks>
 public static class NamingFunctions
 {
-    /// <summary>Those that take the name of an object, a type, an assembly or a cursor, or SQL, in a string.</summary>
-    private static readonly HashSet<string> Naming = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>
+    /// Those that take the name of an object, a type, an assembly or a cursor, or SQL, in a string, and which argument it is. <c>fn_cdc_get_min_lsn</c> has none: it takes a capture instance's name, which
+    /// the source may not say the table of.
+    /// </summary>
+    private static readonly Dictionary<string, NamedArgument?> Naming = new(StringComparer.OrdinalIgnoreCase)
     {
-        "OBJECT_ID", "COL_LENGTH", "IDENT_CURRENT", "IDENT_SEED", "IDENT_INCR", "TYPE_ID", "TYPEPROPERTY", "HAS_PERMS_BY_NAME", "INDEX_COL",
-        "ASSEMBLYPROPERTY", "CURSOR_STATUS", "fn_my_permissions", "fn_listextendedproperty", "dm_exec_describe_first_result_set",
-        "dm_sql_referenced_entities", "dm_sql_referencing_entities", "fn_cdc_get_min_lsn",
+        ["OBJECT_ID"] = NamedArgument.Object,
+        ["COL_LENGTH"] = NamedArgument.Object,
+        ["IDENT_CURRENT"] = NamedArgument.Object,
+        ["IDENT_SEED"] = NamedArgument.Object,
+        ["IDENT_INCR"] = NamedArgument.Object,
+        ["INDEX_COL"] = NamedArgument.Object,
+        ["TYPE_ID"] = NamedArgument.Type,
+        ["TYPEPROPERTY"] = NamedArgument.Type,
+        ["ASSEMBLYPROPERTY"] = NamedArgument.Assembly,
+        ["CURSOR_STATUS"] = NamedArgument.Cursor,
+        ["HAS_PERMS_BY_NAME"] = NamedArgument.Securable,
+        ["fn_my_permissions"] = NamedArgument.Securable,
+        ["dm_sql_referenced_entities"] = NamedArgument.Securable,
+        ["dm_sql_referencing_entities"] = NamedArgument.Securable,
+        ["fn_listextendedproperty"] = NamedArgument.Property,
+        ["dm_exec_describe_first_result_set"] = NamedArgument.Text,
+        ["fn_cdc_get_min_lsn"] = null,
     };
 
     /// <summary>
@@ -75,10 +92,14 @@ public static class NamingFunctions
     public static bool MayName(string function)
     {
         ArgumentNullException.ThrowIfNull(function);
-        return Naming.Contains(function) || !Others.Contains(function);
+        return Naming.ContainsKey(function) || !Others.Contains(function);
     }
+
+    /// <summary>What the arguments of <paramref name="function"/> name; null for one that isn't known to name anything, or whose names can't be read.</summary>
+    /// <param name="function">The function's name, without a schema.</param>
+    internal static NamedArgument? ArgumentOf(string function) => Naming.GetValueOrDefault(function);
 
     /// <summary>Whether <paramref name="function"/> is on one of the two lists.</summary>
     /// <param name="function">The function's name, without a schema.</param>
-    internal static bool IsListed(string function) => Naming.Contains(function) || Others.Contains(function);
+    internal static bool IsListed(string function) => Naming.ContainsKey(function) || Others.Contains(function);
 }

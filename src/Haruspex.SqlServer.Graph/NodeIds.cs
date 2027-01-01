@@ -21,6 +21,14 @@ internal static class NodeIds
         WantedSet.ServerTriggers => "server-trigger",
     };
 
+    /// <summary>The id of a script, by its path in the source.</summary>
+    /// <param name="path">The path.</param>
+    public static string OfScript(string path) => "script:" + path;
+
+    /// <summary>The id of a query file, by its path from the config file's folder.</summary>
+    /// <param name="path">The path.</param>
+    public static string OfQuery(string path) => "query:" + path;
+
     /// <summary>The set an object's name is in.</summary>
     /// <param name="named">The object.</param>
     public static WantedSet SetOf(SchemaObject named) => named switch

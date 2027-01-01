@@ -135,6 +135,9 @@
       "definitions": [
         {
           "at": "views/open_purchase.sql:3:1"
+        },
+        {
+          "at": "views/open_purchase.sql:11:1"
         }
       ]
     },

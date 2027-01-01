@@ -80,8 +80,9 @@ public class WrittenNamesTests
     [InlineData("SELECT \"h\".id FROM \"apiary\".\"hive\" AS \"h\"", "reads apiary.hive")]
     [InlineData("SELECT s.value FROM STRING_SPLIT('a,b', ',') AS s", "")]
     [InlineData("SELECT o.name FROM sys.objects AS o", "reads sys.objects: System")]
-    [InlineData("SELECT f.name FROM sys.dm_exec_describe_first_result_set(N'x', NULL, 0) AS f", "executes sys.dm_exec_describe_first_result_set: System | ! FunctionTakesName dm_exec_describe_first_result_set")]
-    [InlineData("SELECT OBJECT_ID('apiary.hive'), LEN('x'), NOBODY_KNOWS(1)", "! FunctionTakesName OBJECT_ID | ! FunctionTakesName NOBODY_KNOWS")]
+    [InlineData("SELECT f.name FROM sys.dm_exec_describe_first_result_set(N'x', NULL, 0) AS f", "references x: missing, wants any.x dynamic | executes sys.dm_exec_describe_first_result_set: System")]
+    [InlineData("SELECT f.name FROM sys.dm_exec_describe_first_result_set(@x, NULL, 0) AS f", "executes sys.dm_exec_describe_first_result_set: System | ! FunctionTakesName dm_exec_describe_first_result_set")]
+    [InlineData("SELECT OBJECT_ID('apiary.hive'), LEN('x'), NOBODY_KNOWS(1)", "references apiary.hive | ! FunctionTakesName NOBODY_KNOWS")]
     [InlineData("SELECT h.id FROM apiary.lost AS h", "reads apiary.lost: missing, wants apiary.lost")]
     [InlineData("SELECT h.id FROM apiary.nest AS h", "reads apiary.nest")]
     [InlineData("SELECT inserted.id FROM inserted", "reads inserted: missing, wants apiary.inserted, dbo.inserted")]
@@ -107,9 +108,13 @@ public class WrittenNamesTests
     [InlineData("EXEC (@sql)", "! DynamicSql EXECUTE")]
     [InlineData("EXEC (N'SELECT 1') AT far", "! RunsElsewhere EXECUTE AT")]
     [InlineData("EXEC @name", "! ProcedureVariable EXECUTE")]
-    [InlineData("EXEC sp_executesql N'SELECT 1'", "! DynamicSql sp_executesql")]
-    [InlineData("EXEC sp_rename 'apiary.hive', 'comb'", "! SystemProcedure sp_rename")]
-    [InlineData("EXEC sys.sp_help", "executes sys.sp_help: System | ! SystemProcedure sp_help")]
+    [InlineData("EXEC sp_executesql N'SELECT 1'", "")]
+    [InlineData("EXEC sp_executesql @sql", "! DynamicSql sp_executesql")]
+    [InlineData("EXEC sp_executesql N'SELECT h.id FROM hive AS h', N'@n apiary.weight'", "reads apiary.hive dynamic | references apiary.weight dynamic")]
+    [InlineData("EXEC sp_rename 'apiary.hive', 'comb'", "writes (Define) apiary.hive | writes (Define) apiary.comb: kind not held, wants apiary.comb made")]
+    [InlineData("EXEC sp_rename @old, 'comb'", "! SystemProcedure sp_rename")]
+    [InlineData("EXEC sp_prepexec @h OUTPUT, NULL, N'SELECT 1'", "! SystemProcedure sp_prepexec")]
+    [InlineData("EXEC sys.sp_help", "executes sys.sp_help: System")]
     [InlineData("EXEC dbo.sp_tidy", "executes dbo.sp_tidy? | ! SystemProcedure sp_tidy")]
     [InlineData("EXEC apiary.sp_lost", "executes apiary.sp_lost: missing, wants apiary.sp_lost")]
     [InlineData("EXEC #p", "executes #p: caller's TemporaryProcedure")]
@@ -245,7 +250,7 @@ public class WrittenNamesTests
 
         Assert.NotEmpty(found.Unfollowed);
         Assert.DoesNotContain(found.Unfollowed, u => u.What.Contains("hidden", StringComparison.Ordinal));
-        Assert.Empty(found.Names);
+        Assert.All(found.Names, n => Assert.Contains("hidden", n.Parts.Name, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -286,8 +291,8 @@ public class WrittenNamesTests
     [InlineData("DROP TABLE dbo.sysfiles", "writes (Define) dbo.sysfiles")]
     [InlineData("SELECT f.id FROM dbo.fn_helpcollations() AS f", "executes dbo.fn_helpcollations")]
     [InlineData("SELECT f.id FROM fn_helpcollations() AS f", "executes dbo.fn_helpcollations?")]
-    [InlineData("EXEC dbo.sp_who", "executes dbo.sp_who? | ! SystemProcedure sp_who")]
-    [InlineData("EXEC sp_who", "executes apiary.sp_who, dbo.sp_who? | ! SystemProcedure sp_who")]
+    [InlineData("EXEC dbo.sp_who", "executes dbo.sp_who?")]
+    [InlineData("EXEC sp_who", "executes apiary.sp_who, dbo.sp_who?")]
     [InlineData("EXEC apiary.sp_who", "executes apiary.sp_who")]
     [InlineData("EXEC dbo.xp_dirtree", "executes dbo.xp_dirtree")]
     [InlineData("EXEC xp_dirtree", "executes dbo.xp_dirtree? | ! SystemProcedure xp_dirtree")]

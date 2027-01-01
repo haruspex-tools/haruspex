@@ -37,13 +37,6 @@ namespace Haruspex.SqlServer.Sources;
 /// </remarks>
 internal static class DeploymentScripts
 {
-    /// <summary>
-    /// What a reference to a SQLCMD variable that no <c>:setvar</c> before it sets is read as: a name no object has, so that a
-    /// statement through one is found by its name afterwards (<see cref="ThroughVariable"/>). The deployment gives the value, and
-    /// a project's <c>SqlCmdVariable</c> default is only a default, so the name isn't known.
-    /// </summary>
-    internal const string Unset = "haruspex_sqlcmd_variable_unset";
-
     /// <summary>Reads one deployment script's text into <paramref name="into"/>, as a package holds it: its includes inlined.</summary>
     /// <param name="text">The script, as it is in its file or its package.</param>
     /// <param name="file">Its file, which every location names.</param>
@@ -53,7 +46,7 @@ internal static class DeploymentScripts
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(into);
         var values = SqlcmdVariables.Values();
-        var sent = SqlcmdVariables.Substitute(text, values, null, Unset);
+        var sent = SqlcmdVariables.Substitute(text, values, null, namesUnset: true);
         into.Keeper?.Variables(values);
         Sent(SqlcmdIncludes.Without(sent), file, into);
     }
@@ -124,7 +117,7 @@ internal static class DeploymentScripts
                 later.Add((file, new Dictionary<string, string>(values, values.Comparer)));
                 Advance(file, values, including.Add(file), listings);
             }
-        }, Unset);
+        }, namesUnset: true);
         into.Keeper?.Variables(values);
         Sent(SqlcmdIncludes.Without(sent), relative, into);
         foreach (var (file, set) in later)
@@ -154,7 +147,7 @@ internal static class DeploymentScripts
                     Advance(file, values, including.Add(file), listings);
                 }
             }
-        }, null);
+        }, namesUnset: false);
     }
 
     private static int LineEnd(string text, int start) => text.IndexOf('\n', start) is var end and >= 0 ? end : text.Length;
@@ -199,7 +192,7 @@ internal static class DeploymentScripts
             into);
     }
 
-    public static bool Unnamed(string name) => name.Contains(Unset, StringComparison.OrdinalIgnoreCase);
+    public static bool Unnamed(string name) => name.Contains(SqlcmdVariableReference.Unset, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether a statement names its object through a SQLCMD variable nothing sets, so that it may be any.</summary>
     internal static bool IsUnnamed(ObjectName name) => Unnamed(name);
@@ -232,7 +225,7 @@ internal static class DeploymentScripts
 
     /// <summary>
     /// Where the first statement the script's reading recorded names its object, constraint or key through a variable it doesn't
-    /// set (<see cref="Unset"/>), or null when none does. Such a statement may change any object, so it is no change to the one
+    /// set (<see cref="SqlcmdVariableReference.Unset"/>), or null when none does. Such a statement may change any object, so it is no change to the one
     /// its text names.
     /// </summary>
     private static SourceLocation? ThroughVariable(SchemaDeclarations into, Counts before) =>
