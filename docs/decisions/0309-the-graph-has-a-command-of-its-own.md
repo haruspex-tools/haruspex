@@ -20,6 +20,8 @@ or scope needs one, since a reader that passes over it would miss a use.
 
 **Places keep the IR's two bases.** A query file is outside the source, so its places are relative to the config file's folder. The schema says how to tell: the file is the `name` of a `query-file` node.
 
+**It is about as quick as the rest of a run.** An invented source of 4,000 tables, 4,000 procedures and 400 scripts, a file each, took 13 seconds and 300 MB, where `generate` took 16 seconds (1 Jan 2027, in a desktop's Linux virtual machine).
+
 **Alternatives.**
 
 - *JSON by default.* No other command does so, and the first thing that a person needs is how much isn't known.

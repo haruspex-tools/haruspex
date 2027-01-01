@@ -81,6 +81,16 @@ public sealed class ScriptEdgeTests
         GraphText.From(Of(("load.sql", "SELECT h.id INTO #load FROM apiary.hive AS h;\nGO\nINSERT apiary.frame (id) SELECT l.id FROM #load AS l;")), "script:load.sql")
             .Where(l => !l.Contains("#load", StringComparison.Ordinal)));
 
+    // A procedure that the script calls has the script's #work, as it has any caller's.
+    [Fact]
+    public void A_procedure_that_reads_its_callers_temporary_table_may_read_the_scripts()
+    {
+        var graph = Of(("load.sql", "CREATE TABLE #work (id int);\nGO\nEXEC apiary.fill;"), ("fill.sql", "CREATE PROCEDURE apiary.fill AS INSERT #work (id) SELECT h.id FROM apiary.hive AS h;"));
+
+        Assert.Contains("script:load.sql executes apiary.fill", GraphText.From(graph, "script:load.sql"));
+        Assert.Contains(graph.Edges, e => e.From == "object:apiary.fill" && e.To == "script:load.sql" && e.Sites.All(s => !s.IsSure && s.In == "temporary-table"));
+    }
+
     [Fact]
     public void A_deployment_script_does_all_that_it_says()
     {

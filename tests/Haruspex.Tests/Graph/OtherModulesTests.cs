@@ -322,6 +322,13 @@ public class OtherModulesTests
         Assert.Equal(isFiredHere, moves.Any(m => m.Contains("ddl-trigger:own_watch", StringComparison.Ordinal)));
     }
 
+    [Fact]
+    public void A_script_that_calls_the_other_database_does_what_its_code_does_here() => Assert.Contains(
+        "script:a.sql writes (delete) apiary.hive? through [$(Ledger)].dbo.post",
+        GraphText.From(
+            Graph("CREATE TABLE apiary.hive (id int NOT NULL);\nGO\nEXEC [$(Ledger)].dbo.post;", "CREATE PROCEDURE dbo.post AS DELETE apiary_db.apiary.hive;"),
+            "script:a.sql"));
+
     // The project doesn't say what this database is called, so a database that a name is of may be this one, and its trigger is only possible.
     [Fact]
     public void A_trigger_on_this_database_is_possible_for_a_name_that_may_be_of_this_one() =>
