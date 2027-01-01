@@ -232,6 +232,24 @@ public partial class SqlProjectReaderTests
         Assert.Equal(RedefiningStatement.UnreadScript, read.Model.FindProcedure(new ObjectName("dbo", "list"))!.Redefinition?.Statement);
     }
 
+    // The place is the script's own, where the variable is written, and not that of what it is read as.
+    [Theory]
+    [InlineData("SELECT '$(Region)'; ALTER TABLE dbo.ingot ALTER COLUMN grade int NULL;", 21)]
+    [InlineData("SELECT '$(EnvironmentName)', N'$(a-b)'; ALTER TABLE dbo.ingot ALTER COLUMN grade int NULL;", 41)]
+    [InlineData("SELECT '$(Region)\n$(A)'; ALTER TABLE dbo.ingot ALTER COLUMN grade int NULL;", 8)]
+    [InlineData("SELECT '$(Region)'; EXEC ('SELECT ''$(Region)''; ALTER TABLE dbo.ingot ALTER COLUMN grade int NULL;');", 48)]
+    public void A_place_after_a_variable_on_its_line_is_where_the_script_has_it(string post, int column)
+    {
+        using var folder = new TempDirectory();
+        var read = Read(
+            folder,
+            Sdk("<ItemGroup><PostDeploy Include=\"deploy\\post.sql\" /></ItemGroup>"),
+            ("p/ingot.sql", Ingot),
+            ("p/deploy/post.sql", post));
+
+        Assert.Equal(column, read.Model.FindTableRedefinition(new ObjectName("dbo", "ingot"))?.At.Column);
+    }
+
     [Fact]
     public void A_deployment_script_that_renames_what_a_t_sql_variable_names_doubts_every_object()
     {

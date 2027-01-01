@@ -211,7 +211,10 @@ public static partial class LiteralDynamicSql
         TSqlScript? With(bool quotedIdentifiers, out IList<ParseError> found)
         {
             using var reader = new StringReader(sql);
-            return ServerReading.AsServer(new SqlParser(quotedIdentifiers).Parse(reader, out found, offset, line, column)) is TSqlScript script && found.Count == 0 ? script : null;
+            if (ServerReading.AsServer(new SqlParser(quotedIdentifiers).Parse(reader, out found, offset, line, column)) is not TSqlScript script || found.Count > 0)
+                return null;
+            SqlcmdVariableReference.PlaceAsWritten(script.ScriptTokenStream);
+            return script;
         }
     }
 

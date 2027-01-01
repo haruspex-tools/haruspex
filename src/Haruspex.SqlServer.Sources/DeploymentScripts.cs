@@ -172,6 +172,7 @@ internal static class DeploymentScripts
         using var reader = new StringReader(sent);
         if (ServerReading.AsServer(parser.Parse(reader, out var errors)) is TSqlScript script && errors.Count == 0 && refused.Count == 0)
         {
+            SqlcmdVariableReference.PlaceAsWritten(script.ScriptTokenStream);
             var before = Counts.Of(into);
             WeakeningStatements.Read(script, file, into, deployment: true, counted);
             foreach (var statement in script.Batches.SelectMany(b => b.Statements))
@@ -182,6 +183,7 @@ internal static class DeploymentScripts
         }
 
         var (why, place) = refused is [{ Message: var said, At: SourceLocation first }, ..] ? (said, first) : (SyntaxErrors.Shown(errors, sent).First().Message, new SourceLocation(file, errors[0].Line, errors[0].Column));
+        place = place with { Column = SqlcmdVariableReference.ColumnAsWritten(sent, place.Line, place.Column) };
         var names = LiteralDynamicSql.NamesIn(sent);
         var identifiers = names.Any(Unnamed) ? null : names;
         NotRead(

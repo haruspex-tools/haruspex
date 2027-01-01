@@ -37,15 +37,15 @@ public static partial class SqlcmdVariableReference
 
     private const string DatabaseName = "DatabaseName";
 
-    /// <summary>The longest variable whose name is in what it is read as. One reading is then no longer than 30 characters, and several fit in the 128 that the server lets a name have.</summary>
+    /// <summary>The longest variable whose name is in what it is read as. One reading is then about 30 characters long at most, and several fit in the 128 that the server lets a name have.</summary>
     private const int LongestShown = 12;
 
     /// <summary>How much of its hash stands for a longer name, or one with a character that a name without brackets can't hold.</summary>
-    private const int HashLength = 12;
+    private const int HashLength = 10;
 
     /// <summary>
     /// What a variable that nothing sets is read as, the same for each way to write its name, since sqlcmd ignores case: <c>haruspex_unset_6_REGION</c> for <c>$(Region)</c>. The
-    /// name's length says where it ends, so that <c>$(Log)_old</c> isn't read as <c>$(Log_old)</c> is.
+    /// name's length says where it ends, so that <c>$(Log)_old</c> isn't read as <c>$(Log_old)</c> is, and how long the reference is in the script (<see cref="PlaceAsWritten"/>).
     /// </summary>
     /// <param name="variable">The variable's name.</param>
     public static string UnsetFor(string variable)
@@ -54,7 +54,7 @@ public static partial class SqlcmdVariableReference
         var name = variable.ToUpperInvariant();
         return name.Length <= LongestShown && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')
             ? string.Create(CultureInfo.InvariantCulture, $"{Unset}{name.Length}_{name}")
-            : $"{Unset}h_{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(name)))[..HashLength]}";
+            : string.Create(CultureInfo.InvariantCulture, $"{Unset}h{name.Length}_{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(name)))[..HashLength]}");
     }
 
     /// <summary>Whether a text is what a variable that nothing sets is read as, and nothing else.</summary>
@@ -97,14 +97,54 @@ public static partial class SqlcmdVariableReference
         int Next(int start) => name.IndexOf(Unset, start, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>The variable, as it is read, that starts at <paramref name="start"/>, and how long that is; null where none does.</summary>
-    private static (string Variable, int Length)? UnsetAt(string text, int start)
+    /// <summary>
+    /// Puts each token of a deployment script, or of a string in one, at the column where the script has it: what a variable that nothing sets is read as is longer or shorter than the
+    /// reference that is written there.
+    /// </summary>
+    /// <param name="tokens">The tokens, each at its column in the text that was parsed.</param>
+    public static void PlaceAsWritten(IList<TSqlParserToken> tokens)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+        var longer = 0;
+        foreach (var token in tokens)
+        {
+            token.Column -= longer;
+            if (token.Text is { } text)
+                longer = text.LastIndexOf('\n') is var end and >= 0 ? Longer(text[(end + 1)..]) : longer + Longer(text);
+        }
+    }
+
+    /// <summary>The column where the script has what is at a place in the text that it is read as.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="line">The line, from 1.</param>
+    /// <param name="column">The column in the text, from 1.</param>
+    public static int ColumnAsWritten(string text, int line, int column)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var start = 0;
+        for (var i = 1; i < line && start >= 0; i++)
+            start = text.IndexOf('\n', start) + 1 is var next and > 0 ? next : -1;
+        return start < 0 || column < 1 ? column : column - Longer(text[start..Math.Min(start + column - 1, text.Length)]);
+    }
+
+    /// <summary>How many characters longer a text is than the script's, for the variables whole in it.</summary>
+    private static int Longer(string text)
+    {
+        var longer = 0;
+        for (var at = text.IndexOf(Unset, StringComparison.OrdinalIgnoreCase); at >= 0; at = text.IndexOf(Unset, at + 1, StringComparison.OrdinalIgnoreCase))
+            longer += UnsetAt(text, at) is { } unset ? unset.Length - unset.Written : 0;
+        return longer;
+    }
+
+    /// <summary>The variable, as it is read, that starts at <paramref name="start"/>, how long that is, and how long the reference to it is; null where none does.</summary>
+    private static (string Variable, int Length, int Written)? UnsetAt(string text, int start)
     {
         if (UnsetStart().Match(text, start) is not { Success: true } match)
             return null;
-        var length = match.Groups["length"] is { Success: true } shown ? int.Parse(shown.Value, CultureInfo.InvariantCulture) : HashLength;
+        var named = int.Parse(match.Groups["length"].Value, CultureInfo.InvariantCulture);
+        var length = match.Groups["hash"].Success ? HashLength : named;
         var end = match.Index + match.Length + length;
-        return end <= text.Length ? (text[(end - length)..end], end - start) : null;
+        return end <= text.Length ? (text[(end - length)..end], end - start, named + "$()".Length) : null;
     }
 
     /// <summary>Whether a name is <c>$(DatabaseName)</c> and nothing else, as written or as a deployment script's is read.</summary>
@@ -179,7 +219,7 @@ public static partial class SqlcmdVariableReference
         return Anchored().Match(text, start);
     }
 
-    [GeneratedRegex(@"\G" + Unset + "(?:(?<length>[0-9]{1,2})|h)_", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\G" + Unset + "(?<hash>h)?(?<length>[0-9]{1,5})_", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex UnsetStart();
 
     [GeneratedRegex("""\$\((?<name>[^\s"()$]+)\)""", RegexOptions.CultureInvariant)]
