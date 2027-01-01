@@ -16,4 +16,7 @@ public sealed record UnknowableCall(UnknowableCallKind Kind, ObjectName? Name, s
 {
     /// <summary>The statement that may give the name to another object, where that is why the call can't be followed; null otherwise.</summary>
     public NameChange? Change { get; init; }
+
+    /// <summary>The scalar function of the project that the call runs, where it surely runs one; null otherwise.</summary>
+    public ObjectName? Function { get; init; }
 }

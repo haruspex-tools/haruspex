@@ -776,6 +776,8 @@ exits as before (the `check` command will fail it).
   result sets to its caller, and the caller's IR lists that claim (an override with `via`). What it does to temporary tables
   is not known either way, so after a call of it they are unknown. A declaration that no selected procedure uses is a
   warning.
+- **A scalar function** that `EXEC` runs can be declared `"none"`, which is true of every one. It says nothing of the function's value, so after `EXEC @r = dbo.f` the variable may be NULL
+  ([decision 0306](decisions/0306-a-return-code-is-never-null-only-where-a-procedure-surely-runs.md)).
 - **They say what a direct call returns**: `EXEC` of the procedure, with nothing that holds or stores its result sets. A call under `WITH RESULT SETS` or `INSERT … EXEC` takes nothing from them, nor does
   one inside a procedure that such a call runs. SQL Server may raise an error in the procedure there that a direct call never raises, and its `CATCH` may then send something else
   ([decision 0287](decisions/0287-declared-results-say-what-a-direct-call-returns.md)). To have a declaration type a call, leave `WITH RESULT SETS` out of it.

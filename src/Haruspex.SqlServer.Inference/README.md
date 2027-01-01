@@ -1023,14 +1023,22 @@ walks the callee and solves recursion. Every engine rule here is observed and ke
   ([decision 0119](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md)).
 - **Its parameters are its declared types, nullable** (`parameter`), so its shape holds for every call; arguments are not
   used to specialise it.
-- **The return code** (`EXEC @rc = …`) is never null after a call that succeeds: `RETURN NULL` gives 0
-  (`The_return_code_is_never_null`). **An `OUTPUT` argument** holds what the callee set, or what was passed in when it set
+- **The return code** (`EXEC @rc = …`) is never null where the call surely runs a procedure: `RETURN NULL` gives 0
+  (`The_return_code_is_never_null`, `The_return_code_of_a_clr_procedure_is_never_null`, `Sp_executesql_s_return_code_is_never_null`). `EXEC` runs a scalar function too, and
+  gives its value, which may be NULL (`An_exec_of_a_scalar_function_assigns_its_value_which_may_be_null`), so after any other call the variable is its declared type and nullable (`function-result`).
+  The binder says which it is (`CallTarget.IsSurelyProcedure`): a procedure of the project that nothing redefines, one the catalogue lists, or `sp_executesql`, where the name surely is the server's
+  ([decision 0306](../../docs/decisions/0306-a-return-code-is-never-null-only-where-a-procedure-surely-runs.md)).
+  A code that doesn't fit the variable's type leaves the variable as it was, without an error, inside a `TRY` of this procedure or a caller's
+  (`A_return_code_that_does_not_fit_leaves_its_variable_in_a_try_where_an_output_value_is_an_error`). So it joins with the value before, unless the type holds every `int` (`These_types_hold_every_return_code`).
+- **An `OUTPUT` argument** holds what the callee set, or what was passed in when it set
   nothing (`An_output_parameter_the_callee_does_not_set_keeps_the_value_passed_in`), so it is its declared type and
-  nullable (`parameter`). Neither changes result sets. The IR already marks output parameters; the return code is not
+  nullable (`parameter`). Neither it nor the return code changes result sets. The IR already marks output parameters; the return code is not
   recorded yet.
 - **Errors.** A path of the callee that fails is a failed call, as in the caller. Inside a caller's `TRY`, an error anywhere
   in the callee (at any depth of calls) reaches the caller's `CATCH`: the callee is walked keeping each state an error may
   leave it from (`CallContext.Escapes`), and each becomes a state `CATCH` can start from, with the result sets sent so far.
+  The return code and the `OUTPUT` arguments are as before the call there. They are assigned where the callee reached its end and the call failed after it, as one does that sends fewer sets than
+  its `WITH RESULT SETS` declares (`A_call_that_fails_after_it_assigned_leaves_what_it_assigned`).
 
 ### Result sets a call declares
 
@@ -1204,7 +1212,7 @@ reason of its own, unless the call declares them (`WITH RESULT SETS`, above) or 
 | `EXEC (@sql)`, `EXEC (N'…')`, `sp_executesql` | `dynamic-sql` |
 | `EXEC @name` | `procedure-variable` |
 | A name starting `sp_` or `xp_`, without a schema or in `dbo` or `sys` | `system-procedure`. SQL Server runs its own procedure of that name if it has one, whatever the database defines (`A_system_procedures_name_runs_the_system_procedure_whatever_the_project_defines`), and which it has is not known here, so even a procedure of the project named so is not followed. Two are: `dbo.xp_…`, which means the project's, and one the catalogue lists (below). In another schema the name is the project's ([decision 0290](../../docs/decisions/0290-a-name-the-server-keeps-for-itself-is-never-the-project-s.md)) |
-| Another database, a linked server (`AT`), `OPENDATASOURCE`, a synonym, a number other than 1 of a numbered procedure (`EXEC dbo.p;2`), or no such procedure | `missing-procedure` |
+| Another database, a linked server (`AT`), `OPENDATASOURCE`, a synonym, a scalar function, which returns no result set and isn't followed, a number other than 1 of a numbered procedure (`EXEC dbo.p;2`), or no such procedure | `missing-procedure` |
 | An unqualified name that more than one schema has | `ambiguous-procedure` |
 | A CLR procedure | `external-code` |
 | A procedure created `WITH ENCRYPTION` whose text the source lacks, as in a DACPAC extracted from a database | `encrypted-definition`. The placeholder such a package holds would claim the procedure returns nothing, so its body is never read (`An_encrypted_procedure_whose_text_the_source_lacks_has_unknown_results_with_their_own_reason`) |
@@ -1215,7 +1223,7 @@ reason of its own, unless the call declares them (`WITH RESULT SETS`, above) or 
 return code and its parameters, which `Each_system_procedure_of_the_catalogue_has_the_parameters_it_lists` checks against
 `sys.all_parameters`. `sp_getapplock` and `sp_releaseapplock` return no result set and an `int`
 (`Sp_getapplock_and_sp_releaseapplock_return_no_result_set_and_an_int`), so a call of either adds nothing to the caller's results
-and changes none of its tables; its return code is never null, as any procedure's. `sp_invoke_external_rest_endpoint` (SQL
+and changes none of its tables; its return code is never null, as any procedure's (above). `sp_invoke_external_rest_endpoint` (SQL
 Server 2025) is off by default (`Sp_invoke_external_rest_endpoint_is_disabled_by_default`), so it is observed on a server of
 its own that calls an HTTPS endpoint of the tests' own (`RestEndpointObservationTests`): it returns no result set, and its return
 code is 0 for a 2xx status and the status otherwise. An argument passed `OUTPUT` holds its variable's declared type, as for any
@@ -3021,7 +3029,7 @@ bound like a derived table: its arguments read the enclosing queries' columns, a
   (`A_parameter_holds_what_the_body_last_gave_it_however_it_was_assigned`;
   [decision 0284](../../docs/decisions/0284-a-parameter-holds-its-argument-until-the-body-assigns-it.md)); a body the walk cannot follow leaves them as declared. A body that calls a procedure is one: SQL Server
   creates the function and refuses the call when it runs (557, `A_function_that_calls_a_procedure_is_created_and_every_call_of_it_fails`),
-  so the call is not followed, nor is one of an extended stored procedure, which a function may make. The table enforces
+  so the call is not followed. Nor is one of an extended stored procedure or of a scalar function, which a function may make (`A_function_may_run_a_scalar_function_by_exec`). The table enforces
   its declaration, so a NULL into a `NOT NULL` column, a repeated `PRIMARY KEY` or `UNIQUE` value (one NULL at most) and a value
   its `CHECK` refuses each fail the call (`A_multi_statement_functions_return_table_enforces_its_constraints`). Its columns
   are the declared ones, with their CHECK facets, null as declared (`nullable-column` at `<function>.<column>`), and its keys

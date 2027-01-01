@@ -19,7 +19,7 @@ constructs this front end gives each reason for:
 | `empty-subquery` | a scalar subquery, NULL when it returns no rows; a `FOR JSON` subquery over no rows |
 | `all-fields-null` | a nested object `FOR JSON PATH` builds from dotted aliases, left out when every value in it is null |
 | `empty-aggregate` | an aggregate without `GROUP BY`, NULL over no rows: `MIN`, `MAX`, `SUM`, `AVG`, `PRODUCT`, the statistical aggregates, the approximate percentiles, `STRING_AGG`, `json_arrayagg` and `json_objectagg`; a `PIVOT`'s column but `COUNT`'s, NULL where its group has no matching row |
-| `function-result` | a scalar user function typed from its declared return type |
+| `function-result` | a scalar user function typed from its declared return type; what `EXEC @r = …` assigns where the call isn't known to run a procedure, since it may run such a function |
 | `parameter` | a function's or procedure's parameter, which a caller may pass as NULL, until a guard proves it ("Guards") |
 | `null-input` | a call of a function declared `WITH RETURNS NULL ON NULL INPUT` with an argument that may be null |
 | `no-rows` | a top-level `FOR JSON` result over no rows, which returns no row at all |
