@@ -1,14 +1,14 @@
-namespace Haruspex.SqlServer.Sources;
+namespace Haruspex.SqlServer.Syntax;
 
 /// <summary>What an <c>sp_rename</c> may rename, by its <c>@objtype</c> (<see cref="Renaming"/>).</summary>
 [Flags]
-internal enum RenamedKinds
+public enum RenamedKinds
 {
     /// <summary>Nothing.</summary>
     None = 0,
 
     /// <summary>What <c>sys.objects</c> lists: a table, a module, a constraint and the rest.</summary>
-    Object = 1,
+    Listed = 1,
 
     /// <summary>An alias, CLR or table type.</summary>
     Type = 2,
@@ -20,5 +20,5 @@ internal enum RenamedKinds
     Index = 8,
 
     /// <summary>Whatever the name finds.</summary>
-    Any = Object | Type | Column | Index,
+    Any = Listed | Type | Column | Index,
 }

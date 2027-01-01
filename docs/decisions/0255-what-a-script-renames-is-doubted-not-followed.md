@@ -76,5 +76,5 @@ where the new table's constraint has the old name.
 - *Report the statement and claim as before.* A warning beside a wrong type leaves the type wrong.
 - *Doubt a body's old name in a variable too.* It would close the limit above, at the cost given there.
 
-**In the code:** `Renaming`, `NameChanges`, `ColumnRename`, `Moves` and `SetAside` in `Haruspex.SqlServer.Sources`; `NameChange.Replacing` in the
+**In the code:** `Renaming` in `Haruspex.SqlServer.Syntax`; `NameChanges`, `ColumnRename`, `Moves` and `SetAside` in `Haruspex.SqlServer.Sources`; `NameChange.Replacing` in the
 model; `FiredTriggers`. `RenamedObjectObservationTests` runs each case on SQL Server 2025 beside what haruspex says of it.

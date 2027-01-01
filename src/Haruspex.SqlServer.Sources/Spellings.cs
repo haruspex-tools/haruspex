@@ -1,6 +1,7 @@
 using System.Xml.Linq;
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Syntax;
 
 namespace Haruspex.SqlServer.Sources;
 

@@ -1,4 +1,4 @@
-using Haruspex.SqlServer.Sources;
+using Haruspex.SqlServer.Syntax;
 
 namespace Haruspex.Tests.Sources;
 

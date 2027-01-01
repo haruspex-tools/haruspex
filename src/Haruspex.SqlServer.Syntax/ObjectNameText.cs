@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Haruspex.SqlServer.Sources;
+namespace Haruspex.SqlServer.Syntax;
 
 /// <summary>
 /// The parts of an object's name given to a system procedure as a string, split as <c>PARSENAME</c> splits it, which is what
@@ -10,7 +10,7 @@ namespace Haruspex.SqlServer.Sources;
 /// It isn't T-SQL's grammar: a part needs no brackets whatever it holds (<c>dbo.plant.first name</c>, <c>dbo.order</c>), and spaces and
 /// comment marks are part of the name. Only a full stop ends a part, unless brackets or double quotes hold the whole of it.
 /// </remarks>
-internal static class ObjectNameText
+public static class ObjectNameText
 {
     /// <summary>The most characters a part may have, as a <c>sysname</c>.</summary>
     private const int LongestPart = 128;

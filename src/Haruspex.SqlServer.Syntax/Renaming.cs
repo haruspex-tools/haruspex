@@ -1,10 +1,9 @@
 using System.Text;
 using Haruspex.Collections;
 using Haruspex.SqlServer.Model;
-using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
-namespace Haruspex.SqlServer.Sources;
+namespace Haruspex.SqlServer.Syntax;
 
 /// <summary>
 /// What a call of <c>sp_rename</c> or <c>sp_changeobjectowner</c> renames or moves, as far as its arguments say: the one reader of both,
@@ -31,7 +30,7 @@ namespace Haruspex.SqlServer.Sources;
 /// <param name="Parts">The old name's parts, as <see cref="ObjectNameText.Parts"/> gives them; null when it isn't written as a literal, so may be any.</param>
 /// <param name="New">The new name, or for a change of owner the schema it moves to; null when it isn't written as a literal, so may be any.</param>
 /// <param name="Kinds">What it may rename.</param>
-internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<string?>? Parts, string? New, RenamedKinds Kinds)
+public sealed record Renaming(RedefiningStatement Statement, EquatableArray<string?>? Parts, string? New, RenamedKinds Kinds)
 {
     /// <summary>How many characters of <c>@objtype</c> the procedure reads, a <c>varchar(13)</c>.</summary>
     private const int KindLength = 13;
@@ -41,7 +40,7 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
 
     /// <summary>The object or type it renames, by its schema, null when that is left out; null when it can rename none, or its name isn't known.</summary>
     public (string? Schema, string Name)? Whole =>
-        (Kinds & (RenamedKinds.Object | RenamedKinds.Type)) != 0 && Parts is { Count: <= 3 } and [.., { } name] ? (Parts.Count > 1 ? Parts[^2] : null, name) : null;
+        (Kinds & (RenamedKinds.Listed | RenamedKinds.Type)) != 0 && Parts is { Count: <= 3 } and [.., { } name] ? (Parts.Count > 1 ? Parts[^2] : null, name) : null;
 
     /// <summary>The column or index it renames, with its table; null when it can rename none, or its name isn't known.</summary>
     public (string? Schema, string Table, string Name)? Part =>
@@ -56,7 +55,7 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
     /// as in <c>'$(Table)price'</c>, says nothing sure of the table.
     /// </remarks>
     public (string? Schema, string Variable)? PartThrough =>
-        (Kinds & (RenamedKinds.Object | RenamedKinds.Type)) == 0 && Parts is { Count: <= 3 } and [.., { } name] && SqlcmdVariableReference.FirstIn(name) is { } variable
+        (Kinds & (RenamedKinds.Listed | RenamedKinds.Type)) == 0 && Parts is { Count: <= 3 } and [.., { } name] && SqlcmdVariableReference.FirstIn(name) is { } variable
             ? (Parts.Count == 3 ? Parts[1] : null, variable)
             : null;
 
@@ -76,14 +75,14 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
         // It refuses a name with a database (15001).
         return SystemNames.May(called.BaseIdentifier.Value, "sp_changeobjectowner")
             && Arguments(parameters, OwnerParameters) is [var moved, var owner]
-            && Read(RedefiningStatement.ChangeOwner, moved, owner, RenamedKinds.Object) is { Parts: null or { Count: <= 2 } } move
+            && Read(RedefiningStatement.ChangeOwner, moved, owner, RenamedKinds.Listed) is { Parts: null or { Count: <= 2 } } move
                 ? move
                 : null;
     }
 
     /// <summary>The procedure an <c>EXEC</c> or an <c>INSERT … EXEC</c> calls, with its arguments; null for any other statement, and where a variable names it.</summary>
     /// <param name="statement">The statement.</param>
-    internal static (SchemaObjectName Name, IList<ExecuteParameter> Parameters)? Called(TSqlStatement statement)
+    public static (SchemaObjectName Name, IList<ExecuteParameter> Parameters)? Called(TSqlStatement statement)
     {
         var call = statement switch
         {
@@ -94,7 +93,7 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
         return call?.ExecutableEntity is ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called, Parameters: var parameters } ? (called, parameters) : null;
     }
 
-    private static Renaming? Read(RedefiningStatement statement, Argument old, Argument renamed, RenamedKinds kinds)
+    private static Renaming? Read(RedefiningStatement statement, CallArgument old, CallArgument renamed, RenamedKinds kinds)
     {
         if (old.IsNull || renamed.IsNull)
             return null;
@@ -107,7 +106,7 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
     /// <c>DATABASE</c>. One with a character outside ASCII may be any: the server converts it to the parameter's <c>varchar</c>, which makes
     /// <c>COLUMN</c> of the word in full-width letters (observed: RenamedObjectObservationTests).
     /// </summary>
-    private static RenamedKinds Kind(Argument kind) =>
+    private static RenamedKinds Kind(CallArgument kind) =>
         kind.Text is not { } text || SqlcmdVariableReference.IsIn(text) ? RenamedKinds.Any
         : text[..Math.Min(text.Length, KindLength)] is var read && !Ascii.IsValid(read) ? RenamedKinds.Any
         : read.TrimEnd(' ').ToUpperInvariant() switch
@@ -115,15 +114,19 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
             "COLUMN" => RenamedKinds.Column,
             // Observed: Sp_rename_of_statistics_renames_an_index.
             "INDEX" or "STATISTICS" => RenamedKinds.Index,
-            "OBJECT" => RenamedKinds.Object,
+            "OBJECT" => RenamedKinds.Listed,
             "USERDATATYPE" => RenamedKinds.Type,
             _ => RenamedKinds.None,
         };
 
     /// <summary>Each parameter's argument, given in their order or by name, one not given as null; none when one is given that the procedure hasn't got, and none known when one's name may be several's.</summary>
-    internal static Argument[] Arguments(IList<ExecuteParameter> given, string[] names)
+    /// <param name="given">The arguments of the call.</param>
+    /// <param name="names">The procedure's parameters, in their order.</param>
+    public static CallArgument[] Arguments(IList<ExecuteParameter> given, string[] names)
     {
-        var arguments = Enumerable.Repeat(new Argument(null, true), names.Length).ToArray();
+        ArgumentNullException.ThrowIfNull(given);
+        ArgumentNullException.ThrowIfNull(names);
+        var arguments = Enumerable.Repeat(new CallArgument(null, true), names.Length).ToArray();
         for (var i = 0; i < given.Count; i++)
         {
             var place = i;
@@ -131,7 +134,7 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
             {
                 int[] places = [.. Enumerable.Range(0, names.Length).Where(p => SystemNames.May(named.Name, names[p]))];
                 if (places.Length > 1)
-                    return [.. names.Select(_ => new Argument(null, false))];
+                    return [.. names.Select(_ => new CallArgument(null, false))];
                 place = places is [var only] ? only : -1;
             }
 
@@ -141,16 +144,12 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
             // A name without quotation marks, and one in double quotes, is passed as its text (observed: Sp_rename_reads_an_argument_without_quotation_marks).
             arguments[place] = given[i].ParameterValue switch
             {
-                NullLiteral or DefaultLiteral or null => new Argument(null, true),
-                StringLiteral or IdentifierLiteral or IntegerLiteral => new Argument(((Literal)given[i].ParameterValue).Value, false),
-                _ => new Argument(null, false),
+                NullLiteral or DefaultLiteral or null => new CallArgument(null, true),
+                StringLiteral or IdentifierLiteral or IntegerLiteral => new CallArgument(((Literal)given[i].ParameterValue).Value, false),
+                _ => new CallArgument(null, false),
             };
         }
 
         return arguments;
     }
-
-    /// <param name="Text">What it is, when it is written as a literal.</param>
-    /// <param name="IsNull">Whether it is null, or left to its default, which is null.</param>
-    internal readonly record struct Argument(string? Text, bool IsNull);
 }

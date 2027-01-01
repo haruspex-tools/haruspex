@@ -16,6 +16,13 @@ namespace Haruspex.SqlServer.Syntax;
 /// </remarks>
 public static partial class SqlcmdVariableReference
 {
+    /// <summary>
+    /// What a reference to a SQLCMD variable that no <c>:setvar</c> before it sets is read as: a name no object has, so that a
+    /// statement through one is found by its name afterwards by whoever reads the script. The deployment gives the value, and
+    /// a project's <c>SqlCmdVariable</c> default is only a default, so the name isn't known.
+    /// </summary>
+    public const string Unset = "haruspex_sqlcmd_variable_unset";
+
     /// <summary>The first reference in <paramref name="text"/>, such as <c>$(Region)</c>; null when there is none.</summary>
     public static string? FirstIn(string text)
     {
