@@ -60,13 +60,13 @@ dotnet format
 ```
 
 CI builds and runs the unit tests on Windows, macOS and Linux, since haruspex must write the same bytes on each; the
-differential tests run on Linux alone, where SQL Server's container does, in three parts at once, each with a server of its
-own. A new test class runs in the third part unless `ci.yml` lists it for another. CI also compiles the command line ahead of
-time for each platform (Native AOT, `-p:HaruspexNativeAot=true`), so a change that breaks trimming or AOT fails there, runs each
-binary once on the example application, checks that each Linux binary needs no newer glibc and no higher x86-64 level than
-[packaging/npm](packaging/npm/README.md) says, and keeps it, with the licences that go with it, as an artifact of the run. From
-those binaries it packs the npm tarballs ([packaging/npm](packaging/npm/README.md)), installs them into an empty project on
-each platform, and runs the command there.
+differential tests run on Linux alone, where SQL Server's container does, on SQL Server 2025 and on 2022, in three parts each,
+all at once and each with a server of its own. A new test class runs in the third part unless `ci.yml` lists it for another. CI
+also compiles the command line ahead of time for each platform (Native AOT, `-p:HaruspexNativeAot=true`), so a change that
+breaks trimming or AOT fails there, runs each binary once on the example application, checks that each Linux binary needs no
+newer glibc and no higher x86-64 level than [packaging/npm](packaging/npm/README.md) says, and keeps it, with the licences that
+go with it, as an artifact of the run. From those binaries it packs the npm tarballs
+([packaging/npm](packaging/npm/README.md)), installs them into an empty project on each platform, and runs the command there.
 It runs `dotnet format --verify-no-changes` after the build, and lints the workflow files with `actionlint` and `zizmor`.
 It runs on each push to `main` and each pull request, weekly on `main`, and by hand on any branch pushed to GitHub
 (`gh workflow run CI --ref <branch>`), which tests a change before it reaches `main`.
@@ -128,8 +128,9 @@ Server, found in this order:
 3. Otherwise these tests are skipped, saying why. CI sets `HARUSPEX_REQUIRE_SQLSERVER=1` on Linux, which turns the
    skip into a failure.
 
-A container is of SQL Server 2025 unless `HARUSPEX_TEST_SQLSERVER_VERSION` is `2022`. The whole suite was run on 2022 on 31 Dec 2026, leaving out
-the tests listed as skipped there. CI doesn't run it on 2022, so a test merged since may still fail there (that `README.md`, "SQL Server 2022").
+A container is of SQL Server 2025 unless `HARUSPEX_TEST_SQLSERVER_VERSION` is `2022`. CI runs these tests on both, leaving out on 2022
+what it lacks: the tests listed as skipped there, the fixtures' procedures it refuses and single lines within a test. So a test that
+needs what 2022 lacks has to say so (that `README.md`, "SQL Server 2022").
 
 SQL Server's images are x64 only, so on an Apple Silicon Mac, or wherever Docker is on another machine, a
 long-running server of your own is the simplest route. On any x64 machine with Docker:
@@ -148,11 +149,11 @@ outside the repository that only you can read, and export the connection string 
 export HARUSPEX_TEST_SQLSERVER='Server=<host>,14330;User ID=sa;Password=<password>;Encrypt=true;TrustServerCertificate=true'
 ```
 
-Use the same image as `SqlServerFixture.Image`, so local runs see what CI sees. `TrustServerCertificate`
+Use the same image as `SqlServerFixture.Image`, so local runs see what CI sees on 2025. `TrustServerCertificate`
 is there because the container's certificate is self-signed; use it only for a server of your own.
 
-Beside the fixtures, the query maker generates schemas, data and procedures from a seed and holds haruspex's claims of them to the same
-server. Run a batch after a change to inference that touches a common form
+Beside the fixtures, the query maker generates schemas, data and procedures from a seed and holds haruspex's claims of them to a
+server found in the same way. Its nightly run uses SQL Server 2025 alone. Run a batch after a change to inference that touches a common form
 ([how](tests/Haruspex.DifferentialTests/QueryMaker/README.md#running-a-batch)); it takes a minute or two. A wrong claim it finds is fixed,
 or kept as an open case with its reason.
 
@@ -462,7 +463,7 @@ the maintainer's agreement.
 | `jsdom` (npm) | MIT | prose check | The DOM that Mermaid's parser needs in Node for some diagram types, instead of a browser. |
 | Vale (Docker image `jdkato/vale`) | MIT | prose check | Checks the house style's rules in the Markdown and the C# comments. |
 | `Microsoft.Data.SqlClient` | MIT | differential tests | Microsoft's SQL Server driver for .NET: the tests must run procedures and read their results as SQL Server returns them. |
-| `Testcontainers.MsSql` | MIT | differential tests | Starts a throwaway SQL Server in Docker when no server is configured, as in CI; it can later run a matrix of SQL Server versions. |
+| `Testcontainers.MsSql` | MIT | differential tests | Starts a throwaway SQL Server in Docker when no server is configured, as in CI, of either version the tests run on. |
 | `System.Security.Cryptography.Pkcs` | MIT | differential tests | Not used directly: pinned to a patched version because the one SqlClient brings has two advisories (see `Directory.Packages.props`). |
 | `Microsoft.SqlServer.Dacpacs.Master` | Microsoft Software License Terms | tests | Microsoft's `master.dacpac`, to show the hand-written stand-in in `tests/dacpacs/master-shape` has its shape. Its terms allow use "to develop and test your applications" and not redistribution, so it is only restored, never committed or copied. |
 

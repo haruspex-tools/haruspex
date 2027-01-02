@@ -41,7 +41,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// (<see cref="ServerVersion"/>).
     /// </summary>
     public const string OlderImage =
-        "mcr.microsoft.com/mssql/server:2022-latest@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff";
+        "mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff";
 
     public const string ServerVariable = "HARUSPEX_TEST_SQLSERVER";
     public const string RequireVariable = "HARUSPEX_REQUIRE_SQLSERVER";

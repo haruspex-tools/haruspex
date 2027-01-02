@@ -99,7 +99,7 @@ jobs:
       - run: dotnet test --no-build --configuration Release --project tests/Haruspex.Tests/Haruspex.Tests.csproj
 
   differential:
-    name: Differential tests (${{ matrix.part }} of 3)
+    name: Differential tests (SQL Server ${{ matrix.server }}, ${{ matrix.part }} of 3)
     # What haruspex infers, checked against a real SQL Server. On Linux alone: SQL Server's image is Linux and x64 only,
     # Windows runners' Docker runs Windows containers, and macOS runners have none. A job of its own, beside the unit tests:
     # when one job on Linux ran both, it was cut off three times in December 2026 in the middle of its tests, at limits of 30
@@ -109,9 +109,14 @@ jobs:
     # cut off at 60 two days later. xunit runs the tests of a class one after another, and a class for each processor at once, so
     # a part takes at least as long as its longest class, and a class that takes long is better as several. On 28 Dec 2026, on
     # GitHub's machines, the three parts took 28, 12 and 51 minutes, and four classes of the third then moved to the second.
+    #
+    # Each part runs on SQL Server 2025 and on 2022, since a claim is made only if it holds on both (docs/decisions, 0293). A
+    # test that needs what 2022 lacks is skipped there if SkippedTests lists it, and fails if not. Lines within a test and the
+    # fixtures' procedures that 2022 can't run are left out there too.
     strategy:
       fail-fast: false
       matrix:
+        server: [2025, 2022]
         part: [1, 2, 3]
     runs-on: ubuntu-latest
     # Includes pulling the SQL Server image (about 1.5 GB). Set high for the same reason as the job above.
@@ -150,6 +155,8 @@ jobs:
       # Fail, rather than skip, these tests if SQL Server cannot be started. HARUSPEX_TEST_SQLSERVER is not set, so they use
       # Testcontainers with the runner's Docker.
       HARUSPEX_REQUIRE_SQLSERVER: "1"
+      # The version the container is of, each from an image the tests pin by digest (SqlServerFixture).
+      HARUSPEX_TEST_SQLSERVER_VERSION: ${{ matrix.server }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

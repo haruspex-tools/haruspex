@@ -8,12 +8,11 @@ behave otherwise.
 ## The server the tests run
 
 There is one that every test runs on: SQL Server 2025 CU10, build 17.0.5035.5, on Linux, from Microsoft's container image. The tests pin that image, in
-`SqlServerFixture.Image`, and CI runs the differential tests on it. The full-text tests need Microsoft's full-text package, which
+`SqlServerFixture.Image`, and CI runs the differential tests on it, and on SQL Server 2022 as said below. The full-text tests need Microsoft's full-text package, which
 that image lacks: they run on the same build with the package added, on a developer's machine and not in CI.
 
 **SQL Server 2022 was observed in part**, on CU28, build 16.0.4335.5. The tests can run there too: each leaves out what 2022 lacks, such as the type `json`, and
-`SkippedTests` lists those skipped for it. The whole suite was run there on 31 Dec 2026. CI doesn't repeat that run, and tests merged
-after it may not have run on 2022. Where they found another answer than 2025's, haruspex claims
+`SkippedTests` lists those skipped for it. CI runs the tests on both versions, 2022 from the image pinned in `SqlServerFixture.OlderImage`. Where they found another answer than 2025's, haruspex claims
 neither ([decision 0293](decisions/0293-a-claim-is-made-only-if-it-holds-on-sql-server-2022-and-2025.md)):
 
 | Construct | 2025 | 2022 | haruspex |
